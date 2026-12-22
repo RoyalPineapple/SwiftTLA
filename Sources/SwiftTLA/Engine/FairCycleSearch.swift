@@ -26,7 +26,7 @@
 ///
 /// An edge returning to `root` completes a cycle if the resulting configuration meets the fairness and required-state conditions. The search finishes the current level before selecting the earliest completion. The final steps reconstruct its state and edge lists.
 ///
-/// The invariants check configuration uniqueness, the changes in fairness status along each edge, and that expanded edges are accounted for. A finished witness is a fair closed walk through the root, and the kept completion is shortest. A failure result excludes a fair completion in the supplied search graph. The winning level must have been expanded before the result is chosen. `terminates` checks that the finite configuration search ends; a process is fair, so its steps keep running until it finishes.
+/// The invariants check configuration uniqueness, the changes in fairness status along each edge, and that expanded edges are accounted for. A finished witness is a fair closed walk through the root, and the kept completion is shortest. A failure result excludes a fair completion in the supplied search graph. The winning level must have been expanded before the result is chosen. `terminates` checks that the configuration search ends: the process is weakly fair, so its steps keep running, and there are finitely many configurations, each taken and expanded at most once.
 ///
 /// The steps of `LivenessChecker.makeCycle` (LivenessChecker.swift) and where each one is here:
 ///
@@ -108,8 +108,8 @@ package struct FairCycleSearch {
         let hasOrderedOffsets = hasOffsetShape && (0..<nodeCount).allSatisfy { number in
             offsets[number] <= offsets[number + 1]
         }
-        let hasValidTargets = hasOrderedOffsets && (0..<targets.count).allSatisfy { position in
-            targets[position] >= 1 && targets[position] <= nodeCount
+        let hasValidTargets = hasOrderedOffsets && (0..<targets.count).allSatisfy { slot in
+            targets[slot] >= 1 && targets[slot] <= nodeCount
         }
         return hasValidTargets && ranks.count == targets.count && ranks.allSatisfy { rank in rank > 0 }
             && conditionCount >= 0 && strong.count == conditionCount
@@ -339,8 +339,8 @@ package struct FairCycleSearch {
 
     // Breadth-first order: levels never fall along the queue.
     var queueIsInLevelOrder: Bool {
-        (1..<(1 < node.count ? node.count : 1)).allSatisfy { position in
-            level[position - 1] <= level[position]
+        (1..<(1 < node.count ? node.count : 1)).allSatisfy { slot in
+            level[slot - 1] <= level[slot]
         }
     }
 
@@ -363,10 +363,10 @@ package struct FairCycleSearch {
         position != .finished || !found || (
             walker == 0 && cycle.count == cycleEdges.count + 1 && cycle.count >= 2
                 && cycle[0] == root && cycle[cycle.count - 1] == root
-                && (0..<cycleEdges.count).allSatisfy { position in
-                    cycleEdges[position] > offsets[cycle[position] - 1]
-                        && cycleEdges[position] <= offsets[cycle[position]]
-                        && targets[cycleEdges[position] - 1] == cycle[position + 1]
+                && (0..<cycleEdges.count).allSatisfy { slot in
+                    cycleEdges[slot] > offsets[cycle[slot] - 1]
+                        && cycleEdges[slot] <= offsets[cycle[slot]]
+                        && targets[cycleEdges[slot] - 1] == cycle[slot + 1]
                 }
         )
     }
@@ -381,7 +381,7 @@ package struct FairCycleSearch {
     }
 
     func pathRanks(_ configuration: Int) -> [Int] {
-        pathEdges(configuration).map { position in ranks[position - 1] }
+        pathEdges(configuration).map { slot in ranks[slot - 1] }
     }
 
     /// Compares the concrete equal-length walks to the same target, independently of `precedes` and its recursive
@@ -389,8 +389,8 @@ package struct FairCycleSearch {
     func pathNoLater(_ lhs: Int, _ lhsEdge: Int, than rhs: Int, _ rhsEdge: Int) -> Bool {
         let left: [Int] = pathNodes(lhs) + [targets[lhsEdge - 1]] + pathRanks(lhs) + [ranks[lhsEdge - 1]]
         let right: [Int] = pathNodes(rhs) + [targets[rhsEdge - 1]] + pathRanks(rhs) + [ranks[rhsEdge - 1]]
-        return left == right || (0..<level[lhs - 1] * 2 + 1).contains { position in
-            left[position] < right[position] && (0..<position).allSatisfy { earlier in left[earlier] == right[earlier] }
+        return left == right || (0..<level[lhs - 1] * 2 + 1).contains { slot in
+            left[slot] < right[slot] && (0..<slot).allSatisfy { earlier in left[earlier] == right[earlier] }
         }
     }
 
@@ -415,14 +415,14 @@ package struct FairCycleSearch {
     var expandedEdgesAreAccountedFor: Bool {
         (1..<node.count + 1).allSatisfy { configuration in
             !isExpanded(configuration)
-                || (offsets[node[configuration - 1] - 1]..<offsets[node[configuration - 1]]).allSatisfy { position in
-                    let after = statusesAfter(configuration, through: position + 1)
-                    let reached = key(at: targets[position],
-                                      hasVisited: visited[configuration - 1] || required[targets[position] - 1],
+                || (offsets[node[configuration - 1] - 1]..<offsets[node[configuration - 1]]).allSatisfy { slot in
+                    let after = statusesAfter(configuration, through: slot + 1)
+                    let reached = key(at: targets[slot],
+                                      hasVisited: visited[configuration - 1] || required[targets[slot] - 1],
                                       statuses: after)
-                    return completes(configuration, through: position + 1)
-                        ? keepsBestCompletion(configuration, through: position + 1)
-                        : keepsBestPath(configuration, through: position + 1, reached: reached)
+                    return completes(configuration, through: slot + 1)
+                        ? keepsBestCompletion(configuration, through: slot + 1)
+                        : keepsBestPath(configuration, through: slot + 1, reached: reached)
                 }
         }
     }
@@ -431,8 +431,8 @@ package struct FairCycleSearch {
     var keptCompletionIsShortest: Bool {
         bestParent == 0 || (1..<node.count + 1).allSatisfy { configuration in
             level[configuration - 1] >= level[bestParent - 1]
-                || (offsets[node[configuration - 1] - 1]..<offsets[node[configuration - 1]]).allSatisfy { position in
-                    !completes(configuration, through: position + 1)
+                || (offsets[node[configuration - 1] - 1]..<offsets[node[configuration - 1]]).allSatisfy { slot in
+                    !completes(configuration, through: slot + 1)
                 }
         }
     }
@@ -467,7 +467,7 @@ package struct FairCycleSearch {
             let edges = pathEdges(configuration)
             return visited[configuration - 1] == nodes.contains { place in required[place - 1] }
                 && (0..<conditionCount).allSatisfy { condition in
-                    let taken = edges.contains { position in takes[(position - 1) * conditionCount + condition] }
+                    let taken = edges.contains { slot in takes[(slot - 1) * conditionCount + condition] }
                     let enabledSomewhere = nodes.contains { place in enabled[(place - 1) * conditionCount + condition] }
                     let disabledSomewhere = nodes.contains { place in !enabled[(place - 1) * conditionCount + condition] }
                     let expected = strong[condition] ? (taken ? 2 : (enabledSomewhere ? 1 : 0))
@@ -482,7 +482,7 @@ package struct FairCycleSearch {
     func walkIsFair(nodes: [Int], edges: [Int]) -> Bool {
         let visitsRequired = !needsRequired || nodes.contains { place in required[place - 1] }
         return visitsRequired && (0..<conditionCount).allSatisfy { condition in
-            let taken = edges.contains { position in takes[(position - 1) * conditionCount + condition] }
+            let taken = edges.contains { slot in takes[(slot - 1) * conditionCount + condition] }
             let enabledSomewhere = nodes.contains { place in enabled[(place - 1) * conditionCount + condition] }
             let disabledSomewhere = nodes.contains { place in !enabled[(place - 1) * conditionCount + condition] }
             return taken || (strong[condition] ? !enabledSomewhere : disabledSomewhere)
@@ -493,10 +493,10 @@ package struct FairCycleSearch {
     /// fairness definition, even when it reports that no fair cycle exists.
     var completionsMatchFairnessDefinition: Bool {
         (1..<node.count + 1).allSatisfy { configuration in
-            (offsets[node[configuration - 1] - 1]..<offsets[node[configuration - 1]]).allSatisfy { position in
-                completes(configuration, through: position + 1)
-                    == (targets[position] == root && walkIsFair(nodes: pathNodes(configuration) + [root],
-                        edges: pathEdges(configuration) + [position + 1]))
+            (offsets[node[configuration - 1] - 1]..<offsets[node[configuration - 1]]).allSatisfy { slot in
+                completes(configuration, through: slot + 1)
+                    == (targets[slot] == root && walkIsFair(nodes: pathNodes(configuration) + [root],
+                        edges: pathEdges(configuration) + [slot + 1]))
             }
         }
     }
@@ -668,7 +668,7 @@ package struct FairCycleSearch {
         public typealias Action = FairCycleSearch.Action
         public typealias Configuration = FairCycleSearch.Configuration
         fileprivate static var _configurationIdentity: String {
-            "2229f2c3050b1992988f90f484a0b88910a4eec5e40b58183b1d6ccb694384d8"
+            "3a7e8124ecfa36fa257dffaab68837ee915abc3683744161754f1db95579e282"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
@@ -791,7 +791,7 @@ package struct FairCycleSearch {
             "FairCycleSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "2229f2c3050b1992988f90f484a0b88910a4eec5e40b58183b1d6ccb694384d8"
+            "3a7e8124ecfa36fa257dffaab68837ee915abc3683744161754f1db95579e282"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -2476,7 +2476,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("b0e9bd418531907f6b427d3dfdf63defba68b5271042138df9a0d6aa8e33a1ce", _build, [])
+        return ("d9396110c544417bd3dbcd682887fec11a05d55ded98575a5754f843f9cbe661", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2493,12 +2493,12 @@ package struct FairCycleSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairCycleSearch.swift:FairCycleSearch:67429aa9d846cb45")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairCycleSearch.swift:FairCycleSearch:a5d11df16de0a92b")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("FairCycleSearch", "67429aa9d846cb45")
+        ("FairCycleSearch", "a5d11df16de0a92b")
     }
 }
 

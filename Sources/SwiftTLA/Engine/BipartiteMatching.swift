@@ -18,15 +18,16 @@
 ///
 /// - `nextLeft` starts a search for the next left vertex, in number order. The selected ID also identifies this round of the search.
 /// - `scan` reads the next candidate from `current`, skipping any right vertex that this round has already seen.
-/// - A free candidate ends the search. `augment` walks back along the path and reassigns the right vertices, all the way to `root`.
 /// - For an occupied candidate, `scan` continues the search from its current owner in the same step. `from` remembers the preceding left vertex and `via` remembers the right vertex between them.
-/// - When all candidates of a left vertex are exhausted, the search resumes at its predecessor. Exhausting the candidates at `root` sets `failed`.
+/// - When all candidates of a left vertex are exhausted, the search resumes at its predecessor. Exhausting the candidates at `root` ends the search with no path.
+/// - A free candidate ends the search with a path. `foundPath` says which way the search ended; with no path it sets `failed` and the run stops.
+/// - `augment` walks back along the path and reassigns the right vertices, all the way to `root`.
 ///
 /// The search implements recursion with arrays. `cursor` records how far each left vertex has read its candidates. Each left vertex is entered through its own partner, which is marked seen at that moment. Thus each left vertex is entered at most once per round and no separate left-vertex visited set is needed. A right vertex is seen in this round when `seen[r - 1] == root`. The next round has a new root ID, so no array needs to be cleared.
 ///
 /// ## What the checks establish
 ///
-/// At each step the recorded matching uses available candidate edges and assigns distinct right vertices. Every left vertex before the current root is already matched. The search and reassignment must follow the alternating path. If the run fails, `failureIsAHallViolation` checks that the visited left vertices have fewer distinct neighboring right vertices than their number. This gives a concrete reason why no complete matching exists. On success every left vertex is matched. `terminates` checks that the finite search eventually finishes under the model's fairness assumption.
+/// At each step the recorded matching uses available candidate edges and assigns distinct right vertices. Every left vertex before the current root is already matched. The search and reassignment must follow the alternating path. If the run fails, `failureIsAHallViolation` checks that the visited left vertices have fewer distinct neighboring right vertices than their number. This gives a concrete reason why no complete matching exists. On success every left vertex is matched. `terminates` checks that the search finishes: the process is weakly fair, and each round reads each candidate and enters and augments each left vertex at most once.
 ///
 /// The steps of `TLCTraceParser.matchesUnordered` before this machine replaced it, and where each one is
 /// here (the caller numbers the raw values as left vertices and the typed values as right vertices, and
@@ -34,20 +35,17 @@
 ///
 /// | Statement of the hand-written code                                        | Here |
 /// |---------------------------------------------------------------------------|------|
-/// | `raw.indices.allSatisfy { index in`, stopping at the first false           | `nextLeft`: `root += 1` while `!failed` |
+/// | `raw.indices.allSatisfy { index in`, stopping at the first false           | `nextLeft`: `root += 1`; the run stops when `foundPath` is false |
 /// | `var visited = Set<Int>()`                                                 | `nextLeft`: a new `root`; seen in this round is `seen[r] == root` |
 /// | `assign(index, ...)`: `for candidate in candidates[index]`                 | `nextLeft`: `cursor[root] = offsets[root]`, `current = root`; `scan` reads `targets[cursor[current] + 1]` |
 /// | `where visited.insert(candidate).inserted`                                 | `scan`: `seen[candidate] == root` skips; otherwise `scan` marks the candidate seen |
 /// | `if let previous = owners[candidate], !assign(previous, ...)`               | `scan` makes `previous = owner[candidate]` current, with `from` and `via` |
 /// | `{ continue }`                                                             | `scan` with every candidate of `current` read goes back to `from[current]`, which reads its next candidate |
-/// | `owners[candidate] = index`, `return true`                                 | `augment`: `owner[gift] = walker`, then the same one level up, through `via` and `from`, to the root |
-/// | `return false` from the outermost `assign`                                 | `scan` with every candidate of the root read: `failed = true` |
+/// | `owners[candidate] = index`, `return true`                                 | `foundPath`, then `augment`: `owner[gift] = walker`, then the same one level up, through `via` and `from`, to the root |
+/// | `return false` from the outermost `assign`                                 | `scan` with every candidate of the root read; then `foundPath`: `failed = true` |
 ///
 /// So the machine reads the candidates in the same order, makes the same choices and ends with the same
 /// owners, and it fails for the same left vertex.
-///
-/// A step that branches writes its array elements inside the branches: the generated run changes an
-/// array's own buffer for an element write in a branch or in a step without branches.
 struct BipartiteMatching {
 
     let leftCount: Int
@@ -102,25 +100,28 @@ struct BipartiteMatching {
             && (0..<leftCount).allSatisfy { left in
                 offsets[left] <= offsets[(left + 1)]
             }
-            && (0..<targets.count).allSatisfy { position in
-                targets[position] >= 1 && targets[position] <= rightCount
+            && (0..<targets.count).allSatisfy { slot in
+                targets[slot] >= 1 && targets[slot] <= rightCount
             }
     }
 
     /// One round for each left vertex, in number order: search for a free right vertex, then hand it back along the
-    /// path to the root. The rounds stop after the first left vertex with no augmenting path.
+    /// path to the root. The rounds stop at the first left vertex with no augmenting path.
     private static func run() async throws {
         while try await nextLeft() {
                     while try await scan() {
+                    }
+                    guard try await foundPath() else {
+                        return
                     }
                     while try await augment() {
                     }
                 }
     }
 
-    /// Starts the round of the next left vertex; says false after the last one or a failed round.
+    /// Starts the round of the next left vertex; says false after the last one.
     private mutating func nextLeft() -> Bool {
-        if root == leftCount || failed { return false }
+        if root == leftCount { return false }
         root += 1
         cursor[root - 1] = offsets[root - 1]
         current = root
@@ -133,7 +134,6 @@ struct BipartiteMatching {
     private mutating func scan() -> Bool {
         if cursor[current - 1] == offsets[current] {
             if current == root {
-                failed = true
                 current = 0
                 return false
             }
@@ -161,10 +161,18 @@ struct BipartiteMatching {
         return true
     }
 
-    /// Hands `gift` to `walker` and moves one level up the path; says false once the root has its partner, and at
-    /// once after a failed search.
+    /// Whether the search found a free right vertex, `gift`, for `walker`. Otherwise the root has no augmenting
+    /// path: the round failed.
+    private mutating func foundPath() -> Bool {
+        if walker == 0 {
+            failed = true
+            return false
+        }
+        return true
+    }
+
+    /// Hands `gift` to `walker` and moves one level up the path; says false once the root has its partner.
     private mutating func augment() -> Bool {
-        if failed { return false }
         owner[gift - 1] = walker
         partner[walker - 1] = gift
         if walker == root {
@@ -211,8 +219,8 @@ struct BipartiteMatching {
         (0..<leftCount).allSatisfy { left in
             partner[left] == 0
                 || (owner[partner[left] - 1] == (left + 1)
-                    && (offsets[left]..<offsets[(left + 1)]).contains { position in
-                        targets[position] == partner[left]
+                    && (offsets[left]..<offsets[(left + 1)]).contains { slot in
+                        targets[slot] == partner[left]
                     })
         }
         && (0..<rightCount).allSatisfy { right in
@@ -242,8 +250,8 @@ struct BipartiteMatching {
                         && from[owner[right] - 1] != 0
                         && (from[owner[right] - 1] == root
                             || seen[partner[from[owner[right] - 1] - 1] - 1] == root)
-                        && (offsets[from[owner[right] - 1] - 1]..<cursor[from[owner[right] - 1] - 1]).contains { position in
-                            targets[position] == (right + 1)
+                        && (offsets[from[owner[right] - 1] - 1]..<cursor[from[owner[right] - 1] - 1]).contains { slot in
+                            targets[slot] == (right + 1)
                         })
             }
     }
@@ -255,27 +263,29 @@ struct BipartiteMatching {
             || ((walker == root || seen[via[walker - 1] - 1] == root)
                 && seen[gift - 1] == root
                 && (offsets[walker - 1]..<offsets[walker])
-                    .contains { position in targets[position] == gift })
+                    .contains { slot in targets[slot] == gift })
     }
 
     // A failed round is a certificate that no matching gives every left vertex a partner. The left
     // vertices it entered are the root and the owners of the right vertices it saw. Every
     // candidate of each of them is seen and owned, so their candidates are matched to the entered
     // vertices other than the root: one right vertex fewer than there are left vertices (Hall).
+    // The certificate holds as soon as the search ends with no path, before `foundPath` reports it.
     var failureIsAHallViolation: Bool {
-        !failed || (
+        let exhausted = failed || (position == .foundPath && walker == 0)
+        return !exhausted || (
             root > 0 && partner[root - 1] == 0
                 && (offsets[root - 1]..<offsets[root])
-                    .allSatisfy { position in
-                        seen[targets[position] - 1] == root
-                            && owner[targets[position] - 1] != 0
+                    .allSatisfy { slot in
+                        seen[targets[slot] - 1] == root
+                            && owner[targets[slot] - 1] != 0
                     }
                 && (0..<rightCount).allSatisfy { right in
                     seen[right] != root
                         || (owner[right] != 0
-                            && (offsets[owner[right] - 1]..<offsets[owner[right]]).allSatisfy { position in
-                                seen[targets[position] - 1] == root
-                                    && owner[targets[position] - 1] != 0
+                            && (offsets[owner[right] - 1]..<offsets[owner[right]]).allSatisfy { slot in
+                                seen[targets[slot] - 1] == root
+                                    && owner[targets[slot] - 1] != 0
                             })
                 }
         )
@@ -368,6 +378,7 @@ struct BipartiteMatching {
     enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {
         case nextLeft = "nextLeft"
         case scan = "scan"
+        case foundPath = "foundPath"
         case augment = "augment"
 
         case Terminating = "Terminating"
@@ -392,6 +403,10 @@ struct BipartiteMatching {
         SwiftTLA._unavailableProcessCall()
     }
 
+    private static func foundPath() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
     private static func augment() async throws -> Bool {
         SwiftTLA._unavailableProcessCall()
     }
@@ -399,6 +414,7 @@ struct BipartiteMatching {
     enum Position: Hashable, Sendable, CaseIterable {
         case nextLeft
         case scan
+        case foundPath
         case augment
         case finished
     }
@@ -420,7 +436,7 @@ struct BipartiteMatching {
         public typealias Action = BipartiteMatching.Action
         public typealias Configuration = BipartiteMatching.Configuration
         fileprivate static var _configurationIdentity: String {
-            "48a9503b6fe1553d50280d3faec4190e45484bbfe57044aeaeac3ab0bf5c98c8"
+            "f52fb1ba05e3d95808cf76bb0d69ef3b3652e8cbb2b08c5eccb1cd3724b74cce"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`leftCount`: .init(swiftName: "leftCount", formalName: "leftCount"),
@@ -479,19 +495,19 @@ struct BipartiteMatching {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 181, column: 5, endLine: 205, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .matchingIsAPartialInjectionOfCandidates: .init(file: "BipartiteMatching.swift", line: 210, column: 5, endLine: 222, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .leftVerticesBeforeTheRootAreMatched: .init(file: "BipartiteMatching.swift", line: 226, column: 5, endLine: 232, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .searchFollowsAlternatingPaths: .init(file: "BipartiteMatching.swift", line: 237, column: 5, endLine: 249, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .augmentationWalksBackToTheRoot: .init(file: "BipartiteMatching.swift", line: 253, column: 5, endLine: 259, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .failureIsAHallViolation: .init(file: "BipartiteMatching.swift", line: 265, column: 5, endLine: 282, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .finishedRunMatchesEveryLeftVertex: .init(file: "BipartiteMatching.swift", line: 285, column: 5, endLine: 290, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
+            [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 187, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .matchingIsAPartialInjectionOfCandidates: .init(file: "BipartiteMatching.swift", line: 216, column: 5, endLine: 228, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .leftVerticesBeforeTheRootAreMatched: .init(file: "BipartiteMatching.swift", line: 232, column: 5, endLine: 238, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .searchFollowsAlternatingPaths: .init(file: "BipartiteMatching.swift", line: 243, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .augmentationWalksBackToTheRoot: .init(file: "BipartiteMatching.swift", line: 259, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .failureIsAHallViolation: .init(file: "BipartiteMatching.swift", line: 272, column: 5, endLine: 290, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .finishedRunMatchesEveryLeftVertex: .init(file: "BipartiteMatching.swift", line: 293, column: 5, endLine: 298, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "BipartiteMatching"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "48a9503b6fe1553d50280d3faec4190e45484bbfe57044aeaeac3ab0bf5c98c8"
+            "f52fb1ba05e3d95808cf76bb0d69ef3b3652e8cbb2b08c5eccb1cd3724b74cce"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -564,8 +580,10 @@ struct BipartiteMatching {
             case .location1:
                 return "scan"
             case .location2:
-                return "augment"
+                return "foundPath"
             case .location3:
+                return "augment"
+            case .location4:
                 return "Done"
                 }
             }
@@ -614,10 +632,12 @@ struct BipartiteMatching {
                 return .location0
             case "scan":
                 return .location1
-            case "augment":
+            case "foundPath":
                 return .location2
-            case "Done":
+            case "augment":
                 return .location3
+            case "Done":
+                return .location4
             default:
                 throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
             }
@@ -660,8 +680,10 @@ struct BipartiteMatching {
                             case .location1:
                                 return SwiftTLA._nativeFormalString("scan")
                             case .location2:
-                                return SwiftTLA._nativeFormalString("augment")
+                                return SwiftTLA._nativeFormalString("foundPath")
                             case .location3:
+                                return SwiftTLA._nativeFormalString("augment")
+                            case .location4:
                                 return SwiftTLA._nativeFormalString("Done")
                             }
                         }())])
@@ -676,7 +698,7 @@ struct BipartiteMatching {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.gift, BipartiteMatching.Machine._nativeFormalVisit1)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.owner, BipartiteMatching.Machine._nativeFormalVisit2)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.partner, BipartiteMatching.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot._value_pc_12, BipartiteMatching.Machine._nativeFormalVisit8)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot._value_pc_12, BipartiteMatching.Machine._nativeFormalVisit9)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.root, BipartiteMatching.Machine._nativeFormalVisit1)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.seen, BipartiteMatching.Machine._nativeFormalVisit2)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.via, BipartiteMatching.Machine._nativeFormalVisit2)
@@ -684,9 +706,10 @@ struct BipartiteMatching {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["augment": .init(file: "BipartiteMatching.swift", line: 166, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                "nextLeft": .init(file: "BipartiteMatching.swift", line: 122, column: 5, endLine: 128, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                "scan": .init(file: "BipartiteMatching.swift", line: 133, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
+            ["augment": .init(file: "BipartiteMatching.swift", line: 173, column: 5, endLine: 185, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                "foundPath": .init(file: "BipartiteMatching.swift", line: 164, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                "nextLeft": .init(file: "BipartiteMatching.swift", line: 121, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                "scan": .init(file: "BipartiteMatching.swift", line: 132, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -948,7 +971,7 @@ struct BipartiteMatching {
             if SwiftTLA._handedValue(_turn) {
                 _to = _ControlLocation.location1
             } else {
-                _to = _ControlLocation.location3
+                _to = _ControlLocation.location4
             }
                 let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed), _value_pc_12: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1008,11 +1031,44 @@ struct BipartiteMatching {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    _turn = .some(try SwiftTLA._authoredResult($0.`foundPath`()))
+                }) { _next in
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location3
+            } else {
+                _to = _ControlLocation.location4
+            }
+                let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed), _value_pc_12: _to)
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                try visit(candidate)
+            }
+            }
+
+            return []
+        }
+        private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<BipartiteMatching>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+            guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location3) else {
+                return []
+            }
+            var _turn: (Bool)?
+            let _model = try _loaded.get()
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
+            defer {
+                SwiftTLA._nativePublishBranchYields(&context, yields)
+            }
+
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`augment`()))
                 }) { _next in
                 let _to: _ControlLocation
             if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location2
+                _to = _ControlLocation.location3
             } else {
                 _to = _ControlLocation.location0
             }
@@ -1026,7 +1082,7 @@ struct BipartiteMatching {
 
             return []
         }
-        private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<BipartiteMatching>,
+        private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<BipartiteMatching>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1061,8 +1117,10 @@ struct BipartiteMatching {
             case .location1:
                 return .`scan`
             case .location2:
-                return .`augment`
+                return .`foundPath`
             case .location3:
+                return .`augment`
+            case .location4:
                 return .finished
             }
         }
@@ -1096,6 +1154,8 @@ struct BipartiteMatching {
                 return FormalActionCall(name: "nextLeft", arguments: [])
             case .scan:
                 return FormalActionCall(name: "scan", arguments: [])
+            case .foundPath:
+                return FormalActionCall(name: "foundPath", arguments: [])
             case .augment:
                 return FormalActionCall(name: "augment", arguments: [])
             case .Terminating:
@@ -1130,12 +1190,15 @@ struct BipartiteMatching {
             case .scan:
 
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .augment:
+            case .foundPath:
 
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .Terminating:
+            case .augment:
 
                 return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .Terminating:
+
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1172,6 +1235,10 @@ struct BipartiteMatching {
 
             do {
                 try visit(.scan)
+            }
+
+            do {
+                try visit(.foundPath)
             }
 
             do {
@@ -1294,7 +1361,7 @@ struct BipartiteMatching {
             try SwiftTLA._RunToCompletion.takeInPlace(at: "nextLeft") {
                 _turn = try SwiftTLA._authoredResult(_model.`nextLeft`())
             }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location3
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
             _model._swiftTLAPosition = Self._authoredPosition(_at)
                 case .location1:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
@@ -1305,14 +1372,22 @@ struct BipartiteMatching {
             _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
                     _model._swiftTLAPosition = Self._authoredPosition(_at)
                 case .location2:
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "foundPath")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "foundPath") {
+                _turn = try SwiftTLA._authoredResult(_model.`foundPath`())
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location3:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "augment")
                     var _turn = false
             try SwiftTLA._RunToCompletion.takeInPlace(at: "augment") {
                 _turn = try SwiftTLA._authoredResult(_model.`augment`())
             }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location0
                     _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location3:
+                case .location4:
                     return steps
                 }
                 steps += 1
@@ -1339,7 +1414,7 @@ struct BipartiteMatching {
         }
         @_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            3
+            4
         }
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws
@@ -1376,6 +1451,16 @@ struct BipartiteMatching {
                         []
                     })
             case 3:
+                return try _liveTurnOutcomes({
+                        if case .foundPath = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 4:
                 return try _liveTurnOutcomes({
                         if case .augment = $0 {
                             true
@@ -1415,6 +1500,16 @@ struct BipartiteMatching {
                     })
             case 3:
                 return try _liveTurnOutcomesByMember({
+                        if case .foundPath = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 4:
+                return try _liveTurnOutcomesByMember({
                         if case .augment = $0 {
                             true
                         } else {
@@ -1436,7 +1531,7 @@ struct BipartiteMatching {
         }
         @_documentation(visibility: internal)
         public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution._value_pc_12 != _ControlLocation.location3
+            _execution._value_pc_12 != _ControlLocation.location4
         }
         public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
             false
@@ -1550,11 +1645,14 @@ struct BipartiteMatching {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "nextLeft or scan or augment", isStrong: false, matches: { action in
+            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "nextLeft or scan or foundPath or augment", isStrong: false, matches: { action in
                         if case .nextLeft = action {
                             return true
                         };
                         if case .scan = action {
+                            return true
+                        };
+                        if case .foundPath = action {
                             return true
                         };
                         if case .augment = action {
@@ -1595,6 +1693,7 @@ struct BipartiteMatching {
             case location1 = 1
             case location2 = 2
             case location3 = 3
+            case location4 = 4
         }
         public typealias SystemModel = BipartiteMatching
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -1635,7 +1734,7 @@ struct BipartiteMatching {
         }
         @_documentation(visibility: internal)
         public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            3
+            4
         }
         @_documentation(visibility: internal)
         public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
@@ -1658,6 +1757,14 @@ struct BipartiteMatching {
                     }
                 }
             case 3:
+                return try _systemTurnSteps {
+                    if case .foundPath = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 4:
                 return try _systemTurnSteps {
                     if case .augment = $0 {
                         true
@@ -1697,9 +1804,10 @@ struct BipartiteMatching {
         }
         private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextLeft"))
         private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("scan"))
-        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("augment"))
-        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static func _nativeFormalVisit8<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("foundPath"))
+        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("augment"))
+        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+        private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
             case .location0:
                 try out.literal(BipartiteMatching.Machine._nativeFormalLiteral4)
@@ -1709,6 +1817,8 @@ struct BipartiteMatching {
                 try out.literal(BipartiteMatching.Machine._nativeFormalLiteral6)
             case .location3:
                 try out.literal(BipartiteMatching.Machine._nativeFormalLiteral7)
+            case .location4:
+                try out.literal(BipartiteMatching.Machine._nativeFormalLiteral8)
             }
         }
     }
@@ -1743,11 +1853,6 @@ struct BipartiteMatching {
         static var `augmentationWalksBackToTheRoot`: Self {
             Self(.augmentationWalksBackToTheRoot, read: {
                     Machine._readInvariant4($0)
-                })
-        }
-        static var `failureIsAHallViolation`: Self {
-            Self(.failureIsAHallViolation, read: {
-                    Machine._readInvariant5($0)
                 })
         }
     }
@@ -1839,7 +1944,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("2a70b93c5738385efbf38aa527bd23ea86eda77c811d0b0080147f1dd5ee4bce", _build, [])
+        return ("2d70d58116634e9f6a6384217d639a60a621ce0d42e90c1fff6956a34245b4de", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1856,12 +1961,12 @@ struct BipartiteMatching {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("BipartiteMatching.swift:BipartiteMatching:8da074ccfd5cd52d")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("BipartiteMatching.swift:BipartiteMatching:a1863574e2947363")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("BipartiteMatching", "8da074ccfd5cd52d")
+        ("BipartiteMatching", "a1863574e2947363")
     }
 }
 
@@ -1874,10 +1979,11 @@ extension BipartiteMatching.Configuration {
                   targets: Array(candidates.joined()))
     }
 
-    /// A step limit no run reaches. `nextLeft` runs once for each round and once to leave the loop. In one
-    /// round each left vertex is entered at most once (one `scan` of an owned candidate), finishes its scan at most once, and
-    /// takes part in the augmentation at most once; each candidate is read at most once.
-    var stepBound: Int { leftCount * (targets.count + 3 * leftCount + 1) + 4 }
+    /// A step limit no run reaches. `nextLeft` runs once for each round and once to leave the loop, and
+    /// `foundPath` once for each round. In one round `scan` reads each candidate at most once, which is also how
+    /// a left vertex is entered, and finishes each left vertex at most once; `augment` hands on at most one
+    /// right vertex for each left vertex.
+    var stepBound: Int { leftCount * (targets.count + 2 * leftCount + 2) + 2 }
 }
 
 extension BipartiteMatching.State: SwiftTLA._AuthoredModelState {

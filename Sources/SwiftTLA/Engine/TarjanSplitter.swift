@@ -32,8 +32,9 @@ struct TarjanSplitter {
     private(set) var path: [Int] = []
     private(set) var groups: [Set<Int>] = []
 
-    /// Starts a split. The holder asks only when the last one is answered (see its `judgeNext`).
-    mutating func split(@In(\Self.everySet) _ nodes: Set<Int>) {
+    /// Asks for the groups of `nodes`. One request at a time: the next waits for the answer.
+    mutating func split(@In(\Self.everySet) _ nodes: Set<Int>) throws {
+        try SwiftTLA._when(!asked)
         asked = true
         self.nodes = nodes
         index = (0..<nodeCount).map { _ in 0 }
@@ -81,9 +82,9 @@ struct TarjanSplitter {
             }
         } else {
             if lowlink[state - 1] == index[state - 1] {
-                let at = (0..<stack.count).filter { position in stack[position] == state }[0]
-                groups.append(Set((at..<stack.count).map { position in stack[position] }))
-                stack = (0..<at).map { position in stack[position] }
+                let at = (0..<stack.count).filter { slot in stack[slot] == state }[0]
+                groups.append(Set((at..<stack.count).map { slot in stack[slot] }))
+                stack = (0..<at).map { slot in stack[slot] }
             }
             path = Array(path.dropLast())
             if !path.isEmpty && lowlink[state - 1] < lowlink[path[path.count - 1] - 1] {
@@ -106,29 +107,41 @@ struct TarjanSplitter {
         path.append(state)
     }
 
+    /// The states `state` reaches inside the request, by at most `rounds` edges.
+    func reach(_ seen: Set<Int>, rounds: Int) -> Set<Int> {
+        let next = Set((1..<nodeCount + 1).filter { state in
+            nodes.contains(state) && (seen.contains(state) || seen.contains { source in
+                (offsets[source - 1]..<offsets[source]).contains { edge in targets[edge] == state }
+            })
+        })
+        return rounds == 0 ? seen : reach(next, rounds: rounds - 1)
+    }
+
+    /// The states of the request that reach `state` and that `state` reaches: its strongly connected component.
+    func component(of state: Int) -> Set<Int> {
+        let ahead = reach(Set([state]), rounds: nodeCount)
+        return Set(ahead.filter { other in reach(Set([other]), rounds: nodeCount).contains(state) })
+    }
+
     /// Every state on the stack has been reached and is in no finished group.
     var stackHoldsOpenStates: Bool {
         stack.allSatisfy { state in index[state - 1] > 0 && !groups.contains { group in group.contains(state) } }
     }
 
-    /// No state is in two groups.
-    var groupsAreDisjoint: Bool {
-        groups.reduce(0) { total, group in total + group.count }
-            == Set((1..<nodeCount + 1).filter { state in groups.contains { group in group.contains(state) } }).count
+    /// Each finished group is exactly the strongly connected component of each of its states. This is the
+    /// definition, checked by reachability, independent of how the walk found the group.
+    var groupsAreComponents: Bool {
+        groups.allSatisfy { group in group.allSatisfy { state in component(of: state) == group } }
     }
 
-    /// The walk's path follows edges: each state on it is reached after the one before.
-    var pathFollowsTheWalk: Bool {
-        (0..<path.count).allSatisfy { position in
-            position == 0 || index[path[position - 1] - 1] < index[path[position] - 1]
-        }
+    /// The open walk is in the order the walk reached its states.
+    var pathIsInDiscoveryOrder: Bool {
+        (0..<path.count).allSatisfy { at in at == 0 || index[path[at - 1] - 1] < index[path[at] - 1] }
     }
 
-    /// Once answered, every requested state is in exactly one group.
+    /// When the splitter is waiting for a request, its last answer covers the last request.
     var answerCoversTheRequest: Bool {
-        asked || groups.isEmpty || Set((1..<nodeCount + 1).filter { state in
-            groups.contains { group in group.contains(state) }
-        }) == nodes
+        asked || Set((1..<nodeCount + 1).filter { state in groups.contains { group in group.contains(state) } }) == nodes
     }
 
     struct State {
@@ -274,7 +287,7 @@ struct TarjanSplitter {
         public typealias Configuration = TarjanSplitter.Configuration
         public typealias Effects = TarjanSplitter.Effects
         fileprivate static var _configurationIdentity: String {
-            "3f711d565b8a422b058affa6d670c137f8bc0f2a86651030c41c9ef0ec7ddb2f"
+            "e28d72bd1102aeb0c574695b4d83a0c2ae65bc709606e2524e166a3a6ba373fd"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
@@ -292,39 +305,39 @@ struct TarjanSplitter {
         }
         public enum Property: Hashable, CaseIterable, Sendable {
             case stackHoldsOpenStates
-            case groupsAreDisjoint
-            case pathFollowsTheWalk
+            case groupsAreComponents
+            case pathIsInDiscoveryOrder
             case answerCoversTheRequest
         }
         public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.stackHoldsOpenStates: "stackHoldsOpenStates",
-                .groupsAreDisjoint: "groupsAreDisjoint",
-                .pathFollowsTheWalk: "pathFollowsTheWalk",
+                .groupsAreComponents: "groupsAreComponents",
+                .pathIsInDiscoveryOrder: "pathIsInDiscoveryOrder",
                 .answerCoversTheRequest: "answerCoversTheRequest"]
         }
         public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.stackHoldsOpenStates: "stackHoldsOpenStates",
-                .groupsAreDisjoint: "groupsAreDisjoint",
-                .pathFollowsTheWalk: "pathFollowsTheWalk",
+                .groupsAreComponents: "groupsAreComponents",
+                .pathIsInDiscoveryOrder: "pathIsInDiscoveryOrder",
                 .answerCoversTheRequest: "answerCoversTheRequest"]
         }
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.stackHoldsOpenStates: "stackHoldsOpenStates",
-                .groupsAreDisjoint: "groupsAreDisjoint",
-                .pathFollowsTheWalk: "pathFollowsTheWalk",
+                .groupsAreComponents: "groupsAreComponents",
+                .pathIsInDiscoveryOrder: "pathIsInDiscoveryOrder",
                 .answerCoversTheRequest: "answerCoversTheRequest"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.stackHoldsOpenStates: .init(file: "TarjanSplitter.swift", line: 111, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                .groupsAreDisjoint: .init(file: "TarjanSplitter.swift", line: 116, column: 5, endLine: 119, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                .pathFollowsTheWalk: .init(file: "TarjanSplitter.swift", line: 122, column: 5, endLine: 126, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                .answerCoversTheRequest: .init(file: "TarjanSplitter.swift", line: 129, column: 5, endLine: 133, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift")]
+            [.stackHoldsOpenStates: .init(file: "TarjanSplitter.swift", line: 128, column: 5, endLine: 130, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+                .groupsAreComponents: .init(file: "TarjanSplitter.swift", line: 134, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+                .pathIsInDiscoveryOrder: .init(file: "TarjanSplitter.swift", line: 139, column: 5, endLine: 141, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+                .answerCoversTheRequest: .init(file: "TarjanSplitter.swift", line: 144, column: 5, endLine: 146, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "TarjanSplitter"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "3f711d565b8a422b058affa6d670c137f8bc0f2a86651030c41c9ef0ec7ddb2f"
+            "e28d72bd1102aeb0c574695b4d83a0c2ae65bc709606e2524e166a3a6ba373fd"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -475,11 +488,11 @@ struct TarjanSplitter {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["answer": .init(file: "TarjanSplitter.swift", line: 97, column: 5, endLine: 100, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                "split": .init(file: "TarjanSplitter.swift", line: 38, column: 5, endLine: 48, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                "startWalk": .init(file: "TarjanSplitter.swift", line: 65, column: 5, endLine: 70, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                "takeRequest": .init(file: "TarjanSplitter.swift", line: 60, column: 5, endLine: 62, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                "walk": .init(file: "TarjanSplitter.swift", line: 73, column: 5, endLine: 95, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift")]
+            ["answer": .init(file: "TarjanSplitter.swift", line: 98, column: 5, endLine: 101, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+                "split": .init(file: "TarjanSplitter.swift", line: 38, column: 5, endLine: 49, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+                "startWalk": .init(file: "TarjanSplitter.swift", line: 66, column: 5, endLine: 71, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+                "takeRequest": .init(file: "TarjanSplitter.swift", line: 61, column: 5, endLine: 63, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+                "walk": .init(file: "TarjanSplitter.swift", line: 74, column: 5, endLine: 96, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -1210,18 +1223,18 @@ struct TarjanSplitter {
         }
         private static func _invariant1(in state: Snapshot, model _model: TarjanSplitter,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`groupsAreDisjoint`
+            return _model.`groupsAreComponents`
         }
         private static func _invariant2(in state: Snapshot, model _model: TarjanSplitter,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`pathFollowsTheWalk`
+            return _model.`pathIsInDiscoveryOrder`
         }
         private static func _invariant3(in state: Snapshot, model _model: TarjanSplitter,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`answerCoversTheRequest`
         }
         public static var invariantProperties: [Property] {
-            [.stackHoldsOpenStates, .groupsAreDisjoint, .pathFollowsTheWalk, .answerCoversTheRequest]
+            [.stackHoldsOpenStates, .groupsAreComponents, .pathIsInDiscoveryOrder, .answerCoversTheRequest]
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
@@ -1231,11 +1244,11 @@ struct TarjanSplitter {
             if SwiftTLA._nativeSetContains(checking, .stackHoldsOpenStates), try !Self._invariant0(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .stackHoldsOpenStates)
             }
-            if SwiftTLA._nativeSetContains(checking, .groupsAreDisjoint), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .groupsAreDisjoint)
+            if SwiftTLA._nativeSetContains(checking, .groupsAreComponents), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .groupsAreComponents)
             }
-            if SwiftTLA._nativeSetContains(checking, .pathFollowsTheWalk), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .pathFollowsTheWalk)
+            if SwiftTLA._nativeSetContains(checking, .pathIsInDiscoveryOrder), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .pathIsInDiscoveryOrder)
             }
             if SwiftTLA._nativeSetContains(checking, .answerCoversTheRequest), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .answerCoversTheRequest)
@@ -1485,11 +1498,11 @@ struct TarjanSplitter {
         static var `stackHoldsOpenStates`: Self {
             Self(.stackHoldsOpenStates)
         }
-        static var `groupsAreDisjoint`: Self {
-            Self(.groupsAreDisjoint)
+        static var `groupsAreComponents`: Self {
+            Self(.groupsAreComponents)
         }
-        static var `pathFollowsTheWalk`: Self {
-            Self(.pathFollowsTheWalk)
+        static var `pathIsInDiscoveryOrder`: Self {
+            Self(.pathIsInDiscoveryOrder)
         }
         static var `answerCoversTheRequest`: Self {
             Self(.answerCoversTheRequest)
@@ -1538,7 +1551,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("8d4f633d7435464934a02af7e06d3b16bd7a49a14e18b959395d07a323f35f1a", _build + ":" + TarjanSplitterOutputRequests._swiftTLAOutputDigest, [])
+        return ("2c2181d3e28a3b37c9b41dacbf058144b1d7a721b59c568a8f380a9ee71fce67", _build + ":" + TarjanSplitterOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1555,16 +1568,16 @@ struct TarjanSplitter {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TarjanSplitter.swift:TarjanSplitter:9c35cefbfa634ce5")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TarjanSplitter.swift:TarjanSplitter:16c5149674141740")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("TarjanSplitter", "9c35cefbfa634ce5")
+        ("TarjanSplitter", "16c5149674141740")
     }
 
     func _swiftTLAChecks_split(_ nodes: @autoclosure () -> Set<Int>) throws {
-
+        try SwiftTLA._when(!asked)
     }
 }
 

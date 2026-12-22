@@ -2,18 +2,70 @@
 
 /// Finds the groups of states where a behavior could loop forever and keep every fairness promise.
 ///
-/// Out loud: split the states into groups, judge each one, and when part of a group might still
-/// work, split that part and judge it before the groups still waiting.
+/// Out loud: split the states into groups that reach one another, judge each group, and when part of a
+/// group might still work, split that part and judge its groups before the groups still waiting.
+///
+/// This is `LivenessChecker.fairComponents` as a composition. The splitter is Tarjan's algorithm, run as
+/// its own process; the judge decides one group in one step. The caller removes edges it does not allow
+/// before it numbers the graph.
 struct FairGroupSearch {
+    enum Phase: String, CaseIterable, Sendable {
+        case ready, searching, done
+
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
+            switch self {
+            case .ready:
+                return 0
+            case .searching:
+                return 1
+            case .done:
+                return 2
+            }
+        }
+
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+            hasher.combine(_formalSetIndex)
+        }
+
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+            hasher.combine(value._formalSetIndex)
+        }
+
+        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+            SwiftTLA._FormalHash.inputs(of: [.ready, .searching, .done] as [Self])
+
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
+        }
+
+        public static var defaultValue: Self {
+            .ready
+        }
+
+        public static var finiteValues: [Self] {
+            [.ready, .searching, .done]
+        }
+    }
+
+    /// The graph: states 1...nodeCount; the edges of state `s` are `targets[offsets[s - 1]..<offsets[s]]`.
     let nodeCount: Int
     let offsets: [Int]
     let targets: [Int]
+    /// The fairness promises: whether each is strong, which edges take it and where it is on.
     let conditionCount: Int
     let strong: [Bool]
     let takes: [Bool]
     let enabled: [Bool]
 
-    private(set) var splitter: GroupSplitter {
+    private(set) var splitter: TarjanSplitter {
         @storageRestrictions(initializes: _splitter) init(initialValue) {
             _splitter = initialValue
         }
@@ -30,7 +82,7 @@ struct FairGroupSearch {
         }
     }
 
-    private var _splitter: GroupSplitter
+    private var _splitter: TarjanSplitter
     private(set) var judge: GroupJudge {
         @storageRestrictions(initializes: _judge) init(initialValue) {
             _judge = initialValue
@@ -50,9 +102,11 @@ struct FairGroupSearch {
 
     private var _judge: GroupJudge
 
-    private(set) var started = false
-    private(set) var finished = false
+    private(set) var phase: Phase = .ready
+    /// Groups still to judge, the next first.
     private(set) var waiting: [Set<Int>] = []
+    /// The part of a rejected group still to split, or empty.
+    private(set) var retry: Set<Int> = []
     private(set) var fair: [Set<Int>] = []
     private(set) var rejected: [Set<Int>] = []
 
@@ -65,21 +119,28 @@ struct FairGroupSearch {
         self.strong = strong
         self.takes = takes
         self.enabled = enabled
-        splitter = GroupSplitter(nodeCount: nodeCount, offsets: offsets, targets: targets)
+        splitter = TarjanSplitter(nodeCount: nodeCount, offsets: offsets, targets: targets)
         judge = GroupJudge(nodeCount: nodeCount, offsets: offsets, targets: targets, conditionCount: conditionCount,
-                      strong: strong, takes: takes, enabled: enabled)
+                           strong: strong, takes: takes, enabled: enabled)
     }
 
     mutating func findFairGroups() throws {
-        try SwiftTLA._when(!started)
-        started = true
+        try SwiftTLA._when(phase == .ready)
         try splitter.split(Set(1..<nodeCount + 1))
+        phase = .searching
     }
 
+    /// One turn of the search: split the part a retry left, else judge the next group, else answer.
+    ///
+    /// SPIKE: this wants to be `@Process run() { while try await judgeNext() {} }`, but a model that holds
+    /// members cannot have a process of its own yet, so the caller drives it, and promises to (`@Fair`).
     mutating func judgeNext() throws {
-        try SwiftTLA._when(started && !finished)
-        if waiting.isEmpty {
-            finished = true
+        try SwiftTLA._when(phase == .searching && !splitter.asked)
+        if !retry.isEmpty {
+            try splitter.split(retry)
+            retry = []
+        } else if waiting.isEmpty {
+            phase = .done
             outputs.found(fair: fair, rejected: rejected)
         } else {
             let next = waiting[0]
@@ -87,60 +148,88 @@ struct FairGroupSearch {
             try judge.judge(next)
         }
     }
-    private mutating func splitterSaid(_ output: GroupSplitterOutput) throws {
+    private mutating func splitterSaid(_ output: TarjanSplitterOutput) {
         switch output {
         case .split(let groups): waiting = groups + waiting
         }
     }
-    private mutating func judgeSaid(_ output: GroupJudgeOutput) throws {
+    private mutating func judgeSaid(_ output: GroupJudgeOutput) {
         switch output {
         case .fair(let group): fair.append(group)
         case .unfair(let group): rejected.append(group)
         case .retry(let group, let part):
             rejected.append(group)
-            try splitter.split(part)
+            retry = part
         }
     }
 
-    func allStates(_ groups: [Set<Int>]) -> Set<Int> {
-        Set((1..<nodeCount + 1).filter { state in groups.contains { group in group.contains(state) } })
+    /// The states `seen` reaches inside `nodes`, by at most `rounds` edges.
+    func reach(_ seen: Set<Int>, inside nodes: Set<Int>, rounds: Int) -> Set<Int> {
+        let next = Set((1..<nodeCount + 1).filter { state in
+            nodes.contains(state) && (seen.contains(state) || seen.contains { source in
+                (offsets[source - 1]..<offsets[source]).contains { edge in targets[edge] == state }
+            })
+        })
+        return rounds == 0 ? seen : reach(next, inside: nodes, rounds: rounds - 1)
+    }
+
+    /// Every state of `group` reaches every other inside it.
+    func connected(_ group: Set<Int>) -> Bool {
+        group.allSatisfy { state in reach(Set([state]), inside: group, rounds: nodeCount) == group }
     }
 
     func count(_ groups: [Set<Int>]) -> Int {
         groups.reduce(0) { total, group in total + group.count }
     }
 
-    /// No state is in two fair groups, or in a fair group and a waiting one.
-    var fairAndWaitingGroupsNeverOverlap: Bool {
-        count(fair + waiting) == allStates(fair + waiting).count
+    func states(_ groups: [Set<Int>]) -> Set<Int> {
+        Set((1..<nodeCount + 1).filter { state in groups.contains { group in group.contains(state) } })
     }
 
-    /// Every group is a nonempty set of the graph's states.
-    var groupsAreStates: Bool {
-        (fair + rejected + waiting).allSatisfy { group in
-            !group.isEmpty && group.allSatisfy { state in state >= 1 && state <= nodeCount }
+    /// Promise `promise` holds in `group`: the group takes its action, or a weak promise is off somewhere in it,
+    /// or a strong one is off everywhere in it. Written again here, apart from the judge, so the claim checks it.
+    func keeps(_ promise: Int, in group: Set<Int>) -> Bool {
+        let taken = group.contains { state in
+            (offsets[state - 1]..<offsets[state]).contains { edge in
+                group.contains(targets[edge]) && takes[edge * conditionCount + promise - 1]
+            }
+        }
+        let off = group.filter { state in !enabled[(state - 1) * conditionCount + promise - 1] }
+        return taken || (strong[promise - 1] ? off.count == group.count : !off.isEmpty)
+    }
+
+    /// No state is in two fair groups, or in a fair group and a group still waiting.
+    var fairAndWaitingGroupsNeverOverlap: Bool {
+        count(fair + waiting) == states(fair + waiting).count
+    }
+
+    /// A fair group is a nonempty group of states that reach one another, and it keeps every promise.
+    var fairGroupsAreFair: Bool {
+        fair.allSatisfy { group in
+            !group.isEmpty && connected(group)
+                && (1..<conditionCount + 1).allSatisfy { promise in keeps(promise, in: group) }
         }
     }
 
-    /// The work left is bounded: waiting and fair groups hold distinct states, and every judged group
-    /// uses up at least one state that no waiting group holds again.
-    var workIsBounded: Bool {
-        count(fair + waiting) + rejected.count <= nodeCount * (nodeCount + 1)
+    /// A retry splits a strictly smaller part of the group it came from.
+    var retriesShrink: Bool {
+        retry.isEmpty || (!rejected.isEmpty && retry.isSubset(of: rejected[rejected.count - 1])
+            && retry.count < rejected[rejected.count - 1].count)
     }
 
-    var finishes: TemporalProperty { .eventually(finished) }
+    var finishes: TemporalProperty { .eventually(phase == .done) }
 
     struct State {
-        var started = false
-        var finished = false
+        var phase: Phase = .ready
         var waiting: [Set<Int>] = []
+        var retry: Set<Int> = []
         var fair: [Set<Int>] = []
         var rejected: [Set<Int>] = []
 
-        public init(started: SwiftTLA.TLAValue.BooleanLiteralType = false, finished: SwiftTLA.TLAValue.BooleanLiteralType = false, waiting: [Set<Int>] = [], fair: [Set<Int>] = [], rejected: [Set<Int>] = []) {
-            self.started = started
-            self.finished = finished
+        public init(phase: Phase = .ready, waiting: [Set<Int>] = [], retry: Set<Int> = [], fair: [Set<Int>] = [], rejected: [Set<Int>] = []) {
+            self.phase = phase
             self.waiting = waiting
+            self.retry = retry
             self.fair = fair
             self.rejected = rejected
         }
@@ -148,11 +237,11 @@ struct FairGroupSearch {
         public typealias Effects = FairGroupSearchOutputRequests
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.started: .init(swiftName: "started", formalName: "started"), \State.finished: .init(swiftName: "finished", formalName: "finished"), \State.waiting: .init(swiftName: "waiting", formalName: "waiting"), \State.fair: .init(swiftName: "fair", formalName: "fair"), \State.rejected: .init(swiftName: "rejected", formalName: "rejected")]
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.waiting: .init(swiftName: "waiting", formalName: "waiting"), \State.retry: .init(swiftName: "retry", formalName: "retry"), \State.fair: .init(swiftName: "fair", formalName: "fair"), \State.rejected: .init(swiftName: "rejected", formalName: "rejected")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.started: "started", \State.finished: "finished", \State.waiting: "waiting", \State.fair: "fair", \State.rejected: "rejected"]
+            [\State.phase: "phase", \State.waiting: "waiting", \State.retry: "retry", \State.fair: "fair", \State.rejected: "rejected"]
         }
     }
 
@@ -187,7 +276,7 @@ struct FairGroupSearch {
         public typealias Configuration = FairGroupSearch.Configuration
         public typealias Effects = FairGroupSearch.Effects
         fileprivate static var _configurationIdentity: String {
-            "50a4630f31113d991198445dd16a2548651a6192cd9e8a63abfde0947df26f62"
+            "b64a760cf27216292f32d7289b3cd67d42a8d67638132df4bd1a5fa0cb4c65c4"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
@@ -227,7 +316,7 @@ struct FairGroupSearch {
             "FairGroupSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "50a4630f31113d991198445dd16a2548651a6192cd9e8a63abfde0947df26f62"
+            "b64a760cf27216292f32d7289b3cd67d42a8d67638132df4bd1a5fa0cb4c65c4"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -235,11 +324,11 @@ struct FairGroupSearch {
             return try Self.initialOutcomes(configuration: configuration)
         }
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "started")!, value: SwiftTLA.TLAValue.bool(state.started)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "waiting")!, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(state.waiting)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fair")!, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(state.fair)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rejected")!, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(state.rejected))])
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try FairGroupSearch.OwnMachine._nativeFormalValue2(state.phase)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "waiting")!, value: try FairGroupSearch.OwnMachine._nativeFormalValue4(state.waiting)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "retry")!, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(state.retry)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fair")!, value: try FairGroupSearch.OwnMachine._nativeFormalValue4(state.fair)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rejected")!, value: try FairGroupSearch.OwnMachine._nativeFormalValue4(state.rejected))])
         }
         public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
             try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
@@ -298,7 +387,7 @@ struct FairGroupSearch {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "started")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, SwiftTLA._nativeFormalProjectionToken(validating: "waiting")!, SwiftTLA._nativeFormalProjectionToken(validating: "fair")!, SwiftTLA._nativeFormalProjectionToken(validating: "rejected")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "waiting")!, SwiftTLA._nativeFormalProjectionToken(validating: "retry")!, SwiftTLA._nativeFormalProjectionToken(validating: "fair")!, SwiftTLA._nativeFormalProjectionToken(validating: "rejected")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
@@ -306,21 +395,21 @@ struct FairGroupSearch {
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.fair, FairGroupSearch.OwnMachine._nativeFormalVisit6)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.finished, FairGroupSearch.OwnMachine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.rejected, FairGroupSearch.OwnMachine._nativeFormalVisit6)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.fair, FairGroupSearch.OwnMachine._nativeFormalVisit7)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, FairGroupSearch.OwnMachine._nativeFormalVisit11)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.rejected, FairGroupSearch.OwnMachine._nativeFormalVisit7)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot._value__swiftTLA_effects_5) {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             }
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.started, FairGroupSearch.OwnMachine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.waiting, FairGroupSearch.OwnMachine._nativeFormalVisit6)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.retry, FairGroupSearch.OwnMachine._nativeFormalVisit6)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.waiting, FairGroupSearch.OwnMachine._nativeFormalVisit7)
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["findFairGroups": .init(file: "FairGroupSearch.swift", line: 42, column: 5, endLine: 46, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
-                "judgeNext": .init(file: "FairGroupSearch.swift", line: 48, column: 5, endLine: 58, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift")]
+            ["findFairGroups": .init(file: "FairGroupSearch.swift", line: 53, column: 5, endLine: 57, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
+                "judgeNext": .init(file: "FairGroupSearch.swift", line: 63, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -334,31 +423,34 @@ struct FairGroupSearch {
                         try SwiftTLA._nativeFormalProjection([])
                     }
                     evaluatingInitializerOrdinal = 0
-                    let _value_started_0: SwiftTLA.TLAValue.BooleanLiteralType = false
+                    let _value_phase_0: Phase = Phase.`ready`
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.started == _value_started_0 else {
+                    let _initialValueOrder0 = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        return FairGroupSearch.OwnMachine._nativeValueRank12(lhs) < FairGroupSearch.OwnMachine._nativeValueRank12(rhs)
+                    }
+                    guard _selectedInitial == nil || !(_initialValueOrder0(_selectedInitial!.phase, _value_phase_0) || _initialValueOrder0(_value_phase_0, _selectedInitial!.phase)) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_started_0] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_started_0))])
+                    evaluatingInitialBindings = { [_value_phase_0] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try FairGroupSearch.OwnMachine._nativeFormalValue2(_value_phase_0))])
                     }
                     evaluatingInitializerOrdinal = 1
-                    let _value_finished_1: SwiftTLA.TLAValue.BooleanLiteralType = false
+                    let _value_waiting_1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = [Set<SwiftTLA.TLAValue.IntegerLiteralType>]()
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.finished == _value_finished_1 else {
+                    guard _selectedInitial == nil || _selectedInitial!.waiting == _value_waiting_1 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_started_0, _value_finished_1] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_started_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_finished_1))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_waiting_1] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try FairGroupSearch.OwnMachine._nativeFormalValue2(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try FairGroupSearch.OwnMachine._nativeFormalValue4(_value_waiting_1))])
                     }
                     evaluatingInitializerOrdinal = 2
-                    let _value_waiting_2: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = [Set<SwiftTLA.TLAValue.IntegerLiteralType>]()
+                    let _value_retry_2: Set<SwiftTLA.TLAValue.IntegerLiteralType> = SwiftTLA._nativeSet([], as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self)
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.waiting == _value_waiting_2 else {
+                    guard _selectedInitial == nil || _selectedInitial!.retry == _value_retry_2 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_started_0, _value_finished_1, _value_waiting_2] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_started_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_finished_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(_value_waiting_2))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_waiting_1, _value_retry_2] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try FairGroupSearch.OwnMachine._nativeFormalValue2(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try FairGroupSearch.OwnMachine._nativeFormalValue4(_value_waiting_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(_value_retry_2))])
                     }
                     evaluatingInitializerOrdinal = 3
                     let _value_fair_3: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = [Set<SwiftTLA.TLAValue.IntegerLiteralType>]()
@@ -366,8 +458,8 @@ struct FairGroupSearch {
                     guard _selectedInitial == nil || _selectedInitial!.fair == _value_fair_3 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_started_0, _value_finished_1, _value_waiting_2, _value_fair_3] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_started_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_finished_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(_value_waiting_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(_value_fair_3))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_waiting_1, _value_retry_2, _value_fair_3] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try FairGroupSearch.OwnMachine._nativeFormalValue2(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try FairGroupSearch.OwnMachine._nativeFormalValue4(_value_waiting_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(_value_retry_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try FairGroupSearch.OwnMachine._nativeFormalValue4(_value_fair_3))])
                     }
                     evaluatingInitializerOrdinal = 4
                     let _value_rejected_4: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = [Set<SwiftTLA.TLAValue.IntegerLiteralType>]()
@@ -375,13 +467,13 @@ struct FairGroupSearch {
                     guard _selectedInitial == nil || _selectedInitial!.rejected == _value_rejected_4 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_started_0, _value_finished_1, _value_waiting_2, _value_fair_3, _value_rejected_4] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_started_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_finished_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(_value_waiting_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(_value_fair_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(_value_rejected_4))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_waiting_1, _value_retry_2, _value_fair_3, _value_rejected_4] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try FairGroupSearch.OwnMachine._nativeFormalValue2(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try FairGroupSearch.OwnMachine._nativeFormalValue4(_value_waiting_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try FairGroupSearch.OwnMachine._nativeFormalValue3(_value_retry_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try FairGroupSearch.OwnMachine._nativeFormalValue4(_value_fair_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try FairGroupSearch.OwnMachine._nativeFormalValue4(_value_rejected_4))])
                     }
                     evaluatingInitializerOrdinal = 5
                     let _value__swiftTLA_effects_5: [SwiftTLA.TransitionEffectObservation] = []
                     evaluatingInitializerOrdinal = nil
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(started: _value_started_0, finished: _value_finished_1, waiting: _value_waiting_2, fair: _value_fair_3, rejected: _value_rejected_4), _value__swiftTLA_effects_5: _value__swiftTLA_effects_5))
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, waiting: _value_waiting_1, retry: _value_retry_2, fair: _value_fair_3, rejected: _value_rejected_4), _value__swiftTLA_effects_5: _value__swiftTLA_effects_5))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -435,7 +527,7 @@ struct FairGroupSearch {
                     try SwiftTLA._authoredStep($0.`findFairGroups`())
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(started: _next.started, finished: _next.finished, waiting: _next.waiting, fair: _next.fair, rejected: _next.rejected), _value__swiftTLA_effects_5: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, waiting: _next.waiting, retry: _next.retry, fair: _next.fair, rejected: _next.rejected), _value__swiftTLA_effects_5: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -460,7 +552,7 @@ struct FairGroupSearch {
                     try SwiftTLA._authoredStep($0.`judgeNext`())
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(started: _next.started, finished: _next.finished, waiting: _next.waiting, fair: _next.fair, rejected: _next.rejected), _value__swiftTLA_effects_5: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, waiting: _next.waiting, retry: _next.retry, fair: _next.fair, rejected: _next.rejected), _value__swiftTLA_effects_5: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -720,8 +812,11 @@ struct FairGroupSearch {
             return [:]
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
-                        true
+            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "judgeNext", isStrong: false, matches: { action in
+                        if case .judgeNext = action {
+                            return true
+                        };
+                        return false
                     }, changes: nil)]
 
             return _fairness.sorted {
@@ -788,7 +883,7 @@ struct FairGroupSearch {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: FairGroupSearch) throws -> Self {
-            Self(execution: Snapshot(state: State(started: _model.started, finished: _model.finished, waiting: _model.waiting, fair: _model.fair, rejected: _model.rejected), _value__swiftTLA_effects_5: []), configuration: configuration)
+            Self(execution: Snapshot(state: State(phase: _model.phase, waiting: _model.waiting, retry: _model.retry, fair: _model.fair, rejected: _model.rejected), _value__swiftTLA_effects_5: []), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: FairGroupSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairGroupSearch {
@@ -806,27 +901,59 @@ struct FairGroupSearch {
                     SwiftTLA.TLAValue.bool(element)
                 })
         }
-        private static func _nativeFormalValue2(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
+        private static func _nativeFormalValue2(_ value: Phase) throws -> SwiftTLA.TLAValue {
+            return try { () throws -> SwiftTLA.TLAValue in
+                switch value {
+                case .`done`:
+                    return SwiftTLA._nativeFormalString("done")
+                case .`ready`:
+                    return SwiftTLA._nativeFormalString("ready")
+                case .`searching`:
+                    return SwiftTLA._nativeFormalString("searching")
+                }
+            }()
+        }
+        private static func _nativeFormalValue3(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
             return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
                 SwiftTLA._nativeFormalInt(element)
             }
         }
-        private static func _nativeFormalValue3(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) throws -> SwiftTLA.TLAValue {
+        private static func _nativeFormalValue4(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                    try FairGroupSearch.OwnMachine._nativeFormalValue2(element)
+                    try FairGroupSearch.OwnMachine._nativeFormalValue3(element)
                 })
         }
-        private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.integer(value)
         }
-        private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.members(value, FairGroupSearch.OwnMachine._nativeFormalVisit4)
+        private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.members(value, FairGroupSearch.OwnMachine._nativeFormalVisit5)
         }
-        private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, FairGroupSearch.OwnMachine._nativeFormalVisit5)
+        private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.sequence(value, FairGroupSearch.OwnMachine._nativeFormalVisit6)
         }
-        private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.boolean(value)
+        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("done"))
+        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("ready"))
+        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("searching"))
+        private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
+            switch value {
+            case .`done`:
+                try out.literal(FairGroupSearch.OwnMachine._nativeFormalLiteral8)
+            case .`ready`:
+                try out.literal(FairGroupSearch.OwnMachine._nativeFormalLiteral9)
+            case .`searching`:
+                try out.literal(FairGroupSearch.OwnMachine._nativeFormalLiteral10)
+            }
+        }
+        private static func _nativeValueRank12(_ value: Phase) -> SwiftTLA.TLAValue.IntegerLiteralType {
+            switch value {
+            case .`done`:
+                return 0
+            case .`ready`:
+                return 1
+            case .`searching`:
+                return 2
+            }
         }
     }
 
@@ -879,7 +1006,7 @@ struct FairGroupSearch {
     private mutating func _swiftTLATakeOutputs_splitter(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
         for _output in SwiftTLA._takeOwnedOutputs(since: _start, requester: _splitter._swiftTLARequester) {
             do {
-                try SwiftTLA._authoredStep(`splitterSaid`(try GroupSplitter.Machine._liveOutput(_output)))
+                try SwiftTLA._authoredStep(`splitterSaid`(try TarjanSplitter.Machine._liveOutput(_output)))
             } catch {
                 SwiftTLA._failOwnedOutputs(error)
             }
@@ -905,9 +1032,9 @@ struct FairGroupSearch {
 
     public struct OwnedState {
         public let `own`: FairGroupSearch.State
-        public let `splitter`: GroupSplitter.Machine._OwnedState
+        public let `splitter`: TarjanSplitter.Machine._OwnedState
         public let `judge`: GroupJudge.Machine._OwnedState
-        public init(`own`: FairGroupSearch.State, `splitter`: GroupSplitter.Machine._OwnedState, `judge`: GroupJudge.Machine._OwnedState) {
+        public init(`own`: FairGroupSearch.State, `splitter`: TarjanSplitter.Machine._OwnedState, `judge`: GroupJudge.Machine._OwnedState) {
             self.`own` = `own`
             self.`splitter` = `splitter`
             self.`judge` = `judge`
@@ -925,11 +1052,11 @@ struct FairGroupSearch {
         static var `fairAndWaitingGroupsNeverOverlap`: Self {
             Self(.`fairAndWaitingGroupsNeverOverlap`)
         }
-        static var `groupsAreStates`: Self {
-            Self(.`groupsAreStates`)
+        static var `fairGroupsAreFair`: Self {
+            Self(.`fairGroupsAreFair`)
         }
-        static var `workIsBounded`: Self {
-            Self(.`workIsBounded`)
+        static var `retriesShrink`: Self {
+            Self(.`retriesShrink`)
         }
     }
 
@@ -938,14 +1065,14 @@ struct FairGroupSearch {
         model.`fairAndWaitingGroupsNeverOverlap`
         }
         fileprivate static func _readInvariant1(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            model.`groupsAreStates`
+            model.`fairGroupsAreFair`
         }
         fileprivate static func _readInvariant2(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            model.`workIsBounded`
+            model.`retriesShrink`
         }
         public typealias _OwnedState = FairGroupSearch.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(own: FairGroupSearch.State(started: _model.started, finished: _model.finished, waiting: _model.waiting, fair: _model.fair, rejected: _model.rejected), splitter: GroupSplitter.Machine._ownedState(_model._splitter), judge: GroupJudge.Machine._ownedState(_model._judge))
+            _OwnedState(own: FairGroupSearch.State(phase: _model.phase, waiting: _model.waiting, retry: _model.retry, fair: _model.fair, rejected: _model.rejected), splitter: TarjanSplitter.Machine._ownedState(_model._splitter), judge: GroupJudge.Machine._ownedState(_model._judge))
         }
 
         public typealias _Invariant = FairGroupSearch.MachineInvariant
@@ -1030,7 +1157,7 @@ struct FairGroupSearch {
         /// and the inside steps of each member. A member's other actions are not the system's.
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(FairGroupSearch.OwnMachine.Action)
-            case `_inside_splitter`(GroupSplitter.Machine.Action)
+            case `_inside_splitter`(TarjanSplitter.Machine.Action)
             case `_inside_judge`(GroupJudge.Machine.Action)
             case `_input_findFairGroups`(FairGroupSearch.OwnMachine.Action)
             public static let `findFairGroups` = SystemActions().`findFairGroups`._value
@@ -1094,15 +1221,15 @@ struct FairGroupSearch {
 
         public enum Property: Hashable, CaseIterable, Sendable {
             case `fairAndWaitingGroupsNeverOverlap`
-            case `groupsAreStates`
-            case `workIsBounded`
+            case `fairGroupsAreFair`
+            case `retriesShrink`
             case `finishes`
             case `self`(FairGroupSearch.OwnMachine.Property)
-            case `splitter`(GroupSplitter.Machine.Property)
+            case `splitter`(TarjanSplitter.Machine.Property)
             case `judge`(GroupJudge.Machine.Property)
 
             public static var allCases: [Property] {
-                [.`fairAndWaitingGroupsNeverOverlap`, .`groupsAreStates`, .`workIsBounded`, .`finishes`] + _SwiftTLASystem.memberProperties
+                [.`fairAndWaitingGroupsNeverOverlap`, .`fairGroupsAreFair`, .`retriesShrink`, .`finishes`] + _SwiftTLASystem.memberProperties
             }
         }
 
@@ -1121,9 +1248,9 @@ struct FairGroupSearch {
             return memberAction
         },
         property: Property.`self`),
-            SwiftTLA.SystemMember(GroupSplitter.Machine.self, role: "splitter",
+            SwiftTLA.SystemMember(TarjanSplitter.Machine.self, role: "splitter",
                 configuration: { _configuration in
-                    GroupSplitter.Configuration(nodeCount: _configuration.`nodeCount`, offsets: _configuration.`offsets`, targets: _configuration.`targets`)
+                    TarjanSplitter.Configuration(nodeCount: _configuration.`nodeCount`, offsets: _configuration.`offsets`, targets: _configuration.`targets`)
                 },
                 action: Action.`_inside_splitter`,
                 memberAction: { action in
@@ -1159,13 +1286,13 @@ struct FairGroupSearch {
         }
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
-                SwiftTLA.SystemOutputSite(from: 1, GroupSplitter.Machine.self,
-                    method: "splitterSaid", location: .init(file: "FairGroupSearch.swift", line: 60, column: 5, endLine: 65, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
+                SwiftTLA.SystemOutputSite(from: 1, TarjanSplitter.Machine.self,
+                    method: "splitterSaid", location: .init(file: "FairGroupSearch.swift", line: 78, column: 5, endLine: 83, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`splitterSaid`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 2, GroupJudge.Machine.self,
-                    method: "judgeSaid", location: .init(file: "FairGroupSearch.swift", line: 67, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
+                    method: "judgeSaid", location: .init(file: "FairGroupSearch.swift", line: 85, column: 5, endLine: 94, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`judgeSaid`(_output))
                     })
@@ -1187,7 +1314,7 @@ struct FairGroupSearch {
 
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
-            SwiftTLA.SystemHandler(from: 1, GroupSplitter.Machine.self,
+            SwiftTLA.SystemHandler(from: 1, TarjanSplitter.Machine.self,
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`splitterSaid`(_output))
                 },
@@ -1243,10 +1370,10 @@ struct FairGroupSearch {
             .invariant(.`fairAndWaitingGroupsNeverOverlap`, name: "fairAndWaitingGroupsNeverOverlap", swiftName: "fairAndWaitingGroupsNeverOverlap") {
                 Self._readInvariant0($0)
             },
-            .invariant(.`groupsAreStates`, name: "groupsAreStates", swiftName: "groupsAreStates") {
+            .invariant(.`fairGroupsAreFair`, name: "fairGroupsAreFair", swiftName: "fairGroupsAreFair") {
                 Self._readInvariant1($0)
             },
-            .invariant(.`workIsBounded`, name: "workIsBounded", swiftName: "workIsBounded") {
+            .invariant(.`retriesShrink`, name: "retriesShrink", swiftName: "retriesShrink") {
                 Self._readInvariant2($0)
             },
             .temporal(.`finishes`, name: "finishes") {
@@ -1263,7 +1390,7 @@ struct FairGroupSearch {
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> FairGroupSearch {
             try SwiftTLA._buildAuthoredModel { () throws -> FairGroupSearch in
-                var _system = FairGroupSearch(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self), _state: try _models._ownMachine(as: FairGroupSearch.OwnMachine.self).state, splitter: try _models.model(1, as: GroupSplitter.Machine.self), judge: try _models.model(2, as: GroupJudge.Machine.self))
+                var _system = FairGroupSearch(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self), _state: try _models._ownMachine(as: FairGroupSearch.OwnMachine.self).state, splitter: try _models.model(1, as: TarjanSplitter.Machine.self), judge: try _models.model(2, as: GroupJudge.Machine.self))
 
                 if let _idle = _models._isIdle {
                     _system._swiftTLAIsIdle = _idle
@@ -1275,7 +1402,7 @@ struct FairGroupSearch {
         public static func requesting(_ _model: FairGroupSearch, base _base: SwiftTLA.TLAValue.IntegerLiteralType) -> FairGroupSearch {
             var _system = _model
             _system = FairGroupSearch.OwnMachine._systemRequesting(_system, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 0))
-            _system.`_splitter` = GroupSplitter.Machine._systemRequesting(_system.`_splitter`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 1))
+            _system.`_splitter` = TarjanSplitter.Machine._systemRequesting(_system.`_splitter`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 1))
             _system.`_judge` = GroupJudge.Machine._systemRequesting(_system.`_judge`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 2))
             return _system
         }
@@ -1302,12 +1429,12 @@ struct FairGroupSearch {
         public static func store(_ _model: FairGroupSearch, into _models: SwiftTLA.SystemModels) throws
             -> [SwiftTLA.SystemMemberState] {
             [try _models.stored(0, as: FairGroupSearch.OwnMachine.self, _model),
-                try _models.stored(1, as: GroupSplitter.Machine.self, _model.`_splitter`),
+                try _models.stored(1, as: TarjanSplitter.Machine.self, _model.`_splitter`),
                 try _models.stored(2, as: GroupJudge.Machine.self, _model.`_judge`)]
         }
     }
 
-    init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], splitter: GroupSplitter, judge: GroupJudge, started: SwiftTLA.TLAValue.BooleanLiteralType, finished: SwiftTLA.TLAValue.BooleanLiteralType, waiting: [Set<Int>], fair: [Set<Int>], rejected: [Set<Int>]) {
+    init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], splitter: TarjanSplitter, judge: GroupJudge, phase: Phase, waiting: [Set<Int>], retry: Set<Int>, fair: [Set<Int>], rejected: [Set<Int>]) {
         self.nodeCount = nodeCount
         self.offsets = offsets
         self.targets = targets
@@ -1317,9 +1444,9 @@ struct FairGroupSearch {
         self.enabled = enabled
         self._splitter = splitter
         self._judge = judge
-        self.started = started
-        self.finished = finished
+        self.phase = phase
         self.waiting = waiting
+        self.retry = retry
         self.fair = fair
         self.rejected = rejected
     }
@@ -1332,7 +1459,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("f1c2204f620b5f91298b7922e3e7bc896254baba4d5c7aa065f80aa885fd5ac8", _build + ":" + FairGroupSearchOutputRequests._swiftTLAOutputDigest, [GroupSplitter.self, GroupJudge.self])
+        return ("4800c0625a8967a02e6d27c9e41e7d9fbd13ab5566fa51c5ceb2d2654600d5d6", _build + ":" + FairGroupSearchOutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1341,32 +1468,32 @@ struct FairGroupSearch {
         SwiftTLA.OwnedOutputGraph(
             model: "FairGroupSearch",
             outputs: ["found"],
-            actions: ["findFairGroups": .init(emits: [], calls: [.init(member: "splitter", action: "split")]), "judgeNext": .init(emits: ["found"], calls: [.init(member: "judge", action: "judge")])],
-            handlers: [.init(member: "splitter", method: "splitterSaid", arms: [.init(cases: ["split"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 63)]), .init(member: "judge", method: "judgeSaid", arms: [.init(cases: ["fair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 70), .init(cases: ["unfair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 71), .init(cases: ["retry"], reach: .init(emits: [], calls: [.init(member: "splitter", action: "split")]), file: "SwiftTLA/FairGroupSearch.swift", line: 72)])],
+            actions: ["findFairGroups": .init(emits: [], calls: [.init(member: "splitter", action: "split")]), "judgeNext": .init(emits: ["found"], calls: [.init(member: "judge", action: "judge"), .init(member: "splitter", action: "split")])],
+            handlers: [.init(member: "splitter", method: "splitterSaid", arms: [.init(cases: ["split"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 81)]), .init(member: "judge", method: "judgeSaid", arms: [.init(cases: ["fair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 88), .init(cases: ["unfair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 89), .init(cases: ["retry"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 90)])],
             members: ["judge": {
                         GroupJudge._swiftTLAOutputGraph
                     }, "splitter": {
-                        GroupSplitter._swiftTLAOutputGraph
+                        TarjanSplitter._swiftTLAOutputGraph
                     }]
         )
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairGroupSearch.swift:FairGroupSearch:e8c6681afe1de5ca")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairGroupSearch.swift:FairGroupSearch:f2098efdbddf8147")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("FairGroupSearch", "e8c6681afe1de5ca")
+        ("FairGroupSearch", "f2098efdbddf8147")
     }
 
     func _swiftTLAChecks_findFairGroups() throws {
-        try SwiftTLA._when(!started)
+        try SwiftTLA._when(phase == .ready)
     }
 
     func _swiftTLAChecks_judgeNext() throws {
-        try SwiftTLA._when(started && !finished)
+        try SwiftTLA._when(phase == .searching && !splitter.asked)
     }
 
     func _swiftTLAMovedChecks_findFairGroups(_ _swiftTLAMoving: Int) throws {
@@ -1449,6 +1576,9 @@ nonisolated struct FairGroupSearchOutputRequests: SwiftTLA.WiredEffects {
     }
 }
 
+extension FairGroupSearch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
 extension FairGroupSearch.State: SwiftTLA._AuthoredModelState {
 }
 
@@ -1456,10 +1586,10 @@ extension FairGroupSearch: SwiftTLA.SystemMemberModel {
 }
 
 extension FairGroupSearch {
-    fileprivate init(_swiftTLASystemLoading _swiftTLAConfiguration: Configuration, _state _swiftTLAState: State, splitter _swiftTLAMember0: GroupSplitter, judge _swiftTLAMember1: GroupJudge) {
-        self.`started` = _swiftTLAState.`started`
-        self.`finished` = _swiftTLAState.`finished`
+    fileprivate init(_swiftTLASystemLoading _swiftTLAConfiguration: Configuration, _state _swiftTLAState: State, splitter _swiftTLAMember0: TarjanSplitter, judge _swiftTLAMember1: GroupJudge) {
+        self.`phase` = _swiftTLAState.`phase`
         self.`waiting` = _swiftTLAState.`waiting`
+        self.`retry` = _swiftTLAState.`retry`
         self.`fair` = _swiftTLAState.`fair`
         self.`rejected` = _swiftTLAState.`rejected`
         self.`nodeCount` = _swiftTLAConfiguration.`nodeCount`
@@ -1476,9 +1606,9 @@ extension FairGroupSearch {
 
 extension FairGroupSearch {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`started` = _swiftTLAState.`started`
-        self.`finished` = _swiftTLAState.`finished`
+        self.`phase` = _swiftTLAState.`phase`
         self.`waiting` = _swiftTLAState.`waiting`
+        self.`retry` = _swiftTLAState.`retry`
         self.`fair` = _swiftTLAState.`fair`
         self.`rejected` = _swiftTLAState.`rejected`
         self.`nodeCount` = _swiftTLAConfiguration.`nodeCount`
@@ -1488,7 +1618,7 @@ extension FairGroupSearch {
         self.`strong` = _swiftTLAConfiguration.`strong`
         self.`takes` = _swiftTLAConfiguration.`takes`
         self.`enabled` = _swiftTLAConfiguration.`enabled`
-        self.`_splitter` = GroupSplitter(nodeCount: _swiftTLAConfiguration.`nodeCount`, offsets: _swiftTLAConfiguration.`offsets`, targets: _swiftTLAConfiguration.`targets`)
+        self.`_splitter` = TarjanSplitter(nodeCount: _swiftTLAConfiguration.`nodeCount`, offsets: _swiftTLAConfiguration.`offsets`, targets: _swiftTLAConfiguration.`targets`)
         self.`_judge` = GroupJudge(nodeCount: _swiftTLAConfiguration.`nodeCount`, offsets: _swiftTLAConfiguration.`offsets`, targets: _swiftTLAConfiguration.`targets`, conditionCount: _swiftTLAConfiguration.`conditionCount`, strong: _swiftTLAConfiguration.`strong`, takes: _swiftTLAConfiguration.`takes`, enabled: _swiftTLAConfiguration.`enabled`)
     }
 }

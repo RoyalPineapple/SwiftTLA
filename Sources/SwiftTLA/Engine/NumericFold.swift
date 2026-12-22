@@ -17,7 +17,7 @@
 /// ## Addition algorithm
 ///
 /// The `cancel` step takes the last negative operand and last nonnegative operand and adds them together.
-/// An addition of different signs fits within the configured range. The action removes both original operands and appends the combined value to the appropriate sign array.
+/// An addition of different signs fits within the configured range. The step removes both original operands and appends the combined value to the appropriate sign array.
 /// Each such step reduces the total number of operands by one. The exact sum remains the same.
 ///
 /// Once one sign array is empty, the remaining operands all have the same sign. The process moves on to `accumulate`.
@@ -27,7 +27,8 @@
 /// The step sets `overflow` and the process finishes. Otherwise it returns the accumulated `total`.
 ///
 /// `NativeMachineOperations.swift` constructs the generated machine for integer sums and runs it within `steps(for:cap:)`.
-/// This bound accounts for the cancellations, accumulated values and final transition.
+/// That bound counts at most one `cancel` for each operand but the last, one `accumulate` for each operand left, and the last
+/// `cancel` and `accumulate`, which find nothing to do.
 ///
 /// ## Independent mathematical evidence
 ///
@@ -39,7 +40,7 @@
 /// `cancellationConservesExactSum` checks that every cancellation preserves the independent sum.
 /// `accumulationMatchesExactPrefix` checks that `total` equals the exact sum of the accumulated prefix.
 /// `resultMatchesMathematicalSum` checks that overflow occurs exactly when the original sum is outside the range, and otherwise that the returned sum is exact.
-/// The other invariants check the sign separation, representable total and completeness of accumulation. `terminates` requires completion of the finite fold.
+/// The other invariants check the sign separation, representable total and completeness of accumulation. `terminates` requires the fold to finish: the process is weakly fair, and each step removes an operand or accumulates one.
 package struct NumericFold {
     let operands: [Int]
     let minimum: Int
@@ -62,7 +63,8 @@ package struct NumericFold {
         minimum <= 0 && maximum >= 0 && operands.allSatisfy { operand in operand >= minimum && operand <= maximum }
     }
 
-    /// A step count strictly greater than the most cancellations and accumulated operands of any run.
+    /// A step count strictly greater than any run takes: `count - 1` cancellations at most, an accumulation for
+    /// each operand left, and a last `cancel` and `accumulate` that say false.
     static func steps(for count: Int, cap: Int) -> Int { count < cap - 3 ? count + 3 : cap }
 
     static func fits(total: Int, adding operand: Int, minimum: Int, maximum: Int) -> Bool {
@@ -323,12 +325,12 @@ package struct NumericFold {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cancelledOperandsKeepTheirSign: .init(file: "NumericFold.swift", line: 107, column: 5, endLine: 111, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
-                .accumulationStaysRepresentable: .init(file: "NumericFold.swift", line: 112, column: 5, endLine: 114, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
-                .successAccumulatesEveryRemainingValue: .init(file: "NumericFold.swift", line: 115, column: 5, endLine: 117, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
-                .cancellationConservesExactSum: .init(file: "NumericFold.swift", line: 152, column: 5, endLine: 154, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
-                .accumulationMatchesExactPrefix: .init(file: "NumericFold.swift", line: 155, column: 5, endLine: 158, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
-                .resultMatchesMathematicalSum: .init(file: "NumericFold.swift", line: 159, column: 5, endLine: 163, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift")]
+            [.cancelledOperandsKeepTheirSign: .init(file: "NumericFold.swift", line: 109, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+                .accumulationStaysRepresentable: .init(file: "NumericFold.swift", line: 114, column: 5, endLine: 116, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+                .successAccumulatesEveryRemainingValue: .init(file: "NumericFold.swift", line: 117, column: 5, endLine: 119, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+                .cancellationConservesExactSum: .init(file: "NumericFold.swift", line: 154, column: 5, endLine: 156, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+                .accumulationMatchesExactPrefix: .init(file: "NumericFold.swift", line: 157, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+                .resultMatchesMathematicalSum: .init(file: "NumericFold.swift", line: 161, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "NumericFold"
@@ -497,8 +499,8 @@ package struct NumericFold {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["accumulate": .init(file: "NumericFold.swift", line: 95, column: 5, endLine: 105, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
-                "cancel": .init(file: "NumericFold.swift", line: 81, column: 5, endLine: 92, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift")]
+            ["accumulate": .init(file: "NumericFold.swift", line: 97, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+                "cancel": .init(file: "NumericFold.swift", line: 83, column: 5, endLine: 94, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []

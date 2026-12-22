@@ -167,22 +167,22 @@ struct LevelKeepingTraceSearch {
         return true
     }
 
-    /// Reads the next edge of `current` and visits its target if it is new. False when every edge is read or
-    /// the goal is found.
+    /// Reads the next edge of `current` and visits its target if it is new. False when every edge is read, and
+    /// at the edge that finds the goal.
     @Step private mutating func scan() -> Bool {
-        if found || edge == offsets[current] {
+        if edge == offsets[current] {
             return false
         }
         candidate = targets[edge]
+        edge += 1
         if level[candidate - 1] == 0 {
             level[candidate - 1] = level[current - 1]
             parent[candidate - 1] = current
-            parentEdge[candidate - 1] = edge + 1
+            parentEdge[candidate - 1] = edge
             queue.append(candidate)
             found = candidate == goal
         }
-        edge += 1
-        return true
+        return !found
     }
 
     /// Makes room for one trace entry for each level of the goal. False when the goal was not found.

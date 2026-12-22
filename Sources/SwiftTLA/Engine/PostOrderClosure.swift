@@ -18,27 +18,27 @@
 /// - An edge to a node still on the stack closes a cycle. The model records the part of the stack from that destination to the current node, plus the destination again, then stops.
 /// - When all edges of a node have been read, the node is popped and appended to `order`. This is post-order, the order in which nodes finish.
 ///
-/// Within a step, statements run sequentially. For instance, `scan` identifies `candidate` before recording the edge that entered it.
+/// Each `walk` step makes one of these moves. Within a step, statements run sequentially. For instance, `walk` identifies `candidate` before recording the edge that entered it. A walk that stops at a closing edge leaves the cycle on the stack, so `stoppedAtCycle` tells the two endings apart and `copy` copies the cycle out.
 ///
 /// ## Result and checks
 ///
 /// `preorder` is the order in which the nodes were entered. `order` is their finishing order. `edges` contains the IDs of edges read, including repeated edges, in reading order. An edge ID is its position in `targets` starting at 1. `foundBy` stores the edge ID that first entered each node, or zero for a root. `cycle` is empty after successful closure of every root. With every node supplied as a root, a successful `order` contains every node after all nodes it has edges to.
 ///
-/// The invariants check that the stack is a path, that every discovered node came from a root or a recorded edge, and that edges are read once and in row order. Completion requires an order for the root closure or a cycle, and the cycle must be the closing edge and corresponding suffix of the stack. `terminates` checks that the finite traversal ends under the model's fairness assumption.
+/// The invariants check that the stack is a path, that every discovered node came from a root or a recorded edge, and that edges are read once and in row order. Completion requires an order for the root closure or a cycle, and the cycle must be the closing edge and corresponding suffix of the stack. `terminates` checks that the traversal ends: the process is weakly fair, and each `walk` enters a root or a node, reads an edge, or finishes a node, each at most once.
 ///
 /// It replaces the recursive searches in `FormalModule.swift`. Each line of the module closure search
 /// in `ModuleLinker.resolve` maps to a step (`visit` is the recursive function):
 ///
-///     visit(root, path: [root.name])                         -> `nextRoot`, which calls `enter`
+///     visit(root, path: [root.name])                         -> `walk` on an empty stack calls `enter`
 ///     sourceByName[module.name] = source                     -> `enter`: `discovered`, `preorder`
 ///     active.append(module.name)                             -> `enter`: the stack
-///     for imported in module.imports { edges.append(...)     -> `scan`, one edge a step; `edges`
-///         try visit(imported, path: edgePath)                -> `scan` calls `enter`; `foundBy` keeps the path
-///     if let previousSource = sourceByName[module.name] { return }  -> `scan` skips a discovered node
-///     if let cycleStart = active.firstIndex(of: module.name) -> `scan` meets a node on the stack
-///         Array(active[cycleStart...]) + [module.name]       -> `copy`
-///     defer { active.removeLast() }                          -> `leave`
-///     entries.append(Entry(...))                             -> `leave`: `order`
+///     for imported in module.imports { edges.append(...)     -> `walk`, one edge a step; `edges`
+///         try visit(imported, path: edgePath)                -> `walk` calls `enter`; `foundBy` keeps the path
+///     if let previousSource = sourceByName[module.name] { return }  -> `walk` skips a discovered node
+///     if let cycleStart = active.firstIndex(of: module.name) -> `walk` stops at a node on the stack
+///         Array(active[cycleStart...]) + [module.name]       -> `stoppedAtCycle`, then `copy`
+///     defer { active.removeLast() }                          -> `walk` with every edge read
+///     entries.append(Entry(...))                             -> `walk` with every edge read: `order`
 ///
 /// `TLAModuleBundle.validateDeclaredClosure` is the same search over module names, and the order of
 /// variable initializations in `Lowerer` is the search from every variable in declaration
@@ -66,9 +66,10 @@ package struct PostOrderClosure {
     private(set) package var edges: [Int] = []
     /// Roots read so far. The one read last is `roots[rootsRead]`.
     private(set) package var rootsRead: Int = 0
-    /// The node being entered, or the node a closing edge leads to.
+    /// The root entered last or the target of the edge read last; after a stop, the node the closing edge
+    /// leads to.
     private(set) package var candidate: Int = 0
-    /// The position on the stack copied next into `cycle`; zero until an edge closes a cycle.
+    /// The position on the stack copied next into `cycle`; zero unless the walk stopped at a cycle.
     private(set) package var copied: Int = 0
     private(set) package var cycle: [Int] = []
 
@@ -91,38 +92,59 @@ package struct PostOrderClosure {
             && (0..<count).allSatisfy { number in
                 offsets[number] <= offsets[(number + 1)]
             }
-            && (0..<targets.count).allSatisfy { position in
-                targets[position] >= 1 && targets[position] <= count
+            && (0..<targets.count).allSatisfy { slot in
+                targets[slot] >= 1 && targets[slot] <= count
             }
-            && (0..<roots.count).allSatisfy { position in
-                roots[position] >= 1 && roots[position] <= count
+            && (0..<roots.count).allSatisfy { slot in
+                roots[slot] >= 1 && roots[slot] <= count
             }
     }
 
-    /// Searches from each root in order until an edge closes a cycle, then copies the cycle, if any.
+    /// The first position in `roots` from `read` on whose root is not entered yet, or `roots.count`.
+    func firstUnenteredRoot(from read: Int) -> Int {
+        read == roots.count || discovered[roots[read] - 1] == 0 ? read : firstUnenteredRoot(from: read + 1)
+    }
+
+    /// Walks depth first from each root in order until an edge closes a cycle, then copies the cycle, if any.
     private static func run() async throws {
-        while try await nextRoot() {
-                    while true {
-                        while try await scan() {
-                        }
-                        guard try await leave() else {
-                            break
-                        }
+        while try await walk() {
+        }
+        if try await stoppedAtCycle() {
+                    while try await copy() {
                     }
                 }
-        while try await copy() {
-        }
     }
 
-    /// Reads the next root and enters it unless it is entered already. False when every root is read or
-    /// the search met a cycle.
-    private mutating func nextRoot() -> Bool {
-        if rootsRead == roots.count || copied > 0 {
+    /// One move of the search. With the stack empty, it enters the next root not entered yet. Otherwise it
+    /// reads the next edge of the node on top and enters its target if that is new, or, with every edge read,
+    /// finishes the node on top. False when every root is searched, or at an edge to a node on the stack:
+    /// that edge closes a cycle.
+    private mutating func walk() -> Bool {
+        if depth == 0 {
+            rootsRead = firstUnenteredRoot(from: rootsRead)
+            if rootsRead == roots.count {
+                return false
+            }
+            rootsRead += 1
+            candidate = roots[rootsRead - 1]
+            enter()
+            return true
+        }
+        let top = stack[depth - 1]
+        if cursor[top - 1] == offsets[top] {
+            order.append(top)
+            onStack[top - 1] = 0
+            depth -= 1
+            return true
+        }
+        candidate = targets[cursor[top - 1]]
+        cursor[top - 1] += 1
+        edges.append(cursor[top - 1])
+        if onStack[candidate - 1] > 0 {
             return false
         }
-        rootsRead += 1
-        if discovered[roots[rootsRead - 1] - 1] == 0 {
-            candidate = roots[rootsRead - 1]
+        if discovered[candidate - 1] == 0 {
+            foundBy[candidate - 1] = cursor[top - 1]
             enter()
         }
         return true
@@ -138,51 +160,18 @@ package struct PostOrderClosure {
         cursor[candidate - 1] = offsets[candidate - 1]
     }
 
-    /// Reads the next edge of the node on top: skips a finished node and enters a new one. False when
-    /// the stack is empty, the node has no edge left, or the edge leads to a node on the stack: it
-    /// closes a cycle.
-    private mutating func scan() -> Bool {
-        if depth == 0 || cursor[stack[depth - 1] - 1] == offsets[stack[depth - 1]] {
+    /// Whether the walk stopped at an edge that closes a cycle, which leaves its nodes on the stack. The copy
+    /// then starts where the edge's target is on the stack.
+    private mutating func stoppedAtCycle() -> Bool {
+        if depth == 0 {
             return false
         }
-        if onStack[targets[cursor[stack[depth - 1] - 1]] - 1] > 0 {
-            candidate = targets[cursor[stack[depth - 1] - 1]]
-            cursor[stack[depth - 1] - 1] += 1
-            edges.append(cursor[stack[depth - 1] - 1])
-            copied = onStack[candidate - 1]
-            return false
-        }
-        if discovered[targets[cursor[stack[depth - 1] - 1]] - 1] > 0 {
-            cursor[stack[depth - 1] - 1] += 1
-            edges.append(cursor[stack[depth - 1] - 1])
-            return true
-        }
-        candidate = targets[cursor[stack[depth - 1] - 1]]
-        cursor[stack[depth - 1] - 1] += 1
-        edges.append(cursor[stack[depth - 1] - 1])
-        foundBy[candidate - 1] = cursor[stack[depth - 1] - 1]
-        enter()
+        copied = onStack[candidate - 1]
         return true
     }
 
-    /// Finishes the node on top, which has no edge left. False when the stack is empty or the search
-    /// met a cycle: the search from this root is over.
-    private mutating func leave() -> Bool {
-        if depth == 0 || copied > 0 {
-            return false
-        }
-        order.append(stack[depth - 1])
-        onStack[stack[depth - 1] - 1] = 0
-        depth -= 1
-        return true
-    }
-
-    /// Copies the next node of the stack into `cycle`, then closes it with the candidate. Nothing to
-    /// copy when no edge closed a cycle.
+    /// Copies the next node of the stack into `cycle`, then closes it with the candidate.
     private mutating func copy() -> Bool {
-        if copied == 0 {
-            return false
-        }
         if copied <= depth {
             cycle.append(stack[copied - 1])
             copied += 1
@@ -210,14 +199,14 @@ package struct PostOrderClosure {
     // The stack is a path of edges from the root read last, each node on it once, at its position.
     var stackIsAPathFromTheRoot: Bool {
         (depth == 0 || stack[0] == roots[rootsRead - 1])
-            && (0..<depth).allSatisfy { position in
-                onStack[stack[position] - 1] == (position + 1)
-                    && discovered[stack[position] - 1] > 0
+            && (0..<depth).allSatisfy { slot in
+                onStack[stack[slot] - 1] == (slot + 1)
+                    && discovered[stack[slot] - 1] > 0
             }
-            && (2..<(2 < depth + 1 ? depth + 1 : 2)).allSatisfy { position in
-                foundBy[stack[position - 1] - 1] > offsets[stack[position - 2] - 1]
-                    && foundBy[stack[position - 1] - 1] <= cursor[stack[position - 2] - 1]
-                    && targets[foundBy[stack[position - 1] - 1] - 1] == stack[position - 1]
+            && (2..<(2 < depth + 1 ? depth + 1 : 2)).allSatisfy { slot in
+                foundBy[stack[slot - 1] - 1] > offsets[stack[slot - 2] - 1]
+                    && foundBy[stack[slot - 1] - 1] <= cursor[stack[slot - 2] - 1]
+                    && targets[foundBy[stack[slot - 1] - 1] - 1] == stack[slot - 1]
             }
             && (0..<count).allSatisfy { number in
                 onStack[number] == 0
@@ -228,17 +217,17 @@ package struct PostOrderClosure {
     // Each entered node is in the preorder once, at its position. It is a root read so far,
     // entered by no edge, or it was entered by an edge of a node entered before it.
     var everyEnteredNodeIsARootOrFoundByAnEdge: Bool {
-        (0..<preorder.count).allSatisfy { position in
-            discovered[preorder[position] - 1] == (position + 1)
-                && ((foundBy[preorder[position] - 1] == 0
+        (0..<preorder.count).allSatisfy { slot in
+            discovered[preorder[slot] - 1] == (slot + 1)
+                && ((foundBy[preorder[slot] - 1] == 0
                         && (0..<rootsRead).contains { root in
-                            roots[root] == preorder[position]
+                            roots[root] == preorder[slot]
                         })
-                    || (foundBy[preorder[position] - 1] > 0
-                        && targets[foundBy[preorder[position] - 1] - 1] == preorder[position]
-                        && (1..<(position + 1)).contains { earlier in
-                            foundBy[preorder[position] - 1] > offsets[preorder[earlier - 1] - 1]
-                                && foundBy[preorder[position] - 1]
+                    || (foundBy[preorder[slot] - 1] > 0
+                        && targets[foundBy[preorder[slot] - 1] - 1] == preorder[slot]
+                        && (1..<(slot + 1)).contains { earlier in
+                            foundBy[preorder[slot] - 1] > offsets[preorder[earlier - 1] - 1]
+                                && foundBy[preorder[slot] - 1]
                                     <= offsets[preorder[earlier - 1]]
                         }))
         }
@@ -250,11 +239,11 @@ package struct PostOrderClosure {
 
     // The edges read are the first edges of each entered node up to its cursor, each once.
     var edgesHoldEachReadEdgeOnce: Bool {
-        (0..<edges.count).allSatisfy { position in
-            edges.filter { edge in edge == edges[position] }.count == 1
+        (0..<edges.count).allSatisfy { slot in
+            edges.filter { edge in edge == edges[slot] }.count == 1
                 && (0..<count).contains { number in
-                    discovered[number] > 0 && edges[position] > offsets[number]
-                        && edges[position] <= cursor[number]
+                    discovered[number] > 0 && edges[slot] > offsets[number]
+                        && edges[slot] <= cursor[number]
                 }
         }
         && (0..<count).allSatisfy { number in
@@ -268,11 +257,11 @@ package struct PostOrderClosure {
     // Post-order: each finished node is in the order once, off the stack, and every edge it
     // has leads to a node finished before it. Every entered node off the stack is finished.
     var finishedEdgesLeadToEarlierNodes: Bool {
-        (0..<order.count).allSatisfy { position in
-            discovered[order[position] - 1] > 0 && onStack[order[position] - 1] == 0
-                && order.filter { number in number == order[position] }.count == 1
-                && (offsets[order[position] - 1]..<offsets[order[position]]).allSatisfy { edge in
-                    (1..<(position + 1)).contains { earlier in
+        (0..<order.count).allSatisfy { slot in
+            discovered[order[slot] - 1] > 0 && onStack[order[slot] - 1] == 0
+                && order.filter { number in number == order[slot] }.count == 1
+                && (offsets[order[slot] - 1]..<offsets[order[slot]]).allSatisfy { edge in
+                    (1..<(slot + 1)).contains { earlier in
                         order[earlier - 1] == targets[edge]
                     }
                 }
@@ -288,30 +277,30 @@ package struct PostOrderClosure {
     var finishedRunHasAnOrderOrACycle: Bool {
         position != .finished || (
             cycle.count == 0 && depth == 0 && order.count == preorder.count
-                && (0..<roots.count).allSatisfy { position in
-                    discovered[roots[position] - 1] > 0
+                && (0..<roots.count).allSatisfy { slot in
+                    discovered[roots[slot] - 1] > 0
                 }
-                && (0..<preorder.count).allSatisfy { position in
-                    (offsets[preorder[position] - 1]..<offsets[preorder[position]]).allSatisfy { edge in
+                && (0..<preorder.count).allSatisfy { slot in
+                    (offsets[preorder[slot] - 1]..<offsets[preorder[slot]]).allSatisfy { edge in
                         discovered[targets[edge] - 1] > 0
                     }
                 })
             || (cycle.count >= 2 && cycle[0] == cycle[cycle.count - 1]
-                && (0..<cycle.count).allSatisfy { position in
-                    onStack[cycle[position] - 1] > 0
+                && (0..<cycle.count).allSatisfy { slot in
+                    onStack[cycle[slot] - 1] > 0
                 }
-                && (1..<cycle.count).allSatisfy { position in
-                    (offsets[cycle[position - 1] - 1]..<offsets[cycle[position - 1]]).contains { edge in
-                        targets[edge] == cycle[position]
+                && (1..<cycle.count).allSatisfy { slot in
+                    (offsets[cycle[slot - 1] - 1]..<offsets[cycle[slot - 1]]).contains { edge in
+                        targets[edge] == cycle[slot]
                     }
                 })
     }
 
     var edgesFromEachNodeAreReadInOrder: Bool {
-        (0..<edges.count).allSatisfy { position in
+        (0..<edges.count).allSatisfy { slot in
             (0..<count).allSatisfy { number in
-                edges[position] <= offsets[number] + 1 || edges[position] > offsets[number + 1]
-                    || (0..<position).contains { previous in edges[previous] == edges[position] - 1 }
+                edges[slot] <= offsets[number] + 1 || edges[slot] > offsets[number + 1]
+                    || (0..<slot).contains { previous in edges[previous] == edges[slot] - 1 }
             }
         }
     }
@@ -320,8 +309,8 @@ package struct PostOrderClosure {
         position != .finished || cycle.isEmpty || (depth > 0 && candidate >= 1 && candidate <= count
             && onStack[candidate - 1] > 0 && cycle.count == depth - onStack[candidate - 1] + 2
             && cycle[cycle.count - 1] == candidate
-            && (0..<cycle.count - 1).allSatisfy { position in
-                cycle[position] == stack[onStack[candidate - 1] + position - 1]
+            && (0..<cycle.count - 1).allSatisfy { slot in
+                cycle[slot] == stack[onStack[candidate - 1] + slot - 1]
             }
             && edges.count > 0 && edges[edges.count - 1] == cursor[stack[depth - 1] - 1]
             && targets[edges[edges.count - 1] - 1] == candidate)
@@ -406,9 +395,8 @@ package struct PostOrderClosure {
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {
-        case nextRoot = "nextRoot"
-        case scan = "scan"
-        case leave = "leave"
+        case walk = "walk"
+        case stoppedAtCycle = "stoppedAtCycle"
         case copy = "copy"
 
         case Terminating = "Terminating"
@@ -425,15 +413,11 @@ package struct PostOrderClosure {
         }
     }
 
-    private static func nextRoot() async throws -> Bool {
+    private static func walk() async throws -> Bool {
         SwiftTLA._unavailableProcessCall()
     }
 
-    private static func scan() async throws -> Bool {
-        SwiftTLA._unavailableProcessCall()
-    }
-
-    private static func leave() async throws -> Bool {
+    private static func stoppedAtCycle() async throws -> Bool {
         SwiftTLA._unavailableProcessCall()
     }
 
@@ -442,14 +426,13 @@ package struct PostOrderClosure {
     }
 
     enum Position: Hashable, Sendable, CaseIterable {
-        case nextRoot
-        case scan
-        case leave
+        case walk
+        case stoppedAtCycle
         case copy
         case finished
     }
 
-    var _swiftTLAPosition: Position = .nextRoot
+    var _swiftTLAPosition: Position = .walk
 
     /// Where the process stands: the step it awaits next, or `.finished`.
     var position: Position {
@@ -466,7 +449,7 @@ package struct PostOrderClosure {
         public typealias Action = PostOrderClosure.Action
         public typealias Configuration = PostOrderClosure.Configuration
         fileprivate static var _configurationIdentity: String {
-            "a2065cb12f009765da36bf40fa1f8ad036a50ea0b807c5f2035d09529a749d87"
+            "55b83e04ebbfcaf28e782c5d4ac288e4a9c7f7e2e1ef9f3acb9f48eb9e8a18af"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -529,20 +512,20 @@ package struct PostOrderClosure {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "PostOrderClosure.swift", line: 193, column: 5, endLine: 206, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .stackIsAPathFromTheRoot: .init(file: "PostOrderClosure.swift", line: 209, column: 5, endLine: 224, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .everyEnteredNodeIsARootOrFoundByAnEdge: .init(file: "PostOrderClosure.swift", line: 228, column: 5, endLine: 247, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .edgesHoldEachReadEdgeOnce: .init(file: "PostOrderClosure.swift", line: 250, column: 5, endLine: 264, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: .init(file: "PostOrderClosure.swift", line: 268, column: 5, endLine: 281, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .finishedRunHasAnOrderOrACycle: .init(file: "PostOrderClosure.swift", line: 286, column: 5, endLine: 306, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .edgesFromEachNodeAreReadInOrder: .init(file: "PostOrderClosure.swift", line: 308, column: 5, endLine: 315, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .cycleIsClosingEdgeAndStackSuffix: .init(file: "PostOrderClosure.swift", line: 317, column: 5, endLine: 326, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
+            [.cursorsStayInRange: .init(file: "PostOrderClosure.swift", line: 184, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                .stackIsAPathFromTheRoot: .init(file: "PostOrderClosure.swift", line: 200, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                .everyEnteredNodeIsARootOrFoundByAnEdge: .init(file: "PostOrderClosure.swift", line: 219, column: 5, endLine: 238, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                .edgesHoldEachReadEdgeOnce: .init(file: "PostOrderClosure.swift", line: 241, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: .init(file: "PostOrderClosure.swift", line: 259, column: 5, endLine: 272, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                .finishedRunHasAnOrderOrACycle: .init(file: "PostOrderClosure.swift", line: 277, column: 5, endLine: 297, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                .edgesFromEachNodeAreReadInOrder: .init(file: "PostOrderClosure.swift", line: 299, column: 5, endLine: 306, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                .cycleIsClosingEdgeAndStackSuffix: .init(file: "PostOrderClosure.swift", line: 308, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "PostOrderClosure"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "a2065cb12f009765da36bf40fa1f8ad036a50ea0b807c5f2035d09529a749d87"
+            "55b83e04ebbfcaf28e782c5d4ac288e4a9c7f7e2e1ef9f3acb9f48eb9e8a18af"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -612,14 +595,12 @@ package struct PostOrderClosure {
                 func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
                 switch value {
                 case .location0:
-                return "nextRoot"
+                return "walk"
             case .location1:
-                return "scan"
+                return "stoppedAtCycle"
             case .location2:
-                return "leave"
-            case .location3:
                 return "copy"
-            case .location4:
+            case .location3:
                 return "Done"
                 }
             }
@@ -667,16 +648,14 @@ package struct PostOrderClosure {
         static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried, configuration: Configuration) throws -> Self {
             func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
             switch label {
-            case "nextRoot":
+            case "walk":
                 return .location0
-            case "scan":
+            case "stoppedAtCycle":
                 return .location1
-            case "leave":
-                return .location2
             case "copy":
-                return .location3
+                return .location2
             case "Done":
-                return .location4
+                return .location3
             default:
                 throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
             }
@@ -716,14 +695,12 @@ package struct PostOrderClosure {
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try { () throws -> SwiftTLA.TLAValue in
                             switch snapshot._value_pc_13 {
                             case .location0:
-                                return SwiftTLA._nativeFormalString("nextRoot")
+                                return SwiftTLA._nativeFormalString("walk")
                             case .location1:
-                                return SwiftTLA._nativeFormalString("scan")
+                                return SwiftTLA._nativeFormalString("stoppedAtCycle")
                             case .location2:
-                                return SwiftTLA._nativeFormalString("leave")
-                            case .location3:
                                 return SwiftTLA._nativeFormalString("copy")
-                            case .location4:
+                            case .location3:
                                 return SwiftTLA._nativeFormalString("Done")
                             }
                         }())])
@@ -740,17 +717,16 @@ package struct PostOrderClosure {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.foundBy, PostOrderClosure.Machine._nativeFormalVisit2)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.onStack, PostOrderClosure.Machine._nativeFormalVisit2)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.order, PostOrderClosure.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot._value_pc_13, PostOrderClosure.Machine._nativeFormalVisit8)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot._value_pc_13, PostOrderClosure.Machine._nativeFormalVisit7)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.preorder, PostOrderClosure.Machine._nativeFormalVisit2)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.rootsRead, PostOrderClosure.Machine._nativeFormalVisit1)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.stack, PostOrderClosure.Machine._nativeFormalVisit2)
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["copy": .init(file: "PostOrderClosure.swift", line: 180, column: 5, endLine: 191, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                "leave": .init(file: "PostOrderClosure.swift", line: 168, column: 5, endLine: 176, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                "nextRoot": .init(file: "PostOrderClosure.swift", line: 117, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                "scan": .init(file: "PostOrderClosure.swift", line: 142, column: 5, endLine: 164, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
+            ["copy": .init(file: "PostOrderClosure.swift", line: 174, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                "stoppedAtCycle": .init(file: "PostOrderClosure.swift", line: 165, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                "walk": .init(file: "PostOrderClosure.swift", line: 122, column: 5, endLine: 151, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -1002,13 +978,13 @@ package struct PostOrderClosure {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`nextRoot`()))
+                    _turn = .some(try SwiftTLA._authoredResult($0.`walk`()))
                 }) { _next in
                 let _to: _ControlLocation
             if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location1
+                _to = _ControlLocation.location0
             } else {
-                _to = _ControlLocation.location3
+                _to = _ControlLocation.location1
             }
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle), _value_pc_13: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1035,13 +1011,13 @@ package struct PostOrderClosure {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
+                    _turn = .some(try SwiftTLA._authoredResult($0.`stoppedAtCycle`()))
                 }) { _next in
                 let _to: _ControlLocation
             if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location1
-            } else {
                 _to = _ControlLocation.location2
+            } else {
+                _to = _ControlLocation.location3
             }
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle), _value_pc_13: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1068,13 +1044,13 @@ package struct PostOrderClosure {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`leave`()))
+                    _turn = .some(try SwiftTLA._authoredResult($0.`copy`()))
                 }) { _next in
                 let _to: _ControlLocation
             if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location1
+                _to = _ControlLocation.location2
             } else {
-                _to = _ControlLocation.location0
+                _to = _ControlLocation.location3
             }
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle), _value_pc_13: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1087,39 +1063,6 @@ package struct PostOrderClosure {
             return []
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location3) else {
-                return []
-            }
-            var _turn: (Bool)?
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`copy`()))
-                }) { _next in
-                let _to: _ControlLocation
-            if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location3
-            } else {
-                _to = _ControlLocation.location4
-            }
-                let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle), _value_pc_13: _to)
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                try visit(candidate)
-            }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1150,14 +1093,12 @@ package struct PostOrderClosure {
         private static func _authoredPosition(_ location: _ControlLocation) -> PostOrderClosure.Position {
             switch location {
             case .location0:
-                return .`nextRoot`
+                return .`walk`
             case .location1:
-                return .`scan`
+                return .`stoppedAtCycle`
             case .location2:
-                return .`leave`
-            case .location3:
                 return .`copy`
-            case .location4:
+            case .location3:
                 return .finished
             }
         }
@@ -1187,12 +1128,10 @@ package struct PostOrderClosure {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
             switch action {
-                case .nextRoot:
-                return FormalActionCall(name: "nextRoot", arguments: [])
-            case .scan:
-                return FormalActionCall(name: "scan", arguments: [])
-            case .leave:
-                return FormalActionCall(name: "leave", arguments: [])
+                case .walk:
+                return FormalActionCall(name: "walk", arguments: [])
+            case .stoppedAtCycle:
+                return FormalActionCall(name: "stoppedAtCycle", arguments: [])
             case .copy:
                 return FormalActionCall(name: "copy", arguments: [])
             case .Terminating:
@@ -1221,21 +1160,18 @@ package struct PostOrderClosure {
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
-                case .nextRoot:
+                case .walk:
 
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .scan:
+            case .stoppedAtCycle:
 
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .leave:
-
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .copy:
 
-                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .Terminating:
 
-                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1267,15 +1203,11 @@ package struct PostOrderClosure {
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>, _ visit: (Action) throws -> Void) throws {
 
             do {
-                try visit(.nextRoot)
+                try visit(.walk)
             }
 
             do {
-                try visit(.scan)
-            }
-
-            do {
-                try visit(.leave)
+                try visit(.stoppedAtCycle)
             }
 
             do {
@@ -1393,38 +1325,30 @@ package struct PostOrderClosure {
             while true {
                 switch _at {
                 case .location0:
-            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextRoot")
+            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "walk")
             var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "nextRoot") {
-                _turn = try SwiftTLA._authoredResult(_model.`nextRoot`())
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "walk") {
+                _turn = try SwiftTLA._authoredResult(_model.`walk`())
             }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location3
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
             _model._swiftTLAPosition = Self._authoredPosition(_at)
                 case .location1:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "stoppedAtCycle")
                     var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
-                _turn = try SwiftTLA._authoredResult(_model.`scan`())
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "stoppedAtCycle") {
+                _turn = try SwiftTLA._authoredResult(_model.`stoppedAtCycle`())
             }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
                     _model._swiftTLAPosition = Self._authoredPosition(_at)
                 case .location2:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "leave")
-                    var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "leave") {
-                _turn = try SwiftTLA._authoredResult(_model.`leave`())
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location0
-                    _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location3:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "copy")
                     var _turn = false
             try SwiftTLA._RunToCompletion.takeInPlace(at: "copy") {
                 _turn = try SwiftTLA._authoredResult(_model.`copy`())
             }
-            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
                     _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location4:
+                case .location3:
                     return steps
                 }
                 steps += 1
@@ -1451,7 +1375,7 @@ package struct PostOrderClosure {
         }
         @_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            4
+            3
         }
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws
@@ -1469,7 +1393,7 @@ package struct PostOrderClosure {
             switch number {
             case 1:
                 return try _liveTurnOutcomes({
-                        if case .nextRoot = $0 {
+                        if case .walk = $0 {
                             true
                         } else {
                             false
@@ -1479,7 +1403,7 @@ package struct PostOrderClosure {
                     })
             case 2:
                 return try _liveTurnOutcomes({
-                        if case .scan = $0 {
+                        if case .stoppedAtCycle = $0 {
                             true
                         } else {
                             false
@@ -1488,16 +1412,6 @@ package struct PostOrderClosure {
                         []
                     })
             case 3:
-                return try _liveTurnOutcomes({
-                        if case .leave = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 4:
                 return try _liveTurnOutcomes({
                         if case .copy = $0 {
                             true
@@ -1517,7 +1431,7 @@ package struct PostOrderClosure {
             switch number {
             case 1:
                 return try _liveTurnOutcomesByMember({
-                        if case .nextRoot = $0 {
+                        if case .walk = $0 {
                             true
                         } else {
                             false
@@ -1527,7 +1441,7 @@ package struct PostOrderClosure {
                     })
             case 2:
                 return try _liveTurnOutcomesByMember({
-                        if case .scan = $0 {
+                        if case .stoppedAtCycle = $0 {
                             true
                         } else {
                             false
@@ -1536,16 +1450,6 @@ package struct PostOrderClosure {
                         []
                     })
             case 3:
-                return try _liveTurnOutcomesByMember({
-                        if case .leave = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 4:
                 return try _liveTurnOutcomesByMember({
                         if case .copy = $0 {
                             true
@@ -1568,7 +1472,7 @@ package struct PostOrderClosure {
         }
         @_documentation(visibility: internal)
         public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution._value_pc_13 != _ControlLocation.location4
+            _execution._value_pc_13 != _ControlLocation.location3
         }
         public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
             false
@@ -1692,14 +1596,11 @@ package struct PostOrderClosure {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "nextRoot or scan or leave or copy", isStrong: false, matches: { action in
-                        if case .nextRoot = action {
+            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "walk or stoppedAtCycle or copy", isStrong: false, matches: { action in
+                        if case .walk = action {
                             return true
                         };
-                        if case .scan = action {
-                            return true
-                        };
-                        if case .leave = action {
+                        if case .stoppedAtCycle = action {
                             return true
                         };
                         if case .copy = action {
@@ -1740,7 +1641,6 @@ package struct PostOrderClosure {
             case location1 = 1
             case location2 = 2
             case location3 = 3
-            case location4 = 4
         }
         public typealias SystemModel = PostOrderClosure
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -1781,7 +1681,7 @@ package struct PostOrderClosure {
         }
         @_documentation(visibility: internal)
         public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            4
+            3
         }
         @_documentation(visibility: internal)
         public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
@@ -1789,7 +1689,7 @@ package struct PostOrderClosure {
             switch number {
             case 1:
                 return try _systemTurnSteps {
-                    if case .nextRoot = $0 {
+                    if case .walk = $0 {
                         true
                     } else {
                         false
@@ -1797,21 +1697,13 @@ package struct PostOrderClosure {
                 }
             case 2:
                 return try _systemTurnSteps {
-                    if case .scan = $0 {
+                    if case .stoppedAtCycle = $0 {
                         true
                     } else {
                         false
                     }
                 }
             case 3:
-                return try _systemTurnSteps {
-                    if case .leave = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
-            case 4:
                 return try _systemTurnSteps {
                     if case .copy = $0 {
                         true
@@ -1846,12 +1738,11 @@ package struct PostOrderClosure {
         private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
             try out.sequence(value, PostOrderClosure.Machine._nativeFormalVisit1)
         }
-        private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextRoot"))
-        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("scan"))
-        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("leave"))
-        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("copy"))
-        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static func _nativeFormalVisit8<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("walk"))
+        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("stoppedAtCycle"))
+        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("copy"))
+        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+        private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
             case .location0:
                 try out.literal(PostOrderClosure.Machine._nativeFormalLiteral3)
@@ -1861,8 +1752,6 @@ package struct PostOrderClosure {
                 try out.literal(PostOrderClosure.Machine._nativeFormalLiteral5)
             case .location3:
                 try out.literal(PostOrderClosure.Machine._nativeFormalLiteral6)
-            case .location4:
-                try out.literal(PostOrderClosure.Machine._nativeFormalLiteral7)
             }
         }
     }
@@ -1999,7 +1888,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("5228a566663aa27cef8b00449fce316d727d98a4035f3c8d22c3e5f8044084fd", _build, [])
+        return ("e559852c9d40a33a54f993fa2ee3c03f25f7857796cebd64511e52658da7dc82", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2016,12 +1905,12 @@ package struct PostOrderClosure {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("PostOrderClosure.swift:PostOrderClosure:5f71cd12d7e4b786")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("PostOrderClosure.swift:PostOrderClosure:5213f9ad5370f38f")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("PostOrderClosure", "5f71cd12d7e4b786")
+        ("PostOrderClosure", "5213f9ad5370f38f")
     }
 }
 
@@ -2034,11 +1923,11 @@ extension PostOrderClosure.Configuration {
                   targets: Array(successors.joined()), roots: roots)
     }
 
-    /// A step limit no run reaches. Each root is read once, and the search from it ends with a last
-    /// `scan` and a last `leave`; the last `nextRoot` takes one more step. Each node is left once, after
-    /// its last `scan`; each edge is scanned once; the cycle copies at most one step for each node and
-    /// two more.
-    package var stepBound: Int { 3 * roots.count + 4 * count + targets.count + 6 }
+    /// A step limit no run reaches. `walk` enters each node at most once, as a root or through an edge,
+    /// reads each edge at most once and finishes each node at most once, and one more `walk` ends the
+    /// search. `stoppedAtCycle` takes one step, and `copy` one for each node on the stack and one to close
+    /// the cycle.
+    package var stepBound: Int { 3 * count + targets.count + 4 }
 }
 
 extension PostOrderClosure.State: SwiftTLA._AuthoredModelState {

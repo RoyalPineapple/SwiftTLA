@@ -19,20 +19,20 @@ import SwiftTLAMacros
 ///
 /// ## How the verdict is chosen
 ///
-/// `checkStrong` visits the strong fairness conditions in caller order. If one fails, any fair walk that avoids taking its action must avoid every state where its action is enabled. The model produces `.reducible`, records the first such condition in `failing`, and puts the disabled states in `remaining`. The caller computes strongly connected components again on this smaller set.
+/// The process makes two decisions. `findFailingStrong` looks for the first strong fairness condition, in caller order, that does not hold. If there is one, any fair walk that avoids taking its action must avoid every state where its action is enabled. `reduce` then produces `.reducible`, with that condition in `failing` and the disabled states in `remaining`. The caller computes strongly connected components again on this smaller set.
 ///
-/// When no strong condition fails, `checkAll` checks fairness in caller order. A failed weak condition produces `.unfair`: its action has no internal taking edge and is enabled in every node. If everything holds, the verdict is `.fair`.
+/// When every strong condition holds, `judge` looks for the first condition that does not hold. It is weak and produces `.unfair`: its action has no internal taking edge and is enabled in every node. If every condition holds, the verdict is `.fair`.
 ///
-/// The invariants check the selected condition, the witnesses for a fair verdict, the blocking weak condition for an unfair verdict, and the precise reduced set for a reducible verdict. The reduction must shrink the component. `terminates` checks that the finite scan finishes under the model's fairness assumption.
+/// The invariants check the selected condition, the witnesses for a fair verdict, the blocking weak condition for an unfair verdict, and the precise reduced set for a reducible verdict. The reduction must shrink the component. `terminates` checks that the run finishes: the process is weakly fair, and it takes at most two steps.
 ///
 /// The steps of `LivenessChecker.fairComponents` and `isFair` (LivenessChecker.swift) for one component, and where each
 /// one is here:
 ///
 /// | Statement of `fairComponents` / `isFair`                                | Here |
 /// |-------------------------------------------------------------------------|------|
-/// | `fairness.compactMap { $0.isStrong ... isFair(...) ? nil : $0.scope }.first` | `checkStrong`: the strong conditions in order, until one does not hold |
+/// | `fairness.compactMap { $0.isStrong ... isFair(...) ? nil : $0.scope }.first` | `findFailingStrong`: `firstFailingStrong(from: 1)` |
 /// | `let reduced = component.filter { enabled[action]?[$0] != true }`        | `reduce`: `remaining` |
-/// | `fairness.contains(where: { !isFair($0, ...) })`                         | `checkAll`: every condition in order |
+/// | `fairness.contains(where: { !isFair($0, ...) })`                         | `judge`: `firstFailing(from: 1)` |
 /// | `let taken = component.contains { ... matches(edge, scope) && component.contains(edge.target) }` | `holds`: `taken` |
 /// | `condition.isStrong ? enabledStates.isEmpty : enabledStates.count < component.count` | `holds`: `enabledNowhere`, `disabledSomewhere` |
 @TLAModel
@@ -49,7 +49,8 @@ package struct FairComponentVerdict {
     package let takes: [Bool]
     package let enabled: [Bool]
 
-    /// The last condition looked at, zero before the first.
+    /// The last condition looked at, zero before the first: the failing strong one, the failing weak one of an
+    /// unfair verdict, or the last condition.
     private(set) package var condition: Int = 0
     /// The first strong condition that does not hold, zero while there is none.
     private(set) package var failing: Int = 0
@@ -74,8 +75,8 @@ package struct FairComponentVerdict {
         let hasOrderedOffsets = hasOffsetShape && (0..<nodeCount).allSatisfy { number in
             offsets[number] <= offsets[number + 1]
         }
-        let hasValidTargets = hasOrderedOffsets && (0..<targets.count).allSatisfy { position in
-            targets[position] >= 1 && targets[position] <= nodeCount
+        let hasValidTargets = hasOrderedOffsets && (0..<targets.count).allSatisfy { target in
+            targets[target] >= 1 && targets[target] <= nodeCount
         }
         return hasValidTargets && conditionCount >= 0 && strong.count == conditionCount
             && takes.count == targets.count * conditionCount && enabled.count == nodeCount * conditionCount
@@ -98,51 +99,55 @@ package struct FairComponentVerdict {
         return taken(number) || (strong[number - 1] ? enabledNowhere : disabledSomewhere)
     }
 
-    /// Scans the strong conditions; a failing one reduces the component, otherwise every condition is checked.
+    /// The first strong condition from `number` on that does not hold, or `conditionCount + 1`.
+    func firstFailingStrong(from number: Int) -> Int {
+        number == conditionCount + 1 || (strong[number - 1] && !holds(number)) ? number
+            : firstFailingStrong(from: number + 1)
+    }
+
+    /// The first condition from `number` on that does not hold, or `conditionCount + 1`.
+    func firstFailing(from number: Int) -> Int {
+        number == conditionCount + 1 || !holds(number) ? number : firstFailing(from: number + 1)
+    }
+
+    /// A failing strong condition reduces the component; otherwise the conditions decide whether it is fair.
     @Process private static func run() async throws {
-        while let fails = try await checkStrong() {
-            if fails {
-                try await reduce()
-                return
-            }
+        if try await findFailingStrong() {
+            try await reduce()
+        } else {
+            try await judge()
         }
-        while try await checkAll() {}
     }
 
-    /// Looks at the next condition. Says true when it is the first strong condition that does not hold, false when it
-    /// holds or is weak, and nil once every condition was looked at.
-    @Step private mutating func checkStrong() -> Bool? {
-        if condition == conditionCount {
-            condition = 0
-            return nil
+    /// Looks for the first strong condition that does not hold. Whether there is one: it is `failing`.
+    @Step private mutating func findFailingStrong() -> Bool {
+        let first = firstFailingStrong(from: 1)
+        if first > conditionCount {
+            condition = conditionCount
+            return false
         }
-        if strong[condition] && !holds(condition + 1) {
-            condition += 1
-            failing = condition
-            return true
-        }
-        condition += 1
-        return false
+        condition = first
+        failing = first
+        return true
     }
 
+    /// Keeps the nodes where the failing condition's action is not enabled.
     @Step private mutating func reduce() {
         remaining = Set((1..<nodeCount + 1).filter { place in !enables(failing, at: place) })
         verdict = .reducible
     }
 
-    /// Looks at the next condition; says false once a verdict is reached.
-    @Step private mutating func checkAll() -> Bool {
-        if condition == conditionCount {
+    /// With every strong condition holding: unfair at the first condition that does not hold, which is weak, and
+    /// fair when every condition holds.
+    @Step private mutating func judge() {
+        let first = firstFailing(from: 1)
+        if first > conditionCount {
+            condition = conditionCount
             verdict = .fair
-            return false
-        }
-        if !holds(condition + 1) {
-            condition += 1
+        } else {
+            condition = first
             verdict = .unfair
-            return false
         }
-        condition += 1
-        return true
     }
 
     // The conditions before the one looked at last hold, except a failing strong one, which is the first strong one
@@ -151,7 +156,7 @@ package struct FairComponentVerdict {
         condition >= 0 && condition <= conditionCount
             && (failing == 0 || (strong[failing - 1] && !holds(failing)
                 && (1..<failing).allSatisfy { number in !strong[number - 1] || holds(number) }))
-            && (position != .checkAll || (1..<conditionCount + 1).allSatisfy { number in
+            && (position != .judge || (1..<conditionCount + 1).allSatisfy { number in
                 !strong[number - 1] || holds(number)
             })
     }
@@ -218,6 +223,6 @@ package struct FairComponentVerdict {
 }
 
 extension FairComponentVerdict.Configuration {
-    /// A step limit no run reaches: each condition is looked at at most twice, and three more steps end the run.
-    package var stepBound: Int { 2 * conditionCount + 4 }
+    /// A step limit no run reaches: every run takes two steps.
+    package var stepBound: Int { 3 }
 }

@@ -83,7 +83,8 @@ struct ValueNumberingModelTests {
         // A step of the process is no input: nothing outside sends it.
         #expect(Machine._inputNames["numberNode"] == nil)
 
-        try machine.step(.admit)
+        try machine.step(.nextRoot)
+        try machine.step(.startWalk)
         try machine.step(.descend)
         try machine.step(.leave)
         try machine.step(.numberNode)

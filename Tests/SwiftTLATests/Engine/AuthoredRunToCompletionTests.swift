@@ -8,11 +8,10 @@ struct AuthoredRunToCompletionTests {
         let machine = try DependencyOrder.Machine.makeMachine(configuration: .init(dependencies: [[]]))
         // Each named step, and the one step the process awaits after it; `.Terminating` once it has finished.
         let steps: [(DependencyOrder.Action, DependencyOrder.Action)] = [
-            (.scan, .check), (.check, .place), (.place, .advance), (.advance, .advance),
-            (.advance, .scan), (.scan, .Terminating)
+            (.placeFirstReady, .placeFirstReady), (.placeFirstReady, .startCycle), (.startCycle, .Terminating)
         ]
         var stepped = machine
-        #expect(try stepped.enabledActions() == [.scan])
+        #expect(try stepped.enabledActions() == [.placeFirstReady])
         for (action, next) in steps {
             try stepped.step(action)
             #expect(try stepped.enabledActions() == [next])

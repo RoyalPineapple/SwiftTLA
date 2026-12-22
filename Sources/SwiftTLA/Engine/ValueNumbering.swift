@@ -12,27 +12,27 @@
 ///
 /// ## How expressions are numbered
 ///
-/// The search starts from each root in order and walks children depth first, in their original order. Each node is processed once. When the walk meets a node it has already visited, it adds a use to that node's class if there is one, without walking its children again.
+/// `nextRoot` reads the roots in order, and `startWalk` starts a walk at each one not visited yet. `descend` walks children depth first, in their original order. Each node is processed once. When the walk meets a node it has already visited, it adds a use to that node's class if there is one, without walking its children again.
 ///
-/// After the children have been processed, `number` forms the node's key from its operation code followed by its children's class numbers. The same key receives the same class number. A new key creates a new class. `record` records the resulting class for the node, appends the node to `order`, and increments the count of uses of its class.
+/// Once every child of the deepest node has been read, `leave` takes it off the walk and `numberNode` forms its key from its operation code followed by its children's class numbers. The same key receives the same class number. A new key creates a new class. `record` records the resulting class for the node, appends the node to `order`, and increments the count of uses of its class.
 ///
-/// A class also has a cost. A leaf has cost zero. Other classes have cost one plus the costs of their children, capped at four after each addition. `price` walks those child costs one at a time. This gives the compiler a bounded expression cost to use during outlining.
+/// A class also has a cost. A leaf has cost zero. Other classes have cost one plus the costs of their children, capped at four after each addition. `price` adds those child costs one at a time. This gives the compiler a bounded expression cost to use during outlining.
 ///
 /// ## What the checks establish
 ///
-/// The invariants require valid cursors and an open path during traversal. Every numbered node uses the class of its own key, different classes have different keys, and children receive classes first. The recorded costs equal the capped costs of those keys. At completion, every eligible reachable node has a class, the root closure has been visited and every use has been counted. `terminates` checks that the finite DAG traversal eventually ends under the model's fairness assumption.
+/// The invariants require valid cursors and an open path during traversal. Every numbered node uses the class of its own key, different classes have different keys, and children receive classes first. The recorded costs equal the capped costs of those keys. At completion, every eligible reachable node has a class, the root closure has been visited and every use has been counted. `terminates` checks that the traversal ends: the process is weakly fair, and every loop reads a root, a child position or a node at most once.
 ///
 /// It replaces the first loop of the hand-written `ExpressionOutlining` initializer, whose nodes are
 /// the distinct expression trees under the roots. Each line of that code maps to a step:
 ///
-///     var pending = roots.reversed().map { ($0, false) }        -> `admit`, one root a step
+///     var pending = roots.reversed().map { ($0, false) }        -> `nextRoot`, one root a step
 ///     if !visited.insert(node).inserted {
-///         if let number = values[node] { counts[number] += 1 }  -> `admit` and `descend`
+///         if let number = values[node] { counts[number] += 1 }  -> `startWalk` and `descend`
 ///     pending.append(contentsOf: node.children ...)             -> `descend`, one child a step
 ///     let (node, expanded) = pending.removeLast()               -> `leave`, once `descend` read every child
 ///     guard node.resultType == ..., switch node.operation       -> the caller's `code`, zero to skip
-///     let children = node.children.compactMap { values[$0] }    -> `number` tests every child
-///     if let existing = numbers[key] ... else { number = groups.count ... } -> `number`
+///     let children = node.children.compactMap { values[$0] }    -> `numberNode` tests every child
+///     if let existing = numbers[key] ... else { number = groups.count ... } -> `numberNode`
 ///     costs.append(children.reduce(...) { min(4, $0 + costs[$1]) })         -> `price`, one child a step
 ///     values[node] = number; groups[number].append(node); counts[number] += 1 -> `record`, in the
 ///                                                     step that finds the class or prices its last child
@@ -83,17 +83,17 @@ package struct ValueNumbering {
             && (0..<count).allSatisfy { node in
                 offsets[node] <= offsets[(node + 1)] && code[node] >= 0
             }
-            && (0..<targets.count).allSatisfy { position in
-                targets[position] >= 1 && targets[position] <= count
+            && (0..<targets.count).allSatisfy { child in
+                targets[child] >= 1 && targets[child] <= count
             }
-            && (0..<roots.count).allSatisfy { position in
-                roots[position] >= 1 && roots[position] <= count
+            && (0..<roots.count).allSatisfy { root in
+                roots[root] >= 1 && roots[root] <= count
             }
     }
 
-    /// The node whose children include position `position` of `targets`, searching from node `from` on.
-    func owner(of position: Int, from: Int) -> Int {
-        offsets[from] > position ? from : owner(of: position, from: from + 1)
+    /// The node whose children include position `child` of `targets`, searching from node `from` on.
+    func owner(of child: Int, from: Int) -> Int {
+        offsets[from] > child ? from : owner(of: child, from: from + 1)
     }
 
     /// The cost of numbered node `member` after pricing its children up to position `through` of `targets`: one,
@@ -106,42 +106,52 @@ package struct ValueNumbering {
 
     /// Walks from each root in order and numbers each node after its children.
     private static func run() async throws {
-        while try await admit() {
-                    while true {
-                        while try await descend() {
-                        }
-                        guard try await leave() else {
-                            break
-                        }
-                        if try await numberNode() {
-                            while try await price() {
+        while try await nextRoot() {
+                    if try await startWalk() {
+                        while try await finishNext() {
+                            if try await numberNode() {
+                                while try await price() {
+                                }
                             }
                         }
                     }
                 }
     }
 
-    /// Reads the next root: counts a use of a visited one, or starts the walk at a new one. False when
-    /// every root is read.
-    private mutating func admit() -> Bool {
+    /// Reads the next root. False when every root is read.
+    private mutating func nextRoot() -> Bool {
         if admitted == roots.count {
             return false
         }
         admitted += 1
-        if visited[roots[admitted - 1] - 1] {
-            if value[roots[admitted - 1] - 1] > 0 {
-                counts[value[roots[admitted - 1] - 1] - 1] += 1
-            }
-        } else {
-            visited[roots[admitted - 1] - 1] = true
-            frames.append(roots[admitted - 1])
-            cursors.append(offsets[roots[admitted - 1] - 1])
-        }
         return true
     }
 
-    /// Reads the next child of the deepest node: counts a use of a visited one, or enters a new one.
-    /// False when the deepest node has no child left, or the walk is over.
+    /// Starts the walk at the root read last. A root visited before starts none: it counts a use of its class, if
+    /// it has one, and says false.
+    private mutating func startWalk() -> Bool {
+        let root = roots[admitted - 1]
+        if visited[root - 1] {
+            if value[root - 1] > 0 {
+                counts[value[root - 1] - 1] += 1
+            }
+            return false
+        }
+        visited[root - 1] = true
+        frames.append(root)
+        cursors.append(offsets[root - 1])
+        return true
+    }
+
+    /// Walks down to a node whose children are all read and takes it off the walk to number it. False when the
+    /// walk is over.
+    private func finishNext() async throws -> Bool {
+        while try await descend() {}
+        return try await leave()
+    }
+
+    /// Reads the next child of the deepest node: counts a use of a visited one, or walks into a new one.
+    /// False when the deepest node has no child left, or the walk is empty.
     private mutating func descend() -> Bool {
         if frames.count == 0 || cursors[cursors.count - 1] == offsets[frames[frames.count - 1]] {
             return false
@@ -160,7 +170,7 @@ package struct ValueNumbering {
         return true
     }
 
-    /// Takes the deepest node off the walk to number it. False when the walk is over.
+    /// Takes the deepest node off the walk to number it. False when the walk is empty: it is over.
     private mutating func leave() -> Bool {
         if frames.count == 0 {
             return false
@@ -173,14 +183,17 @@ package struct ValueNumbering {
 
     /// Finds the class of the node's key and records the node in it. A new key opens a class whose
     /// cost `price` sums first: true. A node with no code or an unnumbered child gets no class.
+    ///
+    /// The Swift name cannot be `number`, the class field's name; `@TLAName` keeps the formal action
+    /// `number`, and the exporter then names the field `number2`. `ValueNumberingModelTests` pins both names.
     private mutating func numberNode() -> Bool {
         if code[node - 1] == 0
             || !(offsets[node - 1]..<offsets[node])
-                .allSatisfy({ position in value[targets[position] - 1] > 0 }) {
+                .allSatisfy({ child in value[targets[child] - 1] > 0 }) {
             return false
         }
-        let key = [code[node - 1]] + (offsets[node - 1]..<offsets[node]).map { position in
-            value[targets[position] - 1]
+        let key = [code[node - 1]] + (offsets[node - 1]..<offsets[node]).map { child in
+            value[targets[child] - 1]
         }
         if classes.keys.contains(key) {
             number = classes[key, default: 0]
@@ -243,8 +256,8 @@ package struct ValueNumbering {
     // Each numbered node is in `order` once, has a code, and has the class of its key; every
     // class has a numbered node, and two classes have different keys.
     var classesAreTheKeysOfNumberedNodes: Bool {
-        (0..<order.count).allSatisfy { position in
-            let member = order[position]
+        (0..<order.count).allSatisfy { slot in
+            let member = order[slot]
             return visited[member - 1] && code[member - 1] > 0
                 && value[member - 1] >= 1 && value[member - 1] <= counts.count
                 && order.filter { other in other == member }.count == 1
@@ -272,9 +285,9 @@ package struct ValueNumbering {
     // A node is numbered only after its children: every child of a numbered node has a class
     // that was there before the node's own.
     var childrenAreNumberedFirst: Bool {
-        (0..<order.count).allSatisfy { position in
-            (offsets[order[position] - 1]..<offsets[order[position]]).allSatisfy { edge in
-                (1..<(position + 1)).contains { earlier in
+        (0..<order.count).allSatisfy { slot in
+            (offsets[order[slot] - 1]..<offsets[order[slot]]).allSatisfy { edge in
+                (1..<(slot + 1)).contains { earlier in
                     order[earlier - 1] == targets[edge]
                 }
             }
@@ -293,8 +306,8 @@ package struct ValueNumbering {
     var finishedRunNumbersEveryEligibleNode: Bool {
         position != .finished || (
             frames.count == 0
-                && (0..<roots.count).allSatisfy { position in
-                    visited[roots[position] - 1]
+                && (0..<roots.count).allSatisfy { root in
+                    visited[roots[root] - 1]
                 }
                 && (0..<count).allSatisfy { node in
                     !visited[node] || (
@@ -311,8 +324,8 @@ package struct ValueNumbering {
     // A class's cost is the cost of its key: zero without children, else one plus each child's cost, capped at
     // four after each child. Every numbered node of a class has the same key, so any one of them gives it.
     var costsAreTheCostsOfTheKeys: Bool {
-        (0..<order.count).allSatisfy { position in
-            let member = order[position]
+        (0..<order.count).allSatisfy { slot in
+            let member = order[slot]
             let expected = offsets[member - 1] == offsets[member] ? 0 : priced(member, through: offsets[member])
             return costs[value[member - 1] - 1] == expected
         }
@@ -323,9 +336,9 @@ package struct ValueNumbering {
     // no meeting is lost.
     var finishedRunCountsEveryUse: Bool {
         position != .finished || (1..<counts.count + 1).allSatisfy { number in
-            let fromRoots = (0..<roots.count).filter { position in value[roots[position] - 1] == number }.count
-            let fromChildren = (0..<targets.count).filter { position in
-                visited[owner(of: position, from: 1) - 1] && value[targets[position] - 1] == number
+            let fromRoots = (0..<roots.count).filter { root in value[roots[root] - 1] == number }.count
+            let fromChildren = (0..<targets.count).filter { child in
+                visited[owner(of: child, from: 1) - 1] && value[targets[child] - 1] == number
             }.count
             return counts[number - 1] == fromRoots + fromChildren
         }
@@ -429,7 +442,8 @@ package struct ValueNumbering {
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {
-        case admit = "admit"
+        case nextRoot = "nextRoot"
+        case startWalk = "startWalk"
         case descend = "descend"
         case leave = "leave"
         case numberNode = "number"
@@ -449,7 +463,27 @@ package struct ValueNumbering {
         }
     }
 
-    private static func admit() async throws -> Bool {
+    private static func finishNext() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private func nextRoot() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func nextRoot() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private func startWalk() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func startWalk() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private func descend() async throws -> Bool {
         SwiftTLA._unavailableProcessCall()
     }
 
@@ -457,11 +491,23 @@ package struct ValueNumbering {
         SwiftTLA._unavailableProcessCall()
     }
 
+    private func leave() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
     private static func leave() async throws -> Bool {
         SwiftTLA._unavailableProcessCall()
     }
 
+    private func numberNode() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
     private static func numberNode() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private func price() async throws -> Bool {
         SwiftTLA._unavailableProcessCall()
     }
 
@@ -470,7 +516,8 @@ package struct ValueNumbering {
     }
 
     enum Position: Hashable, Sendable, CaseIterable {
-        case admit
+        case nextRoot
+        case startWalk
         case descend
         case leave
         case numberNode
@@ -478,7 +525,7 @@ package struct ValueNumbering {
         case finished
     }
 
-    var _swiftTLAPosition: Position = .admit
+    var _swiftTLAPosition: Position = .nextRoot
 
     /// Where the process stands: the step it awaits next, or `.finished`.
     var position: Position {
@@ -495,7 +542,7 @@ package struct ValueNumbering {
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
         fileprivate static var _configurationIdentity: String {
-            "327481d1f7f08a32fc682bd11a4c2c2af8532413851364c9508ef8fe380a8b66"
+            "27f4215835d5b6c94c771a73b6254d90ac537f27b93c99d93853e4f8170c8ab9"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -568,22 +615,22 @@ package struct ValueNumbering {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 216, column: 5, endLine: 226, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 230, column: 5, endLine: 239, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .classesAreTheKeysOfNumberedNodes: .init(file: "ValueNumbering.swift", line: 243, column: 5, endLine: 260, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .classesHaveDistinctKeys: .init(file: "ValueNumbering.swift", line: 263, column: 5, endLine: 268, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .childrenAreNumberedFirst: .init(file: "ValueNumbering.swift", line: 272, column: 5, endLine: 280, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .costsAreCapped: .init(file: "ValueNumbering.swift", line: 283, column: 5, endLine: 287, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .finishedRunNumbersEveryEligibleNode: .init(file: "ValueNumbering.swift", line: 291, column: 5, endLine: 307, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .costsAreTheCostsOfTheKeys: .init(file: "ValueNumbering.swift", line: 311, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .finishedRunCountsEveryUse: .init(file: "ValueNumbering.swift", line: 322, column: 5, endLine: 330, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .finishedVisitsExactlyTheRootClosure: .init(file: "ValueNumbering.swift", line: 347, column: 5, endLine: 349, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
+            [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 232, column: 5, endLine: 242, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 246, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .classesAreTheKeysOfNumberedNodes: .init(file: "ValueNumbering.swift", line: 259, column: 5, endLine: 276, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .classesHaveDistinctKeys: .init(file: "ValueNumbering.swift", line: 279, column: 5, endLine: 284, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .childrenAreNumberedFirst: .init(file: "ValueNumbering.swift", line: 288, column: 5, endLine: 296, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .costsAreCapped: .init(file: "ValueNumbering.swift", line: 299, column: 5, endLine: 303, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .finishedRunNumbersEveryEligibleNode: .init(file: "ValueNumbering.swift", line: 307, column: 5, endLine: 323, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .costsAreTheCostsOfTheKeys: .init(file: "ValueNumbering.swift", line: 327, column: 5, endLine: 333, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .finishedRunCountsEveryUse: .init(file: "ValueNumbering.swift", line: 338, column: 5, endLine: 346, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .finishedVisitsExactlyTheRootClosure: .init(file: "ValueNumbering.swift", line: 363, column: 5, endLine: 365, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "ValueNumbering"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "327481d1f7f08a32fc682bd11a4c2c2af8532413851364c9508ef8fe380a8b66"
+            "27f4215835d5b6c94c771a73b6254d90ac537f27b93c99d93853e4f8170c8ab9"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -652,16 +699,18 @@ package struct ValueNumbering {
                 func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
                 switch value {
                 case .location0:
-                return "admit"
+                return "nextRoot"
             case .location1:
-                return "descend"
+                return "startWalk"
             case .location2:
-                return "leave"
+                return "descend"
             case .location3:
-                return "number"
+                return "leave"
             case .location4:
-                return "price"
+                return "number"
             case .location5:
+                return "price"
+            case .location6:
                 return "Done"
                 }
             }
@@ -715,18 +764,20 @@ package struct ValueNumbering {
         static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried, configuration: Configuration) throws -> Self {
             func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
             switch label {
-            case "admit":
+            case "nextRoot":
                 return .location0
-            case "descend":
+            case "startWalk":
                 return .location1
-            case "leave":
+            case "descend":
                 return .location2
-            case "number":
+            case "leave":
                 return .location3
-            case "price":
+            case "number":
                 return .location4
-            case "Done":
+            case "price":
                 return .location5
+            case "Done":
+                return .location6
             default:
                 throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
             }
@@ -765,16 +816,18 @@ package struct ValueNumbering {
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try { () throws -> SwiftTLA.TLAValue in
                             switch snapshot._value_pc_12 {
                             case .location0:
-                                return SwiftTLA._nativeFormalString("admit")
+                                return SwiftTLA._nativeFormalString("nextRoot")
                             case .location1:
-                                return SwiftTLA._nativeFormalString("descend")
+                                return SwiftTLA._nativeFormalString("startWalk")
                             case .location2:
-                                return SwiftTLA._nativeFormalString("leave")
+                                return SwiftTLA._nativeFormalString("descend")
                             case .location3:
-                                return SwiftTLA._nativeFormalString("number")
+                                return SwiftTLA._nativeFormalString("leave")
                             case .location4:
-                                return SwiftTLA._nativeFormalString("price")
+                                return SwiftTLA._nativeFormalString("number")
                             case .location5:
+                                return SwiftTLA._nativeFormalString("price")
+                            case .location6:
                                 return SwiftTLA._nativeFormalString("Done")
                             }
                         }())])
@@ -791,17 +844,18 @@ package struct ValueNumbering {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.node, ValueNumbering.Machine._nativeFormalVisit3)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.number, ValueNumbering.Machine._nativeFormalVisit3)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.order, ValueNumbering.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot._value_pc_12, ValueNumbering.Machine._nativeFormalVisit12)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot._value_pc_12, ValueNumbering.Machine._nativeFormalVisit13)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.value, ValueNumbering.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.visited, ValueNumbering.Machine._nativeFormalVisit14)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.visited, ValueNumbering.Machine._nativeFormalVisit15)
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["admit": .init(file: "ValueNumbering.swift", line: 124, column: 5, endLine: 139, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                "descend": .init(file: "ValueNumbering.swift", line: 143, column: 5, endLine: 159, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                "leave": .init(file: "ValueNumbering.swift", line: 162, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                "numberNode": .init(file: "ValueNumbering.swift", line: 174, column: 5, endLine: 194, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                "price": .init(file: "ValueNumbering.swift", line: 198, column: 5, endLine: 207, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
+            ["descend": .init(file: "ValueNumbering.swift", line: 156, column: 5, endLine: 172, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                "leave": .init(file: "ValueNumbering.swift", line: 175, column: 5, endLine: 183, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                "nextRoot": .init(file: "ValueNumbering.swift", line: 123, column: 5, endLine: 129, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                "numberNode": .init(file: "ValueNumbering.swift", line: 190, column: 5, endLine: 210, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                "price": .init(file: "ValueNumbering.swift", line: 214, column: 5, endLine: 223, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                "startWalk": .init(file: "ValueNumbering.swift", line: 133, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -1005,13 +1059,13 @@ package struct ValueNumbering {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`admit`()))
+                    _turn = .some(try SwiftTLA._authoredResult($0.`nextRoot`()))
                 }) { _next in
                 let _to: _ControlLocation
             if SwiftTLA._handedValue(_turn) {
                 _to = _ControlLocation.location1
             } else {
-                _to = _ControlLocation.location5
+                _to = _ControlLocation.location6
             }
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1038,13 +1092,13 @@ package struct ValueNumbering {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`descend`()))
+                    _turn = .some(try SwiftTLA._authoredResult($0.`startWalk`()))
                 }) { _next in
                 let _to: _ControlLocation
             if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location1
-            } else {
                 _to = _ControlLocation.location2
+            } else {
+                _to = _ControlLocation.location0
             }
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1071,13 +1125,13 @@ package struct ValueNumbering {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`leave`()))
+                    _turn = .some(try SwiftTLA._authoredResult($0.`descend`()))
                 }) { _next in
                 let _to: _ControlLocation
             if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location3
+                _to = _ControlLocation.location2
             } else {
-                _to = _ControlLocation.location0
+                _to = _ControlLocation.location3
             }
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1104,13 +1158,13 @@ package struct ValueNumbering {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`numberNode`()))
+                    _turn = .some(try SwiftTLA._authoredResult($0.`leave`()))
                 }) { _next in
                 let _to: _ControlLocation
             if SwiftTLA._handedValue(_turn) {
                 _to = _ControlLocation.location4
             } else {
-                _to = _ControlLocation.location1
+                _to = _ControlLocation.location0
             }
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1137,13 +1191,13 @@ package struct ValueNumbering {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`price`()))
+                    _turn = .some(try SwiftTLA._authoredResult($0.`numberNode`()))
                 }) { _next in
                 let _to: _ControlLocation
             if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location4
+                _to = _ControlLocation.location5
             } else {
-                _to = _ControlLocation.location1
+                _to = _ControlLocation.location2
             }
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1156,6 +1210,39 @@ package struct ValueNumbering {
             return []
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+            guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location5) else {
+                return []
+            }
+            var _turn: (Bool)?
+            let _model = try _loaded.get()
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
+            defer {
+                SwiftTLA._nativePublishBranchYields(&context, yields)
+            }
+
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    _turn = .some(try SwiftTLA._authoredResult($0.`price`()))
+                }) { _next in
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location5
+            } else {
+                _to = _ControlLocation.location2
+            }
+                let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: _to)
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                try visit(candidate)
+            }
+            }
+
+            return []
+        }
+        private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1186,16 +1273,18 @@ package struct ValueNumbering {
         private static func _authoredPosition(_ location: _ControlLocation) -> ValueNumbering.Position {
             switch location {
             case .location0:
-                return .`admit`
+                return .`nextRoot`
             case .location1:
-                return .`descend`
+                return .`startWalk`
             case .location2:
-                return .`leave`
+                return .`descend`
             case .location3:
-                return .`numberNode`
+                return .`leave`
             case .location4:
-                return .`price`
+                return .`numberNode`
             case .location5:
+                return .`price`
+            case .location6:
                 return .finished
             }
         }
@@ -1225,8 +1314,10 @@ package struct ValueNumbering {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
             switch action {
-                case .admit:
-                return FormalActionCall(name: "admit", arguments: [])
+                case .nextRoot:
+                return FormalActionCall(name: "nextRoot", arguments: [])
+            case .startWalk:
+                return FormalActionCall(name: "startWalk", arguments: [])
             case .descend:
                 return FormalActionCall(name: "descend", arguments: [])
             case .leave:
@@ -1261,24 +1352,27 @@ package struct ValueNumbering {
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
-                case .admit:
+                case .nextRoot:
 
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .descend:
+            case .startWalk:
 
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .leave:
+            case .descend:
 
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .numberNode:
+            case .leave:
 
                 return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .price:
+            case .numberNode:
 
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .Terminating:
+            case .price:
 
                 return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .Terminating:
+
+                return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1310,7 +1404,11 @@ package struct ValueNumbering {
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>, _ visit: (Action) throws -> Void) throws {
 
             do {
-                try visit(.admit)
+                try visit(.nextRoot)
+            }
+
+            do {
+                try visit(.startWalk)
             }
 
             do {
@@ -1440,46 +1538,54 @@ package struct ValueNumbering {
             while true {
                 switch _at {
                 case .location0:
-            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admit")
+            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextRoot")
             var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "admit") {
-                _turn = try SwiftTLA._authoredResult(_model.`admit`())
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "nextRoot") {
+                _turn = try SwiftTLA._authoredResult(_model.`nextRoot`())
             }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location5
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location6
             _model._swiftTLAPosition = Self._authoredPosition(_at)
                 case .location1:
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "startWalk")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "startWalk") {
+                _turn = try SwiftTLA._authoredResult(_model.`startWalk`())
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location2:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "descend")
                     var _turn = false
             try SwiftTLA._RunToCompletion.takeInPlace(at: "descend") {
                 _turn = try SwiftTLA._authoredResult(_model.`descend`())
             }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
                     _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location2:
+                case .location3:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "leave")
                     var _turn = false
             try SwiftTLA._RunToCompletion.takeInPlace(at: "leave") {
                 _turn = try SwiftTLA._authoredResult(_model.`leave`())
             }
-            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location0
+            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location0
                     _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location3:
+                case .location4:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "number")
                     var _turn = false
             try SwiftTLA._RunToCompletion.takeInPlace(at: "number") {
                 _turn = try SwiftTLA._authoredResult(_model.`numberNode`())
             }
-            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location1
+            _at = _turn ? _ControlLocation.location5 : _ControlLocation.location2
                     _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location4:
+                case .location5:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "price")
                     var _turn = false
             try SwiftTLA._RunToCompletion.takeInPlace(at: "price") {
                 _turn = try SwiftTLA._authoredResult(_model.`price`())
             }
-            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location1
+            _at = _turn ? _ControlLocation.location5 : _ControlLocation.location2
                     _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location5:
+                case .location6:
                     return steps
                 }
                 steps += 1
@@ -1506,7 +1612,7 @@ package struct ValueNumbering {
         }
         @_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            5
+            6
         }
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws
@@ -1524,7 +1630,7 @@ package struct ValueNumbering {
             switch number {
             case 1:
                 return try _liveTurnOutcomes({
-                        if case .admit = $0 {
+                        if case .nextRoot = $0 {
                             true
                         } else {
                             false
@@ -1534,7 +1640,7 @@ package struct ValueNumbering {
                     })
             case 2:
                 return try _liveTurnOutcomes({
-                        if case .descend = $0 {
+                        if case .startWalk = $0 {
                             true
                         } else {
                             false
@@ -1544,7 +1650,7 @@ package struct ValueNumbering {
                     })
             case 3:
                 return try _liveTurnOutcomes({
-                        if case .leave = $0 {
+                        if case .descend = $0 {
                             true
                         } else {
                             false
@@ -1554,7 +1660,7 @@ package struct ValueNumbering {
                     })
             case 4:
                 return try _liveTurnOutcomes({
-                        if case .numberNode = $0 {
+                        if case .leave = $0 {
                             true
                         } else {
                             false
@@ -1563,6 +1669,16 @@ package struct ValueNumbering {
                         []
                     })
             case 5:
+                return try _liveTurnOutcomes({
+                        if case .numberNode = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 6:
                 return try _liveTurnOutcomes({
                         if case .price = $0 {
                             true
@@ -1582,7 +1698,7 @@ package struct ValueNumbering {
             switch number {
             case 1:
                 return try _liveTurnOutcomesByMember({
-                        if case .admit = $0 {
+                        if case .nextRoot = $0 {
                             true
                         } else {
                             false
@@ -1592,7 +1708,7 @@ package struct ValueNumbering {
                     })
             case 2:
                 return try _liveTurnOutcomesByMember({
-                        if case .descend = $0 {
+                        if case .startWalk = $0 {
                             true
                         } else {
                             false
@@ -1602,7 +1718,7 @@ package struct ValueNumbering {
                     })
             case 3:
                 return try _liveTurnOutcomesByMember({
-                        if case .leave = $0 {
+                        if case .descend = $0 {
                             true
                         } else {
                             false
@@ -1612,7 +1728,7 @@ package struct ValueNumbering {
                     })
             case 4:
                 return try _liveTurnOutcomesByMember({
-                        if case .numberNode = $0 {
+                        if case .leave = $0 {
                             true
                         } else {
                             false
@@ -1621,6 +1737,16 @@ package struct ValueNumbering {
                         []
                     })
             case 5:
+                return try _liveTurnOutcomesByMember({
+                        if case .numberNode = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 6:
                 return try _liveTurnOutcomesByMember({
                         if case .price = $0 {
                             true
@@ -1643,7 +1769,7 @@ package struct ValueNumbering {
         }
         @_documentation(visibility: internal)
         public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution._value_pc_12 != _ControlLocation.location5
+            _execution._value_pc_12 != _ControlLocation.location6
         }
         public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
             false
@@ -1787,8 +1913,11 @@ package struct ValueNumbering {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "admit or descend or leave or number__2 or price", isStrong: false, matches: { action in
-                        if case .admit = action {
+            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "nextRoot or startWalk or descend or leave or number__2 or price", isStrong: false, matches: { action in
+                        if case .nextRoot = action {
+                            return true
+                        };
+                        if case .startWalk = action {
                             return true
                         };
                         if case .descend = action {
@@ -1840,6 +1969,7 @@ package struct ValueNumbering {
             case location3 = 3
             case location4 = 4
             case location5 = 5
+            case location6 = 6
         }
         public typealias SystemModel = ValueNumbering
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -1880,7 +2010,7 @@ package struct ValueNumbering {
         }
         @_documentation(visibility: internal)
         public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            5
+            6
         }
         @_documentation(visibility: internal)
         public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
@@ -1888,7 +2018,7 @@ package struct ValueNumbering {
             switch number {
             case 1:
                 return try _systemTurnSteps {
-                    if case .admit = $0 {
+                    if case .nextRoot = $0 {
                         true
                     } else {
                         false
@@ -1896,7 +2026,7 @@ package struct ValueNumbering {
                 }
             case 2:
                 return try _systemTurnSteps {
-                    if case .descend = $0 {
+                    if case .startWalk = $0 {
                         true
                     } else {
                         false
@@ -1904,7 +2034,7 @@ package struct ValueNumbering {
                 }
             case 3:
                 return try _systemTurnSteps {
-                    if case .leave = $0 {
+                    if case .descend = $0 {
                         true
                     } else {
                         false
@@ -1912,13 +2042,21 @@ package struct ValueNumbering {
                 }
             case 4:
                 return try _systemTurnSteps {
-                    if case .numberNode = $0 {
+                    if case .leave = $0 {
                         true
                     } else {
                         false
                     }
                 }
             case 5:
+                return try _systemTurnSteps {
+                    if case .numberNode = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 6:
                 return try _systemTurnSteps {
                     if case .price = $0 {
                         true
@@ -1970,13 +2108,14 @@ package struct ValueNumbering {
         private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [[SwiftTLA.TLAValue.IntegerLiteralType]: SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
             try out.function(value, key: ValueNumbering.Machine._nativeFormalVisit4, value: ValueNumbering.Machine._nativeFormalVisit3)
         }
-        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admit"))
-        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("descend"))
-        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("leave"))
-        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("number"))
-        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("price"))
-        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static func _nativeFormalVisit12<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextRoot"))
+        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("startWalk"))
+        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("descend"))
+        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("leave"))
+        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("number"))
+        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("price"))
+        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+        private static func _nativeFormalVisit13<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
             case .location0:
                 try out.literal(ValueNumbering.Machine._nativeFormalLiteral6)
@@ -1990,13 +2129,15 @@ package struct ValueNumbering {
                 try out.literal(ValueNumbering.Machine._nativeFormalLiteral10)
             case .location5:
                 try out.literal(ValueNumbering.Machine._nativeFormalLiteral11)
+            case .location6:
+                try out.literal(ValueNumbering.Machine._nativeFormalLiteral12)
             }
         }
-        private static func _nativeFormalVisit13<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
         }
-        private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, ValueNumbering.Machine._nativeFormalVisit13)
+        private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.sequence(value, ValueNumbering.Machine._nativeFormalVisit14)
         }
     }
 
@@ -2142,7 +2283,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("f0f4b2618dc7e920dee3f643570f5bf7b66ab8641f5228f5fbee1f39db6e0fed", _build, [])
+        return ("1e6068d1424a05119cdd245723a1379f5de7459c7cd9dfa32ecb5fcbb1915957", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2159,12 +2300,12 @@ package struct ValueNumbering {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ValueNumbering.swift:ValueNumbering:62735753dcaee051")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ValueNumbering.swift:ValueNumbering:457eae2104a82082")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ValueNumbering", "62735753dcaee051")
+        ("ValueNumbering", "457eae2104a82082")
     }
 }
 
@@ -2177,11 +2318,11 @@ extension ValueNumbering.Configuration {
                   targets: Array(children.joined()), roots: roots)
     }
 
-    /// A step limit no run reaches. Reading the roots takes a step for each and one more, and the walk
-    /// from each root ends with a last `descend` and a last `leave`. Each child position is read once
-    /// and priced at most once. Each node takes a last `descend`, a `leave`, a `number` and a last
-    /// `price`.
-    package var stepBound: Int { 3 * roots.count + 2 * targets.count + 4 * count + 6 }
+    /// A step limit no run reaches. Each root takes a `nextRoot` and a `startWalk`, one more `nextRoot` ends
+    /// the run, and the walk from a root ends with a last `descend` and a `leave` that finds it empty. Each child
+    /// position is read once and priced at most once. Each node takes a last `descend`, a `leave`, a
+    /// `numberNode` and a last `price`.
+    package var stepBound: Int { 4 * roots.count + 2 * targets.count + 4 * count + 2 }
 }
 
 extension ValueNumbering.State: SwiftTLA._AuthoredModelState {

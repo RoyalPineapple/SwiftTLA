@@ -26,7 +26,7 @@
 ///
 /// `found` identifies a visited nonzero goal. `trace` is the chosen sequence of state IDs starting with an initial state. `traceEdges` gives the edge that reached each corresponding state, with zero at the first state. A goal of zero explores every reachable state and writes no trace.
 ///
-/// The invariants check unique queue entries, level order, root and edge tie-breaks, and discovery order. They check that fully expanded states have all successors visited and that earlier levels have been handled when the goal is found. They also check that the trace follows exactly the recorded parent links and ends at an initial state during its backward construction. These facts give a shortest trace with deterministic choice among equal lengths. `terminates` checks that the finite traversal and reconstruction end; a process is fair, so its steps keep running until it finishes.
+/// The invariants check unique queue entries, level order, root and edge tie-breaks, and discovery order. They check that fully expanded states have all successors visited and that earlier levels have been handled when the goal is found. They also check that the trace follows exactly the recorded parent links and ends at an initial state during its backward construction. These facts give a shortest trace with deterministic choice among equal lengths. `terminates` checks that the traversal and reconstruction end: the process is weakly fair, so its steps keep running, and each one reads an initial state, a queued state, an edge or a trace entry.
 ///
 /// The steps of `ReachabilityGraph.trace(to:)` (ReachabilityGraph.swift) and where each one is here:
 ///
@@ -41,9 +41,9 @@
 /// | `while !visited.contains(root), index < queue.count`                | `take`: `head < queue.count && !found`; `admit` sets `found` when the goal is an initial state |
 /// | `let source = queue[index]`, `index += 1`                           | `take`: `head += 1`, `current = queue[head]` |
 /// | `for edge in transitions[source] ?? []`, in list order              | `take`: `edge = offsets[current]`; `scan`: `candidate = targets[edge + 1]` while `edge < offsets[current + 1]` |
-/// | `where visited.insert(edge.target).inserted`                        | `scan`: `level[candidate] == 0`; then `edge += 1` and the next edge |
-/// | `paths[edge.target] = (source, edge.action)`                        | `scan`: `parent[candidate] = current`, `parentEdge[candidate] = edge + 1`, and `level` one more than `current`'s |
-/// | `if edge.target == root { break }`                                  | `scan`: `found = candidate == goal`; the next `scan` and `take` then return false |
+/// | `where visited.insert(edge.target).inserted`                        | `scan`: `edge += 1`, then `level[candidate] == 0` |
+/// | `paths[edge.target] = (source, edge.action)`                        | `scan`: `parent[candidate] = current`, `parentEdge[candidate] = edge`, and `level` one more than `current`'s |
+/// | `if edge.target == root { break }`                                  | `scan`: `found = candidate == goal`, and `scan` returns false; `take` then returns false on `found` |
 /// | `queue.append(edge.target)`                                         | `scan`: `queue.append(candidate)`. The goal is appended too; no step takes it, because the search ends |
 /// | `guard visited.contains(root) else { throw ... }`                   | the caller, on `found == false` |
 /// | `var current = root`, `while let previous = paths[current]`         | `startTrace`: `walker = goal`; `extendTrace` returns `walker != 0` |
@@ -116,11 +116,11 @@ package struct ShortestTraceSearch {
         let hasOrderedOffsets = hasEndpointOffsets && (0..<stateCount).allSatisfy { number in
             offsets[number] <= offsets[(number + 1)]
         }
-        let hasValidTargets = hasOrderedOffsets && (0..<targets.count).allSatisfy { position in
-            targets[position] >= 1 && targets[position] <= stateCount
+        let hasValidTargets = hasOrderedOffsets && (0..<targets.count).allSatisfy { slot in
+            targets[slot] >= 1 && targets[slot] <= stateCount
         }
-        let hasValidStarts = hasValidTargets && (0..<initial.count).allSatisfy { position in
-            initial[position] >= 1 && initial[position] <= stateCount
+        let hasValidStarts = hasValidTargets && (0..<initial.count).allSatisfy { slot in
+            initial[slot] >= 1 && initial[slot] <= stateCount
         }
         return hasValidStarts && goal >= 0 && goal <= stateCount
     }
@@ -167,22 +167,22 @@ package struct ShortestTraceSearch {
         return true
     }
 
-    /// Reads the next edge of `current` and visits its target if it is new. False when every edge is read or
-    /// the goal is found.
+    /// Reads the next edge of `current` and visits its target if it is new. False when every edge is read, and
+    /// at the edge that finds the goal.
     private mutating func scan() -> Bool {
-        if found || edge == offsets[current] {
+        if edge == offsets[current] {
             return false
         }
         candidate = targets[edge]
+        edge += 1
         if level[candidate - 1] == 0 {
             level[candidate - 1] = level[current - 1] + 1
             parent[candidate - 1] = current
-            parentEdge[candidate - 1] = edge + 1
+            parentEdge[candidate - 1] = edge
             queue.append(candidate)
             found = candidate == goal
         }
-        edge += 1
-        return true
+        return !found
     }
 
     /// Makes room for one trace entry for each level of the goal. False when the goal was not found.
@@ -225,9 +225,9 @@ package struct ShortestTraceSearch {
 
     // The queue holds exactly the visited states, each one once.
     var queueHoldsEachVisitedStateOnce: Bool {
-        (0..<queue.count).allSatisfy { position in
-            level[queue[position] - 1] > 0
-                && queue.filter { number in number == queue[position] }.count == 1
+        (0..<queue.count).allSatisfy { slot in
+            level[queue[slot] - 1] > 0
+                && queue.filter { number in number == queue[slot] }.count == 1
         }
         && (0..<stateCount).allSatisfy { number in
             level[number] == 0 || queue.contains((number + 1))
@@ -237,8 +237,8 @@ package struct ShortestTraceSearch {
     // Breadth-first order: levels never fall along the queue, and the frontier spans at most
     // the level of the state being expanded and the next one.
     var queueIsInLevelOrder: Bool {
-        (1..<(1 < queue.count ? queue.count : 1)).allSatisfy { position in
-            level[queue[position - 1] - 1] <= level[queue[position] - 1]
+        (1..<(1 < queue.count ? queue.count : 1)).allSatisfy { slot in
+            level[queue[slot - 1] - 1] <= level[queue[slot] - 1]
         }
         && (head == 0
             || level[queue[queue.count - 1] - 1] <= level[current - 1] + 1)
@@ -247,16 +247,16 @@ package struct ShortestTraceSearch {
     /// All initial states are admitted before the first expansion, in their first-occurrence order. This also
     /// covers a successful search: a shorter path cannot be hidden in an initial state the search skipped.
     var initialRootsKeepFirstOccurrence: Bool {
-        let first = (0..<initial.count).map { position in position }.filter { position in
-            (0..<position).allSatisfy { earlier in initial[earlier] != initial[position] }
-        }.map { position in initial[position] }
+        let first = (0..<initial.count).map { slot in slot }.filter { slot in
+            (0..<slot).allSatisfy { earlier in initial[earlier] != initial[slot] }
+        }.map { slot in initial[slot] }
         return position == .admit
             || (admitted == initial.count && queue.filter { node in level[node - 1] == 1 } == first)
     }
 
     func queuePrecedes(_ lhs: Int, _ rhs: Int) -> Bool {
-        (0..<queue.count).contains { position in
-            queue[position] == rhs && (0..<position).contains { earlier in queue[earlier] == lhs }
+        (0..<queue.count).contains { slot in
+            queue[slot] == rhs && (0..<slot).contains { earlier in queue[earlier] == lhs }
         }
     }
 
@@ -265,10 +265,10 @@ package struct ShortestTraceSearch {
     var parentsUseTheFirstOrderedEdge: Bool {
         (1..<stateCount + 1).allSatisfy { node in
             let source = parent[node - 1]
-            return level[node - 1] <= 1 || ((offsets[source - 1]..<parentEdge[node - 1] - 1).allSatisfy { position in
-                targets[position] != node
-            } && (0..<queue.count).allSatisfy { position in
-                let earlier = queue[position]
+            return level[node - 1] <= 1 || ((offsets[source - 1]..<parentEdge[node - 1] - 1).allSatisfy { slot in
+                targets[slot] != node
+            } && (0..<queue.count).allSatisfy { slot in
+                let earlier = queue[slot]
                 return level[earlier - 1] != level[source - 1] || !queuePrecedes(earlier, source)
                     || (offsets[earlier - 1]..<offsets[earlier]).allSatisfy { edge in targets[edge] != node }
             })
@@ -277,9 +277,9 @@ package struct ShortestTraceSearch {
 
     /// Equal-level queue entries are ordered by the queue position of their predecessors, then by edge order.
     var queueKeepsFirstDiscoveryOrder: Bool {
-        (1..<(1 < queue.count ? queue.count : 1)).allSatisfy { position in
-            let lhs = queue[position - 1]
-            let rhs = queue[position]
+        (1..<(1 < queue.count ? queue.count : 1)).allSatisfy { slot in
+            let lhs = queue[slot - 1]
+            let rhs = queue[slot]
             let before = parent[lhs - 1]
             let after = parent[rhs - 1]
             return level[lhs - 1] != level[rhs - 1] || level[rhs - 1] == 1
@@ -290,8 +290,8 @@ package struct ShortestTraceSearch {
     /// When a goal is discovered at level greater than one, every earlier level has been fully expanded.
     var foundGoalHasExpandedEarlierLevels: Bool {
         !found || level[goal - 1] == 1 || (head > 0 && level[current - 1] + 1 == level[goal - 1]
-            && (0..<queue.count).allSatisfy { position in
-                level[queue[position] - 1] >= level[current - 1] || position < head - 1
+            && (0..<queue.count).allSatisfy { slot in
+                level[queue[slot] - 1] >= level[current - 1] || slot < head - 1
             })
     }
 
@@ -314,10 +314,10 @@ package struct ShortestTraceSearch {
     // Every edge of a state taken from the queue before the current one leads to a visited
     // state no more than one level later. No shorter way to a state is left unread.
     var expandedStatesHaveEverySuccessorVisited: Bool {
-        (1..<(1 < head ? head : 1)).allSatisfy { position in
-            (offsets[queue[position - 1] - 1]..<offsets[queue[position - 1]]).allSatisfy { edge in
+        (1..<(1 < head ? head : 1)).allSatisfy { slot in
+            (offsets[queue[slot - 1] - 1]..<offsets[queue[slot - 1]]).allSatisfy { edge in
                 level[targets[edge] - 1] > 0
-                    && level[targets[edge] - 1] <= level[queue[position - 1] - 1] + 1
+                    && level[targets[edge] - 1] <= level[queue[slot - 1] - 1] + 1
             }
         }
     }
@@ -341,8 +341,8 @@ package struct ShortestTraceSearch {
     // exactly the reachable states.
     var finishedSearchVisitedReachableStates: Bool {
         position != .finished || found || (
-            (0..<initial.count).allSatisfy { position in
-                level[initial[position] - 1] == 1
+            (0..<initial.count).allSatisfy { slot in
+                level[initial[slot] - 1] == 1
             }
             && head == queue.count
             && (head == 0 || edge == offsets[current])
@@ -359,13 +359,13 @@ package struct ShortestTraceSearch {
     var traceFollowsTheStatesFoundFrom: Bool {
         traceEdges.count == trace.count
             && (trace.count == 0 || (found && trace.count == level[goal - 1]))
-            && (0..<trace.count).allSatisfy { position in
-                let traced = trace[position]
-                let tracedEdge = traceEdges[position]
+            && (0..<trace.count).allSatisfy { slot in
+                let traced = trace[slot]
+                let tracedEdge = traceEdges[slot]
                 let unwritten = traced == 0 && tracedEdge == 0
-                let reached = traced > 0 && level[traced - 1] == (position + 1) && tracedEdge == parentEdge[traced - 1]
-                return unwritten || (reached && ((position + 1) < trace.count || traced == goal)
-                    && ((position + 1) == trace.count || parent[trace[(position + 1)] - 1] == traced))
+                let reached = traced > 0 && level[traced - 1] == (slot + 1) && tracedEdge == parentEdge[traced - 1]
+                return unwritten || (reached && ((slot + 1) < trace.count || traced == goal)
+                    && ((slot + 1) == trace.count || parent[trace[(slot + 1)] - 1] == traced))
             }
     }
 
@@ -374,8 +374,8 @@ package struct ShortestTraceSearch {
     var traceIsWrittenFromTheGoalBack: Bool {
         walker == 0
             || (level[walker - 1] > 0 && level[walker - 1] <= trace.count
-                && (0..<trace.count).allSatisfy { position in
-                    (trace[position] == 0) == ((position + 1) <= level[walker - 1])
+                && (0..<trace.count).allSatisfy { slot in
+                    (trace[slot] == 0) == ((slot + 1) <= level[walker - 1])
                 }
                 && (level[walker - 1] == trace.count
                     || parent[trace[level[walker - 1]] - 1] == walker))
@@ -387,7 +387,7 @@ package struct ShortestTraceSearch {
         position != .finished || (
             (!found && trace.count == 0)
                 || (found && walker == 0 && trace.count == level[goal - 1]
-                    && (0..<trace.count).allSatisfy { position in trace[position] > 0 }
+                    && (0..<trace.count).allSatisfy { slot in trace[slot] > 0 }
                     && level[trace[0] - 1] == 1 && traceEdges[0] == 0)
         )
     }
@@ -539,7 +539,7 @@ package struct ShortestTraceSearch {
         public typealias Action = ShortestTraceSearch.Action
         public typealias Configuration = ShortestTraceSearch.Configuration
         fileprivate static var _configurationIdentity: String {
-            "e98b9f2f2045187b3b92e269650be3a20718da4024d37d2396f0d889496ba9cf"
+            "28f305c2d6ba7c508c31952c285fd03e10a77dd98db74eced4d8d990b1df0b3e"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`stateCount`: .init(swiftName: "stateCount", formalName: "stateCount"),
@@ -652,7 +652,7 @@ package struct ShortestTraceSearch {
             "ShortestTraceSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "e98b9f2f2045187b3b92e269650be3a20718da4024d37d2396f0d889496ba9cf"
+            "28f305c2d6ba7c508c31952c285fd03e10a77dd98db74eced4d8d990b1df0b3e"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -2337,7 +2337,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("79ad4b6060a9d17ef0a1d344b5f1321b93527223d06ed357b44bd801f3a9a3e1", _build, [])
+        return ("fe1f467150502864dbab84d652fe8f7ffe87d668b275ee7efa9ac5a1740596fa", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2354,20 +2354,20 @@ package struct ShortestTraceSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ShortestTraceSearch.swift:ShortestTraceSearch:f0f2818db3be756a")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ShortestTraceSearch.swift:ShortestTraceSearch:bf6659daf6257189")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ShortestTraceSearch", "f0f2818db3be756a")
+        ("ShortestTraceSearch", "bf6659daf6257189")
     }
 }
 
 extension ShortestTraceSearch.Configuration {
     /// A step limit no run reaches. Reading the initial states takes one step for each and one to leave the
-    /// loop. Each state is taken once, ends its scan once and is put in the trace once; each edge is read once.
-    /// Leaving the queue and starting the trace take one step each.
-    package var stepBound: Int { 2 * initial.count + targets.count + 6 * stateCount + 8 }
+    /// loop. Each state is taken once, ends its scan at most once and is put in the trace at most once; each
+    /// edge is read at most once. Leaving the queue and starting the trace take one step each.
+    package var stepBound: Int { initial.count + targets.count + 3 * stateCount + 4 }
 }
 
 extension ShortestTraceSearch.State: SwiftTLA._AuthoredModelState {

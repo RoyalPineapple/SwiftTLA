@@ -19,15 +19,16 @@ import SwiftTLAMacros
 ///
 /// - `nextLeft` starts a search for the next left vertex, in number order. The selected ID also identifies this round of the search.
 /// - `scan` reads the next candidate from `current`, skipping any right vertex that this round has already seen.
-/// - A free candidate ends the search. `augment` walks back along the path and reassigns the right vertices, all the way to `root`.
 /// - For an occupied candidate, `scan` continues the search from its current owner in the same step. `from` remembers the preceding left vertex and `via` remembers the right vertex between them.
-/// - When all candidates of a left vertex are exhausted, the search resumes at its predecessor. Exhausting the candidates at `root` sets `failed`.
+/// - When all candidates of a left vertex are exhausted, the search resumes at its predecessor. Exhausting the candidates at `root` ends the search with no path.
+/// - A free candidate ends the search with a path. `foundPath` says which way the search ended; with no path it sets `failed` and the run stops.
+/// - `augment` walks back along the path and reassigns the right vertices, all the way to `root`.
 ///
 /// The search implements recursion with arrays. `cursor` records how far each left vertex has read its candidates. Each left vertex is entered through its own partner, which is marked seen at that moment. Thus each left vertex is entered at most once per round and no separate left-vertex visited set is needed. A right vertex is seen in this round when `seen[r - 1] == root`. The next round has a new root ID, so no array needs to be cleared.
 ///
 /// ## What the checks establish
 ///
-/// At each step the recorded matching uses available candidate edges and assigns distinct right vertices. Every left vertex before the current root is already matched. The search and reassignment must follow the alternating path. If the run fails, `failureIsAHallViolation` checks that the visited left vertices have fewer distinct neighboring right vertices than their number. This gives a concrete reason why no complete matching exists. On success every left vertex is matched. `terminates` checks that the finite search eventually finishes under the model's fairness assumption.
+/// At each step the recorded matching uses available candidate edges and assigns distinct right vertices. Every left vertex before the current root is already matched. The search and reassignment must follow the alternating path. If the run fails, `failureIsAHallViolation` checks that the visited left vertices have fewer distinct neighboring right vertices than their number. This gives a concrete reason why no complete matching exists. On success every left vertex is matched. `terminates` checks that the search finishes: the process is weakly fair, and each round reads each candidate and enters and augments each left vertex at most once.
 ///
 /// The steps of `TLCTraceParser.matchesUnordered` before this machine replaced it, and where each one is
 /// here (the caller numbers the raw values as left vertices and the typed values as right vertices, and
@@ -35,20 +36,17 @@ import SwiftTLAMacros
 ///
 /// | Statement of the hand-written code                                        | Here |
 /// |---------------------------------------------------------------------------|------|
-/// | `raw.indices.allSatisfy { index in`, stopping at the first false           | `nextLeft`: `root += 1` while `!failed` |
+/// | `raw.indices.allSatisfy { index in`, stopping at the first false           | `nextLeft`: `root += 1`; the run stops when `foundPath` is false |
 /// | `var visited = Set<Int>()`                                                 | `nextLeft`: a new `root`; seen in this round is `seen[r] == root` |
 /// | `assign(index, ...)`: `for candidate in candidates[index]`                 | `nextLeft`: `cursor[root] = offsets[root]`, `current = root`; `scan` reads `targets[cursor[current] + 1]` |
 /// | `where visited.insert(candidate).inserted`                                 | `scan`: `seen[candidate] == root` skips; otherwise `scan` marks the candidate seen |
 /// | `if let previous = owners[candidate], !assign(previous, ...)`               | `scan` makes `previous = owner[candidate]` current, with `from` and `via` |
 /// | `{ continue }`                                                             | `scan` with every candidate of `current` read goes back to `from[current]`, which reads its next candidate |
-/// | `owners[candidate] = index`, `return true`                                 | `augment`: `owner[gift] = walker`, then the same one level up, through `via` and `from`, to the root |
-/// | `return false` from the outermost `assign`                                 | `scan` with every candidate of the root read: `failed = true` |
+/// | `owners[candidate] = index`, `return true`                                 | `foundPath`, then `augment`: `owner[gift] = walker`, then the same one level up, through `via` and `from`, to the root |
+/// | `return false` from the outermost `assign`                                 | `scan` with every candidate of the root read; then `foundPath`: `failed = true` |
 ///
 /// So the machine reads the candidates in the same order, makes the same choices and ends with the same
 /// owners, and it fails for the same left vertex.
-///
-/// A step that branches writes its array elements inside the branches: the generated run changes an
-/// array's own buffer for an element write in a branch or in a step without branches.
 @TLAModel
 struct BipartiteMatching {
 
@@ -104,23 +102,24 @@ struct BipartiteMatching {
             && (0..<leftCount).allSatisfy { left in
                 offsets[left] <= offsets[(left + 1)]
             }
-            && (0..<targets.count).allSatisfy { position in
-                targets[position] >= 1 && targets[position] <= rightCount
+            && (0..<targets.count).allSatisfy { slot in
+                targets[slot] >= 1 && targets[slot] <= rightCount
             }
     }
 
     /// One round for each left vertex, in number order: search for a free right vertex, then hand it back along the
-    /// path to the root. The rounds stop after the first left vertex with no augmenting path.
+    /// path to the root. The rounds stop at the first left vertex with no augmenting path.
     @Process private static func run() async throws {
         while try await nextLeft() {
             while try await scan() {}
+            guard try await foundPath() else { return }
             while try await augment() {}
         }
     }
 
-    /// Starts the round of the next left vertex; says false after the last one or a failed round.
+    /// Starts the round of the next left vertex; says false after the last one.
     @Step private mutating func nextLeft() -> Bool {
-        if root == leftCount || failed { return false }
+        if root == leftCount { return false }
         root += 1
         cursor[root - 1] = offsets[root - 1]
         current = root
@@ -133,7 +132,6 @@ struct BipartiteMatching {
     @Step private mutating func scan() -> Bool {
         if cursor[current - 1] == offsets[current] {
             if current == root {
-                failed = true
                 current = 0
                 return false
             }
@@ -161,10 +159,18 @@ struct BipartiteMatching {
         return true
     }
 
-    /// Hands `gift` to `walker` and moves one level up the path; says false once the root has its partner, and at
-    /// once after a failed search.
+    /// Whether the search found a free right vertex, `gift`, for `walker`. Otherwise the root has no augmenting
+    /// path: the round failed.
+    @Step private mutating func foundPath() -> Bool {
+        if walker == 0 {
+            failed = true
+            return false
+        }
+        return true
+    }
+
+    /// Hands `gift` to `walker` and moves one level up the path; says false once the root has its partner.
     @Step private mutating func augment() -> Bool {
-        if failed { return false }
         owner[gift - 1] = walker
         partner[walker - 1] = gift
         if walker == root {
@@ -211,8 +217,8 @@ struct BipartiteMatching {
         (0..<leftCount).allSatisfy { left in
             partner[left] == 0
                 || (owner[partner[left] - 1] == (left + 1)
-                    && (offsets[left]..<offsets[(left + 1)]).contains { position in
-                        targets[position] == partner[left]
+                    && (offsets[left]..<offsets[(left + 1)]).contains { slot in
+                        targets[slot] == partner[left]
                     })
         }
         && (0..<rightCount).allSatisfy { right in
@@ -242,8 +248,8 @@ struct BipartiteMatching {
                         && from[owner[right] - 1] != 0
                         && (from[owner[right] - 1] == root
                             || seen[partner[from[owner[right] - 1] - 1] - 1] == root)
-                        && (offsets[from[owner[right] - 1] - 1]..<cursor[from[owner[right] - 1] - 1]).contains { position in
-                            targets[position] == (right + 1)
+                        && (offsets[from[owner[right] - 1] - 1]..<cursor[from[owner[right] - 1] - 1]).contains { slot in
+                            targets[slot] == (right + 1)
                         })
             }
     }
@@ -255,27 +261,29 @@ struct BipartiteMatching {
             || ((walker == root || seen[via[walker - 1] - 1] == root)
                 && seen[gift - 1] == root
                 && (offsets[walker - 1]..<offsets[walker])
-                    .contains { position in targets[position] == gift })
+                    .contains { slot in targets[slot] == gift })
     }
 
     // A failed round is a certificate that no matching gives every left vertex a partner. The left
     // vertices it entered are the root and the owners of the right vertices it saw. Every
     // candidate of each of them is seen and owned, so their candidates are matched to the entered
     // vertices other than the root: one right vertex fewer than there are left vertices (Hall).
+    // The certificate holds as soon as the search ends with no path, before `foundPath` reports it.
     @Invariant var failureIsAHallViolation: Bool {
-        !failed || (
+        let exhausted = failed || (position == .foundPath && walker == 0)
+        return !exhausted || (
             root > 0 && partner[root - 1] == 0
                 && (offsets[root - 1]..<offsets[root])
-                    .allSatisfy { position in
-                        seen[targets[position] - 1] == root
-                            && owner[targets[position] - 1] != 0
+                    .allSatisfy { slot in
+                        seen[targets[slot] - 1] == root
+                            && owner[targets[slot] - 1] != 0
                     }
                 && (0..<rightCount).allSatisfy { right in
                     seen[right] != root
                         || (owner[right] != 0
-                            && (offsets[owner[right] - 1]..<offsets[owner[right]]).allSatisfy { position in
-                                seen[targets[position] - 1] == root
-                                    && owner[targets[position] - 1] != 0
+                            && (offsets[owner[right] - 1]..<offsets[owner[right]]).allSatisfy { slot in
+                                seen[targets[slot] - 1] == root
+                                    && owner[targets[slot] - 1] != 0
                             })
                 }
         )
@@ -301,8 +309,9 @@ extension BipartiteMatching.Configuration {
                   targets: Array(candidates.joined()))
     }
 
-    /// A step limit no run reaches. `nextLeft` runs once for each round and once to leave the loop. In one
-    /// round each left vertex is entered at most once (one `scan` of an owned candidate), finishes its scan at most once, and
-    /// takes part in the augmentation at most once; each candidate is read at most once.
-    var stepBound: Int { leftCount * (targets.count + 3 * leftCount + 1) + 4 }
+    /// A step limit no run reaches. `nextLeft` runs once for each round and once to leave the loop, and
+    /// `foundPath` once for each round. In one round `scan` reads each candidate at most once, which is also how
+    /// a left vertex is entered, and finishes each left vertex at most once; `augment` hands on at most one
+    /// right vertex for each left vertex.
+    var stepBound: Int { leftCount * (targets.count + 2 * leftCount + 2) + 2 }
 }

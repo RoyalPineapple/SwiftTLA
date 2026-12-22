@@ -17,9 +17,9 @@ import SwiftTLAMacros
 ///
 /// ## Two passes and the result
 ///
-/// The first pass, `admit`, reads the entries in plan order. `initializedBy[v - 1]` records the one-based entry that initialized variable `v`, with zero meaning uninitialized. The machine checks dependencies and repeated initializations as each entry is admitted. `cover` checks coverage of the declared variables.
+/// The first pass reads the entries in plan order: `nextToAdmit` says whether one is left and `admit` admits it. `initializedBy[v - 1]` records the one-based entry that initialized variable `v`, with zero meaning uninitialized. `admit` checks dependencies and repeated initializations as it admits each entry, and the run stops at the first entry that fails. `cover` then checks coverage of the declared variables.
 ///
-/// The second pass checks declaration order. While comparing at entry `cursor`, any variable whose recorded `initializedBy` entry is at or after `cursor` was still uninitialized before that entry. `certify` and `compare` use this fact to find whether an earlier declaration was ready at that point.
+/// The second pass checks declaration order, one `certify` step for each entry, and stops at the first entry that fails. While certifying entry `cursor`, any variable whose recorded `initializedBy` entry is at or after `cursor` was still uninitialized before that entry. `wasReady` uses this fact to find whether an earlier declaration was ready at that point.
 ///
 /// A finished run sets `reason` and, on failure, `offendingEntry`. The reasons are as follows.
 ///
@@ -29,14 +29,14 @@ import SwiftTLAMacros
 /// - 3 means the plan omits a declared variable or names an undeclared variable. `offendingEntry` is zero.
 /// - 4 means an entry comes before an earlier declared variable that was already ready. `offender` names that variable.
 ///
-/// The invariants check admitted entries, exact recorded initialization positions, certified declaration-order choices, and the first offending entry and reason of a failing run. `terminates` checks that the two finite passes finish under the model's fairness assumption.
+/// The invariants check admitted entries, exact recorded initialization positions, certified declaration-order choices, and the first offending entry and reason of a failing run. `terminates` checks that the two passes finish: the process is weakly fair, and each pass reads each entry at most once.
 ///
 /// It replaces the hand-written certification in `IRProgram.validateInitializationDependencies`.
 /// That certification is the independent check on the initialization order the `DependencyOrder`
 /// machine gives the lowerer, so this model shares nothing with that one. Each line of the hand-written
 /// code maps to a step:
 ///
-///     for entry in behavior.initializations {               -> `admit`, one entry a step
+///     for entry in behavior.initializations {               -> `nextToAdmit`, then `admit`, one entry a step
 ///         guard !effect.requiresCompleteState               -> `admit`, reason 1
 ///         guard unavailable.isEmpty, !initialized.contains  -> `admit`, reason 2
 ///         initialized.insert(entry.variable)                -> `admit` sets `initializedBy`
@@ -44,8 +44,8 @@ import SwiftTLAMacros
 ///     for entry in behavior.initializations {               -> `certify`, one entry a step
 ///         layout.variables.prefix { $0.id != entry.variable }.first {
 ///             remaining.contains, hasIndependentReadSet,
-///             variables.isDisjoint(with: remaining) }       -> `compare`, one candidate a step, reason 4
-///         remaining.remove(entry.variable)                  -> `compare` moves `cursor` on
+///             variables.isDisjoint(with: remaining) }       -> `certify`: `firstReady`, reason 4
+///         remaining.remove(entry.variable)                  -> `certify` moves `cursor` on
 @TLAModel
 package struct InitializationCertificate {
     package let count: Int
@@ -60,10 +60,8 @@ package struct InitializationCertificate {
     private(set) package var initializedBy: [Int]
     /// Entries admitted so far.
     private(set) package var admitted: Int = 0
-    /// The entry whose tie-break is certified, or zero before that starts.
+    /// The entry whose tie-break is certified next, or zero before that starts.
     private(set) package var cursor: Int = 0
-    /// The variable compared with the entry at `cursor`.
-    private(set) package var candidate: Int = 0
     private(set) package var reason: Int = 0
     private(set) package var offendingEntry: Int = 0
     private(set) package var offender: Int = 0
@@ -105,19 +103,39 @@ package struct InitializationCertificate {
             }
     }
 
-    /// Admits the entries in plan order, checks coverage, then certifies each entry against the earlier declarations.
-    @Process private static func run() async throws {
-        while try await admit() {}
-        if try await cover() {
-            while try await certify() {
-                while try await compare() {}
-            }
-        }
+    /// Whether declared variable `earlier` was ready before entry `entry` with an independent read set: it is
+    /// initialized at or after `entry`, by an entry whose reads were all initialized before `entry`.
+    func wasReady(_ earlier: Int, before entry: Int) -> Bool {
+        initializedBy[earlier - 1] >= entry
+            && independent[initializedBy[earlier - 1] - 1]
+            && (offsets[initializedBy[earlier - 1] - 1]..<offsets[initializedBy[earlier - 1]])
+                .allSatisfy { read in initializedBy[reads[read] - 1] < entry }
     }
 
-    /// Admits the next entry; says false once every entry is admitted or one fails.
+    /// The first variable from `variable` on, before `end`, that was ready before entry `entry`, or `end`.
+    func firstReady(from variable: Int, before end: Int, entry: Int) -> Int {
+        variable == end || wasReady(variable, before: entry) ? variable
+            : firstReady(from: variable + 1, before: end, entry: entry)
+    }
+
+    /// Admits the entries in plan order and checks coverage, then certifies each entry against the earlier
+    /// declarations. Stops at the first entry or check that fails.
+    @Process private static func run() async throws {
+        while try await nextToAdmit() {
+            guard try await admit() else { return }
+        }
+        guard try await cover() else { return }
+        while try await certify() {}
+    }
+
+    /// Whether an entry is left to admit.
+    @Step private mutating func nextToAdmit() -> Bool {
+        admitted < entries.count
+    }
+
+    /// Admits the next entry. False when it fails: it needs a complete state, reads a variable not yet
+    /// initialized, or initializes one again.
     @Step private mutating func admit() -> Bool {
-        if admitted == entries.count { return false }
         if complete[admitted] {
             offendingEntry = admitted + 1
             reason = 1
@@ -135,9 +153,8 @@ package struct InitializationCertificate {
         return true
     }
 
-    /// Says whether the plan initializes every declared variable once; false after a failed admission too.
+    /// Says whether the plan initializes every declared variable once.
     @Step private mutating func cover() -> Bool {
-        if reason != 0 { return false }
         if entries.count == declared && (0..<declared).allSatisfy({ number in initializedBy[number] > 0 }) {
             cursor = 1
             return true
@@ -146,29 +163,20 @@ package struct InitializationCertificate {
         return false
     }
 
-    /// Starts the comparisons for the entry at `cursor`; says false after the last entry or an offender.
+    /// Certifies the entry at `cursor`: no variable declared before its own was ready before it. False after the
+    /// last entry, and at an entry that comes after such a variable, the offender.
     @Step private mutating func certify() -> Bool {
-        if reason != 0 || cursor > entries.count { return false }
-        candidate = 1
-        return true
-    }
-
-    /// Compares one earlier declared variable with the entry at `cursor`; says false when that entry is done.
-    @Step private mutating func compare() -> Bool {
-        if candidate == entries[cursor - 1] {
-            cursor += 1
+        if cursor > entries.count {
             return false
         }
-        if initializedBy[candidate - 1] >= cursor
-            && independent[initializedBy[candidate - 1] - 1]
-            && (offsets[initializedBy[candidate - 1] - 1]..<offsets[initializedBy[candidate - 1]])
-                .allSatisfy({ read in initializedBy[reads[read] - 1] < cursor }) {
+        let ready = firstReady(from: 1, before: entries[cursor - 1], entry: cursor)
+        if ready < entries[cursor - 1] {
             offendingEntry = cursor
-            offender = candidate
+            offender = ready
             reason = 4
             return false
         }
-        candidate += 1
+        cursor += 1
         return true
     }
 
@@ -176,13 +184,13 @@ package struct InitializationCertificate {
         initializedBy.count == count
             && admitted >= 0 && admitted <= entries.count
             && cursor >= 0 && cursor <= entries.count + 1
-            && candidate >= 0 && candidate <= declared
             && reason >= 0 && reason <= 4
             && offendingEntry >= 0 && offendingEntry <= entries.count
     }
 
-    // A variable's initializedBy is the admitted entry that initialized it.
-    @Invariant var positionsAreTheAdmittedEntries: Bool {
+    // `initializedBy` records exactly the admitted entries: each admitted entry is recorded against the variable
+    // it initializes, and every recorded entry is an admitted one that initializes that variable.
+    @Invariant var initializedByRecordsTheAdmittedEntries: Bool {
         (0..<count).allSatisfy { number in
             initializedBy[number] >= 0 && initializedBy[number] <= admitted
                 && (initializedBy[number] == 0 || entries[initializedBy[number] - 1] == (number + 1))
@@ -260,8 +268,7 @@ extension InitializationCertificate.Configuration {
                   independent: entries.map(\.independent))
     }
 
-    /// A step limit no run reaches. Admitting takes a step for each entry and one more, covering one,
-    /// and the tie-break a `certify` for each entry and one more, and a `compare` for each declared
-    /// variable before the entry's own and one for the entry's own.
-    package var stepBound: Int { (entries.count + 2) * (declared + 3) + 8 }
+    /// A step limit no run reaches. Admitting takes a `nextToAdmit` and an `admit` for each entry and one more
+    /// `nextToAdmit`, covering one step, and the tie-break a `certify` for each entry and one more.
+    package var stepBound: Int { 3 * entries.count + 4 }
 }

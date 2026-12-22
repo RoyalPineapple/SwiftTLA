@@ -18,7 +18,7 @@ import SwiftTLAMacros
 /// ## Addition algorithm
 ///
 /// The `cancel` step takes the last negative operand and last nonnegative operand and adds them together.
-/// An addition of different signs fits within the configured range. The action removes both original operands and appends the combined value to the appropriate sign array.
+/// An addition of different signs fits within the configured range. The step removes both original operands and appends the combined value to the appropriate sign array.
 /// Each such step reduces the total number of operands by one. The exact sum remains the same.
 ///
 /// Once one sign array is empty, the remaining operands all have the same sign. The process moves on to `accumulate`.
@@ -28,7 +28,8 @@ import SwiftTLAMacros
 /// The step sets `overflow` and the process finishes. Otherwise it returns the accumulated `total`.
 ///
 /// `NativeMachineOperations.swift` constructs the generated machine for integer sums and runs it within `steps(for:cap:)`.
-/// This bound accounts for the cancellations, accumulated values and final transition.
+/// That bound counts at most one `cancel` for each operand but the last, one `accumulate` for each operand left, and the last
+/// `cancel` and `accumulate`, which find nothing to do.
 ///
 /// ## Independent mathematical evidence
 ///
@@ -40,7 +41,7 @@ import SwiftTLAMacros
 /// `cancellationConservesExactSum` checks that every cancellation preserves the independent sum.
 /// `accumulationMatchesExactPrefix` checks that `total` equals the exact sum of the accumulated prefix.
 /// `resultMatchesMathematicalSum` checks that overflow occurs exactly when the original sum is outside the range, and otherwise that the returned sum is exact.
-/// The other invariants check the sign separation, representable total and completeness of accumulation. `terminates` requires completion of the finite fold.
+/// The other invariants check the sign separation, representable total and completeness of accumulation. `terminates` requires the fold to finish: the process is weakly fair, and each step removes an operand or accumulates one.
 @TLAModel
 package struct NumericFold {
     let operands: [Int]
@@ -64,7 +65,8 @@ package struct NumericFold {
         minimum <= 0 && maximum >= 0 && operands.allSatisfy { operand in operand >= minimum && operand <= maximum }
     }
 
-    /// A step count strictly greater than the most cancellations and accumulated operands of any run.
+    /// A step count strictly greater than any run takes: `count - 1` cancellations at most, an accumulation for
+    /// each operand left, and a last `cancel` and `accumulate` that say false.
     static func steps(for count: Int, cap: Int) -> Int { count < cap - 3 ? count + 3 : cap }
 
     static func fits(total: Int, adding operand: Int, minimum: Int, maximum: Int) -> Bool {
