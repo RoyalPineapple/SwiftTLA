@@ -1712,8 +1712,7 @@ extension SwiftEmitter {
         let opening = asks ? [enablednessScope(configurationArguments: configurationArguments)] : []
         return """
         \(entry)
-        let _model = try _loaded.get()
-        \(assertionGuards)
+        let _model = try _loaded.get()\(assertionGuards.isEmpty ? "" : "\n" + assertionGuards)
         var emitted = SwiftTLA._nativeCandidateSet(\(keyType).self)
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
