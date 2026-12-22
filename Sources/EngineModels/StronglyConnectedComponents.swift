@@ -19,15 +19,22 @@ import SwiftTLAMacros
 ///
 /// This is a depth-first search using two kinds of bookkeeping. The current search path follows `parent` links. A second stack contains all discovered states that have no finished component yet. A state can leave the search path and still wait on this second stack until its component is known.
 ///
-/// - `nextRoot` selects the next undiscovered state in number order. `discover` assigns it a new discovery `index`, copies that number into `lowlink`, pushes the state on the stack and makes it `current`. A discovery index of zero means unvisited.
-/// - `scan` examines the next edge of `current`. If its target is new, the search descends to it. If the target is still open, its discovery index can lower the current lowlink.
-/// - The lowlink summarizes the earliest indexed open state reached by the explored part of the search. If every edge of `current` has been read and its lowlink equals its own discovery index, the state is the root of a finished component.
-/// - `pop` removes states from the open stack through that root, assigning all of them the next component number.
-/// - `return` passes the child's lowlink to its parent, lowering the parent's value if needed, and resumes the parent's suspended search. With no parent the search returns to `nextRoot`.
+/// - `nextRoot` considers the next state in number order. If no walk has reached it, `discover` gives it a new
+///   discovery `index`, copies that number into `lowlink`, pushes the state on the stack and makes it `current`.
+///   A discovery index of zero means unvisited.
+/// - Each `walk` step makes one move. While `current` has an unread edge, it reads the next one: a new target is
+///   discovered and the walk descends to it; an open target's discovery index can lower the current lowlink.
+/// - The lowlink summarizes the earliest indexed open state reached by the explored part of the search. If every
+///   edge of `current` has been read and its lowlink equals its own discovery index, the state is the root of a
+///   finished component, and each `walk` step pops one state from the open stack, assigning it the next component
+///   number, through that root.
+/// - With every edge read and the component popped (or the state not a root), the walk returns to the parent,
+///   passing the child's lowlink up and lowering the parent's value if needed. With no parent the walk ends and the
+///   process goes back to `nextRoot`.
 ///
 /// The model replaces recursive calls with the parent chain and records each state's edge position in `cursor`. Its stack has `count` entries and `top` identifies how many are in use. A push or pop can update the existing array buffer in the generated machine.
 ///
-/// The invariants check discovery numbering and edge order, exact stack membership, search paths, and how scanned edges bound lowlinks. They check that finished components are strongly connected and numbered densely in finishing order. A finished run assigns every state. `terminates` checks that this finite search ends under the model's fairness assumption.
+/// The invariants check discovery numbering and edge order, exact stack membership, search paths, and how scanned edges bound lowlinks. They check that finished components are strongly connected and numbered densely in finishing order. A finished run assigns every state. `terminates` checks that the search ends; a process is fair, so its steps keep running until it finishes.
 ///
 /// The steps of `LivenessChecker.stronglyConnectedComponents` before this machine replaced it, and
 /// where each one is here (the caller numbers the allowed states in state order and lists for each one
@@ -36,30 +43,24 @@ import SwiftTLAMacros
 /// | Statement of the hand-written code                                   | Here |
 /// |----------------------------------------------------------------------|------|
 /// | `for root in allowed.sorted(by: stateOrder) where indices[root] == nil` | `nextRoot`: `root += 1`, `index[root] == 0` |
-/// | `discover(root)`, `discover(target)`: `indices[state] = indices.count` | `discover`: `discovered += 1`, `index[candidate] = discovered` |
-/// | `stack.append(state)`, `onStack.insert(state)`                      | `discover`: `top += 1`, `stack[top] = candidate`; on the stack is `component == 0` |
-/// | `pending.append((state, successors, index))`                         | `discover`: `lowlink[candidate] = discovered`, `cursor[candidate] = offsets[candidate]`, `parent[candidate] = current`, `current = candidate` |
+/// | `discover(root)`, `discover(target)`: `indices[state] = indices.count` | `discover`: `discovered += 1`, `index[state] = discovered` |
+/// | `stack.append(state)`, `onStack.insert(state)`                      | `discover`: `top += 1`, `stack[top] = state`; on the stack is `component == 0` |
+/// | `pending.append((state, successors, index))`                         | `discover`: `lowlink[state] = discovered`, `cursor[state] = offsets[state]`, `parent[state] = current`, `current = state` |
 /// | `let current = pending.count - 1`                                    | `current` |
-/// | `if let target = pending[current].successors.popFirst()`            | `scan`: `cursor[current] < offsets[current + 1]`, `candidate = targets[cursor[current] + 1]`, `cursor[current] += 1` |
-/// | `if let targetIndex = indices[target]`, `if onStack.contains(target)` | `scan`: `index[candidate] > 0`, `component[candidate] == 0` |
-/// | `pending[current].lowlink = min(pending[current].lowlink, targetIndex)` | `scan`: when `index[candidate] < lowlink[current]` |
-/// | `else { discover(target) }`                                         | `scan` goes to `discover` |
-/// | `let completed = pending.removeLast()`                               | `scan` with every edge read; `return` moves `current` to its parent |
-/// | `if completed.lowlink == indices[completed.state]`                  | `scan`: `lowlink[current] == index[current]` goes to `pop` |
-/// | `while let node = stack.popLast()`, `onStack.remove(node)`, `component.insert(node)`, `if node == completed.state { break }` | `pop`: `candidate = stack[top]`, `component[candidate] = components`, `top -= 1`, until `candidate == current` |
-/// | `components.append(component)`                                      | `pop`: `components += 1` with the last state of the component |
-/// | `pending[parent].lowlink = min(pending[parent].lowlink, completed.lowlink)` | `return`: when `lowlink[current] < lowlink[parent[current]]` |
+/// | `if let target = pending[current].successors.popFirst()`            | `walk`: `cursor[current] < offsets[current + 1]`, `candidate = targets[cursor[current] + 1]`, `cursor[current] += 1` |
+/// | `if let targetIndex = indices[target]`, `if onStack.contains(target)` | `walk`: `index[candidate] > 0`, `component[candidate] == 0` |
+/// | `pending[current].lowlink = min(pending[current].lowlink, targetIndex)` | `walk`: when `index[candidate] < lowlink[current]` |
+/// | `else { discover(target) }`                                         | `walk` calls `discover` |
+/// | `let completed = pending.removeLast()`                               | `walk` with every edge read: `current` moves to its parent |
+/// | `if completed.lowlink == indices[completed.state]`                  | `walk`: `lowlink[current] == index[current]` pops |
+/// | `while let node = stack.popLast()`, `onStack.remove(node)`, `component.insert(node)`, `if node == completed.state { break }` | `walk`, one state a step: `candidate = stack[top]`, `component[candidate] = components`, `top -= 1`, until `candidate == current` |
+/// | `components.append(component)`                                      | `walk`: `components += 1` with the last state of the component |
+/// | `pending[parent].lowlink = min(pending[parent].lowlink, completed.lowlink)` | `walk`: when `lowlink[current] < lowlink[parent[current]]` |
 ///
 /// So the machine discovers the states in the same order, finishes the same components in the same
 /// order, and the caller lists them in that order.
-@Fair
 @TLAModel
 package struct StronglyConnectedComponents {
-    package enum Location: String, CaseIterable, Sendable {
-        case nextRoot, finish, discover, scan, pop, leave
-        case done = "Done"
-    }
-
     package let count: Int
     /// One entry for each state and one more: the number of edges that leave earlier states.
     package let offsets: [Int]
@@ -90,9 +91,8 @@ package struct StronglyConnectedComponents {
     private(set) package var root: Int = 0
     /// The state whose edges are being read, zero between two searches.
     private(set) package var current: Int = 0
-    /// The state about to be discovered, the target of the edge read last, or the state popped last.
+    /// The state discovered last, the target of the edge read last, or the state popped last.
     private(set) package var candidate: Int = 0
-    private(set) package var pc: Location = .nextRoot
 
     init(count: Int, offsets: [Int], targets: [Int]) {
         self.count = count
@@ -118,96 +118,73 @@ package struct StronglyConnectedComponents {
             }
     }
 
-    @Action mutating func nextRoot() throws {
-        try #when(pc == .nextRoot)
-        if root < count {
-            root += 1
-            if index[root - 1] == 0 {
-                candidate = root
-                pc = .discover
-            }
-        } else {
-            pc = .finish
+    /// Consider each state as a root in state order, and walk from each one no walk has reached until the walk
+    /// returns from it.
+    @Process private static func run() async throws {
+        while try await nextRoot() {
+            while try await walk() {}
         }
     }
 
-    @Action mutating func finish() throws {
-        try #when(pc == .finish)
-        pc = .done
+    /// Considers the next state as a root, and discovers it if no walk has reached it. False when every state has
+    /// been considered.
+    @Step private mutating func nextRoot() -> Bool {
+        if root == count {
+            return false
+        }
+        root += 1
+        if index[root - 1] == 0 {
+            discover(root)
+        }
+        return true
     }
 
-    @Action mutating func discover() throws {
-        try #when(pc == .discover)
-        discovered += 1
-        index[candidate - 1] = discovered
-        lowlink[candidate - 1] = discovered
-        top += 1
-        stack[top - 1] = candidate
-        parent[candidate - 1] = current
-        cursor[candidate - 1] = offsets[candidate - 1]
-        current = candidate
-        pc = .scan
-    }
-
-    @Action mutating func scan() throws {
-        try #when(pc == .scan)
-        if cursor[current - 1] == offsets[current] {
-            if lowlink[current - 1] == index[current - 1] {
-                pc = .pop
-            } else {
-                pc = .leave
-            }
-        } else {
+    /// One move of the walk: read the next edge of `current`, discovering its target if it is new; or, with every
+    /// edge read, pop one state of the component `current` finishes, or return to the parent. Whether the walk goes
+    /// on. A root that was already discovered has no walk: `current` is zero.
+    @Step private mutating func walk() -> Bool {
+        if current == 0 {
+            return false
+        }
+        if cursor[current - 1] < offsets[current] {
             candidate = targets[cursor[current - 1]]
+            cursor[current - 1] += 1
             if index[candidate - 1] == 0 {
-                cursor[current - 1] += 1
-                pc = .discover
-            } else if component[candidate - 1] == 0
-                     && index[candidate - 1] < lowlink[current - 1] {
-                cursor[current - 1] += 1
+                discover(candidate)
+            } else if component[candidate - 1] == 0 && index[candidate - 1] < lowlink[current - 1] {
                 lowlink[current - 1] = index[candidate - 1]
-                pc = .scan
-            } else {
-                cursor[current - 1] += 1
-                pc = .scan
             }
+            return true
         }
-    }
-
-    @Action mutating func pop() throws {
-        try #when(pc == .pop)
-        candidate = stack[top - 1]
-        if candidate == current {
+        if lowlink[current - 1] == index[current - 1] {
+            candidate = stack[top - 1]
             component[candidate - 1] = components + 1
             top -= 1
+            if candidate != current {
+                return true
+            }
             components += 1
-            pc = .leave
-        } else {
-            component[candidate - 1] = components + 1
-            top -= 1
-            pc = .pop
         }
+        // Return to the parent, passing the lowlink up.
+        let up = parent[current - 1]
+        if up != 0 && lowlink[current - 1] < lowlink[up - 1] {
+            lowlink[up - 1] = lowlink[current - 1]
+        }
+        current = up
+        return up != 0
     }
 
-    @Action mutating func leave() throws {
-        try #when(pc == .leave)
-        if parent[current - 1] == 0 {
-            current = 0
-            pc = .nextRoot
-        } else if lowlink[current - 1] < lowlink[parent[current - 1] - 1] {
-            // The parent's lowlink is written while `current` still names the child.
-            lowlink[parent[current - 1] - 1] = lowlink[current - 1]
-            current = parent[current - 1]
-            pc = .scan
-        } else {
-            current = parent[current - 1]
-            pc = .scan
-        }
-    }
-
-    // swiftlint:disable:next identifier_name
-    @Action mutating func Terminating() throws {
-        try #when(pc == .done)
+    /// Makes `state` the next discovered state, opens it on the stack and reads its edges next.
+    private mutating func discover(_ state: Int) {
+        candidate = state
+        discovered += 1
+        index[state - 1] = discovered
+        lowlink[state - 1] = discovered
+        top += 1
+        stack[top - 1] = state
+        parent[state - 1] = current
+        cursor[state - 1] = offsets[state - 1]
+        current = state
     }
 
     @Invariant var cursorsStayInRange: Bool {
@@ -290,19 +267,16 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    // Every edge read leads to a discovered state, except the one just read to a state about to be
-    // discovered, and to an open one only if the reading state's
+    // Every edge read leads to a discovered state, and to an open one only if the reading state's
     // lowlink is at most the target's index.
     @Invariant var readEdgesBoundTheLowlink: Bool {
         (0..<count).allSatisfy { number in
             index[number] == 0
                 || (offsets[number]..<cursor[number]).allSatisfy { edge in
-                    (index[targets[edge] - 1] == 0 && targets[edge] == candidate
-                        && (number + 1) == current && (edge + 1) == cursor[number])
-                    || (index[targets[edge] - 1] > 0
+                    index[targets[edge] - 1] > 0
                         && (component[targets[edge] - 1] > 0
                             || component[number] > 0
-                            || lowlink[number] <= index[targets[edge] - 1]))
+                            || lowlink[number] <= index[targets[edge] - 1])
                 }
         }
     }
@@ -395,13 +369,13 @@ package struct StronglyConnectedComponents {
 
     // When the run ends every state is in a component and the stack is empty.
     @Invariant var finishedRunPutsEveryStateInAComponent: Bool {
-        pc != .done || (
+        position != .finished || (
             top == 0 && current == 0
                 && (0..<count).allSatisfy { number in component[number] > 0 }
         )
     }
 
-    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension StronglyConnectedComponents.Configuration {
@@ -414,7 +388,7 @@ extension StronglyConnectedComponents.Configuration {
     }
 
     /// A step limit no run reaches. `nextRoot` runs once for each state and once to leave the loop. Each
-    /// state is discovered once, finishes its scan once, is popped once and is left once; each edge is
-    /// read once.
+    /// edge is read in one `walk` step, each state is popped in one and left in at most one, and a root
+    /// already discovered ends its empty walk in one.
     package var stepBound: Int { targets.count + 6 * count + 4 }
 }

@@ -15,9 +15,9 @@ import SwiftTLAMacros
 ///
 /// Breadth-first search keeps a first-in, first-out queue of discovered states. All initial states have level 1. Each new state has a level one greater than the state that discovered it. The next state to expand is the oldest unexpanded state in the queue, so the search expands all shorter paths before longer ones.
 ///
-/// - `admit` and `admitState` read initial states in order and append each unique initial state.
+/// - `admit` reads initial states in order and appends each unique initial state.
 /// - `take` advances `head`, making the next queued state `current`.
-/// - `scan` reads each outgoing edge of `current` in order. `discover` records a target's level, its first parent and the edge from its parent, then appends it to the queue.
+/// - `scan` reads each outgoing edge of `current` in order. A new target gets its level, its first parent and the edge from its parent, and is appended to the queue.
 /// - A level of zero means unvisited. The recorded parent and edge of a visited state remain its first-discovered route.
 /// - When the goal is found, `startTrace` allocates one trace entry per level of the goal. `extendTrace` follows the parent links backward and writes the trace at those levels.
 ///
@@ -27,7 +27,7 @@ import SwiftTLAMacros
 ///
 /// `found` identifies a visited nonzero goal. `trace` is the chosen sequence of state IDs starting with an initial state. `traceEdges` gives the edge that reached each corresponding state, with zero at the first state. A goal of zero explores every reachable state and writes no trace.
 ///
-/// The invariants check unique queue entries, level order, root and edge tie-breaks, and discovery order. They check that fully expanded states have all successors visited and that earlier levels have been handled when the goal is found. They also check that the trace follows exactly the recorded parent links and ends at an initial state during its backward construction. These facts give a shortest trace with deterministic choice among equal lengths. `terminates` checks that the finite traversal and reconstruction end under the model's fairness assumption.
+/// The invariants check unique queue entries, level order, root and edge tie-breaks, and discovery order. They check that fully expanded states have all successors visited and that earlier levels have been handled when the goal is found. They also check that the trace follows exactly the recorded parent links and ends at an initial state during its backward construction. These facts give a shortest trace with deterministic choice among equal lengths. `terminates` checks that the finite traversal and reconstruction end; a process is fair, so its steps keep running until it finishes.
 ///
 /// The steps of `ReachabilityGraph.trace(to:)` (ReachabilityGraph.swift) and where each one is here:
 ///
@@ -35,19 +35,19 @@ import SwiftTLAMacros
 /// |---------------------------------------------------------------------|------|
 /// | `guard transitions.index(forKey: target) != nil \|\| ...`           | the caller |
 /// | `let root = inGraph ? target : predecessors[target]?.source`, `guard let root` | the caller; `goal` is the number of `root` |
-/// | `var queue = initialOrder`                                          | `admit`, `admitState`: `queue.append(candidate)`, in the order of `initial` |
-/// | `var visited = Set(queue)`                                          | `admitState`: `level[candidate] = 1`; visited means a level above zero. A state listed twice is appended once: `trace(to:)` appends it twice, and expanding it again visits nothing new, so the trace is the same |
+/// | `var queue = initialOrder`                                          | `admit`: `queue.append(candidate)`, in the order of `initial` |
+/// | `var visited = Set(queue)`                                          | `admit`: `level[candidate] = 1`; visited means a level above zero. A state listed twice is appended once: `trace(to:)` appends it twice, and expanding it again visits nothing new, so the trace is the same |
 /// | `var paths: [Snapshot: (source, action)] = [:]`                     | `parent`, `parentEdge`, zero for no entry |
 /// | `var index = 0`                                                     | `head = 0` |
-/// | `while !visited.contains(root), index < queue.count`                | `take`: `head < queue.count && !found`; `admitState` sets `found` when the goal is an initial state |
+/// | `while !visited.contains(root), index < queue.count`                | `take`: `head < queue.count && !found`; `admit` sets `found` when the goal is an initial state |
 /// | `let source = queue[index]`, `index += 1`                           | `take`: `head += 1`, `current = queue[head]` |
 /// | `for edge in transitions[source] ?? []`, in list order              | `take`: `edge = offsets[current]`; `scan`: `candidate = targets[edge + 1]` while `edge < offsets[current + 1]` |
-/// | `where visited.insert(edge.target).inserted`                        | `scan`: `level[candidate] == 0` goes to `discover`; otherwise `edge += 1` and the next edge |
-/// | `paths[edge.target] = (source, edge.action)`                        | `discover`: `parent[candidate] = current`, `parentEdge[candidate] = edge + 1`, and `level` one more than `current`'s |
-/// | `if edge.target == root { break }`                                  | `discover`: `found = candidate == goal`; `scan` then goes to `take`, whose condition is false |
-/// | `queue.append(edge.target)`                                         | `discover`: `queue.append(candidate)`. The goal is appended too; no step takes it, because the search ends |
+/// | `where visited.insert(edge.target).inserted`                        | `scan`: `level[candidate] == 0`; then `edge += 1` and the next edge |
+/// | `paths[edge.target] = (source, edge.action)`                        | `scan`: `parent[candidate] = current`, `parentEdge[candidate] = edge + 1`, and `level` one more than `current`'s |
+/// | `if edge.target == root { break }`                                  | `scan`: `found = candidate == goal`; the next `scan` and `take` then return false |
+/// | `queue.append(edge.target)`                                         | `scan`: `queue.append(candidate)`. The goal is appended too; no step takes it, because the search ends |
 /// | `guard visited.contains(root) else { throw ... }`                   | the caller, on `found == false` |
-/// | `var current = root`, `while let previous = paths[current]`         | `startTrace`: `walker = goal`; `walk`: `walker != 0` |
+/// | `var current = root`, `while let previous = paths[current]`         | `startTrace`: `walker = goal`; `extendTrace` returns `walker != 0` |
 /// | `path.append((previous.action, current))`, `current = previous.source` | `extendTrace`: `trace[level[walker]] = walker`, `traceEdges[level[walker]] = parentEdge[walker]`, `walker = parent[walker]` |
 /// | `path.append((nil, current))`                                       | `extendTrace` on the initial state, whose `parentEdge` is zero |
 /// | `path.reverse()`                                                    | none: entries are written at their level, so `trace` is already in initial-first order |
@@ -56,16 +56,9 @@ import SwiftTLAMacros
 /// So the model chooses the same trace as `trace(to:)`: initial states in order, sources in queue order,
 /// edges in list order, and the first way found to each state.
 ///
-/// Each `@Action` that writes an array element first checks its program counter.
-/// The generated machine then updates the array in place.
-@Fair
+/// No step refuses, so the generated machine updates each array in place.
 @TLAModel
 package struct ShortestTraceSearch {
-    package enum Location: String, CaseIterable, Sendable {
-        case admit, take, endSearch, finish, admitState, scan, discover, startTrace, walk, extendTrace
-        case done = "Done"
-    }
-
     package let stateCount: Int
     /// One entry for each state and one more: the number of edges that leave earlier states.
     package let offsets: [Int]
@@ -104,7 +97,6 @@ package struct ShortestTraceSearch {
     /// For each entry of `trace`, the position in `targets` of the edge that leads to it. Zero for the
     /// initial state and for an entry not yet written.
     private(set) package var traceEdges: [Int] = []
-    private(set) package var pc: Location = .admit
 
     init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int) {
         self.stateCount = stateCount
@@ -135,108 +127,80 @@ package struct ShortestTraceSearch {
         return hasValidStarts && goal >= 0 && goal <= stateCount
     }
 
-    @Action mutating func admit() throws {
-        try #when(pc == .admit)
-        if admitted < initial.count {
-            admitted += 1
-            candidate = initial[admitted - 1]
-            // An initial state listed twice is admitted once.
-            if level[candidate - 1] == 0 {
-                pc = .admitState
-            }
-        } else {
-            pc = .take
+    /// Admit the initial states, expand the queue one state at a time until it is empty or the goal is found, then
+    /// write the trace back from the goal.
+    @Process private static func run() async throws {
+        while try await admit() {}
+        while try await take() {
+            while try await scan() {}
+        }
+        if try await startTrace() {
+            while try await extendTrace() {}
         }
     }
 
-    @Action mutating func take() throws {
-        try #when(pc == .take)
-        if head < queue.count && !found {
-            head += 1
-            current = queue[head - 1]
-            edge = offsets[current - 1]
-            pc = .scan
-        } else {
-            pc = .endSearch
+    /// Reads the next initial state and visits it at level one, unless it is listed twice. False when every
+    /// initial state has been read.
+    @Step private mutating func admit() -> Bool {
+        if admitted == initial.count {
+            return false
         }
-    }
-
-    @Action mutating func endSearch() throws {
-        try #when(pc == .endSearch)
-        if found {
-            pc = .startTrace
-        } else {
-            pc = .finish
+        admitted += 1
+        candidate = initial[admitted - 1]
+        if level[candidate - 1] == 0 {
+            level[candidate - 1] = 1
+            queue.append(candidate)
+            found = found || candidate == goal
         }
+        return true
     }
 
-    @Action mutating func finish() throws {
-        try #when(pc == .finish)
-        pc = .done
+    /// Takes the next state from the queue to read its edges. False when the queue is read or the goal is found.
+    @Step private mutating func take() -> Bool {
+        if head == queue.count || found {
+            return false
+        }
+        head += 1
+        current = queue[head - 1]
+        edge = offsets[current - 1]
+        return true
     }
 
-    @Action mutating func admitState() throws {
-        try #when(pc == .admitState)
-        level[candidate - 1] = 1
-        queue.append(candidate)
-        found = found || candidate == goal
-        pc = .admit
-    }
-
-    @Action mutating func scan() throws {
-        try #when(pc == .scan)
+    /// Reads the next edge of `current` and visits its target if it is new. False when every edge is read or
+    /// the goal is found.
+    @Step private mutating func scan() -> Bool {
         if found || edge == offsets[current] {
-            pc = .take
-        } else {
-            candidate = targets[edge]
-            if level[candidate - 1] == 0 {
-                pc = .discover
-            } else {
-                edge += 1
-                pc = .scan
-            }
+            return false
         }
-    }
-
-    @Action mutating func discover() throws {
-        try #when(pc == .discover)
-        level[candidate - 1] = level[current - 1] + 1
-        parent[candidate - 1] = current
-        parentEdge[candidate - 1] = edge + 1
-        queue.append(candidate)
-        found = candidate == goal
+        candidate = targets[edge]
+        if level[candidate - 1] == 0 {
+            level[candidate - 1] = level[current - 1] + 1
+            parent[candidate - 1] = current
+            parentEdge[candidate - 1] = edge + 1
+            queue.append(candidate)
+            found = candidate == goal
+        }
         edge += 1
-        pc = .scan
+        return true
     }
 
-    @Action mutating func startTrace() throws {
-        try #when(pc == .startTrace)
+    /// Makes room for one trace entry for each level of the goal. False when the goal was not found.
+    @Step private mutating func startTrace() -> Bool {
+        if !found {
+            return false
+        }
         trace = Array(repeating: 0, count: level[goal - 1])
         traceEdges = Array(repeating: 0, count: level[goal - 1])
         walker = goal
-        pc = .walk
+        return true
     }
 
-    @Action mutating func walk() throws {
-        try #when(pc == .walk)
-        if walker == 0 {
-            pc = .finish
-        } else {
-            pc = .extendTrace
-        }
-    }
-
-    @Action mutating func extendTrace() throws {
-        try #when(pc == .extendTrace)
+    /// Writes `walker` at its level and moves to the state it was found from. False after the initial state.
+    @Step private mutating func extendTrace() -> Bool {
         trace[level[walker - 1] - 1] = walker
         traceEdges[level[walker - 1] - 1] = parentEdge[walker - 1]
         walker = parent[walker - 1]
-        pc = .walk
-    }
-
-    // swiftlint:disable:next identifier_name
-    @Action mutating func Terminating() throws {
-        try #when(pc == .done)
+        return walker != 0
     }
 
     @Invariant var cursorsStayInRange: Bool {
@@ -285,7 +249,7 @@ package struct ShortestTraceSearch {
         let first = (0..<initial.count).map { position in position }.filter { position in
             (0..<position).allSatisfy { earlier in initial[earlier] != initial[position] }
         }.map { position in initial[position] }
-        return pc == .admit || pc == .admitState
+        return position == .admit
             || (admitted == initial.count && queue.filter { node in level[node - 1] == 1 } == first)
     }
 
@@ -375,7 +339,7 @@ package struct ShortestTraceSearch {
     // state leads to a visited state. With the found-from states above, the visited states are
     // exactly the reachable states.
     @TLAName("finishedSearchWithoutTheGoalVisitedEveryReachableState") @Invariant var finishedSearchVisitedReachableStates: Bool {
-        pc != .done || found || (
+        position != .finished || found || (
             (0..<initial.count).allSatisfy { position in
                 level[initial[position] - 1] == 1
             }
@@ -419,7 +383,7 @@ package struct ShortestTraceSearch {
     // A finished trace has every entry written, one for each level of the goal, and starts at an
     // initial state reached by no edge.
     @Invariant var finishedTraceReachesAnInitialState: Bool {
-        pc != .done || (
+        position != .finished || (
             (!found && trace.count == 0)
                 || (found && walker == 0 && trace.count == level[goal - 1]
                     && (0..<trace.count).allSatisfy { position in trace[position] > 0 }
@@ -427,12 +391,12 @@ package struct ShortestTraceSearch {
         )
     }
 
-    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension ShortestTraceSearch.Configuration {
-    /// A step limit no run reaches. Reading the initial states takes at most two steps for each and one
-    /// to leave the loop. Each state is taken once, discovered once and put in the trace once, and each of
-    /// those returns to a step that selects the next one. Each edge is read once.
+    /// A step limit no run reaches. Reading the initial states takes one step for each and one to leave the
+    /// loop. Each state is taken once, ends its scan once and is put in the trace once; each edge is read once.
+    /// Leaving the queue and starting the trace take one step each.
     package var stepBound: Int { 2 * initial.count + targets.count + 6 * stateCount + 8 }
 }

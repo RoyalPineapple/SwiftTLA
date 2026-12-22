@@ -19,7 +19,7 @@ import SwiftTLAMacros
 ///
 /// ## How names are collected
 ///
-/// For each module in dependency order, `nextLocal` examines the local symbols and `nextEdge` and `nextMember` examine all visible symbols of each related module. The model qualifies a related symbol with the relationship's namespace and then `insert` attempts to add it. Statements within an action run sequentially, so each statement sees the earlier updates from that action.
+/// For each module in dependency order, `nextSymbol` examines the local symbols, and then `nextEdge` and `nextSymbol` examine all visible symbols of each related module. The model qualifies a related symbol with the relationship's namespace and then `insert` attempts to add it. Statements within a step run sequentially, so each statement sees the earlier updates from that step.
 ///
 /// The first time a visible symbol is encountered twice in the current module, the machine stops. `clash` identifies that symbol. `module`, `fromEdge`, and `edge` or `local` identify the source of the duplicate. On success, the symbols of module `m` appear in `members[start[m - 1]..<start[m]]`, in insertion order.
 ///
@@ -28,24 +28,18 @@ import SwiftTLAMacros
 /// It replaces `ModuleLinker.validateImportedSymbols`. Each line of that code maps to a step:
 ///
 ///     for entry in entries {                                  -> `nextModule`
-///         var symbols = Set(recursiveFuncs + definitions)     -> `nextLocal`, `insert`
+///         var symbols = Set(recursiveFuncs + definitions)     -> `nextSymbol`, `insert`
 ///         if let duplicate = firstDuplicate(in: localSymbols) -> `insert` meets a local twice
 ///         for edge in importsByModule[entry.module.name] {    -> `nextEdge`
-///             imported.map { "\(namespace)!\($0)" }           -> `nextMember`, `qualify`, `intern`
+///             imported.map { "\(namespace)!\($0)" }           -> `nextSymbol`, `qualify`, `intern`
 ///             instanceSymbols.first(where: symbols.contains)  -> `insert`; the clash is `clash`
 ///             symbols.formUnion(...)                          -> `insert`: `members.append`
 ///         exportedSymbols[entry.module.name] = symbols        -> `nextModule`: `start`
 ///
 /// The hand-written code reported the first clashing symbol in the iteration order of a `Set`, which
 /// is not fixed; this one reports the first in the order the related module added its symbols.
-@Fair
 @TLAModel
 package struct VisibleSymbols {
-    package enum Location: String, CaseIterable, Sendable {
-        case nextModule, finish, nextLocal, nextEdge, nextMember, qualify, intern, insert
-        case done = "Done"
-    }
-
     package let atomCount: Int
     package let chainOffsets: [Int]
     package let chainAtoms: [Int]
@@ -74,15 +68,14 @@ package struct VisibleSymbols {
     /// Whether the symbol being added came from a relationship.
     private(set) package var fromEdge: Bool = false
     /// The symbol being formed, and the positions in `chainAtoms` still to apply: `low` through
-    /// `position`, from the last to the first.
+    /// `high`, from the last to the first.
     private(set) package var value: Int = 0
-    private(set) package var position: Int = 0
+    private(set) package var high: Int = 0
     private(set) package var low: Int = 0
     /// The entry of the intern table compared last.
     private(set) package var probe: Int = 0
     /// The first symbol the module showed twice, or zero.
     private(set) package var clash: Int = 0
-    private(set) package var pc: Location = .nextModule
 
     init(atomCount: Int, chainOffsets: [Int], chainAtoms: [Int], moduleCount: Int, localOffsets: [Int], locals: [Int],
          edgeOffsets: [Int], edgeTargets: [Int], edgeChains: [Int]) {
@@ -131,24 +124,34 @@ package struct VisibleSymbols {
             }
     }
 
-    @Action mutating func nextModule() throws {
-        try #when(pc == .nextModule)
+    /// Folds each module in order: its local symbols, then the symbols of each module it relates to.
+    /// Stops at the first symbol a module shows twice.
+    @Process private static func run() async throws {
+        while try await nextModule() {
+            while true {
+                while try await nextSymbol() {
+                    while try await qualify() {
+                        while try await intern() {}
+                    }
+                    guard try await insert() else { return }
+                }
+                guard try await nextEdge() else { break }
+            }
+        }
+    }
+
+    /// Starts the next module. False when every module is folded; it closes `start`.
+    @Step private mutating func nextModule() -> Bool {
         if module < moduleCount {
             module += 1
             start[module - 1] = members.count
             local = localOffsets[module - 1]
             edge = edgeOffsets[module - 1]
             fromEdge = false
-            pc = .nextLocal
-        } else {
-            pc = .finish
+            return true
         }
-    }
-
-    @Action mutating func finish() throws {
-        try #when(pc == .finish)
         start[moduleCount] = members.count
-        pc = .done
+        return false
     }
 
     /// Symbol `symbol` with the atoms at positions `from` up to `end` of `chainAtoms` taken off the front, first atom
@@ -176,93 +179,81 @@ package struct VisibleSymbols {
             == members[imported]
     }
 
-    @Action mutating func nextLocal() throws {
-        try #when(pc == .nextLocal)
-        if local < localOffsets[module] {
-            local += 1
-            let last = chainOffsets[locals[local - 1]]
-            value = chainAtoms[last - 1]
-            position = last - 1
-            low = chainOffsets[locals[local - 1] - 1] + 1
-            pc = .qualify
-        } else {
+    /// Reads the next local symbol, or once they are all read the next symbol of the related module.
+    /// False when there is none; after the last local symbol it turns to the relationships.
+    @Step private mutating func nextSymbol() -> Bool {
+        if !fromEdge {
+            if local < localOffsets[module] {
+                local += 1
+                let last = chainOffsets[locals[local - 1]]
+                value = chainAtoms[last - 1]
+                high = last - 1
+                low = chainOffsets[locals[local - 1] - 1] + 1
+                return true
+            }
             fromEdge = true
-            pc = .nextEdge
+            return false
         }
-    }
-
-    @Action mutating func nextEdge() throws {
-        try #when(pc == .nextEdge)
-        if edge < edgeOffsets[module] {
-            edge += 1
-            member = start[edgeTargets[edge - 1] - 1]
-            pc = .nextMember
-        } else {
-            pc = .nextModule
-        }
-    }
-
-    @Action mutating func nextMember() throws {
-        try #when(pc == .nextMember)
         if member < start[edgeTargets[edge - 1]] {
             member += 1
             value = members[member - 1]
-            position = chainOffsets[edgeChains[edge - 1]]
+            high = chainOffsets[edgeChains[edge - 1]]
             low = chainOffsets[edgeChains[edge - 1] - 1] + 1
-            pc = .qualify
-        } else {
-            pc = .nextEdge
+            return true
         }
+        return false
     }
 
-    @Action mutating func qualify() throws {
-        try #when(pc == .qualify)
-        if position < low {
-            pc = .insert
-        } else {
-            probe = 0
-            pc = .intern
+    /// Moves to the module's next relationship. False when it has none left.
+    @Step private mutating func nextEdge() -> Bool {
+        if edge < edgeOffsets[module] {
+            edge += 1
+            member = start[edgeTargets[edge - 1] - 1]
+            return true
         }
+        return false
     }
 
-    @Action mutating func intern() throws {
-        try #when(pc == .intern)
+    /// Whether an atom is left to qualify the symbol with; the table search starts at the first entry.
+    @Step private mutating func qualify() -> Bool {
+        if high < low {
+            return false
+        }
+        probe = 0
+        return true
+    }
+
+    /// Compares one entry of the intern table, or adds the pair after the last. False once the symbol
+    /// is qualified with the atom.
+    @Step private mutating func intern() -> Bool {
         if probe == pairAtoms.count {
-            pairAtoms.append(chainAtoms[position - 1])
+            pairAtoms.append(chainAtoms[high - 1])
             pairSymbols.append(value)
             value = atomCount + pairAtoms.count
-            position -= 1
-            pc = .qualify
-        } else if pairAtoms[probe] == chainAtoms[position - 1]
+            high -= 1
+            return false
+        }
+        if pairAtoms[probe] == chainAtoms[high - 1]
             && pairSymbols[probe] == value {
             value = atomCount + probe + 1
-            position -= 1
-            pc = .qualify
-        } else {
-            probe += 1
-            pc = .intern
+            high -= 1
+            return false
         }
+        probe += 1
+        return true
     }
 
-    @Action mutating func insert() throws {
-        try #when(pc == .insert)
+    /// Adds the symbol to the module. False when the module shows it already: the clash ends the fold.
+    @Step private mutating func insert() -> Bool {
         if (start[module - 1]..<members.count).contains(where: { position in
             members[position] == value
         }) {
             clash = value
-            pc = .finish
-        } else if fromEdge {
-            members.append(value)
-            pc = .nextMember
-        } else {
-            members.append(value)
-            pc = .nextLocal
+            start[moduleCount] = members.count
+            return false
         }
-    }
-
-    // swiftlint:disable:next identifier_name
-    @Action mutating func Terminating() throws {
-        try #when(pc == .done)
+        members.append(value)
+        return true
     }
 
     @Invariant var cursorsStayInRange: Bool {
@@ -320,7 +311,7 @@ package struct VisibleSymbols {
             let end = folded == module ? members.count : start[folded]
             let localCount = localOffsets[folded] - localOffsets[folded - 1]
             let expectedEnd = first + localCount + importedCount(folded, before: edgeOffsets[folded])
-            let complete = folded < module || (clash == 0 && (pc == .nextModule || pc == .finish || pc == .done))
+            let complete = folded < module || (clash == 0 && (position == .nextModule || position == .finished))
             let showsLocals = (localOffsets[folded - 1]..<localOffsets[folded]).allSatisfy { position in
                 let output = first + position - localOffsets[folded - 1]
                 return output >= end || matchesLocal(members[output], at: position)
@@ -360,10 +351,10 @@ package struct VisibleSymbols {
     }
 
     @Invariant var finishedRunHasTheSymbolsOrTheFirstClash: Bool {
-        pc != .done || (clash == 0 && module == moduleCount && start[moduleCount] == members.count) || clash > 0
+        position != .finished || (clash == 0 && module == moduleCount && start[moduleCount] == members.count) || clash > 0
     }
 
-    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension VisibleSymbols.Configuration {
@@ -384,7 +375,8 @@ extension VisibleSymbols.Configuration {
 
     /// A step limit no run reaches. A module shows at most its local symbols and the symbols of the
     /// modules it relates to, so the sizes are summed in module order. Each module takes a `nextModule`,
-    /// a last `nextLocal` and a last `nextEdge`; each symbol takes a step to read it, a `qualify` and an
+    /// a last `nextSymbol` and a last `nextEdge`; each relationship takes a `nextEdge` and a last
+    /// `nextSymbol`; each symbol takes a step to read it, a `qualify` and an
     /// `insert`, and each atom it is qualified with takes a `qualify` and an `intern` step for each entry
     /// of the table, which holds at most one entry for each atom of each symbol.
     package var stepBound: Int {
@@ -395,6 +387,6 @@ extension VisibleSymbols.Configuration {
         }
         let symbols = sizes.reduce(0, +)
         let atoms = chainAtoms.count + 1
-        return 3 * moduleCount + edgeTargets.count + symbols * (3 + atoms * (symbols * atoms + 2)) + 6
+        return 3 * moduleCount + 2 * edgeTargets.count + symbols * (3 + atoms * (symbols * atoms + 2)) + 6
     }
 }

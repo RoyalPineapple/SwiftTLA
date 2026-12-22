@@ -35,14 +35,8 @@ import SwiftTLAMacros
 /// | `fairness.contains(where: { !isFair($0, ...) })`                         | `checkAll`: every condition in order |
 /// | `let taken = component.contains { ... matches(edge, scope) && component.contains(edge.target) }` | `holds`: `taken` |
 /// | `condition.isStrong ? enabledStates.isEmpty : enabledStates.count < component.count` | `holds`: `enabledNowhere`, `disabledSomewhere` |
-@Fair
 @TLAModel
 package struct FairComponentVerdict {
-    package enum Location: String, CaseIterable, Sendable {
-        case checkStrong, reduce, checkAll
-        case done = "Done"
-    }
-
     package enum Verdict: String, CaseIterable, Sendable {
         case undecided, fair, reducible, unfair
     }
@@ -62,7 +56,6 @@ package struct FairComponentVerdict {
     /// The nodes where the failing condition's action is not enabled.
     private(set) package var remaining: Set<Int> = []
     private(set) package var verdict: Verdict = .undecided
-    private(set) package var pc: Location = .checkStrong
 
     init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool],
          enabled: [Bool]) {
@@ -105,44 +98,51 @@ package struct FairComponentVerdict {
         return taken(number) || (strong[number - 1] ? enabledNowhere : disabledSomewhere)
     }
 
-    @Action mutating func checkStrong() throws {
-        try #when(pc == .checkStrong)
+    /// Scans the strong conditions; a failing one reduces the component, otherwise every condition is checked.
+    @Process private static func run() async throws {
+        while let fails = try await checkStrong() {
+            if fails {
+                try await reduce()
+                return
+            }
+        }
+        while try await checkAll() {}
+    }
+
+    /// Looks at the next condition. Says true when it is the first strong condition that does not hold, false when it
+    /// holds or is weak, and nil once every condition was looked at.
+    @Step private mutating func checkStrong() -> Bool? {
         if condition == conditionCount {
             condition = 0
-            pc = .checkAll
-        } else if strong[condition] && !holds(condition + 1) {
+            return nil
+        }
+        if strong[condition] && !holds(condition + 1) {
             condition += 1
             failing = condition
-            pc = .reduce
-        } else {
-            condition += 1
+            return true
         }
+        condition += 1
+        return false
     }
 
-    @Action mutating func reduce() throws {
-        try #when(pc == .reduce)
+    @Step private mutating func reduce() {
         remaining = Set((1..<nodeCount + 1).filter { place in !enables(failing, at: place) })
         verdict = .reducible
-        pc = .done
     }
 
-    @Action mutating func checkAll() throws {
-        try #when(pc == .checkAll)
+    /// Looks at the next condition; says false once a verdict is reached.
+    @Step private mutating func checkAll() -> Bool {
         if condition == conditionCount {
             verdict = .fair
-            pc = .done
-        } else if !holds(condition + 1) {
+            return false
+        }
+        if !holds(condition + 1) {
             condition += 1
             verdict = .unfair
-            pc = .done
-        } else {
-            condition += 1
+            return false
         }
-    }
-
-    // swiftlint:disable:next identifier_name
-    @Action mutating func Terminating() throws {
-        try #when(pc == .done)
+        condition += 1
+        return true
     }
 
     // The conditions before the one looked at last hold, except a failing strong one, which is the first strong one
@@ -151,7 +151,7 @@ package struct FairComponentVerdict {
         condition >= 0 && condition <= conditionCount
             && (failing == 0 || (strong[failing - 1] && !holds(failing)
                 && (1..<failing).allSatisfy { number in !strong[number - 1] || holds(number) }))
-            && (pc != .checkAll || (1..<conditionCount + 1).allSatisfy { number in
+            && (position != .checkAll || (1..<conditionCount + 1).allSatisfy { number in
                 !strong[number - 1] || holds(number)
             })
     }
@@ -182,7 +182,7 @@ package struct FairComponentVerdict {
         let unfairWhenOnlyStrongHold = verdict == .unfair && strongHold && !allHold
         let reducedWhenAStrongOneFails = verdict == .reducible && !strongHold && failing > 0
             && remaining == Set((1..<nodeCount + 1).filter { place in !enables(failing, at: place) })
-        return pc != .done || fairWhenAllHold || unfairWhenOnlyStrongHold || reducedWhenAStrongOneFails
+        return position != .finished || fairWhenAllHold || unfairWhenOnlyStrongHold || reducedWhenAStrongOneFails
     }
 
     // Each condition of a fair component has its own concrete witness: a taken edge or the required enabledness
@@ -214,7 +214,7 @@ package struct FairComponentVerdict {
             && remaining == Set((1..<nodeCount + 1).filter { place in !enabled[(place - 1) * conditionCount + failing - 1] }))
     }
 
-    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension FairComponentVerdict.Configuration {

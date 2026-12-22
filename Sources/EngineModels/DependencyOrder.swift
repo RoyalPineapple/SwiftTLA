@@ -11,7 +11,7 @@ import SwiftTLAMacros
 ///
 /// ## How the machine orders declarations
 ///
-/// The model scans the declarations in number order. It takes the first unplaced declaration whose dependencies have all been placed. This preserves declaration order when several declarations are ready at the same time. It records the position in `rank` and appends the declaration to `order`. A rank of zero means unplaced. The actions `scan`, `check`, `place` and `advance` separate the search from this update. Statements within an action run in order, so `place` sets the rank before appending to `order`.
+/// The model scans the declarations in number order. It takes the first unplaced declaration whose dependencies have all been placed. This preserves declaration order when several declarations are ready at the same time. It records the position in `rank` and appends the declaration to `order`. A rank of zero means unplaced. The steps `scan`, `check`, `place` and `advance` separate the search from this update. Statements within a step run in order, so `place` sets the rank before appending to `order`.
 ///
 /// If no declaration is ready, at least one dependency cycle exists. The cycle search begins at the first unplaced declaration and follows its first unplaced dependency, repeating until the path reaches a previously visited declaration. The result is the part of the path from that repeated declaration back to itself. For instance, if A depends on B and B depends on A, the cycle can be [A, B, A].
 ///
@@ -26,20 +26,14 @@ import SwiftTLAMacros
 ///         declarationOrder.first(where: { remaining.contains($0)
 ///             && dependencies[$0].isDisjoint(with: remaining) })  -> `check`, one candidate a step
 ///         ordered.append(next); remaining.remove(next)        -> `place`, then `advance`
-///     guard let next ... else {                               -> `check` past the last declaration
-///         var current = declarationOrder.first(where: remaining.contains) -> `startCycle`
+///     guard let next ... else {                               -> `place` finds `check` went past the last
+///         var current = declarationOrder.first(where: remaining.contains) -> `place` returns false
 ///         if let start = positions[variable] { cycle = path[start...] + [variable] } -> `enterPath`, `copy`
 ///         positions[variable] = path.count; path.append(variable)  -> `enterPath`
 ///         current = declarationOrder.first { remaining.contains($0)
 ///             && dependencies[variable].contains($0) }         -> `follow`, one dependency a step
-@Fair
 @TLAModel
 package struct DependencyOrder {
-    package enum Location: String, CaseIterable, Sendable {
-        case scan, finish, check, place, advance, startCycle, enterPath, follow, copy
-        case done = "Done"
-    }
-
     package let count: Int
     /// One entry for each declaration and one more: the number of dependencies of earlier declarations.
     package let offsets: [Int]
@@ -60,7 +54,6 @@ package struct DependencyOrder {
     /// The position in `path` copied next into `cycle`.
     private(set) package var cursor: Int = 0
     private(set) package var cycle: [Int] = []
-    private(set) package var pc: Location = .scan
 
     init(count: Int, offsets: [Int], targets: [Int]) {
         self.count = count
@@ -86,97 +79,94 @@ package struct DependencyOrder {
             }
     }
 
-    @Action mutating func scan() throws {
-        try #when(pc == .scan)
+    /// Places the first ready declaration until every one is placed. When none is ready, walks the first
+    /// unplaced dependencies from the first unplaced declaration until one repeats, and copies the cycle.
+    @Process private static func run() async throws {
+        while try await scan() {
+            while try await check() {}
+            guard try await place() else {
+                while try await enterPath() {
+                    while try await follow() {}
+                }
+                while try await copy() {}
+                return
+            }
+            while try await advance() {}
+        }
+    }
+
+    /// Whether a declaration is left to place; it looks first at `lowest`.
+    @Step private mutating func scan() -> Bool {
         if order.count < count {
             candidate = lowest
-            pc = .check
-        } else {
-            pc = .finish
+            return true
         }
+        return false
     }
 
-    @Action mutating func finish() throws {
-        try #when(pc == .finish)
-        pc = .done
-    }
-
-    @Action mutating func check() throws {
-        try #when(pc == .check)
-        if candidate > count {
-            pc = .startCycle
-        } else if rank[candidate - 1] == 0
-            && (offsets[candidate - 1]..<offsets[candidate])
-                .allSatisfy({ position in rank[targets[position] - 1] > 0 }) {
-            pc = .place
-        } else {
+    /// Moves past a candidate that is placed or not ready. False at a ready one or past the last.
+    @Step private mutating func check() -> Bool {
+        if candidate <= count
+            && (rank[candidate - 1] > 0
+                || !(offsets[candidate - 1]..<offsets[candidate])
+                    .allSatisfy({ position in rank[targets[position] - 1] > 0 })) {
             candidate += 1
-            pc = .check
+            return true
         }
+        return false
     }
 
-    @Action mutating func place() throws {
-        try #when(pc == .place)
+    /// Places the ready candidate. With none ready, starts the cycle walk at `lowest` and returns false.
+    @Step private mutating func place() -> Bool {
+        if candidate > count {
+            candidate = lowest
+            return false
+        }
         rank[candidate - 1] = order.count + 1
         order.append(candidate)
-        pc = .advance
+        return true
     }
 
-    @Action mutating func advance() throws {
-        try #when(pc == .advance)
+    /// Moves `lowest` past one placed declaration.
+    @Step private mutating func advance() -> Bool {
         if lowest <= count && rank[lowest - 1] > 0 {
             lowest += 1
-            pc = .advance
-        } else {
-            pc = .scan
+            return true
         }
+        return false
     }
 
-    @Action mutating func startCycle() throws {
-        try #when(pc == .startCycle)
-        candidate = lowest
-        pc = .enterPath
-    }
-
-    @Action mutating func enterPath() throws {
-        try #when(pc == .enterPath)
+    /// Puts the candidate on the path. False when it is on the path already: the cycle starts there.
+    @Step private mutating func enterPath() -> Bool {
         if onPath[candidate - 1] > 0 {
             cursor = onPath[candidate - 1]
-            pc = .copy
-        } else {
-            onPath[candidate - 1] = path.count + 1
-            path.append(candidate)
-            edge = offsets[candidate - 1]
-            pc = .follow
+            return false
         }
+        onPath[candidate - 1] = path.count + 1
+        path.append(candidate)
+        edge = offsets[candidate - 1]
+        return true
     }
 
-    @Action mutating func follow() throws {
-        try #when(pc == .follow)
+    /// Moves past a placed dependency. False at the first unplaced one, the next candidate.
+    @Step private mutating func follow() -> Bool {
         if rank[targets[edge] - 1] > 0 {
             edge += 1
-            pc = .follow
-        } else {
-            candidate = targets[edge]
-            pc = .enterPath
+            return true
         }
+        candidate = targets[edge]
+        return false
     }
 
-    @Action mutating func copy() throws {
-        try #when(pc == .copy)
+    /// Copies the next declaration of the path into `cycle`, then closes it with the candidate.
+    @Step private mutating func copy() -> Bool {
         if cursor <= path.count {
             cycle.append(path[cursor - 1])
             cursor += 1
-            pc = .copy
-        } else {
-            cycle.append(candidate)
-            pc = .finish
+            return true
         }
-    }
-
-    // swiftlint:disable:next identifier_name
-    @Action mutating func Terminating() throws {
-        try #when(pc == .done)
+        cycle.append(candidate)
+        return false
     }
 
     @Invariant var cursorsStayInRange: Bool {
@@ -254,7 +244,7 @@ package struct DependencyOrder {
     // A finished run placed every declaration, or found a cycle of unplaced declarations: it
     // starts and ends at the same one, and each next one is a dependency of the one before.
     @Invariant var finishedRunHasAnOrderOrACycle: Bool {
-        pc != .done || (cycle.count == 0 && order.count == count)
+        position != .finished || (cycle.count == 0 && order.count == count)
             || (cycle.count >= 2 && order.count < count
                 && cycle[0] == cycle[cycle.count - 1]
                 && (0..<cycle.count).allSatisfy { position in
@@ -268,7 +258,7 @@ package struct DependencyOrder {
     }
 
     @Invariant var cycleIsFirstRepeatedPathSuffix: Bool {
-        pc != .done || cycle.isEmpty || (candidate >= 1 && candidate <= count && onPath[candidate - 1] > 0
+        position != .finished || cycle.isEmpty || (candidate >= 1 && candidate <= count && onPath[candidate - 1] > 0
             && path.count > 0 && cycle.count == path.count - onPath[candidate - 1] + 2
             && cycle[cycle.count - 1] == candidate
             && (0..<cycle.count - 1).allSatisfy { position in
@@ -279,7 +269,7 @@ package struct DependencyOrder {
             && (offsets[path[path.count - 1] - 1]..<edge).allSatisfy { earlier in rank[targets[earlier] - 1] > 0 })
     }
 
-    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension DependencyOrder.Configuration {

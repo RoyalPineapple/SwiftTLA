@@ -17,9 +17,9 @@ import SwiftTLAMacros
 ///
 /// ## Two passes and the result
 ///
-/// The first pass, `admit`, reads the entries in plan order. `position[v - 1]` records the one-based entry that initialized variable `v`, with zero meaning uninitialized. The machine checks dependencies and repeated initializations as each entry is admitted. `cover` checks coverage of the declared variables.
+/// The first pass, `admit`, reads the entries in plan order. `initializedBy[v - 1]` records the one-based entry that initialized variable `v`, with zero meaning uninitialized. The machine checks dependencies and repeated initializations as each entry is admitted. `cover` checks coverage of the declared variables.
 ///
-/// The second pass checks declaration order. While comparing at entry `cursor`, any variable with a recorded position at or after `cursor` was still uninitialized before that entry. `certify` and `compare` use this fact to find whether an earlier declaration was ready at that point.
+/// The second pass checks declaration order. While comparing at entry `cursor`, any variable whose recorded `initializedBy` entry is at or after `cursor` was still uninitialized before that entry. `certify` and `compare` use this fact to find whether an earlier declaration was ready at that point.
 ///
 /// A finished run sets `reason` and, on failure, `offendingEntry`. The reasons are as follows.
 ///
@@ -39,21 +39,15 @@ import SwiftTLAMacros
 ///     for entry in behavior.initializations {               -> `admit`, one entry a step
 ///         guard !effect.requiresCompleteState               -> `admit`, reason 1
 ///         guard unavailable.isEmpty, !initialized.contains  -> `admit`, reason 2
-///         initialized.insert(entry.variable)                -> `admit` sets `position`
+///         initialized.insert(entry.variable)                -> `admit` sets `initializedBy`
 ///     guard initialized == Set(layout.variables.map(\.id))  -> `cover`, reason 3
 ///     for entry in behavior.initializations {               -> `certify`, one entry a step
 ///         layout.variables.prefix { $0.id != entry.variable }.first {
 ///             remaining.contains, hasIndependentReadSet,
 ///             variables.isDisjoint(with: remaining) }       -> `compare`, one candidate a step, reason 4
 ///         remaining.remove(entry.variable)                  -> `compare` moves `cursor` on
-@Fair
 @TLAModel
 package struct InitializationCertificate {
-    package enum Location: String, CaseIterable, Sendable {
-        case admit, cover, certify, compare, finish
-        case done = "Done"
-    }
-
     package let count: Int
     package let declared: Int
     package let entries: [Int]
@@ -63,7 +57,7 @@ package struct InitializationCertificate {
     package let complete: [Bool]
     package let independent: [Bool]
 
-    private(set) package var position: [Int]
+    private(set) package var initializedBy: [Int]
     /// Entries admitted so far.
     private(set) package var admitted: Int = 0
     /// The entry whose tie-break is certified, or zero before that starts.
@@ -73,7 +67,6 @@ package struct InitializationCertificate {
     private(set) package var reason: Int = 0
     private(set) package var offendingEntry: Int = 0
     private(set) package var offender: Int = 0
-    private(set) package var pc: Location = .admit
 
     init(count: Int, declared: Int, entries: [Int], offsets: [Int], reads: [Int], complete: [Bool], independent: [Bool]) {
         self.count = count
@@ -83,7 +76,7 @@ package struct InitializationCertificate {
         self.reads = reads
         self.complete = complete
         self.independent = independent
-        position = Array(repeating: 0, count: count)
+        initializedBy = Array(repeating: 0, count: count)
     }
 
     static func orderedRun(_ reads: [Int], from lower: Int, to upper: Int) -> Bool {
@@ -112,79 +105,75 @@ package struct InitializationCertificate {
             }
     }
 
-    @Action mutating func admit() throws {
-        try #when(pc == .admit)
-        if admitted == entries.count {
-            pc = .cover
-        } else if complete[admitted] {
+    /// Admits the entries in plan order, checks coverage, then certifies each entry against the earlier declarations.
+    @Process private static func run() async throws {
+        while try await admit() {}
+        if try await cover() {
+            while try await certify() {
+                while try await compare() {}
+            }
+        }
+    }
+
+    /// Admits the next entry; says false once every entry is admitted or one fails.
+    @Step private mutating func admit() -> Bool {
+        if admitted == entries.count { return false }
+        if complete[admitted] {
             offendingEntry = admitted + 1
             reason = 1
-            pc = .finish
-        } else if position[entries[admitted] - 1] > 0
+            return false
+        }
+        if initializedBy[entries[admitted] - 1] > 0
             || !(offsets[admitted]..<offsets[admitted + 1])
-                .allSatisfy({ read in position[reads[read] - 1] > 0 }) {
+                .allSatisfy({ read in initializedBy[reads[read] - 1] > 0 }) {
             offendingEntry = admitted + 1
             reason = 2
-            pc = .finish
-        } else {
-            admitted += 1
-            position[entries[admitted - 1] - 1] = admitted
-            pc = .admit
+            return false
         }
+        admitted += 1
+        initializedBy[entries[admitted - 1] - 1] = admitted
+        return true
     }
 
-    @Action mutating func cover() throws {
-        try #when(pc == .cover)
-        if entries.count == declared && (0..<declared).allSatisfy({ number in position[number] > 0 }) {
+    /// Says whether the plan initializes every declared variable once; false after a failed admission too.
+    @Step private mutating func cover() -> Bool {
+        if reason != 0 { return false }
+        if entries.count == declared && (0..<declared).allSatisfy({ number in initializedBy[number] > 0 }) {
             cursor = 1
-            pc = .certify
-        } else {
-            reason = 3
-            pc = .finish
+            return true
         }
+        reason = 3
+        return false
     }
 
-    @Action mutating func certify() throws {
-        try #when(pc == .certify)
-        if cursor > entries.count {
-            pc = .finish
-        } else {
-            candidate = 1
-            pc = .compare
-        }
+    /// Starts the comparisons for the entry at `cursor`; says false after the last entry or an offender.
+    @Step private mutating func certify() -> Bool {
+        if reason != 0 || cursor > entries.count { return false }
+        candidate = 1
+        return true
     }
 
-    @Action mutating func compare() throws {
-        try #when(pc == .compare)
+    /// Compares one earlier declared variable with the entry at `cursor`; says false when that entry is done.
+    @Step private mutating func compare() -> Bool {
         if candidate == entries[cursor - 1] {
             cursor += 1
-            pc = .certify
-        } else if position[candidate - 1] >= cursor
-            && independent[position[candidate - 1] - 1]
-            && (offsets[position[candidate - 1] - 1]..<offsets[position[candidate - 1]])
-                .allSatisfy({ read in position[reads[read] - 1] < cursor }) {
+            return false
+        }
+        if initializedBy[candidate - 1] >= cursor
+            && independent[initializedBy[candidate - 1] - 1]
+            && (offsets[initializedBy[candidate - 1] - 1]..<offsets[initializedBy[candidate - 1]])
+                .allSatisfy({ read in initializedBy[reads[read] - 1] < cursor }) {
             offendingEntry = cursor
             offender = candidate
             reason = 4
-            pc = .finish
-        } else {
-            candidate += 1
-            pc = .compare
+            return false
         }
-    }
-
-    @Action mutating func finish() throws {
-        try #when(pc == .finish)
-        pc = .done
-    }
-
-    // swiftlint:disable:next identifier_name
-    @Action mutating func Terminating() throws {
-        try #when(pc == .done)
+        candidate += 1
+        return true
     }
 
     @Invariant var cursorsStayInRange: Bool {
-        position.count == count
+        initializedBy.count == count
             && admitted >= 0 && admitted <= entries.count
             && cursor >= 0 && cursor <= entries.count + 1
             && candidate >= 0 && candidate <= declared
@@ -192,14 +181,14 @@ package struct InitializationCertificate {
             && offendingEntry >= 0 && offendingEntry <= entries.count
     }
 
-    // A variable's position is the admitted entry that initialized it.
+    // A variable's initializedBy is the admitted entry that initialized it.
     @Invariant var positionsAreTheAdmittedEntries: Bool {
         (0..<count).allSatisfy { number in
-            position[number] >= 0 && position[number] <= admitted
-                && (position[number] == 0 || entries[position[number] - 1] == (number + 1))
+            initializedBy[number] >= 0 && initializedBy[number] <= admitted
+                && (initializedBy[number] == 0 || entries[initializedBy[number] - 1] == (number + 1))
         }
         && (0..<admitted).allSatisfy { entry in
-            position[entries[entry] - 1] == (entry + 1)
+            initializedBy[entries[entry] - 1] == (entry + 1)
         }
     }
 
@@ -208,7 +197,7 @@ package struct InitializationCertificate {
         (0..<admitted).allSatisfy { entry in
             !complete[entry]
                 && (offsets[entry]..<offsets[(entry + 1)]).allSatisfy { read in
-                    position[reads[read] - 1] >= 1 && position[reads[read] - 1] < (entry + 1)
+                    initializedBy[reads[read] - 1] >= 1 && initializedBy[reads[read] - 1] < (entry + 1)
                 }
         }
     }
@@ -218,12 +207,12 @@ package struct InitializationCertificate {
     @TLAName("certifiedEntriesComeAfterEveryEarlierReadyVariable") @Invariant var certifiedEntriesFollowEarlierReadyOnes: Bool {
         cursor == 0 || (
             admitted == entries.count && entries.count == declared
-                && (0..<declared).allSatisfy { number in position[number] > 0 }
+                && (0..<declared).allSatisfy { number in initializedBy[number] > 0 }
                 && (1..<cursor).allSatisfy { entry in
                     (1..<entries[entry - 1]).allSatisfy { earlier in
-                        position[earlier - 1] < entry || !independent[position[earlier - 1] - 1]
-                            || !(offsets[position[earlier - 1] - 1]..<offsets[position[earlier - 1]])
-                                .allSatisfy { read in position[reads[read] - 1] < entry }
+                        initializedBy[earlier - 1] < entry || !independent[initializedBy[earlier - 1] - 1]
+                            || !(offsets[initializedBy[earlier - 1] - 1]..<offsets[initializedBy[earlier - 1]])
+                                .allSatisfy { read in initializedBy[reads[read] - 1] < entry }
                     }
                 }
         )
@@ -231,33 +220,33 @@ package struct InitializationCertificate {
 
     // A finished run certified every entry, or names the first offender and what it broke.
     @TLAName("finishedRunCertifiesOrNamesTheFirstOffender") @Invariant var finishedRunCertifiesOrNamesOffender: Bool {
-        pc != .done
+        position != .finished
             || (reason == 0 && cursor == entries.count + 1)
             || (reason == 1 && offendingEntry == admitted + 1
                 && complete[offendingEntry - 1])
             || (reason == 2 && offendingEntry == admitted + 1
                 && !complete[offendingEntry - 1]
-                && (position[entries[offendingEntry - 1] - 1] > 0
+                && (initializedBy[entries[offendingEntry - 1] - 1] > 0
                     || (offsets[offendingEntry - 1]..<offsets[offendingEntry]).contains { read in
-                        position[reads[read] - 1] == 0
+                        initializedBy[reads[read] - 1] == 0
                     }))
             || (reason == 3 && cursor == 0 && admitted == entries.count
                 && (entries.count != declared
-                    || (0..<declared).contains { number in position[number] == 0 }))
+                    || (0..<declared).contains { number in initializedBy[number] == 0 }))
             || (reason == 4 && offendingEntry == cursor
                 && offender >= 1 && offender < entries[cursor - 1]
-                && position[offender - 1] >= cursor
-                && independent[position[offender - 1] - 1]
-                && (offsets[position[offender - 1] - 1]..<offsets[position[offender - 1]])
-                    .allSatisfy { read in position[reads[read] - 1] < cursor }
+                && initializedBy[offender - 1] >= cursor
+                && independent[initializedBy[offender - 1] - 1]
+                && (offsets[initializedBy[offender - 1] - 1]..<offsets[initializedBy[offender - 1]])
+                    .allSatisfy { read in initializedBy[reads[read] - 1] < cursor }
                 && (1..<offender).allSatisfy { earlier in
-                    position[earlier - 1] < cursor || !independent[position[earlier - 1] - 1]
-                        || !(offsets[position[earlier - 1] - 1]..<offsets[position[earlier - 1]])
-                            .allSatisfy { read in position[reads[read] - 1] < cursor }
+                    initializedBy[earlier - 1] < cursor || !independent[initializedBy[earlier - 1] - 1]
+                        || !(offsets[initializedBy[earlier - 1] - 1]..<offsets[initializedBy[earlier - 1]])
+                            .allSatisfy { read in initializedBy[reads[read] - 1] < cursor }
                 })
     }
 
-    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension InitializationCertificate.Configuration {

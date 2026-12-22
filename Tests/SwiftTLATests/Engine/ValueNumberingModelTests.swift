@@ -65,7 +65,7 @@ private func smallDAGs(count: Int, roots: [Int]) -> [NumberedDAG] {
 }
 
 struct ValueNumberingModelTests {
-    @Test("the exact numbering action name takes precedence over the implicit field name")
+    @Test("the exact numbering step name takes precedence over the implicit field name")
     func exactNumberingActionName() throws {
         typealias Machine = ValueNumbering.Machine
         let fixture = testSourceFile("../../Sources/EngineModels/ValueNumbering.swift")
@@ -80,10 +80,12 @@ struct ValueNumberingModelTests {
         let expected = FormalActionCall(name: "number", arguments: [])
         #expect(try machine.formalCall(for: .numberNode) == expected)
         #expect(try Machine._systemFormalCall(for: .numberNode) == expected)
-        #expect(Machine._inputNames["numberNode"] == "number")
+        // A step of the process is no input: nothing outside sends it.
+        #expect(Machine._inputNames["numberNode"] == nil)
 
         try machine.step(.admit)
         try machine.step(.descend)
+        try machine.step(.leave)
         try machine.step(.numberNode)
         #expect(machine.state.number == 1)
         let projection = try machine.formalProjection(of: machine.snapshot)
@@ -100,7 +102,8 @@ struct ValueNumberingModelTests {
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         var wrong = machine.state
         wrong.visited[1] = true
-        let corrupted = ValueNumbering.Machine._machineForRefinement(wrong, configuration: configuration)
+        let corrupted = try ValueNumbering.Machine._machineForRefinement(
+            wrong, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
         #expect(try corrupted.violatedInvariants(checking: [.finishedVisitsExactlyTheRootClosure], atLevel: 1)
             == [.finishedVisitsExactlyTheRootClosure])
     }
@@ -135,19 +138,22 @@ struct ValueNumberingModelTests {
 
         var mispriced = state
         mispriced.costs[2] = 2
-        let wrongCost = ValueNumbering.Machine._machineForRefinement(mispriced, configuration: configuration)
+        let wrongCost = try ValueNumbering.Machine._machineForRefinement(
+            mispriced, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
         #expect(try wrongCost.violatedInvariants(checking: [.costsAreTheCostsOfTheKeys], atLevel: 1)
             == [.costsAreTheCostsOfTheKeys])
 
         var missingUse = state
         missingUse.counts[0] -= 1
-        let wrongCount = ValueNumbering.Machine._machineForRefinement(missingUse, configuration: configuration)
+        let wrongCount = try ValueNumbering.Machine._machineForRefinement(
+            missingUse, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
         #expect(try wrongCount.violatedInvariants(checking: [.finishedRunCountsEveryUse], atLevel: 1)
             == [.finishedRunCountsEveryUse])
 
         var merged = state
         merged.classes[[3]] = 1
-        let wrongClasses = ValueNumbering.Machine._machineForRefinement(merged, configuration: configuration)
+        let wrongClasses = try ValueNumbering.Machine._machineForRefinement(
+            merged, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
         #expect(try wrongClasses.violatedInvariants(checking: [.classesHaveDistinctKeys], atLevel: 1)
             == [.classesHaveDistinctKeys])
     }

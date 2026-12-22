@@ -15,12 +15,12 @@ import SwiftTLAMacros
 ///
 /// `partner[l - 1]` is the right vertex paired with left vertex `l`. `owner[r - 1]` is the left vertex paired with right vertex `r`. Zero means unassigned in either array. When the machine finishes with `failed == false`, every left vertex has a partner. When it finishes with `failed == true`, `root` identifies the first left vertex for which no path could be found.
 ///
-/// ## How to read the actions
+/// ## How to read the steps
 ///
 /// - `nextLeft` starts a search for the next left vertex, in number order. The selected ID also identifies this round of the search.
 /// - `scan` reads the next candidate from `current`, skipping any right vertex that this round has already seen.
 /// - A free candidate ends the search. `augment` walks back along the path and reassigns the right vertices, all the way to `root`.
-/// - For an occupied candidate, `descend` continues the search from its current owner. `from` remembers the preceding left vertex and `via` remembers the right vertex between them.
+/// - For an occupied candidate, `scan` continues the search from its current owner in the same step. `from` remembers the preceding left vertex and `via` remembers the right vertex between them.
 /// - When all candidates of a left vertex are exhausted, the search resumes at its predecessor. Exhausting the candidates at `root` sets `failed`.
 ///
 /// The search implements recursion with arrays. `cursor` records how far each left vertex has read its candidates. Each left vertex is entered through its own partner, which is marked seen at that moment. Thus each left vertex is entered at most once per round and no separate left-vertex visited set is needed. A right vertex is seen in this round when `seen[r - 1] == root`. The next round has a new root ID, so no array needs to be cleared.
@@ -38,8 +38,8 @@ import SwiftTLAMacros
 /// | `raw.indices.allSatisfy { index in`, stopping at the first false           | `nextLeft`: `root += 1` while `!failed` |
 /// | `var visited = Set<Int>()`                                                 | `nextLeft`: a new `root`; seen in this round is `seen[r] == root` |
 /// | `assign(index, ...)`: `for candidate in candidates[index]`                 | `nextLeft`: `cursor[root] = offsets[root]`, `current = root`; `scan` reads `targets[cursor[current] + 1]` |
-/// | `where visited.insert(candidate).inserted`                                 | `scan`: `seen[candidate] == root` skips; otherwise the candidate is seen, by `scan` when it is free and by `descend` when it is owned |
-/// | `if let previous = owners[candidate], !assign(previous, ...)`               | `scan` goes to `descend`, which makes `previous = owner[candidate]` current, with `from` and `via` |
+/// | `where visited.insert(candidate).inserted`                                 | `scan`: `seen[candidate] == root` skips; otherwise `scan` marks the candidate seen |
+/// | `if let previous = owners[candidate], !assign(previous, ...)`               | `scan` makes `previous = owner[candidate]` current, with `from` and `via` |
 /// | `{ continue }`                                                             | `scan` with every candidate of `current` read goes back to `from[current]`, which reads its next candidate |
 /// | `owners[candidate] = index`, `return true`                                 | `augment`: `owner[gift] = walker`, then the same one level up, through `via` and `from`, to the root |
 /// | `return false` from the outermost `assign`                                 | `scan` with every candidate of the root read: `failed = true` |
@@ -49,13 +49,8 @@ import SwiftTLAMacros
 ///
 /// A step that branches writes its array elements inside the branches: the generated run changes an
 /// array's own buffer for an element write in a branch or in a step without branches.
-@Fair
 @TLAModel
 struct BipartiteMatching {
-    enum Location: String, CaseIterable, Sendable {
-        case nextLeft, finish, scan, descend, augment
-        case done = "Done"
-    }
 
     let leftCount: Int
     let rightCount: Int
@@ -88,7 +83,6 @@ struct BipartiteMatching {
     private(set) var gift: Int = 0
     /// The root has no augmenting path.
     private(set) var failed: Bool = false
-    private(set) var pc: Location = .nextLeft
 
     init(leftCount: Int, rightCount: Int, offsets: [Int], targets: [Int]) {
         self.leftCount = leftCount
@@ -115,83 +109,73 @@ struct BipartiteMatching {
             }
     }
 
-    @Action mutating func nextLeft() throws {
-        try #when(pc == .nextLeft)
-        if root < leftCount && !failed {
-            root += 1
-            cursor[root - 1] = offsets[root - 1]
-            current = root
-            pc = .scan
-        } else {
-            pc = .finish
+    /// One round for each left vertex, in number order: search for a free right vertex, then hand it back along the
+    /// path to the root. The rounds stop after the first left vertex with no augmenting path.
+    @Process private static func run() async throws {
+        while try await nextLeft() {
+            while try await scan() {}
+            while try await augment() {}
         }
     }
 
-    @Action mutating func finish() throws {
-        try #when(pc == .finish)
-        pc = .done
+    /// Starts the round of the next left vertex; says false after the last one or a failed round.
+    @Step private mutating func nextLeft() -> Bool {
+        if root == leftCount || failed { return false }
+        root += 1
+        cursor[root - 1] = offsets[root - 1]
+        current = root
+        return true
     }
 
-    @Action mutating func scan() throws {
-        try #when(pc == .scan)
+    /// Reads the next candidate of `current`. Says true while the search goes on (a seen candidate skipped, an owned
+    /// one descended into, or a finished vertex left for its predecessor), and false once it found a free candidate
+    /// or the root has read every candidate.
+    @Step private mutating func scan() -> Bool {
         if cursor[current - 1] == offsets[current] {
             if current == root {
                 failed = true
                 current = 0
-                pc = .nextLeft
-            } else {
-                current = from[current - 1]
-                pc = .scan
+                return false
             }
-        } else {
-            candidate = targets[cursor[current - 1]]
-            if seen[candidate - 1] == root {
-                cursor[current - 1] += 1
-                pc = .scan
-            } else if owner[candidate - 1] == 0 {
-                cursor[current - 1] += 1
-                seen[candidate - 1] = root
-                walker = current
-                gift = candidate
-                pc = .augment
-            } else {
-                cursor[current - 1] += 1
-                pc = .descend
-            }
+            current = from[current - 1]
+            return true
         }
-    }
-
-    @Action mutating func descend() throws {
-        try #when(pc == .descend)
+        candidate = targets[cursor[current - 1]]
+        if seen[candidate - 1] == root {
+            cursor[current - 1] += 1
+            return true
+        }
+        if owner[candidate - 1] == 0 {
+            cursor[current - 1] += 1
+            seen[candidate - 1] = root
+            walker = current
+            gift = candidate
+            return false
+        }
+        cursor[current - 1] += 1
         seen[candidate - 1] = root
         from[owner[candidate - 1] - 1] = current
         via[owner[candidate - 1] - 1] = candidate
         cursor[owner[candidate - 1] - 1] = offsets[owner[candidate - 1] - 1]
         current = owner[candidate - 1]
-        pc = .scan
+        return true
     }
 
-    @Action mutating func augment() throws {
-        try #when(pc == .augment)
+    /// Hands `gift` to `walker` and moves one level up the path; says false once the root has its partner, and at
+    /// once after a failed search.
+    @Step private mutating func augment() -> Bool {
+        if failed { return false }
+        owner[gift - 1] = walker
+        partner[walker - 1] = gift
         if walker == root {
-            owner[gift - 1] = walker
-            partner[walker - 1] = gift
             walker = 0
             gift = 0
             current = 0
-            pc = .nextLeft
-        } else {
-            owner[gift - 1] = walker
-            partner[walker - 1] = gift
-            gift = via[walker - 1]
-            walker = from[walker - 1]
-            pc = .augment
+            return false
         }
-    }
-
-    // swiftlint:disable:next identifier_name
-    @Action mutating func Terminating() throws {
-        try #when(pc == .done)
+        gift = via[walker - 1]
+        walker = from[walker - 1]
+        return true
     }
 
     @Invariant var cursorsStayInRange: Bool {
@@ -299,13 +283,13 @@ struct BipartiteMatching {
 
     // A run that ends without failing matches every left vertex.
     @Invariant var finishedRunMatchesEveryLeftVertex: Bool {
-        pc != .done || failed || (
+        position != .finished || failed || (
             walker == 0 && current == 0
                 && (0..<leftCount).allSatisfy { left in partner[left] > 0 }
         )
     }
 
-    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension BipartiteMatching.Configuration {
@@ -318,7 +302,7 @@ extension BipartiteMatching.Configuration {
     }
 
     /// A step limit no run reaches. `nextLeft` runs once for each round and once to leave the loop. In one
-    /// round each left vertex is entered at most once (one `descend`), finishes its scan at most once, and
+    /// round each left vertex is entered at most once (one `scan` of an owned candidate), finishes its scan at most once, and
     /// takes part in the augmentation at most once; each candidate is read at most once.
     var stepBound: Int { leftCount * (targets.count + 3 * leftCount + 1) + 4 }
 }

@@ -305,11 +305,11 @@
     "id": "liveness-components-lowlink-not-passed-to-parent-in-committed-machine",
     "construct": "warm algorithm run by the liveness checker: strongly connected components",
     "file": "Sources/SwiftTLA/Engine/StronglyConnectedComponents.swift",
-    "find": "            lowlink[parent[current - 1] - 1] = lowlink[current - 1]\n",
+    "find": "            lowlink[up - 1] = lowlink[current - 1]\n",
     "replace": "",
     "expect_layer": "tests",
     "expect_test": "StronglyConnectedComponentsModelTests",
-    "why": "The run step `leave` of the committed machine the liveness checker runs no longer lowers the parent's lowlink to the child's when the search goes back up, so a cycle closed through a descendant is split into one component per state. The liveness checker then sees no fair cycle through that component and can report a violated property as satisfied. The edit is in the step's one body, which the run, send and the checker all take. The witness tests run the machine and compare it with the hand-written Tarjan search."
+    "why": "The run step `walk` of the committed machine the liveness checker runs no longer lowers the parent's lowlink to the child's when the walk returns to the parent, so a cycle closed through a descendant is split into one component per state. The liveness checker then sees no fair cycle through that component and can report a violated property as satisfied. The edit is in the step's one body, which the run, send and the checker all take. The witness tests run the machine and compare it with the hand-written Tarjan search."
   },
   {
     "id": "type-checker-nullary-local-reference-is-not-a-call",
