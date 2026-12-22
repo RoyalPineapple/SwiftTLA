@@ -16,7 +16,7 @@ extension Gate {
         }
     }
 
-    /// A member named `previous` would hide the model one move ago.
+    /// In a model whose checks read `previous`, a member of that name would hide the model one move ago.
     static func refusePreviousMember(_ declaration: DeclSyntax) throws(HeaderError) {
         let names: [TokenSyntax]
         if let variable = declaration.as(VariableDeclSyntax.self) {

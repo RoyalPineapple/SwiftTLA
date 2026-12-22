@@ -93,7 +93,11 @@ struct SkippingCounter {
 
     @Fair @Action mutating func callNext() throws {
         try #when(nowServing < 4)
-        nowServing += nowServing == 1 ? 2 : 1
+        if nowServing == 1 {
+            nowServing = 3
+        } else {
+            nowServing += 1
+        }
     }
 
     @Invariant var servesCustomersInOrder: Bool { nowServing >= previous.nowServing }
@@ -105,7 +109,11 @@ struct RestartingCounter {
     private(set) var nowServing = 0
 
     @Fair @Action mutating func callNext() {
-        nowServing = nowServing == 3 ? 0 : nowServing + 1
+        if nowServing == 3 {
+            nowServing = 0
+        } else {
+            nowServing += 1
+        }
     }
 
     @Invariant var servesCustomersInOrder: Bool { nowServing >= previous.nowServing }

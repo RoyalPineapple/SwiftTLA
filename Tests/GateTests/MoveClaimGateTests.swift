@@ -29,9 +29,9 @@ struct MoveClaimGateTests {
         let model = try #require(result.models.first)
         let claim = try #require(model.claims.first)
         #expect(claim.role == .step)
-        #expect(model.dump.contains("step servesCustomersInOrder = next.nowServing >= nowServing"), "\(model.dump)")
+        #expect(model.dump.contains("step servesCustomersInOrder = intGreaterOrEqual(next.nowServing, nowServing)"), "\(model.dump)")
         let module = try model.exported()
-        #expect(module.tla.contains("servesCustomersInOrder == [][nowServing' >= nowServing]_<<nowServing, open>>"),
+        #expect(module.tla.contains("servesCustomersInOrder == [][nowServing' >= nowServing]_vars"),
             "\(module.tla)")
         #expect(module.configuration.contains("PROPERTY servesCustomersInOrder"), "\(module.configuration)")
         #expect(!module.configuration.contains("INVARIANT servesCustomersInOrder"))
@@ -53,7 +53,7 @@ struct MoveClaimGateTests {
         ("@Invariant var busyStays: Bool { isBusy || previous.nowServing == 0 }", "", "",
          "A check that reads `previous` reads stored properties only, for now: write the computed property or helper "
             + "out in the check."),
-        ("@Invariant var inOrder: Bool { true }", "func previous() -> Int { 0 }", "",
+        ("@Invariant var inOrder: Bool { nowServing >= previous.nowServing }", "func previous() -> Int { 0 }", "",
          "`previous` is the model one move ago, which checks read. Give this member another name."),
         ("@Reachable var jumped: Bool { nowServing == previous.nowServing + 2 }", "", "",
          "`previous` is the model one move ago. Read it only in an @Invariant: a step that depends on its own history "
