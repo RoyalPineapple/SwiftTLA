@@ -103,7 +103,7 @@ extension ProcessControl {
     /// `if open`, so it takes no turn of its own.
     private func tests(_ item: CodeBlockItemSyntax, resultOf previous: CodeBlockItemSyntax) -> Bool {
         guard let guarded = item.item.as(GuardStmtSyntax.self), guarded.conditions.count == 1,
-              case .expression(let test)? = guarded.conditions.first?.condition,
+              guarded.body.statements.count == 1, case .expression(let test)? = guarded.conditions.first?.condition,
               let name = test.as(DeclReferenceExprSyntax.self)?.baseName,
               let declaration = previous.item.as(VariableDeclSyntax.self), declaration.bindings.count == 1,
               let binding = declaration.bindings.first, let value = binding.initializer?.value,

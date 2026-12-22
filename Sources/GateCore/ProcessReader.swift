@@ -234,13 +234,13 @@ struct ProcessReader {
             bindRegion(&sites[index], locals: locals, process: process, family: family)
         }
         consumeImmediateDecisions(&sites, locals: &locals, ranges: ranges)
-        try nameRegions(&sites, ranges: ranges, process: process, reserved: reserved)
         let first: Int?
         switch try moved(entry).first {
         case .site(let index): first = index
         case .finished where !ranges.isEmpty && !sites.isEmpty: first = nil
         default: throw expressions.refuse(process.name, "A process performs at least one turn.")
         }
+        try nameRegions(&sites, first: first, ranges: ranges, process: process, reserved: reserved)
         // A call at entry has no caller turn to push a frame. Ranges and
         // returning procedures already carry their own continuation storage.
         // Inline those calls consistently for the snapshot and action labels.
@@ -313,7 +313,21 @@ struct ProcessReader {
             guard let reference = expression.as(DeclReferenceExprSyntax.self), reference.baseName.text == kept.name else { return false }
             return kept.visible.contains(reference.positionAfterSkippingLeadingTrivia.utf8Offset)
         }
+        func isTested(_ next: Next) -> Bool {
+            switch next {
+            case .test(let name, let yes, let no):
+                name.text == kept.name && kept.visible.contains(name.positionAfterSkippingLeadingTrivia.utf8Offset)
+                    || isTested(yes) || isTested(no)
+            case .enter(_, let body): isTested(body)
+            case .site, .advance, .finished, .loop: false
+            }
+        }
         for site in sites {
+            let tested = switch site.exit {
+            case .plain(let next): isTested(next)
+            case .decision(let yes, let no): isTested(yes) || isTested(no)
+            }
+            if tested { constraints.insert(.bool) }
             for argument in site.calls.flatMap({ $0 }) where isKept(argument.actual.expression) {
                 constraints.insert(argument.type)
             }
@@ -373,16 +387,20 @@ struct ProcessReader {
         site.step.signature.parameterClause.parameters = FunctionParameterListSyntax(parameters)
     }
 
-    /// `if let b = await decide() { if b ... }` has three exits from
-    /// one turn. No state carries b unless another test or argument reads it.
     /// Code between two awaits is a step the author did not name. Reports, traces and the exported model show its name,
     /// so it says where the code is: `reserveOfStore` sends a request, `afterServe` follows a step, and `startTransfer`
     /// begins the process.
     private func nameRegions(
-        _ sites: inout [Site], ranges: [Iteration], process: FunctionDeclSyntax, reserved: Set<String>
+        _ sites: inout [Site], first: Int?, ranges: [Iteration], process: FunctionDeclSyntax, reserved: Set<String>
     ) throws(Refusal) {
         guard sites.contains(where: { $0.region != nil }) else { return }
-        func capitalized(_ name: String) -> String { name.prefix(1).uppercased() + name.dropFirst() }
+        // A name in backticks can hold spaces and symbols. Keep only what an identifier can.
+        func words(_ name: String) -> [Substring] {
+            Name.unescaped(name).split { !($0.isLetter || $0.isNumber || $0 == "_") }
+        }
+        func capitalized(_ name: String) -> String {
+            words(name).map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
+        }
         func targets(_ next: Next, passing passed: Set<Int> = []) -> Set<Int> {
             switch next {
             case .site(let index): return [index]
@@ -412,11 +430,12 @@ struct ProcessReader {
         for index in sites.indices where sites[index].region != nil {
             let name: String
             if let linked = sites[index].linked, let receiver = linked.source.invocation.receiver {
-                name = linked.action.swift + "Of" + capitalized(Name.unescaped(receiver.text))
-            } else if let previous = before[index]?.first(where: { $0 < index || sites[$0].region == nil }) {
-                name = "after" + capitalized(Name.unescaped(sites[previous].step.name.text))
+                let request = words(linked.action.swift).joined() + "Of" + capitalized(receiver.text)
+                name = request.first?.isNumber == true ? "_" + request : request
+            } else if index != first, let previous = before[index]?.first(where: { $0 < index || sites[$0].region == nil }) {
+                name = "after" + capitalized(sites[previous].step.name.text)
             } else {
-                name = "start" + capitalized(Name.unescaped(process.name.text))
+                name = "start" + capitalized(process.name.text)
             }
             var unique = name
             var copy = 2
@@ -428,6 +447,8 @@ struct ProcessReader {
         }
     }
 
+    /// `if let b = await decide() { if b ... }` has three exits from
+    /// one turn. No state carries b unless another test or argument reads it.
     private func consumeImmediateDecisions(_ sites: inout [Site], locals: inout [Local], ranges: [Iteration]) {
         guard locals.contains(where: { $0.wrapped == .bool }) else { return }
         var reads: [String: Int] = [:]

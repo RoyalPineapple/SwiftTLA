@@ -177,18 +177,19 @@ package struct FairCycleSearch {
                           nodes: nodes == 0 ? walks.nodes : nodes, actions: actions == 0 ? walks.actions : actions)
     }
 
-    /// Moves both walks back `levels` levels, or until they meet: from there to the root they are the same walk. Splits
-    /// the levels so the call stack grows only logarithmically with the length of the walks.
-    func compared(_ walks: Comparison, back levels: Int) -> Comparison {
-        let half = levels > 1 && walks.lhs != walks.rhs ? compared(walks, back: levels / 2) : walks
-        return levels == 0 || walks.lhs == walks.rhs ? walks
-            : (levels == 1 ? steppedBack(walks) : compared(half, back: levels - levels / 2))
+    /// Moves both walks back one level for each number in `from..<to`, or until they meet: from there to the root they
+    /// are the same walk. Splits the range so the call stack grows only logarithmically with the length of the walks.
+    func compared(_ walks: Comparison, from: Int, to: Int) -> Comparison {
+        let middle = from + (to - from) / 2
+        let half = from + 1 < to && walks.lhs != walks.rhs ? compared(walks, from: from, to: middle) : walks
+        return from == to || walks.lhs == walks.rhs ? walks
+            : (from + 1 == to ? steppedBack(walks) : compared(half, from: middle, to: to))
     }
 
     /// Whether the walk to `lhs` and then the edge `lhsEdge` comes before the walk to `rhs` and then `rhsEdge`. The two
     /// configurations are on the same level and the two edges lead to the same node: nodes first, then actions.
     func precedes(_ lhs: Int, _ lhsEdge: Int, _ rhs: Int, _ rhsEdge: Int) -> Bool {
-        let walks = compared(Comparison(lhs: lhs, rhs: rhs, nodes: 0, actions: 0), back: level[lhs - 1] - 1)
+        let walks = compared(Comparison(lhs: lhs, rhs: rhs, nodes: 0, actions: 0), from: 1, to: level[lhs - 1])
         return walks.nodes != 0 ? walks.nodes < 0
             : (walks.actions != 0 ? walks.actions < 0 : ranks[lhsEdge - 1] < ranks[rhsEdge - 1])
     }
@@ -541,6 +542,10 @@ package struct FairCycleSearch {
         package var walker: Int = 0
         package var cycle: [Int] = []
         package var cycleEdges: [Int] = []
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = FairCycleSearch(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
 
         public init(node: [Int] = [], visited: [Bool] = [], status: [Int] = [], level: [Int] = [], parent: [Int] = [], parentEdge: [Int] = [], numbered: [[Int]: Int] = [:], head: Int = 0, current: Int = 0, edge: Int = 0, bestParent: Int = 0, bestEdge: Int = 0, found: Bool = false, walker: Int = 0, cycle: [Int] = [], cycleEdges: [Int] = []) {
             self.node = node
@@ -681,7 +686,7 @@ package struct FairCycleSearch {
         public typealias Action = FairCycleSearch.Action
         public typealias Configuration = FairCycleSearch.Configuration
         fileprivate static var _configurationIdentity: String {
-            "05c1979db018578ab4b6144b6a228b6309086b10f1ac88f27f4e264f9ce8e3d7"
+            "8942eb652d232212074b1540743c4a262691cd0b3c673d4b970891d086383fcf"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
@@ -784,27 +789,27 @@ package struct FairCycleSearch {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.configurationsAreNumberedOnce: .init(file: "FairCycleSearch.swift", line: 309, column: 5, endLine: 318, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .startsWithTheRootConfiguration: .init(file: "FairCycleSearch.swift", line: 321, column: 5, endLine: 327, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .queueCursorsAreValid: .init(file: "FairCycleSearch.swift", line: 329, column: 5, endLine: 332, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .configurationsFollowTheirEdge: .init(file: "FairCycleSearch.swift", line: 336, column: 5, endLine: 351, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .queueIsInLevelOrder: .init(file: "FairCycleSearch.swift", line: 354, column: 5, endLine: 358, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .keptCompletionIsFair: .init(file: "FairCycleSearch.swift", line: 362, column: 5, endLine: 371, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .finishedCycleIsAFairClosedWalk: .init(file: "FairCycleSearch.swift", line: 375, column: 5, endLine: 385, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .expandedEdgesAreAccountedFor: .init(file: "FairCycleSearch.swift", line: 428, column: 5, endLine: 441, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .keptCompletionIsShortest: .init(file: "FairCycleSearch.swift", line: 444, column: 5, endLine: 451, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .notFoundMeansNoFairCycle: .init(file: "FairCycleSearch.swift", line: 455, column: 5, endLine: 457, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .foundExpandedTheWinningLevel: .init(file: "FairCycleSearch.swift", line: 461, column: 5, endLine: 465, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .finishedCycleIsTheKeptCompletion: .init(file: "FairCycleSearch.swift", line: 468, column: 5, endLine: 473, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .configurationsDescribeTheirWalks: .init(file: "FairCycleSearch.swift", line: 477, column: 5, endLine: 491, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .completionsMatchFairnessDefinition: .init(file: "FairCycleSearch.swift", line: 507, column: 5, endLine: 515, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                .finishedCycleIsFairByDefinition: .init(file: "FairCycleSearch.swift", line: 517, column: 5, endLine: 519, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift")]
+            [.configurationsAreNumberedOnce: .init(file: "FairCycleSearch.swift", line: 310, column: 5, endLine: 319, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .startsWithTheRootConfiguration: .init(file: "FairCycleSearch.swift", line: 322, column: 5, endLine: 328, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .queueCursorsAreValid: .init(file: "FairCycleSearch.swift", line: 330, column: 5, endLine: 333, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .configurationsFollowTheirEdge: .init(file: "FairCycleSearch.swift", line: 337, column: 5, endLine: 352, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .queueIsInLevelOrder: .init(file: "FairCycleSearch.swift", line: 355, column: 5, endLine: 359, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .keptCompletionIsFair: .init(file: "FairCycleSearch.swift", line: 363, column: 5, endLine: 372, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .finishedCycleIsAFairClosedWalk: .init(file: "FairCycleSearch.swift", line: 376, column: 5, endLine: 386, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .expandedEdgesAreAccountedFor: .init(file: "FairCycleSearch.swift", line: 429, column: 5, endLine: 442, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .keptCompletionIsShortest: .init(file: "FairCycleSearch.swift", line: 445, column: 5, endLine: 452, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .notFoundMeansNoFairCycle: .init(file: "FairCycleSearch.swift", line: 456, column: 5, endLine: 458, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .foundExpandedTheWinningLevel: .init(file: "FairCycleSearch.swift", line: 462, column: 5, endLine: 466, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .finishedCycleIsTheKeptCompletion: .init(file: "FairCycleSearch.swift", line: 469, column: 5, endLine: 474, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .configurationsDescribeTheirWalks: .init(file: "FairCycleSearch.swift", line: 478, column: 5, endLine: 492, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .completionsMatchFairnessDefinition: .init(file: "FairCycleSearch.swift", line: 508, column: 5, endLine: 516, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                .finishedCycleIsFairByDefinition: .init(file: "FairCycleSearch.swift", line: 518, column: 5, endLine: 520, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "FairCycleSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "05c1979db018578ab4b6144b6a228b6309086b10f1ac88f27f4e264f9ce8e3d7"
+            "8942eb652d232212074b1540743c4a262691cd0b3c673d4b970891d086383fcf"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -892,7 +897,60 @@ package struct FairCycleSearch {
             }
                 return (identity: (), stored_pc: label(_value_pc_16))
             }
-
+            public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant6(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant7(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant8(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant9(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant10(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant11(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant12(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant13(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant14(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -992,11 +1050,11 @@ package struct FairCycleSearch {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["extendCycle": .init(file: "FairCycleSearch.swift", line: 299, column: 5, endLine: 306, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                "scan": .init(file: "FairCycleSearch.swift", line: 250, column: 5, endLine: 280, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                "start": .init(file: "FairCycleSearch.swift", line: 223, column: 5, endLine: 233, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                "startCycle": .init(file: "FairCycleSearch.swift", line: 284, column: 5, endLine: 295, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
-                "take": .init(file: "FairCycleSearch.swift", line: 237, column: 5, endLine: 245, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift")]
+            ["extendCycle": .init(file: "FairCycleSearch.swift", line: 300, column: 5, endLine: 307, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "scan": .init(file: "FairCycleSearch.swift", line: 251, column: 5, endLine: 281, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "start": .init(file: "FairCycleSearch.swift", line: 224, column: 5, endLine: 234, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "startCycle": .init(file: "FairCycleSearch.swift", line: 285, column: 5, endLine: 296, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "take": .init(file: "FairCycleSearch.swift", line: 238, column: 5, endLine: 246, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -1632,37 +1690,58 @@ package struct FairCycleSearch {
         /// After an error the machine holds the state after its last completed step. No step is half applied.
         @discardableResult
         public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+            var _model = try Self._authoredModel(_execution, configuration: configuration)
+            var _at = _execution._value_pc_16
+            _execution = Snapshot(state: State(node: [], visited: [], status: [], level: [], parent: [], parentEdge: [], numbered: [:], head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: [], cycleEdges: []), _value_pc_16: _at)
+            defer {
+                _execution = Snapshot(state: State(node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value_pc_16: _at)
+            }
             var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
             while true {
-                switch _execution._value_pc_16 {
+                switch _at {
                 case .location0:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "start")
-                    try _runStep(.start, named: "start", at: "start")
+            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "start")
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "start") {
+                try SwiftTLA._authoredStep(_model.`start`())
+            }
+            _at = _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
                 case .location1:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "take")
-                    try _runStep(.take, named: "take", at: "take")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "take") {
+                _turn = try SwiftTLA._authoredResult(_model.`take`())
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
                 case .location2:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
-                    try _runStep(.scan, named: "scan", at: "scan")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
+                _turn = try SwiftTLA._authoredResult(_model.`scan`())
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
                 case .location3:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "startCycle")
-                    try _runStep(.startCycle, named: "startCycle", at: "startCycle")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "startCycle") {
+                _turn = try SwiftTLA._authoredResult(_model.`startCycle`())
+            }
+            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
                 case .location4:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "extendCycle")
-                    try _runStep(.extendCycle, named: "extendCycle", at: "extendCycle")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "extendCycle") {
+                _turn = try SwiftTLA._authoredResult(_model.`extendCycle`())
+            }
+            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
                 case .location5:
                     return steps
                 }
                 steps += 1
-            }
-        }
-        private mutating func _runStep(_ action: Action, named name: SwiftTLA.TLAValue.StringLiteralType, at location: SwiftTLA.TLAValue.StringLiteralType) throws {
-            do {
-                try step(action)
-            } catch SwiftTLA.GeneratedMachineError.noMatchingSuccessor {
-                throw SwiftTLA.RunToCompletionError.deadlock(location: location)
-            } catch SwiftTLA.GeneratedMachineError.ambiguousAction {
-                throw SwiftTLA.RunToCompletionError.ambiguousStep(location: location, enabledActions: [name])
             }
         }
         public typealias Output = Never
@@ -1835,65 +1914,110 @@ package struct FairCycleSearch {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`configurationsAreNumberedOnce`
+        }
         private static func _invariant0(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`configurationsAreNumberedOnce`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`startsWithTheRootConfiguration`
         }
         private static func _invariant1(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`startsWithTheRootConfiguration`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`queueCursorsAreValid`
         }
         private static func _invariant2(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`queueCursorsAreValid`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`configurationsFollowTheirEdge`
         }
         private static func _invariant3(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`configurationsFollowTheirEdge`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`queueIsInLevelOrder`
         }
         private static func _invariant4(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`queueIsInLevelOrder`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`keptCompletionIsFair`
         }
         private static func _invariant5(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`keptCompletionIsFair`
+            return Self._readInvariant5(_model)
+        }
+        fileprivate static func _readInvariant6(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedCycleIsAFairClosedWalk`
         }
         private static func _invariant6(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedCycleIsAFairClosedWalk`
+            return Self._readInvariant6(_model)
+        }
+        fileprivate static func _readInvariant7(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`expandedEdgesAreAccountedFor`
         }
         private static func _invariant7(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`expandedEdgesAreAccountedFor`
+            return Self._readInvariant7(_model)
+        }
+        fileprivate static func _readInvariant8(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`keptCompletionIsShortest`
         }
         private static func _invariant8(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`keptCompletionIsShortest`
+            return Self._readInvariant8(_model)
+        }
+        fileprivate static func _readInvariant9(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`notFoundMeansNoFairCycle`
         }
         private static func _invariant9(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`notFoundMeansNoFairCycle`
+            return Self._readInvariant9(_model)
+        }
+        fileprivate static func _readInvariant10(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`foundExpandedTheWinningLevel`
         }
         private static func _invariant10(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`foundExpandedTheWinningLevel`
+            return Self._readInvariant10(_model)
+        }
+        fileprivate static func _readInvariant11(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedCycleIsTheKeptCompletion`
         }
         private static func _invariant11(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedCycleIsTheKeptCompletion`
+            return Self._readInvariant11(_model)
+        }
+        fileprivate static func _readInvariant12(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`configurationsDescribeTheirWalks`
         }
         private static func _invariant12(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`configurationsDescribeTheirWalks`
+            return Self._readInvariant12(_model)
+        }
+        fileprivate static func _readInvariant13(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`completionsMatchFairnessDefinition`
         }
         private static func _invariant13(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`completionsMatchFairnessDefinition`
+            return Self._readInvariant13(_model)
+        }
+        fileprivate static func _readInvariant14(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedCycleIsFairByDefinition`
         }
         private static func _invariant14(in state: Snapshot, model _model: FairCycleSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedCycleIsFairByDefinition`
+            return Self._readInvariant14(_model)
         }
         public static var invariantProperties: [Property] {
             [.configurationsAreNumberedOnce, .startsWithTheRootConfiguration, .queueCursorsAreValid, .configurationsFollowTheirEdge, .queueIsInLevelOrder, .keptCompletionIsFair, .finishedCycleIsAFairClosedWalk, .expandedEdgesAreAccountedFor, .keptCompletionIsShortest, .notFoundMeansNoFairCycle, .foundExpandedTheWinningLevel, .finishedCycleIsTheKeptCompletion, .configurationsDescribeTheirWalks, .completionsMatchFairnessDefinition, .finishedCycleIsFairByDefinition]
@@ -2008,7 +2132,7 @@ package struct FairCycleSearch {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
             return [:]
         }
-        public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
         }
         var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2185,57 +2309,141 @@ package struct FairCycleSearch {
         }
     }
 
-    public struct MachineInvariant: Sendable {
+    public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
-
-        private init(_ property: Machine.Property) {
+        fileprivate let _read: @Sendable (FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
-
+            self._read = read
         }
         static var `configurationsAreNumberedOnce`: Self {
-            Self(.configurationsAreNumberedOnce)
-        }
-        static var `startsWithTheRootConfiguration`: Self {
-            Self(.startsWithTheRootConfiguration)
+            Self(.configurationsAreNumberedOnce, read: {
+                    Machine._readInvariant0($0)
+                })
         }
         static var `queueCursorsAreValid`: Self {
-            Self(.queueCursorsAreValid)
+            Self(.queueCursorsAreValid, read: {
+                    Machine._readInvariant2($0)
+                })
         }
         static var `configurationsFollowTheirEdge`: Self {
-            Self(.configurationsFollowTheirEdge)
+            Self(.configurationsFollowTheirEdge, read: {
+                    Machine._readInvariant3($0)
+                })
         }
         static var `queueIsInLevelOrder`: Self {
-            Self(.queueIsInLevelOrder)
+            Self(.queueIsInLevelOrder, read: {
+                    Machine._readInvariant4($0)
+                })
         }
         static var `keptCompletionIsFair`: Self {
-            Self(.keptCompletionIsFair)
-        }
-        static var `finishedCycleIsAFairClosedWalk`: Self {
-            Self(.finishedCycleIsAFairClosedWalk)
-        }
-        static var `expandedEdgesAreAccountedFor`: Self {
-            Self(.expandedEdgesAreAccountedFor)
+            Self(.keptCompletionIsFair, read: {
+                    Machine._readInvariant5($0)
+                })
         }
         static var `keptCompletionIsShortest`: Self {
-            Self(.keptCompletionIsShortest)
-        }
-        static var `notFoundMeansNoFairCycle`: Self {
-            Self(.notFoundMeansNoFairCycle)
-        }
-        static var `foundExpandedTheWinningLevel`: Self {
-            Self(.foundExpandedTheWinningLevel)
-        }
-        static var `finishedCycleIsTheKeptCompletion`: Self {
-            Self(.finishedCycleIsTheKeptCompletion)
+            Self(.keptCompletionIsShortest, read: {
+                    Machine._readInvariant8($0)
+                })
         }
         static var `configurationsDescribeTheirWalks`: Self {
-            Self(.configurationsDescribeTheirWalks)
+            Self(.configurationsDescribeTheirWalks, read: {
+                    Machine._readInvariant12($0)
+                })
         }
         static var `completionsMatchFairnessDefinition`: Self {
-            Self(.completionsMatchFairnessDefinition)
+            Self(.completionsMatchFairnessDefinition, read: {
+                    Machine._readInvariant13($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    public struct SnapshotInvariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `configurationsAreNumberedOnce`: Self {
+            Self(.configurationsAreNumberedOnce, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `startsWithTheRootConfiguration`: Self {
+            Self(.startsWithTheRootConfiguration, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `queueCursorsAreValid`: Self {
+            Self(.queueCursorsAreValid, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `configurationsFollowTheirEdge`: Self {
+            Self(.configurationsFollowTheirEdge, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `queueIsInLevelOrder`: Self {
+            Self(.queueIsInLevelOrder, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `keptCompletionIsFair`: Self {
+            Self(.keptCompletionIsFair, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `finishedCycleIsAFairClosedWalk`: Self {
+            Self(.finishedCycleIsAFairClosedWalk, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+        static var `expandedEdgesAreAccountedFor`: Self {
+            Self(.expandedEdgesAreAccountedFor, read: {
+                    Machine._readInvariant7($0)
+                })
+        }
+        static var `keptCompletionIsShortest`: Self {
+            Self(.keptCompletionIsShortest, read: {
+                    Machine._readInvariant8($0)
+                })
+        }
+        static var `notFoundMeansNoFairCycle`: Self {
+            Self(.notFoundMeansNoFairCycle, read: {
+                    Machine._readInvariant9($0)
+                })
+        }
+        static var `foundExpandedTheWinningLevel`: Self {
+            Self(.foundExpandedTheWinningLevel, read: {
+                    Machine._readInvariant10($0)
+                })
+        }
+        static var `finishedCycleIsTheKeptCompletion`: Self {
+            Self(.finishedCycleIsTheKeptCompletion, read: {
+                    Machine._readInvariant11($0)
+                })
+        }
+        static var `configurationsDescribeTheirWalks`: Self {
+            Self(.configurationsDescribeTheirWalks, read: {
+                    Machine._readInvariant12($0)
+                })
+        }
+        static var `completionsMatchFairnessDefinition`: Self {
+            Self(.completionsMatchFairnessDefinition, read: {
+                    Machine._readInvariant13($0)
+                })
         }
         static var `finishedCycleIsFairByDefinition`: Self {
-            Self(.finishedCycleIsFairByDefinition)
+            Self(.finishedCycleIsFairByDefinition, read: {
+                    Machine._readInvariant14($0)
+                })
         }
     }
 
@@ -2279,6 +2487,17 @@ package struct FairCycleSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("315ce43f0290ce1ae0704fa69dc65f01b7c00d9caad8a3786dcac2e6c0b33c95", _build, [])
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -2293,12 +2512,12 @@ package struct FairCycleSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairCycleSearch.swift:FairCycleSearch:858db67f3c4a8913")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairCycleSearch.swift:FairCycleSearch:a8b1ff6190a898bd")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("FairCycleSearch", "858db67f3c4a8913")
+        ("FairCycleSearch", "a8b1ff6190a898bd")
     }
 }
 

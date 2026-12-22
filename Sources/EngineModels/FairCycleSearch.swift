@@ -175,18 +175,19 @@ package struct FairCycleSearch {
                           nodes: nodes == 0 ? walks.nodes : nodes, actions: actions == 0 ? walks.actions : actions)
     }
 
-    /// Moves both walks back `levels` levels, or until they meet: from there to the root they are the same walk. Splits
-    /// the levels so the call stack grows only logarithmically with the length of the walks.
-    func compared(_ walks: Comparison, back levels: Int) -> Comparison {
-        let half = levels > 1 && walks.lhs != walks.rhs ? compared(walks, back: levels / 2) : walks
-        return levels == 0 || walks.lhs == walks.rhs ? walks
-            : (levels == 1 ? steppedBack(walks) : compared(half, back: levels - levels / 2))
+    /// Moves both walks back one level for each number in `from..<to`, or until they meet: from there to the root they
+    /// are the same walk. Splits the range so the call stack grows only logarithmically with the length of the walks.
+    func compared(_ walks: Comparison, from: Int, to: Int) -> Comparison {
+        let middle = from + (to - from) / 2
+        let half = from + 1 < to && walks.lhs != walks.rhs ? compared(walks, from: from, to: middle) : walks
+        return from == to || walks.lhs == walks.rhs ? walks
+            : (from + 1 == to ? steppedBack(walks) : compared(half, from: middle, to: to))
     }
 
     /// Whether the walk to `lhs` and then the edge `lhsEdge` comes before the walk to `rhs` and then `rhsEdge`. The two
     /// configurations are on the same level and the two edges lead to the same node: nodes first, then actions.
     func precedes(_ lhs: Int, _ lhsEdge: Int, _ rhs: Int, _ rhsEdge: Int) -> Bool {
-        let walks = compared(Comparison(lhs: lhs, rhs: rhs, nodes: 0, actions: 0), back: level[lhs - 1] - 1)
+        let walks = compared(Comparison(lhs: lhs, rhs: rhs, nodes: 0, actions: 0), from: 1, to: level[lhs - 1])
         return walks.nodes != 0 ? walks.nodes < 0
             : (walks.actions != 0 ? walks.actions < 0 : ranks[lhsEdge - 1] < ranks[rhsEdge - 1])
     }
