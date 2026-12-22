@@ -323,14 +323,35 @@ extension SystemMachine {
         throws -> [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] {
         var result: [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] = [:]
         for claim in Spec.claims where checking.contains(claim.property) {
-            guard case .temporal(let formula) = claim.kind else { continue }
-            let read: @Sendable (SystemSnapshot, SystemSnapshot) throws -> TemporalCondition<Bool> = { state, nextState in
-                try _authoredTemporal(in: state, nextState: nextState) { try formula(Self.model(at: $0)) }
+            switch claim.kind {
+            case .temporal(let formula): result[claim.property] = try condition(formula)
+            case .temporalPerId(let ids):
+                result[claim.property] = .all(try ids(Self.model(at: snapshot)).map { try condition($0.formula) })
+            case .invariant, .reachable, .refinement: continue
             }
-            result[claim.property] = _authoredTemporalCondition(try read(snapshot, snapshot), read)
         }
         for (index, member) in Spec.members.enumerated() {
             try result.merge(member.temporal(snapshot.members[index], checking, index)) { first, _ in first }
+        }
+        return result
+    }
+
+    private func condition(_ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty)
+        throws -> TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool> {
+        let read: @Sendable (SystemSnapshot, SystemSnapshot) throws -> TemporalCondition<Bool> = { state, nextState in
+            try _authoredTemporal(in: state, nextState: nextState) { try formula(Self.model(at: $0)) }
+        }
+        return _authoredTemporalCondition(try read(snapshot, snapshot), read)
+    }
+
+    public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] {
+        var result: [Property: [String]] = [:]
+        for claim in Spec.claims where checking.contains(claim.property) {
+            guard case .temporalPerId(let ids) = claim.kind else { continue }
+            result[claim.property] = try ids(Self.model(at: snapshot)).map(\.id)
+        }
+        for (index, member) in Spec.members.enumerated() {
+            try result.merge(member.temporalIds(snapshot.members[index], checking)) { first, _ in first }
         }
         return result
     }

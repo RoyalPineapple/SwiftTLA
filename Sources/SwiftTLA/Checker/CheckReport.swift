@@ -89,7 +89,7 @@ public func _reportValue(_ value: Any) -> String {
 }
 
 /// Numbers by value, so `2` comes before `10`; anything else by its text.
-private func _reportOrder(_ lhs: String, _ rhs: String) -> Bool {
+func _reportOrder(_ lhs: String, _ rhs: String) -> Bool {
     func number(_ text: String) -> Int? { Int(text.prefix { $0 == "-" || $0.isNumber }) }
     if let left = number(lhs), let right = number(rhs), left != right { return left < right }
     return lhs < rhs

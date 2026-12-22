@@ -886,6 +886,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let holdsConstraints: @Sendable (SystemMemberState) throws -> Bool
     let temporal: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws
         -> [Spec.Property: TemporalCondition<TemporalPredicate>]
+    /// The ids of the member's claims made once for each id, as a report shows them.
+    let temporalIds: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property: [String]]
     let fairness: @Sendable (SystemMemberState, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
     let projection: @Sendable (SystemMemberState) throws -> [TLAStateProjection.Entry]
     /// The member's parts of a report, under `prefix` (the path of the system from the top model, with its dot).
@@ -1013,6 +1015,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
             return [:]
         }
+        temporalIds = { _, _ in [:] }
         // A fair turn of one copy does not discharge another copy's obligation.
         fairness = { state, index in
             guard Machine._systemInsideStepCount > 0 else { return [] }
@@ -1220,6 +1223,10 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 }
             }
             return result
+        }
+        temporalIds = { state, checking in
+            let ids = try state.machine(as: Machine.self).temporalPropertyIds(checking: own(checking))
+            return Dictionary(ids.map { (property($0.key), $0.value) }) { first, _ in first }
         }
         fairness = { state, index in
             typealias Condition = MachineFairnessCondition<SystemSnapshot, Spec.Action>
@@ -1521,6 +1528,8 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
         case invariant(swiftName: String, @Sendable (Spec.Model) throws -> Bool)
         case reachable(@Sendable (Spec.Model) throws -> Bool)
         case temporal(@Sendable (Spec.Model) throws -> TemporalProperty)
+        /// One formula for each id. The model gives the ids, as a report shows them, and they never change.
+        case temporalPerId(@Sendable (Spec.Model) throws -> [(id: String, formula: @Sendable (Spec.Model) throws -> TemporalProperty)])
         case refinement(swiftName: String, @Sendable (SystemMachine<Spec>, inout ReachabilityGraph<SystemMachine<Spec>>) throws
             -> RefinementFailure<SystemSnapshot, Spec.Action>?)
     }
@@ -1543,5 +1552,22 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     public static func temporal(_ property: Spec.Property, name: String,
                                 _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty) -> Self {
         Self(property: property, name: name, kind: .temporal(formula))
+    }
+
+    /// A claim made once for each id: `eachId` is its temporal word, and `holds` gives each id its Bool.
+    public static func temporal<Key: Hashable & Sendable>(
+        _ property: Spec.Property, name: String, eachId word: @escaping @Sendable (Bool) -> TemporalProperty,
+        _ holds: @escaping @Sendable (Spec.Model) throws -> TotalMap<Key, Bool>
+    ) -> Self {
+        Self(property: property, name: name, kind: .temporalPerId { model in
+            let keys = try holds(model).keys
+            return keys.map { key in (_reportValue(key), key) }.sorted { _reportOrder($0.0, $1.0) }.map { id, key in
+                (id: id, formula: { model in
+                    let current = try holds(model)
+                    precondition(current.count == keys.count, "The ids of '\(name)' must be the same in every state.")
+                    return word(current[key])
+                })
+            }
+        })
     }
 }

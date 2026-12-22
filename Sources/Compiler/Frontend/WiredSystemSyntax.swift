@@ -76,7 +76,8 @@ package enum WiredSystemSyntax {
         package enum ClaimKind {
             case invariant, reachable, temporal
             /// A temporal word on a Bool property: the property is the formula's leaf, and `@LeadsTo` names its start.
-            case marked(word: String, source: String?)
+            /// A claim per id returns a `TotalMap`, and each of its Bools is a leaf.
+            case marked(word: String, source: String?, perId: Bool)
             case refinement(target: String, behavior: ModelBehavior, roles: [String: String], formalName: String)
         }
 
@@ -292,14 +293,18 @@ package enum WiredSystemSyntax {
         case .temporal: kind = .temporal
         default:
             guard let word = check.role.temporalWord else { return nil }
-            kind = .marked(word: word, source: check.source?.baseName.text)
+            let result = (variable.bindings.first?.typeAnnotation?.type).flatMap(Gate.PerIdClaim.Result.init)
+            if case .fromState = result {
+                throw SourceParseDiagnostic(message: "In a model with members, a claim per id asks about the same ids in every "
+                    + "state: return `TotalMap<Customer, Bool>` and write `TotalMap { customer in condition }`.", source: variable)
+            }
+            kind = .marked(word: word, source: check.source?.baseName.text, perId: result != nil)
         }
         guard let binding = variable.bindings.first, let body = singleExpression(binding) else {
             throw SourceParseDiagnostic(message: "Write the claim as one expression over the model's state.", source: variable)
         }
-        if let type = binding.typeAnnotation?.type, Gate.PerIdClaim.Result(type) != nil {
-            throw SourceParseDiagnostic(message: "A model with members cannot make a claim per id yet. Make it in the "
-                + "member that holds the ids.", source: variable)
+        if case .marked(_, _, perId: true) = kind, Gate.PerIdClaim(totalMap: body) == nil {
+            throw SourceParseDiagnostic(message: Gate.PerIdClaim.form, source: body)
         }
         if Gate.readsPrevious(body) {
             throw SourceParseDiagnostic(message: "A model with members cannot read `previous` yet. Check the move in the "
