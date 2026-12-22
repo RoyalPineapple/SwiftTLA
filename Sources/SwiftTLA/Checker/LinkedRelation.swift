@@ -55,7 +55,6 @@ struct LinkedGraph: Sendable {
             offsets.append(codes.count)
         }
         let result = try LinkedPartition.run(.init(observations: colors, offsets: offsets, labels: codes, targets: targets))
-        guard result.done else { throw LinkedPlanError.incomplete }
         var classes: [Int: Int] = [:], witnesses: [Int] = []
         let mapping = result.blocks.enumerated().map { index, block in
             if let number = classes[block] { return number }

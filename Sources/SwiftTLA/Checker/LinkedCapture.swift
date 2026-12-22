@@ -97,7 +97,6 @@ package final class LinkedCapture<Machine: StateMachine> {
     private func admit(_ state: SystemMemberState) throws -> Int {
         let key = try children.project(state)
         if let id = ids[key] { return id }
-        guard keys.count < limit else { throw LinkedPlanError.incomplete }
         let id = keys.count
         ids[key] = id
         keys.append(key)

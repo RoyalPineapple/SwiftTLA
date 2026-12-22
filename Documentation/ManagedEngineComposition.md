@@ -26,7 +26,7 @@ The engine comparison helper [compareEngineWithTLC](../Tests/SwiftTLATests/Engin
 
 The composed root search is serial. The generated exploration controller hands out one source at a time, and the checker admits keys, allocates state IDs, records predecessors and decides claims in that order. The system visitor indexes the scheduler's enabled steps once per source. It still uses the generated action order and visits every distinct outcome of each action.
 
-A failure on an outgoing edge can be one step longer than a stopped sibling at the same depth. When checking stops without a global freeze, the checker inspects remaining sources for a shorter stop before returning the edge failure. Equal lengths keep the earlier rank. A terminated process is distinct from a blocked process. [RootShortestStopTests](../Tests/TestingTests/RootShortestStopTests.swift) exercises both findings.
+A failure on an outgoing edge can be one step longer than a stopped sibling at the same depth. When checking stops without a global freeze, the checker inspects the remaining sources of that depth for a stop before returning the edge failure. A stop there is always shorter, so the first one found wins. A terminated process is distinct from a blocked process. [RootShortestStopTests](../Tests/TestingTests/RootShortestStopTests.swift) exercises both findings.
 
 ## Directed calls and retirement
 

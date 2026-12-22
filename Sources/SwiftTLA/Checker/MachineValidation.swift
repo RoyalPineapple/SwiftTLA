@@ -1216,9 +1216,7 @@ public enum MachineValidator {
                     switch decision {
                     case .decisiveViolation:
                         if checking.checkDeadlock, freeze == nil, Machine.self is any LinkedProvider.Type,
-                           frontier.state.head < frontier.state.layerEnd,
-                           WitnessSelection.prefersLengthThenOrder(candidateLength: context.currentLevel,
-                                                                   incumbentLength: successorLevel, candidateEarlier: false) {
+                           frontier.state.head < frontier.state.layerEnd {
                             checkingShorterStops = true
                             try frontier.send(.finishSource)
                             continue
