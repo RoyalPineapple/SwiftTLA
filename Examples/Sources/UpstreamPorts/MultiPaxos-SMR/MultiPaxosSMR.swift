@@ -19,17 +19,17 @@ package struct MultiPaxosSMRModel {
         case empty = "Empty", preparing = "Preparing", accepting = "Accepting", committed = "Committed"
     }
     package struct Slot: Hashable, Sendable {
-        package let status: SlotStatus
-        package let cmd: Value
-        package let voted: Vote
+        package var status: SlotStatus
+        package var cmd: Value
+        package var voted: Vote
     }
     package struct Node: Hashable, Sendable {
-        package let leader: Value
-        package let kvalue: Value
-        package let commitUpTo: Int
-        package let balPrepared: Int
-        package let balMaxKnown: Int
-        package let insts: [Slot]
+        package var leader: Value
+        package var kvalue: Value
+        package var commitUpTo: Int
+        package var balPrepared: Int
+        package var balMaxKnown: Int
+        package var insts: [Slot]
     }
     @TLATag("type")
     package enum Message: Hashable {
@@ -58,8 +58,10 @@ package struct MultiPaxosSMRModel {
         @TLAName("Ack") case ack(cmd: Atom, val: Value)
     }
 
+    /// The branches of upstream's `either` in `rloop`, one for each macro.
     enum Turn: String, CaseIterable {
-        case becomeLeader, handlePrepare, handlePrepareReplies, takeRequest, handleAccept, commitNextSlot
+        case becomeLeader, handlePrepare, handlePrepareReplies, takeNewRequest, handleAccept, handleAcceptReplies,
+             handleCommitNotice
     }
 
     @TLAName("Replicas") package let replicas: Set<Atom>
@@ -69,7 +71,7 @@ package struct MultiPaxosSMRModel {
 
     @TLAName("msgs") private(set) package var messages: Set<Message> = Set<Message>()
     private(set) package var node: TotalMap<Atom, Node>
-    private(set) package var pending: [Atom] = [Atom.w1, Atom.r1]
+    private(set) package var pending: [Atom]
     private(set) package var observed: [Event] = [Event]()
 
     init(replicas: Set<Atom>, writes: Set<Atom>, reads: Set<Atom>, maxBallot: Int) {
@@ -81,6 +83,19 @@ package struct MultiPaxosSMRModel {
             balPrepared: 0, balMaxKnown: 0,
             insts: Array(repeating: Slot(status: .empty, cmd: Value.noValue, voted: Vote(bal: 0, cmd: Value.noValue)),
                 count: writes.union(reads).count)))
+        pending = Self.initialPending(writes, reads)
+    }
+
+    /// Upstream `InitPending`: the writes, then the reads. Within each kind the commands are symmetric, so any order
+    /// would do; upstream takes the one `CHOOSE` picks.
+    @TLAName("InitPending")
+    private static func initialPending(_ writes: Set<Atom>, _ reads: Set<Atom>) -> [Atom] {
+        ordering(of: writes) + ordering(of: reads)
+    }
+
+    /// Upstream `CHOOSE s \in [1..Cardinality(S) -> S] : Range(s) = S`: the members of `commands` in one order.
+    private static func ordering(of commands: Set<Atom>) -> [Atom] {
+        #choose(from: Array.all(of: commands, counts: [commands.count])) { order in Set(order) == commands }
     }
 
     private var commands: Set<Atom> { writes.union(reads) }
@@ -116,6 +131,8 @@ package struct MultiPaxosSMRModel {
         try await rloop(replica)
     }
 
+    // Each branch reads the replica's node as it stood when the turn began, as upstream's simultaneous `||`
+    // assignments do, and writes the fields upstream assigns.
     @TLAName("rloop")
     @Step private mutating func rloop(_ replica: Atom) throws -> Progress<Void> {
         if terminated {
@@ -127,39 +144,46 @@ package struct MultiPaxosSMRModel {
             case .becomeLeader: try becomeLeader(replica, current: current)
             case .handlePrepare: try handlePrepare(replica, current: current)
             case .handlePrepareReplies: try handlePrepareReplies(replica, current: current)
-            case .takeRequest: try takeRequest(replica, current: current)
+            case .takeNewRequest: try takeNewRequest(replica, current: current)
             case .handleAccept: try handleAccept(replica, current: current)
-            case .commitNextSlot: try commitNextSlot(replica, current: current)
+            case .handleAcceptReplies: try handleAcceptReplies(replica, current: current)
+            case .handleCommitNotice: try handleCommitNotice(replica, current: current)
             }
             return .pending
         }
     }
 
+    /// A replica that is not the leader picks a fresh ballot, restarts its accepting slots and asks for votes.
     private mutating func becomeLeader(_ replica: Atom, current: Node) throws {
-        try #when(current.leader != Value.atom(replica))
+        try #when(current.leader != .atom(replica))
         let ballot = try #oneOf(ballots)
         try #when(ballot > current.balMaxKnown)
-        try #when(!replicas.contains { source in messages.contains(Self.prepare(source, ballot: ballot)) })
-        let reset = Self.resetSlots(current.insts)
-        node[replica] = Node(leader: Value.atom(replica), kvalue: current.kvalue, commitUpTo: current.commitUpTo,
-            balPrepared: 0, balMaxKnown: ballot, insts: reset)
-        messages.formUnion([Self.prepare(replica, ballot: ballot),
-            Self.prepareReply(replica, ballot: ballot, votes: Self.votes(current.insts))])
+        // No replica has sent a Prepare at this ballot, so each ballot has at most one leader.
+        try #when(!replicas.contains { source in messages.contains(.prepare(src: source, bal: ballot)) })
+        node[replica].leader = .atom(replica)
+        node[replica].balPrepared = 0
+        node[replica].balMaxKnown = ballot
+        node[replica].insts = Self.resetAccepting(current.insts)
+        messages.insert(.prepare(src: replica, bal: ballot))
+        messages.insert(.prepareReply(src: replica, bal: ballot, votes: Self.votes(current.insts)))
     }
 
+    /// A replica follows a Prepare at a ballot above any it knows and replies with its votes.
     private mutating func handlePrepare(_ replica: Atom, current: Node) throws {
         let source = try #oneOf(replicas)
         let ballot = try #oneOf(ballots)
-        try #when(messages.contains(Self.prepare(source, ballot: ballot)))
+        try #when(messages.contains(.prepare(src: source, bal: ballot)))
         try #when(ballot > current.balMaxKnown)
-        let reset = Self.resetSlots(current.insts)
-        node[replica] = Node(leader: Value.atom(source), kvalue: current.kvalue, commitUpTo: current.commitUpTo,
-            balPrepared: current.balPrepared, balMaxKnown: ballot, insts: reset)
-        messages.insert(Self.prepareReply(replica, ballot: ballot, votes: Self.votes(current.insts)))
+        node[replica].leader = .atom(source)
+        node[replica].balMaxKnown = ballot
+        node[replica].insts = Self.resetAccepting(current.insts)
+        messages.insert(.prepareReply(src: replica, bal: ballot, votes: Self.votes(current.insts)))
     }
 
+    /// A leader with a majority of replies at its ballot adopts the highest voted command of each slot and asks
+    /// the replicas to accept every slot that holds one.
     private mutating func handlePrepareReplies(_ replica: Atom, current: Node) throws {
-        try #when(current.leader == Value.atom(replica) && current.balPrepared == 0)
+        try #when(current.leader == .atom(replica) && current.balPrepared == 0)
         let received = Set(messages.compactMap { message -> PrepareReply? in
             guard case let .prepareReply(src, bal, votes) = message else { return nil }
             return PrepareReply(src: src, bal: bal, votes: votes)
@@ -168,35 +192,34 @@ package struct MultiPaxosSMRModel {
         try #when(replies.count >= majority)
         let recovered = Self.recover(replies, count: slotCount)
         let prepared = Self.preparedSlots(current.insts, recovered: recovered, count: slotCount)
-        node[replica] = Node(leader: current.leader, kvalue: current.kvalue, commitUpTo: current.commitUpTo,
-            balPrepared: current.balMaxKnown, balMaxKnown: current.balMaxKnown, insts: prepared)
+        node[replica].balPrepared = current.balMaxKnown
+        node[replica].insts = prepared
         let accepting = Set(slots).filter { index in prepared[index - 1].status == .accepting }
         messages.formUnion(Set(accepting.map { index in
-            Self.accept(replica, ballot: current.balMaxKnown, slot: index, command: prepared[index - 1].cmd)
+            Message.accept(src: replica, bal: current.balMaxKnown, slot: index, cmd: prepared[index - 1].cmd)
         }))
     }
 
-    private mutating func takeRequest(_ replica: Atom, current: Node) throws {
-        try #when(current.leader == Value.atom(replica) && current.balPrepared == current.balMaxKnown)
+    /// A prepared leader puts the first pending command it has not placed into its first empty slot.
+    private mutating func takeNewRequest(_ replica: Atom, current: Node) throws {
+        try #when(current.leader == .atom(replica) && current.balPrepared == current.balMaxKnown)
         let emptySlots = Set(slots).filter { index in current.insts[index - 1].status == .empty }
         let unseen = Set(0..<pending.count).filter { index in
-            current.insts.allSatisfy { slot in slot.cmd != Value.atom(pending[index]) }
+            current.insts.allSatisfy { slot in slot.cmd != .atom(pending[index]) }
         }
         try #when(!emptySlots.isEmpty && !unseen.isEmpty)
         let index = #choose(from: emptySlots) { slot in emptySlots.allSatisfy { slot <= $0 } }
         let first = #choose(from: unseen) { position in unseen.allSatisfy { position <= $0 } }
         let command = pending[first]
         let value = Value.atom(command)
-        let updated = Slot(status: .accepting, cmd: value, voted: Vote(bal: current.balPrepared, cmd: value))
-        let insts = Self.replaceSlot(current.insts, slot: index, with: updated, count: slotCount)
-        node[replica] = Node(leader: current.leader, kvalue: current.kvalue, commitUpTo: current.commitUpTo,
-            balPrepared: current.balPrepared, balMaxKnown: current.balMaxKnown, insts: insts)
-        messages.formUnion([Self.accept(replica, ballot: current.balPrepared, slot: index, command: value),
-            Self.acceptReply(replica, ballot: current.balPrepared, slot: index)])
-        let request = Event.request(cmd: command)
-        if !observed.contains(request) { observed.append(request) }
+        node[replica].insts[index - 1] = Slot(status: .accepting, cmd: value,
+            voted: Vote(bal: current.balPrepared, cmd: value))
+        messages.insert(.accept(src: replica, bal: current.balPrepared, slot: index, cmd: value))
+        messages.insert(.acceptReply(src: replica, bal: current.balPrepared, slot: index))
+        observe(.request(cmd: command))
     }
 
+    /// A replica votes for an Accept at a ballot no lower than any it knows and above its vote in that slot.
     private mutating func handleAccept(_ replica: Atom, current: Node) throws {
         let accepts = Set(messages.compactMap { message -> Accept? in
             guard case let .accept(src, bal, slot, cmd) = message else { return nil }
@@ -204,66 +227,61 @@ package struct MultiPaxosSMRModel {
         })
         let accept = try #oneOf(accepts)
         try #when(accept.bal >= current.balMaxKnown && accept.bal > current.insts[accept.slot - 1].voted.bal)
-        let updated = Slot(status: .accepting, cmd: accept.cmd, voted: Vote(bal: accept.bal, cmd: accept.cmd))
-        let insts = Self.replaceSlot(current.insts, slot: accept.slot, with: updated, count: slotCount)
-        node[replica] = Node(leader: Value.atom(accept.src), kvalue: current.kvalue, commitUpTo: current.commitUpTo,
-            balPrepared: current.balPrepared, balMaxKnown: accept.bal, insts: insts)
-        messages.insert(Self.acceptReply(replica, ballot: accept.bal, slot: accept.slot))
+        node[replica].leader = .atom(accept.src)
+        node[replica].balMaxKnown = accept.bal
+        node[replica].insts[accept.slot - 1] = Slot(status: .accepting, cmd: accept.cmd,
+            voted: Vote(bal: accept.bal, cmd: accept.cmd))
+        messages.insert(.acceptReply(src: replica, bal: accept.bal, slot: accept.slot))
     }
 
-    private mutating func commitNextSlot(_ replica: Atom, current: Node) throws {
+    /// A prepared leader commits its next slot once a majority accepted it, answers the client and tells the
+    /// followers. Upstream also commits only the slot after `commitUpTo`.
+    private mutating func handleAcceptReplies(_ replica: Atom, current: Node) throws {
+        try #when(current.leader == .atom(replica) && current.balPrepared == current.balMaxKnown)
         try #when(current.commitUpTo < slotCount)
         let index = current.commitUpTo + 1
         let slot = current.insts[index - 1]
         try #when(slot.status == .accepting)
-        let notice = Self.commitNotice(index)
-        if current.leader == Value.atom(replica) {
-            try #when(current.balPrepared == current.balMaxKnown)
-            let replies = replicas.filter { source in messages.contains(Self.acceptReply(source, ballot: current.balPrepared, slot: index)) }
-            try #when(replies.count >= majority)
-            // An accepting slot holds a command, never a sentinel.
-            switch slot.cmd {
-            case .atom(let command):
-                let ack = Event.ack(cmd: command, val: current.kvalue)
-                if !observed.contains(ack) { observed.append(ack) }
-            default:
-                break
-            }
-            pending = pending.filter { command in Value.atom(command) != slot.cmd }
-            messages.insert(notice)
-        } else {
-            try #when(messages.contains(notice))
+        let replies = replicas.filter { source in
+            messages.contains(.acceptReply(src: source, bal: current.balPrepared, slot: index))
         }
-        let committed = Slot(status: .committed, cmd: slot.cmd, voted: slot.voted)
-        let insts = Self.replaceSlot(current.insts, slot: index, with: committed, count: slotCount)
-        let value = writes.contains { write in Value.atom(write) == slot.cmd } ? slot.cmd : current.kvalue
-        node[replica] = Node(leader: current.leader, kvalue: value, commitUpTo: index,
-            balPrepared: current.balPrepared, balMaxKnown: current.balMaxKnown, insts: insts)
+        try #when(replies.count >= majority)
+        // Upstream's TypeOK holds only if every acknowledged command is a command, so a committed slot never holds
+        // the "nil" sentinel.
+        let command = #choose(from: commands) { candidate in slot.cmd == .atom(candidate) }
+        observe(.ack(cmd: command, val: current.kvalue))
+        pending = pending.filter { other in other != command }
+        messages.insert(.commitNotice(upto: index))
+        commit(replica, slot: index, current: current)
     }
 
-    private static func prepare(_ source: Atom, ballot: Int) -> Message {
-        Message.prepare(src: source, bal: ballot)
+    /// A follower commits its next slot once the leader has announced it.
+    private mutating func handleCommitNotice(_ replica: Atom, current: Node) throws {
+        try #when(current.leader != .atom(replica))
+        try #when(current.commitUpTo < slotCount)
+        let index = current.commitUpTo + 1
+        try #when(current.insts[index - 1].status == .accepting)
+        try #when(messages.contains(.commitNotice(upto: index)))
+        commit(replica, slot: index, current: current)
     }
 
-    private static func prepareReply(_ source: Atom, ballot: Int, votes: [Vote]) -> Message {
-        Message.prepareReply(src: source, bal: ballot, votes: votes)
+    /// Marks slot `index` committed and applies its command: a write replaces the stored value, a read leaves it.
+    private mutating func commit(_ replica: Atom, slot index: Int, current: Node) {
+        let command = current.insts[index - 1].cmd
+        node[replica].insts[index - 1].status = .committed
+        node[replica].commitUpTo = index
+        node[replica].kvalue = writes.contains { write in Value.atom(write) == command } ? command : current.kvalue
     }
 
-    private static func accept(_ source: Atom, ballot: Int, slot: Int, command: Value) -> Message {
-        Message.accept(src: source, bal: ballot, slot: slot, cmd: command)
-    }
-
-    private static func acceptReply(_ source: Atom, ballot: Int, slot: Int) -> Message {
-        Message.acceptReply(src: source, bal: ballot, slot: slot)
-    }
-
-    private static func commitNotice(_ index: Int) -> Message {
-        Message.commitNotice(upto: index)
+    /// Upstream `Observe`: appends a client event the first time it happens.
+    private mutating func observe(_ event: Event) {
+        if !observed.contains(event) { observed.append(event) }
     }
 
     private static func votes(_ insts: [Slot]) -> [Vote] { insts.map { slot in slot.voted } }
 
-    private static func resetSlots(_ insts: [Slot]) -> [Slot] {
+    /// A new ballot reopens every accepting slot for preparing.
+    private static func resetAccepting(_ insts: [Slot]) -> [Slot] {
         insts.map { slot in
             Slot(status: slot.status == .accepting ? SlotStatus.preparing : slot.status, cmd: slot.cmd, voted: slot.voted)
         }
@@ -273,6 +291,7 @@ package struct MultiPaxosSMRModel {
         (1...count).map { index in Self.recoveredCommand(replies, slot: index) }
     }
 
+    /// Upstream `PeakVotedCmd`: the command voted at the highest ballot in `slot`, or "nil" if nobody voted.
     private static func recoveredCommand(_ replies: Set<PrepareReply>, slot: Int) -> Value {
         replies.allSatisfy { reply in reply.votes[slot - 1].bal == 0 } ? Value.noValue :
             #choose(from: replies) { candidate in replies.allSatisfy { other in other.votes[slot - 1].bal <= candidate.votes[slot - 1].bal } }
@@ -288,18 +307,9 @@ package struct MultiPaxosSMRModel {
         return Slot(status: accepting ? SlotStatus.accepting : slot.status, cmd: recovered, voted: slot.voted)
     }
 
-    private static func replaceSlot(_ insts: [Slot], slot: Int, with replacement: Slot, count: Int) -> [Slot] {
-        (1...count).map { index in index == slot ? replacement : insts[index - 1] }
-    }
-
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        let goodNodes = replicas.allSatisfy { replica in
-            Self.validNode(node[replica], leaders: validLeaders, values: validValues, commands: validCommands,
-                slotCount: slotCount, maxBallot: maxBallot)
-        }
-        let goodMessages = messages.allSatisfy { message in
-            Self.validMessage(message, replicas: replicas, commands: commands, slotCount: slotCount, maxBallot: maxBallot)
-        }
+        let goodNodes = replicas.allSatisfy { replica in isValidNode(node[replica]) }
+        let goodMessages = messages.allSatisfy { message in isValidMessage(message) }
         let goodEvents = events.allSatisfy { event in
             switch event {
             case .request(let cmd): commands.contains(cmd)
@@ -312,25 +322,25 @@ package struct MultiPaxosSMRModel {
             && requested.count >= acknowledged.count && goodEvents
     }
 
-    private static func validNode(_ node: Node, leaders: Set<Value>, values: Set<Value>, commands: Set<Value>,
-                                  slotCount: Int, maxBallot: Int) -> Bool {
-        leaders.contains(node.leader) && values.contains(node.kvalue) && (0...slotCount).contains(node.commitUpTo)
-            && (0...maxBallot).contains(node.balPrepared) && (0...maxBallot).contains(node.balMaxKnown)
-            && node.insts.count == slotCount && node.insts.allSatisfy { slot in
-                commands.contains(slot.cmd)
-                    && (0...maxBallot).contains(slot.voted.bal) && commands.contains(slot.voted.cmd)
+    /// Upstream `NodeStates`.
+    private func isValidNode(_ nodeState: Node) -> Bool {
+        validLeaders.contains(nodeState.leader) && validValues.contains(nodeState.kvalue)
+            && (0...slotCount).contains(nodeState.commitUpTo)
+            && (0...maxBallot).contains(nodeState.balPrepared) && (0...maxBallot).contains(nodeState.balMaxKnown)
+            && nodeState.insts.count == slotCount && nodeState.insts.allSatisfy { slot in
+                validCommands.contains(slot.cmd)
+                    && (0...maxBallot).contains(slot.voted.bal) && validCommands.contains(slot.voted.cmd)
             }
     }
 
-    private static func validMessage(_ message: Message, replicas: Set<Atom>, commands: Set<Atom>, slotCount: Int, maxBallot: Int) -> Bool {
+    /// Upstream `Messages`.
+    private func isValidMessage(_ message: Message) -> Bool {
         switch message {
         case .prepare(let src, let bal):
             replicas.contains(src) && (1...maxBallot).contains(bal)
         case .prepareReply(let src, let bal, let votes):
             replicas.contains(src) && (1...maxBallot).contains(bal) && votes.count == slotCount && votes.allSatisfy { vote in
-                (0...maxBallot).contains(vote.bal) && (vote.cmd == Value.noValue || commands.contains { command in
-                    Value.atom(command) == vote.cmd
-                })
+                (0...maxBallot).contains(vote.bal) && validCommands.contains(vote.cmd)
             }
         case .accept(let src, let bal, let slot, let cmd):
             replicas.contains(src) && (1...maxBallot).contains(bal) && (1...slotCount).contains(slot)
@@ -345,25 +355,24 @@ package struct MultiPaxosSMRModel {
     @TLAName("Linearizability") @Invariant var linearizability: Bool {
         !terminated || Array.all(of: commands, counts: slotCount...slotCount).contains { order in
             Set(order) == commands
-                && slots.allSatisfy { position in
-                    Self.matchesReplay(order, at: position, observed: observed, writes: writes, reads: reads)
-                }
+                && slots.allSatisfy { position in matchesReplay(order, at: position) }
                 && slots.allSatisfy { later in
                     (1...later).allSatisfy { earlier in
-                        Self.ackPosition(order[later - 1], in: observed) >= Self.requestPosition(order[earlier - 1], in: observed)
+                        ackPosition(order[later - 1]) >= requestPosition(order[earlier - 1])
                     }
                 }
         }
     }
 
-    private static func matchesReplay(_ order: [Atom], at position: Int, observed: [Event], writes: Set<Atom>, reads: Set<Atom>) -> Bool {
+    /// Upstream `ResultOfCmd(c) = LastWriteBefore(order, j)`: the command at `position` returned the value of the
+    /// last write before it in `order`, or "nil" if there is none.
+    private func matchesReplay(_ order: [Atom], at position: Int) -> Bool {
         let previous = #choose(from: Set(0..<position)) { candidate in
             (candidate == 0 || writes.contains(order[candidate - 1]))
                 && ((candidate + 1)..<position).allSatisfy { subsequent in reads.contains(order[subsequent - 1]) }
         }
-        let ack = Self.ackPosition(order[position - 1], in: observed)
-        let result = Self.acknowledgedValue(observed[ack - 1])
-        return previous == 0 ? result == Value.noValue : result == Value.atom(order[previous - 1])
+        let result = Self.acknowledgedValue(observed[ackPosition(order[position - 1]) - 1])
+        return previous == 0 ? result == .noValue : result == .atom(order[previous - 1])
     }
 
     /// The value an `Ack` event reports. `ackPosition` only names `Ack` events.
@@ -374,14 +383,16 @@ package struct MultiPaxosSMRModel {
         }
     }
 
-    private static func ackPosition(_ command: Atom, in observed: [Event]) -> Int {
+    /// Upstream `AckPosOfCmd`.
+    private func ackPosition(_ command: Atom) -> Int {
         #choose(from: Set(1...observed.count)) { index in
             if case .ack(command, _) = observed[index - 1] { return true }
             return false
         }
     }
 
-    private static func requestPosition(_ command: Atom, in observed: [Event]) -> Int {
-        #choose(from: Set(1...observed.count)) { index in observed[index - 1] == Event.request(cmd: command) }
+    /// Upstream `ReqPosOfCmd`.
+    private func requestPosition(_ command: Atom) -> Int {
+        #choose(from: Set(1...observed.count)) { index in observed[index - 1] == .request(cmd: command) }
     }
 }
