@@ -142,7 +142,7 @@ final class Translator {
             case .subtree: break
             case .subtracting(let position):
                 modules.insert(.finiteSets)
-                let count = TLAName("Cardinality")!
+                let count = TLAName(known: "Cardinality")
                 progress = .infix(.less, .call(count, [next[position]]), .call(count, [current[position]]))
             case .step(let position, let ascending, let bound):
                 let limit = try expression(bound, scope)
@@ -177,7 +177,7 @@ final class Translator {
             // The action may be evaluated before the invariant. Never evaluate an
             // unbounded call, even if TLC starts with the action.
             modules.insert(.tlc)
-            let stopped = TLA.call(TLAName("Assert")!, [.bool(false), .string("No progress in " + names.helpers[index].text)])
+            let stopped = TLA.call(TLAName(known: "Assert"), [.bool(false), .string("No progress in " + names.helpers[index].text)])
             conditions.append(Defined.either(progress, defined, .bool(false)))
             return Translated(tla: .ifThenElse(progress, value, stopped), defined: Defined.all(conditions))
         }
@@ -336,7 +336,7 @@ final class Translator {
         let matches = family.tagged ? Self.hasTag(value.tla, item, in: family) : TLA.infix(.equal, value.tla, caseValue(item, of: family))
         if case .caseField(_, _, let field) = expression.kind {
             if family.tagField != nil {
-                let part = item.tuplePayload ? TLA.apply(.field(value.tla, TLAName("values")!), [.int(field + 1)])
+                let part = item.tuplePayload ? TLA.apply(.field(value.tla, TLAName(known: "values")), [.int(field + 1)])
                     : TLA.reading(value.tla, item.fields[field].name)
                 return Translated(tla: part, defined: Defined.all([value.defined, matches]))
             }
@@ -361,7 +361,7 @@ final class Translator {
             modules.insert(.finiteSets)
             modules.insert(.integers)
             let written = TLA.set(stride(from: 0, to: parts.count, by: 2).map { translated[$0].tla })
-            distinct = .infix(.equal, .call(TLAName("Cardinality")!, [written]), .int(pairs.count))
+            distinct = .infix(.equal, .call(TLAName(known: "Cardinality"), [written]), .int(pairs.count))
         }
         return Translated(
             tla: pairs.dropFirst().reduce(first) { .infix(.functionMerge, $0, $1) },
@@ -446,8 +446,8 @@ final class Translator {
             let lower = try self.expression(bounds[0], scope)
             let upper = try self.expression(bounds[1], scope)
             let candidate = try self.expression(operands[1], scope)
-            let le = TLAName(words.lessEqual)!
-            let end = kind == .closedRange ? le : TLAName(words.less)!
+            let le = TLAName(known: words.lessEqual)
+            let end = kind == .closedRange ? le : TLAName(known: words.less)
             let ordered: TLA? = ranges[0].hasOrderedBounds ? nil : .call(le, [lower.tla, upper.tla])
             let inside = TLA.infix(.and, .call(le, [lower.tla, candidate.tla]), .call(end, [candidate.tla, upper.tla]))
             return Translated(tla: inside, defined: Defined.all([lower.defined, upper.defined, ordered, candidate.defined]))
@@ -538,8 +538,8 @@ final class Translator {
         // set of its elements does not. `SelectSeq` keeps both.
         if case .array = collection.type, [.filter, .countWhere].contains(quantifier) {
             modules.insert(.sequences)
-            let kept = TLA.call(TLAName("SelectSeq")!, [try self.expression(collection, scope).tla, .lambda([bound], inner.tla)])
-            return Translated(tla: quantifier == .filter ? kept : .call(TLAName("Len")!, [kept]), defined: defined)
+            let kept = TLA.call(TLAName(known: "SelectSeq"), [try self.expression(collection, scope).tla, .lambda([bound], inner.tla)])
+            return Translated(tla: quantifier == .filter ? kept : .call(TLAName(known: "Len"), [kept]), defined: defined)
         }
         switch quantifier {
         case .allSatisfy: return Translated(tla: .quantified(.forAll, bound, in: domain.tla, inner.tla), defined: defined)
@@ -547,10 +547,10 @@ final class Translator {
         case .filter: return Translated(tla: .filter(bound, in: domain.tla, inner.tla), defined: defined)
         case .countWhere:
             modules.insert(.finiteSets)
-            return Translated(tla: .call(TLAName("Cardinality")!, [.filter(bound, in: domain.tla, inner.tla)]), defined: defined)
+            return Translated(tla: .call(TLAName(known: "Cardinality"), [.filter(bound, in: domain.tla, inner.tla)]), defined: defined)
         case .choose:
             let matches = TLA.filter(bound, in: domain.tla, inner.tla)
-            let element = collection.type.element!
+            guard let element = collection.type.element else { throw ExportDefect("a choice from a collection with no element type") }
             var nonempty = TLA.infix(.notEqual, matches, .set([]))
             if reportingFailures {
                 nonempty = nonempty.reporting(.record(TLA.tuple([.string("noSatisfyingChoice"), .tuple([])]).syntax))
@@ -572,7 +572,7 @@ final class Translator {
             // be independent of enumeration order.
             modules.insert(.finiteSets)
             modules.insert(.integers)
-            let count = TLA.call(TLAName("Cardinality")!, [matches])
+            let count = TLA.call(TLAName(known: "Cardinality"), [matches])
             return Translated(tla: .choose(bound, in: domain.tla, inner.tla),
                 defined: Defined.all([defined, .infix(.equal, count, .int(1))]))
         }
@@ -580,12 +580,12 @@ final class Translator {
 
     private static func hasTag(_ value: TLA, _ item: ModelType.Enumeration.Case, in family: ModelType.Enumeration) -> TLA {
         if let tag = family.tagField {
-            return .infix(.equal, .field(value, TLAName(tag)!), .string(item.text))
+            return .infix(.equal, .reading(value, tag), .string(item.text))
         }
         let matches = TLA.infix(.equal, .prefix(.domain, value), .set([.string(item.text)]))
         guard family.cases.contains(where: { $0.text == item.text && $0 != item }) else { return matches }
         // Overloads share a base name. Inspect their argument labels only after the outer field exists.
-        let payload = TLA.field(value, TLAName(item.text)!)
+        let payload = TLA.reading(value, item.text)
         let labels = TLA.set(item.fields.map { .string(Name.unescaped($0.name)) })
         return .ifThenElse(matches, .infix(.equal, .prefix(.domain, payload), labels), .bool(false))
     }
@@ -662,7 +662,10 @@ final class Translator {
             return Translated(tla: .filter(bound, in: domain.tla, inner.tla),
                 defined: Defined.all([domain.defined, Defined.forEach(bound, in: domain.tla, inner.defined)]))
         }
-        if case .allCases = collection.kind { return Translated(tla: values(of: collection.type.element!), defined: nil) }
+        if case .allCases = collection.kind {
+            guard let element = collection.type.element else { throw ExportDefect("allCases of a type with no element type") }
+            return Translated(tla: values(of: element), defined: nil)
+        }
         if case .arrayLiteral(let elements) = collection.kind {
             var parts: [Translated] = []
             for element in elements { parts.append(try expression(element, scope)) }
@@ -684,7 +687,7 @@ final class Translator {
             return part.tla
         }
         modules.insert(.tlc)
-        let failure = TLA.call(TLAName("Assert")!, [.bool(false), .string("Invalid starting value for " + field.text)])
+        let failure = TLA.call(TLAName(known: "Assert"), [.bool(false), .string("Invalid starting value for " + field.text)])
         return .ifThenElse(defined, part.tla, failure)
     }
 
@@ -719,7 +722,7 @@ final class Translator {
                 let keys = TLA.infix(.equal, .prefix(.domain, value), .set(([tag] + labels).map { .string($0) }))
                 var checks = [keys]
                 if item.tuplePayload {
-                    let tuple = TLA.field(value, TLAName("values")!)
+                    let tuple = TLA.field(value, TLAName(known: "values"))
                     checks += tupleChecks(tuple, fields: fields)
                 } else {
                     for field in fields { checks.append(belongs(.reading(value, field.name), to: field.type)) }
@@ -727,7 +730,7 @@ final class Translator {
                 let valid = checks.dropFirst().reduce(keys) { TLA.infix(.and, $0, $1) }
                 return .ifThenElse(matches, valid, other)
             }
-            let payload = TLA.field(value, TLAName(item.text)!)
+            let payload = TLA.reading(value, item.text)
             let valid = item.fields.isEmpty ? TLA.infix(.equal, payload, .tuple([]))
                 : belongs(payload, to: .record(.init(name: item.name, fields: declared.payload(index))))
             return .ifThenElse(matches, valid, other)
@@ -736,7 +739,7 @@ final class Translator {
 
     private func tupleChecks(_ tuple: TLA, fields: [ModelType.Record.Field]) -> [TLA] {
         modules.insert(.sequences)
-        var checks = [TLA.infix(.equal, .call(TLAName("Len")!, [tuple]), .int(fields.count))]
+        var checks = [TLA.infix(.equal, .call(TLAName(known: "Len"), [tuple]), .int(fields.count))]
         for (offset, field) in fields.enumerated() {
             checks.append(belongs(.apply(tuple, [.int(offset + 1)]), to: field.type))
         }
@@ -747,7 +750,7 @@ final class Translator {
     /// can test membership in is written `value \in S`; a dictionary may have any of its keys,
     /// so it is tested key by key.
     func belongs(_ value: TLA, to type: ModelType) -> TLA {
-        if let words, type == .int { return .call(TLAName(words.inRange)!, [value]) }
+        if let words, type == .int { return .call(TLAName(known: words.inRange), [value]) }
         let holdsWords = words != nil && (type == .set(.int) || type == .array(.int))
         guard type.needsStructuralCheck || holdsWords else { return .infix(.isIn, value, values(of: type)) }
         switch type {
@@ -777,7 +780,7 @@ final class Translator {
             let each = fresh("position")
             modules.formUnion([.integers, .sequences])
             let domain = TLA.prefix(.domain, value)
-            let indices = TLA.infix(.range, .int(1), .call(TLAName("Len")!, [value]))
+            let indices = TLA.infix(.range, .int(1), .call(TLAName(known: "Len"), [value]))
             let elements = TLA.quantified(.forAll, each, in: domain, belongs(.apply(value, [.name(each)]), to: element))
             return .infix(.and, .infix(.equal, domain, indices), elements)
         case .dictionary(let key, let held), .totalMap(let key, let held):
@@ -798,14 +801,18 @@ final class Translator {
     func values(of type: ModelType) -> TLA {
         switch type {
         case .recursiveEnum: preconditionFailure("An indirect payload is resolved in its enum")
-        case .range: return .recordSet([(TLAName("lowerBound")!, values(of: .int)), (TLAName("upperBound")!, values(of: .int))])
-        case .bool: return .name(TLAName("BOOLEAN")!)
+        case .range: return .recordSet([(TLAName(known: "lowerBound"), values(of: .int)), (TLAName(known: "upperBound"), values(of: .int))])
+        case .bool: return .name(TLAName(known: "BOOLEAN"))
         case .int:
             modules.insert(.integers)
-            return .name(TLAName("Int")!)
-        case .string: return .name(TLAName("STRING")!)
+            return .name(TLAName(known: "Int"))
+        case .string: return .name(TLAName(known: "STRING"))
         // The pool of ids a check takes, a constant set of model values: `HubLightIDs`.
-        case .key(let parameter): return .name(names.keys[model.keyParameters.firstIndex(of: parameter)!])
+        case .key(let parameter):
+            guard let index = model.keyParameters.firstIndex(of: parameter) else {
+                preconditionFailure("The key type \(parameter) is no parameter of the model")
+            }
+            return .name(names.keys[index])
         case .identifier(let model):
             // Names checks the pool for each stored id type.
             return .name(names.pools[names.poolDefinitions.firstIndex { $0.model == model }!])
@@ -815,13 +822,15 @@ final class Translator {
             return .functionSet(values(of: key), values(of: value))
         case .record(let declared):
             // Only the structural membership test sees a record with contextual keys.
-            return .recordSet(declared.fields.map { (TLAName(Name.unescaped($0.name))!, values(of: $0.type)) })
+            // `belongs` checks a record with a TLA+ word for a field by its fields, so a set of such records is never written.
+            guard let labels = declared.fieldNamesForSet else { preconditionFailure("The set of records with a TLA+ word for a field") }
+            return .recordSet(zip(labels, declared.fields).map { ($0, values(of: $1.type)) })
         case .optional(let wrapped):
             return .infix(.union, values(of: wrapped), .set([nilValue(for: type)]))
         case .set(let element): return .prefix(.powerSet, values(of: element))
         case .array(let element):
             modules.insert(.sequences)
-            return .call(TLAName("Seq")!, [values(of: element)])
+            return .call(TLAName(known: "Seq"), [values(of: element)])
         }
     }
 }

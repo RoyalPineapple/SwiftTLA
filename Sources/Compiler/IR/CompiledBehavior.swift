@@ -24,11 +24,11 @@ package struct CompiledBehavior: Sendable {
         actions.resolveNames(reserving: names, preservingDirectNext: preservingDirectNext)
     }
 
-    mutating func resolvePropertyNames(_ names: [PropertyID: String]) {
-        invariants = invariants.map { .init(id: $0.id, name: names[$0.id]!, body: $0.body) }
-        reachabilityProperties = reachabilityProperties.map { .init(id: $0.id, name: names[$0.id]!, body: $0.body) }
-        temporalProperties = temporalProperties.map {
-            .init(id: $0.id, name: names[$0.id]!, expression: $0.expression, bindings: $0.bindings)
+    mutating func resolvePropertyNames(_ name: (PropertyID) throws -> String) rethrows {
+        invariants = try invariants.map { .init(id: $0.id, name: try name($0.id), body: $0.body) }
+        reachabilityProperties = try reachabilityProperties.map { .init(id: $0.id, name: try name($0.id), body: $0.body) }
+        temporalProperties = try temporalProperties.map {
+            .init(id: $0.id, name: try name($0.id), expression: $0.expression, bindings: $0.bindings)
         }
     }
 

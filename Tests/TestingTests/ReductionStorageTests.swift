@@ -58,6 +58,16 @@ struct ReductionStorageTests {
         #expect(next.loaded)
     }
 
+    @Test("An evicted entry is gone and the next reader builds it again")
+    func evicted() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let entry = try store(key, payload)
+        try ReductionStorage(root: root).evict([entry.lastPathComponent])
+        #expect(!FileManager.default.fileExists(atPath: entry.path))
+        let rebuilt = try store(key, payload)
+        #expect(rebuilt == entry)
+    }
+
     @Test("Missing, interrupted, truncated, corrupt and swapped entries are misses before validation")
     func damagedFiles() throws {
         defer { try? FileManager.default.removeItem(at: root) }

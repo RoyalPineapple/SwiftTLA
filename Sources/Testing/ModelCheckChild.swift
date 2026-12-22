@@ -115,7 +115,15 @@ private func linkedReport<Machine: StateMachine>(
                 throw CheckReportUnavailable(model: request.name)
             }
             replayed += turns.count
-            try request.verifyLinkedWitness(on: first, property: property, turns: turns)
+            do {
+                try request.verifyLinkedWitness(on: first, property: property, turns: turns)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // The classes that led here are wrong for this code. No later check may use them.
+                try? ReductionStorage.local.evict(Set(plan.roles.compactMap { $0.reduction?.handle }))
+                throw error
+            }
         }
         if !witnesses.isEmpty { report.replayedLinkedWitnesses = true }
         return try publish(report)

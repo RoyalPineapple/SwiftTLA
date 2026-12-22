@@ -4,7 +4,9 @@ import SwiftTLAIntegerEncoding
 extension Translator {
     func caseValue(_ item: ModelType.Enumeration.Case, of family: ModelType.Enumeration) -> TLA {
         switch item.encoding {
-        case .modelValue: return .name(names.modelValueSymbols[item.text]!)
+        case .modelValue:
+            guard let symbol = names.modelValueSymbols[item.text] else { preconditionFailure("Names declares a symbol for every model-value case") }
+            return .name(symbol)
         case .string: return .string(item.text)
         case .integer(let number):
             needsIntegers()

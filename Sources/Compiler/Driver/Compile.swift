@@ -258,9 +258,18 @@ extension TLASpec {
             actionDeclarations: semantics.behavior.actions.map(\.declaration), directBehavior: sourceAlgorithms.isEmpty)
         occupied.insert(layout.specificationName)
         let propertyNames = Dictionary(uniqueKeysWithValues: layout.properties.map { ($0.id, $0.formalName) })
-        semantics.behavior.resolvePropertyNames(propertyNames)
-        let resolvedGenerated = compiledGenerated.map {
-            CompiledGeneratedModelRefinement(id: $0.id, name: propertyNames[$0.id]!,
+        func propertyName(_ id: PropertyID) throws -> String {
+            guard let name = propertyNames[id] else {
+                throw CompilationDiagnostic(
+                    code: .invalidFormalDeclaration, stage: .lowering, path: "properties.\(id.ordinal)",
+                    expected: "a formal name for every property", actual: "a property the layout does not hold",
+                    nextSafeAction: "Report this compiler defect; no generated output is safe to use.")
+            }
+            return name
+        }
+        try semantics.behavior.resolvePropertyNames(propertyName)
+        let resolvedGenerated = try compiledGenerated.map {
+            CompiledGeneratedModelRefinement(id: $0.id, name: try propertyName($0.id),
                 target: $0.target, behavior: $0.behavior, state: $0.state)
         }
         occupied.formUnion(propertyNames.values)
