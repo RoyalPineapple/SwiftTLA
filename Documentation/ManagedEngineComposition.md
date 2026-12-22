@@ -80,7 +80,7 @@ The [Swift Testing child](../Sources/Testing/ModelCheckChild.swift) uses [Reduct
 
 The checker uses concrete states for temporal claims, a custom state limit, a selected view, symmetry or fairness group, a global freeze, and recovery. A role can stay concrete for process scheduling, unsupported constraints, incomplete discovery or no equivalent states. Valid child mappings can still help its parent. Projection or witness replay failure triggers concrete recovery within the remaining budget. Replay uses the original machines.
 
-The [comparison bridge](../Sources/UpstreamParity/Conformance/LinkedComparison.swift) can pass validated class encodings to the TLA+ writer for supported state-only comparisons. It checks the owner and member declarations against Gate's records. Unsupported scopes and temporal checks keep the concrete export. The source-only CLI writes the concrete model.
+The [comparison bridge](../Sources/UpstreamParity/Conformance/LinkedComparison.swift) can pass validated class encodings to the TLA+ writer for supported state-only comparisons. It checks the owner and member declarations against Gate's records. Settings, pools, refinements, symmetries, checks other than the state checks, a model without a start and a model without a linked table keep the concrete export, and the bridge returns the reason with it. A linked table the encoding refuses stops the comparison. The source-only CLI writes the concrete model.
 
 ### Parallel preparation
 

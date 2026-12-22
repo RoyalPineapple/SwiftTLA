@@ -47,7 +47,9 @@ struct InventoryComparisonTests {
         try #require(expected.tla != concrete.tla, "A concrete fallback would leave the private bit in the graph")
 
         let selected = Set(Machine.invariantProperties + Machine.reachabilityProperties)
-        let actual = try result.comparisonExport(for: Machine.self, checking: selected)
+        let export = try result.comparisonExport(for: Machine.self, checking: selected)
+        #expect(export.concreteReason == nil)
+        let actual = export.module
         #expect(actual == expected)
         #expect(!actual.configuration.contains("PROPERTY completed\n"))
         #expect(Set(actual.reachability.keys) == ["checkoutWins", "warehouseWins"])
@@ -110,7 +112,9 @@ struct InventoryComparisonTests {
         try #require(!selected.contains(.completed))
         let all = try result.comparisonExport(for: Machine.self)
         let completion = try result.comparisonExport(for: Machine.self, checking: selected.union([.completed]))
-        for module in [all, completion] {
+        for export in [all, completion] {
+            #expect(export.concreteReason == "checks other than the state checks")
+            let module = export.module
             #expect(module == concrete)
             #expect(module.configuration.contains("PROPERTY completed\n"))
         }
@@ -130,7 +134,9 @@ struct InventoryComparisonTests {
         #expect(inventory.fallback == "no equivalent states")
         #expect(!plan.reduced)
         let concrete = try model.exported()
-        let actual = try result.comparisonExport(for: Observable.self, checking: selected)
+        let export = try result.comparisonExport(for: Observable.self, checking: selected)
+        #expect(export.concreteReason == "no linked table")
+        let actual = export.module
         #expect(actual == concrete)
         #expect(Set(actual.reachability.keys) == ["bothWin", "checkoutWins", "warehouseWins"])
     }

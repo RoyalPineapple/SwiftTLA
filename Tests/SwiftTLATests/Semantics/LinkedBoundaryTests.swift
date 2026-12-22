@@ -67,7 +67,9 @@ struct LinkedBoundaryTests {
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == "BoundaryRequester" })
         let concrete = try model.exported()
-        let reduced = try result.comparisonExport(for: Machine.self)
+        let export = try result.comparisonExport(for: Machine.self)
+        #expect(export.concreteReason == nil)
+        let reduced = export.module
         #expect(reduced.tla != concrete.tla)
         #expect(reduced.tla.contains("Linked state outside validated relation"))
         #expect(reduced.tla.contains("NoQueueOverfill"))

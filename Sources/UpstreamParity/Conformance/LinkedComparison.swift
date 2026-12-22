@@ -3,25 +3,40 @@ import SwiftTLACheckedModel
 import SwiftTLAExport
 import SwiftTLAGateCore
 
+/// The module the comparison writer wrote, and why it is the concrete export when it is.
+package struct ComparisonExport: Sendable {
+    package let module: ExportedModule
+    /// Why the module is the concrete export, or nil when it encodes the linked tables.
+    package let concreteReason: String?
+}
+
 extension Gate.Result {
-    /// The comparison driver supplies both the checked declaration and its generated
-    /// machine. The ordinary source-only export remains the concrete reference.
+    /// The comparison driver supplies both the checked declaration and its generated machine. The module encodes the
+    /// linked tables when the selection and the model allow it, and is otherwise the concrete export, with the reason.
     package func comparisonExport<Spec: SystemSpecification>(
         for machine: SystemMachine<Spec>.Type, checking selected: Set<SystemMachine<Spec>.Property>? = nil
-    ) throws -> ExportedModule where Spec.Configuration == EmptyModelConfiguration {
+    ) throws -> ComparisonExport where Spec.Configuration == EmptyModelConfiguration {
         typealias M = SystemMachine<Spec>
         guard diagnostics.isEmpty, let root = M.declaration,
               let model = declarations.first(where: { $0.record.name == root.name && $0.record.digest == root.digest })?.model else {
             throw EvidenceFormatError.invalidField(record: Spec.name, field: "model declaration")
         }
+        func concrete(_ reason: String) throws -> ComparisonExport {
+            ComparisonExport(module: try model.exported(), concreteReason: reason)
+        }
         let selection = selected ?? Set(M.Property.allCases)
         let stateChecksOnly = selection == Set(M.invariantProperties + M.reachabilityProperties)
-        guard model.settings.isEmpty, model.pools.isEmpty, model.refinements.isEmpty, model.symmetries.isEmpty,
-              stateChecksOnly || model.temporals.isEmpty && selection == Set(M.Property.allCases) else { return try model.exported() }
+        if !model.settings.isEmpty { return try concrete("settings") }
+        if !model.pools.isEmpty { return try concrete("pools") }
+        if !model.refinements.isEmpty { return try concrete("refinements") }
+        if !model.symmetries.isEmpty { return try concrete("symmetries") }
+        if !stateChecksOnly, !model.temporals.isEmpty || selection != Set(M.Property.allCases) {
+            return try concrete("checks other than the state checks")
+        }
         let request = CheckRequest<M>(model.name.swift, checking: selection, deadlock: nil,
             starts: { _ in .init(states: try M.initialMachines(), failures: []) })
         let initial = try request.initialMachines()
-        guard let start = initial.first else { return try model.exported() }
+        guard let start = initial.first else { return try concrete("no initial state") }
         for type in start.comparisonTypes {
             guard let expected = type.declaration,
                   memberRecords.contains(where: { $0.name == expected.name && $0.digest == expected.digest }) else {
@@ -30,7 +45,11 @@ extension Gate.Result {
         }
         let plan = try request.linkedSearch(initial: initial, maximumStates: defaultCheckStateLimit)
         let rows = try LinkedEncoding.comparisonRows(plan.comparisonRows(), of: model)
-        return try model.exported(linked: LinkedEncoding(model: model, rows: rows, stateChecksOnly: stateChecksOnly))
+        if rows.isEmpty { return try concrete("no linked table") }
+        guard let encoding = LinkedEncoding(model: model, rows: rows, stateChecksOnly: stateChecksOnly) else {
+            throw EvidenceFormatError.invalidField(record: model.name.swift, field: "linked table")
+        }
+        return ComparisonExport(module: try model.exported(linked: encoding), concreteReason: nil)
     }
 }
 
