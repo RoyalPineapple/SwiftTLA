@@ -478,7 +478,7 @@ extension SwiftBackend {
                 : "try _models.stored(\(position), as: \(member.machine).self, _model"
                 + (member.handle == ownRole ? ")" : ".\(name(storage(member.handle))))")
         }
-        let performs = zip(system.own?.actions ?? [], system.own?.actionLabels ?? []).map { action, labels in
+        var performs = zip(system.own?.actions ?? [], system.own?.actionLabels ?? []).map { action, labels in
             let values = labels.indices.map { "_\($0)" }
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
@@ -487,8 +487,13 @@ extension SwiftBackend {
             return "case .\(name(action))\(pattern): \(moved)\ntry SwiftTLA._authoredStep(_model.\(name(action))("
                 + arguments.joined(separator: ", ") + "))"
         }
-        let movedNames = (system.own?.actions ?? []).map { action in
+        var movedNames = (system.own?.actions ?? []).map { action in
             "case .\(name(action)): \(typeName)._swiftTLAMovedChecks(of: \(String(reflecting: action)))"
+        }
+        // The own machine's actions include its process turns. A turn runs on the own machine and is no input.
+        if system.own?.hasProcess == true, !performs.isEmpty {
+            performs.append("default: throw SwiftTLA.SystemMachineError.memberMismatch")
+            movedNames.append("default: []")
         }
 
         let ownAction = system.own == nil ? "Never" : "OwnAction"
