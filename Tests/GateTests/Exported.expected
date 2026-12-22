@@ -7,6 +7,7 @@ BadChoice violates divide_defined
 Ballot ok 88
 BallotUnguarded violates look_defined
 CheckedChoice violates choose_defined
+Commit ok 8
 Countdown ok 6
 Counter ok 11
 Crossing ok 16

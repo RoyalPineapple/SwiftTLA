@@ -7,7 +7,7 @@ extension StructModelSyntax {
     func namedHelpers() throws(SourceParseDiagnostic) -> ModelHelperFunctions {
         let members = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         let functions = members.filter { method in
-            if process?.turnsByName[method.name.text] != nil { return false }
+            if processes.contains(where: { $0.turnsByName[method.name.text] != nil }) { return false }
             // A process function or a procedure awaits steps. A closure parameter of the same name must not make it a helper.
             if method.signature.effectSpecifiers?.asyncSpecifier != nil { return false }
             return method.modifiers.contains { $0.name.text == "static" }

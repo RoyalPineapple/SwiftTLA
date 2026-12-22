@@ -1,6 +1,7 @@
 extension StateExpr {
     private enum ReplacementTarget: Hashable {
         case variable(String)
+        case programCounter
     }
 
     private struct Replacements {
@@ -24,6 +25,12 @@ extension StateExpr {
                 return !names.contains(name)
             })
         }
+    }
+
+    /// Reads the variable `name` wherever `expr` reads the program counter. A model with several processes gives each
+    /// its own counter.
+    package static func namingProgramCounter(_ name: String, in expr: StateExpr) -> StateExpr {
+        replace(in: expr, using: Replacements([.programCounter: .variable(name)]))
     }
 
     package static func substituteVariable(_ name: String, _ value: TLAValue, in expr: StateExpr) -> StateExpr {
@@ -79,7 +86,8 @@ extension StateExpr {
         switch expr {
         case .sourceIssue, .parameter: return expr
         case .variable(let name): return replacements.values[.variable(name)] ?? expr
-        case .processLocalFamily, .currentProcess, .programCounter, .procedureStack: return expr
+        case .programCounter: return replacements.values[.programCounter] ?? expr
+        case .processLocalFamily, .currentProcess, .procedureStack: return expr
         case .value, .typedEmptySet, .integerSet, .stringSet, .typeParameterValues, .controlLocation: return expr
         case .enabledAction(let name, let argument): return .enabledAction(name, argument: argument.map { sub($0) })
         case .add(let l, let r): return .add(sub(l), sub(r))

@@ -20,7 +20,8 @@ extension Gate {
     package struct ModelHeader: Sendable {
         package let name: Name
         package let output: OutputDeclaration?
-        package let process: ProcessHeader?
+        /// The model's processes in reading order.
+        package let processes: [ProcessHeader]
         package let initializer: ModelInitializer?
         package let checks: [Int: CheckingDeclaration]
         package let refinements: [Int: RefinementDeclaration]
@@ -85,9 +86,9 @@ extension Gate {
         let name = try moduleName(model, names: names)
         let output = try outputDeclaration(in: model, names: names)
         var inputs = Inputs()
-        let process = try processHeader(in: model, inputs: &inputs)
+        let processes = try processHeaders(in: model, inputs: &inputs)
         let checking = try checks(in: model, inputs: inputs)
-        return try ModelHeader(name: name, output: output, process: process, initializer: checking.initializer,
+        return try ModelHeader(name: name, output: output, processes: processes, initializer: checking.initializer,
             checks: checking.checks, refinements: checking.refinements, members: checking.members, inputs: inputs,
             nextFairness: modelFairness(model), keyParameters: keyParameters(model))
     }

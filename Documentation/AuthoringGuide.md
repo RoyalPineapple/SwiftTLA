@@ -242,6 +242,44 @@ A step that waits:
 }
 ```
 
+### Several processes
+
+A model can have more than one `@Process`. Each one runs on its own and keeps its own position.
+
+```swift
+@TLAModel
+struct Handoff {
+    private(set) var ready = false
+    private(set) var taken = false
+
+    @Process private static func producer() async throws {
+        try await offer()
+    }
+
+    @Process private static func consumer() async throws {
+        try await take()
+    }
+
+    @Step private mutating func offer() {
+        ready = true
+    }
+
+    @Step private mutating func take() -> Progress<Void> {
+        guard ready else { return .pending }
+        taken = true
+        return .completed()
+    }
+
+    @Invariant var takenAfterOffer: Bool { !taken || ready }
+    @Temporal var eventuallyTaken: TemporalProperty { .eventually(position.consumer == .finished) }
+}
+```
+
+- With one process, claims read `position`. Add a second and they read `position.producer` and `position.consumer`, or `position.worker[id]` for a family. Each process has its own enum, named after it: `ProducerPosition`, `ConsumerPosition`. Plain `position` no longer compiles, and the error says which names to use.
+- A step or procedure belongs to the one process that awaits it. To share code between two processes, give each its own step and call a private helper from both.
+- Each process is fair on its own. The model has finished when every process has finished. A stop is a finding while any process has not.
+- A process in a model with several can’t await a linked member, and can’t call a procedure that returns from more than one place. Keep one process for those.
+
 ### Where sync and async go
 
 An `await` can suspend a process. A synchronous helper runs in its caller’s turn.
@@ -639,6 +677,7 @@ Rules
 
 - An action with no mark makes no promise. Put `@Fair` on the thing that’s fair: the model struct (the whole next step) or one `@Action`.
 - A process is weakly fair with no mark: the runtime keeps running it, so a step that stays possible eventually runs. `@Fair(.strong)` on the process asks for strong fairness. Plain `@Fair` on a process says nothing new, so it is a compile error.
+- With several processes, each process gets its own promise. One process that keeps running can’t stand in for another that never gets a turn.
 - In a process family, each member gets its own promise: one for each member. `@Unfair` on a step leaves that step out, the classic case being a non-critical section where a process may wander off forever. `@Unfair` goes only on a step.
 - On an action with parameters, plain `@Fair` is one promise for the whole action: if `deliver` stays possible, some `deliver` happens. That could be `deliver(to: 1)` every time while `deliver(to: 2)` waits forever. `@Fair(.each)` makes a separate promise foreach value in the parameter’s domain, so every recipient that can be delivered to eventually is. Use it when each argument stands for someone who must not be starved.
 - A mark covers one action, step or process. To promise something about a group, like “one of `send` or `retry` keeps happening”, declare a `@Fairness` property on the model that lists them.

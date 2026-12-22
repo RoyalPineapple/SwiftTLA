@@ -143,6 +143,10 @@ struct ExprReader {
                 if Name.unescaped(name) == "pendingDeliveries" {
                     throw refuse(node, Self.pendingDeliveryForm)
                 }
+                if ["position", "positionDomain"].contains(name), let read = Self.processPositions(scope) {
+                    let keys = name == "positionDomain" ? " For a family's members, read `position.<process>.keys`." : ""
+                    throw refuse(node, "This model has several processes. Read the position of one of them: \(read).\(keys)")
+                }
                 var refusal = refuse(node, "`\(name)` is not a property, parameter or `let` of this model.")
                 // A sibling can declare the type before a dot, but no file gives a model a bare name.
                 refusal.definite = reference.parent?.as(MemberAccessExprSyntax.self)?.base?.id != reference.id
@@ -366,6 +370,21 @@ struct ExprReader {
         return name == "count" ? total : try apply(.equal, [total, .int(0, at: at)], access, at)
     }
 
+    /// With several processes, `position.coordinator` is where the process `coordinator` waits.
+    private func processPosition(_ base: ExprSyntax, _ name: String, _ scope: Scope) -> (FieldID, ModelType)? {
+        var reference = base.as(DeclReferenceExprSyntax.self)
+        if let access = base.as(MemberAccessExprSyntax.self), access.base?.trimmedDescription == "self" { reference = access.declName }
+        guard let reference, reference.baseName.text == "position", reference.argumentNames == nil,
+              base.is(MemberAccessExprSyntax.self) || scope.reference("position", at: span(base)) == nil else { return nil }
+        return scope.field("position.\(name)")
+    }
+
+    /// The positions a claim can read in a model with several processes, as written: `position.a`, `position.b`.
+    static func processPositions(_ scope: Scope) -> String? {
+        let names = scope.fields.map(\.name).filter { $0.hasPrefix("position.") }.map { "`\($0)`" }
+        return names.isEmpty ? nil : names.joined(separator: ", ")
+    }
+
     private func member(_ access: MemberAccessExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let name = access.declName.baseName.text
         if readsNext, access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "next" {
@@ -423,6 +442,11 @@ struct ExprReader {
                 throw refuse(access, "`\(name)` is not a property of this model.")
             }
             return value
+        }
+        if let process = processPosition(base, name, scope) { return .field(process.0, process.1, at: span(access)) }
+        if base.trimmedDescription == "position" || base.trimmedDescription == "self.position",
+           scope.reference("position", at: span(base)) == nil, let read = Self.processPositions(scope) {
+            throw refuse(access, "This model has no process named `\(name)`. Read one of \(read).")
         }
         var value = try read(base, &scope)
         if name == "rawValue", case .enumeration(let family) = value.type {

@@ -13,7 +13,7 @@ struct ModelReader {
     private(set) var refusals: [Refusal] = []
     /// A declaration can resolve its own process even when its refinement
     /// target is in a different file. This never grants a model a success record.
-    private(set) var resolvedProcess: Model.Process?
+    private(set) var resolvedProcesses: [Model.Process] = []
     /// Swift also needs async signatures for procedures whose turns were inlined.
     private(set) var procedureNames: Set<String> = []
     private(set) var stepResults: [String: Gate.StepResult] = [:]
@@ -52,7 +52,7 @@ struct ModelReader {
 
     mutating func read(_ declaration: StructDeclSyntax, header: Gate.ModelHeader) -> Read? {
         let name = header.name
-        resolvedProcess = nil
+        resolvedProcesses = []
         procedureNames = []
         stepResults = [:]
         implicitSteps = [:]
@@ -341,16 +341,16 @@ struct ModelReader {
         // that bind one of its requirements here. The holder's own process has
         // one address shape; its exact site is recorded when the plan is read.
         do throws(Refusal) {
-            let rootFamily: ModelType? = try header.process?.function.signature.parameterClause.parameters.first.map { parameter throws(Refusal) in
-                try types.read(parameter.type)
+            let ownRoutes = try header.processes.map { process throws(Refusal) in
+                let family = try process.function.signature.parameterClause.parameters.first.map { parameter throws(Refusal) in
+                    try types.read(parameter.type)
+                }
+                return LinkedCalls.Route(path: [], process: process.function.name.text, site: nil, copy: nil, family: family)
             }
             for index in owned.indices {
                 guard let capacity = owned[index].capacity else { continue }
                 let target = owned[index].name
-                var routes: [LinkedCalls.Route] = []
-                if let ownProcess = header.process {
-                    routes.append(.init(path: [], process: ownProcess.function.name.text, site: nil, copy: nil, family: rootFamily))
-                }
+                var routes = ownRoutes
                 for member in owned {
                     let role = String(member.name.drop(while: { $0 == "$" }))
                     for invocation in member.member.pendingCalls where bindings[role]?[invocation.service] == target {
@@ -429,6 +429,10 @@ struct ModelReader {
             }
             var position: (name: String, type: ModelType, span: SourceSpan, slot: Int)?
             var values: [Int: Expr] = [:]
+            if positions.count > 1, projection.fields.last?.label == "position" {
+                throw expressions.refuse(annotation, "`\(target.name.swift)` has several processes, so one `position:` "
+                    + "can't map them. Map the positions by identity: give the simpler model the same processes.")
+            }
             for (index, field) in target.fields.enumerated() {
                 let name = field.name.swift
                 let slot = target.settings.count + index
@@ -663,7 +667,7 @@ struct ModelReader {
         var fairnessFunctions: [(FunctionDeclSyntax, Gate.CheckingDeclaration)] = []
         var temporalFunctions: [(FunctionDeclSyntax, Gate.CheckingDeclaration)] = []
         var actionConstraints: [(FunctionDeclSyntax, Gate.CheckingDeclaration)] = []
-        var processFunction: FunctionDeclSyntax?
+        var processFunctions: [FunctionDeclSyntax] = []
         var stepFunctions: [String: FunctionDeclSyntax] = [:]
         var procedureFunctions: [String: FunctionDeclSyntax] = [:]
         var signatures: [Int: [(name: String, type: ModelType)]] = [:]
@@ -696,7 +700,7 @@ struct ModelReader {
                 return
             }
             if function.attributes.has(Vocabulary.process) {
-                processFunction = function
+                processFunctions.append(function)
                 return
             }
             // A procedure: an `async` method that awaits steps, read where the process awaits it.
@@ -843,33 +847,62 @@ struct ModelReader {
         initializeFields()
 
         // The process: where it waits is a field of the state, named `position`.
-        let processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration, holding: holding,
+        var processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration, holding: holding,
             declarationOnly: declarationOnly)
-        var checkedShape: ProcessReader.Shape?
-        if let function = processFunction, let body = function.body, let signature = header.process {
+        processes.several = processFunctions.count > 1
+        // Each process: where it waits is a field of the state. One process names it `position`;
+        // several name theirs `position.name`, read in Swift as `position.name`.
+        var checkedShapes: [ProcessReader.Shape] = []
+        let several = processFunctions.count > 1
+        let awaitedAnywhere = header.processes.reduce(into: Set<String>()) { $0.formUnion($1.awaited) }
+        if several {
+            let idle = (Array(stepFunctions.values) + Array(procedureFunctions.values)).filter { !awaitedAnywhere.contains($0.name.text) }
+            for method in idle.sorted(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
+                refusals.append(expressions.refuse(method.name,
+                    "No process awaits `\(method.name.text)`, so it never runs. Await it in one @Process, or remove it."))
+            }
+            if scope.field("position") != nil, let first = processFunctions.first {
+                refusals.append(expressions.refuse(first.name,
+                    "`position` is where each process waits; name the property something else."))
+            }
+        }
+        var reservedStorage: Set<String> = []
+        for function in processFunctions {
+            guard let body = function.body,
+                  let signature = header.processes.first(where: { $0.function.name.text == function.name.text }) else { continue }
             do throws(Refusal) {
                 let parameters = function.signature.parameterClause.parameters
                 let family = try domains(header.parameters(of: function, in: declaration)).first
                 if case .members(let members)? = family?.domain, !members.readFields.isEmpty {
                     throw expressions.refuse(parameters, "A process family's members come from constants and settings, not state.")
                 }
-                guard scope.field("position") == nil else {
+                guard several || scope.field("position") == nil else {
                     throw expressions.refuse(function.name, "`position` is where the process waits; name the property something else.")
                 }
                 let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
+                // With one process, every step and procedure is offered to it, and it refuses one it never awaits.
+                func owns(_ method: String) -> Bool { !several || signature.awaited.contains(method) }
                 let shape = try processes.shape(function, body: body, strong: signature.strong, family: family,
-                    steps: stepFunctions, procedures: procedureFunctions, name: name, state: scope)
-                procedureNames = Set(procedureFunctions.keys)
+                    steps: stepFunctions.filter { owns($0.key) }, procedures: procedureFunctions.filter { owns($0.key) },
+                    name: name, positionType: several ? ProcessReader.positionType(of: name) : "Position",
+                    reserved: reservedStorage, state: scope)
+                for local in shape.locals { reservedStorage.formUnion([local.storage, "process_" + local.storage, "process." + local.storage]) }
+                if let waiting = shape.waitingStorageName { reservedStorage.insert(waiting) }
+                for site in shape.sites where site.region != nil { reservedStorage.insert(site.step.name.text) }
                 for site in shape.sites {
                     stepResults[site.step.name.text] = site.result.signature
                     if site.region != nil { implicitSteps[site.step.name.text] = site.step }
                     if let linked = site.linked { linkedCalls[site.step.name.text] = linked.source }
                 }
-                checkedShape = shape
-                if let action = steps.first(where: { ($0.name.tla ?? $0.name.swift) == Model.Process.finished }) {
-                    throw expressions.refuse(action.method.name, Model.Process.finishedNameTaken(by: "action"))
-                }
+                if several { try processes.refuseWithOthers(shape) }
+                checkedShapes.append(shape)
             } catch { refusals.append(error) }
+        }
+        if !checkedShapes.isEmpty, let action = steps.first(where: { ($0.name.tla ?? $0.name.swift) == Model.Process.finished }) {
+            refusals.append(expressions.refuse(action.method.name, Model.Process.finishedNameTaken(by: "action")))
+        }
+        if !processFunctions.isEmpty {
+            procedureNames = Set(procedureFunctions.keys)
         } else if let procedure = procedureFunctions.values.min(by: {
             $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia
         }) {
@@ -881,26 +914,33 @@ struct ModelReader {
         let localWires: [Holding.Wire]
         do {
             let calls = Set(linkedCalls.values.compactMap { $0.invocation.receiver.map { "$" + $0.text } })
-            localWires = try holding.allocateWires(hasOwnSteps: !steps.isEmpty || checkedShape != nil, calls: calls,
+            localWires = try holding.allocateWires(hasOwnSteps: !steps.isEmpty || !checkedShapes.isEmpty, calls: calls,
                 fields: &fields, scope: &scope)
         } catch {
             refusals.append(error)
             return nil
         }
 
-        var process: (shape: ProcessReader.Shape, position: FieldID)?
-        if let shape = checkedShape {
+        var ownProcesses: [(shape: ProcessReader.Shape, position: FieldID)] = []
+        for shape in checkedShapes {
             let function = shape.process
             do throws(Refusal) {
                 let start = try processes.start(shape, &scope)
                 let at = expressions.span(function.name)
-                process = (shape, FieldID(fields.count))
-                fields.append(.init(name: Name("position"), type: processes.fieldType(shape), start: start, span: at,
+                ownProcesses.append((shape, FieldID(fields.count)))
+                let position = several ? Name("position.\(shape.name.swift)", tla: "position_\(shape.name.tla ?? shape.name.swift)")
+                    : Name("position")
+                if several, let formal = position.tla, let taken = fields.first(where: { ($0.name.tla ?? $0.name.swift) == formal }) {
+                    let owner = taken.storage == .position ? "another process's position" : "`\(taken.name.swift)`"
+                    throw expressions.refuse(function.name, "`\(formal)` is the formal name of `\(position.swift)`, and of "
+                        + "\(owner). Give this process another @TLAName, or rename the other.")
+                }
+                fields.append(.init(name: position, type: processes.fieldType(shape), start: start, span: at,
                     storage: .position))
-                scope.declare(field: "position", processes.fieldType(shape))
+                scope.declare(field: position.swift, processes.fieldType(shape))
                 // The generated nested Position is in scope for the same claims as the field.
                 expressions.enums[shape.positions.name] = .init(type: shape.positions, isCaseIterable: true, isFiniteDomain: false)
-                if shape.family != nil {
+                if shape.family != nil, !several {
                     let field = Expr.field(FieldID(fields.count - 1), processes.fieldType(shape), at: at)
                     scope.positionDomain = try expressions.apply(.dictKeys, [field], function.name, at)
                 }
@@ -964,7 +1004,8 @@ struct ModelReader {
         }
         checkHelpers()
 
-        if let shape = process?.shape, case .members(let members)? = shape.family?.domain, !fixed(members) {
+        for shape in ownProcesses.map(\.shape) {
+            guard case .members(let members)? = shape.family?.domain, !fixed(members) else { continue }
             refusals.append(expressions.refuse(shape.process.signature.parameterClause,
                 "A process family's members come from constants and settings, not state."))
         }
@@ -1166,7 +1207,7 @@ struct ModelReader {
             }
             var claim = expressions
             claim.readsArrival = true
-            claim.recordsEvaluations = role == .assumption && fields.isEmpty && steps.isEmpty && processFunction == nil
+            claim.recordsEvaluations = role == .assumption && fields.isEmpty && steps.isEmpty && processFunctions.isEmpty
             if role != .assumption {
                 claim.selectedActions = steps
                 scope.pendingDeliveryQueues = pendingFields
@@ -1336,11 +1377,10 @@ struct ModelReader {
                 } catch { refusals.append(error) }
             }
         }
-        func readProcess() {
-            guard let (shape, position) = process else { return }
+        func readProcess(_ shape: ProcessReader.Shape, position: FieldID) {
             do throws(Refusal) {
                 var (read, plan) = try processes.actions(shape, position: position, statements: statements, reset: reset, &scope)
-                if shape.family != nil, steps.isEmpty, holding.owned.isEmpty, reset.isEmpty, refinements.isEmpty,
+                if shape.family != nil, !several, steps.isEmpty, holding.owned.isEmpty, reset.isEmpty, refinements.isEmpty,
                    case .success(let turns) = read {
                     (read, plan) = scope.reuseProcessFields(plan, actions: turns, position: position, in: &fields)
                 }
@@ -1353,9 +1393,9 @@ struct ModelReader {
                         invocations.append(.init(call, turn: turn, process: own, site: site, action: actions.count + site))
                     }
                 }
-                resolvedProcess = own
+                resolvedProcesses.append(own)
                 if declarationOnly {
-                    assertionMethods = Gate.assertionMethods(
+                    assertionMethods += Gate.assertionMethods(
                         shape.sites.map { ($0.step, $0.region ?? $0.step.body.map { Array($0.statements) } ?? []) },
                         sites: plan.assertionSites, in: declaration, expressions: expressions)
                 }
@@ -1364,7 +1404,7 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
-        readProcess()
+        for (shape, position) in ownProcesses { readProcess(shape, position: position) }
         for invocation in invocations {
             do throws(Refusal) {
                 guard let target = holding.owned["$" + invocation.service] else {
