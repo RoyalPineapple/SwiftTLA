@@ -1655,7 +1655,7 @@ extension SwiftEmitter {
             kept[waiting.id] = "state." + variable(waiting.id)
         }
         // A turn runs only where its process stands at it, then follows the gate's checked continuation.
-        var entry = "", destination = "", assertionGuards = "", call = "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))"
+        var entry = "", destination = "", call = "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))"
         let reply = returnsValue(name)
         if reply {
             entry = "var _reply: SwiftTLA.TransitionEffectObservation?"
@@ -1675,7 +1675,6 @@ extension SwiftEmitter {
                 entry = "guard SwiftTLA._nativeEqual(\(standing), \(here)) else { return [] }"
                 let step = try checkedTurn(turn, process: process, binding: binding, here: here, kept: &kept)
                 entry += "\n" + step.entry
-                assertionGuards = try self.assertionGuards(turn: index, binding: binding, configurationArguments: configurationArguments)
                 call = step.call
                 destination = step.destination
                 kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
@@ -1698,6 +1697,7 @@ extension SwiftEmitter {
             // Keep the writes from either result even when the counter is omitted.
             call = "_ = try SwiftTLA._authoredResult($0.`\(name)`())"
         }
+        call = try authoredTurnCall(call, turn: turn == nil ? nil : index, binding: action.bindings.first?.binder)
         let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
             guard let value = kept[field.id] else { throw unsupported("state outside State in a machine that runs the author's methods") }
             return ", \(variable(field.id)): \(value)"
@@ -1712,7 +1712,7 @@ extension SwiftEmitter {
         let opening = asks ? [enablednessScope(configurationArguments: configurationArguments)] : []
         return """
         \(entry)
-        let _model = try _loaded.get()\(assertionGuards.isEmpty ? "" : "\n" + assertionGuards)
+        let _model = try _loaded.get()
         var emitted = SwiftTLA._nativeCandidateSet(\(keyType).self)
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }

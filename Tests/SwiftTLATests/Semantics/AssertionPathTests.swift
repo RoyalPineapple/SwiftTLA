@@ -1,0 +1,79 @@
+import Foundation
+@testable import SwiftTLA
+@testable import SwiftTLACompiler
+import Testing
+import UpstreamParity
+
+private let fixtures = "AssertionPathFixtures.swift"
+
+/// The machine takes the TLA+ export's labelled edges when a turn asserts or a case ends with `break`.
+struct AssertionPathTests {
+    @Test("A false assertion removes only the choice path it is on")
+    func choicePathKeepsTheOtherChoice() throws {
+        let machine = try #require(try ChoicePathAssertion.Machine.initialMachines().first)
+        #expect(try machine.successors(for: .pick).map(\.state.value) == [2])
+    }
+
+    #if os(macOS) || os(Linux)
+    // Each check runs in a child: a machine that ran the author's step into a false Swift assert would stop it.
+    @Test("A single endless step with no program counter is guarded by its assertion")
+    func endlessStepIsGuarded() async {
+        await #expect(processExitsWith: .success) {
+            let result = try ReachabilityGraph.check(initialMachines: EndlessAssertion.Machine.initialMachines(), maximumStates: 8)
+            guard case .counterexample(let witness) = result else { preconditionFailure("expected a counterexample") }
+            precondition(witness.violations == [.invariant(.__pcal_assert_0)])
+            precondition(witness.trace.map(\.action) == [nil, .bump, .bump])
+        }
+    }
+
+    @Test("A run to completion takes an asserting step on a copy and stops before the false assertion")
+    func runToCompletionStopsBeforeTheAssertion() async {
+        await #expect(processExitsWith: .success) {
+            var machine = try InPlaceAssertion.Machine.makeMachine()
+            do {
+                _ = try machine.runToCompletion(maximumSteps: 4)
+                preconditionFailure("expected the run to stop")
+            } catch RunToCompletionError.deadlock(let location) {
+                precondition(location == "write")
+            }
+            precondition(machine.state.log.isEmpty)
+        }
+    }
+    #endif
+
+    @Test("A step that asserts never runs in place")
+    func assertingStepRunsOnACopy() throws {
+        let report = try compiledFixture(InPlaceAssertion.self, in: fixtures).executionReport
+        #expect(report.actions.first { $0.name == "write" }?.run == .send)
+    }
+
+    /// `CheckedOutputTLCTests.assertionPathsHaveTheMachinesEdges` holds TLC's graph of the export to these edges.
+    @Test("The machine takes TLC's labelled edges past a false assertion")
+    func edgesPastAFalseAssertion() throws {
+        var endless = try #require(try EndlessAssertion.Machine.initialMachines().first)
+        #expect(try endless.successors(for: .bump).map(\.state.value) == [1])
+        try endless.step(.bump)
+        #expect(try endless.successors(for: .bump).map(\.state.value) == [2])
+        try endless.step(.bump)
+        #expect(try endless.successors(for: .bump).isEmpty)
+        let written = try #require(try InPlaceAssertion.Machine.initialMachines().first)
+        #expect(try written.successors(for: .write).isEmpty)
+    }
+
+    @Test("TLC takes the machine's labelled edges where `break` ends a case", .enabled(if: pinnedTLCIsInstalled))
+    func tailBreakMatchesTLC() throws {
+        try expectSameEdges(TailBreak.Machine.self, "TailBreak", id: "tail-break", states: 8)
+    }
+
+    private func expectSameEdges<Machine: GeneratedModelMachine>(
+        _: Machine.Type, _ name: String, id: String, states: Int
+    ) throws where Machine.Configuration == EmptyModelConfiguration {
+        let scenario = CheckRequest<Machine>(name, checking: [], deadlock: nil)
+        let rendered = try checkedScenario(scenario, in: fixtures)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (report, _) = try expectCompleteConfiguredTLCMatch(scenario: scenario, caseID: id,
+            rendered: rendered, maximumStates: states, in: directory)
+        print("Semantic probe · \(id) · states=\(report.states) edges=\(report.edges)")
+    }
+}

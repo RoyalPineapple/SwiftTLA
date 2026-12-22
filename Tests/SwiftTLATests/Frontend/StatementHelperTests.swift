@@ -22,11 +22,11 @@ struct StatementHelperTests {
         }
         """
 
-    @Test("A private instance method with no result, effects, generics, attributes or function parameters runs as a statement")
+    @Test("A private instance method with no result, async, typed throws, generics, attributes or function parameters runs as a statement")
     func oneRule() throws {
         let model = try #require(Parser.parse(source: Self.source).statements.first?.item.as(StructDeclSyntax.self))
         let methods = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-        let expected: Set<String> = ["bump", "check"]
+        let expected: Set<String> = ["bump", "check", "fails"]
         #expect(Set(TurnSites.helpers(of: model).keys) == expected)
         #expect(Set(methods.filter(StructModelSyntax.runsAsStatement).map(\.name.text)) == expected)
     }

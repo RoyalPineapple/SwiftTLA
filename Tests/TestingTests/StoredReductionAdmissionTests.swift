@@ -13,6 +13,16 @@ import Testing
 struct StoredReductionAdmissionTests {
     private typealias Machine = TripleScopeStore.Machine
 
+    #if os(Linux)
+    /// The system library and the loader are mapped above everything else, so they are the last lines of the
+    /// kernel's list. A reader that stops after the first page misses them, and two runs of one build then differ.
+    @Test func `The running code includes the last file mapped`() throws {
+        let files = try #require(ReductionIdentity.executableFiles())
+        #expect(files.contains { $0.hasSuffix("/libc.so.6") })
+        #expect(files.contains { $0.contains("/ld-linux") })
+    }
+    #endif
+
     /// Every entry the store reads is first changed by `edit`, as if another build or a damaged writer had written it.
     private struct Rewritten: LinkedReductionStore {
         let storage: ReductionStorage

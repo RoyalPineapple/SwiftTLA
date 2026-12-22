@@ -261,6 +261,8 @@ jobs:
     env:
       # Package.swift builds the upstream ports and their tests only when this is set.
       SWIFTTLA_UPSTREAM_EXAMPLES: ${{ matrix.suite != 'ordinary' && '1' || '' }}
+      # These two suites run optimized; Package.swift says what they leave out.
+      SWIFTTLA_PARITY_TESTS_ONLY: ${{ (matrix.suite == 'upstream' || matrix.suite == 'scenarios') && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
         with:

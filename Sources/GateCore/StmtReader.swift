@@ -63,7 +63,7 @@ struct StmtReader {
         return lateWhen(body, &assigned)
     }
 
-    /// An in-place run has no copy to roll back to and cannot fork a choice.
+    /// An in-place run has no copy to roll back to, cannot fork a choice and cannot ask an assertion first.
     /// Use the same write ordering as carried calls, including inlined helpers.
     static func canRunInPlace(_ body: [Stmt]) -> Bool {
         var assigned = false
@@ -100,7 +100,10 @@ struct StmtReader {
                 }) { continue }
                 if assigned { return Refusal(message: whenAfterAssignment, span: at) }
             case .assign, .send: assigned = true
-            case .local, .assertion: break
+            case .local: break
+            case .assertion(_, let at):
+                // The machine asks a copy of the step before it runs an asserting one, and a run in place has none.
+                if inPlace { return Refusal(message: "An assertion requires a copy of the step.", span: at) }
             case .branch(let test, let then, let otherwise, _):
                 var inThen = assigned
                 var inElse = assigned
@@ -110,6 +113,26 @@ struct StmtReader {
             }
         }
         return nil
+    }
+
+    static let earlyBreak =
+        "`break` here skips the rest of its case. Write the rest under `if`/`else`; `break` ends a case only where nothing follows it."
+
+    /// Whether nothing follows `item` in its `switch` case on its path, so `break` there does nothing. Each block from
+    /// the `break` up to the case is the last statement of the block around it, through `if` and `else` arms only.
+    static func breakEndsCase(_ item: CodeBlockItemSyntax) -> Bool {
+        var statement = Syntax(item)
+        while let list = statement.parent?.as(CodeBlockItemListSyntax.self), list.last?.id == statement.id {
+            if list.parent?.is(SwitchCaseSyntax.self) == true { return true }
+            guard let block = list.parent?.as(CodeBlockSyntax.self), var branch = block.parent?.as(IfExprSyntax.self) else { return false }
+            // An `else if` is the else arm of the `if` before it.
+            while let outer = branch.parent?.as(IfExprSyntax.self) { branch = outer }
+            var enclosing = Syntax(branch)
+            if let wrapped = enclosing.parent?.as(ExpressionStmtSyntax.self) { enclosing = Syntax(wrapped) }
+            guard let next = enclosing.parent?.as(CodeBlockItemSyntax.self) else { return false }
+            statement = Syntax(next)
+        }
+        return false
     }
 
     static let whenAfterAssignment =
@@ -129,8 +152,10 @@ struct StmtReader {
         }
         var expression = item.item.as(ExprSyntax.self)
         if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
-        // Only a `switch` case can hold a `break` in the subset: the case does nothing.
-        if item.item.is(BreakStmtSyntax.self) { return [] }
+        if item.item.is(BreakStmtSyntax.self) {
+            guard Self.breakEndsCase(item) else { throw expressions.refuse(item, Self.earlyBreak) }
+            return []
+        }
         if item.item.is(ThrowStmtSyntax.self) {
             throw expressions.refuse(item, "An action says no with `try #when(condition)`; `throw` is not in the subset.")
         }
