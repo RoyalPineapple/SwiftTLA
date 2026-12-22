@@ -52,13 +52,11 @@ package struct LinkedPreparation: Sendable {
         #else
         let jobs = Mutex(initial)
         #endif
-        // Reading `isCancelled` of a running task is safe from any thread, and this one waits for every lane.
-        nonisolated(unsafe) let caller = withUnsafeCurrentTask { $0 }
-        @Sendable func run() {
+        @Sendable func run(until cancelled: @Sendable () -> Bool) {
             MemberIDPools.$current.withValue(pools) {
                 SystemLinkReference.$enclosing.withValue(enclosing) {
                     while let index = jobs.withLock({ state -> Int? in
-                        guard !state.cancelled, caller?.isCancelled != true, state.next < inputs.count else { return nil }
+                        guard !state.cancelled, !cancelled(), state.next < inputs.count else { return nil }
                         defer { state.next += 1 }
                         return state.next
                     }) {
@@ -73,11 +71,17 @@ package struct LinkedPreparation: Sendable {
         }
         // Each lane has its own serial queue, which always gets a thread. Lanes on a shared concurrent queue waited
         // for threads that blocked callers held, and a caller waiting on such a lane never returned.
-        let group = DispatchGroup()
-        for lane in 0..<width {
-            DispatchQueue(label: "SwiftTLA.linkedPreparation.\(lane)").async(group: group, execute: run)
+        withUnsafeCurrentTask { task in
+            // Any thread may read a task's `isCancelled` while the task runs, and this one waits here for every lane.
+            nonisolated(unsafe) let caller = task
+            let group = DispatchGroup()
+            for lane in 0..<width {
+                DispatchQueue(label: "SwiftTLA.linkedPreparation.\(lane)").async(group: group) {
+                    run { caller?.isCancelled == true }
+                }
+            }
+            group.wait()
         }
-        group.wait()
         try Task.checkCancellation()
         return try jobs.withLock { $0.results }.map {
             guard let result = $0 else { throw CancellationError() }
