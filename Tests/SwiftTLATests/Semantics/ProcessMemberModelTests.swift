@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+import SwiftTLACompiler
 import Testing
 
 /// A model with a `@Process` is a member of a model with members. Its actions are inputs; the turns of its process are
@@ -155,23 +156,50 @@ struct ProcessMemberModelTests {
         }
     }
 
-    @Test("A holder's own process compiles and runs, static or instance, touching its member or not")
-    func holderHasItsOwnProcess() throws {
-        // The hand count for the foreman. A state is (where the foreman stands f, jobs j, where the worker stands w).
-        // The foreman's turns are its own steps, not inputs, so they interleave with the worker's:
-        //   (a1,0,start) -> (a2,1,start) -> (end,2,start) or (a2,0,finish)
-        //   (end,2,start) -> (end,1,finish);  (a2,0,finish) -> (end,1,finish) or (a2,0,finished)
-        //   (end,1,finish) -> (end,1,finished);  (a2,0,finished) -> (end,1,finished)
-        // 7 states and 8 steps, the same for both spellings of the process.
-        guard let foreman = try graph(Foreman.Interleaving.makeMachine()),
-              let instance = try graph(InstanceForeman.Interleaving.makeMachine()),
-              let tally = try graph(TallyDesk.Interleaving.makeMachine()) else { return }
-        #expect(foreman.transitions.count == 7)
-        #expect(edges(foreman) == 8)
-        #expect(instance.transitions.count == 7)
-        #expect(edges(instance) == 8)
-        // The tally desk ticks twice and the worker waits for a job that never comes: 3 states, 2 steps.
-        #expect(tally.transitions.count == 3)
-        #expect(edges(tally) == 2)
+    /// A holder's own process may run its turns in its body beside an owned member it leaves alone, and may await a
+    /// linked member. TLC finds the same states and edges for the export in Tests/GateTests/HolderProcessTLCTests.swift.
+    @Test("A holder's own process runs its turns in its body")
+    func holderRunsItsOwnProcess() throws {
+        guard let own = try graph(HolderImplicitOwnField.Interleaving.makeMachine()),
+              let linked = try graph(HolderLinkedAwait.Interleaving.makeMachine()) else { return }
+        #expect(own.transitions.count == 2 && edges(own) == 1)
+        #expect(linked.transitions.count == 5 && edges(linked) == 4)
+    }
+
+    /// Swift generation writes no turn for a named `@Step` of a holder's own process beside an owned member, nor for a
+    /// turn that uses the member: the checker found one state where TLC finds two for `run() { ticks += 1;
+    /// lamp.toggle() }`. Such a model is refused at its process.
+    @Test("A holder's own process with @Step turns beside an owned member is refused at the process", arguments: [
+        ("Foreman", "@Process private static func run() async throws { try await assignOne(); try await assignOne() }",
+         "@Step private mutating func assignOne() { assigned += 1; worker.assign() }"),
+        ("InstanceForeman", "@Process private mutating func run() async throws { try await assignOne(); try await assignOne() }",
+         "@Step private mutating func assignOne() { assigned += 1; worker.assign() }"),
+        ("TallyDesk", "@Process private static func run() async throws { try await tick(); try await tick() }",
+         "@Step private mutating func tick() { assigned += 1 }"),
+        ("TouchingDesk", "@Process private mutating func run() async throws { assigned += 1; worker.assign() }", "")
+    ])
+    func holderStepsAreRefused(name: String, process: String, step: String) {
+        let source = """
+            @TLAModel
+            struct Worker {
+                private(set) var jobs = 0
+                @Action mutating func assign() { jobs += 1 }
+            }
+
+            @TLAModel
+            struct \(name) {
+                @Owned private(set) var worker = Worker()
+                private(set) var assigned = 0
+                \(process)
+                \(step)
+            }
+            """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: name)
+            Issue.record("\(name) compiled")
+        } catch {
+            #expect(String(describing: error).contains("A model that holds an @Owned member cannot yet give its own process"),
+                    "\(error)")
+        }
     }
 }
