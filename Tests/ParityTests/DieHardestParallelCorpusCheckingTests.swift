@@ -80,12 +80,16 @@ struct DieHardestParallelCorpusCheckingTests {
         #expect(rendered.checksDeadlock)
         let tla = rendered.tlaBundle.root.tla
         for step in ["NextParallel", "NextParallelFreeze"] {
-            // The step's enabling condition comes first. It is always defined, so the named
-            // definedness predicate still guards the moves and the step is FALSE without it.
+            // The step's enabling condition and the freeze's goal tests are always defined, so they come
+            // first. The moves are still reached only through the named definedness predicate, and the
+            // step is FALSE without it.
             let guardLine = try #require(tla.split(separator: "\n").first { $0.hasPrefix("\(step) == ") })
-            let predicate = try #require(guardLine.firstMatch(of: #/^\w+ == ~?Freeze /\\ \(IF (\w+_defined) THEN /#))
-            #expect(tla.contains("\(predicate.output.1) == "))
-            #expect(guardLine.hasSuffix(" ELSE FALSE)"))
+            #expect(guardLine.hasPrefix("\(step) == Freeze /\\ (") || guardLine.hasPrefix("\(step) == ~Freeze /\\ ("))
+            let predicate = try #require(guardLine.firstMatch(of: #/ THEN IF (\w+_defined) THEN \\E |== ~?Freeze /\\ \(IF (\w+_defined) THEN \\E /#))
+            let name = try #require(predicate.output.1 ?? predicate.output.2)
+            #expect(tla.contains("\(name) == "))
+            // With both goals reached, the freeze step leaves every variable unchanged.
+            #expect(guardLine.hasSuffix(step == "NextParallel" ? " ELSE FALSE)" : " ELSE UNCHANGED <<c1, c2, s1, s2>>)"))
         }
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
