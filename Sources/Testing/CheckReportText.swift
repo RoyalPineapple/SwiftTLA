@@ -111,8 +111,10 @@ enum CheckReportText {
             previous = step.state
         }
         if let start = trace.cycleStart, trace.steps.count > start + 1 {
-            result.append("The last step returns to state \(start); steps \(start + 1) to \(trace.steps.count - 1) "
-                + "repeat forever.")
+            let stays = trace.steps[(start + 1)...].allSatisfy { $0.action == nil && ($0.turn?.events.moves.isEmpty ?? true) }
+            result.append(stays
+                ? "From state \(start) on, nothing happens: the state stays as it is forever."
+                : "The last step returns to state \(start); steps \(start + 1) to \(trace.steps.count - 1) repeat forever.")
         }
         return result
     }

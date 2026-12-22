@@ -8,7 +8,50 @@ The checker explores the same generated machine your app runs, and that machine 
 
 **Start here: the [authoring guide](Documentation/AuthoringGuide.md)** walks through every SwiftTLA word, its rules and a small example.
 
-[Authoring guide](Documentation/AuthoringGuide.md) · [Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Philosophy](AGENTS.md#philosophy)
+[Authoring guide](Documentation/AuthoringGuide.md) · [What’s true over time](Documentation/WhatsTrueOverTime.md) · [Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Philosophy](AGENTS.md#philosophy)
+
+## The Infinite Deli
+
+A deli that never closes, with a line out the door. Does everyone eat?
+
+No test can answer that: a test stops, and the question is about forever. Say it as a computed `Bool`, one per customer:
+
+```swift
+@Eventually var everyoneEats: [Customer: Bool] {
+    Dictionary(uniqueKeysWithValues: Customer.allCases.map { customer in (customer, fed.contains(customer)) })
+}
+
+@Invariant var servesCustomersInOrder: Bool { nowServing >= previous.nowServing }
+```
+
+Plant a bug: after 7, the counter calls 9.
+
+```diff
+-nowServing += 1
++if nowServing == 7 {
++    nowServing = 9
++} else {
++    nowServing += 1
++}
+```
+
+The order check still holds: 9 comes after 7. Ann holds 8.
+
+```text
+SkippingDeli violated everyoneEats.
+
+Trace
+  0. start: fed: [], nextTicket: 7, nowServing: 7, tickets: [:]
+  1. takeANumber(customer: bo): nextTicket: 7 → 8, tickets: [:] → [bo: 7]
+  2. serve(customer: bo): fed: [] → [bo], nowServing: 7 → 9, tickets: [bo: 7] → [:]
+  3. takeANumber(customer: ann): nextTicket: 8 → 9, tickets: [:] → [ann: 8]
+  4. takeANumber(customer: cy): nextTicket: 9 → 10, tickets: [ann: 8] → [ann: 8, cy: 9]
+  5. serve(customer: cy): fed: [bo] → [bo, cy], nowServing: 9 → 10, tickets: [ann: 8, cy: 9] → [ann: 8]  ← the cycle starts here
+  6. the state stays: no field changed
+  From state 5 on, nothing happens: the state stays as it is forever.
+```
+
+[What’s true over time](Documentation/WhatsTrueOverTime.md): the whole deli, the one that never closes, and every word for time.
 
 ## Two buyers, one seat
 
