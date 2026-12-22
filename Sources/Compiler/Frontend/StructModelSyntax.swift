@@ -193,15 +193,6 @@ package struct StructModelSyntax {
         "_swiftTLADomain_\(method.filter { $0 != "`" })_\(parameter)"
     }
 
-    /// For each parameter with `@In(values)`, of an `@Action` method or of the process function, two methods of the
-    /// author's struct that evaluate the author's own expression on the struct the machine loads the state into, so a key
-    /// path `\Self.name` reads the property of that state and its configuration. `name()` gives the values the checker
-    /// walks, each once in TLA+'s order of formal values (`SwiftTLA._authoredDomain`): two equal `Set`s can list their
-    /// members in different orders. `name(contains:)` decides whether a sent argument is a member with the collection's own
-    /// `contains`, so a range is never walked to test one value.
-    ///
-    /// The methods are members of the author's struct, so `Self` is that struct and a name the domain reads resolves as
-    /// it does where the author wrote it.
     /// The `members` of a getter or domain that is exactly `Set.all(subsetsOf: members)`, as written.
     static func subsetsMembers(of body: CodeBlockItemListSyntax) -> String? {
         guard body.count == 1, let item = body.first?.item else { return nil }
@@ -222,6 +213,15 @@ package struct StructModelSyntax {
         return argument.expression.trimmedDescription
     }
 
+    /// For each parameter with `@In(values)`, of an `@Action` method or of the process function, two methods of the
+    /// author's struct that evaluate the author's own expression on the struct the machine loads the state into, so a key
+    /// path `\Self.name` reads the property of that state and its configuration. `name()` gives the values the checker
+    /// walks, each once in TLA+'s order of formal values (`SwiftTLA._authoredDomain`): two equal `Set`s can list their
+    /// members in different orders. `name(contains:)` decides whether a sent argument is a member with the collection's own
+    /// `contains`, so a range is never walked to test one value; `Set.all(subsetsOf: members)` tests `isSubset(of: members)`.
+    ///
+    /// The methods are members of the author's struct, so `Self` is that struct and a name the domain reads resolves as
+    /// it does where the author wrote it.
     package var domainFunctions: [String] {
         let constantNames = Set(constants.compactMap {
             $0.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
