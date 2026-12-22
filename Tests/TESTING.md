@@ -65,6 +65,28 @@ and temporal/symmetry conformance checks:
 ./scripts/local-validation.sh swiftpm-test "UpstreamParityTests"
 ```
 
+## Linked preparation and root search
+
+Run the native correctness checks from the package root. These tests use
+generated machines and need no TLC installation.
+
+```sh
+scripts/local-validation.sh swiftpm-test \
+  'RootShortestStopTests|ChildProcessCheckTests' 4
+scripts/local-validation.sh swiftpm-test \
+  'LinkedBudgetTests|LinkedPreparationTests|WorkerCancellationTests' 4
+```
+
+A blocked process must give a shorter trace than a sibling's failing next
+turn. The child tests cover finished and blocked processes, crashes and
+recovery. The default preparation overlap tests require at least three
+active processors.
+
+The budget cases exercise 63, 64, 65 and 81 service states, a two-state
+service with 1,200 edges, and a partial row that consumes its admission
+budget. Cancellation must reach a background worker during a join and leave
+no partial reduction for a retry.
+
 ## What hosted CI runs
 
 On branches with the manual upstream suite, automatic CI runs the ordinary

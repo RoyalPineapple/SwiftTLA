@@ -6,6 +6,8 @@ extension LinkedSearch {
         var receipt: LinkedReductionSummary?
         var table: Table?
         var discovered: Int?
+        var refined: Int?
+        var ranOut = false
         var partitioned = false
         var states = 0
         var edges = 0
@@ -49,7 +51,8 @@ extension LinkedSearch {
                     case .complete(let material):
                         team.observe?(.partition(node.path, true))
                         defer { team.observe?(.partition(node.path, false)) }
-                        let result = try reduce(material, to: node, children: children)
+                        // Discovery spent one unit per admitted key. Each member may refine with all that is left.
+                        let result = try reduce(material, to: node, children: children, budget: limit - material.keys.count)
                         guard let scope = scopes[index], let archive = result.table?.evidence?.archive else { return (result, nil) }
                         return (result, try? scope.encode(archive))
                     }
@@ -59,6 +62,10 @@ extension LinkedSearch {
                     results[index] = item.0
                     results[index].origin = nodes[index].path
                     payloads[index] = item.1
+                }
+                for (indices, graph) in zip(byOwner, graphs) {
+                    guard case .complete(let material)? = graph else { continue }
+                    for index in chargeInOrder(&results, indices, left: limit - material.keys.count) { payloads[index] = nil }
                 }
                 for (indices, graph) in zip(byOwner, graphs) {
                     if let first = indices.first { results[first].discovered = graph?.cost }
@@ -94,8 +101,17 @@ extension LinkedSearch {
             } else {
                 _ = try build(Array(nodes.indices))
             }
-            try Task.checkCancellation()
+            try LaneCancellation.check()
             return results
+        }
+
+        /// Stay concrete because refinement needs more than the check's limit leaves, and charge all of it.
+        mutating func runOut(examined: Int) {
+            table = nil
+            partitioned = false
+            ranOut = true
+            refined = examined
+            fallback = String(describing: LinkedPlanError.budget)
         }
 
         private mutating func install(_ found: Table) {
@@ -127,32 +143,56 @@ extension LinkedSearch {
                     union.route?.operations = nil
                 }
             }
-            var graph = LinkedGraph(starts: [], rows: [], complete: false)
+            // A row can discover many states before expansion of that row finishes.
+            // Recovery charges admitted keys even when no complete graph is returned.
+            var keys: [SystemMemberState] = []
             do {
-                let keys = try discoverMember(machine, node: union, children: children, limit: limit, graph: &graph)
+                let graph = try discoverMember(machine, node: union, children: children, limit: limit, keys: &keys)
                 return .complete(.init(graph: graph, keys: keys))
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                return .failed(String(describing: error), graph.rows.count)
+                return .failed(String(describing: error), keys.count)
             }
         }
 
-        private static func reduce(_ material: LinkedMaterial, to node: LinkedNode, children: LinkedSearch) throws -> Self {
+        private static func reduce(_ material: LinkedMaterial, to node: LinkedNode, children: LinkedSearch, budget: Int) throws -> Self {
             var result = Self(node)
             do {
                 let (local, positions) = try material.graph.restricted(to: node)
                 result.states = local.rows.count
                 result.edges = local.rows.reduce(0) { $0 + $1.edges.count }
-                let table = try LinkedSearch.validate(local, keys: positions.map { material.keys[$0] }, children: children)
+                let (table, examined) = try LinkedSearch.validate(local, keys: positions.map { material.keys[$0] }, children: children,
+                                                                  budget: budget)
                 result.partitioned = true
+                result.refined = examined
                 result.install(table)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
+                if case LinkedPlanError.budget = error { result.ranOut = true }
+                if let failure = error as? LinkedRefinementFailure { result.refined = failure.examined }
                 result.fallback = String(describing: error)
             }
             return result
+        }
+
+        /// Members of one shared discovery refine at the same time, and the result is the same as if they had refined
+        /// one after another in declaration order on one budget. Returns the members that ran out.
+        static func chargeInOrder(_ results: inout [Self], _ indices: [Int], left budget: Int) -> [Int] {
+            var left = budget
+            var ranOut: [Int] = []
+            for index in indices where results[index].ranOut || results[index].refined != nil {
+                let needed = results[index].refined ?? 0
+                if !results[index].ranOut, needed <= left {
+                    left -= needed
+                } else {
+                    results[index].runOut(examined: left)
+                    ranOut.append(index)
+                    left = 0
+                }
+            }
+            return ranOut
         }
     }
 }
@@ -164,8 +204,9 @@ extension LinkedGraph {
         let inputs = node.route?.operations
         func permits(_ call: FormalActionCall) -> Bool { inputs?.contains(call.name) ?? true }
         guard complete, !starts.isEmpty else { throw LinkedPlanError.incomplete }
-        let outgoing = rows.map { row in
-            row.edges.filter { edge in
+        let outgoing = try rows.map { row in
+            try LaneCancellation.check()
+            return row.edges.filter { edge in
                 if case .input(let call) = edge.label.move { return permits(call) }
                 return true
             }
@@ -174,6 +215,7 @@ extension LinkedGraph {
         let ids = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($0.element, $0.offset) })
         var local = LinkedGraph(starts: Set(0..<starts.count), rows: [], complete: true)
         for source in order {
+            try LaneCancellation.check()
             var row = rows[source]
             row.observation.refused = row.observation.refused.filter(permits)
             row.observation.failed.formIntersection(node.selection)

@@ -4,11 +4,12 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
     package let start: Machine
     let turns: [RecordedTurn]
     let cycleStart: Int?
-    let property: Spec.Property
+    /// The claim the trace fails, or nil for a trace that ends in a stop.
+    let property: Spec.Property?
 
     /// `copies` is the check's bound on each dictionary member, by name.
     package init(configuration: Spec.Configuration, copies: [String: Int] = [:], turns: [RecordedTurn], cycleStart: Int?,
-                 property: Spec.Property) throws {
+                 property: Spec.Property?) throws {
         guard let first = turns.first, first.call == nil else { throw CounterexampleReplayError.malformedTrace(step: 0) }
         guard try first.configuration == configuration.formalParameters().entries.map(RecordedTurn.Field.init) else {
             throw CounterexampleReplayError.configurationMismatch(step: 0)
@@ -69,6 +70,12 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
         }
         if let cycleStart, path[cycleStart] != machine.snapshot {
             throw CounterexampleReplayError.snapshotMismatch(step: last)
+        }
+        guard let property else {
+            guard cycleStart == nil, try machine._isStopped(hasSuccessor: !machine.successors().isEmpty) else {
+                throw CounterexampleReplayError.findingMismatch(step: last)
+            }
+            return
         }
         if let formula = try start.temporalProperties(checking: [property])[property] {
             guard try violates(formula, on: path) else { throw CounterexampleReplayError.findingMismatch(step: last) }
