@@ -342,7 +342,7 @@ package struct CheckVerdict {
     }
 
     mutating func record(observed: Observation, explicit: Observation, goal: Bool) throws {
-        try SwiftTLA._when(report == .pending && recorded < maximumRequirements)
+        try SwiftTLA._when(report == .pending && recorded < maximumRequirements, "report == .pending && recorded < maximumRequirements does not hold")
         lastObservation = observed
         lastExplicit = explicit
         lastWasGoal = goal
@@ -358,7 +358,7 @@ package struct CheckVerdict {
     }
 
     mutating func finish() throws {
-        try SwiftTLA._when(report == .pending && recorded == maximumRequirements)
+        try SwiftTLA._when(report == .pending && recorded == maximumRequirements, "report == .pending && recorded == maximumRequirements does not hold")
         firstViolation = Self.firstRank(Claim.violated, in: claims)
         firstUndetermined = Self.firstRank(Claim.undetermined, in: claims)
         report = Self.chooseReport(firstViolation: firstViolation, firstUndetermined: firstUndetermined,
@@ -367,7 +367,7 @@ package struct CheckVerdict {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(report != .pending)
+        try SwiftTLA._when(report != .pending, "report != .pending does not hold")
     }
 
     var failedRequirementDecidesSummary: Bool {
@@ -1120,12 +1120,15 @@ package struct CheckVerdict {
             switch action {
                 case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6):
             guard SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation]).contains(_observed_4) else {
-                return []
+            SwiftTLA._noteRefusal("_observed_4 is not one of its @In values")
+            return []
             }
             guard SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation]).contains(_explicit_5) else {
+                SwiftTLA._noteRefusal("_explicit_5 is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_goal_6) else {
+                SwiftTLA._noteRefusal("_goal_6 is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _observed_4: _observed_4, _explicit_5: _explicit_5, _goal_6: _goal_6, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1898,7 +1901,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b32b7bb7e295ce089e6a1ee7d5b6fd737fe3e1d93fc2501cb7820400faa8886e", _build, [])
+        return ("31b22ea482a996b1840e6b09672654f3d9106d76f6f1c493618081c8612d3956", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1924,15 +1927,15 @@ package struct CheckVerdict {
     }
 
     func _swiftTLAChecks_record(observed: @autoclosure () -> Observation, explicit: @autoclosure () -> Observation, goal: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(report == .pending && recorded < maximumRequirements)
+        try SwiftTLA._when(report == .pending && recorded < maximumRequirements, "report == .pending && recorded < maximumRequirements does not hold")
     }
 
     func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(report == .pending && recorded == maximumRequirements)
+        try SwiftTLA._when(report == .pending && recorded == maximumRequirements, "report == .pending && recorded == maximumRequirements does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(report != .pending)
+        try SwiftTLA._when(report != .pending, "report != .pending does not hold")
     }
 }
 

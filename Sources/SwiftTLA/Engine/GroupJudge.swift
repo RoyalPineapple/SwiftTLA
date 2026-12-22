@@ -424,6 +424,7 @@ struct GroupJudge {
                 case .judge(group: let _group_7):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_judge_0(contains: _group_7) else {
+                SwiftTLA._noteRefusal("_group_7 is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _group_7: _group_7, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -797,7 +798,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("12ba4c55fcb38c4eda7fd36c2b4ad4ad2e35b6e4724988f03b2e63b999728d40", _build + ":" + GroupJudgeOutputRequests._swiftTLAOutputDigest, [])
+        return ("cbe526f1b51827cc4751675ba870062d709573854473f3ca273850d268ac71ed", _build + ":" + GroupJudgeOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

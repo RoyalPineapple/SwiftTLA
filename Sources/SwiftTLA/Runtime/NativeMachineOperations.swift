@@ -323,9 +323,8 @@ public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
         return true
     }
 
-    /// The one successor. `reason` is the author's text of the `#when` that refused the step, for the error when there
-    /// is none.
-    public func selected(reason: String?) throws -> Snapshot {
+    /// The one successor. `reason` says why the step was refused, for the error when there is none.
+    public func selected(reason: String) throws -> Snapshot {
         switch self {
         case .none: throw GeneratedMachineError.noMatchingSuccessor(reason: reason)
         case .many: throw GeneratedMachineError.ambiguousAction

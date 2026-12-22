@@ -103,7 +103,7 @@ package struct LinkedPartition {
     }
 
     mutating func classify() throws {
-        try SwiftTLA._when(pc == .classify)
+        try SwiftTLA._when(pc == .classify, "pc == .classify does not hold")
         let state = next.count
         let signature = Signature(block: blocks[state], successors: continuations(state))
         let first = representatives[signature, default: state]
@@ -115,7 +115,7 @@ package struct LinkedPartition {
     }
 
     mutating func finishRound() throws {
-        try SwiftTLA._when(pc == .finishRound)
+        try SwiftTLA._when(pc == .finishRound, "pc == .finishRound does not hold")
         if blocks == next { pc = .done } else { pc = .classify }
         blocks = next
         next = []
@@ -124,7 +124,7 @@ package struct LinkedPartition {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        try SwiftTLA._when(pc == .done, "pc == .done does not hold")
     }
 
     var phaseMatchesRows: Bool {
@@ -1293,15 +1293,15 @@ package struct LinkedPartition {
     }
 
     func _swiftTLAChecks_classify() throws {
-        try SwiftTLA._when(pc == .classify)
+        try SwiftTLA._when(pc == .classify, "pc == .classify does not hold")
     }
 
     func _swiftTLAChecks_finishRound() throws {
-        try SwiftTLA._when(pc == .finishRound)
+        try SwiftTLA._when(pc == .finishRound, "pc == .finishRound does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        try SwiftTLA._when(pc == .done, "pc == .done does not hold")
     }
 }
 

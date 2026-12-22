@@ -48,7 +48,7 @@ struct RecursiveHelperContractTests {
         try machine.send(.post)
         // The entries now total 6, so the guard `total(entries) < 6` is false.
         #expect(Ledger.total(machine.state.entries) == 6)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try machine.send(.post) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.send(.post) }
         #expect(Ledger.length(machine.state.entries) == 5)
     }
 

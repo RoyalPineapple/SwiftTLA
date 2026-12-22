@@ -35,7 +35,7 @@ struct HelperFunctionContractTests {
         #expect(machine.state.shelves == [2, 2])
         // The guard reads `total(shelves) { level in level } < 4`, and the shelves now hold four items.
         #expect(Warehouse.total(machine.state.shelves) { $0 } == 4)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try machine.send(.restock) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.send(.restock) }
         try machine.send(.ship)
         try machine.send(.audit)
         #expect(machine.state.counted == 12)

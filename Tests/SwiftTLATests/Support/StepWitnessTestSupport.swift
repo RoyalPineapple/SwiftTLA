@@ -61,7 +61,7 @@ struct StepWitness<Machine: GeneratedModelMachine, Plain: Equatable> {
             #expect(reported.first?.snapshot == sent.snapshot)
         case .disabled:
             #expect(try successors(machine, action).isEmpty)
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try send(&sent, action) }
+            #expect { try send(&sent, action) } throws: { isRefusal($0) }
             #expect(sent.snapshot == prior)
         case .failure(let reason):
             #expect(throws: reason) { _ = try successors(machine, action) }

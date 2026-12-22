@@ -163,7 +163,7 @@ package struct ReplayControl {
     var validTraceCount: Bool { traceCount >= 0 }
 
     mutating func answerShape(hasAction: Bool) throws {
-        try SwiftTLA._when(phase == .shape)
+        try SwiftTLA._when(phase == .shape, "phase == .shape does not hold")
         observedAction = hasAction
         if step >= traceCount || ((step == 0) == hasAction) {
             verdict = .malformed
@@ -175,7 +175,7 @@ package struct ReplayControl {
     }
 
     mutating func answerBranch(hasEvidence: Bool, matchesArm: Bool) throws {
-        try SwiftTLA._when(phase == .branch)
+        try SwiftTLA._when(phase == .branch, "phase == .branch does not hold")
         observedBranchEvidence = hasEvidence
         observedBranchMatch = matchesArm
         if hasEvidence && !matchesArm {
@@ -188,7 +188,7 @@ package struct ReplayControl {
     }
 
     mutating func answerDispatch(succeeded: Bool) throws {
-        try SwiftTLA._when(phase == .dispatch)
+        try SwiftTLA._when(phase == .dispatch, "phase == .dispatch does not hold")
         observedDispatch = succeeded
         if succeeded {
             dispatched += 1
@@ -200,7 +200,7 @@ package struct ReplayControl {
     }
 
     mutating func answerConfiguration(matches: Bool) throws {
-        try SwiftTLA._when(phase == .configuration)
+        try SwiftTLA._when(phase == .configuration, "phase == .configuration does not hold")
         observedConfiguration = matches
         if matches {
             configurationsAccepted += 1
@@ -212,7 +212,7 @@ package struct ReplayControl {
     }
 
     mutating func answerSnapshot(matches: Bool) throws {
-        try SwiftTLA._when(phase == .snapshot)
+        try SwiftTLA._when(phase == .snapshot, "phase == .snapshot does not hold")
         observedSnapshot = matches
         if matches {
             matched += 1
@@ -1037,29 +1037,35 @@ package struct ReplayControl {
             switch action {
                 case .answerShape(hasAction: let _hasAction_1):
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasAction_1) else {
-                return []
+            SwiftTLA._noteRefusal("_hasAction_1 is not one of its @In values")
+            return []
             }
             return try Self._visitSuccessors0(from: _execution, _hasAction_1: _hasAction_1, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasEvidence_7) else {
+                SwiftTLA._noteRefusal("_hasEvidence_7 is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matchesArm_8) else {
+                SwiftTLA._noteRefusal("_matchesArm_8 is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _hasEvidence_7: _hasEvidence_7, _matchesArm_8: _matchesArm_8, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerDispatch(succeeded: let _succeeded_15):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_succeeded_15) else {
+                SwiftTLA._noteRefusal("_succeeded_15 is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _succeeded_15: _succeeded_15, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerConfiguration(matches: let _matches_21):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_21) else {
+                SwiftTLA._noteRefusal("_matches_21 is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors3(from: _execution, _matches_21: _matches_21, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerSnapshot(matches: let _matches_27):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_27) else {
+                SwiftTLA._noteRefusal("_matches_27 is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors4(from: _execution, _matches_27: _matches_27, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1865,7 +1871,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("a3704c0d1b9b2701be515f855389100dff28a85b9d0b6da357b965814d85dd98", _build, [])
+        return ("5f9369f75f708b7875ebc904d693982fcf96c14eae773032c9b267eead5faaa2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1891,23 +1897,23 @@ package struct ReplayControl {
     }
 
     func _swiftTLAChecks_answerShape(hasAction: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .shape)
+        try SwiftTLA._when(phase == .shape, "phase == .shape does not hold")
     }
 
     func _swiftTLAChecks_answerBranch(hasEvidence: @autoclosure () -> Bool, matchesArm: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .branch)
+        try SwiftTLA._when(phase == .branch, "phase == .branch does not hold")
     }
 
     func _swiftTLAChecks_answerDispatch(succeeded: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .dispatch)
+        try SwiftTLA._when(phase == .dispatch, "phase == .dispatch does not hold")
     }
 
     func _swiftTLAChecks_answerConfiguration(matches: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .configuration)
+        try SwiftTLA._when(phase == .configuration, "phase == .configuration does not hold")
     }
 
     func _swiftTLAChecks_answerSnapshot(matches: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .snapshot)
+        try SwiftTLA._when(phase == .snapshot, "phase == .snapshot does not hold")
     }
 }
 

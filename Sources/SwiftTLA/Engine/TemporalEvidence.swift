@@ -214,7 +214,7 @@ package struct TemporalEvidence {
     }
 
     mutating func decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         missing = Self.missingGoal(traversal: traversal, view: viewOmitted, fingerprint: fingerprintOmitted)
         request = Self.request(traversal: traversal, hasBoundary: hasBoundary)
         decision = Self.decision(hasBoundary: hasBoundary, boundaryLength: boundaryLength, hasRetainedSafety: hasRetainedSafety,
@@ -224,7 +224,7 @@ package struct TemporalEvidence {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(finished) }
+    mutating func Terminating() throws { try SwiftTLA._when(finished, "finished does not hold") }
 
     var missingGoalRespectsSearchScope: Bool {
         !finished || ((missing == .unreachable) == (!viewOmitted && !fingerprintOmitted && !traversal)
@@ -1371,11 +1371,11 @@ package struct TemporalEvidence {
     }
 
     func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

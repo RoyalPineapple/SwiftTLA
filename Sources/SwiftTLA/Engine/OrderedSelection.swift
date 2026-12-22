@@ -81,7 +81,7 @@ package struct OrderedSelection {
     }
 
     mutating func scan() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         let answer = Self.decision(position: position, count: matches.count,
             matches: position < matches.count && matches[position])
         if answer == Decision.advance {
@@ -93,7 +93,7 @@ package struct OrderedSelection {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(finished) }
+    mutating func Terminating() throws { try SwiftTLA._when(finished, "finished does not hold") }
 
     var earlierMembersDidNotMatch: Bool {
         position >= 0 && position <= matches.count && (0..<position).allSatisfy { earlier in !matches[earlier] }
@@ -942,11 +942,11 @@ package struct OrderedSelection {
     }
 
     func _swiftTLAChecks_scan() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

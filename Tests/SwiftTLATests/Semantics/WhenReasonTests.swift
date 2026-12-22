@@ -33,11 +33,21 @@ struct WhenReasonTests {
         try deli.send(.collect(number: 1))
     }
 
-    @Test("A #when without a reason refuses with none")
-    func noReasonGivesNone() throws {
+    @Test("A #when without a reason gives its condition as written")
+    func noReasonGivesTheCondition() throws {
         var deli = try ReasonDeli.Machine.makeMachine()
         for _ in 0..<2 { try deli.send(.order) }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: nil)) { try deli.send(.order) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "lastTicket < 2 does not hold")) {
+            try deli.send(.order)
+        }
+    }
+
+    @Test("An argument outside its @In values says so")
+    func argumentOutsideItsValues() throws {
+        var deli = try ReasonDeli.Machine.makeMachine()
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "number is not one of its @In values")) {
+            try deli.send(.make(number: 3))
+        }
     }
 
     @Test("Step carries the reason too")

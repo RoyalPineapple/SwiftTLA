@@ -126,7 +126,7 @@ struct FairGroupSearch {
     }
 
     mutating func findFairGroups() throws {
-        try SwiftTLA._when(phase == .ready)
+        try SwiftTLA._when(phase == .ready, "phase == .ready does not hold")
         try splitter.split(Set(1..<nodeCount + 1))
         phase = .searching
     }
@@ -136,7 +136,7 @@ struct FairGroupSearch {
     /// This wants to be `@Process run() { while try await judgeNext() {} }`, but a model that holds members
     /// cannot have a process of its own yet, so the caller drives it, and promises to (`@Fair`).
     mutating func judgeNext() throws {
-        try SwiftTLA._when(phase == .searching && !splitter.asked)
+        try SwiftTLA._when(phase == .searching && !splitter.asked, "phase == .searching && !splitter.asked does not hold")
         if !retry.isEmpty {
             try splitter.split(retry)
             retry = []
@@ -1507,11 +1507,11 @@ struct FairGroupSearch {
     }
 
     func _swiftTLAChecks_findFairGroups() throws {
-        try SwiftTLA._when(phase == .ready)
+        try SwiftTLA._when(phase == .ready, "phase == .ready does not hold")
     }
 
     func _swiftTLAChecks_judgeNext() throws {
-        try SwiftTLA._when(phase == .searching && !splitter.asked)
+        try SwiftTLA._when(phase == .searching && !splitter.asked, "phase == .searching && !splitter.asked does not hold")
     }
 
     func _swiftTLAMovedChecks_findFairGroups(_ _swiftTLAMoving: Int) throws {

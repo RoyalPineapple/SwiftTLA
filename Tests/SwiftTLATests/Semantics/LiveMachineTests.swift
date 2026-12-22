@@ -51,7 +51,7 @@ struct LiveMachineTests {
         // The muted chime refuses the ring, so the message waits and fills the door.
         #expect(try machine.send(.press) == [.clicked])
         let before = machine.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try machine.send(.press) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.send(.press) }
         #expect(machine.snapshot == before)
     }
 
@@ -59,7 +59,7 @@ struct LiveMachineTests {
     func neverIdleThrows() throws {
         var machine = try Spinner.Machine.makeMachine()
         let start = machine.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try machine.send(.spin) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.send(.spin) }
         #expect(machine.snapshot == start)
 
         let bound = SystemScheduling.maximumInsideSteps()

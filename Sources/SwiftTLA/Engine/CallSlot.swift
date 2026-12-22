@@ -7,20 +7,20 @@ struct CallSlot {
     private(set) var won = false
 
     mutating func begin(@In([1, 2]) at: Int) throws {
-        try SwiftTLA._when(!answered)
-        try SwiftTLA._when(!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true))
+        try SwiftTLA._when(!answered, "!answered does not hold")
+        try SwiftTLA._when(!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true), "!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true) does not hold")
         site = at
     }
 
     mutating func receive(@In([1, 2]) from: Int, @In([1, 2]) recipient: Int, value: Bool) throws {
-        try SwiftTLA._when(AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient))
+        try SwiftTLA._when(AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient), "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")
         site = 0
         answered = true
         won = value
     }
 
     mutating func remove() throws {
-        try SwiftTLA._when(site != 0)
+        try SwiftTLA._when(site != 0, "site != 0 does not hold")
         site = 0
         answered = false
         won = false
@@ -405,18 +405,22 @@ struct CallSlot {
                 case .begin(at: let _at_1):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_begin_0(contains: _at_1) else {
+                SwiftTLA._noteRefusal("_at_1 is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _at_1: _at_1, model: _loaded, checking: &context, visit)
             case .receive(from: let _from_4, recipient: let _recipient_6, value: let _value_7):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_receive_0(contains: _from_4) else {
+                SwiftTLA._noteRefusal("_from_4 is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_receive_1(contains: _recipient_6) else {
+                SwiftTLA._noteRefusal("_recipient_6 is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_value_7) else {
+                SwiftTLA._noteRefusal("_value_7 is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _from_4: _from_4, _recipient_6: _recipient_6, _value_7: _value_7, model: _loaded, checking: &context, visit)
@@ -840,7 +844,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("1771998ae70a61e4b337162ba3831adb1e446921de5b06982ae119df256f121d", _build, [])
+        return ("4a966a221623691ce294caf8dfae7ed20df286c15bb84ce3dce368f0d73b31f8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -866,18 +870,18 @@ struct CallSlot {
     }
 
     func _swiftTLAChecks_begin(at: @autoclosure () -> Int) throws {
-        try SwiftTLA._when(!answered)
-        try SwiftTLA._when(!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true))
+        try SwiftTLA._when(!answered, "!answered does not hold")
+        try SwiftTLA._when(!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true), "!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true) does not hold")
     }
 
     func _swiftTLAChecks_receive(from: @autoclosure () -> Int, recipient: @autoclosure () -> Int, value: @autoclosure () -> Bool) throws {
         let from = from()
         let recipient = recipient()
-        try SwiftTLA._when(AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient))
+        try SwiftTLA._when(AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient), "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")
     }
 
     func _swiftTLAChecks_remove() throws {
-        try SwiftTLA._when(site != 0)
+        try SwiftTLA._when(site != 0, "site != 0 does not hold")
     }
 }
 

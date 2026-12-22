@@ -145,7 +145,7 @@ package struct WitnessSelection {
     }
 
     mutating func consider() throws {
-        try SwiftTLA._when(!finished && considered < keys.count)
+        try SwiftTLA._when(!finished && considered < keys.count, "!finished && considered < keys.count does not hold")
         let next = considered + 1
         let incumbent = selected == 0 ? [] : keys[selected - 1]
         if Self.prefers(keys[next - 1], over: incumbent) {
@@ -155,13 +155,13 @@ package struct WitnessSelection {
     }
 
     mutating func finish() throws {
-        try SwiftTLA._when(!finished && considered == keys.count)
+        try SwiftTLA._when(!finished && considered == keys.count, "!finished && considered == keys.count does not hold")
         finished = true
     }
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 
     /// Independently specifies the order: either an identical prefix with fewer elements (or the same key), or a
@@ -1131,15 +1131,15 @@ package struct WitnessSelection {
     }
 
     func _swiftTLAChecks_consider() throws {
-        try SwiftTLA._when(!finished && considered < keys.count)
+        try SwiftTLA._when(!finished && considered < keys.count, "!finished && considered < keys.count does not hold")
     }
 
     func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(!finished && considered == keys.count)
+        try SwiftTLA._when(!finished && considered == keys.count, "!finished && considered == keys.count does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

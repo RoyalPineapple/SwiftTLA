@@ -16,19 +16,19 @@ struct LevelCompletion {
     private(set) var limited = false
 
     mutating func reserve(@In([1, 2]) source: Int, @In([1, 2]) target: Int) throws {
-        try SwiftTLA._when(targets[source - 1] == 0)
+        try SwiftTLA._when(targets[source - 1] == 0, "targets[source - 1] == 0 does not hold")
         targets[source - 1] = target
         if firstWriter[target - 1] == 0 { firstWriter[target - 1] = source }
     }
 
     mutating func complete(@In([1, 2]) source: Int, @In([false, true]) violation: Bool) throws {
-        try SwiftTLA._when(targets[source - 1] != 0 && !returned[source - 1])
+        try SwiftTLA._when(targets[source - 1] != 0 && !returned[source - 1], "targets[source - 1] != 0 && !returned[source - 1] does not hold")
         failed[source - 1] = violation
         returned[source - 1] = true
     }
 
     mutating func publish() throws {
-        try SwiftTLA._when(!published && returned[0] && returned[1])
+        try SwiftTLA._when(!published && returned[0] && returned[1], "!published && returned[0] && returned[1] does not hold")
         published = true
         if failed[0] || failed[1] {
             winner = failed[0] ? 1 : 2
@@ -590,18 +590,22 @@ struct LevelCompletion {
                 case .reserve(source: let _source_1, target: let _target_3):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_reserve_0(contains: _source_1) else {
+                SwiftTLA._noteRefusal("_source_1 is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_reserve_1(contains: _target_3) else {
+                SwiftTLA._noteRefusal("_target_3 is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _source_1: _source_1, _target_3: _target_3, model: _loaded, checking: &context, visit)
             case .complete(source: let _source_7, violation: let _violation_9):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_complete_0(contains: _source_7) else {
+                SwiftTLA._noteRefusal("_source_7 is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_complete_1(contains: _violation_9) else {
+                SwiftTLA._noteRefusal("_violation_9 is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _source_7: _source_7, _violation_9: _violation_9, model: _loaded, checking: &context, visit)
@@ -1165,7 +1169,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("f7c1e252fb38be8be794bb9f6b37c14b7e9a1e83c84c65b707f4b693086ca970", _build, [])
+        return ("04fb2a278caebf6a719928c116878fad424ab16e2e5bb0c5adb78028e2ee4b2e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1192,16 +1196,16 @@ struct LevelCompletion {
 
     func _swiftTLAChecks_reserve(source: @autoclosure () -> Int, target: @autoclosure () -> Int) throws {
         let source = source()
-        try SwiftTLA._when(targets[source - 1] == 0)
+        try SwiftTLA._when(targets[source - 1] == 0, "targets[source - 1] == 0 does not hold")
     }
 
     func _swiftTLAChecks_complete(source: @autoclosure () -> Int, violation: @autoclosure () -> Bool) throws {
         let source = source()
-        try SwiftTLA._when(targets[source - 1] != 0 && !returned[source - 1])
+        try SwiftTLA._when(targets[source - 1] != 0 && !returned[source - 1], "targets[source - 1] != 0 && !returned[source - 1] does not hold")
     }
 
     func _swiftTLAChecks_publish() throws {
-        try SwiftTLA._when(!published && returned[0] && returned[1])
+        try SwiftTLA._when(!published && returned[0] && returned[1], "!published && returned[0] && returned[1] does not hold")
     }
 }
 

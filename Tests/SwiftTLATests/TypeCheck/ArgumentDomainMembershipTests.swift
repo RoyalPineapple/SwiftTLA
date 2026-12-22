@@ -46,7 +46,7 @@ struct ArgumentDomainMembershipTests {
         try machine.send(.complete(report: .init(attempt: 1, verdict: .accepted)))
         #expect(machine.state.accepted == 1)
         let before = machine.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) {
             try machine.send(.complete(report: .init(attempt: 0, verdict: .accepted)))
         }
         #expect(machine.snapshot == before)
@@ -103,7 +103,7 @@ struct ArgumentDomainMembershipTests {
                     #expect(sent.snapshot == visited.first, "\(action)")
                     members += 1
                 } else {
-                    #expect(throws: GeneratedMachineError.noMatchingSuccessor(), "\(action)") { try sent.send(action) }
+                    #expect("\(action)") { try sent.send(action) } throws: { isRefusal($0) }
                     #expect(sent.snapshot == machine.snapshot)
                 }
             }
@@ -117,7 +117,7 @@ struct ArgumentDomainMembershipTests {
         var machine = try Shapes.Machine.makeMachine(configuration: .init(limit: 3, skip: 7, wide: true))
         // Zero is not an argument of `inUnion`.
         #expect(try !machine.isEnabled(.probeUnion))
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try machine.send(.probeUnion) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.send(.probeUnion) }
         try machine.send(.inUnion(value: -3))
         // Two, the number `inUnion` records, is in the range.
         #expect(try machine.isEnabled(.probeUnion))
@@ -160,8 +160,8 @@ struct ArgumentDomainMembershipTests {
         }
         // A value outside the domain is refused, one inside it is taken.
         var sent = machine
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try sent.send(.sized(size: 1)) }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try sent.send(.lit(light: .amber)) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try sent.send(.sized(size: 1)) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try sent.send(.lit(light: .amber)) }
         try sent.send(.sized(size: 7))
         #expect(sent.state.last == 7)
     }

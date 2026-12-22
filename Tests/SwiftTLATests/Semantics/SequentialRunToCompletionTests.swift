@@ -49,8 +49,8 @@ struct SequentialRunToCompletionTests {
         // One `add` for each element, one more `add` to leave the loop, then `record`.
         for _ in 0...input.count { try stepped.step(.add) }
         try stepped.step(.record)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try stepped.step(.add) }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try stepped.step(.record) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try stepped.step(.add) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try stepped.step(.record) }
 
         var run = start
         let steps = try run.runToCompletion(maximumSteps: input.count + 2)

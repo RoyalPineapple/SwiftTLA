@@ -354,7 +354,7 @@ package struct AdmissionPolicy {
     }
 
     mutating func decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         viewFirst = Self.identityBeforeInitialClaims(view: usesView)
         checkInitial = Self.initialClaimsRequired(view: usesView, admitted: stateAdmitted, known: knownIdentity)
         beforeIdentity = Self.successorBeforeIdentity(permitted: actionPermitted, view: usesView)
@@ -1595,7 +1595,7 @@ package struct AdmissionPolicy {
     }
 
     func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 }
 

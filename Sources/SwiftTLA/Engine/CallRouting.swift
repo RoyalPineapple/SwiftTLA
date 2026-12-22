@@ -46,21 +46,21 @@ struct CallRouting {
     private(set) var replaced = false
 
     mutating func askFirst() throws {
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2))
+        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2), "AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2) does not hold")
         try first.begin(at: 1)
         inbox.append(1)
     }
 
     mutating func askSecond() throws {
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2))
+        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2), "AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2) does not hold")
         try second.begin(at: 2)
         inbox.append(2)
     }
 
     mutating func serve() throws {
-        try SwiftTLA._when(!inbox.isEmpty)
+        try SwiftTLA._when(!inbox.isEmpty, "!inbox.isEmpty does not hold")
         let depth = reply == 0 ? 0 : 1
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1))
+        try SwiftTLA._when(AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1), "AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1) does not hold")
         let caller = inbox[0]
         if winner == 0 { winner = caller }
         reply = caller
@@ -68,7 +68,7 @@ struct CallRouting {
     }
 
     mutating func replace() throws {
-        try SwiftTLA._when(!replaced)
+        try SwiftTLA._when(!replaced, "!replaced does not hold")
         try first.remove()
         replaced = true
         inbox = inbox.map { caller in AdmissionRules.retiresCaller(sameRole: caller == 1, sameCopy: true) ? -1 : caller }
@@ -77,7 +77,7 @@ struct CallRouting {
     }
 
     mutating func deliver() throws {
-        try SwiftTLA._when(reply != 0)
+        try SwiftTLA._when(reply != 0, "reply != 0 does not hold")
         if reply == 1 {
             try first.receive(from: 1, recipient: 1, value: winner == 1)
         } else if reply == 2 {
@@ -1390,25 +1390,25 @@ struct CallRouting {
     }
 
     func _swiftTLAChecks_askFirst() throws {
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2))
+        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2), "AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2) does not hold")
     }
 
     func _swiftTLAChecks_askSecond() throws {
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2))
+        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2), "AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2) does not hold")
     }
 
     func _swiftTLAChecks_serve() throws {
-        try SwiftTLA._when(!inbox.isEmpty)
+        try SwiftTLA._when(!inbox.isEmpty, "!inbox.isEmpty does not hold")
         let depth = reply == 0 ? 0 : 1
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1))
+        try SwiftTLA._when(AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1), "AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1) does not hold")
     }
 
     func _swiftTLAChecks_replace() throws {
-        try SwiftTLA._when(!replaced)
+        try SwiftTLA._when(!replaced, "!replaced does not hold")
     }
 
     func _swiftTLAChecks_deliver() throws {
-        try SwiftTLA._when(reply != 0)
+        try SwiftTLA._when(reply != 0, "reply != 0 does not hold")
     }
 
     func _swiftTLAMovedChecks_askFirst(_ _swiftTLAMoving: Int) throws {

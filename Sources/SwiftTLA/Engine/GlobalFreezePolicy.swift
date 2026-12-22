@@ -67,7 +67,7 @@ package struct GlobalFreezePolicy {
     }
 
     mutating func decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         admitted = Self.permits(firstHits: firstHits, changed: changed, level: successorLevel)
         result = admitted ? Self.recordedHits(firstHits: firstHits, containsGoal: containsGoal, level: successorLevel) : firstHits
         finished = true
@@ -1010,7 +1010,7 @@ package struct GlobalFreezePolicy {
     }
 
     func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 }
 

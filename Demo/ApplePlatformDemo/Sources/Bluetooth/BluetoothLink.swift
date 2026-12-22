@@ -44,48 +44,48 @@ public struct BluetoothLink {
         fileprivate(set) public var phase: Phase = Phase.unknown
 
         @Action mutating func unknown() throws {
-            try #when(phase != .unknown)
+            try #when(phase != .unknown, "Bluetooth is already unknown")
             phase = .unknown
             outputs.connectionsLost()
         }
 
         @Action mutating func poweredOn() throws {
-            try #when(phase != .poweredOn && phase != .scanning)
+            try #when(phase != .poweredOn && phase != .scanning, "Bluetooth is already on")
             phase = .poweredOn
         }
 
         @Action mutating func poweredOff() throws {
-            try #when(phase != .poweredOff)
+            try #when(phase != .poweredOff, "Bluetooth is already off")
             phase = .poweredOff
             outputs.connectionsLost()
         }
 
         @Action mutating func resetting() throws {
-            try #when(phase != .resetting)
+            try #when(phase != .resetting, "Bluetooth is already resetting")
             phase = .resetting
             outputs.connectionsLost()
         }
 
         @Action mutating func unsupported() throws {
-            try #when(phase != .unsupported)
+            try #when(phase != .unsupported, "Bluetooth is already unsupported")
             phase = .unsupported
             outputs.connectionsLost()
         }
 
         @Action mutating func unauthorized() throws {
-            try #when(phase != .unauthorized)
+            try #when(phase != .unauthorized, "Bluetooth is already unauthorized")
             phase = .unauthorized
             outputs.connectionsLost()
         }
 
         @Action mutating func startScan() throws {
-            try #when(phase == .poweredOn)
+            try #when(phase == .poweredOn, "Scan only while Bluetooth is on and idle")
             phase = .scanning
             outputs.startScanning()
         }
 
         @Action mutating func stopScan() throws {
-            try #when(phase == .scanning)
+            try #when(phase == .scanning, "Not scanning")
             phase = .poweredOn
             outputs.stopScanning()
         }
@@ -112,40 +112,40 @@ public struct BluetoothLink {
         fileprivate(set) public var phase: Phase = Phase.disconnected
 
         @Action mutating func connect() throws {
-            try #when(phase == .disconnected)
+            try #when(phase == .disconnected, "Already connecting or connected")
             phase = .connecting
             outputs.requestLink()
         }
 
         @Action mutating func connected() throws {
-            try #when(phase == .connecting)
+            try #when(phase == .connecting, "Not connecting")
             phase = .connected
         }
 
         @Action mutating func beginDiscovery() throws {
-            try #when(phase == .connected)
+            try #when(phase == .connected, "Not connected")
             phase = .discovering
             outputs.discoverServices()
         }
 
         @Action mutating func finishDiscovery() throws {
-            try #when(phase == .discovering)
+            try #when(phase == .discovering, "Not discovering services")
             phase = .ready
         }
 
         @Action mutating func discoveryFailed() throws {
-            try #when(phase == .discovering)
+            try #when(phase == .discovering, "Not discovering services")
             phase = .connected
         }
 
         @Action mutating func cancelConnection() throws {
-            try #when(phase != .disconnected && phase != .disconnecting)
+            try #when(phase != .disconnected && phase != .disconnecting, "Nothing to cancel")
             phase = .disconnecting
             outputs.closeConnection()
         }
 
         @Action mutating func disconnect() throws {
-            try #when(phase != .disconnected)
+            try #when(phase != .disconnected, "Already disconnected")
             phase = .disconnected
         }
 

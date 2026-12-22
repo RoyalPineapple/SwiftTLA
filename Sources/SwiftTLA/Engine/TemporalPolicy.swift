@@ -477,7 +477,7 @@ package struct TemporalPolicy {
     }
 
     mutating func decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         plan = Self.route(kind, safetyPrefixes: safetyPrefixes, fairnessAvailable: fairnessAvailable)
         failure = Self.graphFailure(complete: complete, initials: initialsValid, topology: topologyValid, actions: actionsValid)
         selection = Self.select(previous: previous, child: child, conditional: kind == .conditional)
@@ -489,7 +489,7 @@ package struct TemporalPolicy {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(finished) }
+    mutating func Terminating() throws { try SwiftTLA._when(finished, "finished does not hold") }
 
     var routeHonorsFormula: Bool {
         !finished || ((plan == .conjunction) == (kind == .conjunction)
@@ -2030,11 +2030,11 @@ package struct TemporalPolicy {
     }
 
     func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

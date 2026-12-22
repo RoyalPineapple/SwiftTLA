@@ -44,7 +44,7 @@ final class ChoiceScript: Sendable {
     /// The index of the next choice among `count` values. A choice among no values refuses the action.
     @inlinable
     func choose(among count: Int) throws -> Int {
-        guard Self.offersChoice(count: count) else { throw Refused() }
+        guard Self.offersChoice(count: count) else { throw Refused(reason: "A #oneOf has no value to choose") }
         return run.withLock {
             let position = $0.taken.count
             let index = Self.choiceIndex(script: $0.script, position: position)
@@ -172,13 +172,13 @@ final class _ChoiceOrder<Element: Sendable>: _AnyChoiceOrder {
 }
 
 /// The step is not enabled in this state: `#when` found its condition false, or `#oneOf` had no value to give.
-/// The run stops and the state does not change. `reason` is the author's text of the `#when` that said no.
+/// The run stops and the state does not change. `reason` says why, for the application.
 @usableFromInline
 struct Refused: Error, Sendable {
-    @usableFromInline let reason: StaticString?
+    @usableFromInline let reason: StaticString
 
     @inlinable
-    init(reason: StaticString? = nil) { self.reason = reason }
+    init(reason: StaticString) { self.reason = reason }
 }
 
 /// The first reason a refused run gave while one application step was being worked out. A check installs none, so
@@ -198,9 +198,18 @@ final class RefusalReasons: Sendable {
 
     /// Runs `body` and gives its result with the first reason a run inside it gave.
     @usableFromInline
-    static func collecting<Result>(_ body: () throws -> Result) rethrows -> (Result, reason: String?) {
+    static func collecting<Result>(_ body: () throws -> Result) rethrows -> (Result, reason: String) {
         let reasons = RefusalReasons()
         let result = try $current.withValue(reasons, operation: body)
-        return (result, reasons.first.withLock { $0 })
+        return (result, reasons.first.withLock { $0 } ?? unexplained)
     }
+
+    /// The reason when no run gave one.
+    static let unexplained = "No step of this action can be taken in this state"
+}
+
+/// Notes why a generated machine found no step: a sent argument outside its `@In` values.
+@_documentation(visibility: internal)
+public func _noteRefusal(_ reason: StaticString) {
+    RefusalReasons.note(reason)
 }

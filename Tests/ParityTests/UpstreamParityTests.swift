@@ -79,7 +79,7 @@ struct UpstreamParityTests {
                     #expect(enabled.contains(action) == !successors.isEmpty)
                     var next = machine
                     guard let successor = successors.first else {
-                        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try next.send(action) }
+                        #expect { try next.send(action) } throws: { isRefusal($0) }
                         #expect(next.state == machine.state)
                         continue
                     }
@@ -140,7 +140,7 @@ struct UpstreamParityTests {
                     var sent = machine
                     switch candidates.count {
                     case 0:
-                        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try sent.send(action) }
+                        #expect { try sent.send(action) } throws: { isRefusal($0) }
                         #expect(sent.snapshot == machine.snapshot)
                     case 1:
                         let transitionBefore = sent.state

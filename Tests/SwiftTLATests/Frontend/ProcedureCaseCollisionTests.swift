@@ -28,7 +28,7 @@ struct ProcedureCaseCollisionTests {
         #expect(try Machine._systemFormalCall(for: .procedure_Measure_done).name == "Manual")
         #expect(try Machine._systemFormalCall(for: .Terminating).name == "Terminating_2")
         for action in [Action.procedure_Measure_done_2, .Terminating_3] {
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) {
                 _ = try Machine._systemFormalCall(for: action)
             }
         }
@@ -38,7 +38,7 @@ struct ProcedureCaseCollisionTests {
         ]
         for row in rows {
             #expect(try machine.enabledActions() == [row.action])
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) {
                 _ = try machine._liveInputOutcomes(row.action)
             }
             try machine.step(row.action)
@@ -48,7 +48,7 @@ struct ProcedureCaseCollisionTests {
 
         #expect(try Set(machine.enabledActions()) == [.procedure_Measure_done, .Terminating_3])
         let finished = machine.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) {
             _ = try machine._liveInputOutcomes(.Terminating_3)
         }
         try machine.step(.Terminating_3)

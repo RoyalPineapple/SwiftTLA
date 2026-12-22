@@ -6,11 +6,12 @@
 /// `try #when(condition)` or `try #when(condition, "reason")`: enables the step only when `condition` holds.
 ///
 /// A false condition stops the step. Its writes go to a copy of the state, so none of them lands. An application that
-/// sends the action gets `reason` in the `GeneratedMachineError.noMatchingSuccessor` it throws.
+/// sends the action gets `reason` in the `GeneratedMachineError.noMatchingSuccessor` it throws: the author's, or the
+/// condition's own text that the macro writes for a `#when` without one.
 @_documentation(visibility: internal)
 @inlinable
 @inline(__always)
-public func _when(_ condition: Bool, _ reason: StaticString? = nil) throws {
+public func _when(_ condition: Bool, _ reason: StaticString) throws {
     if !condition { throw Refused(reason: reason) }
 }
 

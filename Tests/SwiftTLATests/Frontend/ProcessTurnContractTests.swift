@@ -15,7 +15,7 @@ struct ProcessTurnContractTests {
         for (count, value) in [(1, 1), (2, 3)] {
             let before = machine.snapshot
             #expect(try machine.enabledActions() == [.scan])
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try machine.step(.record) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.step(.record) }
             #expect(machine.snapshot == before)
             try machine.step(.scan)
             #expect(machine.state.count == count)
@@ -126,7 +126,7 @@ struct ProcessTurnContractTests {
         }
 
         let before = machine.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try machine.step(.settle) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.step(.settle) }
         #expect(machine.snapshot == before)
         let successors = try machine.successors(for: .transfer)
         try #require(successors.count == 1)
@@ -219,7 +219,7 @@ struct ProcessTurnContractTests {
         let firstResult = try machine.formalProjection(of: first)
         #expect(firstResult.value(for: saved) == .function([.int(1): .int(1), .int(2): .int(0)]))
         #expect(firstResult.value(for: pc) == .function([.int(1): .string("record"), .int(2): .string("reserve")]))
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try machine.step(.record(process: 2)) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.step(.record(process: 2)) }
         #expect(machine.snapshot == first)
         try machine.step(.reserve(process: 2))
         let bothResults = try machine.formalProjection(of: machine.snapshot)

@@ -18,7 +18,7 @@ extension ExecutableFieldIdentityTests {
             #expect(try first.isEnabled(rejected) == false)
             #expect(try first.successors(for: rejected).isEmpty)
             var trial = first
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) {
                 try trial.step(rejected)
             }
             #expect(trial.snapshot == first.snapshot)

@@ -199,9 +199,9 @@ In the [Ticket Office](../Demo/ApplePlatformDemo/Sources/TicketBooking/TicketOff
 
 ```swift
 @Action mutating func begin(@In(Self.buyers) buyer: Int) throws {
-    try #when(booked.isEmpty)
-    try #when(!pending.contains(buyer))
-    try #when(!reserveFirst || pending.isEmpty)
+    try #when(booked.isEmpty, "The seat is already booked")
+    try #when(!pending.contains(buyer), "This buyer is already waiting for approval")
+    try #when(!reserveFirst || pending.isEmpty, "Another buyer holds the reservation")
     pending.insert(buyer)
 }
 ```

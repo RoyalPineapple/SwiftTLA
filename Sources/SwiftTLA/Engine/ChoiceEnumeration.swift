@@ -163,7 +163,7 @@ package struct ChoiceEnumeration {
 
     /// The run in progress asks its next choice and takes the value its script names, or the first.
     mutating func ask() throws {
-        try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]))
+        try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]), "phase == .running && Self.offersChoice(count: offered[node - 1]) does not hold")
         let index = Self.choiceIndex(script: script, position: taken.count)
         if !Self.hasCachedOrder(orders: orderCount, position: taken.count) {
             orderNodes.append(node)
@@ -176,7 +176,7 @@ package struct ChoiceEnumeration {
 
     /// The run in progress ends; the next one starts, or the enumeration stops.
     mutating func endRun() throws {
-        try SwiftTLA._when(phase == .running && offered[node - 1] == 0)
+        try SwiftTLA._when(phase == .running && offered[node - 1] == 0, "phase == .running && offered[node - 1] == 0 does not hold")
         ended[node - 1] += 1
         if Self.hasNext(taken: taken, sizes: sizes) {
             let next = Self.nextScript(taken: taken, sizes: sizes)
@@ -193,7 +193,7 @@ package struct ChoiceEnumeration {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(phase == .done)
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 
     // A script only names a value its choice offers.
@@ -1311,15 +1311,15 @@ package struct ChoiceEnumeration {
     }
 
     func _swiftTLAChecks_ask() throws {
-        try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]))
+        try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]), "phase == .running && Self.offersChoice(count: offered[node - 1]) does not hold")
     }
 
     func _swiftTLAChecks_endRun() throws {
-        try SwiftTLA._when(phase == .running && offered[node - 1] == 0)
+        try SwiftTLA._when(phase == .running && offered[node - 1] == 0, "phase == .running && offered[node - 1] == 0 does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done)
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 
