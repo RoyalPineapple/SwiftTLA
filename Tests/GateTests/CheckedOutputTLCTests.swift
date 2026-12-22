@@ -146,6 +146,25 @@ struct CheckedOutputTLCTests {
         #expect(!stdout.contains("Overflow when computing"), "\(stdout)")
     }
 
+    /// Each array loop binds its own position, so nested loops and a membership test inside one are valid TLA+.
+    @Test func nestedArrayLoopsBindTheirOwnPositions() throws {
+        let model = try GateTests.model("""
+            @TLAModel struct NestedLoops {
+                private(set) var xs = [1, 2]
+                private(set) var ys = [10, 20]
+                private(set) var sums: [[Int]] = []
+                private(set) var found: [Bool] = []
+                @Action mutating func fill() {
+                    sums = xs.map { x in ys.map { y in x + y } }
+                    found = xs.map { x in ys.contains(x * 10) }
+                }
+            }
+            """)
+        let filled = "found=<<TRUE,TRUE>>,sums=<<<<11,21>>,<<12,22>>>>,xs=<<1,2>>,ys=<<10,20>>"
+        let start = "found=<<>>,sums=<<>>,xs=<<1,2>>,ys=<<10,20>>"
+        #expect(try graph(model, count: 2) == [start, "\(start) -fill-> \(filled)", "\(filled) -fill-> \(filled)"])
+    }
+
     @Test func literalContext() throws {
         let start = "requestedEffects=<<>>,sent=FALSE"
         let end = "requestedEffects=<<[empty|->[items|-><<>>,names|-><<>>,status|->\"none\"]]>>,sent=TRUE"
