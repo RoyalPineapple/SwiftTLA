@@ -28,20 +28,35 @@ extension Gate.Result {
                 throw EvidenceFormatError.invalidField(record: Spec.name, field: "member declaration")
             }
         }
-        let plan = try request.linkedSearch(initial: initial, maximumStates: 1_000_000)
-        var rows: [String: [LinkedEncoding.Row]] = [:]
-        guard let tables = try? plan.comparisonRows() else { return try model.exported() }
+        let plan = try request.linkedSearch(initial: initial, maximumStates: defaultCheckStateLimit)
+        let rows = try LinkedEncoding.comparisonRows(plan.comparisonRows(), of: model)
+        return try model.exported(linked: LinkedEncoding(model: model, rows: rows, stateChecksOnly: stateChecksOnly))
+    }
+}
+
+/// The state limit of a default `#check`. The linked search reduces roles only at this limit.
+private let defaultCheckStateLimit = 1_000_000
+
+extension LinkedEncoding {
+    /// The rows of each linked role's table, in the checked schema of the role's field. A projection that does not
+    /// match that schema field for field is an error: the native graph and the export would describe different states.
+    package static func comparisonRows(
+        _ tables: [(role: String, values: [(TLARecord, Int)])], of model: Model
+    ) throws -> [String: [Row]] {
+        var rows: [String: [Row]] = [:]
         for (role, values) in tables {
             guard let field = model.fields.first(where: { $0.name.swift == "$" + role }),
-                  case .record(let record) = field.type else { return try model.exported() }
+                  case .record(let record) = field.type else {
+                throw EvidenceFormatError.invalidField(record: model.name.swift, field: "$" + role)
+            }
             for (projection, block) in values {
-                guard case .record(let parts) = LinkedEncoding.Scalar(.record(projection), as: .record(record)) else {
-                    return try model.exported()
+                guard case .record(let parts) = Scalar(.record(projection), as: .record(record)) else {
+                    throw EvidenceFormatError.invalidField(record: model.name.swift, field: "$" + role)
                 }
                 rows[role, default: []].append(.init(values: parts, block: block))
             }
         }
-        return try model.exported(linked: LinkedEncoding(model: model, rows: rows, stateChecksOnly: stateChecksOnly))
+        return rows
     }
 }
 
@@ -51,6 +66,7 @@ private extension LinkedEncoding.Scalar {
         case (.int(let number), .int): self = .int(number)
         case (.bool(let flag), .bool): self = .bool(flag)
         case (.record(let record), .record(let schema)):
+            guard record.fields.count == schema.fields.count else { return nil }
             var parts: [Self] = []
             for field in schema.fields {
                 guard let raw = record.value(named: field.name), let part = Self(raw, as: field.type) else { return nil }
