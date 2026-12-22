@@ -7,8 +7,8 @@
 | Guide | What it covers |
 | --- | --- |
 | [Getting started](GettingStarted.md) | Add the package, write a first model, check it in a test. |
-| [Authoring guide](AuthoringGuide.md) | Every SwiftTLA word: what it means, the rule behind it, and a short example. Read this second. |
-| [SwiftTLA in practice](SwiftTLAInPractice.md) | Real bugs found in the demo apps: a double booking, a lost camera clip, a merge that drops values. |
+| [Authoring guide](AuthoringGuide.md) | Every SwiftTLA word: what it means, the rule behind it, and a short example. The main guide. |
+| [SwiftTLA in practice](SwiftTLAInPractice.md) | What the checks find in the demo apps: an actor that sells one seat twice, a camera that keeps a clip it should discard, a merge that drops values, and Dijkstra's mutual exclusion. |
 
 ## Writing models
 
@@ -25,7 +25,7 @@
 
 | Document | What it covers |
 | --- | --- |
-| [Compiler design](Design.md) | Why the checked subset is shaped the way it is. |
+| [Compiler design](Design.md) | The pipeline from Swift to checked machine and TLA+, the engine models, and what backs each check. |
 | [The compiler](Compiler.md) | Passes, modules and entry points. |
 
 ## For maintainers
@@ -34,6 +34,9 @@ These describe how SwiftTLA is checked against TLC and released. Model authors d
 
 | Document | What it covers |
 | --- | --- |
-| [Production readiness](ProductionReadiness.md) | What a release qualifies and how. |
+| [Production readiness](ProductionReadiness.md) | Which checks a release must pass, and the record kept for it. |
 | [Independent validation pipeline](FiniteGraphComparison.md) | Comparing SwiftTLA's state graphs with TLC on the upstream TLA+ examples. |
 | [Temporal and symmetry comparison](TemporalSymmetryConformance.md) | The hosted temporal and symmetry comparison. |
+| [Testing guide](../Tests/TESTING.md) | The test targets and how to run them. |
+
+The [demo apps](../Demo/) and the [upstream TLA+ ports](../Examples/) have their own READMEs.
