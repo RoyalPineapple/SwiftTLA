@@ -10,15 +10,16 @@ import Testing
 
 struct WorkerCancellationTests {
     private enum Watchdog: Error {
-        case caller, worker
+        case worker
     }
 
     private final class Gate: Sendable {
         struct State: Sendable {
-            var callerReceivedJob = false
-            var backgroundReceivedJob = false
-            var backgroundCancelled = false
-            var backgroundTimedOut = false
+            var callerThread: ObjectIdentifier?
+            var lanesEntered = 0
+            var lanesCancelled = 0
+            var lanesTimedOut = 0
+            var callerRanJob = false
             var promptCancellation = false
         }
 
@@ -27,51 +28,46 @@ struct WorkerCancellationTests {
         #else
         private let storage = Mutex(State())
         #endif
-        private let callerFinished = DispatchSemaphore(value: 0)
-        private let backgroundEntered = DispatchSemaphore(value: 0)
-        private let backgroundFinished = DispatchSemaphore(value: 0)
-        private let backgroundReadyForCaller = DispatchSemaphore(value: 0)
+        private let laneEntered = DispatchSemaphore(value: 0)
+        private let laneFinished = DispatchSemaphore(value: 0)
         private let coordinatorFinished = DispatchSemaphore(value: 0)
 
         var state: State { storage.withLock { $0 } }
 
-        func runJob(_ input: Int, caller: ObjectIdentifier) throws -> Int {
-            if ObjectIdentifier(Thread.current) == caller {
-                storage.withLock { $0.callerReceivedJob = true }
-                guard backgroundReadyForCaller.wait(timeout: .now() + 4) == .success else { throw Watchdog.caller }
-                callerFinished.signal()
-                return input
-            }
+        func recordCaller() { storage.withLock { $0.callerThread = ObjectIdentifier(Thread.current) } }
 
-            storage.withLock { $0.backgroundReceivedJob = true }
-            backgroundEntered.signal()
-            backgroundReadyForCaller.signal()
-            defer { backgroundFinished.signal() }
+        /// Each lane polls for cancellation until the caller is cancelled, or fails after ten seconds.
+        func runJob(_ input: Int) throws -> Int {
+            storage.withLock {
+                $0.lanesEntered += 1
+                if $0.callerThread == ObjectIdentifier(Thread.current) { $0.callerRanJob = true }
+            }
+            laneEntered.signal()
+            defer { laneFinished.signal() }
             let deadline = Date().addingTimeInterval(10)
             while Date() < deadline {
                 do {
                     try LinkedPreparation.checkCancellation()
                 } catch is CancellationError {
-                    storage.withLock { $0.backgroundCancelled = true }
+                    storage.withLock { $0.lanesCancelled += 1 }
                     throw CancellationError()
                 }
                 Thread.sleep(forTimeInterval: 0.002)
             }
-            storage.withLock { $0.backgroundTimedOut = true }
+            storage.withLock { $0.lanesTimedOut += 1 }
             throw Watchdog.worker
         }
 
+        /// Both lanes are running and the caller is waiting for them when the task is cancelled.
         func coordinate(cancel: () -> Void) {
             defer { coordinatorFinished.signal() }
-            let callerReady = callerFinished.wait(timeout: .now() + 4) == .success
-            let backgroundReady = backgroundEntered.wait(timeout: .now() + 4) == .success
-            // Let the calling lane return from its last job and enter the join.
+            let entered = (0..<2).allSatisfy { _ in laneEntered.wait(timeout: .now() + 4) == .success }
             Thread.sleep(forTimeInterval: 0.05)
-            let workerStillRunning = !state.backgroundCancelled && !state.backgroundTimedOut
+            let stillRunning = state.lanesCancelled == 0 && state.lanesTimedOut == 0
             cancel()
-            let stopped = backgroundFinished.wait(timeout: .now() + 3) == .success
+            let stopped = (0..<2).allSatisfy { _ in laneFinished.wait(timeout: .now() + 3) == .success }
             storage.withLock {
-                $0.promptCancellation = callerReady && backgroundReady && workerStillRunning && stopped && $0.backgroundCancelled
+                $0.promptCancellation = entered && stillRunning && stopped && $0.lanesCancelled == 2
             }
         }
 
@@ -80,16 +76,12 @@ struct WorkerCancellationTests {
         }
     }
 
-    // Thread identity is read in synchronous code so the two actual lanes are
-    // distinguished even when the background lane claims the first input.
     private static func run(_ gate: Gate) throws -> [Int] {
-        let caller = ObjectIdentifier(Thread.current)
-        return try LinkedPreparation(workers: 2).map([0, 1]) { input in
-            try gate.runJob(input, caller: caller)
-        }
+        gate.recordCaller()
+        return try LinkedPreparation(workers: 2).map([0, 1]) { try gate.runJob($0) }
     }
 
-    @Test("Cancellation reaches a polling GCD worker while the caller joins the worker")
+    @Test("Cancellation reaches every polling lane while the caller waits for them")
     func forwardsParentCancellation() async throws {
         let gate = Gate()
         let task = Task.detached { try Self.run(gate) }
@@ -98,8 +90,9 @@ struct WorkerCancellationTests {
         let joined = gate.joinCoordinator()
         #expect(joined)
         let state = gate.state
-        #expect(state.callerReceivedJob && state.backgroundReceivedJob)
-        #expect(state.backgroundCancelled && !state.backgroundTimedOut)
+        // The caller runs no job: it only watches for cancellation while the lanes work.
+        #expect(state.lanesEntered == 2 && !state.callerRanJob)
+        #expect(state.lanesCancelled == 2 && state.lanesTimedOut == 0)
         #expect(state.promptCancellation)
         switch result {
         case .success:
