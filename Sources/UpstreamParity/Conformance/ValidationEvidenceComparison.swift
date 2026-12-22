@@ -541,7 +541,7 @@ package enum ValidationEvidenceComparison {
                 declaredTLC[key, default: []].insert(action.renderedName)
             }
         }
-        let labels = unnamedActions ? [unnamedActionLabel] : Array(Set(actions.map(\.renderedName))).sorted()
+        let labels = comparisonLabels(actions, unnamed: unnamedActions)
         let labelIDs = Dictionary(uniqueKeysWithValues: labels.enumerated().map {
             ($0.element, UInt32($0.offset))
         })
@@ -584,14 +584,16 @@ package enum ValidationEvidenceComparison {
                             throw ValidationEvidenceComparisonError.invalidEvidence(
                                 "named action \(name) in a reference listed as unnamed")
                         }
+                        label = unnamedActionLabel
+                    } else {
+                        label = comparisonLabel(try resolvedAction(name: name, location: location, declared: declaredTLC),
+                            unnamed: unnamedActions)
                     }
-                    label = unnamedActions ? unnamedActionLabel
-                        : try resolvedAction(name: name, location: location, declared: declaredTLC)
                 } else {
                     guard location.isEmpty, let resolved = declaredNative[name] else {
                         throw ValidationEvidenceComparisonError.invalidEvidence("native action")
                     }
-                    label = unnamedActions ? unnamedActionLabel : resolved
+                    label = comparisonLabel(resolved, unnamed: unnamedActions)
                 }
                 guard let labelID = labelIDs[label] else {
                     throw ValidationEvidenceComparisonError.invalidEvidence("binary action label")
@@ -953,11 +955,23 @@ package enum ValidationEvidenceComparison {
         let counts: [Int]
     }
 
-    /// The label of PlusCal's `Terminating` step, when the port has one and the reference names its actions.
+    private static let terminatingActionLabel = "Terminating"
+
+    /// The labels edges are compared by. Against a reference that names no actions, every port step is one `Next`,
+    /// except PlusCal's `Terminating`, which stays apart so the edge match can tell it from a real step.
+    private static func comparisonLabels(_ actions: [RenderedAction], unnamed: Bool) -> [String] {
+        let names = Set(actions.map(\.renderedName))
+        guard unnamed else { return names.sorted() }
+        return [unnamedActionLabel] + (names.contains(terminatingActionLabel) ? [terminatingActionLabel] : [])
+    }
+
+    private static func comparisonLabel(_ action: String, unnamed: Bool) -> String {
+        unnamed && action != terminatingActionLabel ? unnamedActionLabel : action
+    }
+
+    /// The label of PlusCal's `Terminating` step, when the port has one.
     private static func terminatingLabel(_ actions: [RenderedAction], unnamed: Bool) -> UInt32? {
-        guard !unnamed else { return nil }
-        let labels = Array(Set(actions.map(\.renderedName))).sorted()
-        return labels.firstIndex(of: "Terminating").map(UInt32.init)
+        comparisonLabels(actions, unnamed: unnamed).firstIndex(of: terminatingActionLabel).map(UInt32.init)
     }
 
     private static func reportEnded(_ count: Int) {

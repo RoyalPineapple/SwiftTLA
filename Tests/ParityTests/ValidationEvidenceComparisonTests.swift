@@ -615,6 +615,18 @@ struct ValidationEvidenceComparisonTests {
         // The reference's stop is not missing from the port.
         #expect(try compare(tlcGraph(edgeCount: 1), tlcGraph(edgeCount: 1, terminatingStutter: true))
             == "complete labeled edge set")
+        // A reference that names no actions still stops, and the port's Terminating stays apart from its `Next`.
+        let location = "<Next line 2, col 1 to line 2, col 10 of module Example>"
+        func compareUnnamed(_ port: Data, _ upstream: Data) throws -> String? {
+            try PortCatalog.$current.withValue(PortCatalog(unnamedReferenceActions: ["fixture"])) {
+                try compare(port, upstream)
+            }
+        }
+        #expect(try compareUnnamed(tlcGraph(edgeCount: 1, terminatingStutter: true),
+            tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: location)) == nil)
+        #expect(try compareUnnamed(tlcGraph(edgeCount: 1, terminatingStutter: true, terminatingTarget: 101),
+            tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: location, reverseEdge: true))
+            == "complete labeled edge set")
     }
 
     @Test("substituted TLC actions retain the selected outer label")
