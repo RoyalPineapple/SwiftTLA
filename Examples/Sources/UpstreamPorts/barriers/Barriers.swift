@@ -161,7 +161,7 @@ package struct BarriersModel {
 
     /// Between a1 and a10 a process waits at Barrier's b1.
     func isWaitingAtBarrier(_ id: Int) -> Bool {
-        isInFirstChamber(id) && position[id] != .startBarrierRound || isEnteringSecondChamber(id)
+        (isInFirstChamber(id) && position[id] != .startBarrierRound) || isEnteringSecondChamber(id)
     }
 
     /// Barrier's position for each process: b1 while waiting, b0 at a0 or while the second gate is open.
