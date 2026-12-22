@@ -552,9 +552,10 @@ extension ParserSession {
         let operand = unparenthesized(operand)
         if operand.is(ArrayExprSyntax.self) { return true }
         if case .array = typedFacadeValueType(operand, scope: scope) { return false }
-        guard let infix = operand.as(InfixOperatorExprSyntax.self),
-              let symbol = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text else { return true }
-        return symbol != "..<" && symbol != "..."
+        // Swift Syntax leaves `a...b` as a flat sequence until its operators are folded.
+        let operators = operand.as(SequenceExprSyntax.self).map { Array($0.elements) }
+            ?? operand.as(InfixOperatorExprSyntax.self).map { [$0.operator] } ?? []
+        return !operators.contains { ["..<", "..."].contains($0.as(BinaryOperatorExprSyntax.self)?.operator.text) }
     }
 
     /// Names the changes an action can make when a call on a stored array or set is not one of them.
