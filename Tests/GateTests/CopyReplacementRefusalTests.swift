@@ -163,7 +163,6 @@ struct CopyReplacementRefusalTests {
     }
 }
 
-
 /// The paths that take a copy out through code outside the action's own body.
 struct CopyRemovalElsewhereTests {
     private static let worker = """

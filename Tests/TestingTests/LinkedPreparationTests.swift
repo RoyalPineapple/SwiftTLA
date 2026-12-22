@@ -417,7 +417,7 @@ struct LinkedPreparationTests {
                 // The first job holds the preparation open until the caller is cancelled, so it cannot finish first
                 // however slowly this machine runs.
                 if input == 0 {
-                    _ = release.wait(timeout: .now() + 10)
+                    release.wait()
                 } else {
                     Thread.sleep(forTimeInterval: 0.005)
                 }
