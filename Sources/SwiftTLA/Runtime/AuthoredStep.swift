@@ -167,6 +167,20 @@ public func _assertionHolds<Model>(_ site: Int, in model: Model, _ step: (inout 
     return holds
 }
 
+/// Runs `copy`, the machine's copy of the author's step, on `model` with the choices this run of the step takes, before
+/// the step itself runs. A false assertion on this path refuses it: the step has no successor through these choices,
+/// and every other choice keeps its own, as the TLA+ action guards each path. The copy's requests are its own.
+@_documentation(visibility: internal)
+public func _assertionsHold<Model>(on model: Model, _ copy: (inout Model) throws -> Void) throws {
+    var scratch = model
+    do {
+        try _AuthoredEffectLog.$current.withValue(_AuthoredEffectLog()) { try copy(&scratch) }
+    } catch is AssertionFailure {
+        throw Refused()
+    }
+    ChoiceScript.current?.replay()
+}
+
 /// What the author's struct reads to answer `isEnabled(.action(...))` while the machine runs one of its steps.
 enum _AuthoredEnabledness {
     @TaskLocal static var current: (@Sendable (Any) throws -> Bool)?

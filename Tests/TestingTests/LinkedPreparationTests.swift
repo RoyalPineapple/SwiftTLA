@@ -414,27 +414,26 @@ struct LinkedPreparationTests {
         let task = Task.detached {
             try team.map(Array(0..<400)) { input in
                 started.add()
-                // The first job, and any job on the caller's own thread, holds the preparation open until the
-                // caller is cancelled, so it cannot finish first however slowly this machine runs.
-                if input == 0 || withUnsafeCurrentTask(body: { $0 != nil }) {
-                    _ = release.wait(timeout: .now() + 10)
+                // The first job holds the preparation open until the caller is cancelled, so it cannot finish first
+                // however slowly this machine runs.
+                if input == 0 {
+                    release.wait()
                 } else {
                     Thread.sleep(forTimeInterval: 0.005)
                 }
             }
         }
         while started.value < 4 { try await Task.sleep(for: .milliseconds(1)) }
-        let beforeCancellation = started.value
         task.cancel()
-        // The caller looks for its cancellation every few milliseconds. Release the held jobs after it has.
-        try await Task.sleep(for: .milliseconds(200))
-        for _ in 0..<3 { release.signal() }
+        // The lanes ask the caller's task itself, so nothing here waits for anyone to notice the cancellation.
+        let atCancellation = started.value
+        release.signal()
         do {
             _ = try await task.value
             Issue.record("A cancelled preparation returned its results")
         } catch is CancellationError {}
         // Each lane may start the job it was taking when the caller was cancelled, and no other.
-        #expect(started.value - beforeCancellation <= 3, "\(started.value - beforeCancellation) jobs started after cancellation")
+        #expect(started.value - atCancellation <= 3, "\(started.value - atCancellation) jobs started after cancellation")
     }
 
     @Test("Every lane runs its jobs with the caller's enclosing links")
@@ -442,8 +441,7 @@ struct LinkedPreparationTests {
         let start = SystemLinkReference.Start(supplied: ["service"], pools: MemberIDPools.current)
         let seen = try SystemLinkReference.$enclosing.withValue(start) {
             try LinkedPreparation(workers: 4).map(Array(0..<64)) { _ in
-                // A job on the caller's own thread waits, so the lanes run the others.
-                Thread.sleep(forTimeInterval: withUnsafeCurrentTask { $0 != nil } ? 0.2 : 0.001)
+                Thread.sleep(forTimeInterval: 0.001)
                 return SystemLinkReference.supplied
             }
         }

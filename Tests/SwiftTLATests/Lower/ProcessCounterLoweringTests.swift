@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Process counter lowering")
 struct ProcessCounterLoweringTests {
-    @Test("with several processes, each process's turns read and write only that process's position")
+    @Test("with several processes, each process gets its own position and each turn belongs to its own process")
     func eachTurnUsesItsOwnPosition() throws {
         let source = """
         @TLAModel
@@ -17,13 +17,28 @@ struct ProcessCounterLoweringTests {
         }
         """
         let lowered = try CompiledModel(source: source, declarationNamed: "Pair").parsedSpecification.loweredSourceModel()
-        let turns = lowered.actions.filter { !$0.isTermination }
-        #expect(!turns.isEmpty)
-        for turn in turns {
-            let body = String(describing: turn.body)
-            let counters = ["position_left", "position_right"].filter { body.contains($0) }
-            #expect(!body.contains("programCounter"), "\(turn.name) still reads an unnamed counter")
-            #expect(counters.count == 1, "\(turn.name) reads \(counters)")
+
+        let counters = lowered.variables.filter { $0.origin == .programCounter }.map(\.name)
+        #expect(counters == ["position_left", "position_right"])
+
+        // A turn runs the author's step and moves the position of the process it names; the emitter picks the
+        // field by that process. So each step must name the process that awaits it.
+        let owners = Dictionary(uniqueKeysWithValues: lowered.actions.compactMap { action in
+            Self.turn(in: action.body).map { (action.name, $0.process) }
+        })
+        #expect(owners == ["a": 0, "b": 1])
+
+        // Only the shared ending reads every position: the model stops once both processes have finished.
+        let endings = lowered.actions.filter(\.isTermination)
+        #expect(endings.count == 1)
+    }
+
+    private static func turn(in body: ActionExpr) -> AuthoredTurn? {
+        switch body {
+        case .authoredTurn(let turn): turn
+        case .and(let lhs, let rhs): turn(in: lhs) ?? turn(in: rhs)
+        case .existsAction(_, _, let body), .define(_, _, let body): turn(in: body)
+        default: nil
         }
     }
 }
