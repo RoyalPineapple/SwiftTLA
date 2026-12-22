@@ -19,39 +19,33 @@ import SwiftTLAMacros
 /// - An edge to a node still on the stack closes a cycle. The model records the part of the stack from that destination to the current node, plus the destination again, then stops.
 /// - When all edges of a node have been read, the node is popped and appended to `order`. This is post-order, the order in which nodes finish.
 ///
-/// Within an action, statements run sequentially. For instance, `scan` identifies `candidate` before recording the edge that entered it.
+/// Each `walk` step makes one of these moves. Within a step, statements run sequentially. For instance, `walk` identifies `candidate` before recording the edge that entered it. A walk that stops at a closing edge leaves the cycle on the stack, so `stoppedAtCycle` tells the two endings apart and `copy` copies the cycle out.
 ///
 /// ## Result and checks
 ///
 /// `preorder` is the order in which the nodes were entered. `order` is their finishing order. `edges` contains the IDs of edges read, including repeated edges, in reading order. An edge ID is its position in `targets` starting at 1. `foundBy` stores the edge ID that first entered each node, or zero for a root. `cycle` is empty after successful closure of every root. With every node supplied as a root, a successful `order` contains every node after all nodes it has edges to.
 ///
-/// The invariants check that the stack is a path, that every discovered node came from a root or a recorded edge, and that edges are read once and in row order. Completion requires an order for the root closure or a cycle, and the cycle must be the closing edge and corresponding suffix of the stack. `terminates` checks that the finite traversal ends under the model's fairness assumption.
+/// The invariants check that the stack is a path, that every discovered node came from a root or a recorded edge, and that edges are read once and in row order. Completion requires an order for the root closure or a cycle, and the cycle must be the closing edge and corresponding suffix of the stack. `terminates` checks that the traversal ends: the process is weakly fair, and each `walk` enters a root or a node, reads an edge, or finishes a node, each at most once.
 ///
 /// It replaces the recursive searches in `FormalModule.swift`. Each line of the module closure search
 /// in `ModuleLinker.resolve` maps to a step (`visit` is the recursive function):
 ///
-///     visit(root, path: [root.name])                         -> `nextRoot`
+///     visit(root, path: [root.name])                         -> `walk` on an empty stack calls `enter`
 ///     sourceByName[module.name] = source                     -> `enter`: `discovered`, `preorder`
 ///     active.append(module.name)                             -> `enter`: the stack
-///     for imported in module.imports { edges.append(...)     -> `scan`, one edge a step; `edges`
-///         try visit(imported, path: edgePath)                -> `scan` to `enter`; `foundBy` keeps the path
-///     if let previousSource = sourceByName[module.name] { return }  -> `scan` skips a discovered node
-///     if let cycleStart = active.firstIndex(of: module.name) -> `scan` meets a node on the stack
-///         Array(active[cycleStart...]) + [module.name]       -> `copy`
-///     defer { active.removeLast() }                          -> `leave`
-///     entries.append(Entry(...))                             -> `leave`: `order`
+///     for imported in module.imports { edges.append(...)     -> `walk`, one edge a step; `edges`
+///         try visit(imported, path: edgePath)                -> `walk` calls `enter`; `foundBy` keeps the path
+///     if let previousSource = sourceByName[module.name] { return }  -> `walk` skips a discovered node
+///     if let cycleStart = active.firstIndex(of: module.name) -> `walk` stops at a node on the stack
+///         Array(active[cycleStart...]) + [module.name]       -> `stoppedAtCycle`, then `copy`
+///     defer { active.removeLast() }                          -> `walk` with every edge read
+///     entries.append(Entry(...))                             -> `walk` with every edge read: `order`
 ///
 /// `TLAModuleBundle.validateDeclaredClosure` is the same search over module names, and the order of
 /// variable initializations in `Lowerer` is the search from every variable in declaration
 /// order over their dependencies.
-@Fair
 @TLAModel
 package struct PostOrderClosure {
-    package enum Location: String, CaseIterable, Sendable {
-        case nextRoot, finish, enter, scan, leave, copy
-        case done = "Done"
-    }
-
     package let count: Int
     /// One entry for each node and one more: the number of edges that leave earlier nodes.
     package let offsets: [Int]
@@ -74,12 +68,12 @@ package struct PostOrderClosure {
     private(set) package var edges: [Int] = []
     /// Roots read so far. The one read last is `roots[rootsRead]`.
     private(set) package var rootsRead: Int = 0
-    /// The node being entered, or the node a closing edge leads to.
+    /// The root entered last or the target of the edge read last; after a stop, the node the closing edge
+    /// leads to.
     private(set) package var candidate: Int = 0
-    /// The position on the stack copied next into `cycle`.
+    /// The position on the stack copied next into `cycle`; zero unless the walk stopped at a cycle.
     private(set) package var copied: Int = 0
     private(set) package var cycle: [Int] = []
-    private(set) package var pc: Location = .nextRoot
 
     init(count: Int, offsets: [Int], targets: [Int], roots: [Int]) {
         self.count = count
@@ -100,93 +94,91 @@ package struct PostOrderClosure {
             && (0..<count).allSatisfy { number in
                 offsets[number] <= offsets[(number + 1)]
             }
-            && (0..<targets.count).allSatisfy { position in
-                targets[position] >= 1 && targets[position] <= count
+            && (0..<targets.count).allSatisfy { slot in
+                targets[slot] >= 1 && targets[slot] <= count
             }
-            && (0..<roots.count).allSatisfy { position in
-                roots[position] >= 1 && roots[position] <= count
+            && (0..<roots.count).allSatisfy { slot in
+                roots[slot] >= 1 && roots[slot] <= count
             }
     }
 
-    @Action mutating func nextRoot() throws {
-        try #when(pc == .nextRoot)
-        if rootsRead < roots.count {
-            rootsRead += 1
-            if discovered[roots[rootsRead - 1] - 1] == 0 {
-                candidate = roots[rootsRead - 1]
-                pc = .enter
-            }
-        } else {
-            pc = .finish
+    /// The first position in `roots` from `read` on whose root is not entered yet, or `roots.count`.
+    func firstUnenteredRoot(from read: Int) -> Int {
+        read == roots.count || discovered[roots[read] - 1] == 0 ? read : firstUnenteredRoot(from: read + 1)
+    }
+
+    /// Walks depth first from each root in order until an edge closes a cycle, then copies the cycle, if any.
+    @Process private static func run() async throws {
+        while try await walk() {}
+        if try await stoppedAtCycle() {
+            while try await copy() {}
         }
     }
 
-    @Action mutating func finish() throws {
-        try #when(pc == .finish)
-        pc = .done
+    /// One move of the search. With the stack empty, it enters the next root not entered yet. Otherwise it
+    /// reads the next edge of the node on top and enters its target if that is new, or, with every edge read,
+    /// finishes the node on top. False when every root is searched, or at an edge to a node on the stack:
+    /// that edge closes a cycle.
+    @Step private mutating func walk() -> Bool {
+        if depth == 0 {
+            rootsRead = firstUnenteredRoot(from: rootsRead)
+            if rootsRead == roots.count {
+                return false
+            }
+            rootsRead += 1
+            candidate = roots[rootsRead - 1]
+            enter()
+            return true
+        }
+        let top = stack[depth - 1]
+        if cursor[top - 1] == offsets[top] {
+            order.append(top)
+            onStack[top - 1] = 0
+            depth -= 1
+            return true
+        }
+        candidate = targets[cursor[top - 1]]
+        cursor[top - 1] += 1
+        edges.append(cursor[top - 1])
+        if onStack[candidate - 1] > 0 {
+            return false
+        }
+        if discovered[candidate - 1] == 0 {
+            foundBy[candidate - 1] = cursor[top - 1]
+            enter()
+        }
+        return true
     }
 
-    @Action mutating func enter() throws {
-        try #when(pc == .enter)
+    /// Pushes `candidate` and starts reading its edges.
+    private mutating func enter() {
         depth += 1
         stack[depth - 1] = candidate
         onStack[candidate - 1] = depth
         preorder.append(candidate)
         discovered[candidate - 1] = preorder.count
         cursor[candidate - 1] = offsets[candidate - 1]
-        pc = .scan
     }
 
-    @Action mutating func scan() throws {
-        try #when(pc == .scan)
-        if cursor[stack[depth - 1] - 1] == offsets[stack[depth - 1]] {
-            pc = .leave
-        } else if onStack[targets[cursor[stack[depth - 1] - 1]] - 1] > 0 {
-            candidate = targets[cursor[stack[depth - 1] - 1]]
-            cursor[stack[depth - 1] - 1] += 1
-            edges.append(cursor[stack[depth - 1] - 1])
-            copied = onStack[candidate - 1]
-            pc = .copy
-        } else if discovered[targets[cursor[stack[depth - 1] - 1]] - 1] > 0 {
-            cursor[stack[depth - 1] - 1] += 1
-            edges.append(cursor[stack[depth - 1] - 1])
-            pc = .scan
-        } else {
-            candidate = targets[cursor[stack[depth - 1] - 1]]
-            cursor[stack[depth - 1] - 1] += 1
-            edges.append(cursor[stack[depth - 1] - 1])
-            foundBy[candidate - 1] = cursor[stack[depth - 1] - 1]
-            pc = .enter
-        }
-    }
-
-    @Action mutating func leave() throws {
-        try #when(pc == .leave)
-        order.append(stack[depth - 1])
-        onStack[stack[depth - 1] - 1] = 0
-        depth -= 1
+    /// Whether the walk stopped at an edge that closes a cycle, which leaves its nodes on the stack. The copy
+    /// then starts where the edge's target is on the stack.
+    @Step private mutating func stoppedAtCycle() -> Bool {
         if depth == 0 {
-            pc = .nextRoot
-        } else {
-            pc = .scan
+            return false
         }
+        copied = onStack[candidate - 1]
+        return true
     }
 
-    @Action mutating func copy() throws {
-        try #when(pc == .copy)
+    /// Copies the next node of the stack into `cycle`, then closes it with the candidate.
+    @Step private mutating func copy() -> Bool {
         if copied <= depth {
             cycle.append(stack[copied - 1])
             copied += 1
-            pc = .copy
-        } else {
-            cycle.append(candidate)
-            pc = .finish
+            return true
         }
-    }
-
-    // swiftlint:disable:next identifier_name
-    @Action mutating func Terminating() throws {
-        try #when(pc == .done)
+        cycle.append(candidate)
+        return false
     }
 
     @Invariant var cursorsStayInRange: Bool {
@@ -207,14 +199,14 @@ package struct PostOrderClosure {
     // The stack is a path of edges from the root read last, each node on it once, at its position.
     @Invariant var stackIsAPathFromTheRoot: Bool {
         (depth == 0 || stack[0] == roots[rootsRead - 1])
-            && (0..<depth).allSatisfy { position in
-                onStack[stack[position] - 1] == (position + 1)
-                    && discovered[stack[position] - 1] > 0
+            && (0..<depth).allSatisfy { slot in
+                onStack[stack[slot] - 1] == (slot + 1)
+                    && discovered[stack[slot] - 1] > 0
             }
-            && (2..<(2 < depth + 1 ? depth + 1 : 2)).allSatisfy { position in
-                foundBy[stack[position - 1] - 1] > offsets[stack[position - 2] - 1]
-                    && foundBy[stack[position - 1] - 1] <= cursor[stack[position - 2] - 1]
-                    && targets[foundBy[stack[position - 1] - 1] - 1] == stack[position - 1]
+            && (2..<(2 < depth + 1 ? depth + 1 : 2)).allSatisfy { slot in
+                foundBy[stack[slot - 1] - 1] > offsets[stack[slot - 2] - 1]
+                    && foundBy[stack[slot - 1] - 1] <= cursor[stack[slot - 2] - 1]
+                    && targets[foundBy[stack[slot - 1] - 1] - 1] == stack[slot - 1]
             }
             && (0..<count).allSatisfy { number in
                 onStack[number] == 0
@@ -225,17 +217,17 @@ package struct PostOrderClosure {
     // Each entered node is in the preorder once, at its position. It is a root read so far,
     // entered by no edge, or it was entered by an edge of a node entered before it.
     @Invariant var everyEnteredNodeIsARootOrFoundByAnEdge: Bool {
-        (0..<preorder.count).allSatisfy { position in
-            discovered[preorder[position] - 1] == (position + 1)
-                && ((foundBy[preorder[position] - 1] == 0
+        (0..<preorder.count).allSatisfy { slot in
+            discovered[preorder[slot] - 1] == (slot + 1)
+                && ((foundBy[preorder[slot] - 1] == 0
                         && (0..<rootsRead).contains { root in
-                            roots[root] == preorder[position]
+                            roots[root] == preorder[slot]
                         })
-                    || (foundBy[preorder[position] - 1] > 0
-                        && targets[foundBy[preorder[position] - 1] - 1] == preorder[position]
-                        && (1..<(position + 1)).contains { earlier in
-                            foundBy[preorder[position] - 1] > offsets[preorder[earlier - 1] - 1]
-                                && foundBy[preorder[position] - 1]
+                    || (foundBy[preorder[slot] - 1] > 0
+                        && targets[foundBy[preorder[slot] - 1] - 1] == preorder[slot]
+                        && (1..<(slot + 1)).contains { earlier in
+                            foundBy[preorder[slot] - 1] > offsets[preorder[earlier - 1] - 1]
+                                && foundBy[preorder[slot] - 1]
                                     <= offsets[preorder[earlier - 1]]
                         }))
         }
@@ -247,11 +239,11 @@ package struct PostOrderClosure {
 
     // The edges read are the first edges of each entered node up to its cursor, each once.
     @Invariant var edgesHoldEachReadEdgeOnce: Bool {
-        (0..<edges.count).allSatisfy { position in
-            edges.filter { edge in edge == edges[position] }.count == 1
+        (0..<edges.count).allSatisfy { slot in
+            edges.filter { edge in edge == edges[slot] }.count == 1
                 && (0..<count).contains { number in
-                    discovered[number] > 0 && edges[position] > offsets[number]
-                        && edges[position] <= cursor[number]
+                    discovered[number] > 0 && edges[slot] > offsets[number]
+                        && edges[slot] <= cursor[number]
                 }
         }
         && (0..<count).allSatisfy { number in
@@ -265,11 +257,11 @@ package struct PostOrderClosure {
     // Post-order: each finished node is in the order once, off the stack, and every edge it
     // has leads to a node finished before it. Every entered node off the stack is finished.
     @TLAName("everyEdgeOfAFinishedNodeLeadsToAnEarlierOne") @Invariant var finishedEdgesLeadToEarlierNodes: Bool {
-        (0..<order.count).allSatisfy { position in
-            discovered[order[position] - 1] > 0 && onStack[order[position] - 1] == 0
-                && order.filter { number in number == order[position] }.count == 1
-                && (offsets[order[position] - 1]..<offsets[order[position]]).allSatisfy { edge in
-                    (1..<(position + 1)).contains { earlier in
+        (0..<order.count).allSatisfy { slot in
+            discovered[order[slot] - 1] > 0 && onStack[order[slot] - 1] == 0
+                && order.filter { number in number == order[slot] }.count == 1
+                && (offsets[order[slot] - 1]..<offsets[order[slot]]).allSatisfy { edge in
+                    (1..<(slot + 1)).contains { earlier in
                         order[earlier - 1] == targets[edge]
                     }
                 }
@@ -283,48 +275,48 @@ package struct PostOrderClosure {
     // under edges: the nodes reachable from the roots. Or it found a cycle of nodes on the stack: it starts and
     // ends at the same node, and each next node is a target of an edge of the one before.
     @Invariant var finishedRunHasAnOrderOrACycle: Bool {
-        pc != .done || (
+        position != .finished || (
             cycle.count == 0 && depth == 0 && order.count == preorder.count
-                && (0..<roots.count).allSatisfy { position in
-                    discovered[roots[position] - 1] > 0
+                && (0..<roots.count).allSatisfy { slot in
+                    discovered[roots[slot] - 1] > 0
                 }
-                && (0..<preorder.count).allSatisfy { position in
-                    (offsets[preorder[position] - 1]..<offsets[preorder[position]]).allSatisfy { edge in
+                && (0..<preorder.count).allSatisfy { slot in
+                    (offsets[preorder[slot] - 1]..<offsets[preorder[slot]]).allSatisfy { edge in
                         discovered[targets[edge] - 1] > 0
                     }
                 })
             || (cycle.count >= 2 && cycle[0] == cycle[cycle.count - 1]
-                && (0..<cycle.count).allSatisfy { position in
-                    onStack[cycle[position] - 1] > 0
+                && (0..<cycle.count).allSatisfy { slot in
+                    onStack[cycle[slot] - 1] > 0
                 }
-                && (1..<cycle.count).allSatisfy { position in
-                    (offsets[cycle[position - 1] - 1]..<offsets[cycle[position - 1]]).contains { edge in
-                        targets[edge] == cycle[position]
+                && (1..<cycle.count).allSatisfy { slot in
+                    (offsets[cycle[slot - 1] - 1]..<offsets[cycle[slot - 1]]).contains { edge in
+                        targets[edge] == cycle[slot]
                     }
                 })
     }
 
     @Invariant var edgesFromEachNodeAreReadInOrder: Bool {
-        (0..<edges.count).allSatisfy { position in
+        (0..<edges.count).allSatisfy { slot in
             (0..<count).allSatisfy { number in
-                edges[position] <= offsets[number] + 1 || edges[position] > offsets[number + 1]
-                    || (0..<position).contains { previous in edges[previous] == edges[position] - 1 }
+                edges[slot] <= offsets[number] + 1 || edges[slot] > offsets[number + 1]
+                    || (0..<slot).contains { previous in edges[previous] == edges[slot] - 1 }
             }
         }
     }
 
     @Invariant var cycleIsClosingEdgeAndStackSuffix: Bool {
-        pc != .done || cycle.isEmpty || (depth > 0 && candidate >= 1 && candidate <= count
+        position != .finished || cycle.isEmpty || (depth > 0 && candidate >= 1 && candidate <= count
             && onStack[candidate - 1] > 0 && cycle.count == depth - onStack[candidate - 1] + 2
             && cycle[cycle.count - 1] == candidate
-            && (0..<cycle.count - 1).allSatisfy { position in
-                cycle[position] == stack[onStack[candidate - 1] + position - 1]
+            && (0..<cycle.count - 1).allSatisfy { slot in
+                cycle[slot] == stack[onStack[candidate - 1] + slot - 1]
             }
             && edges.count > 0 && edges[edges.count - 1] == cursor[stack[depth - 1] - 1]
             && targets[edges[edges.count - 1] - 1] == candidate)
     }
 
-    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension PostOrderClosure.Configuration {
@@ -336,8 +328,9 @@ extension PostOrderClosure.Configuration {
                   targets: Array(successors.joined()), roots: roots)
     }
 
-    /// A step limit no run reaches. Each root is read once and the last `nextRoot` and the end take three
-    /// steps. Each node is entered and left once, and its last `scan` leads to `leave`; each edge is
-    /// scanned once; the cycle copies at most one step for each node and one more.
-    package var stepBound: Int { roots.count + 4 * count + targets.count + 6 }
+    /// A step limit no run reaches. `walk` enters each node at most once, as a root or through an edge,
+    /// reads each edge at most once and finishes each node at most once, and one more `walk` ends the
+    /// search. `stoppedAtCycle` takes one step, and `copy` one for each node on the stack and one to close
+    /// the cycle.
+    package var stepBound: Int { 3 * count + targets.count + 4 }
 }

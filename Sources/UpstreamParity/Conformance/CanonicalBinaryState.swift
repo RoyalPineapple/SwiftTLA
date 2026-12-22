@@ -419,9 +419,10 @@ enum CanonicalBinaryState {
     static func mappingUpstreamTuples(_ data: Data, layouts: [String: PortCatalog.TupleRecord]) throws -> Data {
         guard !layouts.isEmpty else { return data }
         var cursor = Cursor(data: data)
-        guard try cursor.take(8) == fullVersion else { throw CodingError.malformed }
+        let version = try cursor.take(8)
+        guard version == fullVersion || version == viewVersion else { throw CodingError.malformed }
         let count = try cursor.count()
-        var output = fullVersion
+        var output = Data(version)
         try appendCount(count, to: &output)
         var used = 0
         for _ in 0..<count {
@@ -437,6 +438,116 @@ enum CanonicalBinaryState {
         }
         guard used == layouts.count, cursor.atEnd else { throw CodingError.malformed }
         return output
+    }
+
+    /// Compare complete reference states in the port's spelling of the same values: each listed string becomes
+    /// the model value of that name, and each untagged union position becomes the port's tagged case. Applies
+    /// after `mappingUpstreamTuples`, so a variant's path names the port's record fields.
+    static func mappingUpstreamValues(_ data: Data, constants: Set<String>,
+                                      variants: [String: PortCatalog.UntaggedVariant],
+                                      values: [String: [TLAValue: TLAValue]] = [:]) throws -> Data {
+        guard !constants.isEmpty || !variants.isEmpty || !values.isEmpty else { return data }
+        for replacements in values.values {
+            guard Set(replacements.values).count == replacements.count else { throw CodingError.malformed }
+        }
+        var cursor = Cursor(data: data)
+        let version = try cursor.take(8)
+        guard version == fullVersion || version == viewVersion else { throw CodingError.malformed }
+        let count = try cursor.count()
+        var out = CanonicalWriter()
+        out.bytes.append(contentsOf: version)
+        try out.count(count)
+        var used = 0
+        for _ in 0..<count {
+            let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
+            var value = try naming(constants, in: cursor.formalValue())
+            if let replacements = values[name] { value = try replacing(replacements, in: value) }
+            if let variant = variants[name] {
+                value = try tagging(value, as: variant, at: variant.path[...])
+                used += 1
+            }
+            try out.string(name)
+            try out.value(value)
+        }
+        guard used == variants.count, cursor.atEnd else { throw CodingError.malformed }
+        return Data(out.bytes)
+    }
+
+    /// Every listed value, wherever it sits in the variable, becomes the port's spelling of it.
+    private static func replacing(_ replacements: [TLAValue: TLAValue], in value: TLAValue) throws -> TLAValue {
+        if let replacement = replacements[value] { return replacement }
+        switch value {
+        case .int, .bool, .string, .constant:
+            return value
+        case .set(let elements):
+            let replaced = Set(try elements.map { try replacing(replacements, in: $0) })
+            guard replaced.count == elements.count else { throw CodingError.malformed }
+            return .set(replaced)
+        case .tuple(let elements):
+            return .tuple(try elements.map { try replacing(replacements, in: $0) })
+        case .record(let record):
+            return .record(TLARecord(try record.fields.map { .init($0.name, try replacing(replacements, in: $0.value)) }))
+        case .function(let mapping):
+            return .function(try Dictionary(mapping.map { (try replacing(replacements, in: $0.key), try replacing(replacements, in: $0.value)) },
+                                            uniquingKeysWith: { _, _ in throw CodingError.malformed }))
+        }
+    }
+
+    /// A string-keyed function shares the record encoding, so a listed name as a field would change the value's
+    /// kind; that, and two values that become one, are malformed.
+    private static func naming(_ constants: Set<String>, in value: TLAValue) throws -> TLAValue {
+        guard !constants.isEmpty else { return value }
+        switch value {
+        case .string(let string):
+            return constants.contains(string) ? .constant(string) : value
+        case .int, .bool, .constant:
+            return value
+        case .set(let elements):
+            let named = Set(try elements.map { try naming(constants, in: $0) })
+            guard named.count == elements.count else { throw CodingError.malformed }
+            return .set(named)
+        case .tuple(let elements):
+            return .tuple(try elements.map { try naming(constants, in: $0) })
+        case .record(let record):
+            guard !record.fields.contains(where: { constants.contains($0.name) }) else { throw CodingError.malformed }
+            return .record(TLARecord(try record.fields.map { .init($0.name, try naming(constants, in: $0.value)) }))
+        case .function(let mapping):
+            return .function(try Dictionary(mapping.map { (try naming(constants, in: $0.key), try naming(constants, in: $0.value)) },
+                                            uniquingKeysWith: { _, _ in throw CodingError.malformed }))
+        }
+    }
+
+    private static func tagging(_ value: TLAValue, as variant: PortCatalog.UntaggedVariant,
+                                at path: ArraySlice<PortCatalog.UntaggedVariant.Step>) throws -> TLAValue {
+        guard let step = path.first else {
+            let kind: PortCatalog.UntaggedVariant.Kind
+            switch value {
+            case .record: kind = .record
+            case .constant(let name):
+                if let empty = variant.cases[.named(name)] {
+                    return .record([CompiledVariantCase.defaultTagField: .string(empty)])
+                }
+                kind = .modelValue
+            default: throw CodingError.malformed
+            }
+            guard let name = variant.cases[kind] else { throw CodingError.malformed }
+            return .record([CompiledVariantCase.defaultTagField: .string(name),
+                            CompiledVariantCase.valuesField: .tuple([value])])
+        }
+        let rest = path.dropFirst()
+        switch (step, value) {
+        case (.values, .function(let mapping)):
+            return .function(try mapping.mapValues { try tagging($0, as: variant, at: rest) })
+        case (.values, .tuple(let elements)):
+            return .tuple(try elements.map { try tagging($0, as: variant, at: rest) })
+        case (.values, .record(let record)):
+            return .record(TLARecord(try record.fields.map { .init($0.name, try tagging($0.value, as: variant, at: rest)) }))
+        case (.field(let name), .record(let record)):
+            guard let field = record.value(named: name) else { throw CodingError.malformed }
+            return .record(record.replacing(try tagging(field, as: variant, at: rest), for: name))
+        default:
+            throw CodingError.malformed
+        }
     }
 
     private struct Cursor {
@@ -479,6 +590,56 @@ enum CanonicalBinaryState {
             let start = offset
             try value()
             return data[start..<offset]
+        }
+
+        /// The formal value one canonical encoding names. A function on strings decodes as the record it shares
+        /// bytes with, and an empty function as the empty tuple.
+        mutating func formalValue() throws -> TLAValue {
+            let tag = try byte()
+            let length = try count()
+            guard length <= data.count - offset else { throw CodingError.malformed }
+            let end = offset + length
+            let value: TLAValue
+            switch tag {
+            case 1:
+                guard length == 8 else { throw CodingError.malformed }
+                value = .int(Int(Int64(bitPattern: try take(8).reduce(UInt64(0)) { ($0 << 8) | UInt64($1) })))
+            case 2:
+                guard length == 1 else { throw CodingError.malformed }
+                switch try byte() {
+                case 0: value = .bool(false)
+                case 1: value = .bool(true)
+                default: throw CodingError.malformed
+                }
+            case 3, 4:
+                guard let text = String(data: try take(length), encoding: .utf8) else { throw CodingError.malformed }
+                value = tag == 3 ? .string(text) : .constant(text)
+            case 5, 6:
+                let members = try count()
+                var elements: [TLAValue] = []
+                for _ in 0..<members { elements.append(try formalValue()) }
+                value = tag == 5 ? .set(Set(elements)) : .tuple(elements)
+            case 7:
+                let members = try count()
+                var fields: [TLARecord.Field] = []
+                for _ in 0..<members {
+                    let name = String(decoding: try stringBytes(), as: UTF8.self)
+                    fields.append(.init(name, try formalValue()))
+                }
+                value = .record(TLARecord(fields))
+            case 8:
+                let members = try count()
+                var mapping: [TLAValue: TLAValue] = [:]
+                for _ in 0..<members {
+                    let key = try formalValue()
+                    guard mapping.updateValue(try formalValue(), forKey: key) == nil else { throw CodingError.malformed }
+                }
+                value = .function(mapping)
+            default:
+                throw CodingError.malformed
+            }
+            guard offset == end else { throw CodingError.malformed }
+            return value
         }
 
         mutating func position(_ projection: PositionProjection, field: String? = nil) throws -> Data {
@@ -548,6 +709,10 @@ enum CanonicalBinaryState {
         mutating func mapTuple(containers: ArraySlice<PortCatalog.TupleRecord.Container>,
                                fields: [String], to output: inout Data) throws {
             let container = containers.first
+            if container == .domain {
+                try mapDomain(containers: containers.dropFirst(), fields: fields, to: &output)
+                return
+            }
             let expected: UInt8 = container == .set ? 5 : 6
             guard try byte() == expected else { throw CodingError.malformed }
             let length = try count()
@@ -579,6 +744,32 @@ enum CanonicalBinaryState {
                 output.append(7)
             }
             guard offset == end else { throw CodingError.malformed }
+            try CanonicalBinaryState.appendCount(payload.count, to: &output)
+            output.append(payload)
+        }
+
+        /// A function whose keys are tuples: map each key, keep its value, and restore key order.
+        mutating func mapDomain(containers: ArraySlice<PortCatalog.TupleRecord.Container>,
+                                fields: [String], to output: inout Data) throws {
+            guard try byte() == 8 else { throw CodingError.malformed }
+            let length = try count()
+            guard length <= data.count - offset else { throw CodingError.malformed }
+            let end = offset + length
+            let members = try count()
+            var entries = [(key: Data, value: Data)]()
+            for _ in 0..<members {
+                var key = Data()
+                try mapTuple(containers: containers, fields: fields, to: &key)
+                entries.append((key, try encodedValue()))
+            }
+            guard offset == end else { throw CodingError.malformed }
+            var payload = Data()
+            try CanonicalBinaryState.appendCount(members, to: &payload)
+            for entry in entries.sorted(by: { $0.key.lexicographicallyPrecedes($1.key) }) {
+                payload.append(entry.key)
+                payload.append(entry.value)
+            }
+            output.append(8)
             try CanonicalBinaryState.appendCount(payload.count, to: &output)
             output.append(payload)
         }

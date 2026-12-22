@@ -18,19 +18,19 @@
 ///
 /// ## How names are collected
 ///
-/// For each module in dependency order, `nextLocal` examines the local symbols and `nextEdge` and `nextMember` examine all visible symbols of each related module. The model qualifies a related symbol with the relationship's namespace and then `insert` attempts to add it. Statements within an action run sequentially, so each statement sees the earlier updates from that action.
+/// The process folds the modules in dependency order. For each module, `nextSymbol` reads its local symbols, then the visible symbols of each related module in relationship order. `qualify` turns the symbol read into its symbol ID one atom at a time: for a local symbol the atoms of its chain before the last, for a related one the relationship's namespace. `insert` then adds it to the module. Statements within a step run sequentially, so each statement sees the earlier updates from that step.
 ///
-/// The first time a visible symbol is encountered twice in the current module, the machine stops. `clash` identifies that symbol. `module`, `fromEdge`, and `edge` or `local` identify the source of the duplicate. On success, the symbols of module `m` appear in `members[start[m - 1]..<start[m]]`, in insertion order.
+/// The first time a visible symbol is encountered twice in the current module, the process stops. `clash` identifies that symbol. `module`, `fromEdge`, and `edge` or `local` identify the source of the duplicate. On success, the symbols of module `m` appear in `members[start[m - 1]..<start[m]]`, in insertion order.
 ///
-/// The invariants check valid cursor positions, unique interned pairs, and unique visible symbols within each module. They require a recorded clash to be the first duplicate in the traversal. The finished run has collected the symbols or identified this clash. `terminates` checks that the finite traversal eventually ends under the model's fairness assumption.
+/// The invariants check valid cursor positions, unique interned pairs, and unique visible symbols within each module. They require a recorded clash to be the first duplicate in the traversal. The finished run has collected the symbols or identified this clash. `terminates` checks that the traversal ends: the process is weakly fair, and every loop reads a finite input.
 ///
 /// It replaces `ModuleLinker.validateImportedSymbols`. Each line of that code maps to a step:
 ///
 ///     for entry in entries {                                  -> `nextModule`
-///         var symbols = Set(recursiveFuncs + definitions)     -> `nextLocal`, `insert`
+///         var symbols = Set(recursiveFuncs + definitions)     -> `nextSymbol`, `qualify`, `insert`
 ///         if let duplicate = firstDuplicate(in: localSymbols) -> `insert` meets a local twice
-///         for edge in importsByModule[entry.module.name] {    -> `nextEdge`
-///             imported.map { "\(namespace)!\($0)" }           -> `nextMember`, `qualify`, `intern`
+///         for edge in importsByModule[entry.module.name] {    -> `nextSymbol` moves to the next relationship
+///             imported.map { "\(namespace)!\($0)" }           -> `nextSymbol`, then `qualify` once an atom
 ///             instanceSymbols.first(where: symbols.contains)  -> `insert`; the clash is `clash`
 ///             symbols.formUnion(...)                          -> `insert`: `members.append`
 ///         exportedSymbols[entry.module.name] = symbols        -> `nextModule`: `start`
@@ -38,65 +38,6 @@
 /// The hand-written code reported the first clashing symbol in the iteration order of a `Set`, which
 /// is not fixed; this one reports the first in the order the related module added its symbols.
 package struct VisibleSymbols {
-    package enum Location: String, CaseIterable, Sendable {
-        case nextModule, finish, nextLocal, nextEdge, nextMember, qualify, intern, insert
-        case done = "Done"
-
-        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
-            switch self {
-            case .nextModule:
-                return 0
-            case .finish:
-                return 1
-            case .nextLocal:
-                return 2
-            case .nextEdge:
-                return 3
-            case .nextMember:
-                return 4
-            case .qualify:
-                return 5
-            case .intern:
-                return 6
-            case .insert:
-                return 7
-            case .done:
-                return 8
-            }
-        }
-
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-            lhs._formalSetIndex == rhs._formalSetIndex
-        }
-
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(_formalSetIndex)
-        }
-
-        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-            lhs._formalSetIndex == rhs._formalSetIndex
-        }
-
-        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(value._formalSetIndex)
-        }
-
-        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.nextModule, .finish, .nextLocal, .nextEdge, .nextMember, .qualify, .intern, .insert, .done] as [Self])
-
-        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
-        }
-
-        public static var defaultValue: Self {
-            .nextModule
-        }
-
-        public static var finiteValues: [Self] {
-            [.nextModule, .finish, .nextLocal, .nextEdge, .nextMember, .qualify, .intern, .insert, .done]
-        }
-    }
-
     package let atomCount: Int
     package let chainOffsets: [Int]
     package let chainAtoms: [Int]
@@ -122,18 +63,16 @@ package struct VisibleSymbols {
     private(set) package var edge: Int = 0
     /// The position in `members` of the related module's symbol read last.
     private(set) package var member: Int = 0
-    /// Whether the symbol being added came from a relationship.
+    /// Whether the symbol being added came from a relationship: the module has read all its local symbols and
+    /// turned to its relationships. No step reads it; the linker reports where a clash came from with it.
     private(set) package var fromEdge: Bool = false
     /// The symbol being formed, and the positions in `chainAtoms` still to apply: `low` through
-    /// `position`, from the last to the first.
+    /// `high`, from the last to the first.
     private(set) package var value: Int = 0
-    private(set) package var position: Int = 0
+    private(set) package var high: Int = 0
     private(set) package var low: Int = 0
-    /// The entry of the intern table compared last.
-    private(set) package var probe: Int = 0
     /// The first symbol the module showed twice, or zero.
     private(set) package var clash: Int = 0
-    private(set) package var pc: Location = .nextModule
 
     init(atomCount: Int, chainOffsets: [Int], chainAtoms: [Int], moduleCount: Int, localOffsets: [Int], locals: [Int],
          edgeOffsets: [Int], edgeTargets: [Int], edgeChains: [Int]) {
@@ -158,8 +97,8 @@ package struct VisibleSymbols {
             && (1..<chainOffsets.count).allSatisfy { chain in
                 chainOffsets[chain - 1] <= chainOffsets[chain]
             }
-            && (0..<chainAtoms.count).allSatisfy { position in
-                chainAtoms[position] >= 1 && chainAtoms[position] <= atomCount
+            && (0..<chainAtoms.count).allSatisfy { atom in
+                chainAtoms[atom] >= 1 && chainAtoms[atom] <= atomCount
             }
             && localOffsets.count == moduleCount + 1 && localOffsets[0] == 0
             && localOffsets[moduleCount] == locals.count
@@ -172,34 +111,41 @@ package struct VisibleSymbols {
                     && (edgeOffsets[module]..<edgeOffsets[(module + 1)])
                         .allSatisfy { edge in edgeTargets[edge] >= 1 && edgeTargets[edge] < (module + 1) }
             }
-            && (0..<locals.count).allSatisfy { position in
-                locals[position] >= 1 && locals[position] < chainOffsets.count
-                    && chainOffsets[locals[position] - 1]
-                        < chainOffsets[locals[position]]
+            && (0..<locals.count).allSatisfy { slot in
+                locals[slot] >= 1 && locals[slot] < chainOffsets.count
+                    && chainOffsets[locals[slot] - 1] < chainOffsets[locals[slot]]
             }
-            && (0..<edgeChains.count).allSatisfy { position in
-                edgeChains[position] >= 1 && edgeChains[position] < chainOffsets.count
+            && (0..<edgeChains.count).allSatisfy { relationship in
+                edgeChains[relationship] >= 1 && edgeChains[relationship] < chainOffsets.count
             }
     }
 
-    mutating func nextModule() throws {
-        try SwiftTLA._when(pc == .nextModule)
+    /// Folds each module in order: its local symbols, then the symbols of each module it relates to.
+    /// Stops at the first symbol a module shows twice.
+    private static func run() async throws {
+        while try await nextModule() {
+                    while try await nextSymbol() {
+                        while try await qualify() {
+                        }
+                        guard try await insert() else {
+                            return
+                        }
+                    }
+                }
+    }
+
+    /// Starts the next module. False when every module is folded; it closes `start`.
+    private mutating func nextModule() -> Bool {
         if module < moduleCount {
             module += 1
             start[module - 1] = members.count
             local = localOffsets[module - 1]
             edge = edgeOffsets[module - 1]
             fromEdge = false
-            pc = .nextLocal
-        } else {
-            pc = .finish
+            return true
         }
-    }
-
-    mutating func finish() throws {
-        try SwiftTLA._when(pc == .finish)
         start[moduleCount] = members.count
-        pc = .done
+        return false
     }
 
     /// Symbol `symbol` with the atoms at positions `from` up to `end` of `chainAtoms` taken off the front, first atom
@@ -217,9 +163,9 @@ package struct VisibleSymbols {
                 - start[edgeTargets[edge - 1] - 1]
     }
 
-    func matchesLocal(_ symbol: Int, at position: Int) -> Bool {
-        let last = chainOffsets[locals[position]] - 1
-        return stripped(symbol, from: chainOffsets[locals[position] - 1], end: last) == chainAtoms[last]
+    func matchesLocal(_ symbol: Int, at slot: Int) -> Bool {
+        let last = chainOffsets[locals[slot]] - 1
+        return stripped(symbol, from: chainOffsets[locals[slot] - 1], end: last) == chainAtoms[last]
     }
 
     func matchesImport(_ symbol: Int, edge: Int, at imported: Int) -> Bool {
@@ -227,93 +173,72 @@ package struct VisibleSymbols {
             == members[imported]
     }
 
-    mutating func nextLocal() throws {
-        try SwiftTLA._when(pc == .nextLocal)
+    /// The position in `edgeTargets` of the module's first relationship after position `edge` whose module shows
+    /// a symbol, or one past its last relationship.
+    func nextRelationship(after edge: Int) -> Int {
+        edge == edgeOffsets[module] || start[edgeTargets[edge]] > start[edgeTargets[edge] - 1] ? edge + 1
+            : nextRelationship(after: edge + 1)
+    }
+
+    /// The first entry of the intern table from `pair` on that joins `atom` to `symbol`, or the table's size when
+    /// there is none.
+    func entry(joining atom: Int, to symbol: Int, from pair: Int) -> Int {
+        pair == pairAtoms.count || (pairAtoms[pair] == atom && pairSymbols[pair] == symbol) ? pair
+            : entry(joining: atom, to: symbol, from: pair + 1)
+    }
+
+    /// Reads the module's next symbol: its next local symbol, and once those are read, the next symbol of the
+    /// module it relates to, moving on to its next relationship whose module shows a symbol. False when none is
+    /// left. The atoms still to qualify the symbol with are `low` through `high`.
+    private mutating func nextSymbol() -> Bool {
         if local < localOffsets[module] {
             local += 1
             let last = chainOffsets[locals[local - 1]]
             value = chainAtoms[last - 1]
-            position = last - 1
+            high = last - 1
             low = chainOffsets[locals[local - 1] - 1] + 1
-            pc = .qualify
-        } else {
-            fromEdge = true
-            pc = .nextEdge
+            return true
         }
-    }
-
-    mutating func nextEdge() throws {
-        try SwiftTLA._when(pc == .nextEdge)
-        if edge < edgeOffsets[module] {
-            edge += 1
+        if edge == edgeOffsets[module - 1] || member == start[edgeTargets[edge - 1]] {
+            let next = nextRelationship(after: edge)
+            if next > edgeOffsets[module] {
+                return false
+            }
+            edge = next
             member = start[edgeTargets[edge - 1] - 1]
-            pc = .nextMember
-        } else {
-            pc = .nextModule
+            fromEdge = true
         }
+        member += 1
+        value = members[member - 1]
+        high = chainOffsets[edgeChains[edge - 1]]
+        low = chainOffsets[edgeChains[edge - 1] - 1] + 1
+        return true
     }
 
-    mutating func nextMember() throws {
-        try SwiftTLA._when(pc == .nextMember)
-        if member < start[edgeTargets[edge - 1]] {
-            member += 1
-            value = members[member - 1]
-            position = chainOffsets[edgeChains[edge - 1]]
-            low = chainOffsets[edgeChains[edge - 1] - 1] + 1
-            pc = .qualify
-        } else {
-            pc = .nextEdge
+    /// Qualifies the symbol with its next atom, from the last to the first: the symbol becomes the intern table's
+    /// entry for the pair, added after the last entry if the pair is new. False when no atom is left.
+    private mutating func qualify() -> Bool {
+        if high < low {
+            return false
         }
-    }
-
-    mutating func qualify() throws {
-        try SwiftTLA._when(pc == .qualify)
-        if position < low {
-            pc = .insert
-        } else {
-            probe = 0
-            pc = .intern
-        }
-    }
-
-    mutating func intern() throws {
-        try SwiftTLA._when(pc == .intern)
-        if probe == pairAtoms.count {
-            pairAtoms.append(chainAtoms[position - 1])
+        let found = entry(joining: chainAtoms[high - 1], to: value, from: 0)
+        if found == pairAtoms.count {
+            pairAtoms.append(chainAtoms[high - 1])
             pairSymbols.append(value)
-            value = atomCount + pairAtoms.count
-            position -= 1
-            pc = .qualify
-        } else if pairAtoms[probe] == chainAtoms[position - 1]
-            && pairSymbols[probe] == value {
-            value = atomCount + probe + 1
-            position -= 1
-            pc = .qualify
-        } else {
-            probe += 1
-            pc = .intern
         }
+        value = atomCount + found + 1
+        high -= 1
+        return true
     }
 
-    mutating func insert() throws {
-        try SwiftTLA._when(pc == .insert)
-        if (start[module - 1]..<members.count).contains(where: { position in
-            members[position] == value
-        }) {
+    /// Adds the symbol to the module. False when the module shows it already: that symbol is the clash.
+    private mutating func insert() -> Bool {
+        if (start[module - 1]..<members.count).contains(where: { shown in members[shown] == value }) {
             clash = value
-            pc = .finish
-        } else if fromEdge {
-            members.append(value)
-            pc = .nextMember
-        } else {
-            members.append(value)
-            pc = .nextLocal
+            return false
         }
-    }
-
-    // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        members.append(value)
+        return true
     }
 
     var cursorsStayInRange: Bool {
@@ -325,6 +250,8 @@ package struct VisibleSymbols {
                     && local <= localOffsets[module]
                     && edge >= edgeOffsets[module - 1]
                     && edge <= edgeOffsets[module]
+                    && fromEdge == (edge > edgeOffsets[module - 1])
+                    && (!fromEdge || local == localOffsets[module])
                     && start[module - 1] <= members.count))
             && (1..<(1 < module ? module : 1)).allSatisfy { module in
                 start[module - 1] <= start[module]
@@ -345,20 +272,20 @@ package struct VisibleSymbols {
 
     // A module shows each symbol once, and every symbol it shows is a known one.
     var eachModuleShowsEachSymbolOnce: Bool {
-        (0..<members.count).allSatisfy { position in
-            members[position] >= 1 && members[position] <= atomCount + pairAtoms.count
+        (0..<members.count).allSatisfy { shown in
+            members[shown] >= 1 && members[shown] <= atomCount + pairAtoms.count
         }
         && (1..<(1 < module ? module : 1)).allSatisfy { module in
-            (start[module - 1]..<start[module]).allSatisfy { position in
-                (start[module - 1] + 1..<(position + 1)).allSatisfy { earlier in
-                    members[earlier - 1] != members[position]
+            (start[module - 1]..<start[module]).allSatisfy { shown in
+                (start[module - 1] + 1..<(shown + 1)).allSatisfy { earlier in
+                    members[earlier - 1] != members[shown]
                 }
             }
         }
         && (module == 0
-            || (start[module - 1]..<members.count).allSatisfy { position in
-                (start[module - 1] + 1..<(position + 1)).allSatisfy { earlier in
-                    members[earlier - 1] != members[position]
+            || (start[module - 1]..<members.count).allSatisfy { shown in
+                (start[module - 1] + 1..<(shown + 1)).allSatisfy { earlier in
+                    members[earlier - 1] != members[shown]
                 }
             })
     }
@@ -371,10 +298,10 @@ package struct VisibleSymbols {
             let end = folded == module ? members.count : start[folded]
             let localCount = localOffsets[folded] - localOffsets[folded - 1]
             let expectedEnd = first + localCount + importedCount(folded, before: edgeOffsets[folded])
-            let complete = folded < module || (clash == 0 && (pc == .nextModule || pc == .finish || pc == .done))
-            let showsLocals = (localOffsets[folded - 1]..<localOffsets[folded]).allSatisfy { position in
-                let output = first + position - localOffsets[folded - 1]
-                return output >= end || matchesLocal(members[output], at: position)
+            let complete = folded < module || (clash == 0 && (position == .nextModule || position == .finished))
+            let showsLocals = (localOffsets[folded - 1]..<localOffsets[folded]).allSatisfy { slot in
+                let output = first + slot - localOffsets[folded - 1]
+                return output >= end || matchesLocal(members[output], at: slot)
             }
             let showsRelated = (edgeOffsets[folded - 1]..<edgeOffsets[folded]).allSatisfy { relationship in
                 let relatedFirst = start[edgeTargets[relationship] - 1]
@@ -392,7 +319,7 @@ package struct VisibleSymbols {
     // The local or relationship cursor identifies the origin of the clash reported by the runtime.
     var clashIsFirstDuplicate: Bool {
         clash == 0 || (module >= 1 && clash == value
-            && (start[module - 1]..<members.count).contains { position in members[position] == clash }
+            && (start[module - 1]..<members.count).contains { shown in members[shown] == clash }
             && (fromEdge ? isNextImportedClash : isNextLocalClash))
     }
 
@@ -411,10 +338,10 @@ package struct VisibleSymbols {
     }
 
     var finishedRunHasTheSymbolsOrTheFirstClash: Bool {
-        pc != .done || (clash == 0 && module == moduleCount && start[moduleCount] == members.count) || clash > 0
+        position != .finished || (clash == 0 && module == moduleCount && start[moduleCount] == members.count) || clash > 0
     }
 
-    var terminates: TemporalProperty { .eventually(pc == .done) }
+    var terminates: TemporalProperty { .eventually(position == .finished) }
 
     package struct State {
         package var start: [Int]
@@ -427,40 +354,15 @@ package struct VisibleSymbols {
         package var member: Int = 0
         package var fromEdge: Bool = false
         package var value: Int = 0
-        package var position: Int = 0
+        package var high: Int = 0
         package var low: Int = 0
-        package var probe: Int = 0
         package var clash: Int = 0
-        package var pc: Location = .nextModule
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = VisibleSymbols(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
         }
-        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = VisibleSymbols(_swiftTLALoading: self, configuration: configuration)
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant4(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant5(_value) {
-                _all = false
-            }
-            return _all
-        }
 
-        public init(start: [Int], members: [Int] = [], pairAtoms: [Int] = [], pairSymbols: [Int] = [], module: Int = 0, local: Int = 0, edge: Int = 0, member: Int = 0, fromEdge: Bool = false, value: Int = 0, position: Int = 0, low: Int = 0, probe: Int = 0, clash: Int = 0, pc: Location = .nextModule) {
+        public init(start: [Int], members: [Int] = [], pairAtoms: [Int] = [], pairSymbols: [Int] = [], module: Int = 0, local: Int = 0, edge: Int = 0, member: Int = 0, fromEdge: Bool = false, value: Int = 0, high: Int = 0, low: Int = 0, clash: Int = 0) {
             self.start = start
             self.members = members
             self.pairAtoms = pairAtoms
@@ -471,21 +373,19 @@ package struct VisibleSymbols {
             self.member = member
             self.fromEdge = fromEdge
             self.value = value
-            self.position = position
+            self.high = high
             self.low = low
-            self.probe = probe
             self.clash = clash
-            self.pc = pc
         }
 
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.start: .init(swiftName: "start", formalName: "start"), \State.members: .init(swiftName: "members", formalName: "members"), \State.pairAtoms: .init(swiftName: "pairAtoms", formalName: "pairAtoms"), \State.pairSymbols: .init(swiftName: "pairSymbols", formalName: "pairSymbols"), \State.module: .init(swiftName: "module", formalName: "module"), \State.local: .init(swiftName: "local", formalName: "local"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.member: .init(swiftName: "member", formalName: "member"), \State.fromEdge: .init(swiftName: "fromEdge", formalName: "fromEdge"), \State.value: .init(swiftName: "value", formalName: "value"), \State.position: .init(swiftName: "position", formalName: "position"), \State.low: .init(swiftName: "low", formalName: "low"), \State.probe: .init(swiftName: "probe", formalName: "probe"), \State.clash: .init(swiftName: "clash", formalName: "clash"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
+            [\State.start: .init(swiftName: "start", formalName: "start"), \State.members: .init(swiftName: "members", formalName: "members"), \State.pairAtoms: .init(swiftName: "pairAtoms", formalName: "pairAtoms"), \State.pairSymbols: .init(swiftName: "pairSymbols", formalName: "pairSymbols"), \State.module: .init(swiftName: "module", formalName: "module"), \State.local: .init(swiftName: "local", formalName: "local"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.member: .init(swiftName: "member", formalName: "member"), \State.fromEdge: .init(swiftName: "fromEdge", formalName: "fromEdge"), \State.value: .init(swiftName: "value", formalName: "value"), \State.high: .init(swiftName: "high", formalName: "high"), \State.low: .init(swiftName: "low", formalName: "low"), \State.clash: .init(swiftName: "clash", formalName: "clash")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.start: "start", \State.members: "members", \State.pairAtoms: "pairAtoms", \State.pairSymbols: "pairSymbols", \State.module: "module", \State.local: "local", \State.edge: "edge", \State.member: "member", \State.fromEdge: "fromEdge", \State.value: "value", \State.position: "position", \State.low: "low", \State.probe: "probe", \State.clash: "clash", \State.pc: "pc"]
+            [\State.start: "start", \State.members: "members", \State.pairAtoms: "pairAtoms", \State.pairSymbols: "pairSymbols", \State.module: "module", \State.local: "local", \State.edge: "edge", \State.member: "member", \State.fromEdge: "fromEdge", \State.value: "value", \State.high: "high", \State.low: "low", \State.clash: "clash"]
         }
     }
 
@@ -531,13 +431,10 @@ package struct VisibleSymbols {
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {
         case nextModule = "nextModule"
-        case finish = "finish"
-        case nextLocal = "nextLocal"
-        case nextEdge = "nextEdge"
-        case nextMember = "nextMember"
+        case nextSymbol = "nextSymbol"
         case qualify = "qualify"
-        case intern = "intern"
         case insert = "insert"
+
         case Terminating = "Terminating"
     }
 
@@ -552,12 +449,48 @@ package struct VisibleSymbols {
         }
     }
 
+    private static func nextModule() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func nextSymbol() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func qualify() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func insert() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    enum Position: Hashable, Sendable, CaseIterable {
+        case nextModule
+        case nextSymbol
+        case qualify
+        case insert
+        case finished
+    }
+
+    var _swiftTLAPosition: Position = .nextModule
+
+    /// Where the process stands: the step it awaits next, or `.finished`.
+    var position: Position {
+        _swiftTLAPosition
+    }
+
+    /// The step the machine takes once the process has finished: it changes nothing.
+    mutating func _swiftTLATerminating() throws {
+        try SwiftTLA._when(_swiftTLAPosition == .finished)
+    }
+
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = VisibleSymbols.State
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
         fileprivate static var _configurationIdentity: String {
-            "53cc336a40a85056f9edf812748c486f7220f4cf494c8ad12bb36b93ac9f4199"
+            "b33a7b7f8eb75eb044e362d662b786d967b2da4241b72cd18f11934158919d05"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`atomCount`: .init(swiftName: "atomCount", formalName: "atomCount"),
@@ -622,18 +555,18 @@ package struct VisibleSymbols {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 268, column: 5, endLine: 281, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 284, column: 5, endLine: 293, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 296, column: 5, endLine: 313, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: .init(file: "VisibleSymbols.swift", line: 317, column: 5, endLine: 338, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .clashIsFirstDuplicate: .init(file: "VisibleSymbols.swift", line: 342, column: 5, endLine: 346, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 362, column: 5, endLine: 364, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
+            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 243, column: 5, endLine: 258, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 261, column: 5, endLine: 270, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 273, column: 5, endLine: 290, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: .init(file: "VisibleSymbols.swift", line: 294, column: 5, endLine: 315, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .clashIsFirstDuplicate: .init(file: "VisibleSymbols.swift", line: 319, column: 5, endLine: 323, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 339, column: 5, endLine: 341, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "VisibleSymbols"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "53cc336a40a85056f9edf812748c486f7220f4cf494c8ad12bb36b93ac9f4199"
+            "b33a7b7f8eb75eb044e362d662b786d967b2da4241b72cd18f11934158919d05"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -651,11 +584,9 @@ package struct VisibleSymbols {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "member")!, value: SwiftTLA._nativeFormalInt(state.member)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fromEdge")!, value: SwiftTLA.TLAValue.bool(state.fromEdge)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "value")!, value: SwiftTLA._nativeFormalInt(state.value)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "position")!, value: SwiftTLA._nativeFormalInt(state.position)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "high")!, value: SwiftTLA._nativeFormalInt(state.high)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "low")!, value: SwiftTLA._nativeFormalInt(state.low)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "probe")!, value: SwiftTLA._nativeFormalInt(state.probe)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "clash")!, value: SwiftTLA._nativeFormalInt(state.clash)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try VisibleSymbols.Machine._nativeFormalValue1(state.pc))])
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "clash")!, value: SwiftTLA._nativeFormalInt(state.clash))])
         }
         public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
             try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
@@ -699,8 +630,26 @@ package struct VisibleSymbols {
         }
         public struct Snapshot: Hashable, Sendable {
             public let state: State
-
-            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value_pc_13: _ControlLocation
+            typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+            var _swiftTLACarried: _Carried {
+                func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
+                switch value {
+                case .location0:
+                return "nextModule"
+            case .location1:
+                return "nextSymbol"
+            case .location2:
+                return "qualify"
+            case .location3:
+                return "insert"
+            case .location4:
+                return "Done"
+                }
+            }
+                return (identity: (), stored_pc: label(_value_pc_13))
+            }
+            public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = try Machine._authoredModel(self, configuration: configuration)
             return invariant._read(_value)
             }
@@ -733,9 +682,24 @@ package struct VisibleSymbols {
             _execution = execution
             self.configuration = configuration
         }
-        @_documentation(visibility: internal)
-        public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
-            Self(execution: Snapshot(state: state), configuration: configuration)
+        static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried, configuration: Configuration) throws -> Self {
+            func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
+            switch label {
+            case "nextModule":
+                return .location0
+            case "nextSymbol":
+                return .location1
+            case "qualify":
+                return .location2
+            case "insert":
+                return .location3
+            case "Done":
+                return .location4
+            default:
+                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
+            }
+            }
+            return Self(execution: Snapshot(state: state, _value_pc_13: try location(carried.stored_pc)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -752,7 +716,7 @@ package struct VisibleSymbols {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "start")!, SwiftTLA._nativeFormalProjectionToken(validating: "members")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairAtoms")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairSymbols")!, SwiftTLA._nativeFormalProjectionToken(validating: "module")!, SwiftTLA._nativeFormalProjectionToken(validating: "local")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "member")!, SwiftTLA._nativeFormalProjectionToken(validating: "fromEdge")!, SwiftTLA._nativeFormalProjectionToken(validating: "value")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!, SwiftTLA._nativeFormalProjectionToken(validating: "low")!, SwiftTLA._nativeFormalProjectionToken(validating: "probe")!, SwiftTLA._nativeFormalProjectionToken(validating: "clash")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "start")!, SwiftTLA._nativeFormalProjectionToken(validating: "members")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairAtoms")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairSymbols")!, SwiftTLA._nativeFormalProjectionToken(validating: "module")!, SwiftTLA._nativeFormalProjectionToken(validating: "local")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "member")!, SwiftTLA._nativeFormalProjectionToken(validating: "fromEdge")!, SwiftTLA._nativeFormalProjectionToken(validating: "value")!, SwiftTLA._nativeFormalProjectionToken(validating: "high")!, SwiftTLA._nativeFormalProjectionToken(validating: "low")!, SwiftTLA._nativeFormalProjectionToken(validating: "clash")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.start)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue0(snapshot.state.members)),
@@ -764,41 +728,47 @@ package struct VisibleSymbols {
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(snapshot.state.member)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(snapshot.state.fromEdge)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(snapshot.state.value)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(snapshot.state.position)),
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(snapshot.state.high)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(snapshot.state.low)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(snapshot.state.probe)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: SwiftTLA._nativeFormalInt(snapshot.state.clash)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try Self._nativeFormalValue1(snapshot.state.pc))])
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(snapshot.state.clash)),
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try { () throws -> SwiftTLA.TLAValue in
+                            switch snapshot._value_pc_13 {
+                            case .location0:
+                                return SwiftTLA._nativeFormalString("nextModule")
+                            case .location1:
+                                return SwiftTLA._nativeFormalString("nextSymbol")
+                            case .location2:
+                                return SwiftTLA._nativeFormalString("qualify")
+                            case .location3:
+                                return SwiftTLA._nativeFormalString("insert")
+                            case .location4:
+                                return SwiftTLA._nativeFormalString("Done")
+                            }
+                        }())])
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.state.clash, VisibleSymbols.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.edge, VisibleSymbols.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.fromEdge, VisibleSymbols.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.local, VisibleSymbols.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.low, VisibleSymbols.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.member, VisibleSymbols.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.members, VisibleSymbols.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.module, VisibleSymbols.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.pairAtoms, VisibleSymbols.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.pairSymbols, VisibleSymbols.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), snapshot.state.pc, VisibleSymbols.Machine._nativeFormalVisit14)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.position, VisibleSymbols.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.probe, VisibleSymbols.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.start, VisibleSymbols.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.value, VisibleSymbols.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.clash, VisibleSymbols.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.edge, VisibleSymbols.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.fromEdge, VisibleSymbols.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.high, VisibleSymbols.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.local, VisibleSymbols.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.low, VisibleSymbols.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.member, VisibleSymbols.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.members, VisibleSymbols.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.module, VisibleSymbols.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.pairAtoms, VisibleSymbols.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.pairSymbols, VisibleSymbols.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot._value_pc_13, VisibleSymbols.Machine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.start, VisibleSymbols.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.value, VisibleSymbols.Machine._nativeFormalVisit1)
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["Terminating": .init(file: "VisibleSymbols.swift", line: 264, column: 5, endLine: 266, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "finish": .init(file: "VisibleSymbols.swift", line: 148, column: 5, endLine: 152, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "insert": .init(file: "VisibleSymbols.swift", line: 247, column: 5, endLine: 261, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "intern": .init(file: "VisibleSymbols.swift", line: 228, column: 5, endLine: 245, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "nextEdge": .init(file: "VisibleSymbols.swift", line: 194, column: 5, endLine: 203, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "nextLocal": .init(file: "VisibleSymbols.swift", line: 179, column: 5, endLine: 192, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "nextMember": .init(file: "VisibleSymbols.swift", line: 205, column: 5, endLine: 216, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "nextModule": .init(file: "VisibleSymbols.swift", line: 134, column: 5, endLine: 146, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "qualify": .init(file: "VisibleSymbols.swift", line: 218, column: 5, endLine: 226, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
+            ["insert": .init(file: "VisibleSymbols.swift", line: 234, column: 5, endLine: 241, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "nextModule": .init(file: "VisibleSymbols.swift", line: 137, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "nextSymbol": .init(file: "VisibleSymbols.swift", line: 192, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "qualify": .init(file: "VisibleSymbols.swift", line: 219, column: 5, endLine: 231, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -813,13 +783,13 @@ package struct VisibleSymbols {
                     }
                     evaluatingInitializerOrdinal = 0
                     let _value_start_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_25_0_4_1_9_0_0_2_2_0_e0_9Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_25_0_4_1_9_0_0_2_2_0_e0_9() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_25_0_4_1_9_0_0_2_2_0_e0_9Value {
+                            var ___binder_4_1_22_0_4_1_9_0_0_2_2_0_e0_9Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___binder_4_1_22_0_4_1_9_0_0_2_2_0_e0_9() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___binder_4_1_22_0_4_1_9_0_0_2_2_0_e0_9Value {
                                     return value
                                 }
                                 let value = 0
-                                ___binder_4_1_25_0_4_1_9_0_0_2_2_0_e0_9Value = value
+                                ___binder_4_1_22_0_4_1_9_0_0_2_2_0_e0_9Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -828,7 +798,7 @@ package struct VisibleSymbols {
                                                 let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                                 return _arithmetic2
                                             }()))) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_25_0_4_1_9_0_0_2_2_0_e0_9())
+                                    (try ___binder_4_1_22_0_4_1_9_0_0_2_2_0_e0_9())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
@@ -920,13 +890,13 @@ package struct VisibleSymbols {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_start_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_members_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairAtoms_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairSymbols_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_module_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_local_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_edge_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_member_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(_value_fromEdge_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_value_9))])
                     }
                     evaluatingInitializerOrdinal = 10
-                    let _value_position_10: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_high_10: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.position, _value_position_10) else {
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.high, _value_high_10) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_start_0, _value_members_1, _value_pairAtoms_2, _value_pairSymbols_3, _value_module_4, _value_local_5, _value_edge_6, _value_member_7, _value_fromEdge_8, _value_value_9, _value_position_10] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_start_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_members_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairAtoms_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairSymbols_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_module_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_local_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_edge_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_member_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(_value_fromEdge_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_value_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_position_10))])
+                    evaluatingInitialBindings = { [_value_start_0, _value_members_1, _value_pairAtoms_2, _value_pairSymbols_3, _value_module_4, _value_local_5, _value_edge_6, _value_member_7, _value_fromEdge_8, _value_value_9, _value_high_10] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_start_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_members_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairAtoms_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairSymbols_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_module_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_local_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_edge_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_member_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(_value_fromEdge_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_value_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_high_10))])
                     }
                     evaluatingInitializerOrdinal = 11
                     let _value_low_11: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -934,37 +904,22 @@ package struct VisibleSymbols {
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.low, _value_low_11) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_start_0, _value_members_1, _value_pairAtoms_2, _value_pairSymbols_3, _value_module_4, _value_local_5, _value_edge_6, _value_member_7, _value_fromEdge_8, _value_value_9, _value_position_10, _value_low_11] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_start_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_members_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairAtoms_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairSymbols_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_module_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_local_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_edge_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_member_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(_value_fromEdge_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_value_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_position_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_low_11))])
+                    evaluatingInitialBindings = { [_value_start_0, _value_members_1, _value_pairAtoms_2, _value_pairSymbols_3, _value_module_4, _value_local_5, _value_edge_6, _value_member_7, _value_fromEdge_8, _value_value_9, _value_high_10, _value_low_11] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_start_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_members_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairAtoms_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairSymbols_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_module_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_local_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_edge_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_member_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(_value_fromEdge_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_value_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_high_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_low_11))])
                     }
                     evaluatingInitializerOrdinal = 12
-                    let _value_probe_12: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_clash_12: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.probe, _value_probe_12) else {
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.clash, _value_clash_12) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_start_0, _value_members_1, _value_pairAtoms_2, _value_pairSymbols_3, _value_module_4, _value_local_5, _value_edge_6, _value_member_7, _value_fromEdge_8, _value_value_9, _value_position_10, _value_low_11, _value_probe_12] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_start_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_members_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairAtoms_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairSymbols_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_module_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_local_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_edge_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_member_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(_value_fromEdge_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_value_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_position_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_low_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_probe_12))])
+                    evaluatingInitialBindings = { [_value_start_0, _value_members_1, _value_pairAtoms_2, _value_pairSymbols_3, _value_module_4, _value_local_5, _value_edge_6, _value_member_7, _value_fromEdge_8, _value_value_9, _value_high_10, _value_low_11, _value_clash_12] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_start_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_members_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairAtoms_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairSymbols_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_module_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_local_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_edge_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_member_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(_value_fromEdge_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_value_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_high_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_low_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_clash_12))])
                     }
                     evaluatingInitializerOrdinal = 13
-                    let _value_clash_13: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_pc_13: _ControlLocation = _ControlLocation.location0
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.clash, _value_clash_13) else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_start_0, _value_members_1, _value_pairAtoms_2, _value_pairSymbols_3, _value_module_4, _value_local_5, _value_edge_6, _value_member_7, _value_fromEdge_8, _value_value_9, _value_position_10, _value_low_11, _value_probe_12, _value_clash_13] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_start_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_members_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairAtoms_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try VisibleSymbols.Machine._nativeFormalValue0(_value_pairSymbols_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_module_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_local_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_edge_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_member_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(_value_fromEdge_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_value_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_position_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_low_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_probe_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: SwiftTLA._nativeFormalInt(_value_clash_13))])
-                    }
-                    evaluatingInitializerOrdinal = 14
-                    let _value_pc_14: Location = Location.`nextModule`
-                    evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder14 = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return VisibleSymbols.Machine._nativeValueRank15(lhs) < VisibleSymbols.Machine._nativeValueRank15(rhs)
-                    }
-                    guard _selectedInitial == nil || !(_initialValueOrder14(_selectedInitial!.pc, _value_pc_14) || _initialValueOrder14(_value_pc_14, _selectedInitial!.pc)) else {
-                        return
-                    }
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(start: _value_start_0, members: _value_members_1, pairAtoms: _value_pairAtoms_2, pairSymbols: _value_pairSymbols_3, module: _value_module_4, local: _value_local_5, edge: _value_edge_6, member: _value_member_7, fromEdge: _value_fromEdge_8, value: _value_value_9, position: _value_position_10, low: _value_low_11, probe: _value_probe_12, clash: _value_clash_13, pc: _value_pc_14)))
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(start: _value_start_0, members: _value_members_1, pairAtoms: _value_pairAtoms_2, pairSymbols: _value_pairSymbols_3, module: _value_module_4, local: _value_local_5, edge: _value_edge_6, member: _value_member_7, fromEdge: _value_fromEdge_8, value: _value_value_9, high: _value_high_10, low: _value_low_11, clash: _value_clash_12), _value_pc_13: _value_pc_13))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -1006,7 +961,10 @@ package struct VisibleSymbols {
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location0) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1015,15 +973,20 @@ package struct VisibleSymbols {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`nextModule`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`nextModule`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location1
+            } else {
+                _to = _ControlLocation.location4
+            }
+                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, high: _next.high, low: _next.low, clash: _next.clash), _value_pc_13: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -1031,7 +994,10 @@ package struct VisibleSymbols {
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location1) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1040,15 +1006,20 @@ package struct VisibleSymbols {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`finish`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`nextSymbol`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location2
+            } else {
+                _to = _ControlLocation.location0
+            }
+                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, high: _next.high, low: _next.low, clash: _next.clash), _value_pc_13: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -1056,7 +1027,10 @@ package struct VisibleSymbols {
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location2) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1065,15 +1039,20 @@ package struct VisibleSymbols {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`nextLocal`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`qualify`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location2
+            } else {
+                _to = _ControlLocation.location3
+            }
+                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, high: _next.high, low: _next.low, clash: _next.clash), _value_pc_13: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -1081,7 +1060,10 @@ package struct VisibleSymbols {
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location3) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1090,15 +1072,20 @@ package struct VisibleSymbols {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`nextEdge`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`insert`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location1
+            } else {
+                _to = _ControlLocation.location4
+            }
+                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, high: _next.high, low: _next.low, clash: _next.clash), _value_pc_13: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -1115,110 +1102,10 @@ package struct VisibleSymbols {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`nextMember`())
+                    try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`qualify`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`intern`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors7(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`insert`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors8(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`Terminating`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
+                let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, high: _next.high, low: _next.low, clash: _next.clash), _value_pc_13: state._value_pc_13)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1229,7 +1116,21 @@ package struct VisibleSymbols {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> VisibleSymbols {
-            return VisibleSymbols(_swiftTLALoading: state.state, configuration: configuration)
+            return VisibleSymbols(_swiftTLALoading: state.state, configuration: configuration, position: Self._authoredPosition(state._value_pc_13))
+        }
+        private static func _authoredPosition(_ location: _ControlLocation) -> VisibleSymbols.Position {
+            switch location {
+            case .location0:
+                return .`nextModule`
+            case .location1:
+                return .`nextSymbol`
+            case .location2:
+                return .`qualify`
+            case .location3:
+                return .`insert`
+            case .location4:
+                return .finished
+            }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1259,18 +1160,10 @@ package struct VisibleSymbols {
             switch action {
                 case .nextModule:
                 return FormalActionCall(name: "nextModule", arguments: [])
-            case .finish:
-                return FormalActionCall(name: "finish", arguments: [])
-            case .nextLocal:
-                return FormalActionCall(name: "nextLocal", arguments: [])
-            case .nextEdge:
-                return FormalActionCall(name: "nextEdge", arguments: [])
-            case .nextMember:
-                return FormalActionCall(name: "nextMember", arguments: [])
+            case .nextSymbol:
+                return FormalActionCall(name: "nextSymbol", arguments: [])
             case .qualify:
                 return FormalActionCall(name: "qualify", arguments: [])
-            case .intern:
-                return FormalActionCall(name: "intern", arguments: [])
             case .insert:
                 return FormalActionCall(name: "insert", arguments: [])
             case .Terminating:
@@ -1302,30 +1195,18 @@ package struct VisibleSymbols {
                 case .nextModule:
 
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .finish:
+            case .nextSymbol:
 
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .nextLocal:
-
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .nextEdge:
-
-                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .nextMember:
-
-                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .qualify:
 
-                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .intern:
-
-                return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .insert:
 
-                return try Self._visitSuccessors7(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .Terminating:
 
-                return try Self._visitSuccessors8(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1361,27 +1242,11 @@ package struct VisibleSymbols {
             }
 
             do {
-                try visit(.finish)
-            }
-
-            do {
-                try visit(.nextLocal)
-            }
-
-            do {
-                try visit(.nextEdge)
-            }
-
-            do {
-                try visit(.nextMember)
+                try visit(.nextSymbol)
             }
 
             do {
                 try visit(.qualify)
-            }
-
-            do {
-                try visit(.intern)
             }
 
             do {
@@ -1491,55 +1356,48 @@ package struct VisibleSymbols {
         @discardableResult
         public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
             var _model = try Self._authoredModel(_execution, configuration: configuration)
-            _execution = Snapshot(state: State(start: [], members: [], pairAtoms: [], pairSymbols: [], module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, position: _model.position, low: _model.low, probe: _model.probe, clash: _model.clash, pc: _model.pc))
+            var _at = _execution._value_pc_13
+            _execution = Snapshot(state: State(start: [], members: [], pairAtoms: [], pairSymbols: [], module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
             defer {
-                _execution = Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, position: _model.position, low: _model.low, probe: _model.probe, clash: _model.clash, pc: _model.pc))
+                _execution = Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
             }
             var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
             while true {
-                switch _model.pc {
-                case .`done`:
-                    return steps
-                case .`finish`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "finish") {
-                try SwiftTLA._authoredStep(_model.`finish`())
+                switch _at {
+                case .location0:
+            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextModule")
+            var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "nextModule") {
+                _turn = try SwiftTLA._authoredResult(_model.`nextModule`())
             }
-                case .`insert`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "insert")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "insert") {
-                try SwiftTLA._authoredStep(_model.`insert`())
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location1:
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextSymbol")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "nextSymbol") {
+                _turn = try SwiftTLA._authoredResult(_model.`nextSymbol`())
             }
-                case .`intern`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "intern")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "intern") {
-                try SwiftTLA._authoredStep(_model.`intern`())
-            }
-                case .`nextEdge`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextEdge")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "nextEdge") {
-                try SwiftTLA._authoredStep(_model.`nextEdge`())
-            }
-                case .`nextLocal`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextLocal")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "nextLocal") {
-                try SwiftTLA._authoredStep(_model.`nextLocal`())
-            }
-                case .`nextMember`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextMember")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "nextMember") {
-                try SwiftTLA._authoredStep(_model.`nextMember`())
-            }
-                case .`nextModule`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextModule")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "nextModule") {
-                try SwiftTLA._authoredStep(_model.`nextModule`())
-            }
-                case .`qualify`:
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location2:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "qualify")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "qualify") {
-                try SwiftTLA._authoredStep(_model.`qualify`())
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "qualify") {
+                _turn = try SwiftTLA._authoredResult(_model.`qualify`())
             }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location3:
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "insert")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "insert") {
+                _turn = try SwiftTLA._authoredResult(_model.`insert`())
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location4:
+                    return steps
                 }
                 steps += 1
             }
@@ -1553,13 +1411,26 @@ package struct VisibleSymbols {
         public var _liveState: State {
             state
         }
+        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard Self._isInput(action) else {
+                return false
+            }
+            return try actionCandidates().contains(action)
+        }
         @_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            0
+            4
         }
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            guard Self._isInput(action) else {
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+            }
             var next = self
             try next.step(action)
             return [(machine: next, requests: [])]
@@ -1568,7 +1439,94 @@ package struct VisibleSymbols {
         public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
-
+            case 1:
+                return try _liveTurnOutcomes({
+                        if case .nextModule = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 2:
+                return try _liveTurnOutcomes({
+                        if case .nextSymbol = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 3:
+                return try _liveTurnOutcomes({
+                        if case .qualify = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 4:
+                return try _liveTurnOutcomes({
+                        if case .insert = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            default:
+                return []
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
+            switch number {
+            case 1:
+                return try _liveTurnOutcomesByMember({
+                        if case .nextModule = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 2:
+                return try _liveTurnOutcomesByMember({
+                        if case .nextSymbol = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 3:
+                return try _liveTurnOutcomesByMember({
+                        if case .qualify = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 4:
+                return try _liveTurnOutcomesByMember({
+                        if case .insert = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
             default:
                 return []
             }
@@ -1576,6 +1534,13 @@ package struct VisibleSymbols {
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
         public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
+        }
+        public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        @_documentation(visibility: internal)
+        public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution._value_pc_13 != _ControlLocation.location4
         }
         public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
             false
@@ -1679,8 +1644,20 @@ package struct VisibleSymbols {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
-                        true
+            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "nextModule or nextSymbol or qualify or insert", isStrong: false, matches: { action in
+                        if case .nextModule = action {
+                            return true
+                        };
+                        if case .nextSymbol = action {
+                            return true
+                        };
+                        if case .qualify = action {
+                            return true
+                        };
+                        if case .insert = action {
+                            return true
+                        };
+                        return false
                     }, changes: nil)]
 
             return _fairness.sorted {
@@ -1700,7 +1677,7 @@ package struct VisibleSymbols {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
             return [:]
         }
-        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
         }
         var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1716,120 +1693,34 @@ package struct VisibleSymbols {
             case location2 = 2
             case location3 = 3
             case location4 = 4
-            case location5 = 5
-            case location6 = 6
-            case location7 = 7
-            case location8 = 8
         }
         public typealias SystemModel = VisibleSymbols
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["Terminating": "Terminating", "finish": "finish", "insert": "insert", "intern": "intern", "nextEdge": "nextEdge", "nextLocal": "nextLocal", "nextMember": "nextMember", "nextModule": "nextModule", "qualify": "qualify"]
+            [:]
         }
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
-            State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, position: _model.position, low: _model.low, probe: _model.probe, clash: _model.clash, pc: _model.pc)
+            State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash)
         }
 
-        @_documentation(visibility: internal)
-        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            try configuration.formalParameters()
-        }
-        @_documentation(visibility: internal)
-        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-            guard _saved.entries.count == 15 else {
-                return nil
-            }
-            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.start) else {
-                return nil
-            }
-            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.members) else {
-                return nil
-            }
-            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.pairAtoms) else {
-                return nil
-            }
-            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.pairSymbols) else {
-                return nil
-            }
-            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.module) else {
-                return nil
-            }
-            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.local) else {
-                return nil
-            }
-            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.edge) else {
-                return nil
-            }
-            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.member) else {
-                return nil
-            }
-            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.fromEdge) else {
-                return nil
-            }
-            guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: _execution.state.value) else {
-                return nil
-            }
-            guard let _field10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), matching: _execution.state.position) else {
-                return nil
-            }
-            guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: _execution.state.low) else {
-                return nil
-            }
-            guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: _execution.state.probe) else {
-                return nil
-            }
-            guard let _field13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), matching: _execution.state.clash) else {
-                return nil
-            }
-            guard let _field14 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), matching: _execution.state.pc) else {
-                return nil
-            }
-            let _result = Self(execution: Snapshot(state: State(start: _field0, members: _field1, pairAtoms: _field2, pairSymbols: _field3, module: _field4, local: _field5, edge: _field6, member: _field7, fromEdge: _field8, value: _field9, position: _field10, low: _field11, probe: _field12, clash: _field13, pc: _field14)), configuration: configuration)
-            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-                return nil
-            }
-            return _result
-        }
+
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            try _formalCall(for: action)
+            guard Self._isInput(action) else {
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+            }
+            return try _formalCall(for: action)
         }
         /// The model's actions, as a model holding it names them.
         @dynamicMemberLookup
         public struct SystemActions: Sendable {
             public init() {
             }
-            public var nextModule: SwiftTLA.SystemAction<Action> {
-                .init(Action.nextModule)
-            }
-            public var finish: SwiftTLA.SystemAction<Action> {
-                .init(Action.finish)
-            }
-            public var nextLocal: SwiftTLA.SystemAction<Action> {
-                .init(Action.nextLocal)
-            }
-            public var nextEdge: SwiftTLA.SystemAction<Action> {
-                .init(Action.nextEdge)
-            }
-            public var nextMember: SwiftTLA.SystemAction<Action> {
-                .init(Action.nextMember)
-            }
-            public var qualify: SwiftTLA.SystemAction<Action> {
-                .init(Action.qualify)
-            }
-            public var intern: SwiftTLA.SystemAction<Action> {
-                .init(Action.intern)
-            }
-            public var insert: SwiftTLA.SystemAction<Action> {
-                .init(Action.insert)
-            }
-            public var Terminating: SwiftTLA.SystemAction<Action> {
-                .init(Action.Terminating)
-            }
+
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
                 SwiftTLA.SystemNoAction()
             }
@@ -1840,14 +1731,57 @@ package struct VisibleSymbols {
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
             (self, [])
         }
-
+        @_documentation(visibility: internal)
+        public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+            4
+        }
+        @_documentation(visibility: internal)
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+            -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            switch number {
+            case 1:
+                return try _systemTurnSteps {
+                    if case .nextModule = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 2:
+                return try _systemTurnSteps {
+                    if case .nextSymbol = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 3:
+                return try _systemTurnSteps {
+                    if case .qualify = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 4:
+                return try _systemTurnSteps {
+                    if case .insert = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            default:
+                return []
+            }
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> VisibleSymbols {
             try Self._authoredModel(_execution, configuration: configuration)
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: VisibleSymbols) throws -> Self {
-            Self(execution: Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, position: _model.position, low: _model.low, probe: _model.probe, clash: _model.clash, pc: _model.pc)), configuration: configuration)
+            Self(execution: Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _execution._value_pc_13), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: VisibleSymbols, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> VisibleSymbols {
@@ -1858,95 +1792,71 @@ package struct VisibleSymbols {
                     SwiftTLA._nativeFormalInt(element)
                 })
         }
-        private static func _nativeFormalValue1(_ value: Location) throws -> SwiftTLA.TLAValue {
-            return try { () throws -> SwiftTLA.TLAValue in
-                switch value {
-                case .`done`:
-                    return SwiftTLA._nativeFormalString("Done")
-                case .`finish`:
-                    return SwiftTLA._nativeFormalString("finish")
-                case .`insert`:
-                    return SwiftTLA._nativeFormalString("insert")
-                case .`intern`:
-                    return SwiftTLA._nativeFormalString("intern")
-                case .`nextEdge`:
-                    return SwiftTLA._nativeFormalString("nextEdge")
-                case .`nextLocal`:
-                    return SwiftTLA._nativeFormalString("nextLocal")
-                case .`nextMember`:
-                    return SwiftTLA._nativeFormalString("nextMember")
-                case .`nextModule`:
-                    return SwiftTLA._nativeFormalString("nextModule")
-                case .`qualify`:
-                    return SwiftTLA._nativeFormalString("qualify")
-                }
-            }()
-        }
-        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.integer(value)
         }
-        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
         }
-        private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, VisibleSymbols.Machine._nativeFormalVisit2)
+        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.sequence(value, VisibleSymbols.Machine._nativeFormalVisit1)
         }
-        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("finish"))
+        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextModule"))
+        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextSymbol"))
+        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("qualify"))
         private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("insert"))
-        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("intern"))
-        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextEdge"))
-        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextLocal"))
-        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextMember"))
-        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextModule"))
-        private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("qualify"))
-        private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Location, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+        private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
-            case .`done`:
+            case .location0:
+                try out.literal(VisibleSymbols.Machine._nativeFormalLiteral4)
+            case .location1:
                 try out.literal(VisibleSymbols.Machine._nativeFormalLiteral5)
-            case .`finish`:
+            case .location2:
                 try out.literal(VisibleSymbols.Machine._nativeFormalLiteral6)
-            case .`insert`:
+            case .location3:
                 try out.literal(VisibleSymbols.Machine._nativeFormalLiteral7)
-            case .`intern`:
+            case .location4:
                 try out.literal(VisibleSymbols.Machine._nativeFormalLiteral8)
-            case .`nextEdge`:
-                try out.literal(VisibleSymbols.Machine._nativeFormalLiteral9)
-            case .`nextLocal`:
-                try out.literal(VisibleSymbols.Machine._nativeFormalLiteral10)
-            case .`nextMember`:
-                try out.literal(VisibleSymbols.Machine._nativeFormalLiteral11)
-            case .`nextModule`:
-                try out.literal(VisibleSymbols.Machine._nativeFormalLiteral12)
-            case .`qualify`:
-                try out.literal(VisibleSymbols.Machine._nativeFormalLiteral13)
-            }
-        }
-        private static func _nativeValueRank15(_ value: Location) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`done`:
-                return 0
-            case .`finish`:
-                return 1
-            case .`insert`:
-                return 2
-            case .`intern`:
-                return 3
-            case .`nextEdge`:
-                return 4
-            case .`nextLocal`:
-                return 5
-            case .`nextMember`:
-                return 6
-            case .`nextModule`:
-                return 7
-            case .`qualify`:
-                return 8
             }
         }
     }
 
     public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `cursorsStayInRange`: Self {
+            Self(.cursorsStayInRange, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `internTableHoldsEachPairOnce`: Self {
+            Self(.internTableHoldsEachPairOnce, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `eachModuleShowsEachSymbolOnce`: Self {
+            Self(.eachModuleShowsEachSymbolOnce, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `clashIsFirstDuplicate`: Self {
+            Self(.clashIsFirstDuplicate, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    public struct SnapshotInvariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType
         private init(_ property: Machine.Property, read: @escaping @Sendable (VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType) {
@@ -1985,36 +1895,7 @@ package struct VisibleSymbols {
         }
     }
 
-    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        var _all = true
-        if !Machine._readInvariant0(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant1(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant2(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant3(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant4(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant5(_value) {
-            _all = false
-        }
-        return _all
-    }
-
-    init(atomCount: Int, chainOffsets: [Int], chainAtoms: [Int], moduleCount: Int, localOffsets: [Int], locals: [Int], edgeOffsets: [Int], edgeTargets: [Int], edgeChains: [Int], start: [Int], members: [Int], pairAtoms: [Int], pairSymbols: [Int], module: Int, local: Int, edge: Int, member: Int, fromEdge: Bool, value: Int, position: Int, low: Int, probe: Int, clash: Int, pc: Location) {
+    init(atomCount: Int, chainOffsets: [Int], chainAtoms: [Int], moduleCount: Int, localOffsets: [Int], locals: [Int], edgeOffsets: [Int], edgeTargets: [Int], edgeChains: [Int], start: [Int], members: [Int], pairAtoms: [Int], pairSymbols: [Int], module: Int, local: Int, edge: Int, member: Int, fromEdge: Bool, value: Int, high: Int, low: Int, clash: Int) {
         self.atomCount = atomCount
         self.chainOffsets = chainOffsets
         self.chainAtoms = chainAtoms
@@ -2034,21 +1915,19 @@ package struct VisibleSymbols {
         self.member = member
         self.fromEdge = fromEdge
         self.value = value
-        self.position = position
+        self.high = high
         self.low = low
-        self.probe = probe
         self.clash = clash
-        self.pc = pc
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, atomCount _field0: (()) throws -> Int, chainOffsets _field1: (()) throws -> [Int], chainAtoms _field2: (()) throws -> [Int], moduleCount _field3: (()) throws -> Int, localOffsets _field4: (()) throws -> [Int], locals _field5: (()) throws -> [Int], edgeOffsets _field6: (()) throws -> [Int], edgeTargets _field7: (()) throws -> [Int], edgeChains _field8: (()) throws -> [Int], start _field9: @escaping (_Source) throws -> [Int], members _field10: @escaping (_Source) throws -> [Int], pairAtoms _field11: @escaping (_Source) throws -> [Int], pairSymbols _field12: @escaping (_Source) throws -> [Int], module _field13: @escaping (_Source) throws -> Int, local _field14: @escaping (_Source) throws -> Int, edge _field15: @escaping (_Source) throws -> Int, member _field16: @escaping (_Source) throws -> Int, fromEdge _field17: @escaping (_Source) throws -> Bool, value _field18: @escaping (_Source) throws -> Int, position _field19: @escaping (_Source) throws -> Int, low _field20: @escaping (_Source) throws -> Int, probe _field21: @escaping (_Source) throws -> Int, clash _field22: @escaping (_Source) throws -> Int, pc _field23: @escaping (_Source) throws -> Location,
+    static func _swiftTLAProject<_Source, _Result>(
+        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, atomCount _field0: (()) throws -> Int, chainOffsets _field1: (()) throws -> [Int], chainAtoms _field2: (()) throws -> [Int], moduleCount _field3: (()) throws -> Int, localOffsets _field4: (()) throws -> [Int], locals _field5: (()) throws -> [Int], edgeOffsets _field6: (()) throws -> [Int], edgeTargets _field7: (()) throws -> [Int], edgeChains _field8: (()) throws -> [Int], start _field9: @escaping (_Source) throws -> [Int], members _field10: @escaping (_Source) throws -> [Int], pairAtoms _field11: @escaping (_Source) throws -> [Int], pairSymbols _field12: @escaping (_Source) throws -> [Int], module _field13: @escaping (_Source) throws -> Int, local _field14: @escaping (_Source) throws -> Int, edge _field15: @escaping (_Source) throws -> Int, member _field16: @escaping (_Source) throws -> Int, fromEdge _field17: @escaping (_Source) throws -> Bool, value _field18: @escaping (_Source) throws -> Int, high _field19: @escaping (_Source) throws -> Int, low _field20: @escaping (_Source) throws -> Int, clash _field21: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(atomCount: _field0(()), chainOffsets: _field1(()), chainAtoms: _field2(()), moduleCount: _field3(()), localOffsets: _field4(()), locals: _field5(()), edgeOffsets: _field6(()), edgeTargets: _field7(()), edgeChains: _field8(()))
         return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(start: _field9(_snapshot), members: _field10(_snapshot), pairAtoms: _field11(_snapshot), pairSymbols: _field12(_snapshot), module: _field13(_snapshot), local: _field14(_snapshot), edge: _field15(_snapshot), member: _field16(_snapshot), fromEdge: _field17(_snapshot), value: _field18(_snapshot), position: _field19(_snapshot), low: _field20(_snapshot), probe: _field21(_snapshot), clash: _field22(_snapshot), pc: _field23(_snapshot))
-            return Machine._machineForRefinement(state, configuration: _configuration)
+            let state = try State(start: _field9(_snapshot), members: _field10(_snapshot), pairAtoms: _field11(_snapshot), pairSymbols: _field12(_snapshot), module: _field13(_snapshot), local: _field14(_snapshot), edge: _field15(_snapshot), member: _field16(_snapshot), fromEdge: _field17(_snapshot), value: _field18(_snapshot), high: _field19(_snapshot), low: _field20(_snapshot), clash: _field21(_snapshot))
+            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
         }
     }
 
@@ -2060,7 +1939,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("b5237f09c38b93bc9f65c82bf079d02446fd4750d6d6265328125f05326d8495", _build, [])
+        return ("39db3f662dd9e247d83c002c4681e0c3df5226b1611e7329eb1a1c4956a8517b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2069,7 +1948,7 @@ package struct VisibleSymbols {
         SwiftTLA.OwnedOutputGraph(
             model: "VisibleSymbols",
             outputs: [],
-            actions: ["nextModule": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "nextLocal": .init(emits: [], calls: []), "nextEdge": .init(emits: [], calls: []), "nextMember": .init(emits: [], calls: []), "qualify": .init(emits: [], calls: []), "intern": .init(emits: [], calls: []), "insert": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            actions: [:],
             handlers: [],
             members: [:]
         )
@@ -2077,48 +1956,12 @@ package struct VisibleSymbols {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("VisibleSymbols.swift:VisibleSymbols:49962c09f65b4743")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("VisibleSymbols.swift:VisibleSymbols:97eeb1d52e7ec153")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("VisibleSymbols", "49962c09f65b4743")
-    }
-
-    func _swiftTLAChecks_nextModule() throws {
-        try SwiftTLA._when(pc == .nextModule)
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(pc == .finish)
-    }
-
-    func _swiftTLAChecks_nextLocal() throws {
-        try SwiftTLA._when(pc == .nextLocal)
-    }
-
-    func _swiftTLAChecks_nextEdge() throws {
-        try SwiftTLA._when(pc == .nextEdge)
-    }
-
-    func _swiftTLAChecks_nextMember() throws {
-        try SwiftTLA._when(pc == .nextMember)
-    }
-
-    func _swiftTLAChecks_qualify() throws {
-        try SwiftTLA._when(pc == .qualify)
-    }
-
-    func _swiftTLAChecks_intern() throws {
-        try SwiftTLA._when(pc == .intern)
-    }
-
-    func _swiftTLAChecks_insert() throws {
-        try SwiftTLA._when(pc == .insert)
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        ("VisibleSymbols", "97eeb1d52e7ec153")
     }
 }
 
@@ -2139,10 +1982,10 @@ extension VisibleSymbols.Configuration {
     }
 
     /// A step limit no run reaches. A module shows at most its local symbols and the symbols of the
-    /// modules it relates to, so the sizes are summed in module order. Each module takes a `nextModule`,
-    /// a last `nextLocal` and a last `nextEdge`; each symbol takes a step to read it, a `qualify` and an
-    /// `insert`, and each atom it is qualified with takes a `qualify` and an `intern` step for each entry
-    /// of the table, which holds at most one entry for each atom of each symbol.
+    /// modules it relates to, so the sizes are summed in module order. Each module takes a `nextModule` and a
+    /// last `nextSymbol`, and one more `nextModule` ends the fold. Each symbol takes a `nextSymbol`, a `qualify`
+    /// for each atom it is qualified with, which is at most every atom of every chain, a last `qualify` and an
+    /// `insert`.
     package var stepBound: Int {
         var sizes = [0]
         for module in 1..<(moduleCount + 1) {
@@ -2150,12 +1993,8 @@ extension VisibleSymbols.Configuration {
                 + (edgeOffsets[module - 1]..<edgeOffsets[module]).reduce(0) { $0 + sizes[edgeTargets[$1]] })
         }
         let symbols = sizes.reduce(0, +)
-        let atoms = chainAtoms.count + 1
-        return 3 * moduleCount + edgeTargets.count + symbols * (3 + atoms * (symbols * atoms + 2)) + 6
+        return 2 * moduleCount + symbols * (chainAtoms.count + 3) + 2
     }
-}
-
-extension VisibleSymbols.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension VisibleSymbols.State: SwiftTLA._AuthoredModelState {
@@ -2168,7 +2007,7 @@ extension VisibleSymbols: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension VisibleSymbols {
-    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+    private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
         self.`start` = _swiftTLAState.`start`
         self.`members` = _swiftTLAState.`members`
         self.`pairAtoms` = _swiftTLAState.`pairAtoms`
@@ -2179,11 +2018,9 @@ extension VisibleSymbols {
         self.`member` = _swiftTLAState.`member`
         self.`fromEdge` = _swiftTLAState.`fromEdge`
         self.`value` = _swiftTLAState.`value`
-        self.`position` = _swiftTLAState.`position`
+        self.`high` = _swiftTLAState.`high`
         self.`low` = _swiftTLAState.`low`
-        self.`probe` = _swiftTLAState.`probe`
         self.`clash` = _swiftTLAState.`clash`
-        self.`pc` = _swiftTLAState.`pc`
         self.`atomCount` = _swiftTLAConfiguration.`atomCount`
         self.`chainOffsets` = _swiftTLAConfiguration.`chainOffsets`
         self.`chainAtoms` = _swiftTLAConfiguration.`chainAtoms`
@@ -2193,5 +2030,8 @@ extension VisibleSymbols {
         self.`edgeOffsets` = _swiftTLAConfiguration.`edgeOffsets`
         self.`edgeTargets` = _swiftTLAConfiguration.`edgeTargets`
         self.`edgeChains` = _swiftTLAConfiguration.`edgeChains`
+        if let _swiftTLALoadedPosition {
+            self._swiftTLAPosition = _swiftTLALoadedPosition
+        }
     }
 }

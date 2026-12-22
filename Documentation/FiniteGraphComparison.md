@@ -76,6 +76,7 @@ before comparing it with the generated-TLA graph. The rewrites are declared in
 and applied only to the upstream reference graph, in `readBinary` in
 [`ValidationEvidenceComparison.swift`](../Sources/UpstreamParity/Conformance/ValidationEvidenceComparison.swift)
 (`CanonicalBinaryState.mappingUpstreamTuples`, then
+`CanonicalBinaryState.mappingUpstreamValues`, then
 `CanonicalBinaryState.wrappingIndexedField`). The generated-TLA graph and the
 `dsl-native-parity` job are not rewritten.
 
@@ -85,9 +86,14 @@ and applied only to the upstream reference graph, in `readBinary` in
 | `readers-writers`, `ap-readers-writers` | `waiting`, a sequence of pairs | Each pair `<<k, a>>` becomes the record `[kind \|-> k, actor \|-> a]`. Sequence order is kept. |
 | `bosco-bosco`, `bosco-apbosco` | `sent`, a set of pairs; `rcvd`, a per-process sequence of sets of pairs | Each pair `<<s, e>>` becomes `[sender \|-> s, echo \|-> e]`. Set elements are re-sorted into canonical order. |
 | `ewd840-anim-0` | `history`, a triple | `<<s, r, a>>` becomes `[lastSender \|-> s, lastRecipient \|-> r, action \|-> a]`. |
+| `mc-internal-memory`, `mc-live-internal-memory`, `mc-write-through-cache` | `memInt`, a pair; `buf`, per process a request record, a value or `NoVal`; `memQ` (write-through cache only), a sequence of pairs | `<<p, d>>` becomes `[process \|-> p, message \|-> d]` in `memInt` and `[process \|-> p, request \|-> d]` in `memQ`. A request record `r` in `buf` or `memInt.message` becomes `[tag \|-> "request", values \|-> <<r>>]`, and a model value `v` becomes `[tag \|-> "reply", values \|-> <<v>>]`. |
+| `ap-acp-sb` | Every variable | The configuration substitutes the strings `"yes"`, `"no"`, `"undecided"`, `"commit"`, `"abort"`, `"waiting"` and `"notsent"` for the spec's constants; each becomes the model value of the same name. |
 
-Each rewrite maps every tuple slot to exactly one named field and drops no
-participant, field, or value. A state that does not have the declared shape,
+Each rewrite maps every tuple slot to exactly one named field, every untagged
+alternative to exactly one tagged case, and every listed string to exactly one
+model value, and drops no participant, field, or value. Two values that the
+rewrite would make equal, or a listed string used as a record field, fail the
+comparison. A state that does not have the declared shape,
 or a declared layout that is never used, fails the comparison.
 
 **Symmetry reduction is off in every case.** Every case in `cases.json`

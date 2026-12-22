@@ -124,7 +124,10 @@ extension ParserSession {
         for constant in model.constants {
             parseLocalDeclaration(constant, into: &components)
         }
-        registerAuthoredFields(into: &components, reserving: Set(model.actions.compactMap { $0.input?.name.tla }))
+        // Every action's and step's formal name, @TLAName or not, wins over a field's implicit name, as the
+        // exporter decides it (`Names`): `@TLAName("number") @Step func numberNode()` beside `var number`, or
+        // `@Action func number(_:)` beside it, leaves the field `number2` in both.
+        registerAuthoredFields(into: &components, reserving: Set(model.actions.map(\.formalName)))
         // The family validator reports an invalid parameter type at its declaration.
         if let parameter = model.process?.parameter, let element = try? sourceTypeResolver.resolve(parameter.type) {
             sourceScope = sourceScope.extending(binding: "positionDomain", to: .domain(.programCounter), shape: .set(element))

@@ -63,7 +63,8 @@ package enum ValidationEvidenceComparison {
         let tlc = try readTLC(reference, caseID: caseID, actions: actions, includeSourceNames: true,
             unnamedActions: unnamed, in: tlcRoot)
         guard swift.stateCount > 0, swift.stateCount == tlc.stateCount else { return "complete state set" }
-        return try compareGraph(swiftGraph: swift, tlcGraph: tlc, swiftRoot: swiftRoot, tlcRoot: tlcRoot)
+        return try compareGraph(swiftGraph: swift, tlcGraph: tlc, swiftRoot: swiftRoot, tlcRoot: tlcRoot,
+            terminating: terminatingLabel(actions, unnamed: unnamed))
     }
 
     /// One decoded, immutable generated trace shared by the two comparisons of a local batch.
@@ -181,12 +182,14 @@ package enum ValidationEvidenceComparison {
         let generatedInitial = try rankInitials(generatedGraph.initial, ranks: generatedRanks, in: generatedRoot)
         let referenceInitial = try rankInitials(referenceGraph.initial, ranks: referenceRanks, in: referenceRoot)
         if try firstDifference(generatedInitial, referenceInitial) != nil { return "initial state set" }
-        let same = try compareBinaryEdges(generatedGraph.edges, referenceGraph.edges,
+        let terminating = referenceKind == "reference" ? terminatingLabel(actions, unnamed: unnamed) : nil
+        guard let ended = try compareBinaryEdges(generatedGraph.edges, referenceGraph.edges,
             stateCount: generatedGraph.stateCount,
             leftEdgeCount: generatedGraph.edgeCount, rightEdgeCount: referenceGraph.edgeCount,
             leftRank: { try Self.rank($0, in: generatedRanks) },
-            rightRank: { try Self.rank($0, in: referenceRanks) })
-        if !same { return "complete labeled edge set" }
+            rightRank: { try Self.rank($0, in: referenceRanks) },
+            leftTerminating: terminating) else { return "complete labeled edge set" }
+        reportEnded(ended)
         return nil
     }
 
@@ -301,8 +304,9 @@ package enum ValidationEvidenceComparison {
         return report
     }
 
-    private static func compareGraph(swiftGraph: Spool, tlcGraph: Spool,
-        swiftRoot: URL, tlcRoot: URL) throws -> String? {
+    private static func compareGraph(
+        swiftGraph: Spool, tlcGraph: Spool, swiftRoot: URL, tlcRoot: URL, terminating: UInt32? = nil
+    ) throws -> String? {
         guard swiftGraph.stateCount <= Int(UInt32.max) else {
             throw ValidationEvidenceComparisonError.invalidEvidence("native state count")
         }
@@ -329,12 +333,13 @@ package enum ValidationEvidenceComparison {
         let swiftInitial = try rankInitials(swiftGraph.initial, ranks: swiftRanks, in: swiftRoot)
         let tlcInitial = try rankInitials(tlcGraph.initial, ranks: tlcRanks, in: tlcRoot)
         if try firstDifference(swiftInitial, tlcInitial) != nil { return "initial state set" }
-        let same = try compareBinaryEdges(swiftGraph.edges, tlcGraph.edges,
+        guard let ended = try compareBinaryEdges(swiftGraph.edges, tlcGraph.edges,
             stateCount: swiftGraph.stateCount,
             leftEdgeCount: swiftGraph.edgeCount, rightEdgeCount: tlcGraph.edgeCount,
             leftRank: { try Self.rank($0, in: swiftRanks) },
-            rightRank: { try Self.rank($0, in: tlcRanks) })
-        if !same { return "complete labeled edge set" }
+            rightRank: { try Self.rank($0, in: tlcRanks) },
+            leftTerminating: terminating) else { return "complete labeled edge set" }
+        reportEnded(ended)
         return nil
     }
 
@@ -513,6 +518,9 @@ package enum ValidationEvidenceComparison {
         let footerLength: UInt64 = 1 + 8 * 8 + 1 + 32
         let referenceRecord = includeSourceNames ? PortCatalog.current.referenceRecords[caseID] : nil
         let referenceTuples = includeSourceNames ? PortCatalog.current.referenceTuples[caseID] ?? [:] : [:]
+        let referenceConstants = includeSourceNames ? PortCatalog.current.referenceConstants[caseID] ?? [] : []
+        let referenceVariants = includeSourceNames ? PortCatalog.current.referenceVariants[caseID] ?? [:] : [:]
+        let referenceValues = includeSourceNames ? PortCatalog.current.referenceValues[caseID] ?? [:] : [:]
         var reader = try BinaryGraphEvidenceReader(url, checksumFooterLength: footerLength)
         defer { reader.close() }
         guard try reader.bytes(8) == Data("STLAGRF2".utf8),
@@ -536,7 +544,7 @@ package enum ValidationEvidenceComparison {
                 declaredTLC[key, default: []].insert(action.renderedName)
             }
         }
-        let labels = unnamedActions ? [unnamedActionLabel] : Array(Set(actions.map(\.renderedName))).sorted()
+        let labels = comparisonLabels(actions, unnamed: unnamedActions)
         let labelIDs = Dictionary(uniqueKeysWithValues: labels.enumerated().map {
             ($0.element, UInt32($0.offset))
         })
@@ -579,14 +587,16 @@ package enum ValidationEvidenceComparison {
                             throw ValidationEvidenceComparisonError.invalidEvidence(
                                 "named action \(name) in a reference listed as unnamed")
                         }
+                        label = unnamedActionLabel
+                    } else {
+                        label = comparisonLabel(try resolvedAction(name: name, location: location, declared: declaredTLC),
+                            unnamed: unnamedActions)
                     }
-                    label = unnamedActions ? unnamedActionLabel
-                        : try resolvedAction(name: name, location: location, declared: declaredTLC)
                 } else {
                     guard location.isEmpty, let resolved = declaredNative[name] else {
                         throw ValidationEvidenceComparisonError.invalidEvidence("native action")
                     }
-                    label = unnamedActions ? unnamedActionLabel : resolved
+                    label = comparisonLabel(resolved, unnamed: unnamedActions)
                 }
                 guard let labelID = labelIDs[label] else {
                     throw ValidationEvidenceComparisonError.invalidEvidence("binary action label")
@@ -615,7 +625,9 @@ package enum ValidationEvidenceComparison {
                 let key: Data
                 do {
                     try CanonicalBinaryState.validate(input)
-                    let mapped = try CanonicalBinaryState.mappingUpstreamTuples(input, layouts: referenceTuples)
+                    let mapped = try CanonicalBinaryState.mappingUpstreamValues(
+                        CanonicalBinaryState.mappingUpstreamTuples(input, layouts: referenceTuples),
+                        constants: referenceConstants, variants: referenceVariants, values: referenceValues)
                     if let position {
                         key = try CanonicalBinaryState.mappingPosition(mapped, position)
                     } else {
@@ -769,7 +781,7 @@ package enum ValidationEvidenceComparison {
                     : (completion == 1 || completion == 2) && !evaluationFailureSeen
                 guard counts == [stateCount, initialCount, edgeCount, excludedCount,
                     unsupportedCount, violationCount, deadlockCount, reachabilityCount].map(UInt64.init),
-                    expectedCompletion, (try reader.isAtEnd()),
+                    expectedCompletion, try reader.isAtEnd(),
                     checksum == (try reader.sha256Prefix(endingAt: footerOffset)) else {
                     throw ValidationEvidenceComparisonError.invalidEvidence("binary graph footer")
                 }
@@ -951,10 +963,43 @@ package enum ValidationEvidenceComparison {
         let counts: [Int]
     }
 
-    private static func compareBinaryEdges(_ left: URL, _ right: URL,
-        stateCount: Int, leftEdgeCount: Int, rightEdgeCount: Int,
-        leftRank: (UInt64) throws -> UInt32,
-        rightRank: (UInt64) throws -> UInt32) throws -> Bool {
+    private static let terminatingActionLabel = "Terminating"
+
+    /// The labels edges are compared by. Against a reference that names no actions, every port step is one `Next`,
+    /// except PlusCal's `Terminating`, which stays apart so the edge match can tell it from a real step.
+    private static func comparisonLabels(_ actions: [RenderedAction], unnamed: Bool) -> [String] {
+        let names = Set(actions.map(\.renderedName))
+        guard unnamed else { return names.sorted() }
+        return [unnamedActionLabel] + (names.contains(terminatingActionLabel) ? [terminatingActionLabel] : [])
+    }
+
+    private static func comparisonLabel(_ action: String, unnamed: Bool) -> String {
+        unnamed && action != terminatingActionLabel ? unnamedActionLabel : action
+    }
+
+    /// The label of PlusCal's `Terminating` step, when the port has one.
+    private static func terminatingLabel(_ actions: [RenderedAction], unnamed: Bool) -> UInt32? {
+        comparisonLabels(actions, unnamed: unnamed).firstIndex(of: terminatingActionLabel).map(UInt32.init)
+    }
+
+    private static func reportEnded(_ count: Int) {
+        guard count > 0 else { return }
+        FileHandle.standardError.write(Data(
+            "comparison: \(count) final states end with Terminating where the reference stops\n".utf8))
+    }
+
+    /// Compares two ranked edge sets, and returns how many left edges were accepted as a finished behavior's end, or
+    /// nil when the sets differ.
+    ///
+    /// PlusCal ends a finished algorithm with `Terminating`, a step that changes nothing, so TLC does not report the
+    /// final state as a deadlock. A spec written without PlusCal simply stops there. In TLA, a behavior that stops
+    /// and one that stutters forever are the same behavior. So one left edge has no right twin and still matches:
+    /// a `Terminating` self-loop (`leftTerminating`) from a state where the right side has no step at all. Every other
+    /// edge, a `Terminating` that moves or one beside a right step included, must match exactly.
+    private static func compareBinaryEdges(
+        _ left: URL, _ right: URL, stateCount: Int, leftEdgeCount: Int, rightEdgeCount: Int,
+        leftRank: (UInt64) throws -> UInt32, rightRank: (UInt64) throws -> UInt32, leftTerminating: UInt32? = nil
+    ) throws -> Int? {
         let lhs = try measured("left edge ranking") {
             try rankEdgeBuckets(left, stateCount: stateCount,
                 edgeCount: leftEdgeCount, rank: leftRank)
@@ -966,6 +1011,7 @@ package enum ValidationEvidenceComparison {
         }
         try FileManager.default.removeItem(at: right)
         return try measured("edge match") {
+            var ended = 0
             for bucket in 0..<edgeBucketCount {
                 let left = try rankedAdjacency(lhs.files[bucket], stateCount: stateCount,
                     bucket: bucket, edgeCount: lhs.counts[bucket])
@@ -976,16 +1022,22 @@ package enum ValidationEvidenceComparison {
                     var rightIndex = right.offsets[source]
                     let leftEnd = left.offsets[source + 1]
                     let rightEnd = right.offsets[source + 1]
+                    if let leftTerminating, rightIndex == rightEnd, leftIndex < leftEnd {
+                        let stutter = UInt64(leftTerminating) << 32 | UInt64(source * edgeBucketCount + bucket)
+                        guard left.pairs[leftIndex..<leftEnd].allSatisfy({ $0 == stutter }) else { return nil }
+                        ended += 1
+                        continue
+                    }
                     while leftIndex < leftEnd && rightIndex < rightEnd {
                         let pair = left.pairs[leftIndex]
-                        if pair != right.pairs[rightIndex] { return false }
+                        if pair != right.pairs[rightIndex] { return nil }
                         repeat { leftIndex += 1 } while leftIndex < leftEnd && left.pairs[leftIndex] == pair
                         repeat { rightIndex += 1 } while rightIndex < rightEnd && right.pairs[rightIndex] == pair
                     }
-                    if leftIndex != leftEnd || rightIndex != rightEnd { return false }
+                    if leftIndex != leftEnd || rightIndex != rightEnd { return nil }
                 }
             }
-            return true
+            return ended
         }
     }
 

@@ -55,8 +55,10 @@ package struct BakeryModel {
 
     @TLAName("e1")
     @Step private mutating func beginChoosing(_ id: Int) throws -> Progress<Void> {
-        let retry = try #oneOf(Set([false, true]))
-        if retry {
+        // Upstream writes the flag non-atomically: `either { flag[self] := ~flag[self]; goto e1 }` lets a reader see
+        // the flag flicker any number of times before the write settles.
+        let flickers = try #oneOf([false, true])
+        if flickers {
             choosing[id] = !choosing[id]
             return .pending
         } else {
@@ -83,9 +85,10 @@ package struct BakeryModel {
 
     @TLAName("e3")
     @Step private mutating func chooseTicket(_ id: Int, above maximum: Int) throws -> Progress<Void> {
-        let retry = try #oneOf(Set([false, true]))
+        // The write to num is non-atomic in the same way: a reader may see any number before it settles.
+        let flickers = try #oneOf([false, true])
         let ticket = try #oneOf(tickets)
-        if retry {
+        if flickers {
             numbers[id] = ticket
             return .pending
         } else {
@@ -97,8 +100,8 @@ package struct BakeryModel {
 
     @TLAName("e4")
     @Step private mutating func finishChoosing(_ id: Int) throws -> Progress<Void> {
-        let retry = try #oneOf(Set([false, true]))
-        if retry {
+        let flickers = try #oneOf([false, true])
+        if flickers {
             choosing[id] = !choosing[id]
             return .pending
         } else {
@@ -133,8 +136,8 @@ package struct BakeryModel {
 
     @TLAName("exit")
     @Step private mutating func releaseTicket(_ id: Int) throws -> Progress<Void> {
-        let retry = try #oneOf(Set([false, true]))
-        if retry {
+        let flickers = try #oneOf([false, true])
+        if flickers {
             let ticket = try #oneOf(tickets)
             numbers[id] = ticket
             return .pending

@@ -1,10 +1,10 @@
 // The two-phase handshake coordinates a producer and a consumer.
 // https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/TwoPhase/TwoPhase.tla
+// MCTwoPhase.tla instantiates XInit and XAct so that x starts at 0 and never changes.
 
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/TwoPhase/MCTwoPhase.tla
 @TLAModel
 package struct TwoPhaseModel {
     private(set) package var p = 0
