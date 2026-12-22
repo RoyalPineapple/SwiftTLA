@@ -33,8 +33,8 @@ struct CopyReplacementRefusalTests {
     }
     private static let helper = "Make a copy with a process in the action, after requiring its id free: "
         + "`try #when(workers[id] == nil)`. A helper does not show what its callers did before."
-    private static let sameStep = "Removing `workers[id]` and making it again in one step would hand the removed copy's " +
-        "process and calls to the new one. Make the new copy in a later step."
+    private static let sameStep = "Removing a copy from `workers` and making one in the same step could hand the removed copy's "
+        + "process to the new one. Make the new copy in a later step."
 
     @Test("A new copy needs its id to be free on the same path", arguments: [
         "try #when(workers[id] == nil)\n        workers[id] = Worker()",
@@ -126,5 +126,39 @@ struct CopyReplacementRefusalTests {
         let found = Self.diagnostics(Self.hire("try #when(workers[id] != nil)\n        workers[id] = nil\n        workers[id] = Worker()"))
         #expect(found.map(\.message) == [Self.sameStep], "\(found)")
         #expect(found.first?.line == 12)
+    }
+
+    @Test("Every way of removing a copy first is refused, even when the new copy's id is then checked free", arguments: [
+        "workers[other] = nil",
+        "clear(other)",
+        "self.clear(other)",
+        "if open {\n            clearLater(other)\n        }"
+    ])
+    func earlierRemovalRefused(_ removal: String) {
+        let found = Self.diagnostics("""
+                private mutating func clear(_ id: MemberID<Worker>) { workers[id] = nil }
+                private mutating func clearLater(_ id: MemberID<Worker>) { clear(id) }
+                @Action mutating func swap(_ id: MemberID<Worker>, _ other: MemberID<Worker>) {
+                    \(removal)
+                    if workers[id] == nil {
+                        workers[id] = Worker()
+                    }
+                }
+            """)
+        #expect(found.contains { $0.message == Self.sameStep }, "\(found)")
+    }
+
+    @Test("A helper that removes no copy may run before a new copy is made")
+    func otherHelperAccepted() {
+        let found = Self.diagnostics("""
+                private mutating func close() { open = false }
+                @Action mutating func hire(_ id: MemberID<Worker>) {
+                    close()
+                    if workers[id] == nil {
+                        workers[id] = Worker()
+                    }
+                }
+            """)
+        #expect(found.isEmpty, "\(found)")
     }
 }

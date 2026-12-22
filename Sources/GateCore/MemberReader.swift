@@ -462,8 +462,8 @@ extension StmtReader {
                 switch CopyLifetime.before(infix, target: .init(collection: name, key: only.expression)) {
                 case .free: break
                 case .removed:
-                    throw expressions.refuse(infix, "Removing `\(target)` and making it again in one step would hand the removed "
-                        + "copy's process and calls to the new one. Make the new copy in a later step.")
+                    throw expressions.refuse(infix, "Removing a copy from `\(name)` and making one in the same step could hand the removed "
+                        + "copy's process to the new one. Make the new copy in a later step.")
                 case .helper:
                     throw expressions.refuse(infix, "Make a copy with a process in the action, after requiring its id free: "
                         + "`try #when(\(target) == nil)`. A helper does not show what its callers did before.")

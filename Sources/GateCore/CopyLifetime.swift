@@ -8,7 +8,7 @@ enum CopyLifetime {
         /// An `if`, `guard` or `#when` on the path requires `name[key] == nil`, and nothing between it and the write
         /// assigns `name` or the key's variable.
         case free
-        /// The path may remove the copy first.
+        /// The path may remove a copy first. Two ids can name one copy, so removing any of them counts.
         case removed
         /// The write is in a helper, whose callers the gate does not follow.
         case helper
@@ -58,7 +58,7 @@ enum CopyLifetime {
             if parent.is(ClosureExprSyntax.self) { return .unknown }
             if let list = parent.as(CodeBlockItemListSyntax.self) {
                 for item in list.prefix(while: { $0.id != current.id }).reversed() {
-                    if removes(item, target) { return .removed }
+                    if removes(Syntax(item), from: target.collection) { return .removed }
                     if free { continue }
                     if assigns(item, target) { return .unknown }
                     if let condition = required(item), requiresAbsence(condition, target) { free = true }
@@ -103,9 +103,41 @@ enum CopyLifetime {
         }
     }
 
-    /// Whether `item` sets the target to `nil`.
-    private static func removes(_ item: CodeBlockItemSyntax, _ target: Target) -> Bool {
-        assignments(in: item).contains { target.matches($0.leftOperand) && unwrapped($0.rightOperand).is(NilLiteralExprSyntax.self) }
+    /// Whether `node` takes a copy out of `collection`, itself or through a method of the model it calls. The subset
+    /// removes an owned copy only by setting its entry to `nil`.
+    private static func removes(_ node: Syntax, from collection: String, following: Set<SyntaxIdentifier> = []) -> Bool {
+        let writes = Writes(viewMode: .sourceAccurate)
+        writes.walk(node)
+        if writes.assignments.contains(where: {
+            root(of: $0.leftOperand) == collection && unwrapped($0.rightOperand).is(NilLiteralExprSyntax.self)
+        }) { return true }
+        return writes.calls.contains { call in
+            guard let name = method(calledBy: call) else { return false }
+            return methods(named: name, around: node).contains { method in
+                guard let body = method.body, !following.contains(method.id) else { return false }
+                return removes(Syntax(body), from: collection, following: following.union([method.id]))
+            }
+        }
+    }
+
+    /// The methods called `name` that are declared in the model around `node`.
+    private static func methods(named name: String, around node: Syntax) -> [FunctionDeclSyntax] {
+        var current = node
+        while let parent = current.parent {
+            if let members = parent.as(MemberBlockItemListSyntax.self) {
+                return members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { $0.name.text == name }
+            }
+            current = parent
+        }
+        return []
+    }
+
+    /// The method of the model `call` runs: `clear` in `clear(id)` or `self.clear(id)`.
+    private static func method(calledBy call: FunctionCallExprSyntax) -> String? {
+        if let name = call.calledExpression.as(DeclReferenceExprSyntax.self) { return name.baseName.text }
+        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+              member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) else { return nil }
+        return member.declName.baseName.text
     }
 
     /// Whether `item` assigns the collection or the key's variable, by `=` or a compound assignment.
@@ -117,21 +149,28 @@ enum CopyLifetime {
     }
 
     private static func assignments(in item: CodeBlockItemSyntax) -> [InfixOperatorExprSyntax] {
-        let finder = AssignmentFinder(viewMode: .sourceAccurate)
-        finder.walk(item)
-        return finder.found
+        let writes = Writes(viewMode: .sourceAccurate)
+        writes.walk(item)
+        return writes.assignments
     }
 
-    private final class AssignmentFinder: SyntaxVisitor {
-        var found: [InfixOperatorExprSyntax] = []
+    /// The assignments and calls in a piece of a body.
+    private final class Writes: SyntaxVisitor {
+        var assignments: [InfixOperatorExprSyntax] = []
+        var calls: [FunctionCallExprSyntax] = []
+
+        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+            calls.append(node)
+            return .visitChildren
+        }
 
         override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
             if node.operator.is(AssignmentExprSyntax.self) {
-                found.append(node)
+                assignments.append(node)
             } else if let operation = node.operator.as(BinaryOperatorExprSyntax.self)?.operator.text,
                       operation.count > 1, operation.hasSuffix("="),
                       !["==", "!=", "<=", ">=", "==="].contains(operation) {
-                found.append(node)
+                assignments.append(node)
             }
             return .visitChildren
         }
