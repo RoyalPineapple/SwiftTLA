@@ -37,6 +37,9 @@ extension Gate {
         /// Why the body could not be resolved in isolation. The module reader has all the
         /// declarations needed to distinguish a missing name from one in a different file.
         package let unresolved: [SwiftDiagnostics.Diagnostic]
+        /// Names a step body reads that no file can supply. They are among `diagnostics` too; the source driver,
+        /// which leaves the authoring rules to the macro, stops at these.
+        package var undeclared: [SwiftDiagnostics.Diagnostic] = []
 
         /// The own view omits member declarations and system claims. Preserve the
         /// process resolved against the complete host, but use the view's own
@@ -46,7 +49,7 @@ extension Gate {
             return Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], process: process, receivers: receivers,
                 procedureNames: procedureNames,
                 stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
-                diagnostics: diagnostics, unresolved: unresolved)
+                diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
         }
     }
 
@@ -84,7 +87,7 @@ extension Gate {
             process: reader.resolvedProcess, receivers: receivers, procedureNames: reader.procedureNames,
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
             assertionMethods: reader.assertionMethods, linkedCalls: reader.linkedCalls,
-            diagnostics: definite, unresolved: unresolved)
+            diagnostics: definite, unresolved: unresolved, undeclared: definite)
     }
 
     private static func inStep(_ node: Syntax) -> Bool {
