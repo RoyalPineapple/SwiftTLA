@@ -197,7 +197,7 @@ package struct GlobalFreezePolicy {
         public typealias Action = GlobalFreezePolicy.Action
         public typealias Configuration = GlobalFreezePolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "0eb25de5d990bf3ba7052c1f7f4594e21b925072fee8bca13443221e0c25b8bb"
+            "0d9e72c1547bf2ae43741163e7da4bb18409138afc2cf1ba8ac7a10c67f4776a"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`firstHits`: .init(swiftName: "firstHits", formalName: "firstHits"),
@@ -258,7 +258,7 @@ package struct GlobalFreezePolicy {
             "GlobalFreezePolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "0eb25de5d990bf3ba7052c1f7f4594e21b925072fee8bca13443221e0c25b8bb"
+            "0d9e72c1547bf2ae43741163e7da4bb18409138afc2cf1ba8ac7a10c67f4776a"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -280,7 +280,6 @@ package struct GlobalFreezePolicy {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -302,7 +301,6 @@ package struct GlobalFreezePolicy {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -771,7 +769,6 @@ package struct GlobalFreezePolicy {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -800,7 +797,6 @@ package struct GlobalFreezePolicy {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -988,7 +984,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("3d8eb2aae9157e924ecf2852a56c3added555cb265c92346725566c19e7ea065", _build, [])
+        return ("110263b1feb79126082c081e58ff78387cbdebad147f175d1bb34a4cd073285c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

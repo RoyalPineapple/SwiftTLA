@@ -41,7 +41,7 @@ package struct PositionProjection: Sendable, Equatable {
               Set(steps).isSubset(of: names.actions.keys.map(\.text)) else { throw failure }
         var values = Dictionary(uniqueKeysWithValues: steps.map { ($0, $0) })
         if let native {
-            let done = Model.Process.terminalLabel(CompilerControlSymbol.done.rawValue, among: steps)
+            let done = Model.Process.finished
             guard let key = TLAStateProjection.Token(validating: native),
                   let initial = start.value(for: key) else { throw failure }
             values[end.text] = done

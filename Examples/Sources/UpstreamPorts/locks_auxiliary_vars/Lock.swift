@@ -10,6 +10,7 @@ import SwiftTLAMacros
 package struct LockModel {
     private(set) package var lock = 1
 
+    // Upstream's Spec has no fairness, so every step may wait forever.
     @TLAName("proc") @Process
     private static func proc(@In(1...2) id: Int) async throws {
         while true {
@@ -20,16 +21,16 @@ package struct LockModel {
         }
     }
 
-    @TLAName("l0") @Step private func waitOutside(_ id: Int) {}
+    @TLAName("l0") @Unfair @Step private func waitOutside(_ id: Int) {}
 
-    @TLAName("l1") @Step private mutating func acquireLock(_ id: Int) throws {
+    @TLAName("l1") @Unfair @Step private mutating func acquireLock(_ id: Int) throws {
         try #when(lock == 1)
         lock = 0
     }
 
-    @TLAName("cs") @Step private func useCriticalSection(_ id: Int) {}
+    @TLAName("cs") @Unfair @Step private func useCriticalSection(_ id: Int) {}
 
-    @TLAName("l2") @Step private mutating func releaseLock(_ id: Int) {
+    @TLAName("l2") @Unfair @Step private mutating func releaseLock(_ id: Int) {
         lock = 1
     }
 

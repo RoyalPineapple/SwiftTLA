@@ -38,12 +38,12 @@ large_defined == \A id \in people : id \in DOMAIN position
 
 record(id) ==
     /\ position[id] = "record"
-    /\ LET amount3 == amount[id] IN LET id5 == id IN LET amount2 == amount3 IN totals' = id5 :> amount2 @@ totals /\ position' = id :> "finished" @@ position /\ UNCHANGED amount
+    /\ LET amount3 == amount[id] IN LET id5 == id IN LET amount2 == amount3 IN totals' = id5 :> amount2 @@ totals /\ position' = id :> "Done" @@ position /\ UNCHANGED amount
 
 record_defined == \A id \in people : id \in DOMAIN position /\ (position[id] = "record" => id \in DOMAIN amount /\ amount[id] /= None)
 
 Terminating ==
-    /\ \A id6 \in people : position[id6] = "finished"
+    /\ \A id6 \in people : position[id6] = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -59,6 +59,6 @@ eachPath == <>(totals = 0 :> 2 @@ 1 :> 5)
 
 TypeOK ==
     /\ \A key \in DOMAIN totals : key \in Int /\ totals[key] \in Int
-    /\ \A key2 \in DOMAIN position : key2 \in Int /\ position[key2] \in {"first", "small", "large", "record", "finished"}
+    /\ \A key2 \in DOMAIN position : key2 \in Int /\ position[key2] \in {"first", "small", "large", "record", "Done"}
     /\ \A key3 \in DOMAIN amount : key3 \in Int /\ amount[key3] \in Int \union {None}
 ====

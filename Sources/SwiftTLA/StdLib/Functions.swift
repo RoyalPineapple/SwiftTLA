@@ -8,12 +8,12 @@ public enum FunctionsModule {
     public static let module = TLASpec("Functions") {
         Import(Folds.module)
 
-        FormalDefinition(
+        FormalOperatorDecl(
             "Restrict",
             parameters: [.value("f"), .value("S")],
             body: .functionLiteral(.variable("S"), "x", .functionApply(.variable("f"), .variable("x")))
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "RestrictDomain",
             parameters: [.value("f"), .operator("Test", arity: 1)],
             body: .operatorApplication(.reference("Restrict", arity: 2), [
@@ -25,7 +25,7 @@ public enum FunctionsModule {
                 ))
             ])
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "RestrictValues",
             parameters: [.value("f"), .operator("Test", arity: 1)],
             body: .letValue(
@@ -43,7 +43,7 @@ public enum FunctionsModule {
                 ])
             )
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "IsRestriction",
             parameters: [.value("narrow"), .value("wide")],
             body: .and(
@@ -58,12 +58,12 @@ public enum FunctionsModule {
                 )
             )
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "Range",
             parameters: [.value("f")],
             body: .setMap(.functionApply(.variable("f"), .variable("x")), "x", .domain(.variable("f")))
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "Pointwise",
             parameters: [.value("f"), .value("g"), .operator("T", arity: 2)],
             body: .functionLiteral(
@@ -75,7 +75,7 @@ public enum FunctionsModule {
                 ])
             )
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "Inverse",
             parameters: [.value("f"), .value("S"), .value("T")],
             body: .functionLiteral(
@@ -91,7 +91,7 @@ public enum FunctionsModule {
                 )
             )
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "AntiFunction",
             parameters: [.value("f")],
             body: .operatorApplication(.reference("Inverse", arity: 3), [
@@ -100,7 +100,7 @@ public enum FunctionsModule {
                 .value(.operatorApplication(.reference("Range", arity: 1), [.value(.variable("f"))]))
             ])
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "IsInjective",
             parameters: [.value("f")],
             body: .forAll(.domain(.variable("f")), "a",
@@ -115,7 +115,7 @@ public enum FunctionsModule {
                 )
             )
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "Injection",
             parameters: [.value("S"), .value("T")],
             body: .setFilter(
@@ -124,7 +124,7 @@ public enum FunctionsModule {
                 .operatorApplication(.reference("IsInjective", arity: 1), [.value(.variable("M"))])
             )
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "Surjection",
             parameters: [.value("S"), .value("T")],
             body: .setFilter(
@@ -137,7 +137,7 @@ public enum FunctionsModule {
                 )
             )
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "Bijection",
             parameters: [.value("S"), .value("T")],
             body: .intersection(
@@ -145,22 +145,22 @@ public enum FunctionsModule {
                 .operatorApplication(.reference("Surjection", arity: 2), [.value(.variable("S")), .value(.variable("T"))])
             )
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "ExistsInjection",
             parameters: [.value("S"), .value("T")],
             body: .notEqual(.operatorApplication(.reference("Injection", arity: 2), [.value(.variable("S")), .value(.variable("T"))]), .setLiteral([]))
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "ExistsSurjection",
             parameters: [.value("S"), .value("T")],
             body: .notEqual(.operatorApplication(.reference("Surjection", arity: 2), [.value(.variable("S")), .value(.variable("T"))]), .setLiteral([]))
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "ExistsBijection",
             parameters: [.value("S"), .value("T")],
             body: .notEqual(.operatorApplication(.reference("Bijection", arity: 2), [.value(.variable("S")), .value(.variable("T"))]), .setLiteral([]))
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "FoldFunctionOnSet",
             parameters: [.operator("op", arity: 2), .value("base"), .value("fun"), .value("indices")],
             body: .operatorApplication(.reference("MapThenFoldSet", arity: 5), [
@@ -171,7 +171,7 @@ public enum FunctionsModule {
                 .value(.variable("indices"))
             ])
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "FoldFunction",
             parameters: [.operator("op", arity: 2), .value("base"), .value("fun")],
             body: .operatorApplication(.reference("FoldFunctionOnSet", arity: 4), [
@@ -181,7 +181,7 @@ public enum FunctionsModule {
                 .value(.domain(.variable("fun")))
             ])
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "SumFunctionOnSet",
             parameters: [.value("fun"), .value("indices")],
             body: .operatorApplication(.reference("FoldFunctionOnSet", arity: 4), [
@@ -189,7 +189,7 @@ public enum FunctionsModule {
                 .value(.int(0)), .value(.variable("fun")), .value(.variable("indices"))
             ])
         )
-        FormalDefinition(
+        FormalOperatorDecl(
             "SumFunction",
             parameters: [.value("fun")],
             body: .operatorApplication(.reference("SumFunctionOnSet", arity: 2), [

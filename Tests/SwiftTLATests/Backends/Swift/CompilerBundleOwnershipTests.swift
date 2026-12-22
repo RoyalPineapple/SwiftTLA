@@ -16,7 +16,6 @@ struct CompilerBundleOwnershipTests {
     let closure = try ModuleLinker.resolve(root: root)
 
     #expect(closure.entries.map(\.module.name) == ["Dependency", "Support", "Root"])
-    #expect(closure.entries.map(\.owningRoot) == ["Root", "Root", "Root"])
     #expect(closure.entries.map(\.structuralPath) == [
       ["Root", "Support", "Dependency"], ["Root", "Support"], ["Root"]
     ])

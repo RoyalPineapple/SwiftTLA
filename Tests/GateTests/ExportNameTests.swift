@@ -43,7 +43,7 @@ struct ExportNameTests {
         let module = try #require(result.models.first).exported()
         #expect(module.tla.contains("VARIABLES position, position2, position3"))
         #expect(module.tla.contains("position' = position2"))
-        #expect(module.tla.contains("position3' = \"finished\""))
+        #expect(module.tla.contains("position3' = \"Done\""))
     }
 
     @Test func anImplicitFieldMovesAsideForAnExplicitAction() throws {

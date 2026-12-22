@@ -394,6 +394,54 @@ struct LinkedPreparationTests {
         #expect(retry.analyses > 0 && retry.discoveryStates > 0)
     }
 
+    /// Counts the jobs a preparation started.
+    private final class Started: Sendable {
+        #if canImport(os)
+        private let count = OSAllocatedUnfairLock(initialState: 0)
+        #else
+        private let count = Mutex(0)
+        #endif
+
+        func add() { count.withLock { $0 += 1 } }
+        var value: Int { count.withLock { $0 } }
+    }
+
+    @Test("Cancelling the caller stops every lane from starting another job")
+    func lanesStopOnCancellation() async throws {
+        let started = Started()
+        let team = LinkedPreparation(workers: 3)
+        let task = Task.detached {
+            try team.map(Array(0..<400)) { input in
+                started.add()
+                // The first job, and any job on the caller's own thread, outlasts the cancellation.
+                let slow = input == 0 || withUnsafeCurrentTask { $0 != nil }
+                Thread.sleep(forTimeInterval: slow ? 1 : 0.005)
+            }
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        let beforeCancellation = started.value
+        task.cancel()
+        do {
+            _ = try await task.value
+            Issue.record("A cancelled preparation returned its results")
+        } catch is CancellationError {}
+        // Each lane may start the job it was taking when the caller was cancelled, and no other.
+        #expect(started.value - beforeCancellation <= 3, "\(started.value - beforeCancellation) jobs started after cancellation")
+    }
+
+    @Test("Every lane runs its jobs with the caller's enclosing links")
+    func lanesKeepTheEnclosingLinks() throws {
+        let start = SystemLinkReference.Start(supplied: ["service"], pools: MemberIDPools.current)
+        let seen = try SystemLinkReference.$enclosing.withValue(start) {
+            try LinkedPreparation(workers: 4).map(Array(0..<64)) { _ in
+                // A job on the caller's own thread waits, so the lanes run the others.
+                Thread.sleep(forTimeInterval: withUnsafeCurrentTask { $0 != nil } ? 0.2 : 0.001)
+                return SystemLinkReference.supplied
+            }
+        }
+        #expect(seen.allSatisfy { $0 == ["service"] })
+    }
+
     @Test("Cancellation before a discovery or partition join publishes no partial wave",
           arguments: [false, true])
     func cancelledPreparation(duringPartition: Bool) async throws {

@@ -131,10 +131,10 @@ import Testing
         let model = try #require(Gate.check(source: source, file: path.lastPathComponent).models.first)
         let positions = try #require(model.processes.first?.positions.cases)
         #expect(positions.map(\.name) == ["start", "write", "finish", "finished"])
-        #expect(positions.map(\.text) == ["start", "enter", "finished", "finished_"])
+        #expect(positions.map(\.text) == ["start", "enter", "finished", "Done"])
         let tla = try model.exported().tla
-        #expect(tla.contains(#"position' = "finished_""#))
-        #expect(tla.contains("Terminating ==\n    /\\ position = \"finished_\""))
+        #expect(tla.contains(#"position' = "Done""#))
+        #expect(tla.contains("Terminating ==\n    /\\ position = \"Done\""))
     }
 
     @Test func aReservedStepKeepsItsSwiftIdentityAcrossTheJump() throws {
@@ -158,7 +158,7 @@ import Testing
         let plan = try #require(process.plan)
         #expect(plan.turns.map(\.sourceLabel) == ["begin", "IF", "end"])
         let label = "__pcal_location_1"
-        #expect(process.positions.cases.map(\.text) == ["begin", label, "end", "finished"])
+        #expect(process.positions.cases.map(\.text) == ["begin", label, "end", "Done"])
         let exported = try model.exported()
         #expect(exported.identifiers.actions[TLAName(label)!] == "IF")
         #expect(exported.tla.contains("\(label) =="))
@@ -176,7 +176,7 @@ import Testing
         let plan = try #require(process.plan)
         #expect(plan.turns.map(\.sourceLabel) == ["start", "enter", "enter", "resume", "finish"])
         let labels = ["start", "__pcal_location_2", "__pcal_location_4", "resume", "finish"]
-        #expect(process.positions.cases.map(\.text) == labels + ["finished"])
+        #expect(process.positions.cases.map(\.text) == labels + ["Done"])
         #expect(model.actions.map { $0.name.tla ?? $0.name.swift } == labels)
         let stack = try #require(plan.frames(at: 2))
         #expect(stack.map(\.procedure) == ["inner", "outer"])
@@ -225,6 +225,14 @@ import Testing
             "Use plain `throws` on a step or procedure that can throw.", "throws(Never)"),
         ("@Process private static func run() async throws { try await finished() }\n@Step private func finished() {}",
             "`finished` is the position after the last step; name the step something else.", "finished"),
+        ("@Process private static func run() async throws { try await a() }\n@TLAName(\"Done\") @Step private func a() {}",
+            "`Done` is the position of a finished process. Give this step another formal name with `@TLAName(\"…\")`.", "a"),
+        ("@Process private static func run() async throws { try await a() }\n@Step private func a() {}\n"
+            + "@TLAName(\"Done\") @Action mutating func stop() { x = 1 }",
+            "`Done` is the position of a finished process. Give this action another formal name with `@TLAName(\"…\")`.", "stop"),
+        ("@Process private static func run() async throws { try await a() }\n@Step private func a() {}\n"
+            + "@Action mutating func Done() { x = 1 }",
+            "`Done` is the position of a finished process. Give this action another formal name with `@TLAName(\"…\")`.", "Done"),
         ("@Process private static func run() async throws { if let v = try await a() {} }\n@Step private mutating func a() -> Int { 1 }",
             "The process binds `a` in a condition, so it returns an optional.", "a()"),
         ("@Process private static func run() async throws { guard let v = try await a() else { return } }\n@Step private mutating func a() {}",

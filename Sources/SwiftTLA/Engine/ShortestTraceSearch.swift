@@ -644,7 +644,7 @@ package struct ShortestTraceSearch {
         public typealias Action = ShortestTraceSearch.Action
         public typealias Configuration = ShortestTraceSearch.Configuration
         fileprivate static var _configurationIdentity: String {
-            "0f7538b6464487c29f2443d670598dca73972fcf824e7565388e71f3cbac7313"
+            "1f86082790e09e312b293454151c5af98a937444fa693226bdf4a8ab7f69d65f"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`stateCount`: .init(swiftName: "stateCount", formalName: "stateCount"),
@@ -757,7 +757,7 @@ package struct ShortestTraceSearch {
             "ShortestTraceSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "0f7538b6464487c29f2443d670598dca73972fcf824e7565388e71f3cbac7313"
+            "1f86082790e09e312b293454151c5af98a937444fa693226bdf4a8ab7f69d65f"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -790,7 +790,6 @@ package struct ShortestTraceSearch {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -812,7 +811,6 @@ package struct ShortestTraceSearch {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -2001,7 +1999,6 @@ package struct ShortestTraceSearch {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -2030,7 +2027,6 @@ package struct ShortestTraceSearch {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2479,7 +2475,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("5cc1be633bab504a84f3495260c01f86b2b9ff2a7ade3891ee356008a256a993", _build, [])
+        return ("b8927d14440f982ed842e2f7d1c3d4e043ebabd931653a03646da842bd806e89", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

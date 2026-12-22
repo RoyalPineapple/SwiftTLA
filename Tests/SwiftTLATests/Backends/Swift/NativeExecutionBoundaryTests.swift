@@ -247,7 +247,7 @@ extension NativeExecutionBoundaryTests {
         let model = turn.checked
         #expect(model.fields.map(\.name.swift) == ["count", "position"])
         let process = try #require(model.processes.first)
-        #expect(process.positions.cases.map(\.text) == ["advance", "finished"])
+        #expect(process.positions.cases.map(\.text) == ["advance", "Done"])
         #expect(process.steps == [0])
         let action = try #require(model.actions.first)
         #expect(model.actions.count == 1 && action.name.swift == "advance")
@@ -279,7 +279,7 @@ extension NativeExecutionBoundaryTests {
             #expect(parts[1].kind == .int(operand))
         }
         #expect((test + [parts[0], next]).allSatisfy { $0.children.isEmpty })
-        #expect(try turn.definition(turn.action("Terminating")).contains(#"position = "finished""#))
+        #expect(try turn.definition(turn.action("Terminating")).contains(#"position = "Done""#))
         try #require(turn.bundle.usesConfiguredInt64)
         let word = ConfiguredInt64.literal(operand)
         let allowed = try turn.safety("advance")
@@ -290,7 +290,7 @@ extension NativeExecutionBoundaryTests {
         #expect(body.hasSuffix("ELSE FALSE"))
         #expect(body.contains(#"position = "advance""#))
         #expect(body.contains("count' = __SwiftInt\(primitive)(count, \(word))"))
-        #expect(body.contains(#"position' = "finished""#))
+        #expect(body.contains(#"position' = "Done""#))
         let report = try turn.definition(turn.failure("advance"))
         #expect(report == "<<\"integerOverflow.\(operation)\", <<count, \(word)>>>>")
         #expect(try turn.definition("TypeOK").contains("__SwiftIntInRange(count)"))

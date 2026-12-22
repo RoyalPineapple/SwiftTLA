@@ -157,6 +157,17 @@ import SwiftSyntax
         #expect(graph.transitions.count == 2)
     }
 
+    @Test("The checker finds a false assertion at the state its turn starts from, before Swift's assert stops the program")
+    func assertionFailsOnOneChoice() throws {
+        var machine = try #require(try ChosenAssertionModel.Machine.initialMachines().first)
+        let assertions: Set<ChosenAssertionModel.Machine.Property> = [.__pcal_assert_0, .__pcal_assert_1]
+        #expect(Set(ChosenAssertionModel.Machine.invariantProperties) == assertions)
+        #expect(try machine.violatedInvariants(checking: assertions, atLevel: 1).isEmpty)
+        try machine.step(.write)
+        #expect(machine.state.value == 1)
+        #expect(try machine.violatedInvariants(checking: assertions, atLevel: 2) == [.__pcal_assert_1])
+    }
+
     #if os(macOS) || os(Linux)
     @Test("A Swift assert that fails in the author's turn stops the process")
     func failingAssertionStops() async {

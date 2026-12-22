@@ -53,7 +53,7 @@ import Testing
 
     @Test func theLastStepAndItsReturnHaveDifferentLabels() throws {
         #expect(FinalLabelTarget.Position.finish.rawValue == "finished")
-        #expect(FinalLabelTarget.Position.finished.rawValue == "finished_")
+        #expect(FinalLabelTarget.Position.finished.rawValue == "Done")
         let active = try FinalLabelTarget.Machine._machineForRefinement(.init(count: 1), position: [1: .finish, 2: .finished])
         #expect(active._hasUnfinishedProcess)
         let done = try FinalLabelTarget.Machine._machineForRefinement(.init(count: 2), position: [1: .finished, 2: .finished])

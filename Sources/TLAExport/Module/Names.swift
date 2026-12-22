@@ -61,7 +61,7 @@ struct Names {
     func fresh(_ base: String) -> TLAName {
         var text = base
         while declared.contains(text) { text += "_" }
-        return TLAName(text)!
+        return TLAName(known: text)
     }
 
     /// The position variable in `{xs[i] : i \in DOMAIN xs}`.
@@ -158,9 +158,9 @@ struct Names {
         let properties = try Self.declarations(propertyNames, role: .property, specification: behavior)
         claims = Array(properties.prefix(model.claims.count))
         temporals = Array(properties.dropFirst(model.claims.count).prefix(model.temporals.count))
-        temporalsDefined = temporals.map { TLAName($0.text + "_defined")! }
-        actionsDefined = actions.map { TLAName($0.text + "_defined")! }
-        claimsDefined = claims.map { TLAName($0.text + "_defined")! }
+        temporalsDefined = temporals.map { TLAName(known: $0.text + "_defined") }
+        actionsDefined = actions.map { TLAName(known: $0.text + "_defined") }
+        claimsDefined = claims.map { TLAName(known: $0.text + "_defined") }
         // The parser accepts TRUE and the other predefined names as identifiers.
         // An exact refinement name must not replace their standard definitions.
         for refinement in model.refinements {
@@ -171,24 +171,24 @@ struct Names {
             }
         }
         refinements = Array(properties.suffix(model.refinements.count))
-        refinementsDefined = refinements.map { TLAName($0.text + "_defined")! }
+        refinementsDefined = refinements.map { TLAName(known: $0.text + "_defined") }
         var authored: [TLAName] = []
         let declaredLists = [
             Prelude.names, constants, keys, settings, pools, actions, claims, actionsDefined, claimsDefined, temporals,
-            temporalsDefined, takes, refinements, refinementsDefined, groups, symmetries, symmetries.isEmpty ? [] : [TLAName("Permutations")!]
+            temporalsDefined, takes, refinements, refinementsDefined, groups, symmetries, symmetries.isEmpty ? [] : [TLAName(known: "Permutations")]
         ]
         for list in declaredLists {
             authored += list
         }
         // Swift permits a helper and an action to overload one another. Keep the
         // externally visible action name and reserve both operators for the helper.
-        func defined(_ name: TLAName) -> TLAName { TLAName(name.text + "_defined")! }
+        func defined(_ name: TLAName) -> TLAName { TLAName(known: name.text + "_defined") }
         let actionNames = Set(actions)
         var reservedHelpers = Set(authored + wantedFields + wantedHelpers + wantedHelpers.map(defined))
         for index in wantedHelpers.indices where model.helpers[index].name.tla == nil && actionNames.contains(wantedHelpers[index]) {
             var candidate = wantedHelpers[index]
             repeat {
-                candidate = TLAName(candidate.text + "_")!
+                candidate = TLAName(known: candidate.text + "_")
             } while reservedHelpers.contains(candidate) || reservedHelpers.contains(defined(candidate))
             wantedHelpers[index] = candidate
             reservedHelpers.insert(candidate)
@@ -211,12 +211,12 @@ struct Names {
             }
             let alias = atoms.contains(token) || DeclarationNames.tlcDirectives.contains(token)
             var symbol = try name(Name(alias ? "__SwiftTLAKey_" + token : token))
-            while !used.insert(symbol).inserted { symbol = TLAName(symbol.text + "_")! }
+            while !used.insert(symbol).inserted { symbol = TLAName(known: symbol.text + "_") }
             symbols[token] = symbol
         }
         var nilValue = Prelude.none
         while used.contains(nilValue) || symbols[nilValue.text] != nil {
-            nilValue = TLAName(nilValue.text + "_")!
+            nilValue = TLAName(known: nilValue.text + "_")
         }
         none = nilValue
         authored.append(nilValue)
@@ -224,7 +224,12 @@ struct Names {
         modelValues = tokens.compactMap { symbols[$0] }
         authored += modelValues
         let fieldNames = zip(wantedFields, model.fields).map { ($0.text, $1.name.tla != nil, $1.storage) }
-        fields = Name.fieldSpellings(fieldNames, reserving: Set(authored.map(\.text))).map { TLAName($0)! }
+        var spelled: [TLAName] = []
+        for spelling in Name.fieldSpellings(fieldNames, reserving: Set(authored.map(\.text))) {
+            guard let name = TLAName(spelling) else { throw ExportDefect("the state field spelling '\(spelling)' is not a TLA+ name") }
+            spelled.append(name)
+        }
+        fields = spelled
         authored += fields
         guard Set(authored).count == authored.count else { throw ExportDefect("two declarations share a TLA+ name") }
         declared = Set(authored.map(\.text))
@@ -245,7 +250,7 @@ struct Names {
             for index in list.indices where declared.contains(list[index]) {
                 var suffix = 2
                 while taken.contains("\(list[index].text)\(suffix)") { suffix += 1 }
-                list[index] = TLAName("\(list[index].text)\(suffix)")!
+                list[index] = TLAName(known: "\(list[index].text)\(suffix)")
                 taken.insert(list[index].text)
             }
         }
@@ -265,7 +270,7 @@ struct Names {
                 suffix += 1
             }
             taken.insert(name)
-            return TLAName(name)!
+            return TLAName(known: name)
         }
         initial = own("Init")
         next = own("Next")

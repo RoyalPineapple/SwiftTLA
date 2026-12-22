@@ -424,7 +424,7 @@ package struct ReplayControl {
         public typealias Action = ReplayControl.Action
         public typealias Configuration = ReplayControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "5ceb0fb54b5300458759219515cacd1c7520f097c2f5dd72c980a82b987fee7d"
+            "19b7692b5b5b2be49b230a15c4c5beb0cd8ec506762fcfda330055b46795e149"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`traceCount`: .init(swiftName: "traceCount", formalName: "traceCount")]
@@ -499,7 +499,7 @@ package struct ReplayControl {
             "ReplayControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "5ceb0fb54b5300458759219515cacd1c7520f097c2f5dd72c980a82b987fee7d"
+            "19b7692b5b5b2be49b230a15c4c5beb0cd8ec506762fcfda330055b46795e149"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -532,7 +532,6 @@ package struct ReplayControl {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -554,7 +553,6 @@ package struct ReplayControl {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -1367,7 +1365,6 @@ package struct ReplayControl {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1396,7 +1393,6 @@ package struct ReplayControl {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1869,7 +1865,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("f5e2c373f63d722b7fb7f0f36064e7a9a9eee0f29a956223384be3b8307fa840", _build, [])
+        return ("b46f8b5a8941849a994bd45bc5aeae922f20b939d2e26f7c4af548628c127b66", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

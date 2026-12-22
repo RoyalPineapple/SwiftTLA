@@ -6,7 +6,6 @@ struct IRStructuralScope {
         case program
         case action(ActionID)
         case property(PropertyID)
-        case scenario(String)
         case refinement(String)
         case function(ResolvedFunctionID)
     }
@@ -36,7 +35,6 @@ struct IRStructuralScope {
 enum IRStructuralRole {
     case initializer
     case domain
-    case argument
     case condition
     case value
     case assignmentValue(VariableID)

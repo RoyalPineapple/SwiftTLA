@@ -11,12 +11,8 @@ public struct PropertyReference: Hashable, Sendable {
     }
 }
 
-public protocol ModelProperty: ValidationCheck {
+public protocol ModelProperty: Sendable {
     var reference: PropertyReference { get }
-}
-
-extension ModelProperty {
-    public var validationCheckReference: ValidationCheckReference { .property(reference) }
 }
 
 public enum ValidationExpectation: String, Sendable, Codable {
@@ -38,18 +34,12 @@ public enum ValidationCheckingMode: Equatable, Sendable, Codable {
     }
 }
 
-public struct FairnessProfileReference: Hashable, Sendable {
-    private let identity = UUID()
-}
-
 package struct FairnessProfileDecl: SpecComponent, Sendable {
     package let name: String
-    package let reference: FairnessProfileReference
     package let excludedLabels: [AlgorithmLabelModel]
 
     package init(name: String, excludedLabels: [AlgorithmLabelModel]) {
         self.name = name
-        reference = .init()
         self.excludedLabels = excludedLabels
     }
 }
@@ -419,102 +409,5 @@ extension ModelValidationScenario {
             throw ExplorationError.simulationNotConfigured
         }
         return (traces, maximumDepth)
-    }
-}
-
-package struct ValidationBinding: Sendable {
-    package let parameter: ParameterReference
-    package let value: StateExpr
-    package init(parameter: ParameterReference, value: StateExpr) {
-        self.parameter = parameter
-        self.value = value
-    }
-}
-
-package struct ValidationDeclaration: SpecComponent {
-    package let name: String
-    package let displayLabel: String?
-    package let bindings: [ValidationBinding]
-    package var expectations: [(property: PropertyReference, expected: ValidationExpectation)] = []
-    package var deadlockExpectations: [ValidationExpectation] = []
-    package var publicActionSelections: [PropertyReference] = []
-    package var propertySelections: [[PropertyReference]] = []
-    package var deadlockSelections: [Bool] = []
-    package var behaviorSelections: [ModelBehavior] = []
-    package var fairnessProfileSelections: [FairnessProfileReference] = []
-    package var checkingModeSelections: [ValidationCheckingMode] = []
-    package var symmetrySelections: [SymmetryReference] = []
-    package var viewSelections: [StateExpr] = []
-
-    package init(name: String, displayLabel: String? = nil, bindings: [ValidationBinding]) {
-        self.name = name
-        self.displayLabel = displayLabel
-        self.bindings = bindings
-    }
-
-    public func expect(_ property: some ModelProperty, _ expected: ValidationExpectation) -> Self {
-        var copy = self
-        copy.expectations.append((property.reference, expected))
-        return copy
-    }
-
-    public func expectDeadlock(_ expected: ValidationExpectation) -> Self {
-        var copy = self
-        copy.deadlockExpectations.append(expected)
-        return copy
-    }
-
-    public func checking(only properties: [any ValidationCheck]) -> Self {
-        var copy = self
-        var selected: [PropertyReference] = []
-        for check in properties {
-            switch check.validationCheckReference {
-            case .property(let reference): selected.append(reference)
-            case .publicAction(let reference): copy.publicActionSelections.append(reference)
-            }
-        }
-        copy.propertySelections.append(selected)
-        return copy
-    }
-
-    public func checkingDeadlock(_ enabled: Bool) -> Self {
-        var copy = self
-        copy.deadlockSelections.append(enabled)
-        return copy
-    }
-
-    public func behavior(_ behavior: ModelBehavior) -> Self {
-        var copy = self
-        copy.behaviorSelections.append(behavior)
-        return copy
-    }
-
-    public func usingFairness(_ profile: FairnessProfileDecl) -> Self {
-        var copy = self
-        copy.fairnessProfileSelections.append(profile.reference)
-        return copy
-    }
-
-    public func checkingMode(_ mode: ValidationCheckingMode) -> Self {
-        var copy = self
-        copy.checkingModeSelections.append(mode)
-        return copy
-    }
-
-    public func simulating(traces: Int, maximumDepth: Int = 100) -> Self {
-        checkingMode(.simulation(traces: traces, maximumDepth: maximumDepth))
-    }
-
-    package func usingSymmetry(_ symmetry: SymmetrySetDecl) -> Self {
-        var copy = self
-        copy.symmetrySelections.append(symmetry.reference)
-        return copy
-    }
-
-    /// Selects the typed value TLC uses to identify explored states for this scenario.
-    public func viewing<Value: TLAValueType>(_ value: some TypedExpression<Value>) -> Self {
-        var copy = self
-        copy.viewSelections.append(value.stateExpr)
-        return copy
     }
 }

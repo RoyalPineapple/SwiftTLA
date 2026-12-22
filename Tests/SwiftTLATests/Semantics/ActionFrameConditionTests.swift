@@ -115,9 +115,7 @@ struct ActionFrameConditionTests {
     @Test("Frame completion preserves shared effects and short-circuited continuations")
     func completionKeepsEffectOrder() {
         let variables = [NamedVar(name: "value", initial: .int(0))]
-        let register = CheckingRegisterReference(name: "visits")
-        let write = ActionExpr.guard_(.setCheckingRegister(register,
-            .add(.checkingRegister(register), .int(1))))
+        let write = ActionExpr.guard_(.printT(.variable("value")))
         let assignment = ActionExpr.assign(.named("value"), .int(1))
         let disabled = ActionExpr.guard_(.bool(false))
         let action = ActionExpr.and(write, .or(assignment, disabled))

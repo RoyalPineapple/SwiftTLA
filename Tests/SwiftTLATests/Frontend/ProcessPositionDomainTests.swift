@@ -58,7 +58,7 @@ extension ProcessPositionDomainTests {
         let process = try #require(checked.checked.processes.first)
         let plan = try #require(process.plan)
         #expect(process.positions.cases.map(\.name) == ["prepare", "update", "finish", "finished"])
-        #expect(process.positions.cases.map(\.text) == ["__pcal_location_0", "__pcal_location_2", "finish", "finished"])
+        #expect(process.positions.cases.map(\.text) == ["__pcal_location_0", "__pcal_location_2", "finish", "Done"])
         #expect(plan.turns.map(\.action) == ["Shared", "procedure.Work.Shared", "finish"])
         #expect(plan.turns[1].frame?.procedure == "Work")
         #expect(try checked.action("prepare") == "__pcal_location_0")

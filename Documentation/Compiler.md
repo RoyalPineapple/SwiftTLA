@@ -44,7 +44,9 @@ The checked model's claim dependencies supply the inputs whose enabledness a pre
 
 If the declaration check cannot resolve a claim, for example because a sibling type is unavailable, the native parser still lowers its expression to determine dependencies. The machine continues to call the authored predicate. Unresolved invariant queries use machine context. An assumption-only module retains its lowered expressions so `evaluateAssumptions` can evaluate them in order, short-circuit and record printed values.
 
-A helper called from an authored action or process turn reads the current Swift value, including writes earlier in the turn. Export uses the checked statements to account for those writes along each branch. Compiler-scheduled assertions still use lowered expressions describing the point inside the turn where the assertion runs. Lowering may read a named helper against the entry state. Compilation rejects a declaration when a path to an assertion contains a helper read of a field already written on that path, including reads through another helper, a binding or a condition. Pass the current field as an explicit helper argument in that case.
+A helper called from an authored action or process turn reads the current Swift value, including writes earlier in the turn. Export uses the checked statements to account for those writes along each branch. An `assert` in a process turn is also checked before the turn runs, because Swift stops the program where it fails. The machine calls a generated copy of the author's step in which each assertion reports its site, once for each combination of choices, so its reads follow the same writes as the turn.
+
+Assertions in an `@Action` still use lowered expressions describing the point inside the step where the assertion runs. Lowering may read a named helper against the entry state. Compilation rejects a declaration when a path to such an assertion contains a helper read of a field already written on that path, including reads through another helper, a binding or a condition. Pass the current field as an explicit helper argument in that case.
 
 The source driver returns one native program. A composed system runs through its generated `Machine` and exports through the module gate.
 
@@ -130,8 +132,8 @@ procedure or process to which it belongs. Both readers use this enumeration
 for shorthand cases and qualified cases such as `Position.start`, including
 comparisons through `self.position`. The Swift case keeps its authored name,
 and the formal location uses the checked label, which accounts for
-`@TLAName` and name collisions. The terminal case `.finished` is a distinct
-location even when a step has that formal label.
+`@TLAName` and name collisions. The terminal case `.finished` always exports
+as `"Done"`. A step whose formal label is `Done` is refused.
 A suspended procedure keeps both its Swift name and its formal name from
 `@TLAName`. Its frame records where the caller resumes, even when every
 turn in the procedure is implicit. The [linked procedure test](../Tests/SwiftTLATests/Frontend/FramedLinkedProcedureTests.swift)

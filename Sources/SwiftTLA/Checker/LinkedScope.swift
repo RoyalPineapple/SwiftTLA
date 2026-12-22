@@ -40,11 +40,13 @@ extension SystemMemberState {
 }
 
 /// A cache entry describes a local machine, independently of the caller path.
-/// The generated digest covers code executed here. Validated children contribute
-/// only what can be observed through their actual interfaces.
+/// The running code names everything the machine executes: the generated Swift, the
+/// helpers it calls and the libraries under it. Validated children contribute only
+/// what can be observed through their actual interfaces.
 struct LinkedScope: Sendable {
     private struct Identity: Encodable {
-        let version = 4
+        let version = 5
+        let code: String
         let implementation: String
         let configuration: [LinkedArchive.Field]
         let selection: [Int]
@@ -66,7 +68,7 @@ struct LinkedScope: Sendable {
     private let encoder: JSONEncoder
 
     init<M: SystemMemberMachine>(node: LinkedNode, machine: M, children: LinkedSearch, limit: Int) throws {
-        guard let digest = M._compiledSwiftDigest, !digest.isEmpty,
+        guard let code = ReductionIdentity.runningCode, let digest = M._compiledSwiftDigest, !digest.isEmpty,
               let settings = try machine._reductionConfiguration(),
               MemberIDPools.current.sent.isEmpty else { throw LinkedPlanError.unsupported }
         let encoder = JSONEncoder()
@@ -82,7 +84,7 @@ struct LinkedScope: Sendable {
             return try encoder.encode(fields(children.archiveKey(children.project(state))))
         }
         let operations = node.route?.operations ?? (machine is any LinkedProvider ? Set(M._inputNames.values) : nil)
-        let identity = Identity(implementation: digest, configuration: try fields(settings),
+        let identity = Identity(code: code, implementation: digest, configuration: try fields(settings),
                                 selection: node.selection.sorted(), operations: operations?.sorted(),
                                 discarded: node.discarded.sorted(), copies: node.copies, bounds: MemberIDPools.current.bounds,
                                 starts: Set(starts).sorted { $0.lexicographicallyPrecedes($1) },
@@ -116,15 +118,40 @@ struct LinkedScope: Sendable {
         guard Set(try node.starts.map(children.project)) == Set(archive.starts.map { keys[$0] }) else {
             throw LinkedPlanError.invalid
         }
+        // Every row is explored again on the running code: its refusals, its observations and every edge it
+        // has now must be the stored ones. An edge the archive lacks or a refusal it invents refuses the entry.
+        let positions = Dictionary(projections.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        guard positions.count == keys.count else { throw LinkedPlanError.invalid }
         for (index, state) in keys.enumerated() {
             try LinkedPreparation.checkCancellation()
-            var observation = try node.observe(state)
+            let row = try explore(state, node: node, children: children, positions: positions)
             let stored = archive.rows[index]
-            observation.refused = Set(stored.refused.map(\.restored))
-            let row = try LinkedArchive.Row(.init(observation: observation, edges: []))
-            guard row.observation == stored.observation else { throw LinkedPlanError.invalid }
+            guard row.observation == stored.observation, Set(row.edges) == Set(stored.edges) else { throw LinkedPlanError.invalid }
         }
         return try LinkedSearch.bind(keys: keys, mapping: archive.mapping, evidence: evidence)
+    }
+
+    /// The archive row of `state` as discovery records it on the running code, with each successor named by its
+    /// stored position.
+    private func explore(_ state: SystemMemberState, node: LinkedNode, children: LinkedSearch,
+                         positions: [TLAStateProjection: Int]) throws -> LinkedArchive.Row {
+        guard let machine = state.base else { throw LinkedPlanError.invalid }
+        return try explore(machine, state: state, node: node, children: children, positions: positions)
+    }
+
+    private func explore<M: SystemMemberMachine>(_ machine: M, state: SystemMemberState, node: LinkedNode, children: LinkedSearch,
+                                                 positions: [TLAStateProjection: Int]) throws -> LinkedArchive.Row {
+        var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
+        var names: [FormalActionCall: M.Action] = [:]
+        var seen = Set<LinkedGraph.Edge>()
+        try visitMember(machine, input: { node.route?.operations?.contains($0.name) ?? true }, inside: { _ in true },
+                        names: &names, refused: &row.observation.refused) { label, next in
+            guard let target = positions[try children.archiveKey(children.project(next))] else { throw LinkedPlanError.invalid }
+            let visible = LinkedInteraction(role: label.role, copy: label.copy, move: label.move, outputs: node.visible(label.outputs))
+            let edge = LinkedGraph.Edge(label: visible, target: target)
+            if seen.insert(edge).inserted { row.edges.append(edge) }
+        }
+        return try LinkedArchive.Row(row)
     }
 
     private func restoreKeys<M: SystemMemberMachine>(_ first: M, _ states: [TLAStateProjection]) throws -> [SystemMemberState] {

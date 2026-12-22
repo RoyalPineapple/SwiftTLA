@@ -246,7 +246,10 @@ struct ProcessReader {
         }
         let casesBySite = try positionLabels(labels, sites: sites, procedures: procedures)
         var cases = zip(labels, casesBySite).map { ModelType.Enumeration.Case(name: $0.swift, text: $1) }
-        cases.append(.init(name: "finished", text: Model.Process.terminalLabel("finished", among: cases.map(\.text))))
+        if let taken = cases.firstIndex(where: { $0.text == Model.Process.finished }) {
+            throw expressions.refuse(sites[taken].step.name, Model.Process.finishedNameTaken(by: "step"))
+        }
+        cases.append(.init(name: "finished", text: Model.Process.finished))
         var waitingStorageName: String?
         if sites.contains(where: { $0.linked != nil }) {
             var storage = "waiting"
@@ -588,6 +591,7 @@ struct ProcessReader {
         var bodyIssue: Refusal?
         var turns: [Model.Process.Plan.Turn] = []
         let family = shape.family.map { [$0] } ?? []
+        let helpers = TurnSites.helpers(of: declaration)
         for (index, site) in shape.sites.enumerated() {
             let step = site.step
             let at = site.region?.first.map { expressions.span($0) } ?? site.linked.map { expressions.span($0.source.invocation.call) }
@@ -725,6 +729,8 @@ struct ProcessReader {
                 if case .bool(let known) = value.kind { return known ? completed : otherwise }
                 return [.branch(value, then: completed, else: otherwise, value.span)]
             }
+            var sites = TurnSites(helpers: helpers, expressions: expressions)
+            sites.read(site.region ?? Array(code.statements))
             var bindings: [Stmt] = []
             var inputs: [Model.Process.Plan.Input] = []
             var frame: Model.Process.Plan.Frame?
@@ -806,11 +812,19 @@ struct ProcessReader {
                 fairness: fairness, frame: frame, bindings: bindings,
                 result: site.linked == nil ? site.local.map { kept($0).field } : nil,
                 conditional: site.kept?.conditional == true,
-                completed: completed, otherwise: otherwise, absent: absent, callReturnsHere: resume == .site(index),
+                completed: completed, otherwise: otherwise, absent: absent,
                 isImplicit: site.region != nil, call: request,
                 captures: site.captures.compactMap { capture in
                     capture.local.map { .init(field: kept($0).field, path: capture.path) }
-                }, capturePayload: site.captures.isEmpty ? nil : site.result.signature.payload?.trimmedDescription))
+                }, capturePayload: site.captures.isEmpty ? nil : site.result.signature.payload?.trimmedDescription,
+                assertions: sites.assertions.sorted { $0.utf8.lowerBound < $1.utf8.lowerBound }, choiceArms: sites.arms,
+                asksEnabledness: body?.contains { statement in
+                    statement.expressions.contains { value in
+                        !value.queriedActions.isEmpty || value.calledHelpers.contains {
+                            !statements.helpers.indices.contains($0) || statements.helpers[$0].asksEnabledness
+                        }
+                    }
+                } ?? true))
             guard let body else { continue }
             let position = shape.positions.cases[index].text
             actions.append(.init(name: position == source ? label : Name(label.swift, tla: position),

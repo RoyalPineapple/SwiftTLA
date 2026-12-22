@@ -45,24 +45,4 @@ struct BehaviorSelectionTests {
         let defaultGraph = try ReachabilityGraph(initialMachines: initialAndNext.initialMachines(), maximumStates: 2)
         #expect(throws: EvidenceFormatError.self) { try NativeModelRun(defaultGraph, rendered: rendered) }
     }
-
-    @Test("duplicate behavior selections fail and selection affects compilation identity")
-    func validatesBehaviorDeclaration() throws {
-        let population = ParameterReference(name: "nodes")
-        var original = TLASpec(name: "WeaklyFair",
-            variables: [.init(name: "visited", initial: .bool(false))],
-            actions: [.init(name: "visit", body: .assign(.named("visited"), .bool(true)))],
-            invariants: [], fairness: [.weakFairness("visit")])
-        original.parameters = [.init(reference: population, swiftType: "Set<Int>", domain: nil)]
-        var declaration = ValidationDeclaration(name: "oneWithoutSpecificationFairness",
-            bindings: [.init(parameter: population, value: .setLiteral([.int(1)]))])
-        declaration.behaviorSelections = [.initialAndNext]
-        original.validationScenarios = [declaration]
-        var duplicate = original
-        duplicate.validationScenarios[0].behaviorSelections.append(.specification)
-        #expect(throws: CompilationDiagnostic.self) { try duplicate.compile() }
-        var changed = original
-        changed.validationScenarios[0].behaviorSelections = [.specification]
-        #expect(try original.compile().identity != changed.compile().identity)
-    }
 }

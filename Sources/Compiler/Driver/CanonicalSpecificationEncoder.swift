@@ -5,7 +5,6 @@ import SwiftTLA
 /// Encodes the lowered declaration plan with unambiguous field boundaries.
 struct CanonicalSpecificationEncoder {
     private var output = ""
-    private var preservesActionEvaluation = false
 
     mutating func encode(_ spec: TLASpec) -> String {
         specification(spec)
@@ -24,7 +23,6 @@ struct CanonicalSpecificationEncoder {
     }
 
     private mutating func specification(_ spec: TLASpec) {
-        preservesActionEvaluation = !spec.checkingRegisters.isEmpty
         field("spec.name", spec.name)
         let layout = DeclTable(source: spec)
         field("declarationLayout", layout.canonicalEncoding(
@@ -34,12 +32,6 @@ struct CanonicalSpecificationEncoder {
             node("constant", [$0.name, canonicalValue($0.value)])
         }
         list("constants", constants) { $0 }
-        if !spec.checkingRegisters.isEmpty {
-            let registers = spec.checkingRegisters.map {
-                node("checkingRegister", [$0.reference.name, $0.swiftType, canonicalExpression($0.initial)])
-            }
-            list("checkingRegisters", registers) { $0 }
-        }
         if !spec.parameters.isEmpty {
             let parameters = spec.parameters.map {
                 // A parameter with no domain encodes `given`: its value is always supplied.
@@ -54,34 +46,6 @@ struct CanonicalSpecificationEncoder {
         if !spec.stateViews.isEmpty {
             let views = spec.stateViews.map { node("view", [$0.name, canonicalExpression($0.expression)]) }
             list("views", views) { $0 }
-        }
-        if !spec.validationScenarios.isEmpty {
-            let properties = layout.properties
-            let scenarios = spec.validationScenarios.map { scenario in
-                node("scenario", [scenario.name,
-                    canonicalList(scenario.bindings.map { node("binding", [$0.parameter.name, canonicalExpression($0.value)]) }),
-                    canonicalList(scenario.expectations.map { expectation in
-                        let property = properties.first { $0.reference == expectation.property }
-                        return node("expect", [canonicalOptional(property.map { String($0.id.ordinal) }), expectation.expected.rawValue])
-                    }),
-                    canonicalList(scenario.deadlockExpectations.map(\.rawValue)),
-                    canonicalList(scenario.propertySelections.map { selected in
-                        canonicalList(selected.map { reference in
-                            canonicalOptional(properties.first { $0.reference == reference }.map { String($0.id.ordinal) })
-                        })
-                    }),
-                    canonicalList(scenario.deadlockSelections.map { String($0) }),
-                    canonicalList(scenario.behaviorSelections.map(\.rawValue)),
-                    canonicalList(scenario.fairnessProfileSelections.map { reference in
-                        String(spec.fairnessProfiles.firstIndex(where: { $0.reference == reference }) ?? -1)
-                    }),
-                    canonicalList(scenario.checkingModeSelections.map(\.rawValue)),
-                    canonicalList(scenario.symmetrySelections.map { reference in
-                        String(spec.symmetrySets.firstIndex(where: { $0.reference == reference }) ?? -1)
-                    }),
-                    canonicalList(scenario.viewSelections.map(canonicalExpression))])
-            }
-            list("validation", scenarios) { $0 }
         }
         if !spec.fairnessProfiles.isEmpty {
             let profiles = spec.fairnessProfiles.map { profile in
@@ -108,9 +72,6 @@ struct CanonicalSpecificationEncoder {
             node("invariant", [$0.name, statePredicate($0.body)])
         }
         list("invariants", invariants) { $0 }
-        list("initialInvariantSelections", spec.initialInvariantSelections) { selected in
-            String(spec.invariants.firstIndex(where: { $0.reference == selected }) ?? -1)
-        }
         if !spec.reachabilityProperties.isEmpty {
             let reachability = spec.reachabilityProperties.map {
                 node("reachable", [$0.name, statePredicate($0.body)])
@@ -166,33 +127,9 @@ struct CanonicalSpecificationEncoder {
             ])
         }
         list("moduleInstances", moduleInstances) { $0 }
-        let refinements = spec.refinements.map { refinement in
-            let target: String
-            switch refinement.operator {
-            case .spec: target = "spec"
-            case .liveSpec: target = "liveSpec"
-            case .liveSpecEquals: target = "liveSpecEquals"
-            }
-            return node("refinement", [
-                refinement.name,
-                refinement.instance.namespace,
-                target,
-                canonicalList(refinement.mappings.map {
-                    node("refinement-mapping", [$0.target, canonicalExpression($0.source)])
-                })
-            ])
-        }
-        list("refinements", refinements) { $0 }
-        let generatedInstances = spec.generatedModelInstances.map { instance in
-            node("generated-instance", [instance.name, instance.targetModelType,
-                canonicalList(instance.fieldBindings.map {
-                    node($0.projected ? "projected-bind" : "bind", [$0.fieldName, canonicalExpression($0.source)])
-                })])
-        }
-        list("generatedInstances", generatedInstances) { $0 }
         let generatedRefinements = spec.generatedRefinements.map { refinement in
-            node(refinement.destination == .model ? "model-refinement" : "generated-refinement",
-                [refinement.name, refinement.instanceName, refinement.behavior.rawValue,
+            node("model-refinement",
+                [refinement.name, refinement.target, refinement.behavior.rawValue,
                 canonicalList(refinement.fieldMappings.map {
                     node("map", [$0.fieldName, canonicalExpression($0.source), $0.projected ? "projected" : "exact"])
                 })])
@@ -268,7 +205,7 @@ struct CanonicalSpecificationEncoder {
     }
 
     private func canonicalActionExpression(_ expression: ActionExpr) -> String {
-        node("action", [alphaKey(expression, bindingNames: [], preservingEvaluation: preservesActionEvaluation)])
+        node("action", [alphaKey(expression, bindingNames: [])])
     }
 
     private func canonicalTemporal(_ expression: TemporalCondition<StateExpr>) -> String {

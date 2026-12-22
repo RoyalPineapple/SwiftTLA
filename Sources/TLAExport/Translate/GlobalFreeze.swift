@@ -16,8 +16,14 @@ extension Translator {
         }
         let goal = try expression(.int(selection.goal, at: model.span), .init()).tla
         let key = fresh("key")
-        let get = TLAName("TLCGet")!, set = TLAName("TLCSet")!
+        let get = TLAName(known: "TLCGet"), set = TLAName(known: "TLCSet")
         let level = TLA.call(get, [.string("level")])
+        // The registers are per worker and the level is the breadth-first depth, so TLC must run
+        // one breadth-first worker. TLC stops at this assumption under any other setting.
+        let config = TLA.call(get, [.string("config")])
+        declarations.append(.assume(.infix(.and,
+            .infix(.equal, .field(config, TLAName(known: "worker")), .int(1)),
+            .infix(.equal, .field(config, TLAName(known: "mode")), .string("bfs")))))
         var filters: [TLA] = [], updates: [TLA] = []
         for (index, field) in selection.fields.enumerated() {
             guard let position = model.fields.firstIndex(where: { $0.name.swift == field.source }),

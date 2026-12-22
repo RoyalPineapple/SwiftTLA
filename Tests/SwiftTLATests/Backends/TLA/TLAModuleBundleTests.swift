@@ -84,7 +84,6 @@ struct TLAModuleBundleTests {
     }
 
     let compilation = try consumer.compile()
-    #expect(compilation.description.imports.map(\.name) == [name])
     let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
     let consumerSource = """
       import \(expected)

@@ -46,7 +46,7 @@ struct OrderedAssignmentLoweringTests {
 
         try #require(checked.processes.count == 1)
         let process = try #require(checked.processes.first)
-        #expect(process.positions.cases.map(\.text) == ["step", "finished"])
+        #expect(process.positions.cases.map(\.text) == ["step", "Done"])
         guard case .value(let initialPosition) = checked.fields[process.position.index].start else {
             Issue.record("Expected an initial process position")
             return

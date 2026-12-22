@@ -13,7 +13,7 @@ extension StructModelSyntax {
                 || (method.signature.returnClause != nil && !method.modifiers.contains { $0.name.text == "mutating" })
         }
         let mutatingHelpers = Dictionary(grouping: members.filter {
-            $0.modifiers.contains { $0.name.text == "mutating" }
+            Self.runsAsStatement($0)
                 && Self.attribute(named: "Action", in: $0.attributes) == nil
         }) { $0.name.sourceIdentifierName }
         var references = definitionNodes.flatMap { ModelHelperFunctions.referencedNames(in: $0) }
@@ -27,6 +27,13 @@ extension StructModelSyntax {
             references += ModelHelperFunctions.referencedNames(in: body)
         }
         return try ModelHelperFunctions.read(functions, startingAt: references)
+    }
+
+    /// A `mutating` method, or one with no result, effects or `static`, which a step calls as a statement.
+    static func runsAsStatement(_ method: FunctionDeclSyntax) -> Bool {
+        method.modifiers.contains { $0.name.text == "mutating" }
+            || method.signature.returnClause == nil && method.signature.effectSpecifiers == nil
+                && !method.modifiers.contains { ["static", "class"].contains($0.name.text) }
     }
 
     /// Overloads and properties may force the gate to allocate a distinct

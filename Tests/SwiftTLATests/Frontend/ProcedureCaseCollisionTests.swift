@@ -9,32 +9,32 @@ struct ProcedureCaseCollisionTests {
         typealias Machine = Worker.Machine
         typealias Action = Worker.Action
         var machine = try Machine.makeMachine()
-        let actions: [Action] = [.begin, .procedure_Measure_Done_2, .finish,
-                                 .procedure_Measure_Done, .Terminating, .Terminating_3]
+        let actions: [Action] = [.begin, .procedure_Measure_done_2, .finish,
+                                 .procedure_Measure_done, .Terminating, .Terminating_3]
         #expect(Set(Action.allCases) == Set(actions))
         #expect(Set(Action.allCases.map(\.rawValue)).count == actions.count)
-        #expect(Action(rawValue: "Manual") == .procedure_Measure_Done)
+        #expect(Action(rawValue: "Manual") == .procedure_Measure_done)
         #expect(Action(rawValue: "Terminating_2") == .Terminating)
         #expect(try actions.map { try machine.formalCall(for: $0).name } ==
-                ["begin", "Done", "finish", "Manual", "Terminating_2", "Terminating"])
+                ["begin", "done", "finish", "Manual", "Terminating_2", "Terminating"])
         let checked = try CheckedTurn(machine: Machine.self, in: "ProcedureCaseCollisionFixtures.swift")
         let names = checked.exported.identifiers
         #expect(Dictionary(uniqueKeysWithValues: names.actions.map { ($0.key.text, $0.value) }) == [
-            "begin": "begin", "Done": "update", "finish": "finish",
-            "Manual": "procedure_Measure_Done", "Terminating_2": "Terminating"
+            "begin": "begin", "done": "update", "finish": "finish",
+            "Manual": "procedure_Measure_done", "Terminating_2": "Terminating"
         ])
         #expect(names.terminating?.text == "Terminating")
-        #expect(Machine._inputNames == ["procedure_Measure_Done": "Manual", "Terminating": "Terminating_2"])
-        #expect(try Machine._systemFormalCall(for: .procedure_Measure_Done).name == "Manual")
+        #expect(Machine._inputNames == ["procedure_Measure_done": "Manual", "Terminating": "Terminating_2"])
+        #expect(try Machine._systemFormalCall(for: .procedure_Measure_done).name == "Manual")
         #expect(try Machine._systemFormalCall(for: .Terminating).name == "Terminating_2")
-        for action in [Action.procedure_Measure_Done_2, .Terminating_3] {
+        for action in [Action.procedure_Measure_done_2, .Terminating_3] {
             #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
                 _ = try Machine._systemFormalCall(for: action)
             }
         }
 
         let rows: [(action: Action, position: Worker.Position, value: Int)] = [
-            (.begin, .update, 1), (.procedure_Measure_Done_2, .finish, 2), (.finish, .finished, 3)
+            (.begin, .update, 1), (.procedure_Measure_done_2, .finish, 2), (.finish, .finished, 3)
         ]
         for row in rows {
             #expect(try machine.enabledActions() == [row.action])
@@ -46,14 +46,14 @@ struct ProcedureCaseCollisionTests {
             #expect(try machine._systemModel().position == row.position)
         }
 
-        #expect(try Set(machine.enabledActions()) == [.procedure_Measure_Done, .Terminating_3])
+        #expect(try Set(machine.enabledActions()) == [.procedure_Measure_done, .Terminating_3])
         let finished = machine.snapshot
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
             _ = try machine._liveInputOutcomes(.Terminating_3)
         }
         try machine.step(.Terminating_3)
         #expect(machine.snapshot == finished)
-        try machine.send(.procedure_Measure_Done)
+        try machine.send(.procedure_Measure_done)
         #expect(machine.state.value == 4)
         #expect(try Set(machine.enabledActions()) == [.Terminating, .Terminating_3])
         try machine.send(.Terminating)

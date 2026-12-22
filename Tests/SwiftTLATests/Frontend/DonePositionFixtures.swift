@@ -12,7 +12,7 @@ struct DoneWorker {
     @TLAName("Measure") private mutating func measure() async throws {
         try await update()
     }
-    @TLAName("Done") @Step private mutating func update() { value = 2 }
+    @TLAName("done") @Step private mutating func update() { value = 2 }
     @Step private mutating func finish() { value = 3 }
 }
 
@@ -24,5 +24,5 @@ struct SoloDoneWorker {
         try await update()
     }
 
-    @TLAName("Done") @Step private mutating func update() { value = 2 }
+    @TLAName("done") @Step private mutating func update() { value = 2 }
 }

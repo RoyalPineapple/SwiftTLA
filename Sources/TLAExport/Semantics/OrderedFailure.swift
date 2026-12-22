@@ -26,8 +26,8 @@ enum OrderedFailure: Sendable {
         case .unordered: .set([])
         case .alternatives(let syntax): TLA(syntax, .open)
         case .record:
-            .set([.record([(TLAName("sites")!, sites ?? .tuple([])), (TLAName("payload")!, value),
-                           (TLAName("values")!, writes ?? .tuple([]))])])
+            .set([.record([(TLAName(known: "sites"), sites ?? .tuple([])), (TLAName(known: "payload"), value),
+                           (TLAName(known: "values"), writes ?? .tuple([]))])])
         }
     }
 
@@ -54,12 +54,12 @@ enum OrderedFailure: Sendable {
         guard case .record(let syntax, let complete, _, _) = self else { return self }
         let sites = target.map { field in
             let prefix = writes.enumerated().map { index, write in
-                TLA.record([(TLAName("binding")!, .int(index)), (TLAName("target")!, .int(write.target))])
+                TLA.record([(TLAName(known: "binding"), .int(index)), (TLAName(known: "target"), .int(write.target))])
             }
             return TLA.record([
-                (TLAName("action")!, .int(action)), (TLAName("choices")!, .tuple(choices)),
-                (TLAName("branch")!, .tuple(branch.map(TLA.int))), (TLAName("site")!, .int(writes.count)),
-                (TLAName("target")!, .int(field)), (TLAName("before")!, .tuple(prefix))
+                (TLAName(known: "action"), .int(action)), (TLAName(known: "choices"), .tuple(choices)),
+                (TLAName(known: "branch"), .tuple(branch.map(TLA.int))), (TLAName(known: "site"), .int(writes.count)),
+                (TLAName(known: "target"), .int(field)), (TLAName(known: "before"), .tuple(prefix))
             ])
         }
         let values = writes.isEmpty ? nil : TLA.tuple(writes.map(\.value)).syntax

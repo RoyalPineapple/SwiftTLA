@@ -80,7 +80,7 @@ package struct LinkedEncoding: Sendable {
 
     /// A table miss must never silently select the last class.
     private var missing: TLA {
-        .call(TLAName("Assert")!, [.bool(false), .string("Linked state outside validated relation")])
+        .call(TLAName(known: "Assert"), [.bool(false), .string("Linked state outside validated relation")])
     }
 
     func encode(_ concrete: TLA, field: Int) -> TLA {

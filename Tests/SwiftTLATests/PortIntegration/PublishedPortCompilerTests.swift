@@ -80,7 +80,7 @@ struct PublishedPortCompilerTests {
         let projection = try #require(rendered.positionProjection)
         #expect(projection.native == nil)
         #expect(try projection.position("HCnxt") == "HCnxt")
-        #expect(throws: EvidenceFormatError.self) { try projection.position("finished") }
+        #expect(throws: EvidenceFormatError.self) { try projection.position("Done") }
         #expect(rendered.actions.map(\.emittedBaseName) == ["HCnxt"])
         #expect(rendered.tlaBundle.tla.contains(#"""
             Init ==
@@ -93,7 +93,7 @@ struct PublishedPortCompilerTests {
                 /\ position' = "HCnxt"
 
             Terminating ==
-                /\ position = "finished"
+                /\ position = "Done"
                 /\ UNCHANGED vars
 
             Next ==
