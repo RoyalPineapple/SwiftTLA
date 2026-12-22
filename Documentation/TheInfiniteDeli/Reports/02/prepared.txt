@@ -2,7 +2,7 @@ PatientTill held: every checked claim holds.
 
 Checked
   Claims: lunchReady held
-  Left out: NoQueueOverfill, NoUnacceptedMessage, allBusy, bothReady, buzzerOneReturns, kitchen.firstInFirstOut, rightSandwich
+  Left out: NoQueueOverfill, NoUnacceptedMessage, allBusy, bothReady, buzzerOneReturns, kitchen.firstInFirstOut, rackIsTheFreeBuzzers, rightSandwich
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak kitchen.prepare or call
   State limit: 1000000
@@ -11,6 +11,6 @@ Linked members
   kitchen · 0 local states · 0 interactions · from self.order · to receive · capacity 5 · concrete (selected evidence requires concrete states)
 
 Reached
-  Distinct states: 15952
-  Transitions: 49031
+  Distinct states: 19626
+  Transitions: 59150
   Depth: 46
