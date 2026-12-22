@@ -102,9 +102,9 @@ If Alice’s payment fails, Bob gets his chance. If it succeeds, the seat is her
 | Check availability without reserving | Both buyers booked A1 in four steps |
 | Reserve before payment | Five reachable states, six transitions, no double booking |
 
-For these two buyers and one seat, [there are no other reachable states left to check](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/TicketOfficePolicyTests.swift#L44-L57). We also [tried the race on the actor](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/TicketOfficeTests.swift#L104-L129), this time letting Bob go first at the payment step.
+For these two buyers and one seat, [there are no other reachable states left to check](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/TicketOfficePolicyTests.swift#L41-L54). We also [tried the race on the actor](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/TicketOfficeTests.swift#L69-L92), this time letting Bob go first at the payment step.
 
-**[Try both designs in the Ticket Office app →](../Demo/ApplePlatformDemo/README.md#ticket-office)** Choose when Alice and Bob arrive, approve or decline their payments, or select **No reservation** and replay the counterexample one step at a time.
+**[Try both designs in the Ticket Office app →](../Demo/ApplePlatformDemo/README.md#ticket-office)** Choose when Alice and Bob arrive, and approve or decline their payments.
 
 ## Design it once. Check it. Run it.
 
