@@ -217,7 +217,8 @@ struct FairGroupSearch {
             && retry.count < rejected[rejected.count - 1].count)
     }
 
-    var finishes: TemporalProperty { .eventually(phase == .done) }
+    /// Once asked, the search answers.
+    var finishes: TemporalProperty { .leadsTo(phase == .searching, phase == .done) }
 
     struct State {
         var phase: Phase = .ready
@@ -1459,7 +1460,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("4800c0625a8967a02e6d27c9e41e7d9fbd13ab5566fa51c5ceb2d2654600d5d6", _build + ":" + FairGroupSearchOutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("5333982e8f9393ba0de49e1f97f716df5194e1a4714a8287cd2c8cbb548ef8f5", _build + ":" + FairGroupSearchOutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1480,12 +1481,12 @@ struct FairGroupSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairGroupSearch.swift:FairGroupSearch:f2098efdbddf8147")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairGroupSearch.swift:FairGroupSearch:874bc81e67fe2f3d")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("FairGroupSearch", "f2098efdbddf8147")
+        ("FairGroupSearch", "874bc81e67fe2f3d")
     }
 
     func _swiftTLAChecks_findFairGroups() throws {

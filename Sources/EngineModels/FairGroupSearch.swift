@@ -147,7 +147,8 @@ struct FairGroupSearch {
             && retry.count < rejected[rejected.count - 1].count)
     }
 
-    @Temporal var finishes: TemporalProperty { .eventually(phase == .done) }
+    /// Once asked, the search answers.
+    @Temporal var finishes: TemporalProperty { .leadsTo(phase == .searching, phase == .done) }
 }
 
 @Outputs enum FairGroupSearchOutput: Hashable, Sendable {
