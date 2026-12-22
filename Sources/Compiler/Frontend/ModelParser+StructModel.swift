@@ -461,6 +461,7 @@ extension ParserSession {
     private func parseActionMethod(_ action: StructModelSyntax.ActionMethod, model: String, helpers: StructActionHelpers,
                                    into components: inout TLASpec) -> AtomicStep? {
         algorithmParseFailure = nil
+        algorithmFailureSite = nil
         algorithmSourceDiagnostic = nil
         var bindings: [ActionBinding] = []
         var bodyScope = sourceScope
@@ -482,8 +483,10 @@ extension ParserSession {
         }
         guard let statements = parseAlgorithmStatements(action.updates, scope: bodyScope,
             helpers: helpers) else {
-            components.diagnostics.append(algorithmSourceDiagnostic ?? .init(
-                message: algorithmParseFailure ?? "The action's body is not a supported atomic step.", source: action.function))
+            let message = algorithmParseFailure ?? "The action's body is not a supported atomic step."
+            components.diagnostics.append(algorithmSourceDiagnostic
+                ?? algorithmFailureSite.map { .init(message: message, source: $0) }
+                ?? .init(message: message, source: action.function))
             return nil
         }
         let step = AtomicStep(model: .init(label: .init(name: action.formalName), statements: statements), bindings: bindings)

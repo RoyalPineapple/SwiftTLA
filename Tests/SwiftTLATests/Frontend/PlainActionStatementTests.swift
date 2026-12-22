@@ -66,6 +66,38 @@ struct PlainActionStatementTests {
         }
     }
 
+    @Test("A change to a stored array or set compiles, and TLA+ gets the value it leaves", arguments: [
+        ("cells.insert(n, at: 0)", "cells' = SubSeq(cells, 1, 0) \\o <<n>> \\o SubSeq(cells, 0 + 1, Len(cells))"),
+        ("cells.insert(n, at: cells.count)",
+         "cells' = SubSeq(cells, 1, Len(cells)) \\o <<n>> \\o SubSeq(cells, Len(cells) + 1, Len(cells))"),
+        ("cells.removeFirst()", "cells' = Tail(cells)"),
+        ("cells.removeLast()", "cells' = SubSeq(cells, 1, Len(cells) - 1)"),
+        ("seen.remove(n)", "seen' = seen \\ {n}"),
+        ("seen.subtract([n])", "seen' = seen \\ {n}"),
+        ("seen.formIntersection([n])", "seen' = seen \\cap {n}")
+    ])
+    func collectionChange(body: String, exported: String) throws {
+        #expect(try Self.outputs(body)[0].contains(exported))
+    }
+
+    @Test("A statement the reader does not know is the one the error points at", arguments: [
+        ("n = 1\ncells.reverse()", "cells.reverse()"),
+        ("if n == 0 {\n    n = 1\n    cells.reverse()\n}", "cells.reverse()"),
+        ("n = 1\ncells = cells.shuffled()\nn = 2", "cells = cells.shuffled()")
+    ])
+    func locatesStatement(body: String, statement: String) throws {
+        let source = Self.model(body)
+        let start = try #require(source.range(of: statement)).lowerBound
+        let offset = source[..<start].utf8.count
+        do {
+            _ = try Self.outputs(body)
+            Issue.record("Compiled: \(body)")
+        } catch {
+            #expect(String(describing: error).contains("offset \(offset), length \(statement.utf8.count)"))
+            #expect(String(describing: error).contains("'\(statement)'"))
+        }
+    }
+
     @Test("a switch statement over an enum with payloads tests the tag and binds the payload values it names")
     func payloadSwitch() throws {
         let source = """

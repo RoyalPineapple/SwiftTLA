@@ -137,15 +137,12 @@ extension ParserSession {
         var next: AlgorithmStatementParse?
 
         func fail(_ block: AlgorithmParseBlock) -> [AlgorithmStatementModel]? {
+            algorithmFailureSite = algorithmFailureSite ?? block.statement
             if algorithmParseFailure == nil, let statement = block.statement {
                 algorithmParseFailure = "Statement \(block.position) could not be decoded: "
                     + "'\(statement.description.trimmingCharacters(in: .whitespacesAndNewlines))'."
             }
             return nil
-        }
-
-        func failNestedStatement() -> [AlgorithmStatementModel]? {
-            parents.last.flatMap(fail)
         }
 
         // A body suspends its parent until both the body and its lexical LETs are complete.
@@ -288,7 +285,7 @@ extension ParserSession {
             } else {
                 rejectUnknownStatement(call)
             }
-            return failNestedStatement()
+            return fail(block)
         }
     }
 
@@ -506,6 +503,19 @@ extension ParserSession {
                 type: type, scope: scope) else { return nil }
             return .set(target: target, value: value)
         }
+        if method == "removeFirst" || method == "removeLast" {
+            guard case .array = type, call.arguments.isEmpty else { return nil }
+            let index = method == "removeFirst" ? StateExpr.int(1) : .tupleLength(target.expression)
+            return .set(target: target, value: .tupleRemoving(target.expression, index))
+        }
+        if method == "insert", call.arguments.count == 2 {
+            guard case .array(let element) = type, let inserted = call.arguments.first, inserted.label == nil,
+                  let place = call.arguments.last, place.label?.text == "at",
+                  let value = decodeTypedFacadeValue(inserted.expression, scope: scope, expectedType: element),
+                  let index = typedSelection(of: target.expression, type: type, at: place.expression, scope: scope)
+            else { return nil }
+            return .set(target: target, value: .tupleInserting(target.expression, index.selector, value))
+        }
         guard call.arguments.count == 1, let argument = call.arguments.first else { return nil }
         if let label = argument.label {
             guard case .array(let element) = type else { return nil }
@@ -522,7 +532,8 @@ extension ParserSession {
             default: return nil
             }
         }
-        let updates = ["append": "appending", "insert": "inserting", "remove": "removing", "formUnion": "union"]
+        let updates = ["append": "appending", "insert": "inserting", "remove": "removing", "formUnion": "union",
+                       "formIntersection": "intersection", "subtract": "subtracting"]
         guard let update = updates[method],
               let value = decodeCollectionUpdate(update, base: target.expression, operand: argument.expression,
                 type: type, scope: scope) else { return nil }
