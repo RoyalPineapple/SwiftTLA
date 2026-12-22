@@ -117,4 +117,39 @@ struct LinkedProcessWitnessExpansionTests {
         let system = try #require(read)
         #expect(system.members.map(\.handle) == ["inventory", "spare"])
     }
+
+    @Test func onlyAProcedureTheProcessReachesReceivesAWitness() throws {
+        let source = Parser.parse(source: """
+            @TLAModel struct UnusedLinkedProcedure {
+                @Linked var chime = Chime()
+                private(set) var rung = false
+
+                @Process private mutating func run() async throws {
+                    try await ring()
+                }
+
+                private mutating func ring() async throws {
+                    rung = try await chime.ring()
+                }
+
+                private func unused() async throws {
+                    try await chime.ring()
+                }
+            }
+            """)
+        let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let mark = try #require(model.attributes.first?.as(AttributeSyntax.self))
+        func attributes(of name: String) throws -> [String] {
+            let method = try #require(model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+                .first { $0.name.text == name })
+            let context = BasicMacroExpansionContext()
+            let attributes = try MacroExpansionHost.ModelMacro.expansion(of: mark, attachedTo: model,
+                providingAttributesFor: method, in: context)
+            #expect(context.diagnostics.isEmpty)
+            return attributes.map(\.trimmedDescription)
+        }
+        #expect(try attributes(of: "ring") == ["@_TLAProcessWitness"])
+        // Gate reports the unreached call. A witness would name a service the model does not declare.
+        #expect(try attributes(of: "unused") == [])
+    }
 }
