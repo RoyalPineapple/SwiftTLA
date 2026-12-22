@@ -222,7 +222,12 @@ public struct Model: Hashable, Sendable {
         }
         /// An invariant holds in every state. A constraint tells the checker which states to
         /// go on from; it says nothing about the app.
-        public enum Role: String, Hashable, Sendable { case invariant, constraint, assumption, actionConstraint, reachable }
+        /// `step` is an `@Invariant` that reads `previous`: a claim about every move. Like an `actionConstraint`, its
+        /// condition reads the state before the move as fields and the state after it as parameters.
+        public enum Role: String, Hashable, Sendable { case invariant, constraint, assumption, actionConstraint, reachable, step }
+
+        /// Whether the condition reads the state after a move as its parameters.
+        public var readsMove: Bool { self == .actionConstraint || self == .step }
         public let name: Name, role: Role, condition: Expr, span: SourceSpan
         public init(name: Name, role: Role, condition: Expr, span: SourceSpan) {
             self.name = name; self.role = role; self.condition = condition; self.span = span

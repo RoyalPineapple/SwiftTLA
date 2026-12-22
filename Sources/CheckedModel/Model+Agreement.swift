@@ -209,7 +209,7 @@ extension Model {
             }
         }
         for claim in claims {
-            try check(claim.condition, parameters: claim.role == .actionConstraint ? fields.map(\.type) : [])
+            try check(claim.condition, parameters: claim.role.readsMove ? fields.map(\.type) : [])
             try require(claim.condition.type == .bool, "\(claim.name.swift) is \(claim.condition.type), not bool")
         }
     }

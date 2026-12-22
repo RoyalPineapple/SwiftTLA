@@ -46,7 +46,7 @@ extension Model {
             lines += text(take.body, take.address.map { [$0.name] } ?? [], indent: 1)
         }
         for claim in claims {
-            let next = claim.role == .actionConstraint ? fields.map { Name("next." + $0.name.swift) } : []
+            let next = claim.role.readsMove ? fields.map { Name("next." + $0.name.swift) } : []
             lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, next))")
         }
         for refinement in refinements {

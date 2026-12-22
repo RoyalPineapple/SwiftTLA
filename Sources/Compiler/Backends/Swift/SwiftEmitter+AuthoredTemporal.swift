@@ -33,7 +33,17 @@ extension SwiftEmitter {
             read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read))"
         }
         let enabled = Set(property.expression.predicates.flatMap(\.enabledActions))
-        let declaration = """
+        // An `@Invariant` that reads `previous` is asked on each move, in the state after it, with the state before it
+        // lent as `previous`.
+        let moves = [declared, property.name].contains { $0.map(authored.moveClaims.contains) == true }
+        let declaration = moves ? """
+        private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)) \
+        throws -> TemporalCondition<\(nativeBoolType)> {
+            .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { try Self._authoredModel($0\(arguments)) }) {
+                $0.`\(name)`
+            })
+        }
+        """ : """
         private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)\(boundParameters)) \
         throws -> TemporalCondition<\(nativeBoolType)> {
             try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in

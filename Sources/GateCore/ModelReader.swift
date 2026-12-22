@@ -596,7 +596,7 @@ struct ModelReader {
                     guard outputs.map({ !claim.condition.readFields.contains($0) }) ?? true else {
                         throw expressions.refuse(node, "`\(claim.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
                     }
-                    let transition = claim.role == .actionConstraint
+                    let transition = claim.role.readsMove
                     var condition = held.carried(claim.condition, next: transition, &scope)
                     if let copies = held.copies {
                         do {
@@ -997,6 +997,41 @@ struct ModelReader {
         }
         var symmetries: [Model.Symmetry] = []
         var groups: [(CodeBlockItemListSyntax, Gate.CheckingDeclaration)] = []
+        /// An `@Invariant` that reads `previous`: a claim about every move, read like an action constraint, with the
+        /// state before the move as fields and the state after it as parameters.
+        func moveClaim(_ body: CodeBlockItemListSyntax, _ variable: VariableDeclSyntax, _ label: Name) throws(Refusal) -> Model.Claim {
+            let held = declaration.memberBlock.members.contains { member in
+                guard let attributes = member.decl.as(VariableDeclSyntax.self)?.attributes else { return false }
+                return attributes.has(Vocabulary.owned) || attributes.has(Vocabulary.linked)
+            }
+            if held {
+                throw expressions.refuse(variable, "A model with members cannot read `previous` yet. Check the move in the "
+                    + "member that makes it.")
+            }
+            var reader = expressions
+            reader.readsPrevious = true
+            scope.parameters = []
+            let read = try LocalFunctions.value(of: body, at: variable, name: label, result: .bool, reader: reader, scope: &scope)
+            // A helper or computed property reads the state it is called in, which a claim about moves leaves unclear.
+            func asksElsewhere(_ expression: Expr) -> Bool {
+                if case .call = expression.kind { return true }
+                if case .enabled = expression.kind { return true }
+                return expression.children.contains(where: asksElsewhere)
+            }
+            if asksElsewhere(read) {
+                throw expressions.refuse(variable, "A check that reads `previous` reads stored properties only, for now: "
+                    + "write the computed property or helper out in the check.")
+            }
+            let types = fields.map(\.type)
+            let swapped = read.moved(Move(
+                field: { id, at in .parameter(ParameterID(id.index), types[id.index], at: at) },
+                constant: { id, at in .constant(id, constants[id.index].type, at: at) },
+                setting: { id, at in .setting(id, settings[id.index].type, at: at) },
+                parameter: { id, at in .field(FieldID(id.index), types[id.index], at: at) },
+                local: { $0 }, helper: { $0 }))
+            claimIndices[checks[variable.id]!.member] = claims.count
+            return .init(name: label, role: .step, condition: swapped, span: expressions.span(variable))
+        }
         func readClaim(_ variable: VariableDeclSyntax) throws(Refusal) {
             let check = checks[variable.id]
             let allowed = [check?.role.rawValue ?? Vocabulary.refinement, Vocabulary.rename]
@@ -1051,6 +1086,10 @@ struct ModelReader {
             default: break
             }
             guard let role = check.role.claimRole else { throw expressions.refuse(variable, check.role.propertyForm) }
+            if role == .invariant, Gate.readsPrevious(body) {
+                claims.append(try moveClaim(body, variable, label))
+                return
+            }
             var claim = expressions
             claim.readsArrival = true
             claim.recordsEvaluations = role == .assumption && fields.isEmpty && steps.isEmpty && processFunction == nil

@@ -106,6 +106,8 @@ package struct GeneratedSurface: Sendable {
         /// The claims marked with a temporal word, by formal name. The property is the formula's Bool leaf: the machine
         /// reads it as `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(source, p)`.
         package var temporalMarks: [String: TemporalMark] = [:]
+        /// The `@Invariant` properties that read `previous`, by formal name: claims about moves.
+        package var moveClaims: Set<String> = []
         package struct TemporalMark {
             /// The `TemporalCondition` case that wraps the leaf.
             let word: String

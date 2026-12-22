@@ -13,6 +13,9 @@ struct ExprReader {
     var selectedActions: [Gate.ActionHeader] = []
     /// In an action constraint, parameter i is field i after the turn.
     var readsNext = false
+    /// In an `@Invariant` about moves, `previous.name` reads stored property `name` before the move, as parameter i for
+    /// field i. The model reader swaps the two states afterwards, so the claim reads like an action constraint.
+    var readsPrevious = false
     var readsInitialChoices = false
     var declarationFiles: [SyntaxIdentifier: String] = [:]
     /// The enums that can be named: the model's own and the file's.
@@ -133,6 +136,10 @@ struct ExprReader {
             let name = reference.baseName.text
             try refuseDoorRead(name, in: scope, at: reference)
             guard let value = scope.reference(name, at: at) else {
+                if name == Gate.previous {
+                    throw refuse(node, readsPrevious ? "Read a stored state property through `previous`, as `previous.name`."
+                        : Gate.previousOnlyInChecks)
+                }
                 if Name.unescaped(name) == "pendingDeliveries" {
                     throw refuse(node, Self.pendingDeliveryForm)
                 }
@@ -361,6 +368,13 @@ struct ExprReader {
         if readsNext, access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "next" {
             guard let (field, type) = scope.field(name) else {
                 throw refuse(access, "Read a stored state property through `next`.")
+            }
+            return .parameter(ParameterID(field.index), type, at: span(access))
+        }
+        if access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == Gate.previous, scope.reference(Gate.previous, at: span(access)) == nil {
+            guard readsPrevious else { throw refuse(access, Gate.previousOnlyInChecks) }
+            guard let (field, type) = scope.field(name) else {
+                throw refuse(access, "Read a stored state property through `previous`.")
             }
             return .parameter(ParameterID(field.index), type, at: span(access))
         }

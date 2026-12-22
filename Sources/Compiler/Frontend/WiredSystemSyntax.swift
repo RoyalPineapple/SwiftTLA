@@ -288,6 +288,10 @@ package enum WiredSystemSyntax {
         guard let binding = variable.bindings.first, let body = singleExpression(binding) else {
             throw SourceParseDiagnostic(message: "Write the claim as one expression over the model's state.", source: variable)
         }
+        if Gate.readsPrevious(body) {
+            throw SourceParseDiagnostic(message: "A model with members cannot read `previous` yet. Check the move in the "
+                + "member that makes it.", source: variable)
+        }
         let name = check.name.unescapedSwift
         return .init(kind: kind, name: name, formalName: check.name.tla ?? name, body: body, declaration: variable)
     }

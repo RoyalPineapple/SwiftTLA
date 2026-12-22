@@ -84,3 +84,29 @@ struct MarkedTallyHolder {
     @LeadsTo(from: \Self.isEmpty) var fills: Bool { tally.count == 2 }
     @AlwaysEventually var keepsEmptying: Bool { tally.count == 0 }
 }
+
+/// Hands out numbers and skips 2. Every move keeps the numbers in order, so the check about moves holds, although a
+/// number was skipped.
+@TLAModel
+struct SkippingCounter {
+    private(set) var nowServing = 0
+
+    @Fair @Action mutating func callNext() throws {
+        try #when(nowServing < 4)
+        nowServing += nowServing == 1 ? 2 : 1
+    }
+
+    @Invariant var servesCustomersInOrder: Bool { nowServing >= previous.nowServing }
+}
+
+/// Hands out numbers and starts again at zero: the move from 3 back to 0 breaks the order.
+@TLAModel
+struct RestartingCounter {
+    private(set) var nowServing = 0
+
+    @Fair @Action mutating func callNext() {
+        nowServing = nowServing == 3 ? 0 : nowServing + 1
+    }
+
+    @Invariant var servesCustomersInOrder: Bool { nowServing >= previous.nowServing }
+}

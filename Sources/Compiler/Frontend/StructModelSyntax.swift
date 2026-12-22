@@ -90,6 +90,7 @@ package struct StructModelSyntax {
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, process: process?.checked)
         let dependencies = checkedModel?.claimDependencies
+        var moveNames: [String: String] = [:]
         for property in properties {
             let checked = property.claimIndex.flatMap { dependencies?[$0] }
             let name = checked?.name ?? property.check.name
@@ -100,6 +101,9 @@ package struct StructModelSyntax {
             switch property.role {
             case .constraint: if let inputs { facts.constraintInputs.formUnion(inputs) }
             case .actionConstraint: if let inputs { facts.transitionInputs.formUnion(inputs) }
+            case .invariant where Gate.readsPrevious(property.body):
+                facts.moveClaims.insert(key)
+                moveNames[key] = name.unescapedSwift
             case .invariant:
                 facts.invariants[key] = .init(getter: name.unescapedSwift, enabledInputs: inputs,
                     query: property.query(requirements: checked?.requirements))
@@ -134,6 +138,7 @@ package struct StructModelSyntax {
         }
         facts.fairnessGroups = claimProperties(.fairness)
         facts.claimSwiftNames = facts.invariants.mapValues(\.getter)
+        facts.claimSwiftNames.merge(moveNames) { first, _ in first }
         facts.claimSwiftNames.merge(facts.reachable.mapValues(\.getter)) { first, _ in first }
         facts.claimSwiftNames.merge(claimProperties(.temporal)) { first, _ in first }
         for role in [CheckingProperty.Role.eventually, .alwaysEventually, .eventuallyAlways, .leadsTo] {
