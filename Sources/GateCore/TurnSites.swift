@@ -39,10 +39,7 @@ struct TurnSites {
 
     /// The private methods a step can call as a statement.
     static func helpers(of declaration: StructDeclSyntax) -> [String: FunctionDeclSyntax] {
-        let methods = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { method in
-            method.signature.returnClause == nil && method.signature.effectSpecifiers?.asyncSpecifier == nil && method.attributes.isEmpty
-                && !method.modifiers.contains { $0.name.tokenKind == .keyword(.static) }
-        }
+        let methods = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter(Gate.runsAsStatement)
         return Dictionary(methods.map { ($0.name.text, $0) }) { first, _ in first }
     }
 

@@ -1,6 +1,22 @@
 import SwiftSyntax
 import SwiftTLACheckedModel
 
+extension Gate {
+    /// Whether a step or action runs `method` as a statement: a private instance method with a body and no result,
+    /// effects, generic parameters, attributes or function parameters. It may write state if it is `mutating`.
+    package static func runsAsStatement(_ method: FunctionDeclSyntax) -> Bool {
+        let modifiers = method.modifiers.map(\.name.tokenKind)
+        return modifiers.contains(.keyword(.private)) && !modifiers.contains(.keyword(.static)) && !modifiers.contains(.keyword(.class))
+            && method.signature.returnClause == nil && method.signature.effectSpecifiers == nil
+            && method.genericParameterClause == nil && method.genericWhereClause == nil
+            && method.attributes.isEmpty && method.body != nil
+            && !method.signature.parameterClause.parameters.contains { parameter in
+                let type = parameter.type.as(AttributedTypeSyntax.self)?.baseType ?? parameter.type
+                return type.is(FunctionTypeSyntax.self)
+            }
+    }
+}
+
 /// A synchronous helper runs as part of the calling turn. Its arguments are evaluated once,
 /// in the caller, before the helper binds its own names or changes the model.
 struct MutatingHelper {
