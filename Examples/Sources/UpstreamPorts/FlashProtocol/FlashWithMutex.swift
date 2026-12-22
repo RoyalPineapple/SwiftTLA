@@ -13,7 +13,6 @@ package struct FlashWithMutexModel {
         case uniNone = "UNI_None", get = "UNI_Get", getX = "UNI_GetX"
         case put = "UNI_Put", putX = "UNI_PutX", nak = "UNI_Nak"
 
-        package static var defaultValue: Self { .symbolUndefined }
         package var tlaValue: TLAValue {
             switch self {
             case .symbolN1, .symbolN2, .symbolD1, .symbolD2, .symbolUndefined: .constant(rawValue)

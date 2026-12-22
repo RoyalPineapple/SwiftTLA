@@ -1,6 +1,9 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+// The camera's recording workflow as a SwiftTLA model. The app sends user and AVFoundation events as actions;
+// its outputs ask the adapter to start capture, take a photo, or keep or discard a clip.
+
 @Outputs
 public enum CameraEffects: Sendable {
     case startCapture, capturePhoto, dismissPreview

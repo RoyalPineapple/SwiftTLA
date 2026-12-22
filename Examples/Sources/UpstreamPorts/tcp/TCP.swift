@@ -24,7 +24,6 @@ package struct TCPModel {
         case closeWait = "CLOSE-WAIT"
         case lastAck = "LAST-ACK"
         case timeWait = "TIME-WAIT"
-        package static var defaultValue: Self { .closed }
     }
 
     package enum Segment: String, CaseIterable {

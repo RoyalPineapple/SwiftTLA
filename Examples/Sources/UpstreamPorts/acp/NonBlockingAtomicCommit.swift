@@ -12,7 +12,6 @@ package struct NonBlockingAtomicCommitModel {
 
     package enum Vote: CaseIterable {
         case yes, no, waiting
-        package static var defaultValue: Self { .waiting }
     }
 
     package enum Decision: CaseIterable {

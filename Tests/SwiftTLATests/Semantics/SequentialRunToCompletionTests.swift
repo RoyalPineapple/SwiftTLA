@@ -54,7 +54,7 @@ struct SequentialRunToCompletionTests {
 
         var run = start
         let steps = try run.runToCompletion(maximumSteps: input.count + 2)
-        #expect(steps == input.count + 2) // UNCONFIRMED
+        #expect(steps == input.count + 2)
         #expect(run.snapshot == stepped.snapshot)
 
         let total = input.reduce(0, +)
@@ -63,7 +63,7 @@ struct SequentialRunToCompletionTests {
         #expect(run.state.pending.isEmpty)
 
         // The algorithm has ended. Another run takes no step.
-        #expect(try run.runToCompletion(maximumSteps: 0) == 0) // UNCONFIRMED
+        #expect(try run.runToCompletion(maximumSteps: 0) == 0)
         #expect(run.snapshot == stepped.snapshot)
     }
 
@@ -72,7 +72,7 @@ struct SequentialRunToCompletionTests {
         var machine = try SequentialTwoArmStep.Machine.makeMachine()
         var stepped = machine
         try stepped.step(.prepare)
-        #expect(throws: RunToCompletionError.ambiguousStep(location: "fork", enabledActions: ["fork"])) { // UNCONFIRMED
+        #expect(throws: RunToCompletionError.ambiguousStep(location: "fork", enabledActions: ["fork"])) {
             _ = try machine.runToCompletion(maximumSteps: 10)
         }
         #expect(machine.state.value == 1)
@@ -85,7 +85,7 @@ struct SequentialRunToCompletionTests {
         var machine = try SequentialTwoMemberChoice.Machine.makeMachine()
         var stepped = machine
         try stepped.step(.prepare)
-        #expect(throws: RunToCompletionError.ambiguousStep(location: "pick", enabledActions: ["pick"])) { // UNCONFIRMED
+        #expect(throws: RunToCompletionError.ambiguousStep(location: "pick", enabledActions: ["pick"])) {
             _ = try machine.runToCompletion(maximumSteps: 10)
         }
         #expect(machine.state.value == 1)
@@ -98,7 +98,7 @@ struct SequentialRunToCompletionTests {
         var machine = try SequentialBlockedStep.Machine.makeMachine()
         var stepped = machine
         try stepped.step(.prepare)
-        #expect(throws: RunToCompletionError.deadlock(location: "wait")) { // UNCONFIRMED
+        #expect(throws: RunToCompletionError.deadlock(location: "wait")) {
             _ = try machine.runToCompletion(maximumSteps: 10)
         }
         #expect(machine.state.value == 1)
@@ -112,7 +112,8 @@ struct SequentialRunToCompletionTests {
         let start = try Machine.makeMachine(.init(value: 1, rounds: 0))
 
         var limited = start
-        #expect(throws: RunToCompletionError.stepLimitExceeded(limit: 2, location: "grow")) { // UNCONFIRMED
+        // grow to 2, grow to 4: the run stands at `grow` again when its two steps are used.
+        #expect(throws: RunToCompletionError.stepLimitExceeded(limit: 2, location: "grow")) {
             _ = try limited.runToCompletion(maximumSteps: 2)
         }
         #expect(limited.state.value == 4)
@@ -123,12 +124,13 @@ struct SequentialRunToCompletionTests {
         #expect(limited.snapshot == stepped.snapshot)
 
         // The run continues from where the limit stopped it: one doubling, then the step that leaves the loop.
-        #expect(try limited.runToCompletion(maximumSteps: 2) == 2) // UNCONFIRMED
+        #expect(try limited.runToCompletion(maximumSteps: 2) == 2)
         #expect(limited.state.value == 8)
         #expect(limited.state.rounds == 3)
 
         var whole = start
-        #expect(try whole.runToCompletion(maximumSteps: 4) == 4) // UNCONFIRMED
+        // Three doublings, then the step that leaves the loop.
+        #expect(try whole.runToCompletion(maximumSteps: 4) == 4)
         #expect(whole.snapshot == limited.snapshot)
     }
 
@@ -168,16 +170,16 @@ struct SequentialRunToCompletionTests {
             try emitter(SequentialBlockedStep.self)
         ]
         for model in sequential {
-            #expect(model.executionReport().runToCompletion == .available) // UNCONFIRMED
+            #expect(model.executionReport().runToCompletion == .available)
             #expect(SwiftBackend.executionReport(for: model.model) == model.executionReport())
         }
         // Two processes each have a control location, so there is no single next step.
         var processes = try emitter(GeneratedAlgorithmCounter.self, in: "GeneratedStateMachineFixtures.swift")
-        #expect(processes.executionReport().runToCompletion == .unavailable(.controlLocationPerProcess)) // UNCONFIRMED
+        #expect(processes.executionReport().runToCompletion == .unavailable(.controlLocationPerProcess))
         #expect(try !functionNames(&processes).contains("runToCompletion"))
         // An endless loop of one step has no control location.
         let endless = try emitter(GuardedEndlessLoop.self, in: "SequentialLoopControlFixtures.swift")
-        #expect(endless.executionReport().runToCompletion == .unavailable(.noControlLocation)) // UNCONFIRMED
+        #expect(endless.executionReport().runToCompletion == .unavailable(.noControlLocation))
         var plain = try emitter(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift")
         #expect(plain.executionReport().runToCompletion == .unavailable(.noControlLocation))
         #expect(try !functionNames(&plain).contains("runToCompletion"))
