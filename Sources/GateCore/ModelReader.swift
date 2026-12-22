@@ -1474,7 +1474,8 @@ struct ModelReader {
                 for index in 0..<authored {
                     let action = admitted[index]
                     admitted[index] = .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
-                        body: quiet + action.body, span: action.span, result: action.result)
+                        body: quiet + action.body, span: action.span, fairnessProjection: action.fairnessProjection,
+                        result: action.result)
                 }
             }
         } catch { refusals.append(error) }
