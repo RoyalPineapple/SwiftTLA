@@ -2047,45 +2047,15 @@ package struct ShortestTraceSearch {
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps {
-                    if case .admit = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .admit)
             case 2:
-                return try _systemTurnSteps {
-                    if case .take = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .take)
             case 3:
-                return try _systemTurnSteps {
-                    if case .scan = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .scan)
             case 4:
-                return try _systemTurnSteps {
-                    if case .startTrace = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .startTrace)
             case 5:
-                return try _systemTurnSteps {
-                    if case .extendTrace = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .extendTrace)
             default:
                 return []
             }
@@ -2431,7 +2401,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("ecb9a626625db3abd5baf6d186afc81b5dba4b5438a33e9a0fa4de8b8f3bd7ac", _build, [])
+        return ("9b86ba35092a075a865c268ab7d55a45a2de7b69d8556e76f4e2403af4b742ee", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

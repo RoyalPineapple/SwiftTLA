@@ -1626,37 +1626,13 @@ package struct DependencyOrder {
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps {
-                    if case .placeFirstReady = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .placeFirstReady)
             case 2:
-                return try _systemTurnSteps {
-                    if case .startCycle = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .startCycle)
             case 3:
-                return try _systemTurnSteps {
-                    if case .extendPath = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .extendPath)
             case 4:
-                return try _systemTurnSteps {
-                    if case .copy = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .copy)
             default:
                 return []
             }
@@ -1908,7 +1884,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("5f1c5c0d5748eb6071b134b5f80a072f9599dc92d92744bf52b862904ea0d1a2", _build, [])
+        return ("53f84523cb47b13aad906970ee5be9ff20cd0a679b88cb57d040e02d3aa38341", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

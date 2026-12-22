@@ -202,6 +202,8 @@ struct Reservation {
 
 Both writes become visible together. A private synchronous `@Step` gives you a named boundary for reuse, position checks, `@TLAName` or `@Unfair`. Each awaited named step runs in its own turn. Other work can run between turns. Use `@Process private static func run() async throws` when the process only orders named steps.
 
+A step you don’t name still shows up in reports, traces and the exported model, under a name that says where it is: `startRun` begins the process `run`, `afterServe` follows the step `serve`, and `reserveOfInventory` sends a request to `inventory`. A `guard` that only tests the value you just awaited and returns is not a step.
+
 - Only the process and its async procedures can await a named step. A linked action that returns a value is a separate kind of await. Its request and the preceding synchronous work commit together. Delivery stores the answer. The next turn runs the statements that use it.
 - Use `while`, `if`, or `guard` to choose the next step. Use `while let` to repeat a step that returns an optional value until it returns `nil`.
 - A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”.

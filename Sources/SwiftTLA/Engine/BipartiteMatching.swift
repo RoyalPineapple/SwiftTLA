@@ -1742,37 +1742,13 @@ struct BipartiteMatching {
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps {
-                    if case .nextLeft = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .nextLeft)
             case 2:
-                return try _systemTurnSteps {
-                    if case .scan = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .scan)
             case 3:
-                return try _systemTurnSteps {
-                    if case .foundPath = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .foundPath)
             case 4:
-                return try _systemTurnSteps {
-                    if case .augment = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .augment)
             default:
                 return []
             }
@@ -2021,7 +1997,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("9bfa4a09f5adf992d347bace4ae5b04dcacca4a55acc1260a67aaf2aae82e640", _build, [])
+        return ("52a6103e17a6ddf80501bb8baba5d7cac59ed3dcfcc7b7619b59b72d195b0b2e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

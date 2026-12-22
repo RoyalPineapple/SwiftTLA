@@ -37,7 +37,7 @@ struct AssumptionValidationEvidenceTests {
         try Data(Array("STLAOUT1".utf8) + [1, 2, 0, 0, 0, 0, 0, 0, 0, 0]).write(to: evaluations)
         let equal = try AssumptionValidationEvidence.compareNative(
             id: "case", native: native, oracle: oracle, to: root.appendingPathComponent("equal"))
-        #expect(equal.result == "exact")
+        #expect(equal.result == .exact)
         #expect(equal.assumptionCompared)
         #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("equal/machine.bin.gz").path))
 
@@ -54,7 +54,7 @@ struct AssumptionValidationEvidenceTests {
         try JSONSerialization.data(withJSONObject: changedReceipt).write(to: process)
         let different = try AssumptionValidationEvidence.compareNative(
             id: "case", native: native, oracle: oracle, to: root.appendingPathComponent("different"))
-        #expect(different.result == "different")
+        #expect(different.result == .different)
         #expect(different.difference == "assumption verdict")
 
         try JSONSerialization.data(withJSONObject: receipt).write(to: process)
@@ -87,7 +87,7 @@ struct AssumptionValidationEvidenceTests {
         try JSONSerialization.data(withJSONObject: receipt).write(to: process)
         let valueMismatch = try AssumptionValidationEvidence.compareNative(
             id: "case", native: native, oracle: oracle, to: root.appendingPathComponent("value-mismatch"))
-        #expect(valueMismatch.result == "different")
+        #expect(valueMismatch.result == .different)
         #expect(valueMismatch.difference == "evaluated values")
     }
 }

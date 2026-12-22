@@ -58,7 +58,7 @@ struct UpstreamScenarioCoverageTests {
     private func retainedReport(properties: [String: ValidationVerdict], deadlockSelected: Bool = false) throws -> URL {
         let report = UpstreamTLCParityReport(
             schema: "swifttla.upstream-tlc-parity", caseID: "fixture",
-            result: "exact", graphCompared: true, difference: nil,
+            result: .exact, graphCompared: true, difference: nil,
             generatedProperties: properties, referenceProperties: properties,
             generatedDeadlock: deadlockSelected ? .satisfied : nil,
             referenceDeadlock: deadlockSelected ? .satisfied : nil,

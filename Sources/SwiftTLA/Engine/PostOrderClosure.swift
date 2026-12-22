@@ -1689,29 +1689,11 @@ package struct PostOrderClosure {
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps {
-                    if case .walk = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .walk)
             case 2:
-                return try _systemTurnSteps {
-                    if case .stoppedAtCycle = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .stoppedAtCycle)
             case 3:
-                return try _systemTurnSteps {
-                    if case .copy = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .copy)
             default:
                 return []
             }
@@ -1948,7 +1930,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("22372ce9fa0631b74526f46c3d2ddeae711abf04c26a057ecb0785a982d651e4", _build, [])
+        return ("6a7ab7602dfb2875c0b1d456c67d6e791a1e40c775682e39a346542faf4c76d0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

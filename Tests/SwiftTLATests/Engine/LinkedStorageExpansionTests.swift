@@ -221,7 +221,7 @@ extension LinkedStorageExpansionTests {
         for name in ["perform", "movedChecks"] {
             let function = try #require(functions.first { $0.name.text == name })
             let labels = function.body?.tokens(viewMode: .sourceAccurate).filter { $0.tokenKind == .keyword(.default) } ?? []
-            #expect(!labels.isEmpty || function.trimmedDescription.contains("processRegion_1"),
+            #expect(!labels.isEmpty || function.trimmedDescription.contains("appendOfJournal"),
                     "Swift rejects this switch:\n\(function)")
         }
     }

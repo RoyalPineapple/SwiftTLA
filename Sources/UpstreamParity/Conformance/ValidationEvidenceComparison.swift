@@ -6,7 +6,7 @@ import SwiftTLA
 package struct ValidationEvidenceComparisonReport: Codable, Sendable {
     package let schema: String
     package let caseID: String
-    package let result: String
+    package let result: ComparisonResult
     package let graphCompared: Bool
     package let nativeSearch: NativeValidationSearch?
     package let difference: String?
@@ -28,8 +28,6 @@ package enum ValidationEvidenceComparisonError: Error, Equatable {
 package enum ValidationEvidenceComparison {
     private static let stateBucketCount = 64
     private static let edgeBucketCount = 64
-    /// A spool kind with this suffix records every action under one label.
-    private static let unnamedKindSuffix = "-unnamed"
     private static let unnamedActionLabel = "Next"
 
     /// Whether the port catalog compares this case against its reference spec without action names.
@@ -107,7 +105,7 @@ package enum ValidationEvidenceComparison {
             graphSHA256 = try SHA256.hex(Data(contentsOf: input, options: .mappedIfSafe))
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             try measured("shared generated TLC spool") {
-                _ = try spoolTLC(input, caseID: caseID, actions: actions, in: directory, executable: executable, kind: "native", position: position)
+                _ = try spoolTLC(input, caseID: caseID, actions: actions, in: directory, executable: executable, kind: .native, position: position)
             }
             try requireMatchingGraph()
         }
@@ -146,7 +144,7 @@ package enum ValidationEvidenceComparison {
     package static func compareTLCGraphs(
         caseID: String, generated: URL, reference: URL,
         actions: [RenderedAction], in directory: URL, maximumGeneratedStates: Int,
-        spoolExecutable: URL? = nil, prepared: GeneratedSpool? = nil, referenceKind: String = "reference",
+        spoolExecutable: URL? = nil, prepared: GeneratedSpool? = nil,
         position: PositionProjection? = nil
     ) throws -> String? {
         let generatedRoot = directory.appendingPathComponent("generated-graph-spool")
@@ -158,9 +156,9 @@ package enum ValidationEvidenceComparison {
             try? FileManager.default.removeItem(at: referenceRoot)
         }
         // A reference spec that names every step only by its next-state relation is compared without action names.
-        let unnamed = referenceKind == "reference" && referenceActionsUnnamed(caseID)
-        let generatedKind = unnamed ? "upstream" + unnamedKindSuffix : "upstream"
-        let referenceSpoolKind = unnamed ? referenceKind + unnamedKindSuffix : referenceKind
+        let unnamed = referenceActionsUnnamed(caseID)
+        let generatedKind = SpoolKind(.upstream, unnamedActions: unnamed)
+        let referenceSpoolKind = SpoolKind(.reference, unnamedActions: unnamed)
         let generatedGraph = try measured("generated TLC spool") {
             try spoolTLC(generated, caseID: caseID, actions: actions,
                 in: generatedRoot, executable: spoolExecutable, kind: generatedKind, prepared: prepared, position: position)
@@ -193,7 +191,7 @@ package enum ValidationEvidenceComparison {
         let generatedInitial = try rankInitials(generatedGraph.initial, ranks: generatedRanks, in: generatedRoot)
         let referenceInitial = try rankInitials(referenceGraph.initial, ranks: referenceRanks, in: referenceRoot)
         if try firstDifference(generatedInitial, referenceInitial) != nil { return "initial state set" }
-        let terminating = referenceKind == "reference" ? terminatingLabel(actions, unnamed: unnamed) : nil
+        let terminating = terminatingLabel(actions, unnamed: unnamed)
         guard let ended = try compareBinaryEdges(generatedGraph.edges, referenceGraph.edges,
             stateCount: generatedGraph.stateCount,
             leftEdgeCount: generatedGraph.edgeCount, rightEdgeCount: referenceGraph.edgeCount,
@@ -275,7 +273,7 @@ package enum ValidationEvidenceComparison {
                     try spoolTLC(
                         oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz"),
                         caseID: caseID, actions: actions, in: tlcRoot,
-                        executable: spoolExecutable, kind: "native", prepared: prepared, position: supplied?.positionProjection)
+                        executable: spoolExecutable, kind: .native, prepared: prepared, position: supplied?.positionProjection)
                 }
                 try requireGeneratedStateBudget(tlcGraph, maximumStates: tlc.maximumStates)
                 difference = try measured("complete graph") {
@@ -286,9 +284,11 @@ package enum ValidationEvidenceComparison {
                 guard let witness = swiftGraph.witness else {
                     throw ValidationEvidenceComparisonError.invalidEvidence("native decisive witness")
                 }
-                let nativeVerdict = witness.kind == "violation" ? ValidationVerdict.violated
-                    : witness.kind == "reachability" ? .reached : .violated
-                let reported = witness.kind == "deadlock" ? swift.deadlock : swift.properties[witness.property]
+                let (nativeVerdict, reported): (ValidationVerdict, ValidationVerdict?) = switch witness.kind {
+                case .violation: (.violated, swift.properties[witness.property])
+                case .reachability: (.reached, swift.properties[witness.property])
+                case .deadlock: (.violated, swift.deadlock)
+                }
                 guard reported == nativeVerdict else {
                     throw ValidationEvidenceComparisonError.invalidEvidence("native decisive witness")
                 }
@@ -305,7 +305,7 @@ package enum ValidationEvidenceComparison {
         }
         let report = ValidationEvidenceComparisonReport(
             schema: "swifttla.validation-evidence-comparison", caseID: caseID,
-            result: difference == nil ? "exact" : "different", graphCompared: compareGraph, nativeSearch: swift.search,
+            result: ComparisonResult(difference: difference), graphCompared: compareGraph, nativeSearch: swift.search,
             difference: difference, initialEvaluationFailure: swift.initialEvaluationFailure,
             properties: swift.properties, deadlock: swift.deadlock,
             deadlockSelected: swift.deadlockSelected)
@@ -447,7 +447,14 @@ package enum ValidationEvidenceComparison {
     }
 
     private struct NativeDecisiveWitness: Codable {
-        let kind: String
+        enum Kind: String, Codable {
+            case violation
+            case reachability
+            case deadlock
+        }
+
+        let kind: Kind
+        /// The claim the witness reaches or violates; empty for a deadlock.
         let property: String
         let states: Int
     }
@@ -462,13 +469,11 @@ package enum ValidationEvidenceComparison {
     }
 
     package static func writeTLCSpool(
-        _ input: URL, caseID: String, actions: [RenderedAction], kind: String = "upstream", position: PositionProjection? = nil, in directory: URL
+        _ input: URL, caseID: String, actions: [RenderedAction], kind: SpoolKind = .upstream, position: PositionProjection? = nil, in directory: URL
     ) throws {
-        let unnamed = kind.hasSuffix(unnamedKindSuffix)
-        let baseKind = unnamed ? String(kind.dropLast(unnamedKindSuffix.count)) : kind
-        let reference = baseKind == "reference"
+        let reference = kind.source == .reference
         let spool = try readTLC(input, caseID: caseID, actions: actions,
-            includeSourceNames: reference, unnamedActions: unnamed, position: reference ? nil : position,
+            includeSourceNames: reference, unnamedActions: kind.unnamedActions, position: reference ? nil : position,
             counter: reference ? referenceCounter(caseID, position: position) : nil, in: directory)
         try writeManifest(spool, in: directory)
     }
@@ -742,7 +747,7 @@ package enum ValidationEvidenceComparison {
                         }
                         length = predecessorDepth + 2
                     }
-                    witness = NativeDecisiveWitness(kind: tag == 6 ? "violation" : "reachability",
+                    witness = NativeDecisiveWitness(kind: tag == 6 ? .violation : .reachability,
                         property: property, states: length)
                 }
             case 7:
@@ -755,7 +760,7 @@ package enum ValidationEvidenceComparison {
                     guard witness == nil, let depth = depths[Int(state)] else {
                         throw ValidationEvidenceComparisonError.invalidEvidence("native decisive witness")
                     }
-                    witness = NativeDecisiveWitness(kind: "deadlock", property: "", states: depth + 1)
+                    witness = NativeDecisiveWitness(kind: .deadlock, property: "", states: depth + 1)
                 }
             case 9:
                 let identity = try reader.uint64()
@@ -806,8 +811,8 @@ package enum ValidationEvidenceComparison {
                 }
                 if producer == 2 && !expectedComplete {
                     guard let witness,
-                          (completion == 1 && witness.kind != "reachability")
-                            || (completion == 2 && witness.kind == "reachability") else {
+                          (completion == 1 && witness.kind != .reachability)
+                            || (completion == 2 && witness.kind == .reachability) else {
                         throw ValidationEvidenceComparisonError.invalidEvidence("native decisive witness")
                     }
                 }
@@ -825,14 +830,14 @@ package enum ValidationEvidenceComparison {
 
     private static func spoolTLC(
         _ input: URL, caseID: String, actions: [RenderedAction],
-        in directory: URL, executable: URL?, kind: String, prepared: GeneratedSpool? = nil, position: PositionProjection? = nil) throws -> Spool {
-        if let prepared, kind != "reference", !kind.hasSuffix(unnamedKindSuffix), prepared.input == input,
+        in directory: URL, executable: URL?, kind: SpoolKind, prepared: GeneratedSpool? = nil, position: PositionProjection? = nil) throws -> Spool {
+        if let prepared, kind.source != .reference, !kind.unnamedActions, prepared.input == input,
            prepared.caseID == caseID, prepared.actions == actions, prepared.position == position {
-            try prepared.materialize(in: directory, consuming: kind == "upstream")
+            try prepared.materialize(in: directory, consuming: kind.source == .upstream)
             return try readManifest(in: directory)
         }
         if let executable {
-            try runSpool(executable, arguments: ["compare", "spool-tlc", "--kind", kind,
+            try runSpool(executable, arguments: ["compare", "spool-tlc", "--kind", kind.argument,
                 "--case", caseID, "--input", input.path, "--output", directory.path])
         } else {
             try writeTLCSpool(input, caseID: caseID, actions: actions, kind: kind, position: position, in: directory)

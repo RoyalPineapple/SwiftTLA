@@ -1740,37 +1740,13 @@ package struct VisibleSymbols {
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps {
-                    if case .nextModule = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .nextModule)
             case 2:
-                return try _systemTurnSteps {
-                    if case .nextSymbol = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .nextSymbol)
             case 3:
-                return try _systemTurnSteps {
-                    if case .qualify = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .qualify)
             case 4:
-                return try _systemTurnSteps {
-                    if case .insert = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .insert)
             default:
                 return []
             }
@@ -2015,7 +1991,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("a922789e4ac18220bd851879eb33e8f0fe1f51c21f1820991ad2fdfe8a9c0943", _build, [])
+        return ("7191d5a77a921eb0e2c7e4b76f179f1b5bab6c4ad0600efd83e9d72b04449d6e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

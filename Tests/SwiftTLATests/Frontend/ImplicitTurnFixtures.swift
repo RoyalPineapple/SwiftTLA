@@ -71,6 +71,22 @@ import SwiftTLAMacros
     @Step private func decide() -> Bool { true }
 }
 
+@TLAModel struct KeptValueGuard {
+    private(set) var count = 0
+
+    @Process private static func run() async throws {
+        while true {
+            let open = try await serve()
+            guard open else { return }
+        }
+    }
+
+    @Step private mutating func serve() -> Bool {
+        count += 1
+        return count < 2
+    }
+}
+
 @TLAModel struct ImplicitShadow {
     private(set) var saved = 99
     private(set) var observed = 0
