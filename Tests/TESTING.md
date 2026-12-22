@@ -87,20 +87,6 @@ service with 1,200 edges, and a partial row that consumes its admission
 budget. Cancellation must reach a background worker during a join and leave
 no partial reduction for a retry.
 
-### Measuring child processes
-
-Use the opt-in release benchmark separately. The `4` controls compiler jobs.
-
-```sh
-SWIFTTLA_LINKED_CHILD_BENCH=1 \
-  scripts/local-validation.sh swiftpm-test LinkedChildBenchmarkTests 4 --release
-```
-
-`LINKED_CHILD` times separate fulfillment checker processes for serial
-concrete recovery, a cold check and a warm check sharing the cold cache.
-The elapsed time includes launch, checking, any replay and publication,
-and report decoding.
-
 ## What hosted CI runs
 
 On branches with the manual upstream suite, automatic CI runs the ordinary

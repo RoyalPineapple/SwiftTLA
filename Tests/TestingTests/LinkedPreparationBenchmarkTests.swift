@@ -222,7 +222,7 @@ struct LinkedPreparationBenchmarkTests {
                 let storage = ReductionStorage(root: directory)
                 for cold in [true, false] {
                     let before = DispatchTime.now().uptimeNanoseconds
-                    let plan = try LinkedSearch(nodes, storage: storage, workers: workers)
+                    let plan = try LinkedSearch(nodes, limit: 64, storage: storage, workers: workers)
                     let preparationMs = Self.milliseconds(since: before)
                     let validationStart = DispatchTime.now().uptimeNanoseconds
                     let digests = plan.roles.compactMap { $0.reduction?.behavior }
