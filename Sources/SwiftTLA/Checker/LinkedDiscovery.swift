@@ -179,7 +179,9 @@ package struct LinkedSearch: Sendable {
             guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
             let evidence = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation).validated()
             return (try bind(keys: keys, mapping: relation.mapping, evidence: evidence), relation.examined)
-        } catch let error as LinkedPlanError {
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
             throw LinkedRefinementFailure(examined: relation.examined, reason: error)
         }
     }
