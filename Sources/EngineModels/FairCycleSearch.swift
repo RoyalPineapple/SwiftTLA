@@ -157,25 +157,38 @@ package struct FairCycleSearch {
         (0..<conditionCount).map { condition in status[(configuration - 1) * conditionCount + condition] }
     }
 
-    /// Compares the nodes of the walks to two configurations on the same level, from the first: negative when the
-    /// walk to `lhs` comes first, zero when the two visit the same nodes.
-    func compareNodes(_ lhs: Int, _ rhs: Int) -> Int {
-        let earlier = lhs == rhs ? 0 : compareNodes(parent[lhs - 1], parent[rhs - 1])
-        return lhs == rhs ? 0 : (earlier != 0 ? earlier : node[lhs - 1] - node[rhs - 1])
+    /// Two walks compared from their ends back: the configurations still to compare, which are on the same level, and
+    /// the earliest difference seen so far in their nodes and in their actions. A difference is negative when the left
+    /// walk comes first, and zero when none has been seen.
+    struct Comparison: Hashable, Sendable {
+        let lhs: Int
+        let rhs: Int
+        let nodes: Int
+        let actions: Int
     }
 
-    /// Compares the actions of the walks to two configurations on the same level, from the first.
-    func compareActions(_ lhs: Int, _ rhs: Int) -> Int {
-        let earlier = lhs == rhs ? 0 : compareActions(parent[lhs - 1], parent[rhs - 1])
-        return lhs == rhs ? 0 : (earlier != 0 ? earlier : ranks[parentEdge[lhs - 1] - 1] - ranks[parentEdge[rhs - 1] - 1])
+    /// Compares the last node and action of the two walks and moves both back one level.
+    func steppedBack(_ walks: Comparison) -> Comparison {
+        let nodes = node[walks.lhs - 1] - node[walks.rhs - 1]
+        let actions = ranks[parentEdge[walks.lhs - 1] - 1] - ranks[parentEdge[walks.rhs - 1] - 1]
+        return Comparison(lhs: parent[walks.lhs - 1], rhs: parent[walks.rhs - 1],
+                          nodes: nodes == 0 ? walks.nodes : nodes, actions: actions == 0 ? walks.actions : actions)
+    }
+
+    /// Moves both walks back `levels` levels, or until they meet: from there to the root they are the same walk. Splits
+    /// the levels so the call stack grows only logarithmically with the length of the walks.
+    func compared(_ walks: Comparison, back levels: Int) -> Comparison {
+        let half = levels > 1 && walks.lhs != walks.rhs ? compared(walks, back: levels / 2) : walks
+        return levels == 0 || walks.lhs == walks.rhs ? walks
+            : (levels == 1 ? steppedBack(walks) : compared(half, back: levels - levels / 2))
     }
 
     /// Whether the walk to `lhs` and then the edge `lhsEdge` comes before the walk to `rhs` and then `rhsEdge`. The two
     /// configurations are on the same level and the two edges lead to the same node: nodes first, then actions.
     func precedes(_ lhs: Int, _ lhsEdge: Int, _ rhs: Int, _ rhsEdge: Int) -> Bool {
-        let nodes = compareNodes(lhs, rhs)
-        let actions = compareActions(lhs, rhs)
-        return nodes != 0 ? nodes < 0 : (actions != 0 ? actions < 0 : ranks[lhsEdge - 1] < ranks[rhsEdge - 1])
+        let walks = compared(Comparison(lhs: lhs, rhs: rhs, nodes: 0, actions: 0), back: level[lhs - 1] - 1)
+        return walks.nodes != 0 ? walks.nodes < 0
+            : (walks.actions != 0 ? walks.actions < 0 : ranks[lhsEdge - 1] < ranks[rhsEdge - 1])
     }
 
     /// The statuses after configuration `from` takes the edge at position `through`.

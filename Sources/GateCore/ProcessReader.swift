@@ -234,6 +234,7 @@ struct ProcessReader {
             bindRegion(&sites[index], locals: locals, process: process, family: family)
         }
         consumeImmediateDecisions(&sites, locals: &locals, ranges: ranges)
+        try nameRegions(&sites, ranges: ranges, process: process, reserved: reserved)
         let first: Int?
         switch try moved(entry).first {
         case .site(let index): first = index
@@ -374,6 +375,59 @@ struct ProcessReader {
 
     /// `if let b = await decide() { if b ... }` has three exits from
     /// one turn. No state carries b unless another test or argument reads it.
+    /// Code between two awaits is a step the author did not name. Reports, traces and the exported model show its name,
+    /// so it says where the code is: `reserveOfStore` sends a request, `afterServe` follows a step, and `startTransfer`
+    /// begins the process.
+    private func nameRegions(
+        _ sites: inout [Site], ranges: [Iteration], process: FunctionDeclSyntax, reserved: Set<String>
+    ) throws(Refusal) {
+        guard sites.contains(where: { $0.region != nil }) else { return }
+        func capitalized(_ name: String) -> String { name.prefix(1).uppercased() + name.dropFirst() }
+        func targets(_ next: Next, passing passed: Set<Int> = []) -> Set<Int> {
+            switch next {
+            case .site(let index): return [index]
+            case .test(_, let yes, let no): return targets(yes, passing: passed).union(targets(no, passing: passed))
+            case .enter(_, let body): return targets(body, passing: passed)
+            case .advance(let range):
+                guard !passed.contains(range) else { return [] }
+                let through = passed.union([range])
+                return targets(ranges[range].body, passing: through).union(targets(ranges[range].after, passing: through))
+            case .finished, .loop: return []
+            }
+        }
+        var before: [Int: [Int]] = [:]
+        for index in sites.indices {
+            var following: Set<Int> = sites[index].absent.map { targets($0) } ?? []
+            switch sites[index].exit {
+            case .plain(let next): following.formUnion(targets(next))
+            case .decision(let yes, let no): following.formUnion(targets(yes).union(targets(no)))
+            }
+            for target in following where target != index { before[target, default: []].append(index) }
+        }
+        var occupied = Set(declaration.tokens(viewMode: .sourceAccurate).map { Name.unescaped($0.text) }).union(reserved)
+        for member in declaration.memberBlock.members {
+            guard let method = member.decl.as(FunctionDeclSyntax.self) else { continue }
+            if let formal = try ModelReader.rename(method.attributes, expressions) { occupied.insert(formal) }
+        }
+        for index in sites.indices where sites[index].region != nil {
+            let name: String
+            if let linked = sites[index].linked, let receiver = linked.source.invocation.receiver {
+                name = linked.action.swift + "Of" + capitalized(Name.unescaped(receiver.text))
+            } else if let previous = before[index]?.first(where: { $0 < index || sites[$0].region == nil }) {
+                name = "after" + capitalized(Name.unescaped(sites[previous].step.name.text))
+            } else {
+                name = "start" + capitalized(Name.unescaped(process.name.text))
+            }
+            var unique = name
+            var copy = 2
+            while !occupied.insert(unique).inserted {
+                unique = name + String(copy)
+                copy += 1
+            }
+            sites[index].step.name = .identifier(unique)
+        }
+    }
+
     private func consumeImmediateDecisions(_ sites: inout [Site], locals: inout [Local], ranges: [Iteration]) {
         guard locals.contains(where: { $0.wrapped == .bool }) else { return }
         var reads: [String: Int] = [:]

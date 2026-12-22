@@ -42,7 +42,7 @@ import SwiftTLAMacros
 ///
 /// | Statement of the hand-written code                                   | Here |
 /// |----------------------------------------------------------------------|------|
-/// | `for root in allowed.sorted(by: stateOrder) where indices[root] == nil` | `nextRoot`: `root = firstUndiscovered(from: root + 1)` |
+/// | `for root in allowed.sorted(by: stateOrder) where indices[root] == nil` | `nextRoot`: `root = firstUndiscovered(from: root + 1, to: count + 1)` |
 /// | `discover(root)`, `discover(target)`: `indices[state] = indices.count` | `discover`: `discovered += 1`, `index[state] = discovered` |
 /// | `stack.append(state)`, `onStack.insert(state)`                      | `discover`: `top += 1`, `stack[top] = state`; on the stack is `component == 0` |
 /// | `pending.append((state, successors, index))`                         | `discover`: `lowlink[state] = discovered`, `cursor[state] = offsets[state]`, `parent[state] = current`, `current = state` |
@@ -118,9 +118,13 @@ package struct StronglyConnectedComponents {
             }
     }
 
-    /// The first state from `number` on that no walk has reached, or `count + 1`.
-    func firstUndiscovered(from number: Int) -> Int {
-        number == count + 1 || index[number - 1] == 0 ? number : firstUndiscovered(from: number + 1)
+    /// The first state in `from..<to` that no walk has reached, or `to`. Splits the range so the call stack grows only
+    /// logarithmically with the number of states, and stops at the first one found.
+    func firstUndiscovered(from: Int, to: Int) -> Int {
+        let middle = from + (to - from) / 2
+        let left = from + 1 < to ? firstUndiscovered(from: from, to: middle) : to
+        return from == to ? to : (from + 1 == to ? (index[from - 1] == 0 ? from : to)
+            : (left < middle ? left : firstUndiscovered(from: middle, to: to)))
     }
 
     /// Start a walk at each state no earlier walk has reached, in state order, and walk until the walk returns
@@ -133,7 +137,7 @@ package struct StronglyConnectedComponents {
 
     /// Discovers the first state no walk has reached, after the last root. False when every state is discovered.
     @Step private mutating func nextRoot() -> Bool {
-        let next = firstUndiscovered(from: root + 1)
+        let next = firstUndiscovered(from: root + 1, to: count + 1)
         if next > count {
             return false
         }
