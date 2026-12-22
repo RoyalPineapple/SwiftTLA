@@ -992,7 +992,16 @@ public enum MachineValidator {
                 // An arrival violation has one more edge than a stop on a
                 // source of this level. No subsequent arrival can outrank it.
                 if checkingShorterStops {
-                    let stopped = try stopsWithoutMove(machine, level: context.currentLevel)
+                    // The same context as the deadlock test below. A failed evaluation is not evidence that no move exists.
+                    var moved = false
+                    let found = try machine.visitValidationOutcomes(checking: &context, { _, _ in
+                        moved = true
+                        return false
+                    }, onEvaluationFailure: { _, _ in
+                        moved = true
+                        return false
+                    })
+                    let stopped = try !moved && !found && machine._isStopped(hasSuccessor: false)
                     expansionNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt
                     successorCalls += 1
                     if stopped {
@@ -1245,24 +1254,5 @@ public enum MachineValidator {
         try frontier.send(frontier.state.failureRecorded ? .exhaustAfterFailure : .exhaust)
         guard frontier.state.outcome == .evaluationFailure, let firstEvaluationFailure else { return summary(.exhausted) }
         return summary(.evaluationFailure(firstEvaluationFailure))
-    }
-
-    /// A failed evaluation is not evidence that no move exists.
-    private static func stopsWithoutMove<Machine: StateMachine>(_ machine: Machine, level: Int) throws -> Bool {
-        var moved = false
-        let end = Result {
-            var context = CheckingContext(registers: try machine.initialCheckingRegisters(),
-                                          observations: CheckingContextObservations(), level: level)
-            return try machine.visitValidationOutcomes(checking: &context, { _, _ in
-                moved = true
-                return false
-            }, onEvaluationFailure: { _, _ in
-                moved = true
-                return false
-            })
-        }
-        try Task.checkCancellation()
-        guard !moved, case .success(false) = end else { return false }
-        return try machine._isStopped(hasSuccessor: false)
     }
 }
