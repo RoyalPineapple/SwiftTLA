@@ -22,7 +22,7 @@ package func publishedPorts() -> PortCatalog {
     let reply: [PortCatalog.UntaggedVariant.Kind: String] = [.record: "request", .modelValue: "reply"]
     let buffers: [String: PortCatalog.UntaggedVariant] = ["buf": .init(at: [.values], cases: reply),
                                                           "memInt": .init(at: [.field("message")], cases: reply)]
-    let finished: [String: [TLAValue: TLAValue]] = ["pc": [.string("Done"): .string("finished")]]
+    let finished: [String: [TLAValue: TLAValue]] = ["pc": [.string("done"): .string("Done")]]
     let nanoView: [String: PortCatalog.TupleRecord] = ["View": .init(fields: ["ledgers", "received"])]
     let nanoLedgers: [String: PortCatalog.UntaggedVariant] = [
         "View": .init(at: [.field("ledgers"), .values, .values], cases: [.record: "signed", .named("NoBlockVal"): "absent"])]
@@ -44,8 +44,7 @@ package func publishedPorts() -> PortCatalog {
                             "mc-write-through-cache": buffers,
                             "nano-small": nanoLedgers, "nano-medium": nanoLedgers, "nano-large": nanoLedgers],
         // Upstream's Stuttering module defines `top == [top |-> "top"]`; the port's idle case is tagged by `id`.
-        // A finished PlusCal process is at "Done"; the checker names that position "finished" until the compiler
-        // writes "Done" too.
+        // The counter specs move a finished thread to "done"; a finished process is at PlusCal's "Done".
         referenceValues: ["auxiliary-lockhs": ["s": [.record(["top": .string("top")]): .record(["id": .string("top")])]],
                           "specification-refinement-abstract": finished, "specification-refinement-bad": finished,
                           "specification-refinement-good": finished],

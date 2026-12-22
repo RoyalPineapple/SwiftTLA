@@ -105,10 +105,11 @@ extension StructModelSyntax {
             let positions = (turns + procedureTurns).sorted { first, second in
                 (order.firstIndex(of: first.swiftName) ?? order.count) < (order.firstIndex(of: second.swiftName) ?? order.count)
             }
-            // `finished` is the last case: the process function has returned.
+            // `finished` is the last case: the process function has returned. A refinement reads it as PlusCal's `Done`,
+            // the name the exported TLA+ gives that position.
             let cases = (positions.map { step in
                 "case " + step.function.name.trimmedDescription + (mapsPosition ? " = " + String(reflecting: step.formalName) : "")
-            } + ["case finished"]).joined(separator: "\n")
+            } + ["case finished" + (mapsPosition ? " = \"Done\"" : "")]).joined(separator: "\n")
             let raw = mapsPosition ? "SwiftTLA.TLAValue.StringLiteralType, " : ""
             source += """
             enum Position: \(raw)Hashable, Sendable, CaseIterable {
