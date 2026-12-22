@@ -70,6 +70,19 @@ struct TemporalMarkTests {
             try await #check(MarkedTallyHolder.self, claims: \.keepsEmptying)
         }
     }
+
+    @Test("a claim per id holds when each customer is promised service")
+    func perIdHolds() async throws {
+        let report = try await #check(FairDeli.self, claims: \.everyoneEats)
+        #expect(report.outcome == .held)
+    }
+
+    @Test("a claim per id fails when the counter may keep feeding the others")
+    func perIdStarves() async throws {
+        try await Self.violates(ShoutingDeli.self, "everyoneEats") {
+            try await #check(ShoutingDeli.self, claims: \.everyoneEats)
+        }
+    }
 }
 
 /// An `@Invariant` that reads `previous` is asked on every move, with `previous` the model before the move.

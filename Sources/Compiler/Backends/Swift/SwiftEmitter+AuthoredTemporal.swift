@@ -30,6 +30,8 @@ extension SwiftEmitter {
         // A property marked with a temporal word is the formula's Bool leaf.
         if let mark = declared.flatMap({ authored.temporalMarks[$0] }) ?? authored.temporalMarks[property.name] {
             let source = mark.source.map { "_model.`\($0)`, " } ?? ""
+            // A claim per id reads the Bool of the one id the machine asks about.
+            if mark.perId, let id = bound.first { read = "(\(read)[\(id)] ?? false)" }
             read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read))"
         }
         let enabled = Set(property.expression.predicates.flatMap(\.enabledActions))

@@ -338,14 +338,31 @@ extension ParserSession {
                 throw SourceParseDiagnostic(message: "An @\(property.role.rawValue) property is checked on whole behaviors, "
                     + "so it cannot read `wasOnlyRequest`: read it in an @Invariant instead.", source: word)
             }
+            // One claim per id: the ids are a binding, as the parameter of a `@Temporal` method, and the machine reads
+            // the property's Bool for each.
+            var bindings: [ActionBinding] = []
+            var leafScope = sourceScope
+            var body = Self.singleExpression(in: property.body)
+            if Gate.PerIdClaim.key(of: property.resultType) != nil {
+                guard let expression = body, let claim = Gate.PerIdClaim(expression),
+                      let (domain, element) = choiceDomain(claim.ids, scope: sourceScope) else {
+                    throw SourceParseDiagnostic(message: algorithmParseFailure ?? "Write one Bool for each id of a fixed set: "
+                        + "`Dictionary(uniqueKeysWithValues: customers.map { customer in (customer, condition) })`.",
+                        source: property.body)
+                }
+                let binder = structuralBinderName(.statement, of: claim.id)
+                leafScope = leafScope.extending(binding: claim.id.text, to: .variable(binder), shape: element)
+                bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
+                body = claim.condition
+            }
             func leaf(_ expression: ExprSyntax?, at node: some SyntaxProtocol) throws(SourceParseDiagnostic) -> StateExpr {
-                guard let expression, let value = decodeTypedFacadeValue(expression, scope: sourceScope) else {
+                guard let expression, let value = decodeTypedFacadeValue(expression, scope: leafScope) else {
                     throw SourceParseDiagnostic(message: algorithmParseFailure ?? "Write the condition as one Bool expression "
                         + "over the model's state.", source: Syntax(node))
                 }
                 return value
             }
-            let condition = try leaf(Self.singleExpression(in: property.body), at: property.body)
+            let condition = try leaf(body, at: property.body)
             let formula: TemporalCondition<StateExpr>
             switch property.role {
             case .alwaysEventually: formula = .alwaysEventually(condition)
@@ -358,7 +375,7 @@ extension ParserSession {
             default: formula = .eventually(condition)
             }
             let reference = property.displayLabel.map { PropertyReference(name: name, displayLabel: $0) }
-            components.temporalProperties.append(.init(name: name, expr: formula, bindings: [], reference: reference))
+            components.temporalProperties.append(.init(name: name, expr: formula, bindings: bindings, reference: reference))
             declarationLocations.properties["temporalProperties.\(name)", default: []].append(offset)
         case .temporal:
             var scope = sourceScope

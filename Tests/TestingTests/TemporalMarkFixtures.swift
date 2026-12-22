@@ -118,3 +118,48 @@ struct RestartingCounter {
 
     @Invariant var servesCustomersInOrder: Bool { nowServing >= previous.nowServing }
 }
+
+/// Three regulars who get hungry again after each meal. The counter serves someone who is hungry, with no promise about
+/// whom, so it can keep feeding two of them while the third waits forever.
+@TLAModel
+struct ShoutingDeli {
+    enum Regular: CaseIterable, Hashable, Sendable { case ann, bo, cy }
+
+    private(set) var hungry: Set<Regular> = [.ann, .bo, .cy]
+
+    @Fair @Action mutating func serve(_ customer: Regular) throws {
+        try #when(hungry.contains(customer))
+        hungry.remove(customer)
+    }
+
+    @Fair(.each) @Action mutating func getHungry(_ customer: Regular) throws {
+        try #when(!hungry.contains(customer))
+        hungry.insert(customer)
+    }
+
+    @AlwaysEventually var everyoneEats: [Regular: Bool] {
+        Dictionary(uniqueKeysWithValues: Regular.allCases.map { customer in (customer, !hungry.contains(customer)) })
+    }
+}
+
+/// The same deli with a promise to each customer: whoever stays hungry is served in the end.
+@TLAModel
+struct FairDeli {
+    enum Regular: CaseIterable, Hashable, Sendable { case ann, bo, cy }
+
+    private(set) var hungry: Set<Regular> = [.ann, .bo, .cy]
+
+    @Fair(.each) @Action mutating func serve(_ customer: Regular) throws {
+        try #when(hungry.contains(customer))
+        hungry.remove(customer)
+    }
+
+    @Fair(.each) @Action mutating func getHungry(_ customer: Regular) throws {
+        try #when(!hungry.contains(customer))
+        hungry.insert(customer)
+    }
+
+    @AlwaysEventually var everyoneEats: [Regular: Bool] {
+        Dictionary(uniqueKeysWithValues: Regular.allCases.map { customer in (customer, !hungry.contains(customer)) })
+    }
+}

@@ -1032,6 +1032,29 @@ struct ModelReader {
             claimIndices[checks[variable.id]!.member] = claims.count
             return .init(name: label, role: .step, condition: swapped, span: expressions.span(variable))
         }
+        /// A claim made once for each of a fixed set of ids: the set is the claim's one parameter, and the Bool the
+        /// dictionary gives each id is the condition about it.
+        func perId(
+            _ body: CodeBlockItemListSyntax, _ variable: VariableDeclSyntax, _ label: Name, key: TypeSyntax, reader: ExprReader
+        ) throws(Refusal) -> ([Model.Parameter], Expr) {
+            let keyType = try types.read(key)
+            let read = try LocalFunctions.value(
+                of: body, at: variable, name: label, result: .dictionary(keyType, .bool), reader: reader, scope: &scope)
+            guard case .dictionaryFrom(let id, let ids, let value) = read.kind, fixed(ids) else {
+                throw expressions.refuse(body, Gate.PerIdClaim.form)
+            }
+            let span = expressions.span(variable)
+            let parameter = Model.Parameter(name: scope.locals[id.index].name, type: keyType, domain: .members(ids), span: span)
+            let types = fields.map(\.type)
+            let condition = value.moved(Move(
+                field: { field, at in .field(field, types[field.index], at: at) },
+                constant: { constant, at in .constant(constant, constants[constant.index].type, at: at) },
+                setting: { setting, at in .setting(setting, settings[setting.index].type, at: at) },
+                parameter: { parameter, at in .parameter(parameter, keyType, at: at) },
+                local: { $0 }, helper: { $0 },
+                localValue: { local, at in local == id ? .parameter(ParameterID(0), keyType, at: at) : nil }))
+            return ([parameter], condition)
+        }
         func readClaim(_ variable: VariableDeclSyntax) throws(Refusal) {
             let check = checks[variable.id]
             let allowed = [check?.role.rawValue ?? Vocabulary.refinement, Vocabulary.rename]
@@ -1066,7 +1089,13 @@ struct ModelReader {
                 reader.selectedActions = steps
                 scope.pendingDeliveryQueues = pendingFields
                 defer { scope.pendingDeliveryQueues = nil }
-                let condition = try LocalFunctions.value(of: body, at: variable, name: label, result: .bool, reader: reader, scope: &scope)
+                var parameters: [Model.Parameter] = []
+                let condition: Expr
+                if let type = variable.bindings.first?.typeAnnotation?.type, let key = Gate.PerIdClaim.key(of: type) {
+                    (parameters, condition) = try perId(body, variable, label, key: key, reader: reader)
+                } else {
+                    condition = try LocalFunctions.value(of: body, at: variable, name: label, result: .bool, reader: reader, scope: &scope)
+                }
                 let shape: Model.Temporal.Shape
                 switch check.role {
                 case .alwaysEventually: shape = .alwaysEventually(condition)
@@ -1081,7 +1110,7 @@ struct ModelReader {
                     shape = .leadsTo(start, condition)
                 default: shape = .eventually(condition)
                 }
-                temporals.append(.init(name: label, parameters: [], shape: shape, span: expressions.span(variable)))
+                temporals.append(.init(name: label, parameters: parameters, shape: shape, span: expressions.span(variable)))
                 return
             default: break
             }

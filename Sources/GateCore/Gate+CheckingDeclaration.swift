@@ -76,6 +76,7 @@ extension Gate {
         fileprivate func accepts(_ type: TypeSyntax) -> Bool {
             // The Swift facade resolves the model's aliases for FairnessRule<Action>.
             self == .fairness || self == .stateView || self == .symmetry || type.trimmedDescription == result
+                || (temporalWord != nil && self != .leadsTo && PerIdClaim.key(of: type) != nil)
         }
     }
 

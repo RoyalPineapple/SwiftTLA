@@ -145,8 +145,9 @@ package struct StructModelSyntax {
             facts.claimSwiftNames.merge(claimProperties(role)) { first, _ in first }
             guard let word = role.temporalWord else { continue }
             for (formal, swift) in claimNames(role) {
-                let source = properties.first { $0.check.name.unescapedSwift == swift }?.check.source?.baseName.text
-                facts.temporalMarks[formal] = .init(word: word, source: source)
+                let property = properties.first { $0.check.name.unescapedSwift == swift }
+                facts.temporalMarks[formal] = .init(word: word, source: property?.check.source?.baseName.text,
+                    perId: property.map { Gate.PerIdClaim.key(of: $0.resultType) != nil } ?? false)
             }
         }
         // A `@Temporal` method takes its parameters by the labels the machine calls it with.
