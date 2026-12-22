@@ -33,7 +33,7 @@ import Testing
     try await till.settle()
     try await till.send(.pickup(number: .two))
     let counter = try await till.model
-    #expect(counter.ready[.one] == .sandwich(item: .blt))
+    #expect(counter.toGoWindow == [Till.Sandwich(number: .one, item: .blt)])
     #expect(counter.rack == [.two, .three, .four, .five])
     try await till.send(.pickup(number: .one))
     try await till.settle()
@@ -53,4 +53,14 @@ import Testing
     print("BEGIN reverse")
     for event in trace { print(event) }
     print("END reverse")
+}
+
+@Test func lastBackFirstOut() throws {
+    var till = try Till.Machine.makeMachine(configuration: .init(menu: [.blt]))
+    for _ in Buzzer.allCases { _ = try till.send(.order(item: .blt)) }
+    _ = try till.send(.pickup(number: .two))
+    _ = try till.send(.pickup(number: .five))
+    #expect(try till.send(.order(item: .blt)).first == .buzzer(number: .five))
+    #expect(try till.send(.order(item: .blt)).first == .buzzer(number: .two))
+    print("BEGIN stack\nBack: 2, then 5\nOut: 5, then 2\nEND stack")
 }

@@ -11,27 +11,30 @@ import Testing
     }
     let menu = MenuItem.allCases
     let size = Buzzer.allCases.count
+    let pickups: [Buzzer] = [.two, .five, .three, .one, .four]
+    var handedOut = Buzzer.allCases
     for start in stride(from: 0, to: 150, by: size) {
         let orders = Buzzer.allCases.indices.map { menu[(start + $0) % menu.count] }
         for item in orders { try await till.send(.order(item: item)) }
         try await till.settle()
         let rack = try await till.model.rack
         #expect(rack.isEmpty)
-        let pickups: [Buzzer] = [.two, .five, .three, .one, .four]
         for number in pickups { try await till.send(.pickup(number: number)) }
         try await till.settle()
 
         let shift = events.withLock { Array($0.suffix(3 * size)) }
         let buzzers = shift.filter { if case .buzzer = $0 { return true }; return false }
         let calls = shift.filter { if case .ready = $0 { return true }; return false }
-        #expect(buzzers == Buzzer.allCases.map { .buzzer(number: $0) })
-        #expect(calls == Buzzer.allCases.map { .ready(number: $0) })
-        #expect(Array(shift.suffix(size)) == pickups.map { .sandwich(item: orders[$0.rawValue - 1]) })
+        #expect(buzzers == handedOut.map { .buzzer(number: $0) })
+        #expect(calls == handedOut.map { .ready(number: $0) })
+        #expect(Array(shift.suffix(size)) == pickups.map { number in .sandwich(item: orders[handedOut.firstIndex(of: number)!]) })
+        // The rack is a stack: the last buzzer back goes out first.
+        handedOut = Array(pickups.reversed())
     }
     let outputs = events.withLock { $0 }
     #expect(outputs.count == 450)
     let rack = try await till.model.rack
-    #expect(rack == Buzzer.allCases)
+    #expect(rack == Array(pickups.reversed()))
     print("BEGIN rush")
     for event in outputs.prefix(15) { print(event) }
     print("Outputs: \(outputs.count)")

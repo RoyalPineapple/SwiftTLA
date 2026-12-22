@@ -7,6 +7,13 @@ enum Call: Hashable, Sendable {
     case ready(number: Buzzer, item: MenuItem)
 }
 
+@Outputs
+enum Counter: Hashable, Sendable {
+    case buzzer(number: Buzzer)
+    case ready(number: Buzzer)
+    case sandwich(item: MenuItem)
+}
+
 @TLAModel(outputs: Call.self)
 struct Kitchen {
     struct Ticket: Hashable, Sendable, FormalCollectionElement {
@@ -22,7 +29,9 @@ struct Kitchen {
     private(set) var tickets: [Ticket] = []
     private(set) var grill: Grill = .empty
 
-    @Action mutating func accept(number: Buzzer, item: MenuItem) {
+    /// The kitchen's one rule for the till: never send a number that is still in the queue.
+    @Action mutating func accept(number: Buzzer, item: MenuItem) throws {
+        try #when(!tickets.contains { ticket in ticket.number == number })
         tickets.append(Ticket(number: number, item: item))
     }
 
@@ -51,13 +60,7 @@ struct Kitchen {
     @Invariant var firstInFirstOut: Bool {
         grill == .empty || grill == .cooking(ticket: tickets[0])
     }
-}
 
-@Outputs
-enum Counter: Hashable, Sendable {
-    case buzzer(number: Buzzer)
-    case ready(number: Buzzer)
-    case sandwich(item: MenuItem)
 }
 
 @TLAModel(outputs: Counter.self)
@@ -66,26 +69,32 @@ struct Till {
 
     let menu: Set<MenuItem>
 
-    enum Order: Hashable, Sendable {
-        case empty
-        case sandwich(item: MenuItem)
+    /// Where a buzzer is: on the rack, or out with a customer waiting for what they ordered.
+    enum BuzzerState: Hashable, Sendable {
+        case onRack
+        case out(ordered: MenuItem)
     }
 
-    private(set) var promises: TotalMap<Buzzer, Order> = TotalMap(repeating: .empty)
-    private(set) var ready: TotalMap<Buzzer, Order> = TotalMap(repeating: .empty)
+    /// A wrapped sandwich on the to-go window, with a buzzer number written on it.
+    struct Sandwich: Hashable, Sendable, FormalCollectionElement {
+        let number: Buzzer
+        let item: MenuItem
+    }
+
+    /// The rack is a stack: the buzzer handed back last goes out first.
+    private(set) var rack: [Buzzer] = [.one, .two, .three, .four, .five]
+    private(set) var buzzers: TotalMap<Buzzer, BuzzerState> = TotalMap(repeating: .onRack)
+    private(set) var toGoWindow: Set<Sandwich> = []
 
     init(menu: Set<MenuItem>) {
         self.menu = menu
     }
 
-    var rack: [Buzzer] {
-        Buzzer.allCases.filter { promises[$0] == .empty }
-    }
-
     @Action mutating func order(@In(\Self.menu) _ item: MenuItem) throws {
         try #when(!rack.isEmpty)
         let number = rack[0]
-        promises[number] = .sandwich(item: item)
+        rack.remove(at: 0)
+        buzzers[number] = .out(ordered: item)
         try $kitchen.send(.accept(number: number, item: item))
         outputs.buzzer(number: number)
     }
@@ -94,33 +103,39 @@ struct Till {
     private mutating func receive(_ call: Call) {
         switch call {
         case .ready(let number, let item):
-            ready[number] = .sandwich(item: item)
+            toGoWindow.insert(Sandwich(number: number, item: item))
             outputs.ready(number: number)
         }
     }
 
     @Fair(.each) @Action mutating func pickup(_ number: Buzzer) throws {
-        try #when(ready[number] != .empty)
-        switch ready[number] {
-        case .sandwich(let item):
-            ready[number] = .empty
-            promises[number] = .empty
-            outputs.sandwich(item: item)
-        case .empty: break
-        }
+        try #when(toGoWindow.contains { sandwich in sandwich.number == number })
+        let sandwich = #choose(from: toGoWindow) { sandwich in sandwich.number == number }
+        toGoWindow.remove(sandwich)
+        buzzers[number] = .onRack
+        rack = [number] + rack
+        outputs.sandwich(item: sandwich.item)
     }
 
+    /// Every sandwich on the window is what the holder of that buzzer ordered.
     @Invariant var rightSandwich: Bool {
-        Buzzer.allCases.allSatisfy { ready[$0] == .empty || ready[$0] == promises[$0] }
+        toGoWindow.allSatisfy { sandwich in buzzers[sandwich.number] == .out(ordered: sandwich.item) }
+    }
+
+    /// A buzzer is on the rack exactly when nobody holds it.
+    @Invariant var rackIsTheFreeBuzzers: Bool {
+        Buzzer.allCases.allSatisfy { number in rack.contains(number) == (buzzers[number] == .onRack) }
+            && rack.count == Buzzer.allCases.filter { number in buzzers[number] == .onRack }.count
     }
 
     @Reachable var allBusy: Bool { rack.isEmpty }
 
     @Reachable var bothReady: Bool {
-        ready[.one] == .sandwich(item: .blt) && ready[.two] == .sandwich(item: .grilledCheese)
+        toGoWindow.contains(Sandwich(number: .one, item: .blt))
+            && toGoWindow.contains(Sandwich(number: .two, item: .grilledCheese))
     }
 
-    @Temporal func buzzerReturns(_ number: Buzzer) -> TemporalProperty {
-        .alwaysEventually(promises[number] == .empty)
+    @AlwaysEventually var everyBuzzerComesBack: TotalMap<Buzzer, Bool> {
+        TotalMap { number in buzzers[number] == .onRack }
     }
 }

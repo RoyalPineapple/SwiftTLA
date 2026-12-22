@@ -10,6 +10,19 @@ import Testing
     print("BEGIN five\n\(report)\nEND five")
 }
 
+@Test func checkKitchenAlone() async throws {
+    let report = try await #check(Kitchen.self)
+    #expect(report.outcome == .held)
+    print("BEGIN kitchen\n\(report)\nEND kitchen")
+}
+
+@Test func checkTillAlone() async throws {
+    let report = try await #check(TillAlone.self, configuration: .init(menu: Set(MenuItem.allCases)))
+    #expect(report.outcome == .held)
+    #expect(!report.claims.values.contains(.notReached))
+    print("BEGIN alone\n\(report)\nEND alone")
+}
+
 @Test func checkAllFillings() throws {
     let menu = MenuItem.allCases
     var lunches: [[MenuItem]] = [[]]
