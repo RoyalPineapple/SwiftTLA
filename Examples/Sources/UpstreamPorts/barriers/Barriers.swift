@@ -119,34 +119,34 @@ package struct BarriersModel {
         position[id] == .unlockAfterDeparture || position[id] == .passSecondGate
     }
 
-    var lockHolders: Set<Int> { Set(processes.filter { id in holdsLock(id) }) }
-    var firstChamber: Set<Int> { Set(processes.filter { id in isInFirstChamber(id) }) }
-    var secondChamber: Set<Int> { Set(processes.filter { id in isInSecondChamber(id) }) }
+    var lockHolderCount: Int { processes.filter { id in holdsLock(id) }.count }
+    var firstChamberCount: Int { processes.filter { id in isInFirstChamber(id) }.count }
+    var secondChamberCount: Int { processes.filter { id in isInSecondChamber(id) }.count }
     var enteringFirst: Bool { processes.contains { id in isEnteringFirstChamber(id) } }
     var enteringSecond: Bool { processes.contains { id in isEnteringSecondChamber(id) } }
-    var arrivedProcesses: Set<Int> { Set(processes.filter { id in hasArrived(id) }) }
+    var arrivedCount: Int { processes.filter { id in hasArrived(id) }.count }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (0...1).contains(lock) && firstGatePermits >= 0 && secondGatePermits >= 0
     }
 
     @TLAName("LockInv") @Invariant var lockInvariant: Bool {
-        lockHolders.count <= 1 && (lockHolders.isEmpty || lock == 0)
+        lockHolderCount <= 1 && (lockHolderCount == 0 || lock == 0)
     }
 
     @TLAName("Inv") @Invariant var invariant: Bool {
         (0...processCount).contains(firstGatePermits) && (0...processCount).contains(secondGatePermits)
-            && arrivalCount == arrivedProcesses.count
+            && arrivalCount == arrivedCount
             && (firstGatePermits <= 0 || processes.contains { id in isBehindFirstGate(id) })
             && (secondGatePermits <= 0 || processes.contains { id in isBehindSecondGate(id) })
             && (firstGatePermits == 0 || secondGatePermits == 0) && (!enteringFirst || !enteringSecond)
-            && firstGatePermits <= firstChamber.count && (!enteringFirst || firstGatePermits == 0)
+            && firstGatePermits <= firstChamberCount && (!enteringFirst || firstGatePermits == 0)
             && processes.allSatisfy { id in
                 position[id] != .openFirstGate || (arrivalCount == processCount && processes.allSatisfy { other in
                     id == other || position[other] == .passFirstGate
                 })
             }
-            && secondGatePermits <= secondChamber.count && (!enteringSecond || secondGatePermits == 0)
+            && secondGatePermits <= secondChamberCount && (!enteringSecond || secondGatePermits == 0)
             && processes.allSatisfy { id in
                 position[id] != .openSecondGate || (arrivalCount == 0 && processes.allSatisfy { other in
                     id == other || position[other] == .passSecondGate
@@ -155,8 +155,8 @@ package struct BarriersModel {
     }
 
     @TLAName("FlushInv") @Invariant var flushInvariant: Bool {
-        (firstGatePermits <= 0 || firstGatePermits == firstChamber.count)
-            && (secondGatePermits <= 0 || secondGatePermits == secondChamber.count)
+        (firstGatePermits <= 0 || firstGatePermits == firstChamberCount)
+            && (secondGatePermits <= 0 || secondGatePermits == secondChamberCount)
     }
 
     /// Between a1 and a10 a process waits at Barrier's b1.
