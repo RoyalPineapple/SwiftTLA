@@ -1561,8 +1561,8 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     ) -> Self {
         Self(property: property, name: name, kind: .temporalPerId { model in
             let keys = try holds(model).keys
-            return keys.map { key in (_reportValue(key), key) }.sorted { _reportOrder($0.0, $1.0) }.map { id, key in
-                (id: id, formula: { model in
+            return _claimIds(keys).map { key in
+                (id: _reportValue(key), formula: { model in
                     let current = try holds(model)
                     precondition(current.count == keys.count, "The ids of '\(name)' must be the same in every state.")
                     return word(current[key])

@@ -88,6 +88,9 @@ struct TemporalMarkTests {
     func idsFromAConstant() async throws {
         let report = try await #check(NumberedDeli.self, failing: \.everyoneEats)
         #expect(report.violatedId == "3")
+        // A set may list its members in another order each time it is made. The ids keep one order.
+        let ids = try NumberedDeli.Machine.makeMachine().temporalPropertyIds(checking: [.everyoneEats])
+        #expect(ids == [.everyoneEats: ["1", "2", "3"]])
         #expect(report.distinctStates == 4)
     }
 

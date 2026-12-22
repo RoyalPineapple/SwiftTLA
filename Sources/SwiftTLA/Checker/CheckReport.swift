@@ -95,6 +95,13 @@ func _reportOrder(_ lhs: String, _ rhs: String) -> Bool {
     return lhs < rhs
 }
 
+/// The ids of a claim made for each id, in one order. Two sets with the same members can list them in different
+/// orders, and a report finds the failing id by its position.
+@_documentation(visibility: internal)
+public func _claimIds<Ids: Sequence>(_ ids: Ids) -> [Ids.Element] {
+    ids.map { (text: _reportValue($0), id: $0) }.sorted { _reportOrder($0.text, $1.text) }.map(\.id)
+}
+
 /// How a native check identifies states during search.
 public enum NativeSearchIdentity: String, Codable, Sendable {
     /// The complete execution snapshot supplies the visited-state identity.
