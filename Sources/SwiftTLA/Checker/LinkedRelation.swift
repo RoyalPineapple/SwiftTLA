@@ -34,7 +34,8 @@ struct LinkedGraph: Sendable {
     var complete: Bool
 
     /// Intern exact values in encounter order. The model owns all splitting and termination.
-    /// Each step of refinement spends one unit of `budget`, the part of the check's state limit left.
+    /// Each round of refinement examines every row once, and each row it examines spends one unit of `budget`,
+    /// the part of the check's state limit left. Only whole rounds are admitted.
     func partition(budget: Int) throws -> LinkedRelation {
         var observations: [LinkedObservation: Int] = [:]
         var labels: [LinkedInteraction: Int] = [:]
@@ -57,9 +58,13 @@ struct LinkedGraph: Sendable {
         }
         let configuration = LinkedPartition.Configuration(observations: colors, offsets: offsets, labels: codes, targets: targets)
         var machine = try LinkedPartition.Machine.makeMachine(configuration: configuration)
+        // A round is one classify step per row and one finishRound step.
+        let round = rows.count + 1
+        let affordable = max(budget, 0) / rows.count * round
+        let steps: Int
         do {
-            _ = try machine.runToCompletion(maximumSteps: min(budget, configuration.stepBound))
-        } catch RunToCompletionError.stepLimitExceeded where budget < configuration.stepBound {
+            steps = try machine.runToCompletion(maximumSteps: min(affordable, configuration.stepBound))
+        } catch RunToCompletionError.stepLimitExceeded where affordable < configuration.stepBound {
             throw LinkedPlanError.budget
         }
         let result = machine.state
@@ -78,7 +83,8 @@ struct LinkedGraph: Sendable {
                 .filter { seen.insert($0).inserted }
             return row
         }
-        return LinkedRelation(mapping: mapping, starts: Set(starts.map { mapping[$0] }), rows: quotient)
+        return LinkedRelation(mapping: mapping, starts: Set(starts.map { mapping[$0] }), rows: quotient,
+                              examined: steps / round * rows.count)
     }
 }
 
@@ -88,7 +94,7 @@ enum LinkedPlanError: Error, CustomStringConvertible {
     case invalid
     case outsideDomain
     case replay
-    /// Refinement would spend more than the check's state limit leaves.
+    /// Refinement would examine more rows than the check's state limit leaves.
     case budget
 
     var description: String {
@@ -107,6 +113,8 @@ struct LinkedRelation: Sendable {
     var mapping: [Int]
     var starts: Set<Int>
     var rows: [LinkedGraph.Row]
+    /// Rows refinement examined to build this relation, one unit of the check's state limit each.
+    var examined = 0
 
     enum Defect: Equatable {
         case scope

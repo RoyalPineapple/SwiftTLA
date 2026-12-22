@@ -10,7 +10,13 @@ struct RefinementBudgetTests {
         let starts = try Machine.initialMachines()
         let root = try #require(starts.first)
         let nodes = try root.topology(starts.map(\.snapshot), selection: [], prefix: "")
-        let plan = try LinkedSearch(nodes, limit: 3_000)
+        let measured = try LinkedSearch(nodes)
+        #expect(measured.discoveryStates == 301 && measured.refinementStates > 0)
+        let covering = measured.discoveryStates + measured.refinementStates
+        let finished = try #require(try LinkedSearch(nodes, limit: covering).roles.first)
+        #expect(finished.fallback == "no equivalent states")
+
+        let plan = try LinkedSearch(nodes, limit: covering - 1)
         #expect(plan.discoveryStates == 301)
         #expect(!plan.reduced)
         let role = try #require(plan.roles.first)

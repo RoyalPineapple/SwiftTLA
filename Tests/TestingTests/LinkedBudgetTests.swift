@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 struct LinkedBudgetTests {
-    @Test("An interrupted first row charges every admitted key and installs no partial reduction")
+    @Test("An interrupted first row installs no partial reduction, and a limit that covers discovery and refinement is enough")
     func partialRow() throws {
         typealias Machine = WideBudgetOwner.Machine
         let starts = try Machine.initialMachines(configuration: .init(alternatives: 80, wrongReplyAt: -1))
@@ -23,11 +23,15 @@ struct LinkedBudgetTests {
         let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         #expect(!files.contains { $0.hasSuffix(".reduction") || $0.hasSuffix(".partial") })
 
-        let retry = try LinkedSearch(nodes, limit: 81, storage: storage)
+        let measured = try LinkedSearch(nodes)
+        #expect(measured.discoveryStates == 81 && measured.refinementStates > 0)
+        let covering = measured.discoveryStates + measured.refinementStates
+        let retry = try LinkedSearch(nodes, limit: covering, storage: storage)
         let receipt = try #require(retry.roles.first?.reduction)
         #expect(!receipt.loaded && receipt.handle != nil)
         #expect(retry.discoveryStates == 81 && receipt.classes == 2)
-        let restored = try LinkedSearch(nodes, limit: 81, storage: storage)
+        #expect(retry.refinementStates == measured.refinementStates)
+        let restored = try LinkedSearch(nodes, limit: covering, storage: storage)
         #expect(restored.roles.first?.reduction?.loaded == true)
         #expect(restored.discoveryStates == 0)
     }

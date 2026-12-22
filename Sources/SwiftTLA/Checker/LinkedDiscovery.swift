@@ -37,6 +37,8 @@ package struct LinkedSearch: Sendable {
     var boundaries: [Int: Boundary] = [:]
     package var reduced: Bool { !entries.isEmpty }
     package private(set) var discoveryStates = 0
+    /// Rows refinement examined in the analyses this search built.
+    package private(set) var refinementStates = 0
     private(set) var analyses = 0
 
     /// Re-expand private child keys only for the comparison writer. Every concrete
@@ -128,6 +130,7 @@ package struct LinkedSearch: Sendable {
             let children = try LinkedSearch(node.children, reason: reason, limit: limit, byPath: byPath, leaves: leaves, storage: storage)
             roles += children.roles
             discoveryStates += children.discoveryStates
+            refinementStates += children.refinementStates
             analyses += children.analyses
             var table: Table?
             if let route = node.route {
@@ -140,6 +143,7 @@ package struct LinkedSearch: Sendable {
                     result = try Analysis.prepare([node], children: children, limit: limit, storage: storage)[0]
                 }
                 let origin = result.origin == node.path
+                if origin { refinementStates += result.refined ?? 0 }
                 let built = origin && result.discovered != nil
                 if built {
                     discoveryStates += result.discovered ?? 0
@@ -162,11 +166,12 @@ package struct LinkedSearch: Sendable {
         }
     }
 
-    static func validate(_ graph: LinkedGraph, keys: [SystemMemberState], children: LinkedSearch, budget: Int) throws -> Table {
+    static func validate(_ graph: LinkedGraph, keys: [SystemMemberState], children: LinkedSearch,
+                         budget: Int) throws -> (table: Table, examined: Int) {
         let relation = try graph.partition(budget: budget)
         guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
         let evidence = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation).validated()
-        return try bind(keys: keys, mapping: relation.mapping, evidence: evidence)
+        return (try bind(keys: keys, mapping: relation.mapping, evidence: evidence), relation.examined)
     }
 
     static func bind(keys: [SystemMemberState], mapping: [Int], evidence: LinkedArchive.Validated?) throws -> Table {

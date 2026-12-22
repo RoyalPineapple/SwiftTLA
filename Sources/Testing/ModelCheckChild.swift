@@ -85,7 +85,7 @@ private func linkedReport<Machine: StateMachine>(
         return report
     }
     func recover(spent: Int, because reason: CheckReport.Recovery.Reason) throws -> CheckReport {
-        let remaining = maximumStates - spent - plan.discoveryStates
+        let remaining = maximumStates - spent - plan.discoveryStates - plan.refinementStates
         guard remaining > 0 else { throw ExplorationError.stateLimitExceeded(maximumStates) }
         let report = try run(request.linkedSearch(initial: initial, maximumStates: remaining, recovery: true), limit: remaining)
         return report.recovered(within: maximumStates, budget: remaining, because: reason)

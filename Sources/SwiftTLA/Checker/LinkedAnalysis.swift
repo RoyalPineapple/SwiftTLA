@@ -6,6 +6,7 @@ extension LinkedSearch {
         var receipt: LinkedReductionSummary?
         var table: Table?
         var discovered: Int?
+        var refined: Int?
         var partitioned = false
         var states = 0
         var edges = 0
@@ -145,9 +146,10 @@ extension LinkedSearch {
                 let (local, positions) = try material.graph.restricted(to: node)
                 result.states = local.rows.count
                 result.edges = local.rows.reduce(0) { $0 + $1.edges.count }
-                let table = try LinkedSearch.validate(local, keys: positions.map { material.keys[$0] }, children: children,
-                                                      budget: budget)
+                let (table, examined) = try LinkedSearch.validate(local, keys: positions.map { material.keys[$0] }, children: children,
+                                                                  budget: budget)
                 result.partitioned = true
+                result.refined = examined
                 result.install(table)
             } catch is CancellationError {
                 throw CancellationError()
