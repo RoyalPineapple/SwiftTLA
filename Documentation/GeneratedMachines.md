@@ -103,7 +103,7 @@ order. The checker can retain both authored occurrences.
 
 | Result of evaluating the invocation | `step` |
 | --- | --- |
-| Zero successors | Throws `GeneratedMachineError.noMatchingSuccessor`. |
+| Zero successors | Throws `GeneratedMachineError.noMatchingSuccessor(reason:)`, with the reason of the first `#when` that said no, or `nil`. |
 | One distinct successor | Commits that complete snapshot. |
 | Several distinct successors | Throws `GeneratedMachineError.ambiguousAction`. |
 | An overflow, a missing dictionary key or a failed `precondition` | Stops the program with the ordinary Swift trap. |

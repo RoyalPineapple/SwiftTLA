@@ -371,7 +371,7 @@ extension SwiftEmitter {
 
     private var inputGuard: String {
         model.inputActions.count == model.api.actions.count ? ""
-            : "guard Self._isInput(action) else { throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor }\n"
+            : "guard Self._isInput(action) else { throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor() }\n"
     }
 
     /// The checker can step every action. Only an authored input can cross an application or linked boundary.
@@ -1769,7 +1769,7 @@ extension SwiftEmitter {
         let modeledCases = Set(model.api.actions.map(\.swiftIdentifier))
         let hasUnmodeledCases = model.surface.actionCases.values.contains { !modeledCases.contains($0.identifier) }
         guard !model.api.actions.isEmpty else {
-            let formalBody = hasUnmodeledCases ? " throw GeneratedMachineError.noMatchingSuccessor " : ""
+            let formalBody = hasUnmodeledCases ? " throw GeneratedMachineError.noMatchingSuccessor() " : ""
             return try nativeDeclarations("""
             public func actionCandidates() throws -> [Action] { [] }
             public func enabledActions() throws -> [Action] { [] }
@@ -1866,7 +1866,7 @@ extension SwiftEmitter {
         }
         """ : ""
         if hasUnmodeledCases {
-            formalCases.append("default: throw GeneratedMachineError.noMatchingSuccessor")
+            formalCases.append("default: throw GeneratedMachineError.noMatchingSuccessor()")
             visitorCases.append("default: return []")
         }
         let formalForwarder = model.supportsPublicActions ? """
@@ -2052,7 +2052,7 @@ extension SwiftEmitter {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         """)

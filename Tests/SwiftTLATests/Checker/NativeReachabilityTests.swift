@@ -39,7 +39,7 @@ import SwiftTLA
                 var dispatched = machine
                 switch successors.count {
                 case 0:
-                    #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try dispatched.step(action) }
+                    #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try dispatched.step(action) }
                     #expect(dispatched.snapshot == machine.snapshot)
                 case 1:
                     let transitionBefore = dispatched.state
@@ -112,7 +112,7 @@ import SwiftTLA
         var initial = try BlockedControl.Machine.makeMachine()
         let snapshot = initial.snapshot
         #expect(try initial.successors(for: .wait).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try initial.step(.wait) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try initial.step(.wait) }
         #expect(initial.snapshot == snapshot)
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 10)
         #expect(graph.safetyViolations[initial.snapshot] == [.deadlock])

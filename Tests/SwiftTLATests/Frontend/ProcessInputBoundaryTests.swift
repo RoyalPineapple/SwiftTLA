@@ -14,12 +14,12 @@ struct ProcessInputBoundaryTests {
 
         let internalActions: [Machine.Action] = [.finish, .Terminating]
         for action in internalActions {
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
                 _ = try Machine._systemFormalCall(for: action)
             }
         }
         #expect(try posted.isEnabled(.finish))
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
             _ = try posted._liveInputOutcomes(.finish)
         }
 
@@ -33,7 +33,7 @@ struct ProcessInputBoundaryTests {
         #expect(replay.snapshot == completed.snapshot)
         #expect(replay.state.done)
         #expect(try replay.isEnabled(.Terminating))
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
             _ = try replay._liveInputOutcomes(.Terminating)
         }
 

@@ -30,8 +30,8 @@ struct CallRoutingTests {
         mutating func refused(_ action: Engine.Action, _ authored: Macro.Action) throws {
             let productionBefore = engine.snapshot
             let authoredBefore = macro.snapshot
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try engine.step(action) }
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try macro.step(authored) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try engine.step(action) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try macro.step(authored) }
             #expect(engine.snapshot == productionBefore)
             #expect(macro.snapshot == authoredBefore)
             try agree()
@@ -142,17 +142,17 @@ struct CallRoutingTests {
         #expect(engine.state.site == 1 && !engine.state.answered)
         #expect(try engine.formalProjection(of: waiting) == macro.formalProjection(of: authoredWaiting))
 
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
             try engine.step(.receive(from: 2, recipient: 1, value: true))
         }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
             try macro.step(.receive(from: 2, recipient: 1, value: true))
         }
         #expect(engine.snapshot == waiting && macro.snapshot == authoredWaiting)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
             try engine.step(.receive(from: 1, recipient: 2, value: true))
         }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
             try macro.step(.receive(from: 1, recipient: 2, value: true))
         }
         #expect(engine.snapshot == waiting && macro.snapshot == authoredWaiting)
@@ -165,10 +165,10 @@ struct CallRoutingTests {
         #expect(macro.state.site == 0 && macro.state.answered && !macro.state.won)
         #expect(try engine.formalProjection(of: completed) == macro.formalProjection(of: authoredCompleted))
 
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
             try engine.step(.receive(from: 1, recipient: 1, value: false))
         }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
             try macro.step(.receive(from: 1, recipient: 1, value: false))
         }
         #expect(engine.snapshot == completed && macro.snapshot == authoredCompleted)

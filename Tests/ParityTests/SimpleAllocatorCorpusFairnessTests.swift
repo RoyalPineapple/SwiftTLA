@@ -36,7 +36,7 @@ struct SimpleAllocatorCorpusFairnessTests {
         try machine.send(.allocate(client: .c1, granted: [.r1]))
         #expect(machine.state.sched == [.c1, .c2])
         let waiting = machine.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.allocate(client: .c2, granted: [.r2])) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try machine.send(.allocate(client: .c2, granted: [.r2])) }
         #expect(machine.snapshot == waiting)
         try machine.send(.allocate(client: .c1, granted: [.r2]))
         #expect(machine.state.sched == [.c2])

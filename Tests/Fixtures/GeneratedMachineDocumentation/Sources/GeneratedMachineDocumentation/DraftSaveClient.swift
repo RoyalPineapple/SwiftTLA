@@ -71,7 +71,7 @@ public final class DraftSaveClient {
     /// Describes a refused event using the public editor state and no request identifiers.
     public func refusalSummary(for event: Event, error: any Error) -> String {
         guard case .completed(let request) = event,
-              (error as? GeneratedMachineError) == .noMatchingSuccessor else {
+              (error as? GeneratedMachineError) == .noMatchingSuccessor() else {
             return "The editor did not apply this event."
         }
         let matches = request != 0 && (state.firstRequest == request || state.secondRequest == request)

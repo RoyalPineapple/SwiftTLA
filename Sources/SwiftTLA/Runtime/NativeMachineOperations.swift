@@ -323,10 +323,12 @@ public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
         return true
     }
 
-    public func selected(missing: GeneratedMachineError, ambiguous: GeneratedMachineError) throws -> Snapshot {
+    /// The one successor. `reason` is the author's text of the `#when` that refused the step, for the error when there
+    /// is none.
+    public func selected(reason: String?) throws -> Snapshot {
         switch self {
-        case .none: throw missing
-        case .many: throw ambiguous
+        case .none: throw GeneratedMachineError.noMatchingSuccessor(reason: reason)
+        case .many: throw GeneratedMachineError.ambiguousAction
         case .one(let first): return first
         }
     }

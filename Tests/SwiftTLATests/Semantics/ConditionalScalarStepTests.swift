@@ -95,7 +95,7 @@ struct ConditionalScalarStepTests {
                     case .disabled:
                         disabled += 1
                         #expect(try machine.successors(for: action).isEmpty)
-                        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.step(action) }
+                        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try sent.step(action) }
                         #expect(sent.snapshot == prior)
                     case .failure:
                         break

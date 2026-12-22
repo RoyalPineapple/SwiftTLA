@@ -65,7 +65,7 @@ struct DoubleBookingWalkthrough {
 
         let office = try TicketOffice.PurchaseSession(configuration: .init(reserveFirst: true))
         try await office.send(.begin(buyer: 1))
-        await #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        await #expect(throws: GeneratedMachineError.noMatchingSuccessor()) {
             try await office.send(.begin(buyer: 2))
         }
         let held = await office.state

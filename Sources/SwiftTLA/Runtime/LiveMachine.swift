@@ -76,9 +76,11 @@ struct MachineRun<Machine: LiveMachine> {
         self.held = held
     }
 
-    /// The input `action` as one step from `machine`.
+    /// The input `action` as one step from `machine`. When it has no outcome, the error carries the reason of the
+    /// `#when` that said no.
     func input(_ action: Machine.Action, to machine: Machine) throws -> Outcome {
-        try Self.only(machine._liveInputOutcomes(action))
+        let (outcomes, reason) = try RefusalReasons.collecting { try machine._liveInputOutcomes(action) }
+        return try _singleNativeOutcome(outcomes, missing: .noMatchingSuccessor(reason: reason), ambiguous: .ambiguousAction)
     }
 
     /// The inside step the model picks from `machine`, with its number, or nil when none can run.
@@ -127,7 +129,7 @@ struct MachineRun<Machine: LiveMachine> {
 
     /// The one outcome of a step an application takes.
     static func only(_ outcomes: [Outcome]) throws -> Outcome {
-        try _singleNativeOutcome(outcomes, missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+        try _singleNativeOutcome(outcomes, missing: .noMatchingSuccessor(), ambiguous: .ambiguousAction)
     }
 }
 

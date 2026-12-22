@@ -53,7 +53,7 @@ struct FinishedProcessOutputTests {
             try machine.send(.pay)
             Issue.record("a second payment was accepted")
         } catch let error as GeneratedMachineError {
-            #expect(error == .noMatchingSuccessor)
+            #expect(error == .noMatchingSuccessor())
             #expect("\(error)".contains("cannot take this action now"))
         }
     }

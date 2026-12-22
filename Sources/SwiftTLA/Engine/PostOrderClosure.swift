@@ -1294,7 +1294,7 @@ package struct PostOrderClosure {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1382,7 +1382,7 @@ package struct PostOrderClosure {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor()
             }
             var next = self
             try next.step(action)
@@ -1660,7 +1660,7 @@ package struct PostOrderClosure {
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor()
             }
             return try _formalCall(for: action)
         }

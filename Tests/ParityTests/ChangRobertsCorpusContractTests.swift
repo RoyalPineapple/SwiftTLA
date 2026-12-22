@@ -48,7 +48,7 @@ struct ChangRobertsCorpusContractTests {
         let oneStarted = try ring.formalProjection(of: ring.snapshot)
         #expect(oneStarted.value(for: token) == .function([.int(1): .string("n1"), .int(2): .string("n0")]))
         let beforeBlocked = ring.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try ring.step(.processIncomingID(process: 2)) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try ring.step(.processIncomingID(process: 2)) }
         #expect(ring.snapshot == beforeBlocked)
 
         try ring.step(.sendIDIfInitiator(process: 2))

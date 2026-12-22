@@ -197,6 +197,16 @@ public macro TLAName(label: StaticString) = #externalMacro(module: "SwiftTLAMode
 @freestanding(expression)
 public macro when(_ condition: Bool) = #externalMacro(module: "SwiftTLAModelPlugin", type: "WhenMacro")
 
+/// `#when` with the reason an application sees when the step is refused:
+/// `try #when(ready[number] != .empty, "Sandwich isn’t ready")`.
+///
+/// `send` throws `GeneratedMachineError.noMatchingSuccessor(reason: "Sandwich isn’t ready")` when this `#when` says
+/// no. The reason is text for people: a string literal, with no interpolation, so it never reads the state. It is not
+/// part of the model, and a check and the TLA+ are the same with it or without it.
+@freestanding(expression)
+public macro when(_ condition: Bool, _ reason: StaticString) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "WhenMacro")
+
 /// Any one element of `elements`: `let buyer = try #oneOf(buyers)`. A check runs the step once for each element, so
 /// the order of `elements` does not change its result. Use it where `#when` may stand.
 @freestanding(expression)

@@ -3,14 +3,15 @@
 // calls the author's compiled method. The compiler reads the words from the method's source for the model's formal
 // meaning.
 
-/// `try #when(condition)`: enables the step only when `condition` holds.
+/// `try #when(condition)` or `try #when(condition, "reason")`: enables the step only when `condition` holds.
 ///
-/// A false condition stops the step. Its writes go to a copy of the state, so none of them lands.
+/// A false condition stops the step. Its writes go to a copy of the state, so none of them lands. An application that
+/// sends the action gets `reason` in the `GeneratedMachineError.noMatchingSuccessor` it throws.
 @_documentation(visibility: internal)
 @inlinable
 @inline(__always)
-public func _when(_ condition: Bool) throws {
-    if !condition { throw Refused() }
+public func _when(_ condition: Bool, _ reason: StaticString? = nil) throws {
+    if !condition { throw Refused(reason: reason) }
 }
 
 /// `#choose(from: members) { test }`: one fixed member of `members` that passes `test`, TLA+'s

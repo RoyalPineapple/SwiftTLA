@@ -193,7 +193,7 @@ extension SystemMachine {
         for (index, member) in members.enumerated() {
             if let call = try member.formalCall(snapshot.members[index], action) { return call }
         }
-        throw GeneratedMachineError.noMatchingSuccessor
+        throw GeneratedMachineError.noMatchingSuccessor()
     }
 
     // MARK: Claims

@@ -154,6 +154,7 @@ Rules
 - An action is a `mutating` method that `throws`, marked `@Action`. It’s synchronous: one call is one atomic step, all or nothing (more in “Where sync and async go”).
 - Actions are the only methods that are public and mutating. Everything else that mutates is private.
 - `try #when(condition)` says when the action can run. A failed `#when` anywhere in the body aborts the action: it throws, changes no state and sends no effects, even if it comes after some writes, because actions only commit on completion. Think of `#when` as `guard condition else { throw }`, not `else { return }`: a `return` would keep the earlier writes and count as a step that happened.
+- `try #when(condition, "reason")` gives the reason a person reads when the action is refused. Your app gets it in the error: `send` throws `GeneratedMachineError.noMatchingSuccessor(reason: "reason")`. The reason is a plain string literal, and it isn’t part of the model: the check and the TLA+ are the same with or without it.
 - Parameters need a finite domain so the checker can try them all: `@In(1...3)`, `@In(Self.buyers)` or `@In(\Self.attempts)`. An enum that lists its cases needs no `@In`.
 - Actions don’t call other actions. Share code through a private helper.
 - An action reads only its state, its parameters and its `#oneOf` choices, because those are the inputs the checker tries every value of. So no `Date()`, random numbers, UUIDs, globals, `static var`, files or network, and a process awaits only its own steps and procedures.
@@ -168,7 +169,7 @@ Example
 }
 
 @Action mutating func book(@In(Self.seats) seat: Int) throws {
-    try #when(!taken.contains(seat))
+    try #when(!taken.contains(seat), "That seat is taken")
     taken.insert(seat)
 }
 ```
@@ -531,7 +532,7 @@ A handful of small words say where the machine could go more than one way. Every
 
 | Word | Where | Means |
 | --- | --- | --- |
-| `try #when(x)` | in a step | The step can run only when `x` is true |
+| `try #when(x)` | in a step | The step can run only when `x` is true. `try #when(x, "reason")` also says why not, for the app |
 | `let v = try #oneOf(s)` | in a step | Try each member, with one successor (next state) for each. If `s` is empty, there is no successor |
 | `#anyOf(s)` | in a starting value of a  state`var` | The checker starts a run from each member. The app picks one when it makes the machine: `makeMachine(hr: 7)` |
 | `#choose(from: s) { test }` | anywhere | One fixed member that passes the test, the same in each run (TLA+ `CHOOSE`) |

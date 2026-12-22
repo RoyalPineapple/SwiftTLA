@@ -44,7 +44,7 @@ struct LanguageExecutionBoundaryTests {
         var missing = try Machine.makeMachine(.init(limit: 1, key: 2, table: [1: 8], value: 0))
         let entry = missing.snapshot
         #expect(try !missing.isEnabled(.guardedRead))
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try missing.step(.guardedRead) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try missing.step(.guardedRead) }
         #expect(missing.snapshot == entry)
 
         var found = try Machine.makeMachine(.init(limit: 1, key: 1, table: [1: 8], value: 0))

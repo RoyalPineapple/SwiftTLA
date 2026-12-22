@@ -13,7 +13,7 @@ struct SoloDonePositionTests {
         #expect(start.value(for: token) == .string("done"))
         #expect(machine.state.value == 0)
         #expect(try machine.enabledActions() == [.update])
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.Terminating) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try machine.step(.Terminating) }
         #expect(try machine.formalProjection(of: machine.snapshot) == start)
 
         let checked = try CheckedTurn(machine: Machine.self, in: "DonePositionFixtures.swift")

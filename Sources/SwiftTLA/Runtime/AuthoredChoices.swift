@@ -14,7 +14,8 @@ func forEachSuccessor<Model>(
             var copy = state
             do {
                 try body(&copy)
-            } catch is Refused {
+            } catch let refusal as Refused {
+                if let reason = refusal.reason { RefusalReasons.note(reason) }
                 running = script.advance()
                 continue
             }

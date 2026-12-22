@@ -94,7 +94,7 @@ struct SymbolicRecordConstructionTests {
             let before = selected.snapshot
             #expect(try !selected.isEnabled(action))
             #expect(try selected.successors(for: action).isEmpty)
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try selected.send(action) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try selected.send(action) }
             #expect(selected.snapshot == before)
         }
     }
@@ -106,7 +106,7 @@ struct SymbolicRecordConstructionTests {
         let before = narrow.snapshot
         #expect(try !narrow.actionCandidates().contains(two))
         #expect(try narrow.successors(for: two).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try narrow.send(two) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor()) { try narrow.send(two) }
         #expect(narrow.snapshot == before)
 
         var wide = try BoundedPacketActionModel.Machine.makeMachine(configuration: .init(limit: 2))
