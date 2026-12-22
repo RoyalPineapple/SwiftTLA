@@ -50,6 +50,7 @@ struct TemporalEnginePolicyTests {
         #expect(Policy.lassoShape(.alwaysEventually) == .negativeCycle)
         #expect(Policy.lassoShape(.eventuallyAlways) == .visitsNegative)
         #expect(Policy.lassoShape(.leadsTo) == .afterTrigger)
+        #expect(Policy.lassoShape(.eventuallyIfEver) == .triggeredThroughout)
     }
 
     @Test("Graph diagnostics and missing temporal proof preserve evidence precedence")

@@ -311,6 +311,65 @@ extension ParserSession {
             case .conditions(let conditions):
                 components.fairness.append(contentsOf: conditions)
             }
+        case .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo:
+            // A temporal mark on a Bool property is the formula with that property as its one leaf.
+            if let word = property.body.tokens(viewMode: .sourceAccurate).first(where: { $0.text == "wasOnlyRequest" }) {
+                throw SourceParseDiagnostic(message: "An @\(property.role.rawValue) property is checked on whole behaviors, "
+                    + "so it cannot read `wasOnlyRequest`: read it in an @Invariant instead.", source: word)
+            }
+            // One claim per id: the ids are a binding, as the parameter of a `@Temporal` method, and the machine reads
+            // the property's Bool for each.
+            var bindings: [ActionBinding] = []
+            var leafScope = sourceScope
+            var body = Self.singleExpression(in: property.body)
+            // `@Eventually` over a key type with finitely many values asks each value: if the id ever shows up, it is
+            // later present with its Bool true. For ids that never change this is `<>P` for each of them, and the
+            // ids may also come and go.
+            var comesAndGoes = false
+            if property.role == .eventually, let key = Gate.PerIdClaim.key(of: property.resultType),
+               let expression = body, let claim = Gate.PerIdClaim(expression),
+               let element = try? sourceTypeResolver.resolve(key), let domain = wholeTypeDomain(element) {
+                let binder = structuralBinderName(.statement, of: claim.id)
+                leafScope = leafScope.extending(binding: claim.id.text, to: .variable(binder), shape: element)
+                bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
+                body = claim.condition
+                comesAndGoes = true
+            } else if Gate.PerIdClaim.key(of: property.resultType) != nil {
+                guard let expression = body, let claim = Gate.PerIdClaim(expression),
+                      let (domain, element) = choiceDomain(claim.ids, scope: sourceScope) else {
+                    throw SourceParseDiagnostic(message: algorithmParseFailure ?? "Write one Bool for each id of a fixed set: "
+                        + "`Dictionary(uniqueKeysWithValues: customers.map { customer in (customer, condition) })`.",
+                        source: property.body)
+                }
+                let binder = structuralBinderName(.statement, of: claim.id)
+                leafScope = leafScope.extending(binding: claim.id.text, to: .variable(binder), shape: element)
+                bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
+                body = claim.condition
+            }
+            func leaf(_ expression: ExprSyntax?, at node: some SyntaxProtocol) throws(SourceParseDiagnostic) -> StateExpr {
+                guard let expression, let value = decodeTypedFacadeValue(expression, scope: leafScope) else {
+                    throw SourceParseDiagnostic(message: algorithmParseFailure ?? "Write the condition as one Bool expression "
+                        + "over the model's state.", source: Syntax(node))
+                }
+                return value
+            }
+            let condition = try leaf(body, at: property.body)
+            let formula: TemporalCondition<StateExpr>
+            switch property.role {
+            case .alwaysEventually: formula = .alwaysEventually(condition)
+            case .eventuallyAlways: formula = .eventuallyAlways(condition)
+            case .leadsTo:
+                guard let source = property.check.source else {
+                    throw SourceParseDiagnostic(message: property.role.propertyForm, source: property.declaration)
+                }
+                formula = .leadsTo(try leaf(ExprSyntax(source), at: source), condition)
+            default:
+                // The machine reads both leaves from the property: whether the id is a key, and its Bool.
+                formula = comesAndGoes ? .eventuallyIfEver(condition, condition) : .eventually(condition)
+            }
+            let reference = property.displayLabel.map { PropertyReference(name: name, displayLabel: $0) }
+            components.temporalProperties.append(.init(name: name, expr: formula, bindings: bindings, reference: reference))
+            declarationLocations.properties["temporalProperties.\(name)", default: []].append(offset)
         case .temporal:
             var scope = sourceScope
             var bindings: [ActionBinding] = []
@@ -343,6 +402,13 @@ extension ParserSession {
             components.assumptions.append(.init(body: try predicateBody(), sourceOffset: offset))
         case .constraint:
             components.constraints.append(.init(body: try predicateBody(), sourceOffset: offset))
+        case .invariant where Gate.readsPrevious(property.body):
+            // A claim about moves: `[][P]_vars`. The machine asks the author's property on each move, with the state
+            // before it lent as `previous`; the formula's one leaf stands for that answer.
+            let reference = property.displayLabel.map { PropertyReference(name: name, displayLabel: $0) }
+            components.temporalProperties.append(.init(name: name, expr: .always(.value(.bool(true))), bindings: [],
+                reference: reference))
+            declarationLocations.properties["temporalProperties.\(name)", default: []].append(offset)
         case .invariant, .reachable:
             let predicate = NamedStatePredicate(name: name, body: try predicateBody(),
                 reference: PropertyReference(name: name, displayLabel: property.displayLabel))
@@ -358,6 +424,15 @@ extension ParserSession {
     }
 
     /// Action, fairness and temporal method parameters all use the same domain rules.
+    /// Every value of a type with finitely many: `Bool` or a `CaseIterable` enum.
+    func wholeTypeDomain(_ type: CompiledValueType) -> StateExpr? {
+        if type == .bool { return Bool.all.stateExpr }
+        if case .named(let name) = type, let definition = enumDefinition(named: name), definition.isFiniteDomain {
+            return .value(.set(Set(definition.finiteValues)))
+        }
+        return nil
+    }
+
     func parameterDomain(_ parameter: StructModelSyntax.Parameter, model: String)
         throws(SourceParseDiagnostic) -> (domain: StateExpr, element: CompiledValueType) {
         let type = try? sourceTypeResolver.resolve(parameter.type)
@@ -371,12 +446,9 @@ extension ParserSession {
             }
             return choice
         }
-        if type == .bool { return (Bool.all.stateExpr, .bool) }
         // A `MemberID` ranges over the ids the check's bound allows: TLA+'s `CONSTANT` set of them.
         if parameter.isMemberID, let type, case .parameter(let name) = type { return (.typeParameterValues(name), type) }
-        if let type, case .named(let name) = type, let definition = enumDefinition(named: name), definition.isFiniteDomain {
-            return (.value(.set(Set(definition.finiteValues))), type)
-        }
+        if let type, let domain = wholeTypeDomain(type) { return (domain, type) }
         throw SourceParseDiagnostic(message: "'\(parameter.name)' has infinitely many values: write its domain "
             + "on the parameter, as in `@In(0...2) \(parameter.name): Int`.", source: parameter.syntax)
     }

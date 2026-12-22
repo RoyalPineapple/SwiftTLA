@@ -75,6 +75,8 @@ package enum WiredSystemSyntax {
 
         package enum ClaimKind {
             case invariant, reachable, temporal
+            /// A temporal word on a Bool property: the property is the formula's leaf, and `@LeadsTo` names its start.
+            case marked(word: String, source: String?)
             case refinement(target: String, behavior: ModelBehavior, roles: [String: String], formalName: String)
         }
 
@@ -288,10 +290,20 @@ package enum WiredSystemSyntax {
         case .invariant: kind = .invariant
         case .reachable: kind = .reachable
         case .temporal: kind = .temporal
-        default: return nil
+        default:
+            guard let word = check.role.temporalWord else { return nil }
+            kind = .marked(word: word, source: check.source?.baseName.text)
         }
         guard let binding = variable.bindings.first, let body = singleExpression(binding) else {
             throw SourceParseDiagnostic(message: "Write the claim as one expression over the model's state.", source: variable)
+        }
+        if let type = binding.typeAnnotation?.type, Gate.PerIdClaim.key(of: type) != nil {
+            throw SourceParseDiagnostic(message: "A model with members cannot make a claim per id yet. Make it in the "
+                + "member that holds the ids.", source: variable)
+        }
+        if Gate.readsPrevious(body) {
+            throw SourceParseDiagnostic(message: "A model with members cannot read `previous` yet. Check the move in the "
+                + "member that makes it.", source: variable)
         }
         let name = check.name.unescapedSwift
         return .init(kind: kind, name: name, formalName: check.name.tla ?? name, body: body, declaration: variable)

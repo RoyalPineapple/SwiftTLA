@@ -279,6 +279,7 @@ extension CheckReport {
                   maximumStates: search.maximumStates,
                   distinctStates: traversal?.distinctStates, transitions: traversal?.retainedTransitions,
                   depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses, copies: machine.copyBounds)
+        if case .violated(let claim) = outcome, let property = named[claim] { violatedId = try traces.violatedId(property) }
     }
 }
 
@@ -319,6 +320,14 @@ struct SearchTraces<Machine: StateMachine> {
         }
     }
 
+    /// For a claim made once for each id, the id whose promise the search found broken.
+    func violatedId(_ property: Machine.Property) throws -> String? {
+        guard case .exhausted(let graph) = search.outcome, let position = graph.temporalResults[property]?.conjunct,
+              let ids = try machine.temporalPropertyIds(checking: [property])[property], ids.indices.contains(position)
+        else { return nil }
+        return ids[position]
+    }
+
     /// The steps to a reached state where no step is possible.
     func stop() throws -> CheckReport.Trace? {
         switch search.outcome {
@@ -355,7 +364,7 @@ struct SearchTraces<Machine: StateMachine> {
     static func step(_ action: Machine.Action?, _ state: Machine.Snapshot, describedBy machine: Machine,
                      turn: RecordedTurn? = nil) throws
         -> CheckReport.Step {
-        let call = action.map { String(describing: $0) }
+        let call = action.map { _reportValue($0) }
         let fields = try machine.describeFieldsForReport(state)
         return CheckReport.Step(action: call, arguments: call.map(ActionText.arguments) ?? [:],
                                 state: Dictionary(fields.map { ($0.name, $0.value) }, uniquingKeysWith: { first, _ in first }), turn: turn)

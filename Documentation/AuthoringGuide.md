@@ -569,7 +569,10 @@ A claim describes what you expect the model to do. Most claims are computed prop
 | --- | --- |
 | `@Invariant` | True in each state that the machine can reach |
 | `@Reachable` | Some run gets to a state where this is true |
-| `@Temporal` | True of each complete run, over time |
+| `@Eventually` | Every run gets to a state where this is true |
+| `@AlwaysEventually` | This keeps coming back, in every run |
+| `@EventuallyAlways` | Every run gets to a point where this is true for good |
+| `@LeadsTo(from: \Self.waiting)` | Each time `waiting` is true, this is true then or later |
 | `@Assumption` | The configuration is correct before anything runs |
 | `@Constraint` | The checker explores only the states where this is true. This limits a search. It does not limit the app |
 | `@ActionConstraint` | The checker follows only steps for which this method returns true. The app can still take other steps |
@@ -583,13 +586,10 @@ Rules
 - The checker tests reachability and invariants on a rejected successor, then stops there. For each `@Reachable` claim, Export writes a separate `.reach.<claim>.cfg` file. A violation of the negated claim gives a witness.
 - A claim only asks. Writing an invariant doesn’t stop your app from breaking it. The check tells you that it can.
 - Invariants, reachables, initials, assumptions, constraints and views run your own Swift property.
-- Temporal claims talk about a whole run instead of a single state, using TLA+’s words for time:
-  - `.always(p)`: p is true in every state of every run. Like an invariant, but you can nest the other words inside it.
-  - `.eventually(p)`: every run reaches a state where p is true. “The download finishes.”
-  - `.alwaysEventually(p)`: p keeps coming back, no matter how long the run goes. “The light keeps turning green.”
-  - `.eventuallyAlways(p)`: at some point p becomes true and stays true for good. “The system settles.”
-  - `.leadsTo(p, q)`: whenever p is true, q is true then or later. “Every request gets an answer.”
-- An `.eventually` claim almost always needs actions to be annotated with an associated fairness (next section). Without it, a run where the machine just stops and nothing ever happens again is a legal run, so the claim fails on it. Fairness tells the checker which steps can’t be put off forever.
+- `@Eventually`, `@AlwaysEventually`, `@EventuallyAlways` and `@LeadsTo` talk about a whole run instead of a single state. [What’s true over time](WhatsTrueOverTime.md) shows each one on a deli.
+- An `@Invariant` that reads `previous`, the model one move ago, is true on every move: `nowServing >= previous.nowServing`. Only a check reads `previous`.
+- A time mark on `[Id: Bool]` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may also read its ids from state, with a `Bool` or `CaseIterable` key: an id that ever shows up is later there with its Bool true, and an id that never shows up owes nothing.
+- An `@Eventually` claim almost always needs actions to be annotated with an associated fairness (next section). Without it, a run where the machine just stops and nothing ever happens again is a legal run, so the claim fails on it. Fairness tells the checker which steps can’t be put off forever.
 - An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. An `@Action` that forwards to a member takes its own mark. Deliveries to and from linked members, and processes, are fair with no mark (see Fairness).
 - A claim reads state. It never changes it.
 
@@ -600,17 +600,16 @@ Example
 
 @Reachable var canFinish: Bool { saved == 2 }
 
-@Temporal var requestIsAnswered: TemporalProperty {
-    .leadsTo(phone.state == .waiting, phone.state != .waiting)
-}
+var isWaiting: Bool { phone.state == .waiting }
+
+@LeadsTo(from: \Self.isWaiting) var requestIsAnswered: Bool { phone.state != .waiting }
 ```
 
-Give different promises separate names. When the same promise applies to many values, give the temporal method a parameter for each set of values. This claim checks every client and every resource. With three clients and two resources, the checker checks six pairs.
+Give different promises separate names. When the same promise applies to many values, return one `Bool` for each. This claim checks every customer:
 
 ```swift
-@Temporal
-func clientGetsResource(@In(\Self.clients) client: Client, @In(\Self.resources) resource: Resource) -> TemporalProperty {
-    .leadsTo(requested[client].contains(resource), granted[client].contains(resource))
+@Eventually var everyoneEats: [Customer: Bool] {
+    Dictionary(uniqueKeysWithValues: Customer.allCases.map { customer in (customer, fed.contains(customer)) })
 }
 ```
 

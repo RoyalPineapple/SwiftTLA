@@ -64,6 +64,8 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
     public let enabledActions: [String: [State: Bool]]
     public let fairComponents: [Set<State>]
     public let rejectedComponents: [Set<State>]
+    /// For a conjunction of claims, one per id, the position of the claim this analysis is about.
+    public let conjunct: Int?
 
     public init(
         status: TemporalAnalysisStatus,
@@ -72,8 +74,10 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
         safetyPrefix: TemporalSafetyPrefix<State, Action>? = nil,
         enabledActions: [String: [State: Bool]] = [:],
         fairComponents: [Set<State>] = [],
-        rejectedComponents: [Set<State>] = []
+        rejectedComponents: [Set<State>] = [],
+        conjunct: Int? = nil
     ) {
+        self.conjunct = conjunct
         self.status = status
         self.reason = reason
         self.witness = witness
@@ -102,10 +106,16 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
             },
             enabledActions: enabledActions.mapValues(values),
             fairComponents: fairComponents.map { try Set($0.map(state)) },
-            rejectedComponents: rejectedComponents.map { try Set($0.map(state)) }
+            rejectedComponents: rejectedComponents.map { try Set($0.map(state)) },
+            conjunct: conjunct
         )
     }
 
+    /// This analysis as the result of the claim at `position` of a conjunction, or of the whole claim for `nil`.
+    package func at(_ position: Int?) -> Self {
+        .init(status: status, reason: reason, witness: witness, safetyPrefix: safetyPrefix, enabledActions: enabledActions,
+            fairComponents: fairComponents, rejectedComponents: rejectedComponents, conjunct: position)
+    }
 }
 
 /// Bounded liveness checking over `[][Next]_vars` behaviors.
@@ -209,8 +219,8 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             case .conjunction:
                 guard case .all(let conditions) = condition else { preconditionFailure("Expected a conjunction") }
                 var pending: TemporalAnalysis<State, Action?>?
-                for condition in conditions {
-                    let result = try check(condition)
+                for (position, condition) in conditions.enumerated() {
+                    let result = try check(condition).at(position)
                     switch TemporalPolicy.select(previous: pending?.status.policyStatus ?? .none,
                         child: result.status.policyStatus, conditional: false) {
                     case .stop: return result
@@ -276,7 +286,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         switch property {
         case .eventually(let value), .alwaysEventually(let value), .eventuallyAlways(let value):
             predicate = value
-        case .leadsTo(_, let target): predicate = target
+        case .leadsTo(_, let target), .eventuallyIfEver(_, let target): predicate = target
         case .always, .all, .conditional: preconditionFailure("Transition and compound conditions are checked before state liveness conditions")
         }
         let negative = try reachable.filter { try !predicate($0, $0) }
@@ -297,6 +307,13 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             let cycleStates = try traversal.reachable(from: Array(triggers), in: negative)
             search = .init(cycleStates: cycleStates, prefixStates: triggers,
                 prefixContinuationStates: negative)
+        case .triggeredThroughout:
+            guard case .eventuallyIfEver(let trigger, _) = property else { preconditionFailure("Expected an eventually-if-ever trigger") }
+            let unanswered = try traversal.reachable(from: initialStates.filter { negative.contains($0) }, in: negative)
+            let triggers = Set(try unanswered.compactMap { state in try trigger(state, state) ? state : nil })
+            let cycleStates = try traversal.reachable(from: Array(triggers), in: negative)
+            search = .init(cycleStates: cycleStates, prefixStates: triggers, prefixContinuationStates: negative,
+                firstLegStates: negative)
         case .none: preconditionFailure("Transition and compound conditions are checked before state liveness conditions")
         }
 
@@ -307,6 +324,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             prefixStates: search.prefixStates,
             prefixContinuationStates: search.prefixContinuationStates,
             cycleRequiredStates: search.cycleRequiredStates,
+            firstLegStates: search.firstLegStates,
             fairness: fairness,
             enabled: enabled
         )
@@ -532,6 +550,7 @@ extension LivenessChecker {
         prefixStates: Set<State>?,
         prefixContinuationStates: Set<State>?,
         cycleRequiredStates: Set<State>?,
+        firstLegStates: Set<State>? = nil,
         fairness: [(scope: Scope, isStrong: Bool)],
         enabled: [Scope: [State: Bool]],
         allowsCycleEdge: (GraphEdge<State, Action>) -> Bool = { _ in true },
@@ -556,7 +575,7 @@ extension LivenessChecker {
             let roots = eligible ? component.sorted(by: stateOrder) : []
             return (component: component, required: required, roots: roots)
         }
-        var prefixes = traversal.prefixPaths(in: prefixStates == nil ? prefixContinuationStates : nil)
+        var prefixes = traversal.prefixPaths(in: prefixStates == nil ? prefixContinuationStates : firstLegStates)
         var continuations = prefixStates.map { _ in traversal.prefixPaths(in: prefixContinuationStates) }
         var cycle: ([State], [GraphEdge<State, Action>])?
         var first: ([State], [GraphEdge<State, Action>])?
@@ -686,14 +705,18 @@ private struct LassoSearch<State: Hashable & Sendable> {
     let prefixStates: Set<State>?
     let prefixContinuationStates: Set<State>?
     let cycleRequiredStates: Set<State>?
+    /// The states the path from a root to a required prefix state may use; nil leaves that path free.
+    let firstLegStates: Set<State>?
 
     init(
         cycleStates: Set<State>,
         prefixStates: Set<State>? = nil,
         prefixContinuationStates: Set<State>? = nil,
-        cycleRequiredStates: Set<State>? = nil
+        cycleRequiredStates: Set<State>? = nil,
+        firstLegStates: Set<State>? = nil
     ) {
         self.cycleStates = cycleStates
+        self.firstLegStates = firstLegStates
         self.prefixStates = prefixStates
         self.prefixContinuationStates = prefixContinuationStates
         self.cycleRequiredStates = cycleRequiredStates
@@ -925,6 +948,7 @@ private extension TemporalCondition {
         case .alwaysEventually: .alwaysEventually
         case .eventuallyAlways: .eventuallyAlways
         case .leadsTo: .leadsTo
+        case .eventuallyIfEver: .eventuallyIfEver
         case .all: .conjunction
         case .conditional: .conditional
         }

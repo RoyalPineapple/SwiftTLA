@@ -8,7 +8,7 @@ extension SwiftEmitter {
     /// claim to `result` in `temporalProperties(checking:)`.
     mutating func authoredTemporalProperty(
         _ property: CompiledTemporal<CompiledStateQuery>, configurationParameters: String, arguments: String
-    ) throws -> (declaration: String, check: String) {
+    ) throws -> (declaration: String, check: String, ids: String?) {
         // The reader keys the claim by its declared name; the compiled name may carry a suffix that avoids a TLA+ name.
         let declared = program.layout.properties.first { $0.id == property.id }?.declaration.name
         guard let authored = model.surface.authoredStruct,
@@ -27,8 +27,33 @@ extension SwiftEmitter {
             read += "(" + zip(labels, bound).map { label, value in label.map { "\($0): \(value)" } ?? value }
                 .joined(separator: ", ") + ")"
         }
+        // A property marked with a temporal word is the formula's Bool leaf.
+        if let mark = declared.flatMap({ authored.temporalMarks[$0] }) ?? authored.temporalMarks[property.name] {
+            let source = mark.source.map { "_model.`\($0)`, " } ?? ""
+            // A claim per id reads the Bool of the one id the machine asks about.
+            if mark.perId, let id = bound.first {
+                if case .eventuallyIfEver = property.expression {
+                    // An id that ever shows up as a key is later a key whose Bool is true.
+                    read = "SwiftTLA.TemporalCondition.eventuallyIfEver(\(read)[\(id)] != nil, \(read)[\(id)] ?? false)"
+                } else {
+                    read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)(\(read)[\(id)] ?? false))"
+                }
+            } else {
+                read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read))"
+            }
+        }
         let enabled = Set(property.expression.predicates.flatMap(\.enabledActions))
-        let declaration = """
+        // An `@Invariant` that reads `previous` is asked on each move, in the state after it, with the state before it
+        // lent as `previous`.
+        let moves = [declared, property.name].contains { $0.map(authored.moveClaims.contains) == true }
+        let declaration = moves ? """
+        private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)) \
+        throws -> TemporalCondition<\(nativeBoolType)> {
+            .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { try Self._authoredModel($0\(arguments)) }) {
+                $0.`\(name)`
+            })
+        }
+        """ : """
         private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)\(boundParameters)) \
         throws -> TemporalCondition<\(nativeBoolType)> {
             try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
@@ -43,7 +68,7 @@ extension SwiftEmitter {
             + "try Self.\(function)(in: state, nextState: nextState\(arguments)\(boundArguments)) }"
         let propertyCase = propertyCases[property.id]!
         guard !property.bindings.isEmpty else {
-            return (declaration, "if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) { result[.\(propertyCase)] = \(condition) }")
+            return (declaration, "if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) { result[.\(propertyCase)] = \(condition) }", nil)
         }
         let members = "_temporalMembers\(property.id.ordinal)"
         let loops = try property.bindings.map { binding in
@@ -58,7 +83,19 @@ extension SwiftEmitter {
         result[.\(propertyCase)] = .all(\(members))
         }
         """
-        return (declaration, check)
+        // The ids of the claim's members, in the order of its conjunction, so that a report names the one that fails.
+        let id = bound.count == 1 ? "SwiftTLA._reportValue(\(bound[0]))"
+            : "[" + bound.map { "SwiftTLA._reportValue(\($0))" }.joined(separator: ", ") + "].joined(separator: \", \")"
+        let ids = """
+        if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {
+        var _ids: [\(nativeStringType)] = []
+        \(loops)
+        _ids.append(\(id))
+        \(String(repeating: "}\n", count: property.bindings.count))
+        result[.\(propertyCase)] = _ids
+        }
+        """
+        return (declaration, check, ids)
     }
 
     /// The Swift source of a temporal formula whose leaves are already Swift source.
@@ -69,6 +106,7 @@ extension SwiftEmitter {
         case .alwaysEventually(let predicate): ".alwaysEventually(\(predicate))"
         case .eventuallyAlways(let predicate): ".eventuallyAlways(\(predicate))"
         case .leadsTo(let source, let target): ".leadsTo(\(source), \(target))"
+        case .eventuallyIfEver(let trigger, let target): ".eventuallyIfEver(\(trigger), \(target))"
         case .all(let conditions): ".all([\(conditions.map(temporalSource).joined(separator: ", "))])"
         case .conditional(let predicate, let yes, let no):
             ".conditional(\(predicate), then: \(temporalSource(yes)), else: \(temporalSource(no)))"
