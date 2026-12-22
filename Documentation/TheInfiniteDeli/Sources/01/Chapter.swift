@@ -7,7 +7,7 @@ enum Counter: Hashable, Sendable {
     case sandwich(ticket: Int)
 }
 
-/// Five tickets, and nobody has to call `serve()`.
+/// Five tickets. The test decides when to order and when to serve.
 @TLAModel(outputs: Counter.self)
 struct Deli {
     private(set) var lastTicket = 0
@@ -146,6 +146,29 @@ struct StaffedDeli {
 
     @AlwaysEventually var lineEmpties: Bool { waiting == 0 }
 
+    @EventuallyAlways var staffGoHome: Bool { waiting == 0 }
+}
+
+/// On a quiet shift the next customer comes in only after the last one leaves.
+@TLAModel
+struct QuietDeli {
+    private(set) var waiting = 0
+
+    @Fair @Action mutating func order() throws {
+        try #when(waiting == 0)
+        waiting += 1
+    }
+
+    @Process private static func employee() async throws {
+        while true { try await serve() }
+    }
+
+    @Step private mutating func serve() throws {
+        try #when(waiting > 0)
+        waiting -= 1
+    }
+
+    @AlwaysEventually var lineEmpties: Bool { waiting == 0 }
     @EventuallyAlways var staffGoHome: Bool { waiting == 0 }
 }
 

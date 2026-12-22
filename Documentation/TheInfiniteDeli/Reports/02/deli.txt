@@ -1,7 +1,7 @@
 Deli held: every checked claim holds.
 
 Checked
-  Claims: NoQueueOverfill held, NoUnacceptedMessage held, bothWaiting reached, receipt1Clears held, receipt2Clears held, receipt3Clears held, receipt4Clears held, receipt5Clears held, rightNumber held, rightSandwich held
+  Claims: NoQueueOverfill held, NoUnacceptedMessage held, bothWaiting reached, buzzer1Returns held, buzzer2Returns held, buzzer3Returns held, buzzer4Returns held, buzzer5Returns held, firstInFirstOut held, nextBuzzerIsFree held, rightSandwich held
   Left out: none
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.handOver, weak kitchen.serve
@@ -16,11 +16,11 @@ Reached
   Depth: 41
 
 Witness: bothWaiting is reached
-  0. start: kitchen.inputs waiting: [], kitchen.nowServing: 5, kitchen.outputs waiting: [], kitchen.tickets: [], self.counter: [], self.lastTicket: 5, self.receipts: [:]
+  0. start: kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.buzzers: [], self.counter: [], self.rack: [1, 2, 3, 4, 5]
      in flight: none
-  1. self.pay(item: DeliMenu.MenuItem.blt) (KitchenTests/Deli.swift:51:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.lastTicket: 5 → 1, self.receipts: [:] → [1: blt]
+  1. self.pay(item: DeliMenu.MenuItem.blt) (Chapter02/Deli.swift:49:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.buzzers: [] → [Buzzer(number: 1, item: blt)], self.rack: [1, 2, 3, 4, 5] → [2, 3, 4, 5]
      queued self.accept(1, "blt") → kitchen
      in flight: self.accept(1, "blt") → kitchen
-  2. self.pay(item: DeliMenu.MenuItem.grilledCheese) (KitchenTests/Deli.swift:51:5): kitchen.inputs waiting: [accept(1, "blt")] → [accept(1, "blt"), accept(2, "grilledCheese")], self.lastTicket: 1 → 2, self.receipts: [1: blt] → [1: blt, 2: grilledCheese]
+  2. self.pay(item: DeliMenu.MenuItem.grilledCheese) (Chapter02/Deli.swift:49:5): kitchen.inputs waiting: [accept(1, "blt")] → [accept(1, "blt"), accept(2, "grilledCheese")], self.buzzers: [Buzzer(number: 1, item: blt)] → [Buzzer(number: 1, item: blt), Buzzer(number: 2, item: grilledCheese)], self.rack: [2, 3, 4, 5] → [3, 4, 5]
      queued self.accept(2, "grilledCheese") → kitchen
      in flight: self.accept(1, "blt") → kitchen, self.accept(2, "grilledCheese") → kitchen

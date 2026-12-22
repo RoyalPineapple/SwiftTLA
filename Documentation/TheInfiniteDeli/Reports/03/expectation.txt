@@ -1,0 +1,5 @@
+􀢄  Test refuseEveryone() recorded an issue at NoSales.swift:6:5: Expectation failed: report.claims["twentyServed"] == .reached
+􀄵  report.claims["twentyServed"] == .reached → false
+􀄵    report.claims["twentyServed"] → .notReached
+􀄵      some → .notReached
+􀄵      some → .reached

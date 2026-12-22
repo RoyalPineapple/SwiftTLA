@@ -1,5 +1,5 @@
 Run 2
-Receipt 1  blt
-Receipt 2  grilledCheese
+Buzzer 1  blt
+Buzzer 2  grilledCheese
 Sandwich 1  blt
 Sandwich 2  grilledCheese

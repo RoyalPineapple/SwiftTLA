@@ -1,0 +1,13 @@
+Deli held: every checked claim holds.
+
+Checked
+  Claims: enoughOnHand held, enoughReubens held, everyoneEats held, neverOversell held, rightSandwich held, twentyServed not reached
+  Left out: none
+  Constraints: none
+  Fairness: weak prepare
+  State limit: 1600000
+
+Reached
+  Distinct states: 5
+  Transitions: 20
+  Depth: 2

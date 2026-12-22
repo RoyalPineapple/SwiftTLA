@@ -1,0 +1,42 @@
+MixedDeli violated rightSandwich.
+
+Checked
+  Claims: rightSandwich violated
+  Left out: NoQueueOverfill, NoUnacceptedMessage, bothWaiting, buzzer1Returns, buzzer2Returns, buzzer3Returns, buzzer4Returns, buzzer5Returns, firstInFirstOut, nextBuzzerIsFree
+  Constraints: none
+  Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.handOver, weak kitchen.serve
+  State limit: 1000000
+
+Linked members
+  kitchen · 0 local states · 0 interactions · from self.pay · to receive · capacity 5 · concrete (process scheduling)
+
+Reached
+  Distinct states: 2141
+  Transitions: 2832
+  Depth: 7
+
+Trace
+  0. start: kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.buzzers: [], self.counter: [], self.rack: [1, 2, 3, 4, 5]
+     in flight: none
+  1. self.pay(item: DeliMenu.MenuItem.blt) (Chapter02/MixedDeli.swift:50:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.buzzers: [] → [Buzzer(number: 1, item: blt)], self.rack: [1, 2, 3, 4, 5] → [2, 3, 4, 5]
+     queued self.accept(1, "blt") → kitchen
+     in flight: self.accept(1, "blt") → kitchen
+  2. self.pay(item: DeliMenu.MenuItem.grilledCheese) (Chapter02/MixedDeli.swift:50:5): kitchen.inputs waiting: [accept(1, "blt")] → [accept(1, "blt"), accept(2, "grilledCheese")], self.buzzers: [Buzzer(number: 1, item: blt)] → [Buzzer(number: 1, item: blt), Buzzer(number: 2, item: grilledCheese)], self.rack: [2, 3, 4, 5] → [3, 4, 5]
+     queued self.accept(2, "grilledCheese") → kitchen
+     in flight: self.accept(1, "blt") → kitchen, self.accept(2, "grilledCheese") → kitchen
+  3. deliver to kitchen.accept (Chapter02/MixedDeli.swift:14:5): kitchen.inputs waiting: [accept(1, "blt"), accept(2, "grilledCheese")] → [accept(2, "grilledCheese")], kitchen.tickets: [] → [Ticket(number: 1, item: blt)]
+     delivered self.accept(1, "blt") → kitchen
+     in flight: self.accept(2, "grilledCheese") → kitchen
+  4. deliver to kitchen.accept (Chapter02/MixedDeli.swift:14:5): kitchen.inputs waiting: [accept(2, "grilledCheese")] → [], kitchen.tickets: [Ticket(number: 1, item: blt)] → [Ticket(number: 1, item: blt), Ticket(number: 2, item: grilledCheese)]
+     delivered self.accept(2, "grilledCheese") → kitchen
+     in flight: none
+  5. kitchen.serve (Chapter02/MixedDeli.swift:22:5): kitchen.outputs waiting: [] → [call(1, [item |-> "grilledCheese", number |-> 1])], kitchen.tickets: [Ticket(number: 1, item: blt), Ticket(number: 2, item: grilledCheese)] → [Ticket(number: 2, item: grilledCheese)]
+     queued kitchen.call(1, [item |-> "grilledCheese", number |-> 1]) → self
+     in flight: kitchen.call(1, [item |-> "grilledCheese", number |-> 1]) → self
+  6. handle self.receive (Chapter02/MixedDeli.swift:60:5) for kitchen.call(1, [item |-> "grilledCheese", number |-> 1]) → self: kitchen.outputs waiting: [call(1, [item |-> "grilledCheese", number |-> 1])] → [], self.counter: [] → [Handoff(number: 1, sandwich: Sandwich(number: 1, item: grilledCheese))]
+     delivered kitchen.call(1, [item |-> "grilledCheese", number |-> 1]) → self
+     in flight: none
+
+Replay in Swift
+  let value = try report.replay(on: MixedDeli.Machine.self)
+  let actorValue = try await report.replay(on: MixedDeli.Machine.Actor.self)

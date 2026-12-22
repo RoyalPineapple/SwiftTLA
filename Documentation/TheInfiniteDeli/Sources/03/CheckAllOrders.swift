@@ -27,5 +27,6 @@ private func runInventoryCheck() {
         },
         recovering: { nil }, tracing: { nil }
     )
+    #expect(report.claims["twentyServed"] == .reached)
     print("BEGIN combined\n" + report.description + "\nEND combined")
 }

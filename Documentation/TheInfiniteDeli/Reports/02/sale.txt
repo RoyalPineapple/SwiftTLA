@@ -1,5 +1,5 @@
-Receipt 1  blt
+Buzzer 1  blt
 Kitchen ticket 1  blt
-Waiting 1  Now serving 0
+Waiting 1  Rack [2, 3, 4, 5]
 Sandwich 1  blt
-Waiting 0  Now serving 1
+Waiting 0  Rack [2, 3, 4, 5, 1]

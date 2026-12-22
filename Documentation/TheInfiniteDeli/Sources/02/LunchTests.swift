@@ -11,15 +11,15 @@ import os
             var deli = try OneEmployee.Machine.makeMachine()
             let first = try deli.send(.pay(item: yours))
             let second = try deli.send(.pay(item: mine))
-            #expect(first == [.receipt(value: .init(number: 1, item: yours)),
+            #expect(first == [.buzzer(value: .init(number: 1, item: yours)),
                               .sandwich(value: .init(number: 1, item: yours))])
-            #expect(second == [.receipt(value: .init(number: 2, item: mine)),
+            #expect(second == [.buzzer(value: .init(number: 2, item: mine)),
                                .sandwich(value: .init(number: 2, item: mine))])
             if yours == .blt && mine == .grilledCheese {
                 print("BEGIN lunch")
                 for event in first + second {
                     switch event {
-                    case .receipt(let r): print("Receipt \(r.number)  \(r.item)")
+                    case .buzzer(let buzzer): print("Buzzer \(buzzer.number)  \(buzzer.item)")
                     case .sandwich(let s): print("Sandwich \(s.number)  \(s.item)")
                     }
                 }
@@ -45,16 +45,16 @@ import os
         try await deli.settle()
 
         let events = log.withLock { $0 }
-        let receipts = events.compactMap { event -> Receipt? in
-            if case .receipt(let r) = event { return r }
+        let buzzers = events.compactMap { event -> Buzzer? in
+            if case .buzzer(let buzzer) = event { return buzzer }
             return nil
         }
-        #expect(receipts.map(\.number) == [1, 2])
-        #expect(Set(receipts.map(\.item)) == [.blt, .grilledCheese])
+        #expect(buzzers.map(\.number) == [1, 2])
+        #expect(Set(buzzers.map(\.item)) == [.blt, .grilledCheese])
         try verify(events, count: 2)
-        if events.count == 4, case .receipt = events[1] {
+        if events.count == 4, case .buzzer = events[1] {
             overlap += 1
-            if !shown, receipts[0].item == .blt {
+            if !shown, buzzers[0].item == .blt {
                 print("BEGIN actor\nRun \(run)")
                 show(events)
                 print("END actor")
@@ -63,36 +63,41 @@ import os
         }
     }
     print("BEGIN runs")
-    print("Both receipts before the first sandwich: \(overlap) of 100")
+    print("Both buzzers before the first sandwich: \(overlap) of 100")
     print("END runs")
 }
 
 private func show(_ events: [Counter]) {
     for event in events {
         switch event {
-        case .receipt(let r): print("Receipt \(r.number)  \(r.item)")
+        case .buzzer(let buzzer): print("Buzzer \(buzzer.number)  \(buzzer.item)")
         case .sandwich(let s): print("Sandwich \(s.number)  \(s.item)")
         }
     }
 }
 
 private func verify(_ events: [Counter], count: Int) throws {
-    var receipts: [Receipt] = []
-    var served = 0
+    var rack = Set(1...5)
+    var waiting: [Buzzer] = []
+    var orders = 0
     for event in events {
         switch event {
-        case .receipt(let receipt):
-            #expect(receipt.number == receipts.count % 5 + 1)
-            receipts.append(receipt)
+        case .buzzer(let buzzer):
+            try #require(rack.remove(buzzer.number) != nil)
+            #expect(buzzer.number == orders % 5 + 1)
+            waiting.append(buzzer)
+            orders += 1
         case .sandwich(let sandwich):
-            try #require(served < receipts.count)
-            #expect(sandwich.number == receipts[served].number)
-            #expect(sandwich.item == receipts[served].item)
-            served += 1
+            let buzzer = try #require(waiting.first)
+            #expect(sandwich.number == buzzer.number)
+            #expect(sandwich.item == buzzer.item)
+            waiting.removeFirst()
+            rack.insert(buzzer.number)
         }
     }
-    #expect(receipts.count == count)
-    #expect(served == count)
+    #expect(orders == count)
+    #expect(waiting.isEmpty)
+    #expect(rack == Set(1...5))
 }
 
 @Test func lunchRush() async throws {
@@ -112,19 +117,39 @@ private func verify(_ events: [Counter], count: Int) throws {
     }
     let events = log.withLock { $0 }
     try verify(events, count: 150)
-    let receipts = events.compactMap { event -> Receipt? in
-        if case .receipt(let r) = event { return r }
+    let buzzers = events.compactMap { event -> Buzzer? in
+        if case .buzzer(let buzzer) = event { return buzzer }
         return nil
     }
     for (index, item) in MenuItem.allCases.enumerated() {
-        #expect(receipts.filter { $0.item == item }.count == (index < 2 ? 38 : 37))
+        #expect(buzzers.filter { $0.item == item }.count == (index < 2 ? 38 : 37))
     }
     let state = try await deli.model
     #expect(state.waiting == 0)
     print("BEGIN rush")
     show(events)
-    print("Receipts: \(receipts.count)")
-    print("Sandwiches: \(events.count - receipts.count)")
+    print("Orders: \(buzzers.count)")
+    print("Sandwiches: \(events.count - buzzers.count)")
     print("Waiting: \(state.waiting)")
     print("END rush")
+}
+
+@Test func countLunchStates() {
+    var menus = 1
+    var total = 0
+    for waiting in 0...5 {
+        var positions = 0
+        for inbox in 0...waiting {
+            for grill in 0...(waiting - inbox) {
+                let made = waiting - inbox - grill
+                // Anywhere from zero to all of the finished sandwiches can be on the counter.
+                positions += made + 1
+            }
+        }
+        let states = menus * positions * 5
+        print("\(waiting) waiting  \(menus) menus  \(positions) positions  \(states) states")
+        total += states
+        menus *= MenuItem.allCases.count
+    }
+    #expect(total == 338_805)
 }

@@ -1,0 +1,13 @@
+Deli held: every checked claim holds.
+
+Checked
+  Claims: signNeverGoesBack held
+  Left out: everyoneCanGetASandwich, lineEmpties, oneTicketAtATime
+  Constraints: none
+  Fairness: none
+  State limit: 1000000
+
+Reached
+  Distinct states: 31
+  Transitions: 46
+  Depth: 11

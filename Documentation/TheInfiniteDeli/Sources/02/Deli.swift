@@ -4,13 +4,12 @@ import SwiftTLAMacros
 
 @Outputs
 enum Pickup: Hashable, Sendable {
-    case ready(number: Int, sandwich: Sandwich)
+    case call(number: Int, sandwich: Sandwich)
 }
 
 @TLAModel(outputs: Pickup.self)
 struct Kitchen {
     private(set) var tickets: [Ticket] = []
-    private(set) var nowServing = 5
 
     @Action mutating func accept(@In(1...5) number: Int, item: MenuItem) {
         tickets.append(Ticket(number: number, item: item))
@@ -25,42 +24,42 @@ struct Kitchen {
         let ticket = tickets[0]
         tickets.remove(at: 0)
         let sandwich = Sandwich(number: ticket.number, item: ticket.item)
-        nowServing = nowServing % 5 + 1
-        outputs.ready(number: nowServing, sandwich: sandwich)
+        outputs.call(number: ticket.number, sandwich: sandwich)
     }
 }
 
 @Outputs
 enum Counter: Hashable, Sendable {
-    case receipt(value: Receipt)
+    case buzzer(value: Buzzer)
     case sandwich(value: Sandwich)
 }
 
 @TLAModel(outputs: Counter.self)
 struct Deli {
     @Linked(capacity: 5) var kitchen = Kitchen()
-    private(set) var lastTicket = 5
-    private(set) var receipts: [Int: MenuItem] = [:]
+    private(set) var rack: [Int] = [1, 2, 3, 4, 5]
+    private(set) var buzzers: [Buzzer] = []
     struct Handoff: Sendable, Hashable, FormalCollectionElement {
         let number: Int
         let sandwich: Sandwich
     }
     private(set) var counter: [Handoff] = []
-    var waiting: Int { receipts.count }
+    var waiting: Int { buzzers.count }
 
     @Action mutating func pay(_ item: MenuItem) throws {
-        try #when(waiting < 5)
-        lastTicket = lastTicket % 5 + 1
-        let receipt = Receipt(number: lastTicket, item: item)
-        receipts[receipt.number] = receipt.item
-        try $kitchen.send(.accept(number: lastTicket, item: item))
-        outputs.receipt(value: receipt)
+        try #when(!rack.isEmpty)
+        let number = rack[0]
+        rack.remove(at: 0)
+        let buzzer = Buzzer(number: number, item: item)
+        buzzers.append(buzzer)
+        try $kitchen.send(.accept(number: number, item: item))
+        outputs.buzzer(value: buzzer)
     }
 
     @Outputs(of: \Self.$kitchen)
     private mutating func receive(_ output: Pickup) {
         switch output {
-        case .ready(let number, let sandwich):
+        case .call(let number, let sandwich):
             counter.append(Handoff(number: number, sandwich: sandwich))
         }
     }
@@ -73,25 +72,34 @@ struct Deli {
         try #when(!counter.isEmpty)
         let call = counter[0]
         counter.remove(at: 0)
-        receipts[call.number] = nil
+        buzzers = buzzers.filter { buzzer in buzzer.number != call.number }
+        rack.append(call.number)
         outputs.sandwich(value: call.sandwich)
     }
 
     @Reachable var bothWaiting: Bool {
-        receipts[1] == .blt && receipts[2] == .grilledCheese
+        buzzers.count >= 2 && buzzers[0].item == .blt && buzzers[1].item == .grilledCheese
     }
 
-    @Invariant var rightNumber: Bool {
-        counter.isEmpty || counter[0].sandwich.number == counter[0].number
+    @Invariant var nextBuzzerIsFree: Bool {
+        rack.isEmpty || !buzzers.contains { buzzer in buzzer.number == rack[0] }
+    }
+
+    @Invariant var firstInFirstOut: Bool {
+        counter.isEmpty || (!buzzers.isEmpty && counter[0].number == buzzers[0].number)
     }
 
     @Invariant var rightSandwich: Bool {
-        counter.isEmpty || receipts[counter[0].number] == counter[0].sandwich.item
+        counter.isEmpty || buzzers.contains { buzzer in
+            buzzer.number == counter[0].number &&
+            buzzer.number == counter[0].sandwich.number &&
+            buzzer.item == counter[0].sandwich.item
+        }
     }
 
-    @AlwaysEventually var receipt1Clears: Bool { !receipts.keys.contains(1) }
-    @AlwaysEventually var receipt2Clears: Bool { !receipts.keys.contains(2) }
-    @AlwaysEventually var receipt3Clears: Bool { !receipts.keys.contains(3) }
-    @AlwaysEventually var receipt4Clears: Bool { !receipts.keys.contains(4) }
-    @AlwaysEventually var receipt5Clears: Bool { !receipts.keys.contains(5) }
+    @AlwaysEventually var buzzer1Returns: Bool { rack.contains(1) }
+    @AlwaysEventually var buzzer2Returns: Bool { rack.contains(2) }
+    @AlwaysEventually var buzzer3Returns: Bool { rack.contains(3) }
+    @AlwaysEventually var buzzer4Returns: Bool { rack.contains(4) }
+    @AlwaysEventually var buzzer5Returns: Bool { rack.contains(5) }
 }

@@ -13,7 +13,7 @@ public struct Ticket: Hashable, Sendable, FormalCollectionElement {
 }
 
 @TLAShared
-public struct Receipt: Hashable, Sendable, FormalCollectionElement {
+public struct Buzzer: Hashable, Sendable, FormalCollectionElement {
     public let number: Int
     public let item: MenuItem
 }

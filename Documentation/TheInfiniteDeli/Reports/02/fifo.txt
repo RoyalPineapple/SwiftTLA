@@ -1,5 +1,5 @@
-Receipt 1  blt
-Receipt 2  grilledCheese
+Buzzer 1  blt
+Buzzer 2  grilledCheese
 Kitchen queue: [1, 2]
 Sandwich 1  blt
 Sandwich 2  grilledCheese

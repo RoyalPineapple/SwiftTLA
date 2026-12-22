@@ -16,7 +16,7 @@ import os
         let number = index % 5 + 1
         let events = log.withLock { $0.suffix(2) }
         #expect(events.count == 2)
-        #expect(events.first == .receipt(value: .init(number: number, item: item)))
+        #expect(events.first == .buzzer(value: .init(number: number, item: item)))
         #expect(events.last == .sandwich(value: .init(number: number, item: item)))
         #expect(log.withLock { $0.count } == (index + 1) * 2)
     }
@@ -24,7 +24,7 @@ import os
     print("BEGIN single")
     for event in events.prefix(4) {
         switch event {
-        case .receipt(let r): print("Receipt \(r.number)  \(r.item)")
+        case .buzzer(let buzzer): print("Buzzer \(buzzer.number)  \(buzzer.item)")
         case .sandwich(let s): print("Sandwich \(s.number)  \(s.item)")
         }
     }

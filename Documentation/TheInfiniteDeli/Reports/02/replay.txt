@@ -1,3 +1,3 @@
-Receipt 1  blt
-Now serving 1
-Sandwich 2  grilledCheese
+First waiting  1  blt
+Buzzer called  1
+Sandwich       1  grilledCheese

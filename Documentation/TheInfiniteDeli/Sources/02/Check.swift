@@ -4,35 +4,34 @@ import Testing
 
 @Test func numberCheck() async throws {
     let bad = try await #check(PileDeli.self,
-                               claims: \.rightNumber, failing: \.rightNumber)
+                               claims: \.firstInFirstOut, failing: \.firstInFirstOut)
     print("BEGIN number\n\(bad)\nEND number")
     let replay = try await bad.replay(on: PileDeli.Machine.Actor.self)
     let state = try replay._liveState
-    #expect(!state.rightNumber)
-    try showHandoff(state, label: "numbers")
+    #expect(!state.firstInFirstOut)
+    #expect(state.rightSandwich)
+    let first = try #require(state.buzzers.first)
+    let call = try #require(state.counter.first)
+    print("BEGIN numbers")
+    print("First waiting  \(first.number)  \(first.item)")
+    print("Buzzer called  \(call.number)")
+    print("Sandwich       \(call.sandwich.number)  \(call.sandwich.item)")
+    print("END numbers")
 }
 
 @Test func fillingCheck() async throws {
-    let bad = try await #check(PileDeli.self,
+    let bad = try await #check(MixedDeli.self,
                                claims: \.rightSandwich, failing: \.rightSandwich)
-    print("BEGIN pile\n\(bad)\nEND pile")
-    let replay = try await bad.replay(on: PileDeli.Machine.Actor.self)
+    print("BEGIN mixed\n\(bad)\nEND mixed")
+    let replay = try await bad.replay(on: MixedDeli.Machine.Actor.self)
     let state = try replay._liveState
+    #expect(state.firstInFirstOut)
     #expect(!state.rightSandwich)
-    try showHandoff(state, label: "replay")
-}
-
-private func showHandoff(_ state: PileDeli, label: String) throws {
+    let first = try #require(state.buzzers.first)
     let call = try #require(state.counter.first)
-    let item = try #require(state.receipts[call.number])
-    print("BEGIN \(label)")
-    print("Receipt \(call.number)  \(item)")
-    print("Now serving \(call.number)")
-    print("Sandwich \(call.sandwich.number)  \(call.sandwich.item)")
-    print("END \(label)")
-}
-
-@Test func deliCheck() async throws {
-    let report = try await #check(Deli.self)
-    print("BEGIN deli\n\(report)\nEND deli")
+    print("BEGIN replay")
+    print("First waiting  \(first.number)  \(first.item)")
+    print("Buzzer called  \(call.number)")
+    print("Sandwich       \(call.sandwich.number)  \(call.sandwich.item)")
+    print("END replay")
 }

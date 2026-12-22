@@ -1,7 +1,8 @@
 Run 1
-Receipt 1  blt
-Receipt 2  grilledCheese
+Buzzer 1  blt
+Buzzer 2  grilledCheese
 Sandwich 1  blt
 Sandwich 2  grilledCheese
-Both receipts before the first sandwich: 55 of 100
-Lunches served out of order or with the wrong filling: 0 of 100
+Both buzzers before the first sandwich: 63 of 100
+Lunches served out of order: 0 of 100
+Lunches with the wrong filling: 0 of 100

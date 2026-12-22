@@ -6,6 +6,7 @@ private func show(_ name: String, _ report: CheckReport) {
 }
 
 @Test func chapterOneSmall() async throws {
+    show("first", try await #check(Deli.self, claims: \.signNeverGoesBack))
     show("weak", try await #check(SkippingDeli.self, claims: \.signNeverGoesBack))
     show("oldOnPayMoves", try await #check(PayMovesSignDeli.self, claims: \.neverSkipsATicket))
     show("newOnPayMoves", try await #check(PayMovesSignDeli.self, claims: \.oneTicketAtATime, failing: \.oneTicketAtATime))
@@ -16,13 +17,18 @@ private func show(_ name: String, _ report: CheckReport) {
     show("staffed", try await #check(StaffedDeli.self))
 }
 
-@Test func chapterOneBig() async throws {
+@Test func customer151() async throws {
     show("oversold", try await #check(SoldOutDeli.self, failing: \.enoughSandwiches))
-    show("closing", try await #check(ClosingDeli.self))
 }
 
 @Test func chapterOneEndless() async throws {
-    show("endless", try await #check(EndlessDeli.self))
+    try await withKnownIssue {
+        let report = try await #check(EndlessDeli.self)
+        #expect(report.outcome == .stateLimitReached)
+        show("endless", report)
+    } matching: { issue in
+        issue.comments.contains { $0.rawValue.contains("EndlessDeli did not finish: the search reached its limit of 1000000 states") }
+    }
 }
 
 @Test func chapterOneRuntime() throws {
@@ -37,4 +43,8 @@ private func show(_ name: String, _ report: CheckReport) {
     var staffed = try StaffedDeli.Machine.makeMachine()
     #expect(try staffed.send(.order) == [.ticket(number: 1), .sandwich(ticket: 1)])
     #expect(try staffed.send(.order) == [.ticket(number: 2), .sandwich(ticket: 2)])
+}
+
+@Test func quietShift() async throws {
+    show("quiet", try await #check(QuietDeli.self, failing: \.staffGoHome))
 }

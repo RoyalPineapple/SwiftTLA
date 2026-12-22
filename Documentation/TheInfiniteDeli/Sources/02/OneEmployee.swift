@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @Outputs
 enum Lunch: Hashable, Sendable {
-    case receipt(value: OneEmployee.Receipt)
+    case buzzer(value: OneEmployee.Buzzer)
     case sandwich(value: OneEmployee.Sandwich)
 }
 
@@ -13,7 +13,7 @@ struct OneEmployee {
         case blt, grilledCheese, reuben, hotDog
     }
 
-    struct Receipt: Hashable, Sendable {
+    struct Buzzer: Hashable, Sendable {
         let number: Int
         let item: MenuItem
     }
@@ -28,18 +28,18 @@ struct OneEmployee {
         let item: MenuItem
     }
 
-    private(set) var lastTicket = 0
-    private(set) var nowServing = 0
+    private(set) var rack: [Int] = [1, 2, 3, 4, 5]
     private(set) var tickets: [Ticket] = []
     var waiting: Int { tickets.count }
 
     @Action mutating func pay(_ item: MenuItem) throws {
-        try #when(lastTicket < 150)
-        lastTicket += 1
-        let receipt = Receipt(number: lastTicket, item: item)
-        let ticket = Ticket(number: lastTicket, item: item)
+        try #when(!rack.isEmpty)
+        let number = rack[0]
+        rack.remove(at: 0)
+        let buzzer = Buzzer(number: number, item: item)
+        let ticket = Ticket(number: number, item: item)
         tickets.append(ticket)
-        outputs.receipt(value: receipt)
+        outputs.buzzer(value: buzzer)
     }
 
     @Process private static func employee() async throws {
@@ -51,7 +51,7 @@ struct OneEmployee {
         let ticket = tickets[0]
         tickets.remove(at: 0)
         let sandwich = Sandwich(number: ticket.number, item: ticket.item)
-        nowServing += 1
+        rack.append(ticket.number)
         outputs.sandwich(value: sandwich)
     }
 }
