@@ -406,6 +406,36 @@ struct CanonicalBinaryStateTests {
         }
     }
 
+    @Test func nanoViewLedgersBecomeThePortsCases() throws {
+        let ports = publishedPorts()
+        let tuples = try #require(ports.referenceTuples["nano-small"])
+        let variants = try #require(ports.referenceVariants["nano-small"])
+        func view(_ value: TLAValue) throws -> Data {
+            try CanonicalBinaryState.encode(state([("View", value)]), viewed: true)
+        }
+        let block: TLAValue = .record(["block": .record(["type": .string("genesis")]),
+                                       "signature": .record(["data": .constant("h1")])])
+        let received: TLAValue = .function([.constant("n1"): .set([])])
+        let source = try view(.tuple([
+            .function([.constant("n1"): .function([.constant("h1"): block, .constant("h2"): .constant("NoBlockVal")])]),
+            received]))
+        let ported = try view(.record([
+            "ledgers": .function([.constant("n1"): .function([
+                .constant("h1"): .record(["tag": .string("signed"), "values": .tuple([block])]),
+                .constant("h2"): .record(["tag": .string("absent")])])]),
+            "received": received]))
+        let mapped = try CanonicalBinaryState.mappingUpstreamValues(
+            CanonicalBinaryState.mappingUpstreamTuples(source, layouts: tuples), constants: [], variants: variants)
+        #expect(mapped == ported)
+        #expect(CanonicalBinaryState.isView(mapped))
+        let otherConstant = try view(.tuple([.function([.constant("n1"): .function([.constant("h1"): .constant("NoHashVal")])]),
+                                             received]))
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) {
+            try CanonicalBinaryState.mappingUpstreamValues(
+                CanonicalBinaryState.mappingUpstreamTuples(otherConstant, layouts: tuples), constants: [], variants: variants)
+        }
+    }
+
     @Test func apalacheStringsBecomeTheSpecsConstants() throws {
         let constants = try #require(publishedPorts().referenceConstants["ap-acp-sb"])
         let member = TLAValue.string("p1_OF_PARTICIPANT")

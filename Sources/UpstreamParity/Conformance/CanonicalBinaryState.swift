@@ -380,9 +380,10 @@ enum CanonicalBinaryState {
     static func mappingUpstreamTuples(_ data: Data, layouts: [String: PortCatalog.TupleRecord]) throws -> Data {
         guard !layouts.isEmpty else { return data }
         var cursor = Cursor(data: data)
-        guard try cursor.take(8) == fullVersion else { throw CodingError.malformed }
+        let version = try cursor.take(8)
+        guard version == fullVersion || version == viewVersion else { throw CodingError.malformed }
         let count = try cursor.count()
-        var output = fullVersion
+        var output = Data(version)
         try appendCount(count, to: &output)
         var used = 0
         for _ in 0..<count {
@@ -411,10 +412,11 @@ enum CanonicalBinaryState {
             guard Set(replacements.values).count == replacements.count else { throw CodingError.malformed }
         }
         var cursor = Cursor(data: data)
-        guard try cursor.take(8) == fullVersion else { throw CodingError.malformed }
+        let version = try cursor.take(8)
+        guard version == fullVersion || version == viewVersion else { throw CodingError.malformed }
         let count = try cursor.count()
         var out = CanonicalWriter()
-        out.bytes.append(contentsOf: fullVersion)
+        out.bytes.append(contentsOf: version)
         try out.count(count)
         var used = 0
         for _ in 0..<count {
@@ -462,7 +464,11 @@ enum CanonicalBinaryState {
             let kind: PortCatalog.UntaggedVariant.Kind
             switch value {
             case .record: kind = .record
-            case .constant: kind = .modelValue
+            case .constant(let name):
+                if let empty = variant.cases[.named(name)] {
+                    return .record([CompiledVariantCase.defaultTagField: .string(empty)])
+                }
+                kind = .modelValue
             default: throw CodingError.malformed
             }
             guard let name = variant.cases[kind] else { throw CodingError.malformed }

@@ -22,6 +22,9 @@ package func publishedPorts() -> PortCatalog {
     let reply: [PortCatalog.UntaggedVariant.Kind: String] = [.record: "request", .modelValue: "reply"]
     let buffers: [String: PortCatalog.UntaggedVariant] = ["buf": .init(at: [.values], cases: reply),
                                                           "memInt": .init(at: [.field("message")], cases: reply)]
+    let nanoView: [String: PortCatalog.TupleRecord] = ["View": .init(fields: ["ledgers", "received"])]
+    let nanoLedgers: [String: PortCatalog.UntaggedVariant] = [
+        "View": .init(at: [.field("ledgers"), .values, .values], cases: [.record: "signed", .named("NoBlockVal"): "absent"])]
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"], linked: TLAStandardLibrary.linked + [Node.self, CacheState.self, Command.self],
         referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger],
@@ -33,10 +36,12 @@ package func publishedPorts() -> PortCatalog {
                           "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])],
                           "game-of-life-0": ["grid": .init(in: [.domain], fields: ["column", "row"])],
                           "mc-internal-memory": interface, "mc-live-internal-memory": interface,
-                          "mc-write-through-cache": memoryQueue],
+                          "mc-write-through-cache": memoryQueue,
+                          "nano-small": nanoView, "nano-medium": nanoView, "nano-large": nanoView],
         referenceConstants: ["ap-acp-sb": ["yes", "no", "undecided", "commit", "abort", "waiting", "notsent"]],
         referenceVariants: ["mc-internal-memory": buffers, "mc-live-internal-memory": buffers,
-                            "mc-write-through-cache": buffers],
+                            "mc-write-through-cache": buffers,
+                            "nano-small": nanoLedgers, "nano-medium": nanoLedgers, "nano-large": nanoLedgers],
         // Upstream's Stuttering module defines `top == [top |-> "top"]`; the port's idle case is tagged by `id`.
         referenceValues: ["auxiliary-lockhs": ["s": [.record(["top": .string("top")]): .record(["id": .string("top")])]]],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
