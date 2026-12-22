@@ -109,6 +109,21 @@ private func linkedReport<Machine: StateMachine>(
     guard plan.reduced else { return try publish(report) }
     report.exploredKeys = report.distinctStates
     report.distinctStates = nil
+    // A nil property is a trace that ends in a stop.
+    func verify(_ trace: CheckReport.Trace, property: Machine.Property?) throws {
+        try Task.checkCancellation()
+        let turns = trace.steps.compactMap(\.turn)
+        guard !turns.isEmpty, turns.count == trace.steps.count else { throw CheckReportUnavailable(model: request.name) }
+        do {
+            try request.verifyLinkedWitness(on: first, property: property, turns: turns)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // The classes that led here are wrong for this code. No later check may use them.
+            try? storage?.evict(Set(plan.roles.compactMap { $0.reduction?.handle }))
+            throw error
+        }
+    }
     do {
         var witnesses = report.witnesses
         if case .violated(let name) = report.outcome {
@@ -118,23 +133,18 @@ private func linkedReport<Machine: StateMachine>(
         guard report.claims.allSatisfy({ $0.value != .reached || witnesses[$0.key] != nil })
         else { throw CheckReportUnavailable(model: request.name) }
         for (name, trace) in witnesses {
-            try Task.checkCancellation()
-            let turns = trace.steps.compactMap(\.turn)
-            guard !turns.isEmpty, turns.count == trace.steps.count,
-                  let property = claims.checked.first(where: { ClaimSelection<Machine>.name($0) == name }) else {
+            guard let property = claims.checked.first(where: { ClaimSelection<Machine>.name($0) == name }) else {
                 throw CheckReportUnavailable(model: request.name)
             }
-            do {
-                try request.verifyLinkedWitness(on: first, property: property, turns: turns)
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                // The classes that led here are wrong for this code. No later check may use them.
-                try? storage?.evict(Set(plan.roles.compactMap { $0.reduction?.handle }))
-                throw error
-            }
+            try verify(trace, property: property)
         }
-        if !witnesses.isEmpty { report.replayedLinkedWitnesses = true }
+        var stopped = false
+        if case .stopped = report.outcome {
+            guard let trace = report.trace else { throw CheckReportUnavailable(model: request.name) }
+            try verify(trace, property: nil)
+            stopped = true
+        }
+        if !witnesses.isEmpty || stopped { report.replayedLinkedWitnesses = true }
         return try publish(report)
     } catch is CancellationError {
         throw CancellationError()

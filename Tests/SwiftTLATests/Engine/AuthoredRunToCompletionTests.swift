@@ -3,18 +3,18 @@ import SwiftTLACompiler
 @testable import SwiftTLAEngineModels
 
 struct AuthoredRunToCompletionTests {
-    @Test("the authored program counter drives the same steps as send")
+    @Test("the process position drives the same steps as stepping each named step")
     func runsDependencyOrdering() throws {
         let machine = try DependencyOrder.Machine.makeMachine(configuration: .init(dependencies: [[]]))
-        let steps: [(DependencyOrder.Action, DependencyOrder.Location)] = [
-            (.scan, .check), (.check, .place), (.place, .advance), (.advance, .advance),
-            (.advance, .scan), (.scan, .finish), (.finish, .done)
+        // Each named step, and the one step the process awaits after it; `.Terminating` once it has finished.
+        let steps: [(DependencyOrder.Action, DependencyOrder.Action)] = [
+            (.placeFirstReady, .placeFirstReady), (.placeFirstReady, .startCycle), (.startCycle, .Terminating)
         ]
         var stepped = machine
-        #expect(stepped.state.pc == .scan)
-        for (action, nextLocation) in steps {
-            try stepped.send(action)
-            #expect(stepped.state.pc == nextLocation)
+        #expect(try stepped.enabledActions() == [.placeFirstReady])
+        for (action, next) in steps {
+            try stepped.step(action)
+            #expect(try stepped.enabledActions() == [next])
         }
 
         var run = machine
@@ -22,7 +22,7 @@ struct AuthoredRunToCompletionTests {
         #expect(run.snapshot == stepped.snapshot)
         #expect(run.state.order == [1])
         #expect(try run.enabledActions() == [.Terminating])
-        try run.send(.Terminating)
+        try run.step(.Terminating)
         #expect(run.snapshot == stepped.snapshot)
     }
 

@@ -10,89 +10,28 @@
 ///
 /// ## How the machine orders declarations
 ///
-/// The model scans the declarations in number order. It takes the first unplaced declaration whose dependencies have all been placed. This preserves declaration order when several declarations are ready at the same time. It records the position in `rank` and appends the declaration to `order`. A rank of zero means unplaced. The actions `scan`, `check`, `place` and `advance` separate the search from this update. Statements within an action run in order, so `place` sets the rank before appending to `order`.
+/// `placeFirstReady` takes the first unplaced declaration whose dependencies have all been placed. This preserves declaration order when several declarations are ready at the same time. It records the position in `rank`, appends the declaration to `order`, and moves `lowest` to the first declaration still unplaced. A rank of zero means unplaced. The process repeats it until no declaration is ready.
 ///
-/// If no declaration is ready, at least one dependency cycle exists. The cycle search begins at the first unplaced declaration and follows its first unplaced dependency, repeating until the path reaches a previously visited declaration. The result is the part of the path from that repeated declaration back to itself. For instance, if A depends on B and B depends on A, the cycle can be [A, B, A].
+/// Then either every declaration is placed, or at least one dependency cycle exists among the rest. `startCycle` tells the two apart. The cycle walk begins at the first unplaced declaration, and `extendPath` follows its first unplaced dependency, repeating until the path reaches a previously visited declaration. `copy` writes out the part of the path from that repeated declaration back to itself. For instance, if A depends on B and B depends on A, the cycle can be [A, B, A].
 ///
 /// ## What the checks establish
 ///
-/// The invariants check the numbered positions, that `order` contains each placed declaration once, that every dependency comes first, and that each selected declaration was the first ready declaration. The cycle checks require a walk through the first unplaced dependencies and a reported cycle equal to the suffix closed by the first repetition. A finished run has either a complete order or such a cycle. `terminates` checks that the finite scan or cycle search eventually ends under the model's fairness assumption.
+/// The invariants check the numbered positions, that `order` contains each placed declaration once, that every dependency comes first, that each placed declaration was the first ready declaration, and that `lowest` is the first unplaced declaration. The cycle checks require a walk through the first unplaced dependencies and a reported cycle equal to the suffix closed by the first repetition. A finished run has either a complete order or such a cycle. `terminates` checks that the run ends: the process is weakly fair, and each loop places, enters or copies one of finitely many declarations.
 ///
 /// It replaces the hand-written ordering of variable initializations in `Lowerer`. Each line of
 /// that code maps to a step:
 ///
-///     while remaining.isEmpty == false {                      -> `scan` (`lowest` skips placed ones)
+///     while remaining.isEmpty == false {                      -> `placeFirstReady`, until none is ready
 ///         declarationOrder.first(where: { remaining.contains($0)
-///             && dependencies[$0].isDisjoint(with: remaining) })  -> `check`, one candidate a step
-///         ordered.append(next); remaining.remove(next)        -> `place`, then `advance`
-///     guard let next ... else {                               -> `check` past the last declaration
-///         var current = declarationOrder.first(where: remaining.contains) -> `startCycle`
-///         if let start = positions[variable] { cycle = path[start...] + [variable] } -> `enterPath`, `copy`
-///         positions[variable] = path.count; path.append(variable)  -> `enterPath`
+///             && dependencies[$0].isDisjoint(with: remaining) })  -> `placeFirstReady`: `firstReady(from: lowest)`
+///         ordered.append(next); remaining.remove(next)        -> `placeFirstReady`: `rank`, `order`
+///     guard let next ... else {                               -> `startCycle`: a declaration is left unplaced
+///         var current = declarationOrder.first(where: remaining.contains) -> `startCycle`: `lowest`
+///         if let start = positions[variable] { cycle = path[start...] + [variable] } -> `extendPath` stops; `copy`
+///         positions[variable] = path.count; path.append(variable)  -> `extendPath`
 ///         current = declarationOrder.first { remaining.contains($0)
-///             && dependencies[variable].contains($0) }         -> `follow`, one dependency a step
+///             && dependencies[variable].contains($0) }         -> `extendPath`: `firstUnplacedDependency`
 package struct DependencyOrder {
-    package enum Location: String, CaseIterable, Sendable {
-        case scan, finish, check, place, advance, startCycle, enterPath, follow, copy
-        case done = "Done"
-
-        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
-            switch self {
-            case .scan:
-                return 0
-            case .finish:
-                return 1
-            case .check:
-                return 2
-            case .place:
-                return 3
-            case .advance:
-                return 4
-            case .startCycle:
-                return 5
-            case .enterPath:
-                return 6
-            case .follow:
-                return 7
-            case .copy:
-                return 8
-            case .done:
-                return 9
-            }
-        }
-
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-            lhs._formalSetIndex == rhs._formalSetIndex
-        }
-
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(_formalSetIndex)
-        }
-
-        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-            lhs._formalSetIndex == rhs._formalSetIndex
-        }
-
-        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(value._formalSetIndex)
-        }
-
-        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.scan, .finish, .check, .place, .advance, .startCycle, .enterPath, .follow, .copy, .done] as [Self])
-
-        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
-        }
-
-        public static var defaultValue: Self {
-            .scan
-        }
-
-        public static var finiteValues: [Self] {
-            [.scan, .finish, .check, .place, .advance, .startCycle, .enterPath, .follow, .copy, .done]
-        }
-    }
-
     package let count: Int
     /// One entry for each declaration and one more: the number of dependencies of earlier declarations.
     package let offsets: [Int]
@@ -103,17 +42,16 @@ package struct DependencyOrder {
     /// Each declaration on the cycle walk: its position in `path`, or zero.
     private(set) package var onPath: [Int]
     private(set) package var order: [Int] = []
-    /// The first declaration that is not placed, or `count + 1`, after each `advance`.
+    /// The first declaration that is not placed, or `count + 1` once every one is.
     private(set) package var lowest: Int = 1
-    /// The declaration being looked at.
+    /// The declaration the cycle walk enters next; zero before the walk.
     private(set) package var candidate: Int = 0
-    /// The position in `targets` of the dependency read last.
+    /// The position in `targets` of the dependency the walk followed last.
     private(set) package var edge: Int = 0
     private(set) package var path: [Int] = []
     /// The position in `path` copied next into `cycle`.
     private(set) package var cursor: Int = 0
     private(set) package var cycle: [Int] = []
-    private(set) package var pc: Location = .scan
 
     init(count: Int, offsets: [Int], targets: [Int]) {
         self.count = count
@@ -130,120 +68,111 @@ package struct DependencyOrder {
             && (0..<count).allSatisfy { number in
                 offsets[number] <= offsets[(number + 1)]
                     && (offsets[number] == offsets[(number + 1)]
-                        || (offsets[number] + 1..<offsets[(number + 1)]).allSatisfy { position in
-                            targets[position - 1] < targets[position]
+                        || (offsets[number] + 1..<offsets[(number + 1)]).allSatisfy { dependency in
+                            targets[dependency - 1] < targets[dependency]
                         })
             }
-            && (0..<targets.count).allSatisfy { position in
-                targets[position] >= 1 && targets[position] <= count
+            && (0..<targets.count).allSatisfy { dependency in
+                targets[dependency] >= 1 && targets[dependency] <= count
             }
     }
 
-    mutating func scan() throws {
-        try SwiftTLA._when(pc == .scan)
-        if order.count < count {
-            candidate = lowest
-            pc = .check
-        } else {
-            pc = .finish
+    /// Whether declaration `number` is unplaced and everything it depends on is placed.
+    func isReady(_ number: Int) -> Bool {
+        rank[number - 1] == 0 && (offsets[number - 1]..<offsets[number]).allSatisfy { dependency in
+            rank[targets[dependency] - 1] > 0
         }
     }
 
-    mutating func finish() throws {
-        try SwiftTLA._when(pc == .finish)
-        pc = .done
+    /// The first ready declaration from `number` on, or `count + 1` when none is.
+    func firstReady(from number: Int) -> Int {
+        number == count + 1 || isReady(number) ? number : firstReady(from: number + 1)
     }
 
-    mutating func check() throws {
-        try SwiftTLA._when(pc == .check)
-        if candidate > count {
-            pc = .startCycle
-        } else if rank[candidate - 1] == 0
-            && (offsets[candidate - 1]..<offsets[candidate])
-                .allSatisfy({ position in rank[targets[position] - 1] > 0 }) {
-            pc = .place
-        } else {
-            candidate += 1
-            pc = .check
+    /// The first unplaced declaration from `number` on, or `count + 1` when every one is placed.
+    func firstUnplaced(from number: Int) -> Int {
+        number == count + 1 || rank[number - 1] == 0 ? number : firstUnplaced(from: number + 1)
+    }
+
+    /// The position in `targets` of the first unplaced dependency from position `dependency` on. The walk asks
+    /// only of an unplaced declaration while none is ready, so one is found before the end of `targets`.
+    func firstUnplacedDependency(from dependency: Int) -> Int {
+        dependency == targets.count || rank[targets[dependency] - 1] == 0 ? dependency
+            : firstUnplacedDependency(from: dependency + 1)
+    }
+
+    /// Places the first ready declaration until none is ready. If some are left unplaced, walks the first
+    /// unplaced dependencies from the first unplaced declaration until one repeats, and copies the cycle.
+    private static func run() async throws {
+        while try await placeFirstReady() {
         }
+        if try await startCycle() {
+                    while try await extendPath() {
+                    }
+                    while try await copy() {
+                    }
+                }
     }
 
-    mutating func place() throws {
-        try SwiftTLA._when(pc == .place)
-        rank[candidate - 1] = order.count + 1
-        order.append(candidate)
-        pc = .advance
-    }
-
-    mutating func advance() throws {
-        try SwiftTLA._when(pc == .advance)
-        if lowest <= count && rank[lowest - 1] > 0 {
-            lowest += 1
-            pc = .advance
-        } else {
-            pc = .scan
+    /// Places the first ready declaration and moves `lowest` to the first one still unplaced. False when no
+    /// declaration is ready.
+    private mutating func placeFirstReady() -> Bool {
+        let ready = firstReady(from: lowest)
+        if ready > count {
+            return false
         }
+        rank[ready - 1] = order.count + 1
+        order.append(ready)
+        lowest = firstUnplaced(from: lowest)
+        return true
     }
 
-    mutating func startCycle() throws {
-        try SwiftTLA._when(pc == .startCycle)
+    /// Whether a declaration is left unplaced, and so on a cycle or behind one; the walk then starts at `lowest`.
+    private mutating func startCycle() -> Bool {
+        if order.count == count {
+            return false
+        }
         candidate = lowest
-        pc = .enterPath
+        return true
     }
 
-    mutating func enterPath() throws {
-        try SwiftTLA._when(pc == .enterPath)
+    /// Puts the candidate on the path and makes its first unplaced dependency the next candidate. False when the
+    /// candidate is on the path already: the cycle starts there.
+    private mutating func extendPath() -> Bool {
         if onPath[candidate - 1] > 0 {
             cursor = onPath[candidate - 1]
-            pc = .copy
-        } else {
-            onPath[candidate - 1] = path.count + 1
-            path.append(candidate)
-            edge = offsets[candidate - 1]
-            pc = .follow
+            return false
         }
+        onPath[candidate - 1] = path.count + 1
+        path.append(candidate)
+        edge = firstUnplacedDependency(from: offsets[candidate - 1])
+        candidate = targets[edge]
+        return true
     }
 
-    mutating func follow() throws {
-        try SwiftTLA._when(pc == .follow)
-        if rank[targets[edge] - 1] > 0 {
-            edge += 1
-            pc = .follow
-        } else {
-            candidate = targets[edge]
-            pc = .enterPath
-        }
-    }
-
-    mutating func copy() throws {
-        try SwiftTLA._when(pc == .copy)
+    /// Copies the next declaration of the path into `cycle`, then closes it with the candidate.
+    private mutating func copy() -> Bool {
         if cursor <= path.count {
             cycle.append(path[cursor - 1])
             cursor += 1
-            pc = .copy
-        } else {
-            cycle.append(candidate)
-            pc = .finish
+            return true
         }
-    }
-
-    // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        cycle.append(candidate)
+        return false
     }
 
     var cursorsStayInRange: Bool {
         rank.count == count && onPath.count == count
             && lowest >= 1 && lowest <= count + 1
-            && candidate >= 0 && candidate <= count + 1
+            && candidate >= 0 && candidate <= count
             && order.count <= count
             && path.count <= count && cycle.count <= count + 1
     }
 
     // Each placed declaration is in the order once, at its rank.
     var orderHoldsEachPlacedDeclarationOnce: Bool {
-        (0..<order.count).allSatisfy { position in
-            rank[order[position] - 1] == (position + 1)
+        (0..<order.count).allSatisfy { slot in
+            rank[order[slot] - 1] == (slot + 1)
         }
         && (0..<count).allSatisfy { number in
             rank[number] >= 0 && rank[number] <= order.count
@@ -253,9 +182,9 @@ package struct DependencyOrder {
 
     // Everything a declaration depends on comes before it.
     var everyDependencyComesFirst: Bool {
-        (0..<order.count).allSatisfy { position in
-            (offsets[order[position] - 1]..<offsets[order[position]]).allSatisfy { edge in
-                rank[targets[edge] - 1] > 0 && rank[targets[edge] - 1] < (position + 1)
+        (0..<order.count).allSatisfy { slot in
+            (offsets[order[slot] - 1]..<offsets[order[slot]]).allSatisfy { edge in
+                rank[targets[edge] - 1] > 0 && rank[targets[edge] - 1] < (slot + 1)
             }
         }
     }
@@ -275,10 +204,10 @@ package struct DependencyOrder {
         }
     }
 
-    // Every declaration before `lowest` is placed. `place` can place `lowest` itself; `advance`
-    // then moves past it before the next `scan` reads it.
-    var everyDeclarationBeforeLowestIsPlaced: Bool {
+    // `lowest` is the first unplaced declaration: every one before it is placed, and it is not.
+    var lowestIsTheFirstUnplacedDeclaration: Bool {
         (1..<lowest).allSatisfy { number in rank[number - 1] > 0 }
+            && (lowest == count + 1 || rank[lowest - 1] == 0)
     }
 
     // The walk starts at the first unplaced declaration and each next declaration is the first
@@ -291,13 +220,13 @@ package struct DependencyOrder {
                         || !(offsets[number]..<offsets[(number + 1)])
                             .allSatisfy { edge in rank[targets[edge] - 1] > 0 }
                 }
-                && (0..<path.count).allSatisfy { position in
-                    rank[path[position] - 1] == 0 && onPath[path[position] - 1] == (position + 1)
+                && (0..<path.count).allSatisfy { slot in
+                    rank[path[slot] - 1] == 0 && onPath[path[slot] - 1] == (slot + 1)
                 }
-                && (1..<path.count).allSatisfy { position in
-                    (offsets[path[position - 1] - 1]..<offsets[path[position - 1]]).contains { edge in
-                        targets[edge] == path[position]
-                            && (offsets[path[position - 1] - 1] + 1..<(edge + 1))
+                && (1..<path.count).allSatisfy { slot in
+                    (offsets[path[slot - 1] - 1]..<offsets[path[slot - 1]]).contains { edge in
+                        targets[edge] == path[slot]
+                            && (offsets[path[slot - 1] - 1] + 1..<(edge + 1))
                                 .allSatisfy { before in rank[targets[before - 1] - 1] > 0 }
                     }
                 }
@@ -307,32 +236,34 @@ package struct DependencyOrder {
     // A finished run placed every declaration, or found a cycle of unplaced declarations: it
     // starts and ends at the same one, and each next one is a dependency of the one before.
     var finishedRunHasAnOrderOrACycle: Bool {
-        pc != .done || (cycle.count == 0 && order.count == count)
+        position != .finished || (cycle.count == 0 && order.count == count)
             || (cycle.count >= 2 && order.count < count
                 && cycle[0] == cycle[cycle.count - 1]
-                && (0..<cycle.count).allSatisfy { position in
-                    rank[cycle[position] - 1] == 0
+                && (0..<cycle.count).allSatisfy { slot in
+                    rank[cycle[slot] - 1] == 0
                 }
-                && (1..<cycle.count).allSatisfy { position in
-                    (offsets[cycle[position - 1] - 1]..<offsets[cycle[position - 1]]).contains { edge in
-                        targets[edge] == cycle[position]
+                && (1..<cycle.count).allSatisfy { slot in
+                    (offsets[cycle[slot - 1] - 1]..<offsets[cycle[slot - 1]]).contains { edge in
+                        targets[edge] == cycle[slot]
                     }
                 })
     }
 
+    // The cycle is the suffix of the path from the first declaration the walk met twice, closed by the
+    // dependency the walk followed last, which is the first unplaced one of the path's last declaration.
     var cycleIsFirstRepeatedPathSuffix: Bool {
-        pc != .done || cycle.isEmpty || (candidate >= 1 && candidate <= count && onPath[candidate - 1] > 0
+        position != .finished || cycle.isEmpty || (candidate >= 1 && candidate <= count && onPath[candidate - 1] > 0
             && path.count > 0 && cycle.count == path.count - onPath[candidate - 1] + 2
             && cycle[cycle.count - 1] == candidate
-            && (0..<cycle.count - 1).allSatisfy { position in
-                cycle[position] == path[onPath[candidate - 1] + position - 1]
+            && (0..<cycle.count - 1).allSatisfy { slot in
+                cycle[slot] == path[onPath[candidate - 1] + slot - 1]
             }
             && edge >= offsets[path[path.count - 1] - 1] && edge < offsets[path[path.count - 1]]
             && targets[edge] == candidate
             && (offsets[path[path.count - 1] - 1]..<edge).allSatisfy { earlier in rank[targets[earlier] - 1] > 0 })
     }
 
-    var terminates: TemporalProperty { .eventually(pc == .done) }
+    var terminates: TemporalProperty { .eventually(position == .finished) }
 
     package struct State {
         package var rank: [Int]
@@ -344,42 +275,12 @@ package struct DependencyOrder {
         package var path: [Int] = []
         package var cursor: Int = 0
         package var cycle: [Int] = []
-        package var pc: Location = .scan
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = DependencyOrder(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
         }
-        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = DependencyOrder(_swiftTLALoading: self, configuration: configuration)
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant4(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant5(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant6(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant7(_value) {
-                _all = false
-            }
-            return _all
-        }
 
-        public init(rank: [Int], onPath: [Int], order: [Int] = [], lowest: Int = 1, candidate: Int = 0, edge: Int = 0, path: [Int] = [], cursor: Int = 0, cycle: [Int] = [], pc: Location = .scan) {
+        public init(rank: [Int], onPath: [Int], order: [Int] = [], lowest: Int = 1, candidate: Int = 0, edge: Int = 0, path: [Int] = [], cursor: Int = 0, cycle: [Int] = []) {
             self.rank = rank
             self.onPath = onPath
             self.order = order
@@ -389,17 +290,16 @@ package struct DependencyOrder {
             self.path = path
             self.cursor = cursor
             self.cycle = cycle
-            self.pc = pc
         }
 
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.rank: .init(swiftName: "rank", formalName: "rank"), \State.onPath: .init(swiftName: "onPath", formalName: "onPath"), \State.order: .init(swiftName: "order", formalName: "order"), \State.lowest: .init(swiftName: "lowest", formalName: "lowest"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.path: .init(swiftName: "path", formalName: "path"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.cycle: .init(swiftName: "cycle", formalName: "cycle"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
+            [\State.rank: .init(swiftName: "rank", formalName: "rank"), \State.onPath: .init(swiftName: "onPath", formalName: "onPath"), \State.order: .init(swiftName: "order", formalName: "order"), \State.lowest: .init(swiftName: "lowest", formalName: "lowest"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.path: .init(swiftName: "path", formalName: "path"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.cycle: .init(swiftName: "cycle", formalName: "cycle")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.rank: "rank", \State.onPath: "onPath", \State.order: "order", \State.lowest: "lowest", \State.candidate: "candidate", \State.edge: "edge", \State.path: "path", \State.cursor: "cursor", \State.cycle: "cycle", \State.pc: "pc"]
+            [\State.rank: "rank", \State.onPath: "onPath", \State.order: "order", \State.lowest: "lowest", \State.candidate: "candidate", \State.edge: "edge", \State.path: "path", \State.cursor: "cursor", \State.cycle: "cycle"]
         }
     }
 
@@ -432,15 +332,11 @@ package struct DependencyOrder {
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {
-        case scan = "scan"
-        case finish = "finish"
-        case check = "check"
-        case place = "place"
-        case advance = "advance"
+        case placeFirstReady = "placeFirstReady"
         case startCycle = "startCycle"
-        case enterPath = "enterPath"
-        case follow = "follow"
+        case extendPath = "extendPath"
         case copy = "copy"
+
         case Terminating = "Terminating"
     }
 
@@ -455,12 +351,48 @@ package struct DependencyOrder {
         }
     }
 
+    private static func placeFirstReady() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func startCycle() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func extendPath() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func copy() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    enum Position: Hashable, Sendable, CaseIterable {
+        case placeFirstReady
+        case startCycle
+        case extendPath
+        case copy
+        case finished
+    }
+
+    var _swiftTLAPosition: Position = .placeFirstReady
+
+    /// Where the process stands: the step it awaits next, or `.finished`.
+    var position: Position {
+        _swiftTLAPosition
+    }
+
+    /// The step the machine takes once the process has finished: it changes nothing.
+    mutating func _swiftTLATerminating() throws {
+        try SwiftTLA._when(_swiftTLAPosition == .finished)
+    }
+
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = DependencyOrder.State
         public typealias Action = DependencyOrder.Action
         public typealias Configuration = DependencyOrder.Configuration
         fileprivate static var _configurationIdentity: String {
-            "91b44d81006b1a8519107294b356f1ca72c3ae0a50ce4cf12dd668311a2ddcc3"
+            "d5c071f60604987bcafae4f29685b9121494352580a9533d42ac585a705e430e"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -481,7 +413,7 @@ package struct DependencyOrder {
             case orderHoldsEachPlacedDeclarationOnce
             case everyDependencyComesFirst
             case eachPlacedDeclarationIsTheFirstReadyOne
-            case everyDeclarationBeforeLowestIsPlaced
+            case lowestIsTheFirstUnplacedDeclaration
             case pathFollowsTheFirstUnplacedDependency
             case finishedRunHasAnOrderOrACycle
             case cycleIsFirstRepeatedPathSuffix
@@ -492,7 +424,7 @@ package struct DependencyOrder {
                 .orderHoldsEachPlacedDeclarationOnce: "orderHoldsEachPlacedDeclarationOnce",
                 .everyDependencyComesFirst: "everyDependencyComesFirst",
                 .eachPlacedDeclarationIsTheFirstReadyOne: "eachPlacedDeclarationIsTheFirstReadyOne",
-                .everyDeclarationBeforeLowestIsPlaced: "everyDeclarationBeforeLowestIsPlaced",
+                .lowestIsTheFirstUnplacedDeclaration: "lowestIsTheFirstUnplacedDeclaration",
                 .pathFollowsTheFirstUnplacedDependency: "pathFollowsTheFirstUnplacedDependency",
                 .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
                 .cycleIsFirstRepeatedPathSuffix: "cycleIsFirstRepeatedPathSuffix",
@@ -503,7 +435,7 @@ package struct DependencyOrder {
                 .orderHoldsEachPlacedDeclarationOnce: "orderHoldsEachPlacedDeclarationOnce",
                 .everyDependencyComesFirst: "everyDependencyComesFirst",
                 .eachPlacedDeclarationIsTheFirstReadyOne: "eachPlacedDeclarationIsTheFirstReadyOne",
-                .everyDeclarationBeforeLowestIsPlaced: "everyDeclarationBeforeLowestIsPlaced",
+                .lowestIsTheFirstUnplacedDeclaration: "lowestIsTheFirstUnplacedDeclaration",
                 .pathFollowsTheFirstUnplacedDependency: "pathFollowsTheFirstUnplacedDependency",
                 .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
                 .cycleIsFirstRepeatedPathSuffix: "cycleIsFirstRepeatedPathSuffix",
@@ -514,27 +446,27 @@ package struct DependencyOrder {
                 .orderHoldsEachPlacedDeclarationOnce: "orderHoldsEachPlacedDeclarationOnce",
                 .everyDependencyComesFirst: "everyDependencyComesFirst",
                 .eachPlacedDeclarationIsTheFirstReadyOne: "eachPlacedDeclarationIsTheFirstReadyOne",
-                .everyDeclarationBeforeLowestIsPlaced: "everyDeclarationBeforeLowestIsPlaced",
+                .lowestIsTheFirstUnplacedDeclaration: "lowestIsTheFirstUnplacedDeclaration",
                 .pathFollowsTheFirstUnplacedDependency: "pathFollowsTheFirstUnplacedDependency",
                 .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
                 .cycleIsFirstRepeatedPathSuffix: "cycleIsFirstRepeatedPathSuffix",
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "DependencyOrder.swift", line: 182, column: 5, endLine: 188, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                .orderHoldsEachPlacedDeclarationOnce: .init(file: "DependencyOrder.swift", line: 191, column: 5, endLine: 199, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                .everyDependencyComesFirst: .init(file: "DependencyOrder.swift", line: 202, column: 5, endLine: 208, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                .eachPlacedDeclarationIsTheFirstReadyOne: .init(file: "DependencyOrder.swift", line: 211, column: 5, endLine: 223, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                .everyDeclarationBeforeLowestIsPlaced: .init(file: "DependencyOrder.swift", line: 227, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                .pathFollowsTheFirstUnplacedDependency: .init(file: "DependencyOrder.swift", line: 233, column: 5, endLine: 252, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                .finishedRunHasAnOrderOrACycle: .init(file: "DependencyOrder.swift", line: 256, column: 5, endLine: 268, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                .cycleIsFirstRepeatedPathSuffix: .init(file: "DependencyOrder.swift", line: 270, column: 5, endLine: 280, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
+            [.cursorsStayInRange: .init(file: "DependencyOrder.swift", line: 163, column: 5, endLine: 169, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .orderHoldsEachPlacedDeclarationOnce: .init(file: "DependencyOrder.swift", line: 172, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .everyDependencyComesFirst: .init(file: "DependencyOrder.swift", line: 183, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .eachPlacedDeclarationIsTheFirstReadyOne: .init(file: "DependencyOrder.swift", line: 192, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .lowestIsTheFirstUnplacedDeclaration: .init(file: "DependencyOrder.swift", line: 207, column: 5, endLine: 210, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .pathFollowsTheFirstUnplacedDependency: .init(file: "DependencyOrder.swift", line: 214, column: 5, endLine: 233, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .finishedRunHasAnOrderOrACycle: .init(file: "DependencyOrder.swift", line: 237, column: 5, endLine: 249, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .cycleIsFirstRepeatedPathSuffix: .init(file: "DependencyOrder.swift", line: 253, column: 5, endLine: 263, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "DependencyOrder"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "91b44d81006b1a8519107294b356f1ca72c3ae0a50ce4cf12dd668311a2ddcc3"
+            "d5c071f60604987bcafae4f29685b9121494352580a9533d42ac585a705e430e"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -550,8 +482,7 @@ package struct DependencyOrder {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, value: SwiftTLA._nativeFormalInt(state.edge)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "path")!, value: try DependencyOrder.Machine._nativeFormalValue0(state.path)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: SwiftTLA._nativeFormalInt(state.cursor)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try DependencyOrder.Machine._nativeFormalValue0(state.cycle)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try DependencyOrder.Machine._nativeFormalValue1(state.pc))])
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try DependencyOrder.Machine._nativeFormalValue0(state.cycle))])
         }
         public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
             try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
@@ -595,8 +526,26 @@ package struct DependencyOrder {
         }
         public struct Snapshot: Hashable, Sendable {
             public let state: State
-
-            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value_pc_9: _ControlLocation
+            typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+            var _swiftTLACarried: _Carried {
+                func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
+                switch value {
+                case .location0:
+                return "placeFirstReady"
+            case .location1:
+                return "startCycle"
+            case .location2:
+                return "extendPath"
+            case .location3:
+                return "copy"
+            case .location4:
+                return "Done"
+                }
+            }
+                return (identity: (), stored_pc: label(_value_pc_9))
+            }
+            public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = try Machine._authoredModel(self, configuration: configuration)
             return invariant._read(_value)
             }
@@ -635,9 +584,24 @@ package struct DependencyOrder {
             _execution = execution
             self.configuration = configuration
         }
-        @_documentation(visibility: internal)
-        public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
-            Self(execution: Snapshot(state: state), configuration: configuration)
+        static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried, configuration: Configuration) throws -> Self {
+            func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
+            switch label {
+            case "placeFirstReady":
+                return .location0
+            case "startCycle":
+                return .location1
+            case "extendPath":
+                return .location2
+            case "copy":
+                return .location3
+            case "Done":
+                return .location4
+            default:
+                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
+            }
+            }
+            return Self(execution: Snapshot(state: state, _value_pc_9: try location(carried.stored_pc)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -665,33 +629,40 @@ package struct DependencyOrder {
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try Self._nativeFormalValue0(snapshot.state.path)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(snapshot.state.cursor)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try Self._nativeFormalValue0(snapshot.state.cycle)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try Self._nativeFormalValue1(snapshot.state.pc))])
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try { () throws -> SwiftTLA.TLAValue in
+                            switch snapshot._value_pc_9 {
+                            case .location0:
+                                return SwiftTLA._nativeFormalString("placeFirstReady")
+                            case .location1:
+                                return SwiftTLA._nativeFormalString("startCycle")
+                            case .location2:
+                                return SwiftTLA._nativeFormalString("extendPath")
+                            case .location3:
+                                return SwiftTLA._nativeFormalString("copy")
+                            case .location4:
+                                return SwiftTLA._nativeFormalString("Done")
+                            }
+                        }())])
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.candidate, DependencyOrder.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.cursor, DependencyOrder.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.cycle, DependencyOrder.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.edge, DependencyOrder.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.lowest, DependencyOrder.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.onPath, DependencyOrder.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.order, DependencyOrder.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.path, DependencyOrder.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.pc, DependencyOrder.Machine._nativeFormalVisit14)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.rank, DependencyOrder.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.candidate, DependencyOrder.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.cursor, DependencyOrder.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.cycle, DependencyOrder.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.edge, DependencyOrder.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.lowest, DependencyOrder.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.onPath, DependencyOrder.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.order, DependencyOrder.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.path, DependencyOrder.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot._value_pc_9, DependencyOrder.Machine._nativeFormalVisit8)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.rank, DependencyOrder.Machine._nativeFormalVisit2)
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["Terminating": .init(file: "DependencyOrder.swift", line: 178, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                "advance": .init(file: "DependencyOrder.swift", line: 125, column: 5, endLine: 133, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                "check": .init(file: "DependencyOrder.swift", line: 104, column: 5, endLine: 116, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                "copy": .init(file: "DependencyOrder.swift", line: 165, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                "enterPath": .init(file: "DependencyOrder.swift", line: 141, column: 5, endLine: 152, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                "finish": .init(file: "DependencyOrder.swift", line: 99, column: 5, endLine: 102, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                "follow": .init(file: "DependencyOrder.swift", line: 154, column: 5, endLine: 163, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                "place": .init(file: "DependencyOrder.swift", line: 118, column: 5, endLine: 123, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                "scan": .init(file: "DependencyOrder.swift", line: 89, column: 5, endLine: 97, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
-                "startCycle": .init(file: "DependencyOrder.swift", line: 135, column: 5, endLine: 139, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
+            ["copy": .init(file: "DependencyOrder.swift", line: 153, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                "extendPath": .init(file: "DependencyOrder.swift", line: 140, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                "placeFirstReady": .init(file: "DependencyOrder.swift", line: 118, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                "startCycle": .init(file: "DependencyOrder.swift", line: 130, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -706,17 +677,17 @@ package struct DependencyOrder {
                     }
                     evaluatingInitializerOrdinal = 0
                     let _value_rank_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_14_0_4_1_3_0_0_2_2_0_e0_3Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_14_0_4_1_3_0_0_2_2_0_e0_3() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_14_0_4_1_3_0_0_2_2_0_e0_3Value {
+                            var ___binder_4_1_12_0_4_1_3_0_0_2_2_0_e0_3Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___binder_4_1_12_0_4_1_3_0_0_2_2_0_e0_3() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___binder_4_1_12_0_4_1_3_0_0_2_2_0_e0_3Value {
                                     return value
                                 }
                                 let value = 0
-                                ___binder_4_1_14_0_4_1_3_0_0_2_2_0_e0_3Value = value
+                                ___binder_4_1_12_0_4_1_3_0_0_2_2_0_e0_3Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: configuration.`count`)) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_14_0_4_1_3_0_0_2_2_0_e0_3())
+                                    (try ___binder_4_1_12_0_4_1_3_0_0_2_2_0_e0_3())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
@@ -728,17 +699,17 @@ package struct DependencyOrder {
                     }
                     evaluatingInitializerOrdinal = 1
                     let _value_onPath_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_14_0_4_1_4_0_0_2_2_0_e0_5Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_14_0_4_1_4_0_0_2_2_0_e0_5() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_14_0_4_1_4_0_0_2_2_0_e0_5Value {
+                            var ___binder_4_1_12_0_4_1_4_0_0_2_2_0_e0_5Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___binder_4_1_12_0_4_1_4_0_0_2_2_0_e0_5() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___binder_4_1_12_0_4_1_4_0_0_2_2_0_e0_5Value {
                                     return value
                                 }
                                 let value = 0
-                                ___binder_4_1_14_0_4_1_4_0_0_2_2_0_e0_5Value = value
+                                ___binder_4_1_12_0_4_1_4_0_0_2_2_0_e0_5Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: configuration.`count`)) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_14_0_4_1_4_0_0_2_2_0_e0_5())
+                                    (try ___binder_4_1_12_0_4_1_4_0_0_2_2_0_e0_5())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
@@ -812,15 +783,9 @@ package struct DependencyOrder {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try DependencyOrder.Machine._nativeFormalValue0(_value_rank_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try DependencyOrder.Machine._nativeFormalValue0(_value_onPath_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try DependencyOrder.Machine._nativeFormalValue0(_value_order_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_lowest_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_candidate_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_edge_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try DependencyOrder.Machine._nativeFormalValue0(_value_path_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_cursor_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try DependencyOrder.Machine._nativeFormalValue0(_value_cycle_8))])
                     }
                     evaluatingInitializerOrdinal = 9
-                    let _value_pc_9: Location = Location.`scan`
+                    let _value_pc_9: _ControlLocation = _ControlLocation.location0
                     evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder9 = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return DependencyOrder.Machine._nativeValueRank15(lhs) < DependencyOrder.Machine._nativeValueRank15(rhs)
-                    }
-                    guard _selectedInitial == nil || !(_initialValueOrder9(_selectedInitial!.pc, _value_pc_9) || _initialValueOrder9(_value_pc_9, _selectedInitial!.pc)) else {
-                        return
-                    }
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(rank: _value_rank_0, onPath: _value_onPath_1, order: _value_order_2, lowest: _value_lowest_3, candidate: _value_candidate_4, edge: _value_edge_5, path: _value_path_6, cursor: _value_cursor_7, cycle: _value_cycle_8, pc: _value_pc_9)))
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(rank: _value_rank_0, onPath: _value_onPath_1, order: _value_order_2, lowest: _value_lowest_3, candidate: _value_candidate_4, edge: _value_edge_5, path: _value_path_6, cursor: _value_cursor_7, cycle: _value_cycle_8), _value_pc_9: _value_pc_9))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -862,7 +827,10 @@ package struct DependencyOrder {
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<DependencyOrder>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location0) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -871,15 +839,20 @@ package struct DependencyOrder {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`scan`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`placeFirstReady`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location0
+            } else {
+                _to = _ControlLocation.location1
+            }
+                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle), _value_pc_9: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -887,7 +860,10 @@ package struct DependencyOrder {
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<DependencyOrder>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location1) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -896,15 +872,20 @@ package struct DependencyOrder {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`finish`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`startCycle`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location2
+            } else {
+                _to = _ControlLocation.location4
+            }
+                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle), _value_pc_9: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -912,7 +893,10 @@ package struct DependencyOrder {
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<DependencyOrder>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location2) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -921,15 +905,20 @@ package struct DependencyOrder {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`check`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`extendPath`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location2
+            } else {
+                _to = _ControlLocation.location3
+            }
+                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle), _value_pc_9: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -937,7 +926,10 @@ package struct DependencyOrder {
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<DependencyOrder>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location3) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -946,15 +938,20 @@ package struct DependencyOrder {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`place`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`copy`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location3
+            } else {
+                _to = _ControlLocation.location4
+            }
+                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle), _value_pc_9: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -971,135 +968,10 @@ package struct DependencyOrder {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`advance`())
+                    try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<DependencyOrder>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`startCycle`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<DependencyOrder>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`enterPath`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors7(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<DependencyOrder>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`follow`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors8(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<DependencyOrder>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`copy`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors9(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<DependencyOrder>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`Terminating`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle, pc: _next.pc))
+                let candidate = Snapshot(state: State(rank: _next.rank, onPath: _next.onPath, order: _next.order, lowest: _next.lowest, candidate: _next.candidate, edge: _next.edge, path: _next.path, cursor: _next.cursor, cycle: _next.cycle), _value_pc_9: state._value_pc_9)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1110,7 +982,21 @@ package struct DependencyOrder {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> DependencyOrder {
-            return DependencyOrder(_swiftTLALoading: state.state, configuration: configuration)
+            return DependencyOrder(_swiftTLALoading: state.state, configuration: configuration, position: Self._authoredPosition(state._value_pc_9))
+        }
+        private static func _authoredPosition(_ location: _ControlLocation) -> DependencyOrder.Position {
+            switch location {
+            case .location0:
+                return .`placeFirstReady`
+            case .location1:
+                return .`startCycle`
+            case .location2:
+                return .`extendPath`
+            case .location3:
+                return .`copy`
+            case .location4:
+                return .finished
+            }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1138,22 +1024,12 @@ package struct DependencyOrder {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
             switch action {
-                case .scan:
-                return FormalActionCall(name: "scan", arguments: [])
-            case .finish:
-                return FormalActionCall(name: "finish", arguments: [])
-            case .check:
-                return FormalActionCall(name: "check", arguments: [])
-            case .place:
-                return FormalActionCall(name: "place", arguments: [])
-            case .advance:
-                return FormalActionCall(name: "advance", arguments: [])
+                case .placeFirstReady:
+                return FormalActionCall(name: "placeFirstReady", arguments: [])
             case .startCycle:
                 return FormalActionCall(name: "startCycle", arguments: [])
-            case .enterPath:
-                return FormalActionCall(name: "enterPath", arguments: [])
-            case .follow:
-                return FormalActionCall(name: "follow", arguments: [])
+            case .extendPath:
+                return FormalActionCall(name: "extendPath", arguments: [])
             case .copy:
                 return FormalActionCall(name: "copy", arguments: [])
             case .Terminating:
@@ -1182,36 +1058,21 @@ package struct DependencyOrder {
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<DependencyOrder>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
-                case .scan:
+                case .placeFirstReady:
 
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .finish:
-
-                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .check:
-
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .place:
-
-                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .advance:
-
-                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .startCycle:
 
-                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .enterPath:
+                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .extendPath:
 
-                return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .follow:
-
-                return try Self._visitSuccessors7(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .copy:
 
-                return try Self._visitSuccessors8(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .Terminating:
 
-                return try Self._visitSuccessors9(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1243,23 +1104,7 @@ package struct DependencyOrder {
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<DependencyOrder>, _ visit: (Action) throws -> Void) throws {
 
             do {
-                try visit(.scan)
-            }
-
-            do {
-                try visit(.finish)
-            }
-
-            do {
-                try visit(.check)
-            }
-
-            do {
-                try visit(.place)
-            }
-
-            do {
-                try visit(.advance)
+                try visit(.placeFirstReady)
             }
 
             do {
@@ -1267,11 +1112,7 @@ package struct DependencyOrder {
             }
 
             do {
-                try visit(.enterPath)
-            }
-
-            do {
-                try visit(.follow)
+                try visit(.extendPath)
             }
 
             do {
@@ -1372,68 +1213,57 @@ package struct DependencyOrder {
         ///
         /// Throws `SwiftTLA.RunToCompletionError` when more than one step is possible, when no step is
         /// possible before the end, or when `maximumSteps` steps did not reach the end. Throws
-        /// `CancellationError` when the current task is cancelled; the method reads the task's flag once
-        /// in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with the first.
+        /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
+        /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
+        /// the first.
         /// Rethrows the evaluation error of a step, such as an arithmetic overflow.
         ///
         /// After an error the machine holds the state after its last completed step. No step is half applied.
         @discardableResult
         public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
             var _model = try Self._authoredModel(_execution, configuration: configuration)
-            _execution = Snapshot(state: State(rank: [], onPath: [], order: [], lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: [], cursor: _model.cursor, cycle: [], pc: _model.pc))
+            var _at = _execution._value_pc_9
+            _execution = Snapshot(state: State(rank: [], onPath: [], order: [], lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: [], cursor: _model.cursor, cycle: []), _value_pc_9: _at)
             defer {
-                _execution = Snapshot(state: State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle, pc: _model.pc))
+                _execution = Snapshot(state: State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle), _value_pc_9: _at)
             }
             var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
             while true {
-                switch _model.pc {
-                case .`done`:
-                    return steps
-                case .`advance`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "advance")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "advance") {
-                try SwiftTLA._authoredStep(_model.`advance`())
+                switch _at {
+                case .location0:
+            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "placeFirstReady")
+            var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "placeFirstReady") {
+                _turn = try SwiftTLA._authoredResult(_model.`placeFirstReady`())
             }
-                case .`check`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "check")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "check") {
-                try SwiftTLA._authoredStep(_model.`check`())
-            }
-                case .`copy`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "copy")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "copy") {
-                try SwiftTLA._authoredStep(_model.`copy`())
-            }
-                case .`enterPath`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "enterPath")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "enterPath") {
-                try SwiftTLA._authoredStep(_model.`enterPath`())
-            }
-                case .`finish`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "finish") {
-                try SwiftTLA._authoredStep(_model.`finish`())
-            }
-                case .`follow`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "follow")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "follow") {
-                try SwiftTLA._authoredStep(_model.`follow`())
-            }
-                case .`place`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "place")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "place") {
-                try SwiftTLA._authoredStep(_model.`place`())
-            }
-                case .`scan`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
-                try SwiftTLA._authoredStep(_model.`scan`())
-            }
-                case .`startCycle`:
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location1:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "startCycle")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "startCycle") {
-                try SwiftTLA._authoredStep(_model.`startCycle`())
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "startCycle") {
+                _turn = try SwiftTLA._authoredResult(_model.`startCycle`())
             }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location4
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location2:
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "extendPath")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "extendPath") {
+                _turn = try SwiftTLA._authoredResult(_model.`extendPath`())
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location3:
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "copy")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "copy") {
+                _turn = try SwiftTLA._authoredResult(_model.`copy`())
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location4:
+                    return steps
                 }
                 steps += 1
             }
@@ -1447,13 +1277,26 @@ package struct DependencyOrder {
         public var _liveState: State {
             state
         }
+        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard Self._isInput(action) else {
+                return false
+            }
+            return try actionCandidates().contains(action)
+        }
         @_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            0
+            4
         }
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            guard Self._isInput(action) else {
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+            }
             var next = self
             try next.step(action)
             return [(machine: next, requests: [])]
@@ -1462,7 +1305,94 @@ package struct DependencyOrder {
         public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
-
+            case 1:
+                return try _liveTurnOutcomes({
+                        if case .placeFirstReady = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 2:
+                return try _liveTurnOutcomes({
+                        if case .startCycle = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 3:
+                return try _liveTurnOutcomes({
+                        if case .extendPath = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 4:
+                return try _liveTurnOutcomes({
+                        if case .copy = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            default:
+                return []
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
+            switch number {
+            case 1:
+                return try _liveTurnOutcomesByMember({
+                        if case .placeFirstReady = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 2:
+                return try _liveTurnOutcomesByMember({
+                        if case .startCycle = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 3:
+                return try _liveTurnOutcomesByMember({
+                        if case .extendPath = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 4:
+                return try _liveTurnOutcomesByMember({
+                        if case .copy = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
             default:
                 return []
             }
@@ -1470,6 +1400,13 @@ package struct DependencyOrder {
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
         public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
+        }
+        public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        @_documentation(visibility: internal)
+        public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution._value_pc_9 != _ControlLocation.location4
         }
         public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
             false
@@ -1510,7 +1447,7 @@ package struct DependencyOrder {
             return Self._readInvariant3(_model)
         }
         fileprivate static func _readInvariant4(_ _model: DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyDeclarationBeforeLowestIsPlaced`
+            return _model.`lowestIsTheFirstUnplacedDeclaration`
         }
         private static func _invariant4(in state: Snapshot, model _model: DependencyOrder,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1538,7 +1475,7 @@ package struct DependencyOrder {
             return Self._readInvariant7(_model)
         }
         public static var invariantProperties: [Property] {
-            [.cursorsStayInRange, .orderHoldsEachPlacedDeclarationOnce, .everyDependencyComesFirst, .eachPlacedDeclarationIsTheFirstReadyOne, .everyDeclarationBeforeLowestIsPlaced, .pathFollowsTheFirstUnplacedDependency, .finishedRunHasAnOrderOrACycle, .cycleIsFirstRepeatedPathSuffix]
+            [.cursorsStayInRange, .orderHoldsEachPlacedDeclarationOnce, .everyDependencyComesFirst, .eachPlacedDeclarationIsTheFirstReadyOne, .lowestIsTheFirstUnplacedDeclaration, .pathFollowsTheFirstUnplacedDependency, .finishedRunHasAnOrderOrACycle, .cycleIsFirstRepeatedPathSuffix]
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
@@ -1557,8 +1494,8 @@ package struct DependencyOrder {
             if SwiftTLA._nativeSetContains(checking, .eachPlacedDeclarationIsTheFirstReadyOne), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .eachPlacedDeclarationIsTheFirstReadyOne)
             }
-            if SwiftTLA._nativeSetContains(checking, .everyDeclarationBeforeLowestIsPlaced), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .everyDeclarationBeforeLowestIsPlaced)
+            if SwiftTLA._nativeSetContains(checking, .lowestIsTheFirstUnplacedDeclaration), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .lowestIsTheFirstUnplacedDeclaration)
             }
             if SwiftTLA._nativeSetContains(checking, .pathFollowsTheFirstUnplacedDependency), try !Self._invariant5(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .pathFollowsTheFirstUnplacedDependency)
@@ -1593,8 +1530,20 @@ package struct DependencyOrder {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
-                        true
+            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "placeFirstReady or startCycle or extendPath or copy", isStrong: false, matches: { action in
+                        if case .placeFirstReady = action {
+                            return true
+                        };
+                        if case .startCycle = action {
+                            return true
+                        };
+                        if case .extendPath = action {
+                            return true
+                        };
+                        if case .copy = action {
+                            return true
+                        };
+                        return false
                     }, changes: nil)]
 
             return _fairness.sorted {
@@ -1614,7 +1563,7 @@ package struct DependencyOrder {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
             return [:]
         }
-        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
         }
         var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1630,109 +1579,34 @@ package struct DependencyOrder {
             case location2 = 2
             case location3 = 3
             case location4 = 4
-            case location5 = 5
-            case location6 = 6
-            case location7 = 7
-            case location8 = 8
-            case location9 = 9
         }
         public typealias SystemModel = DependencyOrder
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["Terminating": "Terminating", "advance": "advance", "check": "check", "copy": "copy", "enterPath": "enterPath", "finish": "finish", "follow": "follow", "place": "place", "scan": "scan", "startCycle": "startCycle"]
+            [:]
         }
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
-            State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle, pc: _model.pc)
+            State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle)
         }
 
-        @_documentation(visibility: internal)
-        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            try configuration.formalParameters()
-        }
-        @_documentation(visibility: internal)
-        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-            guard _saved.entries.count == 10 else {
-                return nil
-            }
-            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.rank) else {
-                return nil
-            }
-            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.onPath) else {
-                return nil
-            }
-            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.order) else {
-                return nil
-            }
-            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.lowest) else {
-                return nil
-            }
-            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.candidate) else {
-                return nil
-            }
-            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.edge) else {
-                return nil
-            }
-            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.path) else {
-                return nil
-            }
-            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.cursor) else {
-                return nil
-            }
-            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.cycle) else {
-                return nil
-            }
-            guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: _execution.state.pc) else {
-                return nil
-            }
-            let _result = Self(execution: Snapshot(state: State(rank: _field0, onPath: _field1, order: _field2, lowest: _field3, candidate: _field4, edge: _field5, path: _field6, cursor: _field7, cycle: _field8, pc: _field9)), configuration: configuration)
-            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-                return nil
-            }
-            return _result
-        }
+
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            try _formalCall(for: action)
+            guard Self._isInput(action) else {
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+            }
+            return try _formalCall(for: action)
         }
         /// The model's actions, as a model holding it names them.
         @dynamicMemberLookup
         public struct SystemActions: Sendable {
             public init() {
             }
-            public var scan: SwiftTLA.SystemAction<Action> {
-                .init(Action.scan)
-            }
-            public var finish: SwiftTLA.SystemAction<Action> {
-                .init(Action.finish)
-            }
-            public var check: SwiftTLA.SystemAction<Action> {
-                .init(Action.check)
-            }
-            public var place: SwiftTLA.SystemAction<Action> {
-                .init(Action.place)
-            }
-            public var advance: SwiftTLA.SystemAction<Action> {
-                .init(Action.advance)
-            }
-            public var startCycle: SwiftTLA.SystemAction<Action> {
-                .init(Action.startCycle)
-            }
-            public var enterPath: SwiftTLA.SystemAction<Action> {
-                .init(Action.enterPath)
-            }
-            public var follow: SwiftTLA.SystemAction<Action> {
-                .init(Action.follow)
-            }
-            public var copy: SwiftTLA.SystemAction<Action> {
-                .init(Action.copy)
-            }
-            public var Terminating: SwiftTLA.SystemAction<Action> {
-                .init(Action.Terminating)
-            }
+
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
                 SwiftTLA.SystemNoAction()
             }
@@ -1743,14 +1617,57 @@ package struct DependencyOrder {
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
             (self, [])
         }
-
+        @_documentation(visibility: internal)
+        public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+            4
+        }
+        @_documentation(visibility: internal)
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+            -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            switch number {
+            case 1:
+                return try _systemTurnSteps {
+                    if case .placeFirstReady = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 2:
+                return try _systemTurnSteps {
+                    if case .startCycle = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 3:
+                return try _systemTurnSteps {
+                    if case .extendPath = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 4:
+                return try _systemTurnSteps {
+                    if case .copy = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            default:
+                return []
+            }
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> DependencyOrder {
             try Self._authoredModel(_execution, configuration: configuration)
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: DependencyOrder) throws -> Self {
-            Self(execution: Snapshot(state: State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle, pc: _model.pc)), configuration: configuration)
+            Self(execution: Snapshot(state: State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle), _value_pc_9: _execution._value_pc_9), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: DependencyOrder, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> DependencyOrder {
@@ -1761,94 +1678,29 @@ package struct DependencyOrder {
                     SwiftTLA._nativeFormalInt(element)
                 })
         }
-        private static func _nativeFormalValue1(_ value: Location) throws -> SwiftTLA.TLAValue {
-            return try { () throws -> SwiftTLA.TLAValue in
-                switch value {
-                case .`done`:
-                    return SwiftTLA._nativeFormalString("Done")
-                case .`advance`:
-                    return SwiftTLA._nativeFormalString("advance")
-                case .`check`:
-                    return SwiftTLA._nativeFormalString("check")
-                case .`copy`:
-                    return SwiftTLA._nativeFormalString("copy")
-                case .`enterPath`:
-                    return SwiftTLA._nativeFormalString("enterPath")
-                case .`finish`:
-                    return SwiftTLA._nativeFormalString("finish")
-                case .`follow`:
-                    return SwiftTLA._nativeFormalString("follow")
-                case .`place`:
-                    return SwiftTLA._nativeFormalString("place")
-                case .`scan`:
-                    return SwiftTLA._nativeFormalString("scan")
-                case .`startCycle`:
-                    return SwiftTLA._nativeFormalString("startCycle")
-                }
-            }()
-        }
-        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.integer(value)
         }
-        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, DependencyOrder.Machine._nativeFormalVisit2)
+        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.sequence(value, DependencyOrder.Machine._nativeFormalVisit1)
         }
-        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("advance"))
-        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("check"))
-        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("copy"))
-        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("enterPath"))
-        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("finish"))
-        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("follow"))
-        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("place"))
-        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("scan"))
-        private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("startCycle"))
-        private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Location, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("placeFirstReady"))
+        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("startCycle"))
+        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("extendPath"))
+        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("copy"))
+        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+        private static func _nativeFormalVisit8<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
-            case .`done`:
+            case .location0:
+                try out.literal(DependencyOrder.Machine._nativeFormalLiteral3)
+            case .location1:
                 try out.literal(DependencyOrder.Machine._nativeFormalLiteral4)
-            case .`advance`:
+            case .location2:
                 try out.literal(DependencyOrder.Machine._nativeFormalLiteral5)
-            case .`check`:
+            case .location3:
                 try out.literal(DependencyOrder.Machine._nativeFormalLiteral6)
-            case .`copy`:
+            case .location4:
                 try out.literal(DependencyOrder.Machine._nativeFormalLiteral7)
-            case .`enterPath`:
-                try out.literal(DependencyOrder.Machine._nativeFormalLiteral8)
-            case .`finish`:
-                try out.literal(DependencyOrder.Machine._nativeFormalLiteral9)
-            case .`follow`:
-                try out.literal(DependencyOrder.Machine._nativeFormalLiteral10)
-            case .`place`:
-                try out.literal(DependencyOrder.Machine._nativeFormalLiteral11)
-            case .`scan`:
-                try out.literal(DependencyOrder.Machine._nativeFormalLiteral12)
-            case .`startCycle`:
-                try out.literal(DependencyOrder.Machine._nativeFormalLiteral13)
-            }
-        }
-        private static func _nativeValueRank15(_ value: Location) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`done`:
-                return 0
-            case .`advance`:
-                return 1
-            case .`check`:
-                return 2
-            case .`copy`:
-                return 3
-            case .`enterPath`:
-                return 4
-            case .`finish`:
-                return 5
-            case .`follow`:
-                return 6
-            case .`place`:
-                return 7
-            case .`scan`:
-                return 8
-            case .`startCycle`:
-                return 9
             }
         }
     }
@@ -1880,8 +1732,52 @@ package struct DependencyOrder {
                     Machine._readInvariant3($0)
                 })
         }
-        static var `everyDeclarationBeforeLowestIsPlaced`: Self {
-            Self(.everyDeclarationBeforeLowestIsPlaced, read: {
+        static var `lowestIsTheFirstUnplacedDeclaration`: Self {
+            Self(.lowestIsTheFirstUnplacedDeclaration, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `pathFollowsTheFirstUnplacedDependency`: Self {
+            Self(.pathFollowsTheFirstUnplacedDependency, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    public struct SnapshotInvariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `cursorsStayInRange`: Self {
+            Self(.cursorsStayInRange, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `orderHoldsEachPlacedDeclarationOnce`: Self {
+            Self(.orderHoldsEachPlacedDeclarationOnce, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `everyDependencyComesFirst`: Self {
+            Self(.everyDependencyComesFirst, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `eachPlacedDeclarationIsTheFirstReadyOne`: Self {
+            Self(.eachPlacedDeclarationIsTheFirstReadyOne, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `lowestIsTheFirstUnplacedDeclaration`: Self {
+            Self(.lowestIsTheFirstUnplacedDeclaration, read: {
                     Machine._readInvariant4($0)
                 })
         }
@@ -1902,42 +1798,7 @@ package struct DependencyOrder {
         }
     }
 
-    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        var _all = true
-        if !Machine._readInvariant0(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant1(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant2(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant3(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant4(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant5(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant6(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant7(_value) {
-            _all = false
-        }
-        return _all
-    }
-
-    init(count: Int, offsets: [Int], targets: [Int], rank: [Int], onPath: [Int], order: [Int], lowest: Int, candidate: Int, edge: Int, path: [Int], cursor: Int, cycle: [Int], pc: Location) {
+    init(count: Int, offsets: [Int], targets: [Int], rank: [Int], onPath: [Int], order: [Int], lowest: Int, candidate: Int, edge: Int, path: [Int], cursor: Int, cycle: [Int]) {
         self.count = count
         self.offsets = offsets
         self.targets = targets
@@ -1950,17 +1811,16 @@ package struct DependencyOrder {
         self.path = path
         self.cursor = cursor
         self.cycle = cycle
-        self.pc = pc
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], rank _field3: @escaping (_Source) throws -> [Int], onPath _field4: @escaping (_Source) throws -> [Int], order _field5: @escaping (_Source) throws -> [Int], lowest _field6: @escaping (_Source) throws -> Int, candidate _field7: @escaping (_Source) throws -> Int, edge _field8: @escaping (_Source) throws -> Int, path _field9: @escaping (_Source) throws -> [Int], cursor _field10: @escaping (_Source) throws -> Int, cycle _field11: @escaping (_Source) throws -> [Int], pc _field12: @escaping (_Source) throws -> Location,
+    static func _swiftTLAProject<_Source, _Result>(
+        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], rank _field3: @escaping (_Source) throws -> [Int], onPath _field4: @escaping (_Source) throws -> [Int], order _field5: @escaping (_Source) throws -> [Int], lowest _field6: @escaping (_Source) throws -> Int, candidate _field7: @escaping (_Source) throws -> Int, edge _field8: @escaping (_Source) throws -> Int, path _field9: @escaping (_Source) throws -> [Int], cursor _field10: @escaping (_Source) throws -> Int, cycle _field11: @escaping (_Source) throws -> [Int],
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(count: _field0(()), offsets: _field1(()), targets: _field2(()))
         return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(rank: _field3(_snapshot), onPath: _field4(_snapshot), order: _field5(_snapshot), lowest: _field6(_snapshot), candidate: _field7(_snapshot), edge: _field8(_snapshot), path: _field9(_snapshot), cursor: _field10(_snapshot), cycle: _field11(_snapshot), pc: _field12(_snapshot))
-            return Machine._machineForRefinement(state, configuration: _configuration)
+            let state = try State(rank: _field3(_snapshot), onPath: _field4(_snapshot), order: _field5(_snapshot), lowest: _field6(_snapshot), candidate: _field7(_snapshot), edge: _field8(_snapshot), path: _field9(_snapshot), cursor: _field10(_snapshot), cycle: _field11(_snapshot))
+            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
         }
     }
 
@@ -1972,7 +1832,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("2ad732a854ac07a1c327105cc08e6e9ac09fb6afce391ca3fca225c6f2776e46", _build, [])
+        return ("8fc64ac50a04fc00b00f4ec5c3e5653b8aa7c108be3259df648e6491185110f8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1981,7 +1841,7 @@ package struct DependencyOrder {
         SwiftTLA.OwnedOutputGraph(
             model: "DependencyOrder",
             outputs: [],
-            actions: ["scan": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "check": .init(emits: [], calls: []), "place": .init(emits: [], calls: []), "advance": .init(emits: [], calls: []), "startCycle": .init(emits: [], calls: []), "enterPath": .init(emits: [], calls: []), "follow": .init(emits: [], calls: []), "copy": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            actions: [:],
             handlers: [],
             members: [:]
         )
@@ -1989,52 +1849,12 @@ package struct DependencyOrder {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("DependencyOrder.swift:DependencyOrder:9dffeb1c0233a44f")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("DependencyOrder.swift:DependencyOrder:58175c6d7df489ec")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("DependencyOrder", "9dffeb1c0233a44f")
-    }
-
-    func _swiftTLAChecks_scan() throws {
-        try SwiftTLA._when(pc == .scan)
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(pc == .finish)
-    }
-
-    func _swiftTLAChecks_check() throws {
-        try SwiftTLA._when(pc == .check)
-    }
-
-    func _swiftTLAChecks_place() throws {
-        try SwiftTLA._when(pc == .place)
-    }
-
-    func _swiftTLAChecks_advance() throws {
-        try SwiftTLA._when(pc == .advance)
-    }
-
-    func _swiftTLAChecks_startCycle() throws {
-        try SwiftTLA._when(pc == .startCycle)
-    }
-
-    func _swiftTLAChecks_enterPath() throws {
-        try SwiftTLA._when(pc == .enterPath)
-    }
-
-    func _swiftTLAChecks_follow() throws {
-        try SwiftTLA._when(pc == .follow)
-    }
-
-    func _swiftTLAChecks_copy() throws {
-        try SwiftTLA._when(pc == .copy)
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        ("DependencyOrder", "58175c6d7df489ec")
     }
 }
 
@@ -2047,14 +1867,10 @@ extension DependencyOrder.Configuration {
                   targets: Array(dependencies.joined()))
     }
 
-    /// A step limit no run reaches. Each placement takes a `scan`, a `check` for each declaration from
-    /// `lowest` on, a `place` and an `advance` for each declaration it moves past. A run that finds no
-    /// ready declaration takes a `check` for each declaration, and the cycle walk a step for each
-    /// declaration and each dependency, and a `copy` for each declaration.
-    package var stepBound: Int { (count + 4) * (count + 4) + 2 * targets.count + 8 }
-}
-
-extension DependencyOrder.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+    /// A step limit no run reaches. `placeFirstReady` runs once for each declaration and once more, and
+    /// `startCycle` once. The walk enters each declaration at most once, then stops on a repeat, and `copy`
+    /// takes a step for each declaration on the path and one to close the cycle.
+    package var stepBound: Int { 3 * count + 5 }
 }
 
 extension DependencyOrder.State: SwiftTLA._AuthoredModelState {
@@ -2067,7 +1883,7 @@ extension DependencyOrder: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel 
 }
 
 extension DependencyOrder {
-    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+    private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
         self.`rank` = _swiftTLAState.`rank`
         self.`onPath` = _swiftTLAState.`onPath`
         self.`order` = _swiftTLAState.`order`
@@ -2077,9 +1893,11 @@ extension DependencyOrder {
         self.`path` = _swiftTLAState.`path`
         self.`cursor` = _swiftTLAState.`cursor`
         self.`cycle` = _swiftTLAState.`cycle`
-        self.`pc` = _swiftTLAState.`pc`
         self.`count` = _swiftTLAConfiguration.`count`
         self.`offsets` = _swiftTLAConfiguration.`offsets`
         self.`targets` = _swiftTLAConfiguration.`targets`
+        if let _swiftTLALoadedPosition {
+            self._swiftTLAPosition = _swiftTLALoadedPosition
+        }
     }
 }

@@ -60,20 +60,20 @@ package struct MultiCarElevator {
         cars = #anyOf(TotalMap.all(from: carIDs, to: Self.initialCars(floorCount)))
     }
 
-    static let directions = Set([Direction.up, Direction.down])
+    static let directions = Set([Direction.up, .down])
     var floors: Set<Int> { Set(1...floorCount) }
 
     static func initialRiders(_ floorCount: Int) -> Set<Rider> {
         let floors = Set(1...floorCount)
         return Set(floors.flatMap { floor in floors.map { destination in
-            Rider(location: Location.floor(floor), destination: destination, waiting: false)
+            Rider(location: .floor(floor), destination: destination, waiting: false)
         } })
     }
 
     static func initialCars(_ floorCount: Int) -> Set<Car> {
         let floors = Set(1...floorCount)
         return Set(floors.map { floor in
-            Car(floor: floor, direction: Direction.stationary, doorsOpen: false, buttonsPressed: Set<Int>())
+            Car(floor: floor, direction: .stationary, doorsOpen: false, buttonsPressed: Set<Int>())
         })
     }
 
@@ -84,34 +84,32 @@ package struct MultiCarElevator {
     static func distance(_ first: Int, _ second: Int) -> Int { first > second ? first - second : second - first }
 
     static func direction(_ current: Int, _ destination: Int) -> Direction {
-        destination > current ? Direction.up : Direction.down
+        destination > current ? .up : .down
     }
 
     static func canService(_ car: Car, _ call: Call) -> Bool {
         car.floor == call.floor && car.direction == call.direction
     }
 
-    static func waitingRiders(
-        _ people: Set<PersonID>, _ riders: TotalMap<PersonID, Rider>, _ floor: Int, _ travel: Direction
-    ) -> Set<PersonID> {
-        people.filter { p in
-            riders[p].location == Location.floor(floor) && riders[p].waiting
-                && direction(floor, riders[p].destination) == travel
+    /// The people waiting at `floor` to travel in direction `travel`: upstream's `PeopleWaiting[f, d]`.
+    private func waitingRiders(at floor: Int, going travel: Direction) -> Set<PersonID> {
+        people.filter { person in
+            riders[person].location == .floor(floor) && riders[person].waiting
+                && Self.direction(floor, riders[person].destination) == travel
         }
     }
 
     @TLAName("PickNewDestination") @Action mutating func pickNewDestination(@In(\Self.people) person: PersonID) throws {
-        try #when(!riders[person].waiting && floors.contains { floor in riders[person].location == Location.floor(floor) })
+        try #when(!riders[person].waiting && floors.contains { floor in riders[person].location == .floor(floor) })
         let floor = try #oneOf(floors)
-        try #when(riders[person].location != Location.floor(floor))
+        try #when(riders[person].location != .floor(floor))
         riders[person].destination = floor
     }
 
     @Fair(.each) @TLAName("CallElevator") @Action
     mutating func callElevator(@In(\Self.people) person: PersonID) throws {
         let rider = riders[person]
-        try #when(!rider.waiting && rider.location != Location.floor(rider.destination))
-        // A person who is not waiting is on a floor: entering a car needs waiting, and leaving one clears it.
+        try #when(!rider.waiting && rider.location != .floor(rider.destination))
         switch rider.location {
         case .floor(let floor):
             let call = Call(floor: floor, direction: Self.direction(floor, rider.destination))
@@ -119,7 +117,11 @@ package struct MultiCarElevator {
                 calls.insert(call)
             }
             riders[person].waiting = true
-        default: break
+        case .car:
+            // Upstream reads the location as a floor without testing it. A rider who is not waiting always stands
+            // on a floor, because boarding needs `waiting` and only leaving a car clears it, so this arm only
+            // makes the switch exhaustive: it refuses rather than take a step.
+            try #when(false)
         }
     }
 
@@ -136,13 +138,14 @@ package struct MultiCarElevator {
     @Fair(.each) @TLAName("EnterElevator") @Action
     mutating func enterElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]
-        let gettingOn = Self.waitingRiders(people, riders, current.floor, current.direction)
+        let gettingOn = waitingRiders(at: current.floor, going: current.direction)
         try #when(current.doorsOpen && current.direction != .stationary && !gettingOn.isEmpty)
         let destinations = Set(gettingOn.map { person in riders[person].destination })
         cars[car].buttonsPressed.formUnion(destinations)
+        // Everyone in `gettingOn` boards in this one step. A step has no loop, so the map is rebuilt whole.
         riders = TotalMap(keys: people) { person in
             gettingOn.contains(person)
-                ? Rider(location: Location.car(car), destination: riders[person].destination, waiting: riders[person].waiting)
+                ? Rider(location: .car(car), destination: riders[person].destination, waiting: riders[person].waiting)
                 : riders[person]
         }
     }
@@ -151,12 +154,13 @@ package struct MultiCarElevator {
     mutating func exitElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]
         let gettingOff = people.filter { person in
-            riders[person].location == Location.car(car) && riders[person].destination == current.floor
+            riders[person].location == .car(car) && riders[person].destination == current.floor
         }
         try #when(current.doorsOpen && !gettingOff.isEmpty)
+        // Everyone in `gettingOff` leaves in this one step, so the map is rebuilt whole as in `enterElevator`.
         riders = TotalMap(keys: people) { person in
             gettingOff.contains(person)
-                ? Rider(location: Location.floor(current.floor), destination: riders[person].destination, waiting: false)
+                ? Rider(location: .floor(current.floor), destination: riders[person].destination, waiting: false)
                 : riders[person]
         }
     }
@@ -186,7 +190,7 @@ package struct MultiCarElevator {
         let current = cars[car]
         let next = current.direction == .up ? current.floor + 1 : current.floor - 1
         try #when(!current.doorsOpen && !isEnabled(.action(.openElevatorDoors(car: car))) && !floors.contains(next))
-        cars[car].direction = Direction.stationary
+        cars[car].direction = .stationary
     }
 
     @Fair(.strong, .each) @TLAName("DispatchElevator") @Action
@@ -212,8 +216,8 @@ package struct MultiCarElevator {
         Set(riders.keys) == people && Set(cars.keys) == carIDs && calls.isSubset(of: possibleCalls)
             && people.allSatisfy { person in
                 floors.contains(riders[person].destination)
-                    && (floors.contains { floor in riders[person].location == Location.floor(floor) }
-                        || carIDs.contains { car in riders[person].location == Location.car(car) })
+                    && (floors.contains { floor in riders[person].location == .floor(floor) }
+                        || carIDs.contains { car in riders[person].location == .car(car) })
             }
             && carIDs.allSatisfy { car in
                 floors.contains(cars[car].floor)
@@ -223,23 +227,23 @@ package struct MultiCarElevator {
 
     @TLAName("SafetyInvariant") @Invariant var safetyInvariant: Bool {
         carIDs.allSatisfy { car in cars[car].buttonsPressed.allSatisfy { floor in
-            people.contains { person in riders[person].location == Location.car(car) && riders[person].destination == floor }
+            people.contains { person in riders[person].location == .car(car) && riders[person].destination == floor }
         } } && people.allSatisfy { person in carIDs.allSatisfy { car in
-            riders[person].location != Location.car(car) || cars[car].floor == riders[person].destination
+            riders[person].location != .car(car) || cars[car].floor == riders[person].destination
                 || cars[car].direction == Self.direction(cars[car].floor, riders[person].destination)
-        } } && calls.allSatisfy { call in !Self.waitingRiders(people, riders, call.floor, call.direction).isEmpty }
+        } } && calls.allSatisfy { call in !waitingRiders(at: call.floor, going: call.direction).isEmpty }
     }
 
     // Floor zero selects the rider's arrival obligation, which reads only the person field.
     var subjects: Set<LivenessSubject> {
-        Set(possibleCalls.map { call in LivenessSubject(floor: call.floor, direction: call.direction, person: PersonID.p1) })
-            .union(Set(people.map { person in LivenessSubject(floor: 0, direction: Direction.stationary, person: person) }))
+        Set(possibleCalls.map { call in LivenessSubject(floor: call.floor, direction: call.direction, person: .p1) })
+            .union(Set(people.map { person in LivenessSubject(floor: 0, direction: .stationary, person: person) }))
     }
 
     @TLAName("TemporalInvariant") @Temporal func temporalInvariant(@In(\Self.subjects) subject: LivenessSubject) -> TemporalProperty {
         .conditional(subject.floor == 0,
             then: .leadsTo(riders[subject.person].waiting,
-                riders[subject.person].location == Location.floor(riders[subject.person].destination)),
+                riders[subject.person].location == .floor(riders[subject.person].destination)),
             else: .leadsTo(calls.contains { call in call.floor == subject.floor && call.direction == subject.direction },
                 carIDs.contains { car in cars[car].floor == subject.floor && cars[car].direction == subject.direction }))
     }

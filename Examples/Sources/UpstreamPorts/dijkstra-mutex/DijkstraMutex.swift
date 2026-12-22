@@ -142,7 +142,8 @@ package struct DijkstraMutexModel {
     @TLAName("ncs")
     @Step private func nonCritical(_ process: Process) {}
 
-    @Fairness var NonCriticalMayStutter: FairnessRule<Action> { .excluding([.nonCritical]) }
+    @TLAName("NonCriticalMayStutter") @Fairness
+    var nonCriticalMayStutter: FairnessRule<Action> { .excluding([.nonCritical]) }
 
     @TLAName("MutualExclusion") @Invariant var mutualExclusion: Bool {
         processes.allSatisfy { first in

@@ -414,31 +414,46 @@ extension StateMachine {
         _ visit: (Action, Self) throws -> Bool,
         onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool
     ) throws -> Bool {
-        var found = false
-        for action in try actionCandidates() {
-            var keepGoing = true
-            var callbackFailed = false
-            do {
-                let actionFound = try visitSuccessors(for: action, checking: &context) { successor in
-                    found = true
-                    do {
-                        keepGoing = try visit(action, successor)
-                        return keepGoing
-                    } catch {
-                        callbackFailed = true
-                        throw error
-                    }
-                }
-                found = found || actionFound
-                if !keepGoing { return found }
-            } catch let failure as MachineActionEvaluationFailure<Action>
-                where !callbackFailed && failure.reason.isModelEvaluationFailure {
-                if try !onEvaluationFailure(failure.action, failure.reason) { return found }
-            } catch let reason as NativeMachineEvaluationError where !callbackFailed && reason.isModelEvaluationFailure {
-                if try !onEvaluationFailure(action, reason) { return found }
-            }
+        try visitValidationCandidates(actionCandidates(), visit, onEvaluationFailure: onEvaluationFailure) { action, yield in
+            try visitSuccessors(for: action, checking: &context, yield)
         }
-        return found
+    }
+
+    /// Keep action order and distinguish evaluation failures from throws in
+    /// the consumer, whether the machine produces one action or a whole row.
+    func visitValidationCandidates(
+        _ candidates: [Action], _ visit: (Action, Self) throws -> Bool,
+        onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool,
+        outcomes: (Action, (Self) throws -> Bool) throws -> Bool
+    ) throws -> Bool {
+        // Every candidate invokes its visitor synchronously before returning.
+        try withoutActuallyEscaping(visit) { visit in
+            var found = false
+            for action in candidates {
+                var keepGoing = true
+                var callbackFailed = false
+                do {
+                    let actionFound = try outcomes(action) { successor in
+                        found = true
+                        do {
+                            keepGoing = try visit(action, successor)
+                            return keepGoing
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
+                    found = found || actionFound
+                    if !keepGoing { return found }
+                } catch let failure as MachineActionEvaluationFailure<Action>
+                    where !callbackFailed && failure.reason.isModelEvaluationFailure {
+                    if try !onEvaluationFailure(failure.action, failure.reason) { return found }
+                } catch let reason as NativeMachineEvaluationError where !callbackFailed && reason.isModelEvaluationFailure {
+                    if try !onEvaluationFailure(action, reason) { return found }
+                }
+            }
+            return found
+        }
     }
 }
 

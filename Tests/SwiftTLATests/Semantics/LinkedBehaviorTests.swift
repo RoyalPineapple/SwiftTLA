@@ -41,7 +41,7 @@ struct LinkedBehaviorTests {
 
     private func archive(_ order: [Int], reply: Int = 2, duplicate: Bool = false) throws -> LinkedArchive {
         let captured = try material(order, reply: reply, duplicate: duplicate)
-        let relation = try captured.graph.partition()
+        let relation = try captured.graph.partition(budget: defaultCheckStateLimit)
         return try LinkedArchive(keys: captured.keys, graph: captured.graph, relation: relation)
     }
 
@@ -92,7 +92,7 @@ struct LinkedBehaviorTests {
     func rebindChangedReply() throws {
         let stored = try archive([0, 1, 2, 3], duplicate: true).validated()
         let changed = try material([3, 1, 2, 0], reply: 5, duplicate: true)
-        let partition = try changed.graph.partition()
+        let partition = try changed.graph.partition(budget: defaultCheckStateLimit)
         #expect(Set(partition.mapping).count == Set(stored.classes).count)
         #expect(throws: LinkedPlanError.self) {
             _ = try stored.checkedOrder(graph: changed.graph, keys: changed.keys)

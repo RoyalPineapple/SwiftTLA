@@ -5,7 +5,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/chang_roberts/ChangRoberts.tla.
 @TLAName("ChangRoberts") @TLAModel
 package struct ChangRobertsModel {
     package enum ProcessState: String, CaseIterable {
@@ -30,11 +29,16 @@ package struct ChangRobertsModel {
     }
 
     var nodes: ClosedRange<Int> { 1...nodeCount }
+
+    /// Upstream's `Id[node]`: Swift arrays count from 0, TLA+ sequences from 1.
+    func id(of node: Int) -> Int { nodeIDs[node - 1] }
+
+    /// Upstream's `succ`: the next node along the ring.
+    func successor(of node: Int) -> Int { node == nodeCount ? 1 : node + 1 }
+
     @Assumption var validIdentities: Bool {
         nodeCount > 0 && nodeIDs.count == nodeCount && nodes.allSatisfy { node in
-            nodeIDs[node - 1] >= 0 && nodes.allSatisfy { other in
-                node == other || nodeIDs[node - 1] != nodeIDs[other - 1]
-            }
+            id(of: node) >= 0 && nodes.allSatisfy { other in node == other || id(of: node) != id(of: other) }
         }
     }
 
@@ -46,42 +50,39 @@ package struct ChangRobertsModel {
 
     @TLAName("n0") @Step private mutating func sendIDIfInitiator(_ process: Int) {
         if initiators[process] {
-            let successor = process == nodeCount ? 1 : process + 1
-            messages[successor].insert(nodeIDs[process - 1])
+            messages[successor(of: process)].insert(id(of: process))
         }
     }
 
     @TLAName("n1") @Step private mutating func processIncomingID(_ process: Int) throws {
         let candidate = try #oneOf(messages[process])
-        let ownID = nodeIDs[process - 1]
         let remaining = messages[process].subtracting([candidate])
-        if status[process] == .lost || candidate < ownID {
-            let successor = process == nodeCount ? 1 : process + 1
-            // Self-relay removes and reinserts the same member in this turn.
-            if successor != process {
+        if status[process] == .lost || candidate < id(of: process) {
+            let next = successor(of: process)
+            // One assignment to `messages` per step: with one node the ID leaves and comes back, so nothing changes.
+            if next != process {
                 messages = TotalMap(keys: nodes) { node in
-                    node == process ? remaining
-                        : (node == successor ? messages[node].union([candidate]) : messages[node])
+                    node == process ? remaining : (node == next ? messages[node].union([candidate]) : messages[node])
                 }
             }
             status[process] = .lost
         } else {
             messages[process] = remaining
-            if candidate == ownID { status[process] = .won }
+            if candidate == id(of: process) { status[process] = .won }
         }
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(messages.keys) == Set(nodes) && Set(initiators.keys) == Set(nodes) && Set(status.keys) == Set(nodes)
             && nodes.allSatisfy { node in
-                messages[node].allSatisfy { message in nodes.contains { owner in message == nodeIDs[owner - 1] } }
+                messages[node].allSatisfy { message in nodes.contains { owner in message == id(of: owner) } }
             }
     }
 
     @TLAName("Correctness") @Invariant var correctness: Bool {
         nodes.allSatisfy { node in
             status[node] != .won || (initiators[node] && nodes.allSatisfy { other in
-                other == node || (status[other] == .lost && (!initiators[other] || nodeIDs[other - 1] > nodeIDs[node - 1]))
+                other == node || (status[other] == .lost && (!initiators[other] || id(of: other) > id(of: node)))
             })
         }
     }

@@ -4,6 +4,7 @@ import SwiftTLACompilerSupport
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
+import enum SwiftTLAGateCore.Gate
 
 public protocol AuthoredStateExpansion: MemberMacro, ExtensionMacro {}
 extension AuthoredStateExpansion {
@@ -93,6 +94,9 @@ public protocol FormalNameExpansion: PeerMacro {}
 extension FormalNameExpansion {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        if context.lexicalContext.first?.is(ExtensionDeclSyntax.self) == true, let message = Gate.markOutsideModel(node) {
+            throw SourceParseDiagnostic(message: message, source: node.trimmedDescription)
+        }
         // `@Action` and `@Invariant` mark a struct model's methods and properties; the compiler reads them from syntax.
         switch SourceDeclarationTypes.attributeName(node) {
         case "Refinement":

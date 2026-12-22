@@ -123,7 +123,7 @@ protocol LinkedProvider: Sendable {
     static func recipient(_ hops: ArraySlice<LinkedReturnAddress.Hop>, service: String, from role: String) -> [Int]?
     func returning(_ message: TransitionEffectObservation, to address: LinkedReturnAddress,
                    through boxes: ArraySlice<Int>) throws -> any SystemMemberMachine
-    func verify(_ turns: [RecordedTurn], property: Int) throws
+    func verify(_ turns: [RecordedTurn], property: Int?) throws
     func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool) throws -> [LinkedNode]
     func projected(by children: LinkedSearch) throws -> SystemMemberState
     var comparisonTypes: [any SystemMemberMachine.Type] { get }
@@ -131,9 +131,9 @@ protocol LinkedProvider: Sendable {
 }
 
 extension SystemMachine: LinkedProvider {
-    func verify(_ turns: [RecordedTurn], property: Int) throws {
+    func verify(_ turns: [RecordedTurn], property: Int?) throws {
         let replay = try SystemReplay<Spec>(configuration: configuration, copies: copyBounds,
-            turns: turns, cycleStart: nil, property: Array(Property.allCases)[property])
+            turns: turns, cycleStart: nil, property: property.map { Array(Property.allCases)[$0] })
         var value = replay.start
         try replay.run(&value)
     }

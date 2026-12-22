@@ -14,9 +14,9 @@
 ///
 /// Breadth-first search keeps a first-in, first-out queue of discovered states. All initial states have level 1. Each new state has a level one greater than the state that discovered it. The next state to expand is the oldest unexpanded state in the queue, so the search expands all shorter paths before longer ones.
 ///
-/// - `admit` and `admitState` read initial states in order and append each unique initial state.
+/// - `admit` reads initial states in order and appends each unique initial state.
 /// - `take` advances `head`, making the next queued state `current`.
-/// - `scan` reads each outgoing edge of `current` in order. `discover` records a target's level, its first parent and the edge from its parent, then appends it to the queue.
+/// - `scan` reads each outgoing edge of `current` in order. A new target gets its level, its first parent and the edge from its parent, and is appended to the queue.
 /// - A level of zero means unvisited. The recorded parent and edge of a visited state remain its first-discovered route.
 /// - When the goal is found, `startTrace` allocates one trace entry per level of the goal. `extendTrace` follows the parent links backward and writes the trace at those levels.
 ///
@@ -26,7 +26,7 @@
 ///
 /// `found` identifies a visited nonzero goal. `trace` is the chosen sequence of state IDs starting with an initial state. `traceEdges` gives the edge that reached each corresponding state, with zero at the first state. A goal of zero explores every reachable state and writes no trace.
 ///
-/// The invariants check unique queue entries, level order, root and edge tie-breaks, and discovery order. They check that fully expanded states have all successors visited and that earlier levels have been handled when the goal is found. They also check that the trace follows exactly the recorded parent links and ends at an initial state during its backward construction. These facts give a shortest trace with deterministic choice among equal lengths. `terminates` checks that the finite traversal and reconstruction end under the model's fairness assumption.
+/// The invariants check unique queue entries, level order, root and edge tie-breaks, and discovery order. They check that fully expanded states have all successors visited and that earlier levels have been handled when the goal is found. They also check that the trace follows exactly the recorded parent links and ends at an initial state during its backward construction. These facts give a shortest trace with deterministic choice among equal lengths. `terminates` checks that the traversal and reconstruction end: the process is weakly fair, so its steps keep running, and each one reads an initial state, a queued state, an edge or a trace entry.
 ///
 /// The steps of `ReachabilityGraph.trace(to:)` (ReachabilityGraph.swift) and where each one is here:
 ///
@@ -34,19 +34,19 @@
 /// |---------------------------------------------------------------------|------|
 /// | `guard transitions.index(forKey: target) != nil \|\| ...`           | the caller |
 /// | `let root = inGraph ? target : predecessors[target]?.source`, `guard let root` | the caller; `goal` is the number of `root` |
-/// | `var queue = initialOrder`                                          | `admit`, `admitState`: `queue.append(candidate)`, in the order of `initial` |
-/// | `var visited = Set(queue)`                                          | `admitState`: `level[candidate] = 1`; visited means a level above zero. A state listed twice is appended once: `trace(to:)` appends it twice, and expanding it again visits nothing new, so the trace is the same |
+/// | `var queue = initialOrder`                                          | `admit`: `queue.append(candidate)`, in the order of `initial` |
+/// | `var visited = Set(queue)`                                          | `admit`: `level[candidate] = 1`; visited means a level above zero. A state listed twice is appended once: `trace(to:)` appends it twice, and expanding it again visits nothing new, so the trace is the same |
 /// | `var paths: [Snapshot: (source, action)] = [:]`                     | `parent`, `parentEdge`, zero for no entry |
 /// | `var index = 0`                                                     | `head = 0` |
-/// | `while !visited.contains(root), index < queue.count`                | `take`: `head < queue.count && !found`; `admitState` sets `found` when the goal is an initial state |
+/// | `while !visited.contains(root), index < queue.count`                | `take`: `head < queue.count && !found`; `admit` sets `found` when the goal is an initial state |
 /// | `let source = queue[index]`, `index += 1`                           | `take`: `head += 1`, `current = queue[head]` |
 /// | `for edge in transitions[source] ?? []`, in list order              | `take`: `edge = offsets[current]`; `scan`: `candidate = targets[edge + 1]` while `edge < offsets[current + 1]` |
-/// | `where visited.insert(edge.target).inserted`                        | `scan`: `level[candidate] == 0` goes to `discover`; otherwise `edge += 1` and the next edge |
-/// | `paths[edge.target] = (source, edge.action)`                        | `discover`: `parent[candidate] = current`, `parentEdge[candidate] = edge + 1`, and `level` one more than `current`'s |
-/// | `if edge.target == root { break }`                                  | `discover`: `found = candidate == goal`; `scan` then goes to `take`, whose condition is false |
-/// | `queue.append(edge.target)`                                         | `discover`: `queue.append(candidate)`. The goal is appended too; no step takes it, because the search ends |
+/// | `where visited.insert(edge.target).inserted`                        | `scan`: `edge += 1`, then `level[candidate] == 0` |
+/// | `paths[edge.target] = (source, edge.action)`                        | `scan`: `parent[candidate] = current`, `parentEdge[candidate] = edge`, and `level` one more than `current`'s |
+/// | `if edge.target == root { break }`                                  | `scan`: `found = candidate == goal`, and `scan` returns false; `take` then returns false on `found` |
+/// | `queue.append(edge.target)`                                         | `scan`: `queue.append(candidate)`. The goal is appended too; no step takes it, because the search ends |
 /// | `guard visited.contains(root) else { throw ... }`                   | the caller, on `found == false` |
-/// | `var current = root`, `while let previous = paths[current]`         | `startTrace`: `walker = goal`; `walk`: `walker != 0` |
+/// | `var current = root`, `while let previous = paths[current]`         | `startTrace`: `walker = goal`; `extendTrace` returns `walker != 0` |
 /// | `path.append((previous.action, current))`, `current = previous.source` | `extendTrace`: `trace[level[walker]] = walker`, `traceEdges[level[walker]] = parentEdge[walker]`, `walker = parent[walker]` |
 /// | `path.append((nil, current))`                                       | `extendTrace` on the initial state, whose `parentEdge` is zero |
 /// | `path.reverse()`                                                    | none: entries are written at their level, so `trace` is already in initial-first order |
@@ -55,72 +55,8 @@
 /// So the model chooses the same trace as `trace(to:)`: initial states in order, sources in queue order,
 /// edges in list order, and the first way found to each state.
 ///
-/// Each `@Action` that writes an array element first checks its program counter.
-/// The generated machine then updates the array in place.
+/// No step refuses, so the generated machine updates each array in place.
 package struct ShortestTraceSearch {
-    package enum Location: String, CaseIterable, Sendable {
-        case admit, take, endSearch, finish, admitState, scan, discover, startTrace, walk, extendTrace
-        case done = "Done"
-
-        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
-            switch self {
-            case .admit:
-                return 0
-            case .take:
-                return 1
-            case .endSearch:
-                return 2
-            case .finish:
-                return 3
-            case .admitState:
-                return 4
-            case .scan:
-                return 5
-            case .discover:
-                return 6
-            case .startTrace:
-                return 7
-            case .walk:
-                return 8
-            case .extendTrace:
-                return 9
-            case .done:
-                return 10
-            }
-        }
-
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-            lhs._formalSetIndex == rhs._formalSetIndex
-        }
-
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(_formalSetIndex)
-        }
-
-        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-            lhs._formalSetIndex == rhs._formalSetIndex
-        }
-
-        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(value._formalSetIndex)
-        }
-
-        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.admit, .take, .endSearch, .finish, .admitState, .scan, .discover, .startTrace, .walk, .extendTrace, .done] as [Self])
-
-        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
-        }
-
-        public static var defaultValue: Self {
-            .admit
-        }
-
-        public static var finiteValues: [Self] {
-            [.admit, .take, .endSearch, .finish, .admitState, .scan, .discover, .startTrace, .walk, .extendTrace, .done]
-        }
-    }
-
     package let stateCount: Int
     /// One entry for each state and one more: the number of edges that leave earlier states.
     package let offsets: [Int]
@@ -159,7 +95,6 @@ package struct ShortestTraceSearch {
     /// For each entry of `trace`, the position in `targets` of the edge that leads to it. Zero for the
     /// initial state and for an entry not yet written.
     private(set) package var traceEdges: [Int] = []
-    private(set) package var pc: Location = .admit
 
     init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int) {
         self.stateCount = stateCount
@@ -181,117 +116,92 @@ package struct ShortestTraceSearch {
         let hasOrderedOffsets = hasEndpointOffsets && (0..<stateCount).allSatisfy { number in
             offsets[number] <= offsets[(number + 1)]
         }
-        let hasValidTargets = hasOrderedOffsets && (0..<targets.count).allSatisfy { position in
-            targets[position] >= 1 && targets[position] <= stateCount
+        let hasValidTargets = hasOrderedOffsets && (0..<targets.count).allSatisfy { slot in
+            targets[slot] >= 1 && targets[slot] <= stateCount
         }
-        let hasValidStarts = hasValidTargets && (0..<initial.count).allSatisfy { position in
-            initial[position] >= 1 && initial[position] <= stateCount
+        let hasValidStarts = hasValidTargets && (0..<initial.count).allSatisfy { slot in
+            initial[slot] >= 1 && initial[slot] <= stateCount
         }
         return hasValidStarts && goal >= 0 && goal <= stateCount
     }
 
-    mutating func admit() throws {
-        try SwiftTLA._when(pc == .admit)
-        if admitted < initial.count {
-            admitted += 1
-            candidate = initial[admitted - 1]
-            // An initial state listed twice is admitted once.
-            if level[candidate - 1] == 0 {
-                pc = .admitState
-            }
-        } else {
-            pc = .take
+    /// Admit the initial states, expand the queue one state at a time until it is empty or the goal is found, then
+    /// write the trace back from the goal.
+    private static func run() async throws {
+        while try await admit() {
         }
+        while try await take() {
+                    while try await scan() {
+                    }
+                }
+        if try await startTrace() {
+                    while try await extendTrace() {
+                    }
+                }
     }
 
-    mutating func take() throws {
-        try SwiftTLA._when(pc == .take)
-        if head < queue.count && !found {
-            head += 1
-            current = queue[head - 1]
-            edge = offsets[current - 1]
-            pc = .scan
-        } else {
-            pc = .endSearch
+    /// Reads the next initial state and visits it at level one, unless it is listed twice. False when every
+    /// initial state has been read.
+    private mutating func admit() -> Bool {
+        if admitted == initial.count {
+            return false
         }
-    }
-
-    mutating func endSearch() throws {
-        try SwiftTLA._when(pc == .endSearch)
-        if found {
-            pc = .startTrace
-        } else {
-            pc = .finish
+        admitted += 1
+        candidate = initial[admitted - 1]
+        if level[candidate - 1] == 0 {
+            level[candidate - 1] = 1
+            queue.append(candidate)
+            found = found || candidate == goal
         }
+        return true
     }
 
-    mutating func finish() throws {
-        try SwiftTLA._when(pc == .finish)
-        pc = .done
-    }
-
-    mutating func admitState() throws {
-        try SwiftTLA._when(pc == .admitState)
-        level[candidate - 1] = 1
-        queue.append(candidate)
-        found = found || candidate == goal
-        pc = .admit
-    }
-
-    mutating func scan() throws {
-        try SwiftTLA._when(pc == .scan)
-        if found || edge == offsets[current] {
-            pc = .take
-        } else {
-            candidate = targets[edge]
-            if level[candidate - 1] == 0 {
-                pc = .discover
-            } else {
-                edge += 1
-                pc = .scan
-            }
+    /// Takes the next state from the queue to read its edges. False when the queue is read or the goal is found.
+    private mutating func take() -> Bool {
+        if head == queue.count || found {
+            return false
         }
+        head += 1
+        current = queue[head - 1]
+        edge = offsets[current - 1]
+        return true
     }
 
-    mutating func discover() throws {
-        try SwiftTLA._when(pc == .discover)
-        level[candidate - 1] = level[current - 1] + 1
-        parent[candidate - 1] = current
-        parentEdge[candidate - 1] = edge + 1
-        queue.append(candidate)
-        found = candidate == goal
+    /// Reads the next edge of `current` and visits its target if it is new. False when every edge is read, and
+    /// at the edge that finds the goal.
+    private mutating func scan() -> Bool {
+        if edge == offsets[current] {
+            return false
+        }
+        candidate = targets[edge]
         edge += 1
-        pc = .scan
+        if level[candidate - 1] == 0 {
+            level[candidate - 1] = level[current - 1] + 1
+            parent[candidate - 1] = current
+            parentEdge[candidate - 1] = edge
+            queue.append(candidate)
+            found = candidate == goal
+        }
+        return !found
     }
 
-    mutating func startTrace() throws {
-        try SwiftTLA._when(pc == .startTrace)
+    /// Makes room for one trace entry for each level of the goal. False when the goal was not found.
+    private mutating func startTrace() -> Bool {
+        if !found {
+            return false
+        }
         trace = Array(repeating: 0, count: level[goal - 1])
         traceEdges = Array(repeating: 0, count: level[goal - 1])
         walker = goal
-        pc = .walk
+        return true
     }
 
-    mutating func walk() throws {
-        try SwiftTLA._when(pc == .walk)
-        if walker == 0 {
-            pc = .finish
-        } else {
-            pc = .extendTrace
-        }
-    }
-
-    mutating func extendTrace() throws {
-        try SwiftTLA._when(pc == .extendTrace)
+    /// Writes `walker` at its level and moves to the state it was found from. False after the initial state.
+    private mutating func extendTrace() -> Bool {
         trace[level[walker - 1] - 1] = walker
         traceEdges[level[walker - 1] - 1] = parentEdge[walker - 1]
         walker = parent[walker - 1]
-        pc = .walk
-    }
-
-    // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        return walker != 0
     }
 
     var cursorsStayInRange: Bool {
@@ -315,9 +225,9 @@ package struct ShortestTraceSearch {
 
     // The queue holds exactly the visited states, each one once.
     var queueHoldsEachVisitedStateOnce: Bool {
-        (0..<queue.count).allSatisfy { position in
-            level[queue[position] - 1] > 0
-                && queue.filter { number in number == queue[position] }.count == 1
+        (0..<queue.count).allSatisfy { slot in
+            level[queue[slot] - 1] > 0
+                && queue.filter { number in number == queue[slot] }.count == 1
         }
         && (0..<stateCount).allSatisfy { number in
             level[number] == 0 || queue.contains((number + 1))
@@ -327,8 +237,8 @@ package struct ShortestTraceSearch {
     // Breadth-first order: levels never fall along the queue, and the frontier spans at most
     // the level of the state being expanded and the next one.
     var queueIsInLevelOrder: Bool {
-        (1..<(1 < queue.count ? queue.count : 1)).allSatisfy { position in
-            level[queue[position - 1] - 1] <= level[queue[position] - 1]
+        (1..<(1 < queue.count ? queue.count : 1)).allSatisfy { slot in
+            level[queue[slot - 1] - 1] <= level[queue[slot] - 1]
         }
         && (head == 0
             || level[queue[queue.count - 1] - 1] <= level[current - 1] + 1)
@@ -337,16 +247,16 @@ package struct ShortestTraceSearch {
     /// All initial states are admitted before the first expansion, in their first-occurrence order. This also
     /// covers a successful search: a shorter path cannot be hidden in an initial state the search skipped.
     var initialRootsKeepFirstOccurrence: Bool {
-        let first = (0..<initial.count).map { position in position }.filter { position in
-            (0..<position).allSatisfy { earlier in initial[earlier] != initial[position] }
-        }.map { position in initial[position] }
-        return pc == .admit || pc == .admitState
+        let first = (0..<initial.count).map { slot in slot }.filter { slot in
+            (0..<slot).allSatisfy { earlier in initial[earlier] != initial[slot] }
+        }.map { slot in initial[slot] }
+        return position == .admit
             || (admitted == initial.count && queue.filter { node in level[node - 1] == 1 } == first)
     }
 
     func queuePrecedes(_ lhs: Int, _ rhs: Int) -> Bool {
-        (0..<queue.count).contains { position in
-            queue[position] == rhs && (0..<position).contains { earlier in queue[earlier] == lhs }
+        (0..<queue.count).contains { slot in
+            queue[slot] == rhs && (0..<slot).contains { earlier in queue[earlier] == lhs }
         }
     }
 
@@ -355,10 +265,10 @@ package struct ShortestTraceSearch {
     var parentsUseTheFirstOrderedEdge: Bool {
         (1..<stateCount + 1).allSatisfy { node in
             let source = parent[node - 1]
-            return level[node - 1] <= 1 || ((offsets[source - 1]..<parentEdge[node - 1] - 1).allSatisfy { position in
-                targets[position] != node
-            } && (0..<queue.count).allSatisfy { position in
-                let earlier = queue[position]
+            return level[node - 1] <= 1 || ((offsets[source - 1]..<parentEdge[node - 1] - 1).allSatisfy { slot in
+                targets[slot] != node
+            } && (0..<queue.count).allSatisfy { slot in
+                let earlier = queue[slot]
                 return level[earlier - 1] != level[source - 1] || !queuePrecedes(earlier, source)
                     || (offsets[earlier - 1]..<offsets[earlier]).allSatisfy { edge in targets[edge] != node }
             })
@@ -367,9 +277,9 @@ package struct ShortestTraceSearch {
 
     /// Equal-level queue entries are ordered by the queue position of their predecessors, then by edge order.
     var queueKeepsFirstDiscoveryOrder: Bool {
-        (1..<(1 < queue.count ? queue.count : 1)).allSatisfy { position in
-            let lhs = queue[position - 1]
-            let rhs = queue[position]
+        (1..<(1 < queue.count ? queue.count : 1)).allSatisfy { slot in
+            let lhs = queue[slot - 1]
+            let rhs = queue[slot]
             let before = parent[lhs - 1]
             let after = parent[rhs - 1]
             return level[lhs - 1] != level[rhs - 1] || level[rhs - 1] == 1
@@ -380,8 +290,8 @@ package struct ShortestTraceSearch {
     /// When a goal is discovered at level greater than one, every earlier level has been fully expanded.
     var foundGoalHasExpandedEarlierLevels: Bool {
         !found || level[goal - 1] == 1 || (head > 0 && level[current - 1] + 1 == level[goal - 1]
-            && (0..<queue.count).allSatisfy { position in
-                level[queue[position] - 1] >= level[current - 1] || position < head - 1
+            && (0..<queue.count).allSatisfy { slot in
+                level[queue[slot] - 1] >= level[current - 1] || slot < head - 1
             })
     }
 
@@ -404,10 +314,10 @@ package struct ShortestTraceSearch {
     // Every edge of a state taken from the queue before the current one leads to a visited
     // state no more than one level later. No shorter way to a state is left unread.
     var expandedStatesHaveEverySuccessorVisited: Bool {
-        (1..<(1 < head ? head : 1)).allSatisfy { position in
-            (offsets[queue[position - 1] - 1]..<offsets[queue[position - 1]]).allSatisfy { edge in
+        (1..<(1 < head ? head : 1)).allSatisfy { slot in
+            (offsets[queue[slot - 1] - 1]..<offsets[queue[slot - 1]]).allSatisfy { edge in
                 level[targets[edge] - 1] > 0
-                    && level[targets[edge] - 1] <= level[queue[position - 1] - 1] + 1
+                    && level[targets[edge] - 1] <= level[queue[slot - 1] - 1] + 1
             }
         }
     }
@@ -430,9 +340,9 @@ package struct ShortestTraceSearch {
     // state leads to a visited state. With the found-from states above, the visited states are
     // exactly the reachable states.
     var finishedSearchVisitedReachableStates: Bool {
-        pc != .done || found || (
-            (0..<initial.count).allSatisfy { position in
-                level[initial[position] - 1] == 1
+        position != .finished || found || (
+            (0..<initial.count).allSatisfy { slot in
+                level[initial[slot] - 1] == 1
             }
             && head == queue.count
             && (head == 0 || edge == offsets[current])
@@ -449,13 +359,13 @@ package struct ShortestTraceSearch {
     var traceFollowsTheStatesFoundFrom: Bool {
         traceEdges.count == trace.count
             && (trace.count == 0 || (found && trace.count == level[goal - 1]))
-            && (0..<trace.count).allSatisfy { position in
-                let traced = trace[position]
-                let tracedEdge = traceEdges[position]
+            && (0..<trace.count).allSatisfy { slot in
+                let traced = trace[slot]
+                let tracedEdge = traceEdges[slot]
                 let unwritten = traced == 0 && tracedEdge == 0
-                let reached = traced > 0 && level[traced - 1] == (position + 1) && tracedEdge == parentEdge[traced - 1]
-                return unwritten || (reached && ((position + 1) < trace.count || traced == goal)
-                    && ((position + 1) == trace.count || parent[trace[(position + 1)] - 1] == traced))
+                let reached = traced > 0 && level[traced - 1] == (slot + 1) && tracedEdge == parentEdge[traced - 1]
+                return unwritten || (reached && ((slot + 1) < trace.count || traced == goal)
+                    && ((slot + 1) == trace.count || parent[trace[(slot + 1)] - 1] == traced))
             }
     }
 
@@ -464,8 +374,8 @@ package struct ShortestTraceSearch {
     var traceIsWrittenFromTheGoalBack: Bool {
         walker == 0
             || (level[walker - 1] > 0 && level[walker - 1] <= trace.count
-                && (0..<trace.count).allSatisfy { position in
-                    (trace[position] == 0) == ((position + 1) <= level[walker - 1])
+                && (0..<trace.count).allSatisfy { slot in
+                    (trace[slot] == 0) == ((slot + 1) <= level[walker - 1])
                 }
                 && (level[walker - 1] == trace.count
                     || parent[trace[level[walker - 1]] - 1] == walker))
@@ -474,15 +384,15 @@ package struct ShortestTraceSearch {
     // A finished trace has every entry written, one for each level of the goal, and starts at an
     // initial state reached by no edge.
     var finishedTraceReachesAnInitialState: Bool {
-        pc != .done || (
+        position != .finished || (
             (!found && trace.count == 0)
                 || (found && walker == 0 && trace.count == level[goal - 1]
-                    && (0..<trace.count).allSatisfy { position in trace[position] > 0 }
+                    && (0..<trace.count).allSatisfy { slot in trace[slot] > 0 }
                     && level[trace[0] - 1] == 1 && traceEdges[0] == 0)
         )
     }
 
-    var terminates: TemporalProperty { .eventually(pc == .done) }
+    var terminates: TemporalProperty { .eventually(position == .finished) }
 
     package struct State {
         package var level: [Int]
@@ -498,63 +408,12 @@ package struct ShortestTraceSearch {
         package var walker: Int = 0
         package var trace: [Int] = []
         package var traceEdges: [Int] = []
-        package var pc: Location = .admit
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = ShortestTraceSearch(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
         }
-        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = ShortestTraceSearch(_swiftTLALoading: self, configuration: configuration)
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant4(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant5(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant6(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant7(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant8(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant9(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant10(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant11(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant12(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant13(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant14(_value) {
-                _all = false
-            }
-            return _all
-        }
 
-        public init(level: [Int], parent: [Int], parentEdge: [Int], queue: [Int] = [], admitted: Int = 0, head: Int = 0, current: Int = 0, edge: Int = 0, candidate: Int = 0, found: Bool = false, walker: Int = 0, trace: [Int] = [], traceEdges: [Int] = [], pc: Location = .admit) {
+        public init(level: [Int], parent: [Int], parentEdge: [Int], queue: [Int] = [], admitted: Int = 0, head: Int = 0, current: Int = 0, edge: Int = 0, candidate: Int = 0, found: Bool = false, walker: Int = 0, trace: [Int] = [], traceEdges: [Int] = []) {
             self.level = level
             self.parent = parent
             self.parentEdge = parentEdge
@@ -568,17 +427,16 @@ package struct ShortestTraceSearch {
             self.walker = walker
             self.trace = trace
             self.traceEdges = traceEdges
-            self.pc = pc
         }
 
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.level: .init(swiftName: "level", formalName: "level"), \State.parent: .init(swiftName: "parent", formalName: "parent"), \State.parentEdge: .init(swiftName: "parentEdge", formalName: "parentEdge"), \State.queue: .init(swiftName: "queue", formalName: "queue"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.head: .init(swiftName: "head", formalName: "head"), \State.current: .init(swiftName: "current", formalName: "current"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.found: .init(swiftName: "found", formalName: "found"), \State.walker: .init(swiftName: "walker", formalName: "walker"), \State.trace: .init(swiftName: "trace", formalName: "trace"), \State.traceEdges: .init(swiftName: "traceEdges", formalName: "traceEdges"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
+            [\State.level: .init(swiftName: "level", formalName: "level"), \State.parent: .init(swiftName: "parent", formalName: "parent"), \State.parentEdge: .init(swiftName: "parentEdge", formalName: "parentEdge"), \State.queue: .init(swiftName: "queue", formalName: "queue"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.head: .init(swiftName: "head", formalName: "head"), \State.current: .init(swiftName: "current", formalName: "current"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.found: .init(swiftName: "found", formalName: "found"), \State.walker: .init(swiftName: "walker", formalName: "walker"), \State.trace: .init(swiftName: "trace", formalName: "trace"), \State.traceEdges: .init(swiftName: "traceEdges", formalName: "traceEdges")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.level: "level", \State.parent: "parent", \State.parentEdge: "parentEdge", \State.queue: "queue", \State.admitted: "admitted", \State.head: "head", \State.current: "current", \State.edge: "edge", \State.candidate: "candidate", \State.found: "found", \State.walker: "walker", \State.trace: "trace", \State.traceEdges: "traceEdges", \State.pc: "pc"]
+            [\State.level: "level", \State.parent: "parent", \State.parentEdge: "parentEdge", \State.queue: "queue", \State.admitted: "admitted", \State.head: "head", \State.current: "current", \State.edge: "edge", \State.candidate: "candidate", \State.found: "found", \State.walker: "walker", \State.trace: "trace", \State.traceEdges: "traceEdges"]
         }
     }
 
@@ -617,14 +475,10 @@ package struct ShortestTraceSearch {
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {
         case admit = "admit"
         case take = "take"
-        case endSearch = "endSearch"
-        case finish = "finish"
-        case admitState = "admitState"
         case scan = "scan"
-        case discover = "discover"
         case startTrace = "startTrace"
-        case walk = "walk"
         case extendTrace = "extendTrace"
+
         case Terminating = "Terminating"
     }
 
@@ -639,12 +493,53 @@ package struct ShortestTraceSearch {
         }
     }
 
+    private static func admit() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func take() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func scan() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func startTrace() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    private static func extendTrace() async throws -> Bool {
+        SwiftTLA._unavailableProcessCall()
+    }
+
+    enum Position: Hashable, Sendable, CaseIterable {
+        case admit
+        case take
+        case scan
+        case startTrace
+        case extendTrace
+        case finished
+    }
+
+    var _swiftTLAPosition: Position = .admit
+
+    /// Where the process stands: the step it awaits next, or `.finished`.
+    var position: Position {
+        _swiftTLAPosition
+    }
+
+    /// The step the machine takes once the process has finished: it changes nothing.
+    mutating func _swiftTLATerminating() throws {
+        try SwiftTLA._when(_swiftTLAPosition == .finished)
+    }
+
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = ShortestTraceSearch.State
         public typealias Action = ShortestTraceSearch.Action
         public typealias Configuration = ShortestTraceSearch.Configuration
         fileprivate static var _configurationIdentity: String {
-            "1f86082790e09e312b293454151c5af98a937444fa693226bdf4a8ab7f69d65f"
+            "28f305c2d6ba7c508c31952c285fd03e10a77dd98db74eced4d8d990b1df0b3e"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`stateCount`: .init(swiftName: "stateCount", formalName: "stateCount"),
@@ -737,27 +632,27 @@ package struct ShortestTraceSearch {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "ShortestTraceSearch.swift", line: 242, column: 5, endLine: 259, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .queueHoldsEachVisitedStateOnce: .init(file: "ShortestTraceSearch.swift", line: 262, column: 5, endLine: 270, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .queueIsInLevelOrder: .init(file: "ShortestTraceSearch.swift", line: 274, column: 5, endLine: 280, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .initialRootsKeepFirstOccurrence: .init(file: "ShortestTraceSearch.swift", line: 284, column: 5, endLine: 290, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .parentsUseTheFirstOrderedEdge: .init(file: "ShortestTraceSearch.swift", line: 300, column: 5, endLine: 311, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .queueKeepsFirstDiscoveryOrder: .init(file: "ShortestTraceSearch.swift", line: 314, column: 5, endLine: 323, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .foundGoalHasExpandedEarlierLevels: .init(file: "ShortestTraceSearch.swift", line: 326, column: 5, endLine: 331, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .levelIsOneMoreThanTheLevelOfTheStateFoundFrom: .init(file: "ShortestTraceSearch.swift", line: 335, column: 5, endLine: 347, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .expandedStatesHaveEverySuccessorVisited: .init(file: "ShortestTraceSearch.swift", line: 351, column: 5, endLine: 358, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .readEdgesOfTheCurrentStateLeadToVisitedStates: .init(file: "ShortestTraceSearch.swift", line: 361, column: 5, endLine: 367, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .foundMeansTheGoalIsVisited: .init(file: "ShortestTraceSearch.swift", line: 369, column: 5, endLine: 371, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .finishedSearchWithoutTheGoalVisitedEveryReachableState: .init(file: "ShortestTraceSearch.swift", line: 377, column: 5, endLine: 390, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .traceFollowsTheStatesFoundFrom: .init(file: "ShortestTraceSearch.swift", line: 394, column: 5, endLine: 405, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .traceIsWrittenFromTheGoalBack: .init(file: "ShortestTraceSearch.swift", line: 409, column: 5, endLine: 417, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                .finishedTraceReachesAnInitialState: .init(file: "ShortestTraceSearch.swift", line: 421, column: 5, endLine: 428, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift")]
+            [.cursorsStayInRange: .init(file: "ShortestTraceSearch.swift", line: 206, column: 5, endLine: 223, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .queueHoldsEachVisitedStateOnce: .init(file: "ShortestTraceSearch.swift", line: 226, column: 5, endLine: 234, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .queueIsInLevelOrder: .init(file: "ShortestTraceSearch.swift", line: 238, column: 5, endLine: 244, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .initialRootsKeepFirstOccurrence: .init(file: "ShortestTraceSearch.swift", line: 248, column: 5, endLine: 254, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .parentsUseTheFirstOrderedEdge: .init(file: "ShortestTraceSearch.swift", line: 264, column: 5, endLine: 275, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .queueKeepsFirstDiscoveryOrder: .init(file: "ShortestTraceSearch.swift", line: 278, column: 5, endLine: 287, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .foundGoalHasExpandedEarlierLevels: .init(file: "ShortestTraceSearch.swift", line: 290, column: 5, endLine: 295, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .levelIsOneMoreThanTheLevelOfTheStateFoundFrom: .init(file: "ShortestTraceSearch.swift", line: 299, column: 5, endLine: 311, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .expandedStatesHaveEverySuccessorVisited: .init(file: "ShortestTraceSearch.swift", line: 315, column: 5, endLine: 322, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .readEdgesOfTheCurrentStateLeadToVisitedStates: .init(file: "ShortestTraceSearch.swift", line: 325, column: 5, endLine: 331, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .foundMeansTheGoalIsVisited: .init(file: "ShortestTraceSearch.swift", line: 333, column: 5, endLine: 335, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .finishedSearchWithoutTheGoalVisitedEveryReachableState: .init(file: "ShortestTraceSearch.swift", line: 341, column: 5, endLine: 354, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .traceFollowsTheStatesFoundFrom: .init(file: "ShortestTraceSearch.swift", line: 358, column: 5, endLine: 369, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .traceIsWrittenFromTheGoalBack: .init(file: "ShortestTraceSearch.swift", line: 373, column: 5, endLine: 381, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .finishedTraceReachesAnInitialState: .init(file: "ShortestTraceSearch.swift", line: 385, column: 5, endLine: 392, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "ShortestTraceSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "1f86082790e09e312b293454151c5af98a937444fa693226bdf4a8ab7f69d65f"
+            "28f305c2d6ba7c508c31952c285fd03e10a77dd98db74eced4d8d990b1df0b3e"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -777,8 +672,7 @@ package struct ShortestTraceSearch {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "found")!, value: SwiftTLA.TLAValue.bool(state.found)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, value: SwiftTLA._nativeFormalInt(state.walker)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "trace")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.trace)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "traceEdges")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.traceEdges)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try ShortestTraceSearch.Machine._nativeFormalValue1(state.pc))])
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "traceEdges")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.traceEdges))])
         }
         public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
             try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
@@ -822,8 +716,28 @@ package struct ShortestTraceSearch {
         }
         public struct Snapshot: Hashable, Sendable {
             public let state: State
-
-            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value_pc_13: _ControlLocation
+            typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+            var _swiftTLACarried: _Carried {
+                func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
+                switch value {
+                case .location0:
+                return "admit"
+            case .location1:
+                return "take"
+            case .location2:
+                return "scan"
+            case .location3:
+                return "startTrace"
+            case .location4:
+                return "extendTrace"
+            case .location5:
+                return "Done"
+                }
+            }
+                return (identity: (), stored_pc: label(_value_pc_13))
+            }
+            public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = try Machine._authoredModel(self, configuration: configuration)
             return invariant._read(_value)
             }
@@ -883,9 +797,26 @@ package struct ShortestTraceSearch {
             _execution = execution
             self.configuration = configuration
         }
-        @_documentation(visibility: internal)
-        public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
-            Self(execution: Snapshot(state: state), configuration: configuration)
+        static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried, configuration: Configuration) throws -> Self {
+            func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
+            switch label {
+            case "admit":
+                return .location0
+            case "take":
+                return .location1
+            case "scan":
+                return .location2
+            case "startTrace":
+                return .location3
+            case "extendTrace":
+                return .location4
+            case "Done":
+                return .location5
+            default:
+                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
+            }
+            }
+            return Self(execution: Snapshot(state: state, _value_pc_13: try location(carried.stored_pc)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -917,38 +848,47 @@ package struct ShortestTraceSearch {
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(snapshot.state.walker)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try Self._nativeFormalValue0(snapshot.state.trace)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try Self._nativeFormalValue0(snapshot.state.traceEdges)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try Self._nativeFormalValue1(snapshot.state.pc))])
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try { () throws -> SwiftTLA.TLAValue in
+                            switch snapshot._value_pc_13 {
+                            case .location0:
+                                return SwiftTLA._nativeFormalString("admit")
+                            case .location1:
+                                return SwiftTLA._nativeFormalString("take")
+                            case .location2:
+                                return SwiftTLA._nativeFormalString("scan")
+                            case .location3:
+                                return SwiftTLA._nativeFormalString("startTrace")
+                            case .location4:
+                                return SwiftTLA._nativeFormalString("extendTrace")
+                            case .location5:
+                                return SwiftTLA._nativeFormalString("Done")
+                            }
+                        }())])
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.admitted, ShortestTraceSearch.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.candidate, ShortestTraceSearch.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.current, ShortestTraceSearch.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.edge, ShortestTraceSearch.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.found, ShortestTraceSearch.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.head, ShortestTraceSearch.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.level, ShortestTraceSearch.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.parent, ShortestTraceSearch.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.parentEdge, ShortestTraceSearch.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.state.pc, ShortestTraceSearch.Machine._nativeFormalVisit16)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.queue, ShortestTraceSearch.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.trace, ShortestTraceSearch.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.traceEdges, ShortestTraceSearch.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.walker, ShortestTraceSearch.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.admitted, ShortestTraceSearch.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.candidate, ShortestTraceSearch.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.current, ShortestTraceSearch.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.edge, ShortestTraceSearch.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.found, ShortestTraceSearch.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.head, ShortestTraceSearch.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.level, ShortestTraceSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.parent, ShortestTraceSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.parentEdge, ShortestTraceSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot._value_pc_13, ShortestTraceSearch.Machine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.queue, ShortestTraceSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.trace, ShortestTraceSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.traceEdges, ShortestTraceSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.walker, ShortestTraceSearch.Machine._nativeFormalVisit1)
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["Terminating": .init(file: "ShortestTraceSearch.swift", line: 238, column: 5, endLine: 240, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                "admit": .init(file: "ShortestTraceSearch.swift", line: 138, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                "admitState": .init(file: "ShortestTraceSearch.swift", line: 178, column: 5, endLine: 184, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                "discover": .init(file: "ShortestTraceSearch.swift", line: 201, column: 5, endLine: 210, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                "endSearch": .init(file: "ShortestTraceSearch.swift", line: 164, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                "extendTrace": .init(file: "ShortestTraceSearch.swift", line: 229, column: 5, endLine: 235, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                "finish": .init(file: "ShortestTraceSearch.swift", line: 173, column: 5, endLine: 176, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                "scan": .init(file: "ShortestTraceSearch.swift", line: 186, column: 5, endLine: 199, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                "startTrace": .init(file: "ShortestTraceSearch.swift", line: 212, column: 5, endLine: 218, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                "take": .init(file: "ShortestTraceSearch.swift", line: 152, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
-                "walk": .init(file: "ShortestTraceSearch.swift", line: 220, column: 5, endLine: 227, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift")]
+            ["admit": .init(file: "ShortestTraceSearch.swift", line: 144, column: 5, endLine: 156, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "extendTrace": .init(file: "ShortestTraceSearch.swift", line: 199, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "scan": .init(file: "ShortestTraceSearch.swift", line: 171, column: 5, endLine: 185, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "startTrace": .init(file: "ShortestTraceSearch.swift", line: 188, column: 5, endLine: 196, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "take": .init(file: "ShortestTraceSearch.swift", line: 159, column: 5, endLine: 167, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -963,17 +903,17 @@ package struct ShortestTraceSearch {
                     }
                     evaluatingInitializerOrdinal = 0
                     let _value_level_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_20_0_4_1_5_0_0_2_2_0_e0_5Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_20_0_4_1_5_0_0_2_2_0_e0_5() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_20_0_4_1_5_0_0_2_2_0_e0_5Value {
+                            var ___binder_4_1_18_0_4_1_5_0_0_2_2_0_e0_5Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___binder_4_1_18_0_4_1_5_0_0_2_2_0_e0_5() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___binder_4_1_18_0_4_1_5_0_0_2_2_0_e0_5Value {
                                     return value
                                 }
                                 let value = 0
-                                ___binder_4_1_20_0_4_1_5_0_0_2_2_0_e0_5Value = value
+                                ___binder_4_1_18_0_4_1_5_0_0_2_2_0_e0_5Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: configuration.`stateCount`)) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_20_0_4_1_5_0_0_2_2_0_e0_5())
+                                    (try ___binder_4_1_18_0_4_1_5_0_0_2_2_0_e0_5())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
@@ -985,17 +925,17 @@ package struct ShortestTraceSearch {
                     }
                     evaluatingInitializerOrdinal = 1
                     let _value_parent_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_20_0_4_1_6_0_0_2_2_0_e0_7Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_20_0_4_1_6_0_0_2_2_0_e0_7() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_20_0_4_1_6_0_0_2_2_0_e0_7Value {
+                            var ___binder_4_1_18_0_4_1_6_0_0_2_2_0_e0_7Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___binder_4_1_18_0_4_1_6_0_0_2_2_0_e0_7() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___binder_4_1_18_0_4_1_6_0_0_2_2_0_e0_7Value {
                                     return value
                                 }
                                 let value = 0
-                                ___binder_4_1_20_0_4_1_6_0_0_2_2_0_e0_7Value = value
+                                ___binder_4_1_18_0_4_1_6_0_0_2_2_0_e0_7Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: configuration.`stateCount`)) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_20_0_4_1_6_0_0_2_2_0_e0_7())
+                                    (try ___binder_4_1_18_0_4_1_6_0_0_2_2_0_e0_7())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
@@ -1007,17 +947,17 @@ package struct ShortestTraceSearch {
                     }
                     evaluatingInitializerOrdinal = 2
                     let _value_parentEdge_2: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_20_0_4_1_7_0_0_2_2_0_e0_9Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_20_0_4_1_7_0_0_2_2_0_e0_9() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_20_0_4_1_7_0_0_2_2_0_e0_9Value {
+                            var ___binder_4_1_18_0_4_1_7_0_0_2_2_0_e0_9Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___binder_4_1_18_0_4_1_7_0_0_2_2_0_e0_9() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___binder_4_1_18_0_4_1_7_0_0_2_2_0_e0_9Value {
                                     return value
                                 }
                                 let value = 0
-                                ___binder_4_1_20_0_4_1_7_0_0_2_2_0_e0_9Value = value
+                                ___binder_4_1_18_0_4_1_7_0_0_2_2_0_e0_9Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: configuration.`stateCount`)) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_20_0_4_1_7_0_0_2_2_0_e0_9())
+                                    (try ___binder_4_1_18_0_4_1_7_0_0_2_2_0_e0_9())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
@@ -1118,15 +1058,9 @@ package struct ShortestTraceSearch {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ShortestTraceSearch.Machine._nativeFormalValue0(_value_level_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ShortestTraceSearch.Machine._nativeFormalValue0(_value_parent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try ShortestTraceSearch.Machine._nativeFormalValue0(_value_parentEdge_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try ShortestTraceSearch.Machine._nativeFormalValue0(_value_queue_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_admitted_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_head_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_current_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_edge_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(_value_candidate_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA.TLAValue.bool(_value_found_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_walker_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try ShortestTraceSearch.Machine._nativeFormalValue0(_value_trace_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try ShortestTraceSearch.Machine._nativeFormalValue0(_value_traceEdges_12))])
                     }
                     evaluatingInitializerOrdinal = 13
-                    let _value_pc_13: Location = Location.`admit`
+                    let _value_pc_13: _ControlLocation = _ControlLocation.location0
                     evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder13 = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return ShortestTraceSearch.Machine._nativeValueRank17(lhs) < ShortestTraceSearch.Machine._nativeValueRank17(rhs)
-                    }
-                    guard _selectedInitial == nil || !(_initialValueOrder13(_selectedInitial!.pc, _value_pc_13) || _initialValueOrder13(_value_pc_13, _selectedInitial!.pc)) else {
-                        return
-                    }
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(level: _value_level_0, parent: _value_parent_1, parentEdge: _value_parentEdge_2, queue: _value_queue_3, admitted: _value_admitted_4, head: _value_head_5, current: _value_current_6, edge: _value_edge_7, candidate: _value_candidate_8, found: _value_found_9, walker: _value_walker_10, trace: _value_trace_11, traceEdges: _value_traceEdges_12, pc: _value_pc_13)))
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(level: _value_level_0, parent: _value_parent_1, parentEdge: _value_parentEdge_2, queue: _value_queue_3, admitted: _value_admitted_4, head: _value_head_5, current: _value_current_6, edge: _value_edge_7, candidate: _value_candidate_8, found: _value_found_9, walker: _value_walker_10, trace: _value_trace_11, traceEdges: _value_traceEdges_12), _value_pc_13: _value_pc_13))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -1168,7 +1102,10 @@ package struct ShortestTraceSearch {
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ShortestTraceSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location0) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1177,15 +1114,20 @@ package struct ShortestTraceSearch {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`admit`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`admit`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location0
+            } else {
+                _to = _ControlLocation.location1
+            }
+                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges), _value_pc_13: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -1193,7 +1135,10 @@ package struct ShortestTraceSearch {
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ShortestTraceSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location1) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1202,15 +1147,20 @@ package struct ShortestTraceSearch {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`take`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location2
+            } else {
+                _to = _ControlLocation.location3
+            }
+                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges), _value_pc_13: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -1218,7 +1168,10 @@ package struct ShortestTraceSearch {
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ShortestTraceSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location2) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1227,15 +1180,20 @@ package struct ShortestTraceSearch {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`endSearch`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location2
+            } else {
+                _to = _ControlLocation.location1
+            }
+                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges), _value_pc_13: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -1243,7 +1201,10 @@ package struct ShortestTraceSearch {
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ShortestTraceSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location3) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1252,15 +1213,20 @@ package struct ShortestTraceSearch {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`finish`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`startTrace`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location4
+            } else {
+                _to = _ControlLocation.location5
+            }
+                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges), _value_pc_13: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -1268,7 +1234,10 @@ package struct ShortestTraceSearch {
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ShortestTraceSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
+            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location4) else {
+                return []
+            }
+            var _turn: (Bool)?
             let _model = try _loaded.get()
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1277,15 +1246,20 @@ package struct ShortestTraceSearch {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`admitState`())
+                    _turn = .some(try SwiftTLA._authoredResult($0.`extendTrace`()))
                 }) { _next in
-
-                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
+                let _to: _ControlLocation
+            if SwiftTLA._handedValue(_turn) {
+                _to = _ControlLocation.location4
+            } else {
+                _to = _ControlLocation.location5
+            }
+                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges), _value_pc_13: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate)
+            }
             }
 
             return []
@@ -1302,135 +1276,10 @@ package struct ShortestTraceSearch {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`scan`())
+                    try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ShortestTraceSearch>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`discover`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors7(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ShortestTraceSearch>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`startTrace`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors8(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ShortestTraceSearch>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`walk`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors9(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ShortestTraceSearch>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`extendTrace`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors10(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ShortestTraceSearch>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`Terminating`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
+                let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges), _value_pc_13: state._value_pc_13)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1441,7 +1290,23 @@ package struct ShortestTraceSearch {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> ShortestTraceSearch {
-            return ShortestTraceSearch(_swiftTLALoading: state.state, configuration: configuration)
+            return ShortestTraceSearch(_swiftTLALoading: state.state, configuration: configuration, position: Self._authoredPosition(state._value_pc_13))
+        }
+        private static func _authoredPosition(_ location: _ControlLocation) -> ShortestTraceSearch.Position {
+            switch location {
+            case .location0:
+                return .`admit`
+            case .location1:
+                return .`take`
+            case .location2:
+                return .`scan`
+            case .location3:
+                return .`startTrace`
+            case .location4:
+                return .`extendTrace`
+            case .location5:
+                return .finished
+            }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1473,20 +1338,10 @@ package struct ShortestTraceSearch {
                 return FormalActionCall(name: "admit", arguments: [])
             case .take:
                 return FormalActionCall(name: "take", arguments: [])
-            case .endSearch:
-                return FormalActionCall(name: "endSearch", arguments: [])
-            case .finish:
-                return FormalActionCall(name: "finish", arguments: [])
-            case .admitState:
-                return FormalActionCall(name: "admitState", arguments: [])
             case .scan:
                 return FormalActionCall(name: "scan", arguments: [])
-            case .discover:
-                return FormalActionCall(name: "discover", arguments: [])
             case .startTrace:
                 return FormalActionCall(name: "startTrace", arguments: [])
-            case .walk:
-                return FormalActionCall(name: "walk", arguments: [])
             case .extendTrace:
                 return FormalActionCall(name: "extendTrace", arguments: [])
             case .Terminating:
@@ -1521,33 +1376,18 @@ package struct ShortestTraceSearch {
             case .take:
 
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .endSearch:
-
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .finish:
-
-                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .admitState:
-
-                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .scan:
 
-                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .discover:
-
-                return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .startTrace:
 
-                return try Self._visitSuccessors7(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .walk:
-
-                return try Self._visitSuccessors8(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .extendTrace:
 
-                return try Self._visitSuccessors9(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .Terminating:
 
-                return try Self._visitSuccessors10(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1587,31 +1427,11 @@ package struct ShortestTraceSearch {
             }
 
             do {
-                try visit(.endSearch)
-            }
-
-            do {
-                try visit(.finish)
-            }
-
-            do {
-                try visit(.admitState)
-            }
-
-            do {
                 try visit(.scan)
             }
 
             do {
-                try visit(.discover)
-            }
-
-            do {
                 try visit(.startTrace)
-            }
-
-            do {
-                try visit(.walk)
             }
 
             do {
@@ -1712,73 +1532,65 @@ package struct ShortestTraceSearch {
         ///
         /// Throws `SwiftTLA.RunToCompletionError` when more than one step is possible, when no step is
         /// possible before the end, or when `maximumSteps` steps did not reach the end. Throws
-        /// `CancellationError` when the current task is cancelled; the method reads the task's flag once
-        /// in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with the first.
+        /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
+        /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
+        /// the first.
         /// Rethrows the evaluation error of a step, such as an arithmetic overflow.
         ///
         /// After an error the machine holds the state after its last completed step. No step is half applied.
         @discardableResult
         public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
             var _model = try Self._authoredModel(_execution, configuration: configuration)
-            _execution = Snapshot(state: State(level: [], parent: [], parentEdge: [], queue: [], admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: [], traceEdges: [], pc: _model.pc))
+            var _at = _execution._value_pc_13
+            _execution = Snapshot(state: State(level: [], parent: [], parentEdge: [], queue: [], admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: [], traceEdges: []), _value_pc_13: _at)
             defer {
-                _execution = Snapshot(state: State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges, pc: _model.pc))
+                _execution = Snapshot(state: State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges), _value_pc_13: _at)
             }
             var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
             while true {
-                switch _model.pc {
-                case .`done`:
-                    return steps
-                case .`admit`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admit")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "admit") {
-                try SwiftTLA._authoredStep(_model.`admit`())
+                switch _at {
+                case .location0:
+            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admit")
+            var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "admit") {
+                _turn = try SwiftTLA._authoredResult(_model.`admit`())
             }
-                case .`admitState`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admitState")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "admitState") {
-                try SwiftTLA._authoredStep(_model.`admitState`())
-            }
-                case .`discover`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "discover")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "discover") {
-                try SwiftTLA._authoredStep(_model.`discover`())
-            }
-                case .`endSearch`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "endSearch")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "endSearch") {
-                try SwiftTLA._authoredStep(_model.`endSearch`())
-            }
-                case .`extendTrace`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "extendTrace")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "extendTrace") {
-                try SwiftTLA._authoredStep(_model.`extendTrace`())
-            }
-                case .`finish`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "finish") {
-                try SwiftTLA._authoredStep(_model.`finish`())
-            }
-                case .`scan`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
-                try SwiftTLA._authoredStep(_model.`scan`())
-            }
-                case .`startTrace`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "startTrace")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "startTrace") {
-                try SwiftTLA._authoredStep(_model.`startTrace`())
-            }
-                case .`take`:
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location1:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "take")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "take") {
-                try SwiftTLA._authoredStep(_model.`take`())
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "take") {
+                _turn = try SwiftTLA._authoredResult(_model.`take`())
             }
-                case .`walk`:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "walk")
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: "walk") {
-                try SwiftTLA._authoredStep(_model.`walk`())
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location2:
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
+                _turn = try SwiftTLA._authoredResult(_model.`scan`())
             }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location3:
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "startTrace")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "startTrace") {
+                _turn = try SwiftTLA._authoredResult(_model.`startTrace`())
+            }
+            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location4:
+                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "extendTrace")
+                    var _turn = false
+            try SwiftTLA._RunToCompletion.takeInPlace(at: "extendTrace") {
+                _turn = try SwiftTLA._authoredResult(_model.`extendTrace`())
+            }
+            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
+                    _model._swiftTLAPosition = Self._authoredPosition(_at)
+                case .location5:
+                    return steps
                 }
                 steps += 1
             }
@@ -1792,13 +1604,26 @@ package struct ShortestTraceSearch {
         public var _liveState: State {
             state
         }
+        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard Self._isInput(action) else {
+                return false
+            }
+            return try actionCandidates().contains(action)
+        }
         @_documentation(visibility: internal)
         public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            0
+            5
         }
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            guard Self._isInput(action) else {
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+            }
             var next = self
             try next.step(action)
             return [(machine: next, requests: [])]
@@ -1807,7 +1632,114 @@ package struct ShortestTraceSearch {
         public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
-
+            case 1:
+                return try _liveTurnOutcomes({
+                        if case .admit = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 2:
+                return try _liveTurnOutcomes({
+                        if case .take = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 3:
+                return try _liveTurnOutcomes({
+                        if case .scan = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 4:
+                return try _liveTurnOutcomes({
+                        if case .startTrace = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 5:
+                return try _liveTurnOutcomes({
+                        if case .extendTrace = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            default:
+                return []
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
+            switch number {
+            case 1:
+                return try _liveTurnOutcomesByMember({
+                        if case .admit = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 2:
+                return try _liveTurnOutcomesByMember({
+                        if case .take = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 3:
+                return try _liveTurnOutcomesByMember({
+                        if case .scan = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 4:
+                return try _liveTurnOutcomesByMember({
+                        if case .startTrace = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
+            case 5:
+                return try _liveTurnOutcomesByMember({
+                        if case .extendTrace = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }, requests: { next in
+                        []
+                    })
             default:
                 return []
             }
@@ -1815,6 +1747,13 @@ package struct ShortestTraceSearch {
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
         public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
             true
+        }
+        public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        @_documentation(visibility: internal)
+        public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution._value_pc_13 != _ControlLocation.location5
         }
         public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
             false
@@ -2008,8 +1947,23 @@ package struct ShortestTraceSearch {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
-                        true
+            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "admit or take or scan or startTrace or extendTrace", isStrong: false, matches: { action in
+                        if case .admit = action {
+                            return true
+                        };
+                        if case .take = action {
+                            return true
+                        };
+                        if case .scan = action {
+                            return true
+                        };
+                        if case .startTrace = action {
+                            return true
+                        };
+                        if case .extendTrace = action {
+                            return true
+                        };
+                        return false
                     }, changes: nil)]
 
             return _fairness.sorted {
@@ -2029,7 +1983,7 @@ package struct ShortestTraceSearch {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
             return [:]
         }
-        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
         }
         var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2046,124 +2000,34 @@ package struct ShortestTraceSearch {
             case location3 = 3
             case location4 = 4
             case location5 = 5
-            case location6 = 6
-            case location7 = 7
-            case location8 = 8
-            case location9 = 9
-            case location10 = 10
         }
         public typealias SystemModel = ShortestTraceSearch
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["Terminating": "Terminating", "admit": "admit", "admitState": "admitState", "discover": "discover", "endSearch": "endSearch", "extendTrace": "extendTrace", "finish": "finish", "scan": "scan", "startTrace": "startTrace", "take": "take", "walk": "walk"]
+            [:]
         }
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
-            State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges, pc: _model.pc)
+            State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges)
         }
 
-        @_documentation(visibility: internal)
-        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            try configuration.formalParameters()
-        }
-        @_documentation(visibility: internal)
-        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-            guard _saved.entries.count == 14 else {
-                return nil
-            }
-            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.level) else {
-                return nil
-            }
-            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.parent) else {
-                return nil
-            }
-            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.parentEdge) else {
-                return nil
-            }
-            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.queue) else {
-                return nil
-            }
-            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.admitted) else {
-                return nil
-            }
-            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.head) else {
-                return nil
-            }
-            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.current) else {
-                return nil
-            }
-            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.edge) else {
-                return nil
-            }
-            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.candidate) else {
-                return nil
-            }
-            guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: _execution.state.found) else {
-                return nil
-            }
-            guard let _field10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), matching: _execution.state.walker) else {
-                return nil
-            }
-            guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: _execution.state.trace) else {
-                return nil
-            }
-            guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: _execution.state.traceEdges) else {
-                return nil
-            }
-            guard let _field13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), matching: _execution.state.pc) else {
-                return nil
-            }
-            let _result = Self(execution: Snapshot(state: State(level: _field0, parent: _field1, parentEdge: _field2, queue: _field3, admitted: _field4, head: _field5, current: _field6, edge: _field7, candidate: _field8, found: _field9, walker: _field10, trace: _field11, traceEdges: _field12, pc: _field13)), configuration: configuration)
-            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
-                return nil
-            }
-            return _result
-        }
+
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            try _formalCall(for: action)
+            guard Self._isInput(action) else {
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+            }
+            return try _formalCall(for: action)
         }
         /// The model's actions, as a model holding it names them.
         @dynamicMemberLookup
         public struct SystemActions: Sendable {
             public init() {
             }
-            public var admit: SwiftTLA.SystemAction<Action> {
-                .init(Action.admit)
-            }
-            public var take: SwiftTLA.SystemAction<Action> {
-                .init(Action.take)
-            }
-            public var endSearch: SwiftTLA.SystemAction<Action> {
-                .init(Action.endSearch)
-            }
-            public var finish: SwiftTLA.SystemAction<Action> {
-                .init(Action.finish)
-            }
-            public var admitState: SwiftTLA.SystemAction<Action> {
-                .init(Action.admitState)
-            }
-            public var scan: SwiftTLA.SystemAction<Action> {
-                .init(Action.scan)
-            }
-            public var discover: SwiftTLA.SystemAction<Action> {
-                .init(Action.discover)
-            }
-            public var startTrace: SwiftTLA.SystemAction<Action> {
-                .init(Action.startTrace)
-            }
-            public var walk: SwiftTLA.SystemAction<Action> {
-                .init(Action.walk)
-            }
-            public var extendTrace: SwiftTLA.SystemAction<Action> {
-                .init(Action.extendTrace)
-            }
-            public var Terminating: SwiftTLA.SystemAction<Action> {
-                .init(Action.Terminating)
-            }
+
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
                 SwiftTLA.SystemNoAction()
             }
@@ -2174,14 +2038,65 @@ package struct ShortestTraceSearch {
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
             (self, [])
         }
-
+        @_documentation(visibility: internal)
+        public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+            5
+        }
+        @_documentation(visibility: internal)
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+            -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            switch number {
+            case 1:
+                return try _systemTurnSteps {
+                    if case .admit = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 2:
+                return try _systemTurnSteps {
+                    if case .take = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 3:
+                return try _systemTurnSteps {
+                    if case .scan = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 4:
+                return try _systemTurnSteps {
+                    if case .startTrace = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            case 5:
+                return try _systemTurnSteps {
+                    if case .extendTrace = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            default:
+                return []
+            }
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ShortestTraceSearch {
             try Self._authoredModel(_execution, configuration: configuration)
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: ShortestTraceSearch) throws -> Self {
-            Self(execution: Snapshot(state: State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges, pc: _model.pc)), configuration: configuration)
+            Self(execution: Snapshot(state: State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges), _value_pc_13: _execution._value_pc_13), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ShortestTraceSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ShortestTraceSearch {
@@ -2192,109 +2107,114 @@ package struct ShortestTraceSearch {
                     SwiftTLA._nativeFormalInt(element)
                 })
         }
-        private static func _nativeFormalValue1(_ value: Location) throws -> SwiftTLA.TLAValue {
-            return try { () throws -> SwiftTLA.TLAValue in
-                switch value {
-                case .`done`:
-                    return SwiftTLA._nativeFormalString("Done")
-                case .`admit`:
-                    return SwiftTLA._nativeFormalString("admit")
-                case .`admitState`:
-                    return SwiftTLA._nativeFormalString("admitState")
-                case .`discover`:
-                    return SwiftTLA._nativeFormalString("discover")
-                case .`endSearch`:
-                    return SwiftTLA._nativeFormalString("endSearch")
-                case .`extendTrace`:
-                    return SwiftTLA._nativeFormalString("extendTrace")
-                case .`finish`:
-                    return SwiftTLA._nativeFormalString("finish")
-                case .`scan`:
-                    return SwiftTLA._nativeFormalString("scan")
-                case .`startTrace`:
-                    return SwiftTLA._nativeFormalString("startTrace")
-                case .`take`:
-                    return SwiftTLA._nativeFormalString("take")
-                case .`walk`:
-                    return SwiftTLA._nativeFormalString("walk")
-                }
-            }()
-        }
-        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.integer(value)
         }
-        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
         }
-        private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, ShortestTraceSearch.Machine._nativeFormalVisit2)
+        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.sequence(value, ShortestTraceSearch.Machine._nativeFormalVisit1)
         }
-        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admit"))
-        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admitState"))
-        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("discover"))
-        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("endSearch"))
-        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("extendTrace"))
-        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("finish"))
-        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("scan"))
-        private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("startTrace"))
-        private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("take"))
-        private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("walk"))
-        private static func _nativeFormalVisit16<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Location, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admit"))
+        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("take"))
+        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("scan"))
+        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("startTrace"))
+        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("extendTrace"))
+        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+        private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
-            case .`done`:
+            case .location0:
+                try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral4)
+            case .location1:
                 try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral5)
-            case .`admit`:
+            case .location2:
                 try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral6)
-            case .`admitState`:
+            case .location3:
                 try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral7)
-            case .`discover`:
+            case .location4:
                 try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral8)
-            case .`endSearch`:
+            case .location5:
                 try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral9)
-            case .`extendTrace`:
-                try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral10)
-            case .`finish`:
-                try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral11)
-            case .`scan`:
-                try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral12)
-            case .`startTrace`:
-                try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral13)
-            case .`take`:
-                try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral14)
-            case .`walk`:
-                try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral15)
-            }
-        }
-        private static func _nativeValueRank17(_ value: Location) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`done`:
-                return 0
-            case .`admit`:
-                return 1
-            case .`admitState`:
-                return 2
-            case .`discover`:
-                return 3
-            case .`endSearch`:
-                return 4
-            case .`extendTrace`:
-                return 5
-            case .`finish`:
-                return 6
-            case .`scan`:
-                return 7
-            case .`startTrace`:
-                return 8
-            case .`take`:
-                return 9
-            case .`walk`:
-                return 10
             }
         }
     }
 
     public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `cursorsStayInRange`: Self {
+            Self(.cursorsStayInRange, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `queueHoldsEachVisitedStateOnce`: Self {
+            Self(.queueHoldsEachVisitedStateOnce, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `queueIsInLevelOrder`: Self {
+            Self(.queueIsInLevelOrder, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `parentsUseTheFirstOrderedEdge`: Self {
+            Self(.parentsUseTheFirstOrderedEdge, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `queueKeepsFirstDiscoveryOrder`: Self {
+            Self(.queueKeepsFirstDiscoveryOrder, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `foundGoalHasExpandedEarlierLevels`: Self {
+            Self(.foundGoalHasExpandedEarlierLevels, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+        static var `levelIsOneMoreThanParentsLevel`: Self {
+            Self(.levelIsOneMoreThanTheLevelOfTheStateFoundFrom, read: {
+                    Machine._readInvariant7($0)
+                })
+        }
+        static var `expandedStatesHaveEverySuccessorVisited`: Self {
+            Self(.expandedStatesHaveEverySuccessorVisited, read: {
+                    Machine._readInvariant8($0)
+                })
+        }
+        static var `scannedEdgesLeadToVisitedStates`: Self {
+            Self(.readEdgesOfTheCurrentStateLeadToVisitedStates, read: {
+                    Machine._readInvariant9($0)
+                })
+        }
+        static var `foundMeansTheGoalIsVisited`: Self {
+            Self(.foundMeansTheGoalIsVisited, read: {
+                    Machine._readInvariant10($0)
+                })
+        }
+        static var `traceFollowsTheStatesFoundFrom`: Self {
+            Self(.traceFollowsTheStatesFoundFrom, read: {
+                    Machine._readInvariant12($0)
+                })
+        }
+        static var `traceIsWrittenFromTheGoalBack`: Self {
+            Self(.traceIsWrittenFromTheGoalBack, read: {
+                    Machine._readInvariant13($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    public struct SnapshotInvariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
         private init(_ property: Machine.Property, read: @escaping @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
@@ -2378,63 +2298,7 @@ package struct ShortestTraceSearch {
         }
     }
 
-    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        var _all = true
-        if !Machine._readInvariant0(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant1(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant2(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant3(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant4(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant5(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant6(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant7(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant8(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant9(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant10(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant11(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant12(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant13(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant14(_value) {
-            _all = false
-        }
-        return _all
-    }
-
-    init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int, level: [Int], parent: [Int], parentEdge: [Int], queue: [Int], admitted: Int, head: Int, current: Int, edge: Int, candidate: Int, found: Bool, walker: Int, trace: [Int], traceEdges: [Int], pc: Location) {
+    init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int, level: [Int], parent: [Int], parentEdge: [Int], queue: [Int], admitted: Int, head: Int, current: Int, edge: Int, candidate: Int, found: Bool, walker: Int, trace: [Int], traceEdges: [Int]) {
         self.stateCount = stateCount
         self.offsets = offsets
         self.targets = targets
@@ -2453,17 +2317,16 @@ package struct ShortestTraceSearch {
         self.walker = walker
         self.trace = trace
         self.traceEdges = traceEdges
-        self.pc = pc
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, stateCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], initial _field3: (()) throws -> [Int], goal _field4: (()) throws -> Int, level _field5: @escaping (_Source) throws -> [Int], parent _field6: @escaping (_Source) throws -> [Int], parentEdge _field7: @escaping (_Source) throws -> [Int], queue _field8: @escaping (_Source) throws -> [Int], admitted _field9: @escaping (_Source) throws -> Int, head _field10: @escaping (_Source) throws -> Int, current _field11: @escaping (_Source) throws -> Int, edge _field12: @escaping (_Source) throws -> Int, candidate _field13: @escaping (_Source) throws -> Int, found _field14: @escaping (_Source) throws -> Bool, walker _field15: @escaping (_Source) throws -> Int, trace _field16: @escaping (_Source) throws -> [Int], traceEdges _field17: @escaping (_Source) throws -> [Int], pc _field18: @escaping (_Source) throws -> Location,
+    static func _swiftTLAProject<_Source, _Result>(
+        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, stateCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], initial _field3: (()) throws -> [Int], goal _field4: (()) throws -> Int, level _field5: @escaping (_Source) throws -> [Int], parent _field6: @escaping (_Source) throws -> [Int], parentEdge _field7: @escaping (_Source) throws -> [Int], queue _field8: @escaping (_Source) throws -> [Int], admitted _field9: @escaping (_Source) throws -> Int, head _field10: @escaping (_Source) throws -> Int, current _field11: @escaping (_Source) throws -> Int, edge _field12: @escaping (_Source) throws -> Int, candidate _field13: @escaping (_Source) throws -> Int, found _field14: @escaping (_Source) throws -> Bool, walker _field15: @escaping (_Source) throws -> Int, trace _field16: @escaping (_Source) throws -> [Int], traceEdges _field17: @escaping (_Source) throws -> [Int],
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(stateCount: _field0(()), offsets: _field1(()), targets: _field2(()), initial: _field3(()), goal: _field4(()))
         return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(level: _field5(_snapshot), parent: _field6(_snapshot), parentEdge: _field7(_snapshot), queue: _field8(_snapshot), admitted: _field9(_snapshot), head: _field10(_snapshot), current: _field11(_snapshot), edge: _field12(_snapshot), candidate: _field13(_snapshot), found: _field14(_snapshot), walker: _field15(_snapshot), trace: _field16(_snapshot), traceEdges: _field17(_snapshot), pc: _field18(_snapshot))
-            return Machine._machineForRefinement(state, configuration: _configuration)
+            let state = try State(level: _field5(_snapshot), parent: _field6(_snapshot), parentEdge: _field7(_snapshot), queue: _field8(_snapshot), admitted: _field9(_snapshot), head: _field10(_snapshot), current: _field11(_snapshot), edge: _field12(_snapshot), candidate: _field13(_snapshot), found: _field14(_snapshot), walker: _field15(_snapshot), trace: _field16(_snapshot), traceEdges: _field17(_snapshot))
+            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
         }
     }
 
@@ -2475,7 +2338,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("b8927d14440f982ed842e2f7d1c3d4e043ebabd931653a03646da842bd806e89", _build, [])
+        return ("fe1f467150502864dbab84d652fe8f7ffe87d668b275ee7efa9ac5a1740596fa", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2484,7 +2347,7 @@ package struct ShortestTraceSearch {
         SwiftTLA.OwnedOutputGraph(
             model: "ShortestTraceSearch",
             outputs: [],
-            actions: ["admit": .init(emits: [], calls: []), "take": .init(emits: [], calls: []), "endSearch": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "admitState": .init(emits: [], calls: []), "scan": .init(emits: [], calls: []), "discover": .init(emits: [], calls: []), "startTrace": .init(emits: [], calls: []), "walk": .init(emits: [], calls: []), "extendTrace": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            actions: [:],
             handlers: [],
             members: [:]
         )
@@ -2492,67 +2355,20 @@ package struct ShortestTraceSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ShortestTraceSearch.swift:ShortestTraceSearch:eafb54fae0250107")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ShortestTraceSearch.swift:ShortestTraceSearch:bf6659daf6257189")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ShortestTraceSearch", "eafb54fae0250107")
-    }
-
-    func _swiftTLAChecks_admit() throws {
-        try SwiftTLA._when(pc == .admit)
-    }
-
-    func _swiftTLAChecks_take() throws {
-        try SwiftTLA._when(pc == .take)
-    }
-
-    func _swiftTLAChecks_endSearch() throws {
-        try SwiftTLA._when(pc == .endSearch)
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(pc == .finish)
-    }
-
-    func _swiftTLAChecks_admitState() throws {
-        try SwiftTLA._when(pc == .admitState)
-    }
-
-    func _swiftTLAChecks_scan() throws {
-        try SwiftTLA._when(pc == .scan)
-    }
-
-    func _swiftTLAChecks_discover() throws {
-        try SwiftTLA._when(pc == .discover)
-    }
-
-    func _swiftTLAChecks_startTrace() throws {
-        try SwiftTLA._when(pc == .startTrace)
-    }
-
-    func _swiftTLAChecks_walk() throws {
-        try SwiftTLA._when(pc == .walk)
-    }
-
-    func _swiftTLAChecks_extendTrace() throws {
-        try SwiftTLA._when(pc == .extendTrace)
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        ("ShortestTraceSearch", "bf6659daf6257189")
     }
 }
 
 extension ShortestTraceSearch.Configuration {
-    /// A step limit no run reaches. Reading the initial states takes at most two steps for each and one
-    /// to leave the loop. Each state is taken once, discovered once and put in the trace once, and each of
-    /// those returns to a step that selects the next one. Each edge is read once.
-    package var stepBound: Int { 2 * initial.count + targets.count + 6 * stateCount + 8 }
-}
-
-extension ShortestTraceSearch.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+    /// A step limit no run reaches. Reading the initial states takes one step for each and one to leave the
+    /// loop. Each state is taken once, ends its scan at most once and is put in the trace at most once; each
+    /// edge is read at most once. Leaving the queue and starting the trace take one step each.
+    package var stepBound: Int { initial.count + targets.count + 3 * stateCount + 4 }
 }
 
 extension ShortestTraceSearch.State: SwiftTLA._AuthoredModelState {
@@ -2565,7 +2381,7 @@ extension ShortestTraceSearch: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberMo
 }
 
 extension ShortestTraceSearch {
-    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+    private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
         self.`level` = _swiftTLAState.`level`
         self.`parent` = _swiftTLAState.`parent`
         self.`parentEdge` = _swiftTLAState.`parentEdge`
@@ -2579,11 +2395,13 @@ extension ShortestTraceSearch {
         self.`walker` = _swiftTLAState.`walker`
         self.`trace` = _swiftTLAState.`trace`
         self.`traceEdges` = _swiftTLAState.`traceEdges`
-        self.`pc` = _swiftTLAState.`pc`
         self.`stateCount` = _swiftTLAConfiguration.`stateCount`
         self.`offsets` = _swiftTLAConfiguration.`offsets`
         self.`targets` = _swiftTLAConfiguration.`targets`
         self.`initial` = _swiftTLAConfiguration.`initial`
         self.`goal` = _swiftTLAConfiguration.`goal`
+        if let _swiftTLALoadedPosition {
+            self._swiftTLAPosition = _swiftTLALoadedPosition
+        }
     }
 }
