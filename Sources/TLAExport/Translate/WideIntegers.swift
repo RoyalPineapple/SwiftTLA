@@ -1,6 +1,11 @@
 import SwiftTLACheckedModel
 import SwiftTLAIntegerEncoding
 
+extension Int {
+    /// TLC parses natural literals up to 2^31 - 1, and a negative number is the negation of one.
+    var fitsTLCLiteral: Bool { magnitude <= Int32.max }
+}
+
 extension Model {
     /// TLC only parses natural literals up to 2^31 - 1. Once one literal needs
     /// words, every Swift Int in the same expression or state must use them.
@@ -9,7 +14,7 @@ extension Model {
         var unsupported: String?
         func visit(_ value: Expr) {
             switch value.kind {
-            case .int(let n): if n.magnitude > Int32.max { wide = true }
+            case .int(let n): if !n.fitsTLCLiteral { wide = true }
             case .apply(let operation, _):
                 switch operation {
                 case .intSubtract, .intNegate, .intAbsolute, .intDivide, .intRemainder: subtraction = true
