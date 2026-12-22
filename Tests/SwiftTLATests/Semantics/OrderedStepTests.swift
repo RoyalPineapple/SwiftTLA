@@ -169,11 +169,24 @@ import SwiftSyntax
     }
 
     #if os(macOS) || os(Linux)
-    @Test("A Swift assert that fails in the author's turn stops the process")
-    func failingAssertionStops() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            _ = try? ReachabilityGraph.check(initialMachines: FailingAssertionModel.Machine.initialMachines(), maximumStates: 2)
+    // Each check runs in a child: a machine that ran the author's step into a false Swift assert would stop it.
+    @Test("A false assertion in the first turn is reported, and the author's step never runs into it")
+    func failingAssertionIsReported() async {
+        await #expect(processExitsWith: .success) {
+            let result = try ReachabilityGraph.check(initialMachines: FailingAssertionModel.Machine.initialMachines(), maximumStates: 2)
+            guard case .counterexample(let witness) = result else { preconditionFailure("expected a counterexample") }
+            precondition(witness.violations == [.invariant(.__pcal_assert_0)])
+            precondition(witness.trace.count == 1)
+        }
+    }
+
+    @Test("A full check reports the assertion that one choice of a later turn breaks")
+    func chosenAssertionIsReported() async {
+        await #expect(processExitsWith: .success) {
+            let result = try ReachabilityGraph.check(initialMachines: ChosenAssertionModel.Machine.initialMachines(), maximumStates: 8)
+            guard case .counterexample(let witness) = result else { preconditionFailure("expected a counterexample") }
+            precondition(witness.violations == [.invariant(.__pcal_assert_1)])
+            precondition(witness.trace.map(\.action) == [nil, .write])
         }
     }
     #endif

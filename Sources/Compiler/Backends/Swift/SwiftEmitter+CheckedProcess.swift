@@ -117,11 +117,7 @@ extension SwiftEmitter {
             waits.append("SwiftTLA._nativeEqual(\(try value(counter.id)), _ControlLocation.location\(try location(ofTurn: index).ordinal))")
         }
         if let waiting = turn.call.flatMap({ slots[$0.waiting] }) { waits.append("!\(try value(waiting))") }
-        let step = "$0.\(Gate.assertionMethod(turn.name))(\(try turnArguments(turn, slots: slots, binding: binding?.binder)))"
-        let marked = turn.resultKind == .unit || turn.call != nil && turn.captures.isEmpty
-            ? "try SwiftTLA._authoredStep(\(step))" : "_ = try SwiftTLA._authoredResult(\(step))"
-        let check = "try SwiftTLA._assertionHolds(\(site), in: _model) { \(marked) }"
-        let answer = asksEnabledness(action.id) ? withEnabledness(check, configurationArguments: configurationArguments) : check
+        let answer = try assertionHolds(turn: index, site: site, binding: binding?.binder, configurationArguments: configurationArguments)
         let model = "let _model = try Self._authoredModel(state\(configurationArguments))"
         let waiting = waits.joined(separator: ", ")
         guard let binding else {
@@ -144,6 +140,28 @@ extension SwiftEmitter {
             return true
         }
         """
+    }
+
+    /// Whether assertion `site` of turn `index` holds when the turn runs from `_model`, asked of the copy of the step.
+    func assertionHolds(turn index: Int, site: Int, binding: BinderID?, configurationArguments: String) throws -> String {
+        guard let plan = model.surface.authoredStruct?.process?.plan else { throw unsupported("an assertion outside a process") }
+        let turn = plan.turns[index]
+        let step = "$0.\(Gate.assertionMethod(turn.name))(\(try turnArguments(turn, slots: try processSlots(plan), binding: binding)))"
+        let marked = turn.resultKind == .unit || turn.call != nil && turn.captures.isEmpty
+            ? "try SwiftTLA._authoredStep(\(step))" : "_ = try SwiftTLA._authoredResult(\(step))"
+        let check = "try SwiftTLA._assertionHolds(\(site), in: _model, { \(marked) })"
+        let action = model.processTurnActions[index].compiledAction
+        return asksEnabledness(action) ? withEnabledness(check, configurationArguments: configurationArguments) : check
+    }
+
+    /// Before the machine runs the author's turn, each of its assertions must hold: a false one would stop the
+    /// program. The state then has no successor through this turn, and the assertion's invariant reports it.
+    func assertionGuards(turn index: Int, binding: BinderID?, configurationArguments: String) throws -> String {
+        guard let plan = model.surface.authoredStruct?.process?.plan else { return "" }
+        return try plan.turnAssertions.filter { $0.turn == index }.map { _, site in
+            "guard \(try assertionHolds(turn: index, site: site, binding: binding, configurationArguments: configurationArguments)) "
+                + "else { return [] }"
+        }.joined(separator: "\n")
     }
 
     /// The gate has already followed the procedure calls and assigned every

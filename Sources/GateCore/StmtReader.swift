@@ -143,21 +143,19 @@ struct StmtReader {
             }
             return [.when(try expressions.read(only.expression, &scope, expecting: .bool), at)]
         }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-            (call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "assert" && mutations["assert"]?.isMutating != true)
-                || expressions.swiftMember(call.calledExpression, named: "assert", in: scope) {
-            if call.calledExpression.is(DeclReferenceExprSyntax.self),
-                mutations["assert"] != nil || scope.helpers.contains(where: { $0.name == "assert" })
-                    || scope.specializations.templates["assert"] != nil {
-                throw expressions.refuse(call.calledExpression, "Write `Swift.assert(...)` to name the model primitive.")
+        let namesAssert = mutations["assert"] != nil || scope.helpers.contains(where: { $0.name == "assert" })
+            || scope.specializations.templates["assert"] != nil
+        if let call = expression.as(FunctionCallExprSyntax.self), let assertion = Gate.Assertion(expression, modelNamesAssert: namesAssert),
+           call.calledExpression.is(DeclReferenceExprSyntax.self) || expressions.swiftMember(call.calledExpression, named: "assert", in: scope) {
+            switch assertion {
+            case .shadowed where mutations["assert"]?.isMutating == true: break
+            case .shadowed: throw expressions.refuse(call.calledExpression, Gate.Assertion.shadowedMessage)
+            case .malformed: throw expressions.refuse(call, Gate.Assertion.malformedMessage)
+            case .site(let condition):
+                let test = try expressions.read(condition, &scope, expecting: .bool)
+                guard test.type == .bool else { throw expressions.refuse(condition, "An assertion checks a Boolean condition.") }
+                return [.assertion(test, at)]
             }
-            guard call.arguments.count == 1,
-                let only = call.arguments.first, only.label == nil, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
-                throw expressions.refuse(call, "Write `assert(condition)` with a Boolean condition.")
-            }
-            let test = try expressions.read(only.expression, &scope, expecting: .bool)
-            guard test.type == .bool else { throw expressions.refuse(only, "An assertion checks a Boolean condition.") }
-            return [.assertion(test, at)]
         }
         if let call = expression.as(FunctionCallExprSyntax.self), let body = try mutation(call, &scope) { return body }
         if let call = expression.as(FunctionCallExprSyntax.self), let output = try expressions.output(call, &scope) {

@@ -592,6 +592,7 @@ struct ProcessReader {
         var turns: [Model.Process.Plan.Turn] = []
         let family = shape.family.map { [$0] } ?? []
         let helpers = TurnSites.helpers(of: declaration)
+        let methods = TurnSites.methods(of: declaration)
         for (index, site) in shape.sites.enumerated() {
             let step = site.step
             let at = site.region?.first.map { expressions.span($0) } ?? site.linked.map { expressions.span($0.source.invocation.call) }
@@ -729,7 +730,7 @@ struct ProcessReader {
                 if case .bool(let known) = value.kind { return known ? completed : otherwise }
                 return [.branch(value, then: completed, else: otherwise, value.span)]
             }
-            var sites = TurnSites(helpers: helpers, expressions: expressions)
+            var sites = TurnSites(helpers: helpers, methods: methods, expressions: expressions)
             sites.read(site.region ?? Array(code.statements))
             var bindings: [Stmt] = []
             var inputs: [Model.Process.Plan.Input] = []
@@ -826,6 +827,10 @@ struct ProcessReader {
                     }
                 } ?? true))
             guard let body else { continue }
+            // The machine checks the sites read from syntax; the export checks the resolved statements.
+            guard Set(body.flatMap(\.assertionSites)) == sites.assertions else {
+                throw expressions.refuse(step.name, "SwiftTLA read this turn's assertions two ways and they disagree. Please report it.")
+            }
             let position = shape.positions.cases[index].text
             actions.append(.init(name: position == source ? label : Name(label.swift, tla: position),
                 parameters: family, fairness: fairness, body: reset + body, span: at))

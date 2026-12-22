@@ -4,18 +4,12 @@ import Testing
 @testable import SwiftTLAModelExpansion
 
 struct RecordFieldAssignmentTests {
-    @Test("record field writes reject mismatched value types", arguments: [
-        ("packet.count", "true"), ("packet.ready", "1")
-    ])
-    func rejectsWrongFieldType(_ target: String, _ value: String) throws {
-        #expect(throws: CompilationDiagnostic.self) { try swiftRecordModel(target: target, replacement: value) }
-    }
-
-    @Test("record field writes reject missing fields and expression-only locations", arguments: [
-        "packet.missing", "packet.expr.count"
-    ])
-    func rejectsNonLocations(_ target: String) throws {
-        #expect(throws: SourceParseDiagnostic.self) { try swiftRecordModel(target: target, replacement: "1") }
+    @Test("Swift refuses a record field write of the wrong type, to a missing field, or through an expression")
+    func rejectsBadWrites() throws {
+        let writes = [
+            ("packet.count", "true"), ("packet.ready", "1"), ("packet.missing", "1"), ("packet.expr.count", "1")
+        ]
+        #expect(try writesSwiftAccepts(writes, mutableFields: true) == [])
     }
 
     @Test("nested record projections use declared Swift field types at the formal boundary")
