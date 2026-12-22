@@ -124,7 +124,7 @@ public struct PortCatalog: Sendable {
         /// From the variable to the union's positions: every value of a function, or one record field.
         public enum Step: Sendable { case values, field(String) }
         /// `named` is one model value that stands for a case without a payload, `[tag |-> name]`.
-        public enum Kind: Hashable, Sendable { case record, modelValue, named(String) }
+        public enum Kind: Hashable, Sendable { case record, modelValue, integer, named(String) }
         package let path: [Step]
         package let cases: [Kind: String]
         public init(at path: [Step] = [], cases: [Kind: String]) {
@@ -135,13 +135,16 @@ public struct PortCatalog: Sendable {
 
     /// Upstream PlusCal keeps every process's position in one function over `ProcSet`; a port has one position per
     /// process. A family's position is that function restricted to the family's members. Each other process is keyed
-    /// here by its formal name, with its `ProcSet` id.
+    /// here by its formal name, with its `ProcSet` id. Where upstream names one position for steps of several
+    /// processes, `labels` gives, per process, the port's step for each upstream label that process holds.
     public struct ProcessCounter: Sendable {
         package let field: String
         package let ids: [String: TLAValue]
-        public init(field: String = "pc", ids: [String: TLAValue]) {
+        package let labels: [String: [String: String]]
+        public init(field: String = "pc", ids: [String: TLAValue] = [:], labels: [String: [String: String]] = [:]) {
             self.field = field
             self.ids = ids
+            self.labels = labels
         }
     }
 
