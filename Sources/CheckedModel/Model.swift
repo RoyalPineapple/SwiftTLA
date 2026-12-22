@@ -103,6 +103,9 @@ public struct Model: Hashable, Sendable {
         public enum Shape: Hashable, Sendable {
             case always(Expr), eventually(Expr), alwaysEventually(Expr), eventuallyAlways(Expr)
             case leadsTo(Expr, Expr)
+            /// If the first holds in some state, the second holds in some state: `(<>first) => <>second`. A claim per
+            /// id over ids read from state: the id is present, then the id is present and its Bool is true.
+            case eventuallyIfEver(Expr, Expr)
             /// The initial state chooses one temporal obligation for the entire run.
             indirect case conditional(Expr, then: Shape, else: Shape)
             /// Test the two selected values only on steps where the value changes.
@@ -112,7 +115,7 @@ public struct Model: Hashable, Sendable {
             public var conditions: [Expr] {
                 switch self {
                 case .always(let one), .eventually(let one), .alwaysEventually(let one), .eventuallyAlways(let one): [one]
-                case .leadsTo(let from, let to): [from, to]
+                case .leadsTo(let from, let to), .eventuallyIfEver(let from, let to): [from, to]
                 case .conditional(let test, let yes, let no): [test] + yes.conditions + no.conditions
                 case .alwaysStep(_, _, _, let predicate): [predicate]
                 }
@@ -222,7 +225,14 @@ public struct Model: Hashable, Sendable {
         }
         /// An invariant holds in every state. A constraint tells the checker which states to
         /// go on from; it says nothing about the app.
-        public enum Role: String, Hashable, Sendable { case invariant, constraint, assumption, actionConstraint, reachable }
+        /// `step` is an `@Invariant` that reads `previous`: a claim about every move. Like an `actionConstraint`, its
+        /// condition reads the state before the move as fields and the state after it as parameters.
+        public enum Role: String, Hashable, Sendable {
+            case invariant, constraint, assumption, actionConstraint, reachable, step
+
+            /// Whether the condition reads the state after a move as its parameters.
+            public var readsMove: Bool { self == .actionConstraint || self == .step }
+        }
         public let name: Name, role: Role, condition: Expr, span: SourceSpan
         public init(name: Name, role: Role, condition: Expr, span: SourceSpan) {
             self.name = name; self.role = role; self.condition = condition; self.span = span

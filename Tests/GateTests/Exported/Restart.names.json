@@ -1,0 +1,9 @@
+{
+  "module": "Restart",
+  "variables": {
+    "nowServing": "nowServing"
+  },
+  "actions": {
+    "callNext": "callNext"
+  }
+}

@@ -2328,6 +2328,25 @@ struct SystemScheduling {
             }
             return result
         }
+        public func temporalPropertyIds(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: [SwiftTLA.TLAValue.StringLiteralType]] {
+            var result: [Property: [SwiftTLA.TLAValue.StringLiteralType]] = [:]
+            if SwiftTLA._nativeSetContains(checking, .enabledStepRuns) {
+                var _ids: [SwiftTLA.TLAValue.StringLiteralType] = []
+                for ___binder_4_1_81_0_4_0_1_0_s0_251 in (try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
+                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
+                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                    return _arithmetic2
+                            }()))) {
+                    for ___binder_4_1_81_0_4_0_1_1_s0_252 in [false, true] {
+                        _ids.append([SwiftTLA._reportValue(___binder_4_1_81_0_4_0_1_0_s0_251), SwiftTLA._reportValue(___binder_4_1_81_0_4_0_1_1_s0_252)].joined(separator: ", "))
+                    }
+                }
+
+                result[.enabledStepRuns] = _ids
+            }
+            return result
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
             let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "pick", isStrong: false, matches: { action in
                         if case .pick = action {
@@ -3080,7 +3099,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("db36ff8d1f4a4f958162dbbafc2bcc6c13fdde9723c55c216dc3eb745367c208", _build, [])
+        return ("002ddfee3b10f9d6c5955d44cd9891f5dbce998090bde7136337208f5a0d810b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

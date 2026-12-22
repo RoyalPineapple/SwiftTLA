@@ -46,7 +46,7 @@ extension Model {
             lines += text(take.body, take.address.map { [$0.name] } ?? [], indent: 1)
         }
         for claim in claims {
-            let next = claim.role == .actionConstraint ? fields.map { Name("next." + $0.name.swift) } : []
+            let next = claim.role.readsMove ? fields.map { Name("next." + $0.name.swift) } : []
             lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, next))")
         }
         for refinement in refinements {
@@ -63,6 +63,7 @@ extension Model {
                 case .alwaysEventually(let one): "alwaysEventually(\(text(one, names)))"
                 case .eventuallyAlways(let one): "eventuallyAlways(\(text(one, names)))"
                 case .leadsTo(let from, let to): "leadsTo(\(text(from, names)), \(text(to, names)))"
+                case .eventuallyIfEver(let trigger, let target): "eventuallyIfEver(\(text(trigger, names)), \(text(target, names)))"
                 case .conditional(let condition, let yes, let no):
                     "conditional(\(text(condition, names)), then: \(describe(yes)), else: \(describe(no)))"
                 case .alwaysStep(let selected, let before, let after, let predicate):

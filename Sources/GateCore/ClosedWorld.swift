@@ -219,7 +219,8 @@ extension Gate {
     /// wherever it is declared.
     private static let modelMarks: Set<String> = [
         Vocabulary.action, Vocabulary.step, Vocabulary.process, Vocabulary.outputs, Vocabulary.fair, Vocabulary.unfair,
-        Vocabulary.refinement, "Invariant", "Reachable", "Temporal", "Constraint", "ActionConstraint", "Assumption", "Fairness",
+        Vocabulary.refinement, "Invariant", "Reachable", "Eventually", "AlwaysEventually", "EventuallyAlways", "LeadsTo",
+        "Temporal", "Constraint", "ActionConstraint", "Assumption", "Fairness",
         "Symmetry", "StateView"
     ]
 

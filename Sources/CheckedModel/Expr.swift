@@ -246,7 +246,9 @@ extension Expr {
         case .setting(let id): return move.setting(id, span)
         case .parameter(let id): return move.parameter(id, span)
         case .bool, .int, .string, .keyValue, .none, .allCases: kind = self.kind
-        case .local(let id): kind = .local(move.local(id))
+        case .local(let id):
+            if let value = move.localValue?(id, span) { return value }
+            kind = .local(move.local(id))
         case .enumCase(let index, let parts): kind = .enumCase(index, parts.map(m))
         case .isCase(let base, let index): kind = .isCase(m(base), index)
         case .caseField(let base, let index, let field): kind = .caseField(m(base), index, field)

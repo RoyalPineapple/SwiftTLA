@@ -24,6 +24,7 @@ package func publishedPorts() -> PortCatalog {
     let nanoView: [String: PortCatalog.TupleRecord] = ["View": .init(fields: ["ledgers", "received"])]
     let nanoLedgers: [String: PortCatalog.UntaggedVariant] = [
         "View": .init(at: [.field("ledgers"), .values, .values], cases: [.record: "signed", .named("NoBlockVal"): "absent"])]
+    let slush = PortCatalog.ProcessCounter(ids: ["ClientRequest": "ClientRequest"])
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"],
         sources: .init(module: "UpstreamPorts", digests: SwiftTLAGateRecord()._inputs_UpstreamPorts, shared: ["PortModel.swift"],
@@ -49,6 +50,8 @@ package func publishedPorts() -> PortCatalog {
         referenceValues: ["auxiliary-lockhs": ["s": [.record(["top": .string("top")]): .record(["id": .string("top")])]],
                           "specification-refinement-abstract": finished, "specification-refinement-bad": finished,
                           "specification-refinement-good": finished],
+        referenceCounters: ["two-phase-btm": .init(ids: ["TManager": 0, "BTManager": 10]),
+                            "slush-small": slush, "slush-medium": slush, "slush-large": slush],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }

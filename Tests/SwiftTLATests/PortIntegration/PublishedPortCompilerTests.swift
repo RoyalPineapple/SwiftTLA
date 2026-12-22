@@ -77,7 +77,7 @@ struct PublishedPortCompilerTests {
         for state in graph.transitions.keys {
             #expect(try machine.formalProjection(of: state).entries.map(\.token.description) == ["hr"])
         }
-        let projection = try #require(rendered.positionProjection)
+        let projection = try #require(rendered.positionProjection?.processes.first)
         #expect(projection.native == nil)
         #expect(try projection.position("HCnxt") == "HCnxt")
         #expect(throws: EvidenceFormatError.self) { try projection.position("Done") }
