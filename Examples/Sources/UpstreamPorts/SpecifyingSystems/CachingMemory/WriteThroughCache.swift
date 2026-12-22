@@ -56,7 +56,7 @@ package struct WriteThroughCacheModel {
         self.values = values
         self.noValue = noValue
         memory = #anyOf(TotalMap.all(from: addresses, to: values))
-        phase = TotalMap(keys: processes, repeating: Phase.ready)
+        phase = TotalMap(keys: processes, repeating: .ready)
         buffer = TotalMap(keys: processes, repeating: Message.reply(noValue))
         cache = TotalMap(keys: processes) { p in TotalMap(keys: addresses) { a in noValue } }
         queue = []
@@ -99,30 +99,25 @@ package struct WriteThroughCacheModel {
         }
     }
 
-    static func latestValue(
-        _ address: Atom, _ queue: [QueuedRequest], _ written: Set<Request>, _ memory: TotalMap<Atom, Atom>
-    ) -> Atom {
+    /// `entries` with `request` applied: a write replaces the value at its address; a read changes nothing.
+    static func applying(_ request: Request, to entries: TotalMap<Atom, Atom>) -> TotalMap<Atom, Atom> {
+        TotalMap(keys: entries.keys) { a in a == requestAddress(request) ? storedValue(request, over: entries[a]) : entries[a] }
+    }
+
+    /// The value memory will hold at `address` once the queue drains: the last queued write to it, or the value there now.
+    func latestValue(_ address: Atom) -> Atom {
         let writesToAddress = Set((0..<queue.count).filter { index in
-            written.contains(queue[index].request) && Self.requestAddress(queue[index].request) == address
+            writes.contains(queue[index].request) && Self.requestAddress(queue[index].request) == address
         })
         return writesToAddress.isEmpty ? memory[address] : Self.storedValue(queue[#choose(from: writesToAddress) { index in
             writesToAddress.allSatisfy { other in other <= index }
         }].request, over: memory[address])
     }
 
-    // Applying the queued writes in order leaves the last write at each address.
-    static func projectedMemory(
-        _ addresses: Set<Atom>, _ queue: [QueuedRequest], _ writes: Set<Request>, _ memory: TotalMap<Atom, Atom>
-    ) -> TotalMap<Atom, Atom> {
-        TotalMap(keys: addresses) { a in latestValue(a, queue, writes, memory) }
-    }
-
-    static func projectedPhase(_ phase: TotalMap<Atom, Phase>) -> TotalMap<Atom, String> {
-        phase.mapValues { state in state == .ready ? "rdy" : (state == .done ? "done" : "busy") }
-    }
-
-    var omem: TotalMap<Atom, Atom> { Self.projectedMemory(addresses, queue, writes, memory) }
-    var octl: TotalMap<Atom, String> { Self.projectedPhase(phase) }
+    /// Upstream's `omem`: the memory the internal memory sees, with every queued write already applied.
+    var omem: TotalMap<Atom, Atom> { TotalMap(keys: addresses) { a in latestValue(a) } }
+    /// Upstream's `octl`: the internal memory has no waiting phase, so a read waiting on the queue is still busy.
+    var octl: TotalMap<Atom, Phase> { phase.mapValues { state in state == .waiting ? .busy : state } }
 
     @TLAName("Req") @Action mutating func request(@In(\Self.processes) p: Atom) throws {
         try #when(phase[p] == .ready)
@@ -151,20 +146,13 @@ package struct WriteThroughCacheModel {
         phase[p] = .done
     }
 
-    static func updatedCache(_ entries: TotalMap<Atom, Atom>, _ address: Atom, _ value: Atom) -> TotalMap<Atom, Atom> {
-        TotalMap(keys: entries.keys) { a in a == address ? value : entries[a] }
-    }
-
     @TLAName("DoWr") @Action mutating func write(@In(\Self.processes) p: Atom) throws {
         try #when(phase[p] == .busy && writeMessages.contains(buffer[p]) && queue.count < queueLimit)
         let request = #choose(from: writes) { write in buffer[p] == Message.request(write) }
-        switch request {
-        case .write(let adr, let val):
-            cache = TotalMap(keys: processes) { q in
-                p == q || cache[q][adr] != noValue ? Self.updatedCache(cache[q], adr, val) : cache[q]
-            }
-        case .read:
-            break
+        let address = Self.requestAddress(request)
+        // The writer's cache takes the value, and so does every other cache that holds the address.
+        cache = TotalMap(keys: processes) { q in
+            p == q || cache[q][address] != noValue ? Self.applying(request, to: cache[q]) : cache[q]
         }
         queue.append(QueuedRequest(process: p, request: request))
         buffer[p] = Message.reply(noValue)
@@ -172,12 +160,13 @@ package struct WriteThroughCacheModel {
     }
 
     @TLAName("MemQWr") @Action mutating func flush() throws {
-        try #when(!queue.isEmpty && writes.contains(queue[0].request))
+        try #when(!queue.isEmpty)
         switch queue[0].request {
         case .write(let adr, let val):
             memory[adr] = val
         case .read:
-            break
+            // A read at the head of the queue fills a cache instead.
+            try #when(false)
         }
         queue.remove(at: 0)
     }
@@ -226,7 +215,7 @@ package struct WriteThroughCacheModel {
     @TLAName("LM_Inner_TypeInvariant") @Invariant var innerTypeInvariant: Bool {
         Set(omem.keys) == addresses && addresses.allSatisfy { a in values.contains(omem[a]) }
             && Set(octl.keys) == processes && bufferOK
-            && octl.values.allSatisfy { $0 == "rdy" || $0 == "busy" || $0 == "done" }
+            && octl.values.allSatisfy { $0 != .waiting }
     }
 
     @TLAName("LM_Inner_ISpec") @Refinement(behavior: .initialAndNext)
