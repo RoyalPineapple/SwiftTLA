@@ -9,7 +9,6 @@ package struct CheckpointCoordinationModel {
     package enum Member: CaseIterable {
         case n1, n2, n3
         @TLAName("NoNode") case noNode
-        package static var defaultValue: Self { .noNode }
     }
 
     /// A node's checkpoint lease: none, or the node allowed to checkpoint and the log index the lease starts at.

@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Verify graph restoration checks with the same CLI used by both workflows."""
 import hashlib
 import json

@@ -9,7 +9,6 @@ package struct RandomAccessFileModel {
         @TLAName("A") case a
         @TLAName("B") case b
         @TLAName("ArbitrarySymbol") case arbitrary
-        package static var defaultValue: Self { .arbitrary }
     }
     package struct FileArray: Hashable, Sendable {
         package let elems: [Byte]

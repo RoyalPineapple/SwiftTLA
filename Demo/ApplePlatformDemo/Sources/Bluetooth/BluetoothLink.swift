@@ -1,6 +1,9 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+// The Bluetooth radio and one peripheral as SwiftTLA models, checked alone and together in `BluetoothLink`.
+// CoreBluetooth callbacks and user taps arrive as actions; the outputs ask for CoreBluetooth calls.
+
 @Outputs
 public enum CentralEffect: Sendable {
     case startScanning, stopScanning

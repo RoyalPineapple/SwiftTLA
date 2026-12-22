@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Mutation controls for native v3/v4 profile, report and writer envelopes."""
 
 import contextlib
