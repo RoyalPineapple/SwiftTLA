@@ -135,6 +135,9 @@ public func _checkModel(
         throw CheckReportUnavailable(model: model)
     }
     report.gateNotice = gateNotice
+    if let defect = report.checkerDefect {
+        Issue.record(Comment(rawValue: defect + "\n\n" + report.description), sourceLocation: location)
+    }
     if let surprise = report.surprise(failing: failing) {
         Issue.record(Comment(rawValue: surprise + report.description), sourceLocation: location)
     }
