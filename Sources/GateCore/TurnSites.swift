@@ -112,7 +112,11 @@ struct TurnSites {
         } else if let branch = expression.as(IfExprSyntax.self) {
             read(branch, chosen: chosen, followsChoice: false)
         } else if let choice = expression.as(SwitchExprSyntax.self) {
-            for case .switchCase(let entry) in choice.cases { read(entry.statements, chosen: chosen) }
+            let observes = observesChoice(choice.subject, chosen)
+            for case .switchCase(let entry) in choice.cases {
+                if observes, let keyword = entry.label.firstToken(viewMode: .sourceAccurate) { arm(from: keyword, through: entry.label) }
+                read(entry.statements, chosen: chosen)
+            }
         }
     }
 

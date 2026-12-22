@@ -201,13 +201,16 @@ package enum ModelSourceCompiler {
         guard let locate, let turns = process?.plan?.turns else { return actions }
         var arms = actions
         var seen: Set<SourceSpan> = []
-        for arm in turns.flatMap(\.choiceArms) where seen.insert(arm).inserted {
+        // A turn's arms follow the actions' arms, each keyed by its place, so one without a location moves no other.
+        let first = (actions.keys.max() ?? -1) + 1
+        let keywords: [TokenKind] = [.keyword(.if), .keyword(.guard), .keyword(.else), .keyword(.case), .keyword(.default)]
+        for (offset, arm) in turns.flatMap(\.choiceArms).filter({ seen.insert($0).inserted }).enumerated() {
             let start = AbsolutePosition(utf8Offset: model.position.utf8Offset + arm.utf8.lowerBound)
             let end = AbsolutePosition(utf8Offset: model.position.utf8Offset + arm.utf8.upperBound - 1)
-            guard let first = model.token(at: start), first.positionAfterSkippingLeadingTrivia == start,
-                  [.keyword(.if), .keyword(.guard), .keyword(.else)].contains(first.tokenKind), let last = model.token(at: end),
-                  let location = locate(Syntax(first), Syntax(last)) else { continue }
-            arms[arms.count] = location
+            guard let token = model.token(at: start), token.positionAfterSkippingLeadingTrivia == start,
+                  keywords.contains(token.tokenKind), let last = model.token(at: end),
+                  let location = locate(Syntax(token), Syntax(last)) else { continue }
+            arms[first + offset] = location
         }
         return arms
     }
