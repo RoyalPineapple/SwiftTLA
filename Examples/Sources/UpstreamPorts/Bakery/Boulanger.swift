@@ -150,34 +150,24 @@ package struct BoulangerModel {
     }
 
     @Constraint var withinTicketBound: Bool {
-        processes.allSatisfy { id in numbers[id] < maximumNatural }
+        numbers.values.allSatisfy { $0 < maximumNatural }
     }
 
     @TLAName("MutualExclusion") @Invariant var mutualExclusion: Bool {
-        processes.allSatisfy { first in
-            processes.allSatisfy { second in
-                first == second || !(position[first] == .criticalSection && position[second] == .criticalSection)
-            }
-        }
+        processes.filter { position[$0] == .criticalSection }.count <= 1
     }
 
+    var members: Set<Int> { Set(processes) }
+
     var validState: Bool {
-        Set(numbers.keys) == Set(processes) && Set(choosing.keys) == Set(processes) && Set(unchecked.keys) == Set(processes)
-            && Set(maxima.keys) == Set(processes) && Set(nextMembers.keys) == Set(processes) && Set(previous.keys) == Set(processes)
-            && processes.allSatisfy { id in
-                tickets.contains(numbers[id])
-                    && unchecked[id].isSubset(of: Set(processes))
-                    && tickets.contains(maxima[id])
-                    && processes.contains(nextMembers[id])
-                    && (-1...maximumNatural).contains(previous[id])
-            }
-            && processes.allSatisfy { id in
-                position[id] == .outside || position[id] == .beginChoosing
-                    || position[id] == .findMaximum || position[id] == .chooseTicket
-                    || position[id] == .finishChoosing || position[id] == .selectPeer
-                    || position[id] == .waitForTicket || position[id] == .criticalSection
-                    || position[id] == .releaseTicket
-            }
+        Set(numbers.keys) == members && Set(choosing.keys) == members && Set(unchecked.keys) == members
+            && Set(maxima.keys) == members && Set(nextMembers.keys) == members && Set(previous.keys) == members
+            && numbers.values.allSatisfy { tickets.contains($0) }
+            && unchecked.values.allSatisfy { $0.isSubset(of: members) }
+            && maxima.values.allSatisfy { tickets.contains($0) }
+            && nextMembers.values.allSatisfy { processes.contains($0) }
+            && previous.values.allSatisfy { (-1...maximumNatural).contains($0) }
+            && processes.allSatisfy { position[$0] != .finished }
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool { validState }

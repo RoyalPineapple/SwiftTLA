@@ -116,18 +116,6 @@ struct ImportedModuleConfigurationTests {
 
     @Test("typed export retains transitive formal module dependencies")
     func retainsTransitiveDependencies() throws {
-        let leaf = TLASpec("Leaf") {
-            DefineRecursive("Identity", params: ["argument"]) { .variable("argument") }
-        }
-        let middle = TLASpec("Middle") { Import(leaf) }
-        let value = Var<Int>("value", 0)
-        let root = TLASpec("Root") {
-            Import(middle)
-            Variable(value)
-            Action("stay") { value.stays }
-        }
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
-        #expect(Set(program.moduleImports.modules.map(\.metadata.name)) == ["Leaf", "Middle"])
         let checked = try checkedModel(source: """
             @TLAModel struct Leaf {
                 private(set) var slot = 0

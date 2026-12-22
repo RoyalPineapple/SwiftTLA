@@ -5,11 +5,11 @@ extension Prelude {
     /// Restore the original bytes before comparing, including when a literal
     /// and a hex-encoded string appear in the same set.
     static func utf8Bytes(_ text: TLAName, fresh: (String) -> TLAName) -> TLA {
-        let string = TLA.name(text), length = TLA.call(TLAName("Len")!, [string])
+        let string = TLA.name(text), length = TLA.call(TLAName(known: "Len"), [string])
         let width = FormalStringEncoding.prefix.utf8.count
         let index = fresh("index")
         func slice(_ source: TLA, _ first: TLA, _ last: TLA) -> TLA {
-            .call(TLAName("SubSeq")!, [source, first, last])
+            .call(TLAName(known: "SubSeq"), [source, first, last])
         }
         func rank(_ character: TLA, in alphabet: String) -> TLA {
             let digit = fresh("digit")
@@ -32,8 +32,8 @@ extension Prelude {
         let char = fresh("char")
         let printable = String(decoding: (32...126).map(UInt8.init), as: UTF8.self)
         var code = TLA.infix(.plus, .int(32), rank(.name(char), in: printable))
-        for escape in ["\t", "\n", "\u{c}", "\r"] {
-            code = .ifThenElse(.infix(.equal, .name(char), .string(escape)), .int(Int(escape.utf8.first!)), code)
+        for (escape, byte) in [("\t", 9), ("\n", 10), ("\u{c}", 12), ("\r", 13)] {
+            code = .ifThenElse(.infix(.equal, .name(char), .string(escape)), .int(byte), code)
         }
         let literal = TLA.function(index, in: .infix(.range, .int(1), length),
             .letIn(char, slice(string, .name(index), .name(index)), code))

@@ -13,6 +13,7 @@ extension StructModelSyntax {
         let turnsByName: [String: SwiftTLACheckedModel.Model.Process.Plan.Turn]
         let stepResults: [String: Gate.StepResult]
         let implicitSteps: [String: FunctionDeclSyntax]
+        let assertionMethods: [FunctionDeclSyntax]
         let linkedCalls: [String: Gate.LinkedAwaitSyntax]
         let checked: SwiftTLACheckedModel.Model.Process
         let plan: SwiftTLACheckedModel.Model.Process.Plan
@@ -175,7 +176,8 @@ extension StructModelSyntax {
             procedures: declaration.procedureNames,
             turnsByName: Dictionary(uniqueKeysWithValues: plan.turns.map { ($0.method.swift, $0) }),
             stepResults: declaration.stepResults,
-            implicitSteps: declaration.implicitSteps, linkedCalls: declaration.linkedCalls,
+            implicitSteps: declaration.implicitSteps, assertionMethods: declaration.assertionMethods,
+            linkedCalls: declaration.linkedCalls,
             checked: process, plan: plan)
     }
 }

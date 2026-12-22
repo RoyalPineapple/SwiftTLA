@@ -65,8 +65,7 @@ extension ModelExpansion {
         }
         if let method = member.as(FunctionDeclSyntax.self), method.signature.effectSpecifiers?.asyncSpecifier != nil,
            !method.attributes.contains(where: { $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Process" }),
-           let body = method.body, !Gate.linkedAwaits(in: body).isEmpty,
-           Gate.hasMembers(declaration) {
+           let model = declaration.as(StructDeclSyntax.self), Gate.hasMembers(model), awaitsReachedMember(method, in: model) {
             return ["@_TLAProcessWitness"]
         }
         if let record = member.as(StructDeclSyntax.self) {
@@ -88,6 +87,18 @@ extension ModelExpansion {
         }
         guard let value = NestedValueMacro(enumeration) else { return [] }
         return [value.attribute]
+    }
+
+    /// Whether a process reaches a linked call in `method`. The model declares a service only for those calls, so a
+    /// procedure no process reaches gets no witness, and Gate reports its call. `method` can belong to another syntax
+    /// tree than `model`, so it is found by its name: a procedure has one definition.
+    private static func awaitsReachedMember(_ method: FunctionDeclSyntax, in model: StructDeclSyntax) -> Bool {
+        let receivers = Gate.processReceivers(in: model)
+        return model.memberBlock.members.contains { item in
+            guard let procedure = item.decl.as(FunctionDeclSyntax.self), procedure.name.text == method.name.text,
+                  let body = procedure.body else { return false }
+            return Gate.linkedAwaits(in: body).contains { call in call.receiver.map { receivers.contains($0.id) } ?? false }
+        }
     }
 
     public static func expansion(
@@ -331,12 +342,11 @@ extension ModelExpansion {
     private static func structModelDeclarations(
         _ declarations: [DeclSyntax], for model: MacroCompilation, ownPart: Bool
     ) throws -> [DeclSyntax] {
-        let implicitMethods = Set(model.surface.authoredStruct?.process?.plan?.turns.filter(\.isImplicit).map(\.name) ?? [])
-        return try declarations.compactMap { generated in
+        try declarations.compactMap { generated in
             // The system declares Configuration once. Its process consumes the same type.
             if ownPart, let record = generated.as(StructDeclSyntax.self),
                record.name.text == model.surface.authoredHeader?.configuration { return nil }
-            if let method = generated.as(FunctionDeclSyntax.self), implicitMethods.contains(method.name.sourceIdentifierName) {
+            if generated.is(FunctionDeclSyntax.self) {
                 return GeneratedProcessWords(viewMode: .sourceAccurate).rewrite(generated).as(DeclSyntax.self) ?? generated
             }
             guard let attribute = generatedAttribute(for: generated, in: model) else { return generated }
@@ -588,7 +598,8 @@ extension ModelExpansion {
                     + (system.own == nil ? [] : ["_state _swiftTLAState: State"])
                     + system.members.enumerated().map { index, member in
                         let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
-                        let stored = member.isLinked ? "SwiftTLA.\(wrapper)<\(member.typeName)>" : member.typeName
+                        let owned = member.isCopies ? "[MemberID<\(member.typeName)>: \(member.typeName)]" : member.typeName
+                        let stored = member.isLinked ? "SwiftTLA.\(wrapper)<\(member.typeName)>" : owned
                         return "\(member.handle) _swiftTLAMember\(index): \(stored)"
                     }
                 let state = system.own.map { Gate.NativeStorage($0.view, checked: Gate.check(declaration: $0.view)).state } ?? []
@@ -601,13 +612,10 @@ extension ModelExpansion {
                 ]))
             }
             if let system, let own = system.own {
-                // Process turns load their settings and position through the ordinary machine loader.
-                // Other configured systems load from the whole set of members.
-                let loading = system.loadsWholeSystem
-                    ? "init(_swiftTLALoading _swiftTLAState: \(StructModelSyntax.stateTypeName)) { "
-                        + "fatalError(\"A configured model is loaded with its configuration.\") }"
-                    : loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)),
-                                         members: system.members)
+                // The own machine loads its state and settings for its turns and its input domains. The members it
+                // does not hold keep stand-ins until the system loads the whole model.
+                let loading = loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)),
+                                                 members: system.members)
                 extensions.append(try loadingExtension(of: type, members: [loading]))
             }
             return extensions

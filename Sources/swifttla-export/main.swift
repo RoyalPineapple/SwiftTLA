@@ -160,7 +160,8 @@ if let record, let module {
             digests[key] = SHA256.hash(data: Data(source.utf8)).map { String(format: "%02x", $0) }.joined()
         }
     }
-    let inputs = digests.keys.sorted().map { "\(String(reflecting: $0)): \(String(reflecting: digests[$0]!))" }.joined(separator: ", ")
+    let inputs = digests.sorted { $0.key < $1.key }.map { "\(String(reflecting: $0.key)): \(String(reflecting: $0.value))" }
+        .joined(separator: ", ")
     let text = """
         \(recordHeader)
         import SwiftTLA

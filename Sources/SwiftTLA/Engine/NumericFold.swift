@@ -316,7 +316,7 @@ package struct NumericFold {
         public typealias Action = NumericFold.Action
         public typealias Configuration = NumericFold.Configuration
         fileprivate static var _configurationIdentity: String {
-            "1af10df0b79412e852ab63601c7d366655a6d07b320c8bdacab7977e37e843a7"
+            "96e5d9539012182ba5d8bbf09a33f3779763faf0c1e21619259c683f6b5d9694"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`operands`: .init(swiftName: "operands", formalName: "operands"),
@@ -380,7 +380,7 @@ package struct NumericFold {
             "NumericFold"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "1af10df0b79412e852ab63601c7d366655a6d07b320c8bdacab7977e37e843a7"
+            "96e5d9539012182ba5d8bbf09a33f3779763faf0c1e21619259c683f6b5d9694"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -405,7 +405,6 @@ package struct NumericFold {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -427,7 +426,6 @@ package struct NumericFold {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -1056,7 +1054,6 @@ package struct NumericFold {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1085,7 +1082,6 @@ package struct NumericFold {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1340,7 +1336,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("10871f1647a06780bf576842c227d7a1e9b755a80e0a438c274124c063c50e9e", _build, [])
+        return ("92c7f6a1f826c8d52e6d5d7c2f5c57d7be8ce880cc471baedd827c8ff3a20f22", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

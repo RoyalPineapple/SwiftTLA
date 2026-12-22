@@ -4,7 +4,7 @@
 public enum Folds {
     /// The `Folds.tla` source module.
     public static let module = TLASpec("Folds") {
-        FormalDefinition(
+        FormalOperatorDecl(
             "MapThenFoldSet",
             parameters: [
                 .operator("op", arity: 2),

@@ -82,14 +82,6 @@ public func _oneOf<Elements: Collection>(
     return try script.choose(from: order)
 }
 
-/// TLA+'s order of formal values when `Element` is a formal value type; `nil` for any other element.
-///
-/// The order of a type never changes, so it is worked out once for each type and kept.
-@inlinable
-func formalValueOrder<Element>(of type: Element.Type) -> (@Sendable (Element, Element) -> Bool)? {
-    knownFormalValueOrder(of: type).precedes
-}
-
 /// TLA+'s order of formal values for `Element`, worked out once for each type and kept.
 @inlinable
 func knownFormalValueOrder<Element>(of _: Element.Type) -> _FormalValueOrder<Element> {

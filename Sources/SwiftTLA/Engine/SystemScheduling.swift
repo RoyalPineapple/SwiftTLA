@@ -803,7 +803,7 @@ struct SystemScheduling {
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
         fileprivate static var _configurationIdentity: String {
-            "2bb384ada87c3e3860482fc8265ff7bf753b44362a3a52ebf94742daf3575203"
+            "f83cf03bf8cf9814bbebdd99b7cd0f1b50ef808cc4c1461fa3af1c4621fad7fc"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`boxes`: .init(swiftName: "boxes", formalName: "boxes"),
@@ -922,7 +922,7 @@ struct SystemScheduling {
             "SystemScheduling"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "2bb384ada87c3e3860482fc8265ff7bf753b44362a3a52ebf94742daf3575203"
+            "f83cf03bf8cf9814bbebdd99b7cd0f1b50ef808cc4c1461fa3af1c4621fad7fc"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -957,7 +957,6 @@ struct SystemScheduling {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -979,7 +978,6 @@ struct SystemScheduling {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -2310,7 +2308,6 @@ struct SystemScheduling {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .enabledStepRuns) {
                 var _temporalMembers17: [TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = []
@@ -2354,7 +2351,6 @@ struct SystemScheduling {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3084,7 +3080,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("ce9ff4d4052c3ea7336148858e7ad416b34d3df92c1dddc247f1d03561ec4ec4", _build, [])
+        return ("b0d38b0327d36e9f5579a2658f6fada863a8684414ab7c9d9c142be8e3965c92", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

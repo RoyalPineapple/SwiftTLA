@@ -186,7 +186,7 @@ struct LevelCompletion {
             "LevelCompletion"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "f1cfab43763debc7c122aebb36426cccbfdc128e6a2e228cf7fbcedb8a59ffbe"
+            "79d79c1022cf092b3385b355bf0b0b5f9c3a20cbd4e6767b2939bd6dc5caaf1c"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -214,7 +214,6 @@ struct LevelCompletion {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -236,7 +235,6 @@ struct LevelCompletion {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -861,7 +859,6 @@ struct LevelCompletion {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .eventuallyPublished) {
                 result[.eventuallyPublished] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { state, nextState in
@@ -886,7 +883,6 @@ struct LevelCompletion {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1169,7 +1165,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("cd576d12247db8bb0cfb0cc7d751e1f8030a5012a524a01f64813dc4712d4700", _build, [])
+        return ("ef85c2e0d6aaef26e1358086ab507f109af57c704c29c01a7c3784a1b00f54dc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

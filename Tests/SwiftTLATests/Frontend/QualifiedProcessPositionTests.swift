@@ -31,13 +31,13 @@ struct QualifiedProcessPositionTests {
         let advance = try checked.definition("advance")
         #expect(advance.contains(#"position = "advance""#))
         let finish = try checked.definition("finished")
-        #expect(finish.contains(#""finished_" /= position"#))
+        #expect(finish.contains(#""Done" /= position"#))
         let claim = try checked.definition("phaseMatchesProgress")
         #expect(claim.contains(#"position = "advance""#))
         #expect(claim.contains(#""finished" = position"#))
-        #expect(claim.contains(#"position = "finished_""#))
+        #expect(claim.contains(#"position = "Done""#))
         let complete = try checked.definition("complete")
-        #expect(complete.contains(#""finished_" = position"#))
+        #expect(complete.contains(#""Done" = position"#))
     }
 
     @Test("A qualified family position reads the addressed member in either execution order")
@@ -69,17 +69,17 @@ struct QualifiedProcessPositionTests {
         }
         let checked = try CheckedTurn(machine: Machine.self, in: Self.fixture)
         let mark = try checked.definition("mark")
-        #expect(mark.contains(#""finished" /="#))
+        #expect(mark.contains(#""Done" /="#))
         #expect(mark.contains("DOMAIN position"))
         #expect(mark.contains("position["))
         let claim = try checked.definition("completedMembersAreFinished")
-        #expect(claim.contains(#""finished" ="#))
+        #expect(claim.contains(#""Done" ="#))
         #expect(claim.contains("DOMAIN position"))
         #expect(claim.contains("position["))
         let outside = try checked.definition("outsideDomain")
         #expect(outside.contains(#"2 \in DOMAIN position"#))
         #expect(outside.contains("position[2]"))
         #expect(outside.contains("ELSE None"))
-        #expect(outside.contains(#"/= "finished""#))
+        #expect(outside.contains(#"/= "Done""#))
     }
 }

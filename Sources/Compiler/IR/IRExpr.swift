@@ -7,10 +7,6 @@ package enum CompiledOperation: Hashable, Sendable {
     case typeParameterValues(String)
     case stateVariable(VariableID)
     case boundValue(BinderID)
-    case checkingRegister(CheckingRegisterID)
-    case setCheckingRegister(CheckingRegisterID)
-    case checkingLevel
-    case checkingDiameter
     case controlLocation(ControlLocationID)
     case operatorReference(OperatorID)
     case add
@@ -199,10 +195,10 @@ package struct IRExpr: Hashable, Sendable {
         let expected: Int
         switch operation {
         case .value, .integerSet, .stringSet, .typeParameterValues, .stateVariable, .boundValue,
-             .checkingRegister, .checkingLevel, .checkingDiameter, .controlLocation, .operatorReference,
+             .controlLocation, .operatorReference,
              .operatorApplication, .caseExpr, .foldFunction, .variantSwitch:
             expected = 0
-        case .setCheckingRegister, .negate, .assertView, .nextState, .convert, .not, .printT, .cardinality,
+        case .negate, .assertView, .nextState, .convert, .not, .printT, .cardinality,
              .powerSet, .sequenceSet, .unionAll, .tupleAccess, .tupleLength, .tupleHead, .tupleTail,
              .recordAccess, .domain, .sequenceFromSet, .sequenceFromFunction, .randomElement, .letIn:
             expected = 1

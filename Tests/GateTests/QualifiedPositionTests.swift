@@ -33,7 +33,7 @@ struct QualifiedPositionTests {
         let model = try #require(result.models.first)
         let process = try #require(model.processes.first)
         #expect(process.positions.cases.map(\.name) == ["start", "finish", "finished"])
-        #expect(process.positions.cases.map(\.text) == ["BeginTurn", "finished", "finished_"])
+        #expect(process.positions.cases.map(\.text) == ["BeginTurn", "finished", "Done"])
 
         let beginning = try #require(model.claims.first { $0.name.swift == "atBeginning" })
         let end = try #require(model.claims.first { $0.name.swift == "atEnd" })
@@ -55,7 +55,7 @@ struct QualifiedPositionTests {
 
         let tla = try model.exported().tla
         #expect(tla.contains(#"atBeginning == position = "BeginTurn""#))
-        #expect(tla.contains(#"atEnd == "finished_" = position"#))
+        #expect(tla.contains(#"atEnd == "Done" = position"#))
     }
 
     @Test(arguments: ["position", "self.position"])

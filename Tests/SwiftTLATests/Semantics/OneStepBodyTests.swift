@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftTLACompilerSupport
+import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLA
 import SwiftTLAModelExpansion
@@ -266,6 +267,49 @@ struct OneStepBodyTests {
             #expect(diagnostic.code == .unsupportedAuthoredStep)
             #expect(diagnostic.path == "actions.advance")
         }
+    }
+
+    @Test("Turns with choices, assertions, outputs or an unresolved sibling bind to the author's method", arguments: [
+        ("let picked = #oneOf([1, 2]); if picked == 1 { value = picked } else { value = 3 }", 0, 2),
+        ("value = 1; assert(value == 1)", 1, 0),
+        ("outputs.written(value: value); value = 1", 0, 0),
+        ("value = Sibling.next(value)", 0, 0)
+    ] as [(String, Int, Int)])
+    func everyTurnBindsToItsMethod(body: String, assertions: Int, arms: Int) throws {
+        let source = """
+            @Outputs enum CounterOutput: Hashable, Sendable { case written(value: Int) }
+            @TLAModel(outputs: CounterOutput.self)
+            struct Counter {
+                private(set) var value: Int = 0
+
+                @TLAName("counter") @Process private static func run() async throws { try await advance() }
+
+                @Step private mutating func advance() { \(body) }
+            }
+            """
+        let model = try CompiledModel(source: source, declarationNamed: "Counter")
+        let action = try #require(model.program.behavior.actions.first { $0.declaration.name == "advance" })
+        guard case .authoredTurn(let turn) = action.body else {
+            Issue.record("Expected an authored turn for advance")
+            return
+        }
+        #expect(turn.method == "advance")
+
+        let declaration = try #require(Parser.parse(source: source).statements.compactMap {
+            $0.item.as(StructDeclSyntax.self)
+        }.first)
+        let plan = try #require(Gate.check(declaration: declaration).process?.plan)
+        #expect(plan.assertionSites.count == assertions)
+        #expect(plan.turns.flatMap(\.choiceArms).count == arms)
+
+        // The machine calls the author's method once per turn, and asks the asserting copy first only when it asserts.
+        let generated = try model.nativeMembers().map(\.description).joined().filter { !$0.isWhitespace }
+        #expect(generated.components(separatedBy: "trySwiftTLA._authoredStep($0.`advance`())").count == 2)
+        // An assertion is asked twice: by its invariant, and as a guard before the author's turn runs.
+        let asks = "trySwiftTLA._assertionHolds(0,in:_model,{trySwiftTLA._authoredStep($0._swiftTLAAsserting_advance())})"
+        #expect(generated.components(separatedBy: asks).count == 2 * assertions + 1)
+        #expect(generated.components(separatedBy: "guard" + asks + "else{return[]}").count == assertions + 1)
+        #expect(generated.contains("_assertionHolds") == (assertions > 0))
     }
 
     @Test("Compile and execute matched generated action families at increasing sizes",

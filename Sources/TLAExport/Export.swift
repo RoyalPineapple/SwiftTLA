@@ -95,7 +95,7 @@ extension Model {
                 // reduces a state graph by permutations of model values.
                 if !permutesModelValues(domain) { checks.primitiveSymmetries.insert(names.symmetries[index]) }
                 let set = try translate.fixed(domain, &assumed)
-                let group = TLA.call(TLAName("Permutations")!, [set])
+                let group = TLA.call(TLAName(known: "Permutations"), [set])
                 permutations = permutations.map { .infix(.union, $0, group) } ?? group
             }
             if let permutations { declarations.append(.define(names.symmetries[index], as: permutations)) }
@@ -226,7 +226,7 @@ extension Model {
             for (position, parameter) in action.parameters.enumerated().reversed() {
                 let domain: Translator.Translated
                 switch parameter.domain {
-                case .wholeType: domain = .init(tla: translate.values(of: parameter.type), defined: nil)
+                case .wholeType: domain = .init(tla: try translate.values(of: parameter.type), defined: nil)
                 case .members(let members):
                     domain = try translate.members(members, .init(parameters: parameters.prefix(position).map { .name($0) }))
                 }
@@ -345,7 +345,8 @@ extension Model {
             let domain: TLA? = take.address == nil ? nil : .prefix(.domain, queue)
             let parameters = domain == nil ? [] : [names.position]
             let arguments = parameters.map { TLA.name($0) }
-            let body = try sequencer.step(take.body, .init(parameters: arguments))
+            let step = { () throws(ExportDefect) in try sequencer.step(take.body, .init(parameters: arguments)) }
+            let body = domain == nil ? try step() : try translate.insidePositions(step)
             declarations.append(.define(names.takes[index], parameters: parameters, as: formula(body.transition, names, linked)))
             if domain != nil { queue = .apply(queue, arguments) }
             let enabled = TLA.prefix(.enabled, .call(names.takes[index], arguments))
@@ -366,7 +367,7 @@ extension Model {
             for (position, parameter) in temporal.parameters.enumerated().reversed() {
                 let domain: Translator.Translated
                 switch parameter.domain {
-                case .wholeType: domain = .init(tla: translate.values(of: parameter.type), defined: nil)
+                case .wholeType: domain = .init(tla: try translate.values(of: parameter.type), defined: nil)
                 case .members(let members):
                     domain = try translate.members(members, .init(parameters: parameters.prefix(position).map { .name($0) }))
                 }
@@ -406,7 +407,7 @@ extension Model {
                 let translated = try translate.expression(value, .init())
                 substitutions.append((name, translated.tla))
                 defined.append(translated.defined)
-                if value.type != destination { defined.append(translate.belongs(translated.tla, to: destination)) }
+                if value.type != destination { defined.append(try translate.belongs(translated.tla, to: destination)) }
             }
             for (text, token) in targetNames.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
                 guard let local = names.modelValueSymbols[text] else { throw ExportDefect("Missing model value \(text)") }
@@ -441,9 +442,8 @@ extension Model {
             }
             declarations.append(.define(names.refinements[index], as: property))
         }
-        let typed = fields.enumerated().map { index, field in
-            translate.belongs(translate.current(index), to: field.type)
-        }
+        var typed: [TLA] = []
+        for (index, field) in fields.enumerated() { typed.append(try translate.belongs(translate.current(index), to: field.type)) }
         declarations += translate.typeDeclarations
         if !checks.assumptionsOnly { declarations.append(.define(names.typeInvariant, as: .conjunction(typed))) }
 
@@ -462,7 +462,7 @@ extension Model {
         if translate.usesNone { declarations.insert(.constants([names.none]), at: 0) }
         var modules = translate.modules
         if !symmetries.isEmpty || !freeze.isEmpty { modules.insert(.tlc) }
-        let extending = modules.sorted().map { TLAName($0.rawValue)! }
+        let extending = modules.sorted().map { TLAName(known: $0.rawValue) }
         if translate.usesNone { checks.constants.append(.init(name: names.none, value: names.none.text)) }
         for (text, token) in names.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
             checks.constants.append(.init(name: token, value: text))
@@ -602,13 +602,11 @@ extension Translator {
             var traps: [TLA] = []
             let direct = words == nil && value.isConfigurationValue
             let written = direct ? try configuration(value, &traps) : try fixed(value, &traps)
-            guard words != nil || traps.isEmpty else { throw ExportDefect("the value given for `\(setting.name.swift)` can trap") }
             if direct {
                 constants.append(.init(name: name, value: written.text))
             } else {
                 let definition = names.fresh((words?.prefix ?? "__SwiftTLA") + "Setting" + String(index))
                 declarations.append(.define(definition, as: written))
-                for condition in traps { declarations.append(.assume(condition)) }
                 constants.append(.init(name: name, value: definition.text, replacement: true))
             }
         }

@@ -273,7 +273,7 @@ package struct PublicActionVerdict {
             "PublicActionVerdict"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "9d4398d84cab970ec7c7b4dffe723eb3bb8b0da0bc3d6baf5f091db45ad7123a"
+            "e6162a42f82b7b90a2ee82f2a3e13287ebae103a60594f7055da5bca91bd4d56"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -298,7 +298,6 @@ package struct PublicActionVerdict {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -320,7 +319,6 @@ package struct PublicActionVerdict {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -861,7 +859,6 @@ package struct PublicActionVerdict {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { state, nextState in
@@ -886,7 +883,6 @@ package struct PublicActionVerdict {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1174,7 +1170,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b631382918d7e02e956fca87156c01c85c6dd8247a28f7401cc6a1e960e476cb", _build, [])
+        return ("cab9d50e2cbe1a835a4724148d321add7f18beb0574f70f9283d194d80357f9c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

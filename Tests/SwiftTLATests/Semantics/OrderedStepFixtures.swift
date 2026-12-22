@@ -167,6 +167,37 @@ struct FailingAssertionModel {
     }
 }
 
+/// A helper asserts after the turn's write, and one of the two choices reaches it with a value that fails.
+@TLAName("ChosenAssertion") @TLAModel
+struct ChosenAssertionModel {
+    private(set) var value = 0
+
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await write()
+        try await choose()
+    }
+
+    @Step private mutating func write() {
+        value = 1
+        assert(value == 1)
+    }
+
+    @Step private mutating func choose() throws {
+        let picked = try #oneOf([2, 3])
+        value = value + picked
+        if picked == 3 {
+            check(3)
+        } else {
+            check(3)
+        }
+    }
+
+    private func check(_ expected: Int) {
+        assert(value == expected)
+    }
+}
+
 /// A `let` keeps the value it read, and an inner `let` built from it keeps its own.
 @TLAName("SavedStepValue") @TLAModel
 struct SavedStepValueModel {

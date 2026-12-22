@@ -1,6 +1,11 @@
 import SwiftTLACheckedModel
 import SwiftTLAIntegerEncoding
 
+extension Int {
+    /// TLC parses natural literals up to 2^31 - 1, and a negative number is the negation of one.
+    var fitsTLCLiteral: Bool { magnitude <= Int32.max }
+}
+
 extension Model {
     /// TLC only parses natural literals up to 2^31 - 1. Once one literal needs
     /// words, every Swift Int in the same expression or state must use them.
@@ -9,7 +14,7 @@ extension Model {
         var unsupported: String?
         func visit(_ value: Expr) {
             switch value.kind {
-            case .int(let n): if n.magnitude > Int32.max { wide = true }
+            case .int(let n): if !n.fitsTLCLiteral { wide = true }
             case .apply(let operation, _):
                 switch operation {
                 case .intSubtract, .intNegate, .intAbsolute, .intDivide, .intRemainder: subtraction = true
@@ -122,7 +127,7 @@ extension ConfiguredInteger {
         let count = closed ? width + 1 : width
         if count == 0 { return .set([]) }
         let offset = Self.natural(.name(index))
-        let word = TLA.call(TLAName(add)!, [Self.word(lower), offset])
+        let word = TLA.call(TLAName(known: add), [Self.word(lower), offset])
         return .map(word, index, in: .infix(.range, .int(0), .int(count - 1)))
     }
 
@@ -132,12 +137,12 @@ extension ConfiguredInteger {
     /// but the report must identify division and keep both original operands.
     func dividedByMinusOne(_ number: Translator.Translated) -> Translator.Translated {
         let arguments = [Self.word(0), number.tla]
-        let safe = TLA.call(TLAName(canSubtract)!, arguments).reporting(.overflow("division", [number.tla, Self.word(-1)]))
-        return .init(tla: .call(TLAName(subtract)!, arguments), defined: Defined.all([number.defined, safe]))
+        let safe = TLA.call(TLAName(known: canSubtract), arguments).reporting(.overflow("division", [number.tla, Self.word(-1)]))
+        return .init(tla: .call(TLAName(known: subtract), arguments), defined: Defined.all([number.defined, safe]))
     }
 
     func operation(_ op: Op, _ values: [TLA], defined: TLA?) -> Translator.Translated? {
-        func call(_ name: String, _ arguments: [TLA]) -> TLA { .call(TLAName(name)!, arguments) }
+        func call(_ name: String, _ arguments: [TLA]) -> TLA { .call(TLAName(known: name), arguments) }
         func checked(_ name: String, _ test: String, _ operation: String, _ arguments: [TLA]) -> Translator.Translated {
             let safe = call(test, arguments).reporting(.overflow(operation, values))
             return .init(tla: call(name, arguments), defined: Defined.all([defined, safe]))
@@ -175,14 +180,14 @@ extension ConfiguredInteger {
 }
 
 extension ConfiguredInteger {
-    var sumOperands: TLAName { TLAName(prefix + "SumOperands")! }
+    var sumOperands: TLAName { TLAName(known: prefix + "SumOperands") }
 
     /// The native error retains the sorted operands. Remove a key per step so
     /// two different keys with the same value still contribute two operands.
     func sortedSumOperands(fresh: (String) -> TLAName) -> TLADeclaration {
         let d = fresh("d"), s = fresh("s"), k = fresh("k"), i = fresh("i"), j = fresh("j")
         func value(_ key: TLAName) -> TLA { .apply(.name(d), [.name(key)]) }
-        let least = TLA.quantified(.forAll, j, in: .name(s), .call(TLAName(lessEqual)!, [value(i), value(j)]))
+        let least = TLA.quantified(.forAll, j, in: .name(s), .call(TLAName(known: lessEqual), [value(i), value(j)]))
         let pick = TLA.choose(i, in: .name(s), least)
         let remaining = TLA.infix(.setDifference, .name(s), .set([.name(k)]))
         let rest = TLA.call(sumOperands, [.name(d), remaining])

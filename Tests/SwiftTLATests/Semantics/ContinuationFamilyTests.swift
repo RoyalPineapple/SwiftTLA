@@ -85,7 +85,7 @@ enum ContinuationFamilyProbe {
         }
         func state(_ snapshot: Expected.Snapshot, prime: String = "") -> String {
             let fields: [(String, String)] = [
-                ("position", String(reflecting: snapshot.position == "Done" ? "finished" : snapshot.position)),
+                ("position", String(reflecting: snapshot.position)),
                 (input.variant == .plain ? "captured" : "handoff", snapshot.position == "collect" ? "None" : integer(snapshot.saved)), ("count", integer(snapshot.count)),
                 ("receipt", integer(snapshot.receipt)), ("finished", snapshot.finished ? "TRUE" : "FALSE"),
                 ("saved", integer(snapshot.saved))

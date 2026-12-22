@@ -166,14 +166,19 @@ extension Model.Process {
             package let otherwise: [Stmt]?
             /// An optional Boolean consumed by this turn has three distinct exits.
             package let absent: [Stmt]?
-            /// The procedure called by this turn returns to the same loop head.
-            package let callReturnsHere: Bool
+            /// The assertions this turn reaches, including inside mutating helpers, in source order.
+            package let assertions: [SourceSpan]
+            /// The arms selected by a `#oneOf`: an `if` or `guard` through its condition, or an `else`.
+            package let choiceArms: [SourceSpan]
+            /// The body can ask whether an action is enabled. True when a sibling keeps the body unresolved.
+            package let asksEnabledness: Bool
 
             package init(
                 method: Name, inputs: [Input], resultKind: TurnResult, payload: String?,
                 fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?,
-                conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?, callReturnsHere: Bool,
-                isImplicit: Bool = false, call: Call? = nil, captures: [Capture] = [], capturePayload: String? = nil
+                conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?,
+                isImplicit: Bool = false, call: Call? = nil, captures: [Capture] = [], capturePayload: String? = nil,
+                assertions: [SourceSpan] = [], choiceArms: [SourceSpan] = [], asksEnabledness: Bool = false
             ) {
                 self.isImplicit = isImplicit
                 self.call = call
@@ -191,7 +196,9 @@ extension Model.Process {
                 self.completed = completed
                 self.otherwise = otherwise
                 self.absent = absent
-                self.callReturnsHere = callReturnsHere
+                self.assertions = assertions
+                self.choiceArms = choiceArms
+                self.asksEnabledness = asksEnabledness
             }
         }
 
@@ -202,6 +209,17 @@ extension Model.Process {
         package let turns: [Turn]
         package var waiting: FieldID? { turns.compactMap(\.call).first?.waiting }
         package let waitingStorageName: String?
+        /// Every assertion the turns reach. A helper's assertion is one site, however many turns call it.
+        package var assertionSites: [SourceSpan] {
+            Set(turns.flatMap(\.assertions)).sorted { $0.utf8.lowerBound < $1.utf8.lowerBound }
+        }
+        /// Each turn with each of its assertions, in turn order, and the assertion's place in `assertionSites`.
+        package var turnAssertions: [(turn: Int, site: Int)] {
+            let sites = assertionSites
+            return turns.enumerated().flatMap { index, turn in
+                turn.assertions.compactMap { sites.firstIndex(of: $0) }.map { (index, $0) }
+            }
+        }
         package var storesFrames: Bool { turns.contains { $0.frame != nil } }
         /// Existing per-member fields that also hold the result of a turn.
         package let forwarded: [FieldID: String]

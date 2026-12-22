@@ -77,8 +77,7 @@ extension StateExpr {
         }
 
         switch expr {
-        case .sourceIssue, .parameter, .checkingRegister, .checkingLevel, .checkingDiameter: return expr
-        case .setCheckingRegister(let reference, let value): return .setCheckingRegister(reference, sub(value))
+        case .sourceIssue, .parameter: return expr
         case .variable(let name): return replacements.values[.variable(name)] ?? expr
         case .processLocalFamily, .currentProcess, .programCounter, .procedureStack: return expr
         case .value, .typedEmptySet, .integerSet, .stringSet, .typeParameterValues, .controlLocation: return expr
@@ -254,9 +253,9 @@ extension StateExpr {
         func visit(_ expression: StateExpr) -> StateExpr {
             switch expression {
             case .typeParameterValues, .typedEmptySet: return expression
-            case .sourceIssue, .value, .integerSet, .stringSet, .variable, .parameter, .checkingRegister, .checkingLevel, .checkingDiameter, .processLocalFamily, .currentProcess, .programCounter, .procedureStack, .controlLocation: return expression
+            case .sourceIssue, .value, .integerSet, .stringSet, .variable, .parameter, .processLocalFamily, .currentProcess,
+                 .programCounter, .procedureStack, .controlLocation: return expression
             case .enabledAction(let name, let argument): return .enabledAction(name, argument: argument.map(visit))
-            case .setCheckingRegister(let reference, let value): return .setCheckingRegister(reference, visit(value))
             case .add(let a, let b): return .add(visit(a), visit(b))
             case .subtract(let a, let b): return .subtract(visit(a), visit(b))
             case .multiply(let a, let b): return .multiply(visit(a), visit(b))
@@ -441,7 +440,6 @@ extension FormalOperatorDefinition {
             updatedParameters[index] = .value(name)
         }
         return Self(name: name, parameters: updatedParameters, body: scoped.body,
-            dependencies: dependencies,
             declaredResultType: declaredResultType, evaluatesArgumentsEagerly: evaluatesArgumentsEagerly)
     }
 }

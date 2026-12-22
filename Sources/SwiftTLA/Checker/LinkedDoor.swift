@@ -42,7 +42,9 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
 
     /// A refinement can carry the whole door to a differently named role.
     @_documentation(visibility: internal)
-    public func _assigned(to role: String) -> Self { Self(member, role: role) }
+    public func _assigned(to role: String) -> Self {
+        instance.map { Self($0, role: role, sender: sender) } ?? Self(_requiring: role, sender: sender)
+    }
 
     @_documentation(visibility: internal)
     public func _requesting(_ mark: Int, sender: Int) -> Self {
@@ -83,7 +85,11 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
     }
 
     @_documentation(visibility: internal)
-    public func _assigned(to role: String) -> Self { Self(models, role: role) }
+    public func _assigned(to role: String) -> Self {
+        var copies = Self(models, role: role)
+        copies.sender = sender
+        return copies
+    }
 
     @_documentation(visibility: internal)
     public mutating func _mark(_ sender: Int) { self.sender = sender }

@@ -179,7 +179,7 @@ struct ClaimInspection {
             "ClaimInspection"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "f2caa3d9c6df76c0a1c94a254227b51cf3845f26b9626c36fcaebd29ae73e81e"
+            "b52bad1a709f6b9f7a033f43af3391c52931c15aef259e27d568c7d32840ff4e"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -202,7 +202,6 @@ struct ClaimInspection {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -224,7 +223,6 @@ struct ClaimInspection {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -790,7 +788,6 @@ struct ClaimInspection {
             return []
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             return [:]
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
@@ -807,7 +804,6 @@ struct ClaimInspection {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1178,7 +1174,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("d356e97f9ceea9a51eea4680b17b9447373a9bd81c6cabd3aa1bb036482e33f9", _build + ":" + InspectionOutputRequests._swiftTLAOutputDigest, [])
+        return ("97a96d96757737a93971e353da3deff360d389ecb43ed20ff5985df7067dd8ec", _build + ":" + InspectionOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

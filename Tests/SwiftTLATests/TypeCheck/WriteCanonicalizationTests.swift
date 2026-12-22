@@ -184,11 +184,9 @@ import Testing
         #expect(baseline.terminal == substituted.terminal)
         #expect(alphaRenamed.definitions.map(\.role.writeTarget) == baseline.definitions.map(\.role.writeTarget))
         #expect(alphaRenamed.definitions.map(\.role.name) != baseline.definitions.map(\.role.name))
-        for preserve in [false, true] {
-            let before = alphaKey(original, bindingNames: bindings, preservingEvaluation: preserve)
-            #expect(before == alphaKey(renamed, bindingNames: bindings, preservingEvaluation: preserve))
-            #expect(before != alphaKey(moved, bindingNames: bindings, preservingEvaluation: preserve))
-        }
+        let before = alphaKey(original, bindingNames: bindings)
+        #expect(before == alphaKey(renamed, bindingNames: bindings))
+        #expect(before != alphaKey(moved, bindingNames: bindings))
     }
 
     private func writeDefinitions(in action: ActionExpr) -> (definitions: [(role: ActionDefinition, rhs: StateExpr)], terminal: ActionExpr) {

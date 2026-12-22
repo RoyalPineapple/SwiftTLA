@@ -104,7 +104,13 @@ extension Gate {
                 inputs.append(try InputParameter(parameter, process: process))
             }
             if let mark {
-                actions[key] = try ActionHeader(method, mark: mark, parameters: inputs, in: model)
+                let header = try ActionHeader(method, mark: mark, parameters: inputs, in: model)
+                let name = header.name.unescapedSwift
+                guard !actions.values.contains(where: { $0.name.unescapedSwift == name }) else {
+                    throw HeaderError(message: "Two actions are named `\(name)`. Give each action its own Swift name: "
+                        + "enabledness, fairness and output reads select an action by it.", source: method.name)
+                }
+                actions[key] = header
             } else {
                 otherParameters[key] = inputs
             }

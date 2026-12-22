@@ -126,15 +126,17 @@ struct SwiftRecordOperationTests {
         }
     }
 
-    @Test("Swift record constructors reject wrong identities, fields, and field types", arguments: [
-        "Other(count: 1, ready: true)",
-        "Packet(count: true, ready: true)",
-        "Packet(count: 1)",
-        "Packet(count: 1, ready: true, extra: 2)",
-        "Packet(count: 1, count: 2, ready: true)"
-    ])
-    func rejectsInvalidConstructors(_ replacement: String) throws {
-        #expect(throws: CompilationDiagnostic.self) { try swiftRecordModel(replacement: replacement) }
+    @Test("Swift refuses record constructors with wrong identities, fields, and field types")
+    func rejectsInvalidConstructors() throws {
+        let replacements = [
+            "Other(count: 1, ready: true)",
+            "Packet(count: true, ready: true)",
+            "Packet(count: 1)",
+            "Packet(count: 1, ready: true, extra: 2)",
+            "Packet(count: 1, count: 2, ready: true)"
+        ]
+        let accepted = try writesSwiftAccepts(replacements.map { ("packet", $0) })
+        #expect(accepted == [])
     }
 
     @Test("checked record updates and reads preserve the original nominal type")

@@ -26,7 +26,7 @@ struct StateReadingDefinitionExportTests {
         let action = try turn.definition("advance")
         #expect(action.contains("count' = Successor"))
         #expect(action.contains("UNCHANGED limit"))
-        #expect(action.contains(#"position' = "finished""#) == process)
+        #expect(action.contains(#"position' = "Done""#) == process)
         #expect(!turn.bundle.tla.contains("Successor("))
         #expect(!turn.bundle.tla.contains("__Totals_state"))
 

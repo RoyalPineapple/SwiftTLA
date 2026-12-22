@@ -22,12 +22,12 @@ issue_defined == \A id \in people : id \in DOMAIN position
 
 finish(id) ==
     /\ position[id] = "finish"
-    /\ LET ticket3 == ticket[id] IN LET ticket2 == ticket3 IN done' = done \union {ticket2} /\ position' = id :> "finished" @@ position /\ UNCHANGED ticket
+    /\ LET ticket3 == ticket[id] IN LET ticket2 == ticket3 IN done' = done \union {ticket2} /\ position' = id :> "Done" @@ position /\ UNCHANGED ticket
 
 finish_defined == \A id \in people : id \in DOMAIN position /\ (position[id] = "finish" => id \in DOMAIN ticket /\ ticket[id] /= None)
 
 Terminating ==
-    /\ \A id5 \in people : position[id5] = "finished"
+    /\ \A id5 \in people : position[id5] = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -39,6 +39,6 @@ Spec == Init /\ [][Next]_vars /\ (\A id \in people : SF_vars(issue(id) \/ finish
 
 TypeOK ==
     /\ done \in SUBSET Int
-    /\ \A key \in DOMAIN position : key \in Int /\ position[key] \in {"issue", "finish", "finished"}
+    /\ \A key \in DOMAIN position : key \in Int /\ position[key] \in {"issue", "finish", "Done"}
     /\ \A key2 \in DOMAIN ticket : key2 \in Int /\ ticket[key2] \in Int \union {None}
 ====

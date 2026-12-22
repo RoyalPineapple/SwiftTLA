@@ -2,8 +2,7 @@ import SwiftSyntax
 
 extension Gate {
     /// A step's straight-line statements and how it leaves them. Keep indices
-    /// into the Swift blocks so the same decisions work before and after the
-    /// macro replaces model words with calls and blanks plain `try`.
+    /// into the Swift blocks so the reader can bind them to the statements.
     package struct StepBody: Sendable {
         private let count: Int
         private let end: End
@@ -13,12 +12,12 @@ extension Gate {
             case branch(yes: StepBody, no: StepBody, after: StepBody?)
         }
 
-        package struct Block {
-            package let statements: ArraySlice<CodeBlockItemSyntax>
-            package let exit: Exit
+        struct Block {
+            let statements: ArraySlice<CodeBlockItemSyntax>
+            let exit: Exit
         }
 
-        package indirect enum Exit {
+        indirect enum Exit {
             case advance(ExprSyntax?), pending, continuation
             case branch(ConditionElementListSyntax, then: Block, else: Block, after: Block?, at: Syntax)
         }
@@ -82,7 +81,7 @@ extension Gate {
 
         /// Reattach the checked paths to the corresponding syntax tree. A
         /// differently shaped block is an error, never a new interpretation.
-        package func bind(_ items: [CodeBlockItemSyntax]) throws(HeaderError) -> Block {
+        func bind(_ items: [CodeBlockItemSyntax]) throws(HeaderError) -> Block {
             func mismatch() -> HeaderError {
                 HeaderError(message: "Missing the checked step result.", source: CodeBlockItemListSyntax(items))
             }

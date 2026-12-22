@@ -17,7 +17,7 @@ extension Translator {
     func key(_ value: Expr.KeyValue, configuration: Bool) throws(ExportDefect) -> TLA {
         switch value {
         case .int(let number):
-            guard number.magnitude <= Int32.max else { throw ExportDefect("Integer key outside TLC's integer range") }
+            guard number.fitsTLCLiteral else { throw ExportDefect("Integer key outside TLC's integer range") }
             if number < 0 { needsIntegers() }
             return .int(number)
         case .string(let string): return .string(string)
@@ -66,7 +66,7 @@ extension Translator {
         }
         guard !eligible.isEmpty else { return }
         let name = names.fresh((eligible.count == 1 ? eligible[0] : "TypeParameter") + "Symmetry")
-        let permutations = TLAName("Permutations")!
+        let permutations = TLAName(known: "Permutations")
         let group: TLA
         if eligible.count == 1, classes.count == 1, Set(classes[0].map(Expr.KeyValue.modelValue)) == domains[eligible[0]],
            let index = model.keyParameters.firstIndex(of: eligible[0]) {

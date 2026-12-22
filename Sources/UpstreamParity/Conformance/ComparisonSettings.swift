@@ -7,13 +7,16 @@ extension Model {
     /// Generated configurations project the Swift property name, even for a
     /// constant renamed by @TLAName. Match names before interpreting values.
     func configured(with parameters: TLAStateProjection) throws -> Model {
-        let values = Dictionary(uniqueKeysWithValues: parameters.entries.map { ($0.token.description, $0.value) })
-        guard Set(values.keys) == Set(settings.map(\.name.swift)) else {
+        let values = Dictionary(parameters.entries.map { ($0.token.description, $0.value) }) { first, _ in first }
+        guard values.count == parameters.entries.count, Set(values.keys) == Set(settings.map(\.name.swift)) else {
             throw EvidenceFormatError.invalidField(record: name.swift, field: "configuration parameters")
         }
         if settings.isEmpty { return self }
         return try bindingSettings { setting in
-            try values[setting.name.swift]!.literal(of: setting.type, at: setting.span)
+            guard let value = values[setting.name.swift] else {
+                throw EvidenceFormatError.invalidField(record: name.swift, field: setting.name.swift)
+            }
+            return try value.literal(of: setting.type, at: setting.span)
         }
     }
 }

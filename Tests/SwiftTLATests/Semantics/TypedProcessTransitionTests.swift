@@ -42,19 +42,19 @@ struct TypedProcessTransitionTests {
                 /\ ticket \in {\#(n(7)), \#(n(Int.max))}
                 /\ (CASE position = "collect" -> receipt = \#(n(0)) /\ trail = \#(n(0))
                       [] position = "finish" -> ticket = \#(n(7)) /\ receipt = \#(n(8)) /\ trail = \#(n(19))
-                      [] position = "finished" -> ticket = \#(n(7)) /\ receipt = \#(n(8)) /\ trail = \#(n(8))
+                      [] position = "Done" -> ticket = \#(n(7)) /\ receipt = \#(n(8)) /\ trail = \#(n(8))
                       [] OTHER -> FALSE)
                 /\ (ENABLED \#(collect)) = (position = "collect" /\ ticket = \#(n(7)))
                 /\ (ENABLED \#(finish)) = (position = "finish")
-                /\ (ENABLED \#(terminating)) = (position = "finished")
+                /\ (ENABLED \#(terminating)) = (position = "Done")
             ExpectedFailure ==
                 /\ (~\#(safe)) = ReachesOverflow
                 /\ (ReachesOverflow => /\ \#(failure) = <<"integerOverflow.addition", <<\#(n(Int.max)), \#(n(1))>>>>
                                        /\ \#(prefix) = <<\#(n(19))>>)
             ExpectedEdge ==
                 \/ (\#(collect) /\ position = "collect" /\ position' = "finish")
-                \/ (\#(finish) /\ position = "finish" /\ position' = "finished")
-                \/ (\#(terminating) /\ position = "finished" /\ UNCHANGED vars)
+                \/ (\#(finish) /\ position = "finish" /\ position' = "Done")
+                \/ (\#(terminating) /\ position = "Done" /\ UNCHANGED vars)
             ExpectedTrace == [][ExpectedEdge]_vars
             ExpectedTotal == TLCGet("stats").distinct = 4
             ====

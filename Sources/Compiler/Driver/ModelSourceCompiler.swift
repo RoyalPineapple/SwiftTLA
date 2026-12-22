@@ -1,4 +1,6 @@
+import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
+import struct SwiftTLACheckedModel.SourceSpan
 import Foundation
 import SwiftSyntax
 import SwiftTLA
@@ -147,6 +149,8 @@ package enum ModelSourceCompiler {
         // The source driver has no macro callback. Preserve the same checked
         // identities and dependencies before normalizing throwing methods.
         let checked = checked ?? Gate.check(declaration: model)
+        // The attached macro stops at the same refusals.
+        if let issue = checked.undeclared.first { throw SourceParseDiagnostic(message: issue.message, source: issue.node) }
         // This entry point returns one native program. The macro composes member
         // machines and the module gate resolves their declarations for export.
         if let wired = try WiredSystemSyntax.read(model, checked: checked) {
@@ -180,7 +184,8 @@ package enum ModelSourceCompiler {
             let program = try Pipeline.typedIR(compilation, types: resolver)
             return (try MacroCompilation(program: program,
                 surface: surface(of: read, declaration: normalized, resolver: resolver, inPlaceSteps: checked.inPlaceSteps,
-                                 locate: locate)), read, compilation)
+                                 locate: locate, arms: armLocations(checked.process, in: model, after: read.parsed.branchLocations,
+                                     locate: armLocation))), read, compilation)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)
@@ -188,12 +193,34 @@ package enum ModelSourceCompiler {
         }
     }
 
+    /// The authored source of each choice arm. The arms of the process turns follow those of the actions.
+    private static func armLocations(
+        _ process: SwiftTLACheckedModel.Model.Process?, in model: StructDeclSyntax, after actions: [Int: String],
+        locate: ((Syntax, Syntax) -> String?)?
+    ) -> [Int: String] {
+        guard let locate, let turns = process?.plan?.turns else { return actions }
+        var arms = actions
+        var seen: Set<SourceSpan> = []
+        // A turn's arms follow the actions' arms, each keyed by its place, so one without a location moves no other.
+        let first = (actions.keys.max() ?? -1) + 1
+        let keywords: [TokenKind] = [.keyword(.if), .keyword(.guard), .keyword(.else), .keyword(.case), .keyword(.default)]
+        for (offset, arm) in turns.flatMap(\.choiceArms).filter({ seen.insert($0).inserted }).enumerated() {
+            let start = AbsolutePosition(utf8Offset: model.position.utf8Offset + arm.utf8.lowerBound)
+            let end = AbsolutePosition(utf8Offset: model.position.utf8Offset + arm.utf8.upperBound - 1)
+            guard let token = model.token(at: start), token.positionAfterSkippingLeadingTrivia == start,
+                  keywords.contains(token.tokenKind), let last = model.token(at: end),
+                  let location = locate(Syntax(token), Syntax(last)) else { continue }
+            arms[first + offset] = location
+        }
+        return arms
+    }
+
     /// The facts the generated Swift takes from the model's source, all read from the parse.
     private static func surface(
         of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>,
-        locate: ((Syntax, Syntax) -> String?)?
+        locate: ((Syntax, Syntax) -> String?)?, arms: [Int: String]
     ) -> GeneratedSurface {
-        let facts = read.parsed, metadata = read.sourceMetadata, parsed = read.specification
+        let facts = read.parsed, metadata = read.sourceMetadata
         var surface = GeneratedSurface(typeName: read.typeName)
         surface.implementationDependencies = facts.reachedLibrarySources
         // The resolver already followed these type references transitively.
@@ -205,7 +232,6 @@ package enum ModelSourceCompiler {
             }
         }
         surface.namespace = declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
-        surface.hasPublicActionDeclarations = !parsed.publicActionDeclarations.isEmpty
         surface.shadowedSwiftCollections = Set(["Set", "Dictionary"].filter { name in
             declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == name || metadata.typeParameters.contains(name)
                 || read.sharedTypeNames.contains(name) || SourceDeclarationTypes.declaresMember(named: name, in: read.members)
@@ -242,13 +268,10 @@ package enum ModelSourceCompiler {
             }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
-        surface.branchLocations = facts.branchLocations
+        surface.branchLocations = arms
         surface.invariantLocations = facts.invariantLocations
         surface.effectsType = read.effects
         surface.authoredHeader = read.header
-        surface.publicActionArguments = Dictionary(parsed.publicActionDeclarations.compactMap { declaration in
-            (declaration.declaration as? ParsedPublicAction).map { ($0.reference.name, $0.arguments) }
-        }, uniquingKeysWith: { first, _ in first })
         return surface
     }
 }

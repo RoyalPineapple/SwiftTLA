@@ -31,10 +31,10 @@ extension Translator {
                     if item == .bool {
                         return .infix(.and, .infix(.equal, a, .bool(false)), .infix(.equal, b, .bool(true)))
                     }
-                    return words.map { .call(TLAName($0.less)!, [a, b]) } ?? .infix(.less, a, b)
+                    return words.map { .call(TLAName(known: $0.less), [a, b]) } ?? .infix(.less, a, b)
                 }
             } else if let words {
-                order = .call(TLAName(words.lessEqual)!, [lhs, rhs])
+                order = .call(TLAName(known: words.lessEqual), [lhs, rhs])
             } else {
                 order = .infix(.lessOrEqual, lhs, rhs)
             }

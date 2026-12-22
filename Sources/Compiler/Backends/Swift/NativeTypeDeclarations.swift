@@ -95,71 +95,57 @@ package struct NativeTypeDeclarations: Sendable {
         let program = model.program
         var types: [CompiledValueType] = []
         var values: [CompiledValue] = []
-        var pendingPrograms = [program]
-        var visited: Set<CompilationIdentity> = []
-        while let program = pendingPrograms.popLast() {
-            guard visited.insert(program.identity).inserted else { continue }
-            let variableTypes = program.variableTypes.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)
-            let bindingTypes = program.bindingTypes.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)
-            var pending = program.behavior.initializations.map { initialization in
-                switch initialization.initialization {
-                case .value(let expression), .memberOf(let expression): expression
-                }
+        let variableTypes = program.variableTypes.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)
+        let bindingTypes = program.bindingTypes.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)
+        var pending = program.behavior.initializations.map { initialization in
+            switch initialization.initialization {
+            case .value(let expression), .memberOf(let expression): expression
             }
-            pending.append(contentsOf: program.layout.parameters.compactMap { program.behavior.parameterDomains[$0.binder] })
-            pending.append(contentsOf: program.layout.checkingRegisters.compactMap {
-                program.behavior.checkingRegisterInitializations[$0.id]
-            })
-            pending.append(contentsOf: program.behavior.validationScenarios.flatMap {
-                $0.bindings.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)
-            })
-            pending.append(contentsOf: program.behavior.validationViews.map(\.expression))
-            pending.append(contentsOf: program.behavior.actions.flatMap { $0.bindings.map(\.domain) })
-            pending.append(contentsOf: program.behavior.temporalProperties.flatMap { $0.expression.predicates.map(\.expression) })
-            pending.append(contentsOf: program.behavior.temporalProperties.flatMap { $0.bindings.map(\.domain) })
-            pending.append(contentsOf: program.behavior.fairness.compactMap(\.projection))
-            pending.append(contentsOf: program.refinements.flatMap { $0.variableMappings.map(\.query.expression) })
-            pending.append(contentsOf: program.generatedRefinements.flatMap {
-                ($0.parameters + $0.state).map { $0.value.expression }
-            })
-            pending.append(contentsOf: program.behavior.invariants.compactMap { $0.loweredQuery?.expression })
-            pending.append(contentsOf: program.behavior.reachabilityProperties.compactMap { $0.loweredQuery?.expression })
-            let clauses = program.behavior.constraints + program.behavior.actionConstraints + program.behavior.assumptions
-            pending.append(contentsOf: clauses.compactMap { $0.loweredQuery?.expression })
-            var actions = program.behavior.actions.map(\.body)
-            while let action = actions.popLast() {
-                switch action {
-                case .assign(_, let value), .guard_(let value): pending.append(value)
-                case .authoredTurn, .unchanged: break
-                case .existsAction(_, let domain, let body), .define(_, let domain, let body):
-                    pending.append(domain)
-                    actions.append(body)
-                case .ifElse(let condition, let yes, let no):
-                    pending.append(condition)
-                    actions.append(contentsOf: [yes, no])
-                case .and(let lhs, let rhs), .or(let lhs, let rhs): actions.append(contentsOf: [lhs, rhs])
-                }
+        }
+        pending.append(contentsOf: program.layout.parameters.compactMap { program.behavior.parameterDomains[$0.binder] })
+        pending.append(contentsOf: program.behavior.namedViews.map(\.expression))
+        pending.append(contentsOf: program.behavior.actions.flatMap { $0.bindings.map(\.domain) })
+        pending.append(contentsOf: program.behavior.temporalProperties.flatMap { $0.expression.predicates.map(\.expression) })
+        pending.append(contentsOf: program.behavior.temporalProperties.flatMap { $0.bindings.map(\.domain) })
+        pending.append(contentsOf: program.behavior.fairness.compactMap(\.projection))
+        pending.append(contentsOf: program.generatedRefinements.flatMap {
+            $0.state.map { $0.value.expression }
+        })
+        pending.append(contentsOf: program.behavior.invariants.compactMap { $0.loweredQuery?.expression })
+        pending.append(contentsOf: program.behavior.reachabilityProperties.compactMap { $0.loweredQuery?.expression })
+        let clauses = program.behavior.constraints + program.behavior.actionConstraints + program.behavior.assumptions
+        pending.append(contentsOf: clauses.compactMap { $0.loweredQuery?.expression })
+        var actions = program.behavior.actions.map(\.body)
+        while let action = actions.popLast() {
+            switch action {
+            case .assign(_, let value), .guard_(let value): pending.append(value)
+            case .authoredTurn, .unchanged: break
+            case .existsAction(_, let domain, let body), .define(_, let domain, let body):
+                pending.append(domain)
+                actions.append(body)
+            case .ifElse(let condition, let yes, let no):
+                pending.append(condition)
+                actions.append(contentsOf: [yes, no])
+            case .and(let lhs, let rhs), .or(let lhs, let rhs): actions.append(contentsOf: [lhs, rhs])
             }
-            var expressions: Set<IRExpr> = []
-            var functions: Set<ResolvedFunctionID> = []
-            types += variableTypes + bindingTypes
-            types += program.checkingRegisterTypes.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)
-            while let expression = pending.popLast() {
-                guard expressions.insert(expression).inserted else { continue }
-                types.append(expression.resultType)
-                if case .value(let value) = expression.operation { values.append(value) }
-                pending.append(contentsOf: expression.children)
-                if case .call(let id) = expression.operation, functions.insert(id).inserted {
-                    let function = program[id]
-                    pending.append(function.body)
-                    if let guardExpression = function.domainGuard { pending.append(guardExpression) }
-                }
-            }
-            for id in functions.sorted(by: { $0.ordinal < $1.ordinal }) {
+        }
+        var expressions: Set<IRExpr> = []
+        var functions: Set<ResolvedFunctionID> = []
+        types += variableTypes + bindingTypes
+        while let expression = pending.popLast() {
+            guard expressions.insert(expression).inserted else { continue }
+            types.append(expression.resultType)
+            if case .value(let value) = expression.operation { values.append(value) }
+            pending.append(contentsOf: expression.children)
+            if case .call(let id) = expression.operation, functions.insert(id).inserted {
                 let function = program[id]
-                types += function.parameters.map(\.type) + [function.resultType]
+                pending.append(function.body)
+                if let guardExpression = function.domainGuard { pending.append(guardExpression) }
             }
-            pendingPrograms.append(contentsOf: program.refinements.map(\.abstract))
+        }
+        for id in functions.sorted(by: { $0.ordinal < $1.ordinal }) {
+            let function = program[id]
+            types += function.parameters.map(\.type) + [function.resultType]
         }
         self.init(types: types, literals: values, namedDomains: program.enums.domains, variants: program.enums.variants,
                   authoredRecords: model.authoredStorageRecords,

@@ -51,14 +51,24 @@ package struct StructModelSyntax {
     let state: [Gate.StoredProperty]
     let settings: [Gate.StoredProperty]
     var stateFields: [MemberBlockItemSyntax] { state.map(\.member) }
+    /// `static var initial: State`, as written. `filter` on a syntax collection moves every offset, so the members are
+    /// filtered as an array and keep their authored positions.
+    var preferredStart: [MemberBlockItemSyntax] {
+        Array(model.memberBlock.members).filter { member in
+            guard let variable = member.decl.as(VariableDeclSyntax.self),
+                  variable.modifiers.contains(where: { $0.name.text == "static" }),
+                  let binding = variable.bindings.first else { return false }
+            return binding.pattern.trimmedDescription == "initial"
+                && binding.typeAnnotation?.type.trimmedDescription == Self.stateTypeName
+        }
+    }
     var configurationFields: [MemberBlockItemSyntax] { settings.map(\.member) }
     let constants: [VariableDeclSyntax]
     /// Computed instance properties: values derived from the configuration, constants or state, read by name.
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let process: ProcessMethod?
     let checkedModel: SwiftTLACheckedModel.Model?
-    /// Assertions, diagnostic arm locations for choices and effect payload
-    /// layouts still require the corresponding lowering metadata.
+    /// Ties each compiled turn to the declaration whose method it calls.
     let turnIdentity: String?
     /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
     var throwingMethods: Set<String> = []
@@ -111,6 +121,7 @@ package struct StructModelSyntax {
         facts.turnIdentity = turnIdentity
         facts.linkedReturns = process?.linkedReturns ?? [:]
         facts.linkedOperations = process?.linkedOperations ?? [:]
+        facts.hasPreferredStart = !preferredStart.isEmpty
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
         facts.needsReplyContext = checkedModel == nil && actions.contains { $0.input?.result != nil }
@@ -377,21 +388,8 @@ package struct StructModelSyntax {
             if let choices, !choices.contains(field.name) { continue }
             initialDomains[field.name] = try primitives.anyOfArgument(in: initial)
         }
-        func needsLowering(_ statement: Stmt) -> Bool {
-            switch statement {
-            case .assertion, .pick: true
-            case .branch(_, let yes, let no, _): yes.contains(where: needsLowering) || no.contains(where: needsLowering)
-            case .when, .assign, .local, .send: false
-            }
-        }
-        let identity: String?
-        if let process, let resolved = checked.model, effects == nil,
-           process.checked.steps.allSatisfy({ index in
-               !resolved.actions[index].body.contains(where: needsLowering)
-           }) {
-            identity = GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: [:])
-        } else {
-            identity = nil
+        let identity = process.map { _ in
+            GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: [:])
         }
         return Self(model: model, state: state, settings: configuration, constants: constants,
             derived: derived, process: process, checkedModel: checked.model, turnIdentity: identity,
@@ -500,6 +498,7 @@ package struct StructModelSyntax {
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
             + (try process?.executableImplicitMethods().map(DeclSyntax.init) ?? [])
+            + (process?.assertionMethods.map(DeclSyntax.init) ?? [])
     }
 
     static func attribute(named name: String, in attributes: AttributeListSyntax) -> AttributeSyntax? {

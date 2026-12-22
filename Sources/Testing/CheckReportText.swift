@@ -15,7 +15,8 @@ enum CheckReportText {
             "Constraints: " + list(report.constraintsApplied),
             "Fairness: " + (report.fairnessAssumed.map(list) ?? "not known: the check crashed before the search began"),
             "State limit: \(report.maximumStates)"
-        ] + (report.bounds.isEmpty ? [] : ["Bounded: " + list(report.bounds)])))
+        ] + (report.bounds.isEmpty ? [] : ["Bounded: " + list(report.bounds)])
+          + (report.recovery.map { ["Searched concrete states: " + $0.reason.rawValue] } ?? [])))
         if let roles = report.linkedRoles {
             let descriptions = roles.map { role in
                 var scope = "\(role.name) · \(role.states) local states · \(role.edges) interactions"
@@ -24,12 +25,14 @@ enum CheckReportText {
                 if let handler = role.handler { scope += " · to " + handler }
                 scope += " · capacity \(role.capacity)"
                 if let reason = role.fallback { return "\(scope) · concrete (\(reason))" }
-                return "\(scope) · \(role.classes) validated classes"
+                let cached = role.reduction?.loaded == true ? ", loaded from cache" : ""
+                return "\(scope) · \(role.classes) validated classes\(cached)"
             }
             sections.append(lines("Linked members", descriptions))
         }
         if let keys = report.exploredKeys, let transitions = report.transitions, let depth = report.depth {
-            var reached = ["Parent keys: \(keys)", "Transitions: \(transitions)", "Depth: \(depth)"]
+            var reached = ["Explored keys: \(keys), each a class of equivalent linked states, not a count of reached states",
+                           "Transitions: \(transitions)", "Depth: \(depth)"]
             if report.replayedLinkedWitnesses == true { reached.append("Witnesses replayed on the concrete model") }
             sections.append(lines("Reached", reached))
         } else if let states = report.distinctStates, let transitions = report.transitions, let depth = report.depth {

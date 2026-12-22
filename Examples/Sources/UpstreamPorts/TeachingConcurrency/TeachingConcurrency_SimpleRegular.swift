@@ -22,6 +22,7 @@ package struct TeachingSimpleRegularModel {
 
     @Assumption var validPopulation: Bool { processCount > 0 }
 
+    // Upstream's Spec has no fairness, so every step may wait forever.
     @TLAName("SimpleRegular") @Process
     private static func run(@In(\Self.processes) process: Int) async throws {
         try await beginWrite(process)
@@ -30,17 +31,17 @@ package struct TeachingSimpleRegularModel {
     }
 
     @TLAName("a1")
-    @Step private mutating func beginWrite(_ process: Int) {
+    @Unfair @Step private mutating func beginWrite(_ process: Int) {
         flags[process] = Set([0, 1])
     }
 
     @TLAName("a2")
-    @Step private mutating func finishWrite(_ process: Int) {
+    @Unfair @Step private mutating func finishWrite(_ process: Int) {
         flags[process] = Set([1])
     }
 
     @TLAName("b")
-    @Step private mutating func readPredecessor(_ process: Int) throws {
+    @Unfair @Step private mutating func readPredecessor(_ process: Int) throws {
         let predecessor = process == 0 ? processCount - 1 : process - 1
         let observed = try #oneOf(flags[predecessor])
         observations[process] = observed

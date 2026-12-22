@@ -104,20 +104,16 @@ package struct IRProgram: Sendable {
     struct Storage: Sendable {
         let identity: CompilationIdentity
         let moduleMetadata: CompiledModuleMetadata
-        let moduleImports: CompiledModuleImports
         let formalModuleReplacements: [CompiledFormalModuleReplacement]
-        let requiredStandardModules: Set<StandardModule>
         let layout: DeclTable
         var expressionOutlining = ExpressionOutlining()
         var behavior: CompiledBehavior
-        let refinements: [CompiledRefinementProgram]
         let generatedRefinements: [CompiledGeneratedModelRefinement]
         let enums: CompiledEnums
         var projections: [ResolvedProjectionPair: ResolvedReadProjection]
         /// Only the specializer plans these routes. No later pass can change one.
         let checkedProjectionRoutes: CheckedProjectionRoutes
         let variableTypes: [VariableID: CompiledValueType]
-        let checkingRegisterTypes: [CheckingRegisterID: CompiledValueType]
         let bindingTypes: [BinderID: CompiledValueType]
         let binderNames: [BinderID: String]
         let functions: [ResolvedFunction]
@@ -137,25 +133,20 @@ package struct IRProgram: Sendable {
 
     package var identity: CompilationIdentity { storage.identity }
     var moduleMetadata: CompiledModuleMetadata { storage.moduleMetadata }
-    var moduleImports: CompiledModuleImports { storage.moduleImports }
     var formalModuleReplacements: [CompiledFormalModuleReplacement] { storage.formalModuleReplacements }
-    var requiredStandardModules: Set<StandardModule> { storage.requiredStandardModules }
     package var layout: DeclTable { storage.layout }
     package var expressionOutlining: ExpressionOutlining { storage.expressionOutlining }
     package var behavior: CompiledBehavior { storage.behavior }
-    package var refinements: [CompiledRefinementProgram] { storage.refinements }
     package var generatedRefinements: [CompiledGeneratedModelRefinement] { storage.generatedRefinements }
     package var enums: CompiledEnums { storage.enums }
     /// Implicit conversions required by this program, including their components.
     package var projections: [ResolvedProjectionPair: ResolvedReadProjection] { storage.projections }
     var checkedProjectionRoutes: CheckedProjectionRoutes { storage.checkedProjectionRoutes }
     package var variableTypes: [VariableID: CompiledValueType] { storage.variableTypes }
-    package var checkingRegisterTypes: [CheckingRegisterID: CompiledValueType] { storage.checkingRegisterTypes }
     package var bindingTypes: [BinderID: CompiledValueType] { storage.bindingTypes }
     package var binderNames: [BinderID: String] { storage.binderNames }
     package var functions: [ResolvedFunction] { storage.functions }
 
-    package var symmetryNames: [String] { moduleMetadata.symmetrySets.map(\.variableName) }
     package var moduleName: String { moduleMetadata.name }
     package func canProject(source: CompiledValueType, to target: CompiledValueType) -> Bool {
         resolvedProjection(source: source, to: target) != .rejected
@@ -182,7 +173,7 @@ package struct IRProgram: Sendable {
     func requireImmutableDomain(_ domain: IRExpr, path: String) throws {
         _ = try containsExpression(in: [domain], followingCalls: true) { expression in
             switch expression.operation {
-            case .stateVariable, .enabledAction, .controlLocation, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter:
+            case .stateVariable, .enabledAction, .controlLocation:
                 throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
                     path: path, expected: "an immutable domain independent of machine state",
                     actual: expression.operation.diagnosticName,
@@ -193,13 +184,6 @@ package struct IRProgram: Sendable {
     }
 
     private func validateDomains() throws {
-        for register in layout.checkingRegisters {
-            guard let initial = behavior.checkingRegisterInitializations[register.id] else {
-                throw Self.incompleteResolution("checkingRegisters.\(register.reference.name)", "missing resolved initializer")
-            }
-            try requireImmutableDomain(initial,
-                path: "checkingRegisters.\(register.reference.name).initial at \(register.reference.sourceSpan)")
-        }
         // A parameter without a domain has no entry: its value is always given.
         for parameter in layout.parameters {
             guard let domain = behavior.parameterDomains[parameter.binder] else { continue }
@@ -218,42 +202,6 @@ package struct IRProgram: Sendable {
                     path: "actions.\(action.declaration.name).bindings.\(binding.sourceName).domain")
             }
         }
-        for refinement in generatedRefinements {
-            for parameter in refinement.parameters {
-                try requireImmutableDomain(parameter.value.expression,
-                    path: "generatedModelInstances.\(refinement.instanceName).bindings.\(parameter.fieldName)")
-            }
-        }
-    }
-}
-
-/// An abstract native program and its state mapping, checked in the concrete program's scope.
-package struct CompiledRefinementProgram: Sendable {
-    package let id: PropertyID
-    package let name: String
-    let instance: ModuleInstanceID
-    let `operator`: RefinementDecl.Operator
-    package let abstract: IRProgram
-    package private(set) var variableMappings: [BoundRefinementVariable]
-
-    init(source: CompiledRefinement, types: CompiledTypeContext,
-         resolveSourceType: (String) throws -> CompiledValueType) throws {
-        id = source.id
-        name = source.name
-        instance = source.instance
-        self.operator = source.operator
-        // The mappings name the variables of this same module.
-        abstract = try Pipeline.typedIR(CompiledTypeInputs(compilation: source.abstract,
-            types: types, resolveSourceType: resolveSourceType))
-        variableMappings = source.variableMappings
-    }
-
-    func mapQueries(_ transform: (CompiledVariableLayout, IRExpr) throws -> IRExpr) rethrows -> Self {
-        var result = self
-        result.variableMappings = try variableMappings.map { binding in
-            try binding.map { try transform(binding.target, $0) }
-        }
-        return result
     }
 }
 
@@ -287,16 +235,6 @@ extension IRProgram {
         // Specialization replaces captured binders with parameters, so check the scopes that the emitters will see.
         var scopes = BinderScopeCheck(parameters: layout.parameters)
         for root in roots { try scopes.require(root.expression, in: root.scope, at: path(of: root.scope.owner)) }
-        for refinement in refinements {
-            for mapping in refinement.variableMappings {
-                // A mapped record can keep its own declared type, so the two types agree when merging adds nothing.
-                let type = mapping.query.expression.resultType
-                if let expected = refinement.abstract.variableTypes[mapping.target.id],
-                   (try? CompiledValueType.merge(type, expected)) == type { continue }
-                throw Self.incompleteResolution("refinements.\(refinement.name).mappings.\(mapping.target.declaration.name)",
-                    "the mapped value does not have the type of the abstract variable")
-            }
-        }
     }
 
     private func validateCatalogs() throws {
@@ -333,9 +271,6 @@ extension IRProgram {
             throw Self.incompleteResolution("expression.variable[\(id.ordinal)]", "no state declaration for the read")
         case .boundValue(let id) where binderNames[id] == nil:
             throw Self.incompleteResolution("expression.binder[\(id.ordinal)]", "no declaration for the resolved binder")
-        case .checkingRegister(let id) where checkingRegisterTypes[id] == nil,
-             .setCheckingRegister(let id) where checkingRegisterTypes[id] == nil:
-            throw Self.incompleteResolution("expression.checkingRegister[\(id.ordinal)]", "no checking register for the operation")
         case .controlLocation(let id) where !locations.contains(id), .value(.controlLocation(let id)) where !locations.contains(id):
             throw Self.incompleteResolution("expression.controlLocation[\(id.ordinal)]", "no resolved control location")
         case .enabledAction(let id) where !behavior.actions.indices.contains(id.ordinal):

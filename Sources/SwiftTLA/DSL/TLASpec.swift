@@ -312,18 +312,12 @@ public struct TLASpec: Sendable {
   package var variables: [NamedVar]
   package var constants: [ConstantDecl]
   package var parameters: [ModelParameterDeclaration] = []
-  package var checkingRegisters: [CheckingRegisterDeclaration] = []
-  package var publicActionDeclarations: [(reference: PropertyReference, declaration: any PublicActionDeclaration)] = []
   package var stateViews: [StateView] = []
-  package var validationScenarios: [ValidationDeclaration] = []
   package var fairnessProfiles: [FairnessProfileDecl] = []
   /// Parameters supplied by a named TLA+ `INSTANCE … WITH` declaration.
   package var formalParameters: [FormalModuleParameter]
-  /// A linked authored library requires its consumers to supply every declared parameter.
-  package var requiresCompleteInstanceBindings = false
   package var actions: [NamedAction]
   package var invariants: [NamedStatePredicate]
-  package var initialInvariantSelections: [PropertyReference] = []
   package var reachabilityProperties: [NamedStatePredicate]
   package var temporalProperties: [NamedTemporal]
   package var fairness: [FairnessCondition]
@@ -341,9 +335,7 @@ public struct TLASpec: Sendable {
   package var importConfigurations: [FormalModuleConfiguration]
   /// Named source-level TLA+ `INSTANCE` declarations.
   package var moduleInstances: [FormalModuleInstance]
-  package var refinements: [RefinementDecl]
-  package var generatedModelInstances: [any GeneratedModelInstanceSource] = []
-  package var generatedRefinements: [any GeneratedModelRefinementSource] = []
+  package var generatedRefinements: [GeneratedModelRefinement] = []
   package var symmetrySets: [SymmetrySet]
   /// The authored Algorithm declaration that the compiler lowers to actions over the program counter.
   package var sourceAlgorithms: [Algorithm]
@@ -355,9 +347,6 @@ public struct TLASpec: Sendable {
   package var algorithmPhase: AlgorithmPhase
   /// Actions of a straight-line Int algorithm. Their additions report an overflow at the failing assignment.
   package var diagnostics: [SourceParseDiagnostic] = []
-  /// The authored State's default start, one closed expression per field. The lowerer folds each to a value for
-  /// the generated `makeMachine()`; it is not part of the formal specification or its identity.
-  package var preferredStart: [(field: String, value: StateExpr)]?
 
   package init(
     name: String, variables: [NamedVar], constants: [ConstantDecl] = [],
@@ -369,7 +358,7 @@ public struct TLASpec: Sendable {
     recursiveFuncs: [RecursiveFunc] = [],
     formalOperatorDefinitions: [FormalOperatorDefinition] = [], imports: [TLASpec] = [],
     importConfigurations: [FormalModuleConfiguration] = [],
-    moduleInstances: [FormalModuleInstance] = [], refinements: [RefinementDecl] = [], symmetrySets: [SymmetrySet] = [],
+    moduleInstances: [FormalModuleInstance] = [], symmetrySets: [SymmetrySet] = [],
     sourceAlgorithms: [Algorithm] = []
   ) {
     self.name = name
@@ -390,7 +379,6 @@ public struct TLASpec: Sendable {
     self.imports = imports
     self.importConfigurations = importConfigurations
     self.moduleInstances = moduleInstances
-    self.refinements = refinements
     self.symmetrySets = symmetrySets
     self.sourceAlgorithms = sourceAlgorithms
     self.algorithmPhase = sourceAlgorithms.isEmpty ? .lowered : .source
@@ -478,11 +466,6 @@ public struct InvDecl: ModelProperty, SpecComponent {
   }
 }
 
-package struct InitialStatesDecl: SpecComponent {
-  package let invariant: PropertyReference
-  package init(invariant: PropertyReference) { self.invariant = invariant }
-}
-
 public struct ReachableDecl: ModelProperty, SpecComponent {
   public let reference: PropertyReference
   public let name: String
@@ -510,10 +493,6 @@ public struct TemporalDecl: ModelProperty, SpecComponent {
     self.name = reference.name
     self.expr = expr
   }
-}
-package struct FairnessDecl: SpecComponent {
-  package let condition: FairnessCondition
-  package init(_ condition: FairnessCondition) { self.condition = condition }
 }
 package struct ConstantDecl: SpecComponent, Sendable, Equatable {
   package let name: String
@@ -557,132 +536,12 @@ public struct FormalOperatorDecl: SpecComponent, Equatable {
   public init(_ definition: FormalOperatorDefinition) {
     self.definition = definition
   }
-}
 
-public func FormalDefinition(
-  _ name: String,
-  parameters: [FormalParameter],
-  body: StateExpr,
-  dependsOn: [String] = []
-) -> FormalOperatorDecl {
-  FormalOperatorDecl(FormalOperatorDefinition(name: name, parameters: parameters, body: body, dependencies: dependsOn))
-}
-
-public func FormalDefinition<Body: StateExprConvertible>(
-  _ name: String,
-  parameters: [FormalParameter],
-  body: Body,
-  dependsOn: [String] = []
-) -> FormalOperatorDecl {
-  FormalOperatorDecl(FormalOperatorDefinition(name: name, parameters: parameters, body: body.stateExpr, dependencies: dependsOn))
-}
-
-/// Declares a unary executable formal operator and keeps raw AST values internal.
-public func FormalDefinition<Input: TLAValueType>(
-  _ name: String,
-  taking: Input.Type,
-  dependsOn: [String] = [],
-  body: (Expr<Input>) -> some StateExprConvertible
-) -> FormalOperatorDecl {
-  let parameter = "value0"
-  return FormalOperatorDecl(FormalOperatorDefinition(
-    name: name,
-    parameters: [.value(parameter, typeName: swiftSurfaceTypeName(for: Input.self))],
-    body: body(Expr<Input>(.variable(parameter))).stateExpr,
-    dependencies: dependsOn
-  ))
-}
-
-/// Declares a binary executable formal operator and keeps raw AST values internal.
-public func FormalDefinition<First: TLAValueType, Second: TLAValueType>(
-  _ name: String,
-  taking: First.Type,
-  _ second: Second.Type,
-  dependsOn: [String] = [],
-  body: (Expr<First>, Expr<Second>) -> some StateExprConvertible
-) -> FormalOperatorDecl {
-  let first = "value0"
-  let second = "value1"
-  return FormalOperatorDecl(FormalOperatorDefinition(
-    name: name,
-    parameters: [.value(first, typeName: swiftSurfaceTypeName(for: First.self)),
-                 .value(second, typeName: swiftSurfaceTypeName(for: Second.self))],
-    body: body(Expr<First>(.variable(first)), Expr<Second>(.variable(second))).stateExpr,
-    dependencies: dependsOn
-  ))
-}
-/// A named refinement of this specification by a module-instance specification.
-package struct RefinementDecl: SpecComponent, ModelProperty, Equatable {
-  package enum Operator: Sendable, Equatable {
-    case spec
-    case liveSpec
-    case liveSpecEquals
-
-    package init?(sourceName: String) {
-      switch sourceName {
-      case "spec": self = .spec
-      case "liveSpec": self = .liveSpec
-      case "liveSpecEquals": self = .liveSpecEquals
-      default: return nil
-      }
-    }
-  }
-
-  package let name: String
-  package let instance: FormalModuleInstanceReference
-  package let reference: PropertyReference
-  package let `operator`: Operator
-  package let mappings: [RefinementMapping]
-
-  package init(
-    name: String,
-    instance: FormalModuleInstanceReference,
-    operator: Operator,
-    mappings: [RefinementMapping],
-    reference: PropertyReference? = nil
-  ) {
-    self.name = name
-    self.instance = instance
-    self.reference = reference ?? .init(name: name)
-    self.operator = `operator`
-    self.mappings = mappings
-  }
-
-  package static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.name == rhs.name && lhs.instance == rhs.instance
-      && lhs.operator == rhs.operator && lhs.mappings == rhs.mappings
+  init(_ name: String, parameters: [FormalParameter], body: StateExpr) {
+    self.init(FormalOperatorDefinition(name: name, parameters: parameters, body: body))
   }
 }
 
-/// One explicit source expression for an abstract module variable or parameter.
-package struct RefinementMapping: Sendable, Equatable {
-  package let target: String
-  package let source: StateExpr
-
-  package init<Value>(_ target: Var<Value>, from source: some StateExprConvertible) {
-    self.target = target.name
-    self.source = source.stateExpr
-  }
-
-  package init(_ target: FormalModuleParameter, from source: some StateExprConvertible) {
-    self.target = target.name
-    self.source = source.stateExpr
-  }
-
-  package init(target: String, source: StateExpr) {
-    self.target = target
-    self.source = source
-  }
-}
-
-extension TLASpec {
-  package func instanceArguments(for instance: FormalModuleInstance) -> [ModuleArgument] {
-    guard let refinement = refinements.first(where: { $0.instance.resolves(instance) }) else {
-      return instance.arguments
-    }
-    return refinement.mappings.map { .init($0.target, expression: $0.source) }
-  }
-}
 package struct ModelPredicateClause: Sendable, Equatable {
   package let body: PredicateBody<StateExpr>
   package let sourceOffset: Int?
@@ -704,10 +563,6 @@ package struct ModelPredicateClause: Sendable, Equatable {
 package struct AssumeDecl: SpecComponent, Equatable {
   package let expr: StateExpr
   package init(_ expr: StateExpr) { self.expr = expr }
-}
-package struct ExtendsDecl: SpecComponent, Equatable {
-  package let modules: [StandardModule]
-  package init(_ modules: [StandardModule]) { self.modules = modules }
 }
 package struct ConstraintDecl: SpecComponent, Equatable {
   package let body: StateExpr
@@ -747,24 +602,16 @@ package enum SpecBuilder {
   package static func buildExpression(_ expr: VarDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ActionDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: InvDecl) -> [SpecComponent] { [expr] }
-  package static func buildExpression(_ expr: InitialStatesDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ReachableDecl) -> [SpecComponent] { [expr] }
-  package static func buildExpression(_ expr: some PublicActionDeclaration & SpecComponent) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: StateView) -> [SpecComponent] { [expr] }
-  package static func buildExpression(_ expr: ValidationDeclaration) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FairnessProfileDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: TemporalDecl) -> [SpecComponent] { [expr] }
-  package static func buildExpression(_ expr: FairnessDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ConstantDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FormalModuleParameter) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FormalOperatorDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: AssumeDecl) -> [SpecComponent] { [expr] }
-  package static func buildExpression(_ expr: ExtendsDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ImportDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: FormalModuleInstance) -> [SpecComponent] { [expr] }
-  package static func buildExpression(_ expr: RefinementDecl) -> [SpecComponent] { [expr] }
-  package static func buildExpression<Model: ConfiguredGeneratedModel>(_ expr: GeneratedModelInstance<Model>) -> [SpecComponent] { [expr] }
-  package static func buildExpression<Model: ConfiguredGeneratedModel>(_ expr: GeneratedModelRefinement<Model>) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ConstraintDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: ActionConstraintDecl) -> [SpecComponent] { [expr] }
   package static func buildExpression(_ expr: RecursiveFuncDecl) -> [SpecComponent] { [expr] }
@@ -935,60 +782,18 @@ package func EventuallyAlways(label: String? = nil, _ expr: some TypedExpression
 package func EventuallyAlways(_ name: String, label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
   TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .eventuallyAlways(expr.stateExpr))
 }
-package func WeakFairness(_ action: ActionDecl) -> FairnessDecl {
-  FairnessDecl(.weakFairness(action.name))
-}
-package func StrongFairness(_ action: ActionDecl) -> FairnessDecl {
-  FairnessDecl(.strongFairness(action.name))
-}
-package func WeakFairness(_ step: AtomicStep) -> FairnessDecl {
-  FairnessDecl(.weakFairness(step.model.label.name))
-}
-package func WeakFairness(anyOf steps: [AtomicStep]) -> FairnessDecl {
-  FairnessDecl(.weakFairnessActionGroup(steps.map { $0.model.label.name }))
-}
-/// Groups enabled steps by their first argument (the actor), across all remaining argument choices.
-package func WeakFairness(eachOf steps: [AtomicStep]) -> FairnessDecl {
-  FairnessDecl(.weakFairnessEachActionGroup(steps.map { $0.model.label.name }))
-}
-package func StrongFairness(_ step: AtomicStep) -> FairnessDecl {
-  FairnessDecl(.strongFairness(step.model.label.name))
-}
-package func StrongFairness(anyOf steps: [AtomicStep]) -> FairnessDecl {
-  FairnessDecl(.strongFairnessActionGroup(steps.map { $0.model.label.name }))
-}
-/// Groups enabled steps by their first argument (the actor), across all remaining argument choices.
-package func StrongFairness(eachOf steps: [AtomicStep]) -> FairnessDecl {
-  FairnessDecl(.strongFairnessEachActionGroup(steps.map { $0.model.label.name }))
-}
-package func WeakFairness(each step: AtomicStep) -> FairnessDecl {
-  FairnessDecl(.weakFairnessEachAction(step.model.label.name))
-}
-package func StrongFairness(each step: AtomicStep) -> FairnessDecl {
-  FairnessDecl(.strongFairnessEachAction(step.model.label.name))
-}
-package func WeakFairness(_ step: AtomicStep, on projection: some TypedExpression) -> FairnessDecl {
-  FairnessDecl(.projected(.weakFairness(step.model.label.name), projection.stateExpr))
-}
-package func StrongFairness(_ step: AtomicStep, on projection: some TypedExpression) -> FairnessDecl {
-  FairnessDecl(.projected(.strongFairness(step.model.label.name), projection.stateExpr))
-}
 package struct SymmetrySet: Hashable, Sendable, CustomStringConvertible {
   package let variableName: String
   package let domain: SymmetryDomain
-  package let reference: SymmetryReference?
   package let sourceIssue: SourceModelIssue?
   package init(variableName: String, values: Set<TLAValue>) {
     self.variableName = variableName
     domain = .finite(values)
-    reference = nil
     sourceIssue = nil
   }
-  package init(variableName: String, domain: SymmetryDomain, reference: SymmetryReference,
-    sourceIssue: SourceModelIssue? = nil) {
+  package init(variableName: String, domain: SymmetryDomain, sourceIssue: SourceModelIssue? = nil) {
     self.variableName = variableName
     self.domain = domain
-    self.reference = reference
     self.sourceIssue = sourceIssue
   }
   package static func == (lhs: Self, rhs: Self) -> Bool {
@@ -1005,9 +810,6 @@ package func Constant(_ name: String, _ value: some TLAValueConvertible) -> Cons
 }
 package func Assume(_ expr: some StateExprConvertible) -> AssumeDecl {
   AssumeDecl(expr.stateExpr)
-}
-package func Extends(_ modules: StandardModule...) -> ExtendsDecl {
-  ExtendsDecl(modules)
 }
 package func Constraint(_ expr: some StateExprConvertible) -> ConstraintDecl {
   ConstraintDecl(expr.stateExpr)

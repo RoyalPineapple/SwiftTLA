@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 extension StructModelSyntax {
     func namedHelpers() throws(SourceParseDiagnostic) -> ModelHelperFunctions {
@@ -13,7 +14,7 @@ extension StructModelSyntax {
                 || (method.signature.returnClause != nil && !method.modifiers.contains { $0.name.text == "mutating" })
         }
         let mutatingHelpers = Dictionary(grouping: members.filter {
-            $0.modifiers.contains { $0.name.text == "mutating" }
+            Self.runsAsStatement($0)
                 && Self.attribute(named: "Action", in: $0.attributes) == nil
         }) { $0.name.sourceIdentifierName }
         var references = definitionNodes.flatMap { ModelHelperFunctions.referencedNames(in: $0) }
@@ -27,6 +28,12 @@ extension StructModelSyntax {
             references += ModelHelperFunctions.referencedNames(in: body)
         }
         return try ModelHelperFunctions.read(functions, startingAt: references)
+    }
+
+    /// The gate's statement helpers. A `mutating` method of another shape is read as one too, so the helper
+    /// reader refuses it with its own message, as the gate does.
+    static func runsAsStatement(_ method: FunctionDeclSyntax) -> Bool {
+        Gate.runsAsStatement(method) || method.modifiers.contains { $0.name.tokenKind == .keyword(.mutating) }
     }
 
     /// Overloads and properties may force the gate to allocate a distinct

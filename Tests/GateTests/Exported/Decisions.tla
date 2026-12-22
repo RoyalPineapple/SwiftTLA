@@ -16,7 +16,7 @@ Init ==
 
 sample ==
     /\ position = "sample"
-    /\ IF index < Len(marks) THEN IF index = 1 THEN position' = "select" /\ UNCHANGED <<marks, index>> ELSE position' = "skip" /\ UNCHANGED <<marks, index>> ELSE position' = "finished" /\ UNCHANGED <<marks, index>>
+    /\ IF index < Len(marks) THEN IF index = 1 THEN position' = "select" /\ UNCHANGED <<marks, index>> ELSE position' = "skip" /\ UNCHANGED <<marks, index>> ELSE position' = "Done" /\ UNCHANGED <<marks, index>>
 
 select ==
     /\ position = "select"
@@ -35,7 +35,7 @@ skip ==
 skip_defined == position = "skip" => index \in 0..Len(marks) - 1
 
 Terminating ==
-    /\ position = "finished"
+    /\ position = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -51,5 +51,5 @@ ordered == <>(marks = <<1, 2>>)
 TypeOK ==
     /\ marks \in Seq(Int)
     /\ index \in Int
-    /\ position \in {"sample", "select", "skip", "finished"}
+    /\ position \in {"sample", "select", "skip", "Done"}
 ====

@@ -479,7 +479,7 @@ struct BipartiteMatching {
         public typealias Action = BipartiteMatching.Action
         public typealias Configuration = BipartiteMatching.Configuration
         fileprivate static var _configurationIdentity: String {
-            "42ae88d4b0be630ef3147e646ed9feed36f50ecee20f4834927d7555d6c37fb0"
+            "ccdd5cd94a6687f2ef371e09ebf5a4ce28e12dcc2120ee964a680ee25c0ee479"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`leftCount`: .init(swiftName: "leftCount", formalName: "leftCount"),
@@ -550,7 +550,7 @@ struct BipartiteMatching {
             "BipartiteMatching"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "42ae88d4b0be630ef3147e646ed9feed36f50ecee20f4834927d7555d6c37fb0"
+            "ccdd5cd94a6687f2ef371e09ebf5a4ce28e12dcc2120ee964a680ee25c0ee479"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -582,7 +582,6 @@ struct BipartiteMatching {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -604,7 +603,6 @@ struct BipartiteMatching {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -1517,7 +1515,6 @@ struct BipartiteMatching {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1546,7 +1543,6 @@ struct BipartiteMatching {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1871,7 +1867,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("47a7573b840cc1db304800e80ae07d5a6a1b231125524de0a836945e17049ac0", _build, [])
+        return ("dad2da0d9b9210686b00e8cb43f5a25d8496634a18ccb0b089de87eef8c0a9d9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

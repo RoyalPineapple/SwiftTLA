@@ -15,7 +15,7 @@ package struct LinkedEncoding: Sendable {
 
         func literal(for type: ModelType) -> TLA? {
             switch (self, type) {
-            case (.int(let value), .int): return Int32(exactly: value) == nil ? nil : .int(value)
+            case (.int(let value), .int): return value.fitsTLCLiteral ? .int(value) : nil
             case (.bool(let value), .bool): return .bool(value)
             case (.record(let values), .record(let record)) where !record.isTuple:
                 return Self.recordLiteral(values, record.fields)
@@ -80,7 +80,7 @@ package struct LinkedEncoding: Sendable {
 
     /// A table miss must never silently select the last class.
     private var missing: TLA {
-        .call(TLAName("Assert")!, [.bool(false), .string("Linked state outside validated relation")])
+        .call(TLAName(known: "Assert"), [.bool(false), .string("Linked state outside validated relation")])
     }
 
     func encode(_ concrete: TLA, field: Int) -> TLA {

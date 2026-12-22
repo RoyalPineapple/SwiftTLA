@@ -6,17 +6,15 @@ import UpstreamPorts
 package func publishedPorts() -> PortCatalog {
     let source = "Sources/UpstreamPorts"
     let directory = FileManager.default.fileExists(atPath: source) ? source : "Examples/" + source
-    let raynalVote = ["process", "vote"]
-    let raynal: [String: PortCatalog.TupleRecord] = [
-        "sent": .init(in: [.set], fields: raynalVote), "rcvd": .init(in: [.sequence, .set], fields: raynalVote)
-    ]
+    func messages(_ fields: [String]) -> [String: PortCatalog.TupleRecord] {
+        ["sent": .init(in: [.set], fields: fields), "rcvd": .init(in: [.sequence, .set], fields: fields)]
+    }
+    let raynal = messages(["process", "vote"])
+    let votes = messages(["sender", "echo"])
+    let broadcasts = messages(["sender", "kind"])
     let hunger = PortCatalog.IndexedRecord(field: "hungry", record: "philosopher")
     let request: [String: PortCatalog.TupleRecord] = ["waiting": .init(in: [.sequence], fields: ["kind", "actor"])]
     let message: [String: PortCatalog.TupleRecord] = ["msg": .init(in: [.set], fields: ["sender", "receiver"])]
-    let vote = ["sender", "echo"]
-    let votes: [String: PortCatalog.TupleRecord] = [
-        "sent": .init(in: [.set], fields: vote), "rcvd": .init(in: [.sequence, .set], fields: vote)
-    ]
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"],
         sources: .init(module: "UpstreamPorts", digests: SwiftTLAGateRecord()._inputs_UpstreamPorts, shared: ["PortModel.swift"],
@@ -25,6 +23,7 @@ package func publishedPorts() -> PortCatalog {
         referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger],
         referenceTuples: ["ap-readers-writers": request, "readers-writers": request,
                           "spanning": message, "ap-spanning": message,
+                          "bcastfolklore": broadcasts, "ap-bcastfolklore": broadcasts,
                           "bosco-bosco": votes, "bosco-apbosco": votes,
                           "nbacc-ray97-nbacc-ray97": raynal,
                           "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])]],
