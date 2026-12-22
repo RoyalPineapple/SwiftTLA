@@ -23,11 +23,11 @@ func runCompare(arguments: [String]) -> Never {
         if arguments.count == 9, arguments[0] == "spool-tlc",
            arguments[1] == "--kind", arguments[3] == "--case",
            arguments[5] == "--input", arguments[7] == "--output",
-           ["native", "upstream", "reference"].contains(arguments[2].replacingOccurrences(of: "-unnamed", with: "")) {
-            let rendered = try spoolSpecification(caseID: arguments[4], kind: arguments[2].replacingOccurrences(of: "-unnamed", with: ""))
+           let kind = SpoolKind(argument: arguments[2]) {
+            let rendered = try spoolSpecification(caseID: arguments[4], source: kind.source)
             try ValidationEvidenceComparison.writeTLCSpool(
                 URL(fileURLWithPath: arguments[6]).standardizedFileURL,
-                caseID: arguments[4], actions: rendered.actions, kind: arguments[2], position: rendered.positionProjection,
+                caseID: arguments[4], actions: rendered.actions, kind: kind, position: rendered.positionProjection,
                 in: URL(fileURLWithPath: arguments[8]).standardizedFileURL)
             exit(0)
         }
@@ -35,7 +35,7 @@ func runCompare(arguments: [String]) -> Never {
            arguments[1] == "--case", arguments[3] == "--input",
            arguments[5] == "--complete", arguments[7] == "--output",
            ["true", "false"].contains(arguments[6]) {
-            let actions = try spoolSpecification(caseID: arguments[2], kind: "native").actions
+            let actions = try spoolSpecification(caseID: arguments[2], source: .native).actions
             try ValidationEvidenceComparison.writeNativeSpool(
                 URL(fileURLWithPath: arguments[4]).standardizedFileURL,
                 caseID: arguments[2], expectedComplete: arguments[6] == "true", actions: actions,
@@ -69,7 +69,7 @@ func runCompare(arguments: [String]) -> Never {
                     rendered: batch.render(scenario), to: output.appendingPathComponent(id),
                     spoolExecutable: validationExecutableURL(), stateComparison: comparison)
                 print("compare \(id): \(result.result)")
-                if result.result != "exact" { failures += 1 }
+                if result.result != .exact { failures += 1 }
             } catch {
                 failures += 1
                 writeDiagnostic("compare \(id): \(error)\n")
@@ -82,7 +82,7 @@ func runCompare(arguments: [String]) -> Never {
                     oracle: oracle.appendingPathComponent(id),
                     to: output.appendingPathComponent(id))
                 print("compare \(id): \(result.result)")
-                if result.result != "exact" { failures += 1 }
+                if result.result != .exact { failures += 1 }
             } catch {
                 failures += 1
                 writeDiagnostic("compare \(id): \(error)\n")
@@ -95,8 +95,8 @@ func runCompare(arguments: [String]) -> Never {
     }
 }
 
-private func spoolSpecification(caseID: String, kind: String) throws -> any GraphSpecification {
-    if kind == "native" {
+private func spoolSpecification(caseID: String, source: SpoolKind.Source) throws -> any GraphSpecification {
+    if source == .native {
         guard let scenario = try modelValidationScenarios(caseID: caseID).first else {
             throw CompareCommandError.unknownScenario(caseID)
         }

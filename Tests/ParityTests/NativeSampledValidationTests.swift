@@ -318,7 +318,7 @@ struct NativeSampledValidationTests {
         let comparison = try ScenarioEvidenceComparison.compare(
             scenario: scenario, caseID: caseID, native: native, oracle: oracle,
             rendered: rendered, to: root.appendingPathComponent("comparison"))
-        #expect(comparison.result == "exact")
+        #expect(comparison.result == .exact)
         #expect(!comparison.graphCompared)
 
         try Data(#"{"vars":["x"],"counterexample":{"state":[[1,{"x":4}]],"action":[]}}"#.utf8)

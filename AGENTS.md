@@ -98,6 +98,8 @@ These stay as they are, each for the reason given. A change that turns one of th
 
 ## Typed Boundaries
 
+**Strings are only for text.** Text is what people read, Swift source, TLA+ names, and values that come from outside the program: a device id, command-line input, file contents. If the code knows every possible value, use a type: an enum, a key path or a typed id. Parse outside text into that type once, where it enters, and pass only the type on. Never put a kind into a name (`"$" + role`, `"_send_"`, a `hasPrefix` test), and never look something up by a name you built.
+
 Treat string-keyed and otherwise untyped data as a guarded boundary.
 
 - Do not expose raw `[String: TLAValue]` maps through application-facing public APIs.
