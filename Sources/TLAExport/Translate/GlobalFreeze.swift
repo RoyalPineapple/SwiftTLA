@@ -16,7 +16,7 @@ extension Translator {
         }
         let goal = try expression(.int(selection.goal, at: model.span), .init()).tla
         let key = fresh("key")
-        let get = TLAName("TLCGet")!, set = TLAName("TLCSet")!
+        let get = TLAName(known: "TLCGet"), set = TLAName(known: "TLCSet")
         let level = TLA.call(get, [.string("level")])
         var filters: [TLA] = [], updates: [TLA] = []
         for (index, field) in selection.fields.enumerated() {
