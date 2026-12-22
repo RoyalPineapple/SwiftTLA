@@ -38,8 +38,8 @@ extension Gate.Result {
 private let defaultCheckStateLimit = 1_000_000
 
 extension LinkedEncoding {
-    /// The rows of each linked role's table, in the checked schema of the role's field. A projection that does not
-    /// match that schema field for field is an error: the native graph and the export would describe different states.
+    /// The rows of each linked role's table, in the checked schema of the role's field. A role without a checked record
+    /// field, or a projection that does not convert to it, is an error: the export would not describe the native graph.
     package static func comparisonRows(
         _ tables: [(role: String, values: [(TLARecord, Int)])], of model: Model
     ) throws -> [String: [Row]] {
@@ -66,7 +66,6 @@ private extension LinkedEncoding.Scalar {
         case (.int(let number), .int): self = .int(number)
         case (.bool(let flag), .bool): self = .bool(flag)
         case (.record(let record), .record(let schema)):
-            guard record.fields.count == schema.fields.count else { return nil }
             var parts: [Self] = []
             for field in schema.fields {
                 guard let raw = record.value(named: field.name), let part = Self(raw, as: field.type) else { return nil }

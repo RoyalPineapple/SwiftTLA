@@ -53,7 +53,7 @@ struct InventoryComparisonTests {
         #expect(Set(actual.reachability.keys) == ["checkoutWins", "warehouseWins"])
     }
 
-    @Test("A native projection converts only when it matches its role's checked schema exactly")
+    @Test("A native projection that does not convert to its role's checked schema stops the comparison")
     func comparisonRowsMatchTheSchema() throws {
         let (_, model) = try inventoryModel("ReducedInventoryStore")
         func record(_ fields: KeyValuePairs<String, TLAValue>) -> TLARecord {
@@ -63,7 +63,6 @@ struct InventoryComparisonTests {
         #expect(try LinkedEncoding.comparisonRows([("inventory", [(exact, 1)])], of: model)
             == ["inventory": [LinkedEncoding.Row(values: [.bool(true), .int(0)], block: 1)]])
         let refused: [(role: String, projection: TLARecord)] = [
-            ("inventory", record(["available": .bool(true), "debug": .int(0), "secret": .int(1)])),
             ("inventory", record(["available": .bool(true)])),
             ("inventory", record(["available": .int(1), "debug": .int(0)])),
             ("spare", exact)
