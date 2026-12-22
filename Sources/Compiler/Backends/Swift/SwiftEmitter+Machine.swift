@@ -1644,7 +1644,8 @@ extension SwiftEmitter {
         var kept: [VariableID: String] = [:]
         // The requests a run made through `effects` become the state's list of requests, as the machine stores them.
         let effects = program.layout.variables.first { $0.declaration.name == TransitionEffectCall.root }
-        if let effects { kept[effects.id] = "_effects" }
+        // A finished process's own step changes nothing, so it keeps the requests of the step before it.
+        if let effects { kept[effects.id] = action.isTermination ? "state." + variable(effects.id) : "_effects" }
         if let locals = model.surface.authoredStruct?.process?.plan?.locals {
             for field in program.layout.variables where locals.contains(where: { $0.storageName == field.declaration.name }) {
                 kept[field.id] = "state." + variable(field.id)
