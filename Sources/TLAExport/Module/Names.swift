@@ -224,10 +224,12 @@ struct Names {
         modelValues = tokens.compactMap { symbols[$0] }
         authored += modelValues
         let fieldNames = zip(wantedFields, model.fields).map { ($0.text, $1.name.tla != nil, $1.storage) }
-        fields = try Name.fieldSpellings(fieldNames, reserving: Set(authored.map(\.text))).map { spelling in
+        var spelled: [TLAName] = []
+        for spelling in Name.fieldSpellings(fieldNames, reserving: Set(authored.map(\.text))) {
             guard let name = TLAName(spelling) else { throw ExportDefect("the state field spelling '\(spelling)' is not a TLA+ name") }
-            return name
+            spelled.append(name)
         }
+        fields = spelled
         authored += fields
         guard Set(authored).count == authored.count else { throw ExportDefect("two declarations share a TLA+ name") }
         declared = Set(authored.map(\.text))
