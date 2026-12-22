@@ -455,6 +455,19 @@ extension StmtReader {
                 made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == model, let fresh = copies.fresh
             else { throw expressions.refuse(infix.rightOperand, form) }
             change = (.dictSetting, [whole, address, fresh])
+            // A copy's process is the state a new copy must not inherit (`CopyLifetime`).
+            if !held.member.model.processes.isEmpty {
+                let target = "\(name)[\(only.expression.trimmedDescription)]"
+                switch CopyLifetime.before(infix, target: target) {
+                case .free: break
+                case .removed:
+                    throw expressions.refuse(infix, "Removing `\(target)` and making it again in one step would hand the removed "
+                        + "copy's process and calls to the new one. Make the new copy in a later step.")
+                case .unknown:
+                    throw expressions.refuse(infix, "Make a copy with a process or linked calls only under a free id: a live copy "
+                        + "would keep both. Require it on this path first: `try #when(\(target) == nil)`.")
+                }
+            }
         }
         let write = try malformed(infix) { () throws(Expr.Malformed) -> Stmt in
             .assign(held.field, try .apply(change.op, change.operands, at: at), at)

@@ -244,7 +244,11 @@ extension Gate {
         }
     }
 
-    package static func assertionMethod(_ name: String) -> String { "_swiftTLAAsserting_" + Name.unescaped(name) }
+    /// The name of the copy of `name`. A raw identifier, such as `` `my step` ``, keeps its backticks.
+    package static func assertionMethod(_ name: String) -> String {
+        let copy = "_swiftTLAAsserting_" + Name.unescaped(name)
+        return copy.allSatisfy { $0 == "_" || $0.isLetter || $0.isNumber } ? copy : "`" + copy + "`"
+    }
 
     private final class AssertionStatements: SyntaxRewriter {
         private let sites: [SourceSpan]

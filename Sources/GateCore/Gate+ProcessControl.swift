@@ -106,7 +106,30 @@ extension ProcessControl {
         if let guarded = item.item.as(GuardStmtSyntax.self),
            let last = guarded.body.statements.last?.item.as(ReturnStmtSyntax.self), last.expression == nil { return true }
         guard !item.item.is(ReturnStmtSyntax.self) else { return false }
-        return !item.tokens(viewMode: .sourceAccurate).contains { $0.tokenKind == .keyword(.break) }
+        return !LoopBreaks.leave(item)
+    }
+
+    /// Whether `item` holds a `break` that leaves a loop around it. A `break` inside a `switch` or loop of the
+    /// statement itself stays in that statement.
+    private final class LoopBreaks: SyntaxVisitor {
+        private var found = false
+
+        static func leave(_ item: CodeBlockItemSyntax) -> Bool {
+            let visitor = LoopBreaks(viewMode: .sourceAccurate)
+            visitor.walk(item)
+            return visitor.found
+        }
+
+        override func visit(_ node: BreakStmtSyntax) -> SyntaxVisitorContinueKind {
+            found = true
+            return .skipChildren
+        }
+
+        override func visit(_ node: SwitchExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+        override func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+        override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+        override func visit(_ node: RepeatStmtSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+        override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
     }
 
     private mutating func statement(

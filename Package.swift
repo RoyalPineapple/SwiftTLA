@@ -245,7 +245,10 @@ if hasPorts {
     ]
 }
 
-if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests") {
+// An optimized build compiles SwiftTLATests as one unit, which needs more memory than a hosted runner has. The
+// release-mode port suites run none of its tests, so they set SWIFTTLA_PARITY_TESTS_ONLY=1.
+if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests"),
+   Context.environment["SWIFTTLA_PARITY_TESTS_ONLY"] != "1" {
     // Shared declarations in their own module, for the tests of models that name them.
     // Check the Apple app's actual library and plugin on both hosts without requiring SwiftUI.
     package.targets.append(.target(name: "AccessoryPolicy", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],

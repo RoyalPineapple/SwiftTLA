@@ -166,7 +166,8 @@ import SwiftSyntax
         try machine.step(.write)
         #expect(machine.state.value == 1)
         #expect(try machine.violatedInvariants(checking: assertions, atLevel: 2) == [.__pcal_assert_1])
-        #expect(try machine.successors(for: .choose).isEmpty)
+        // The choice of 3 fails the assertion and has no successor; the choice of 2 holds it and keeps its own.
+        #expect(try machine.successors(for: .choose).map(\.state.value) == [3])
     }
 
     #if os(macOS) || os(Linux)
