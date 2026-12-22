@@ -519,6 +519,24 @@ struct CanonicalBinaryStateTests {
         }
     }
 
+    @Test func disruptorSlotsBecomeThePortsCases() throws {
+        let variants = try #require(publishedPorts().referenceVariants["disruptor-spmc"])
+        func ringbuffer(_ slots: [TLAValue]) throws -> TLAStateProjection {
+            try state([("ringbuffer", .record(["slots": .function(Dictionary(uniqueKeysWithValues:
+                slots.enumerated().map { (TLAValue.int($0.offset), $0.element) }))]))])
+        }
+        func written(_ sequence: Int) -> TLAValue { .record(["tag": .string("written"), "values": .tuple([.int(sequence)])]) }
+        let empty: TLAValue = .record(["tag": .string("empty")])
+        let mapped = try CanonicalBinaryState.mappingUpstreamValues(
+            CanonicalBinaryState.encode(ringbuffer([.int(0), .constant("NULL")])), constants: [], variants: variants)
+        #expect(try mapped == CanonicalBinaryState.encode(ringbuffer([written(0), empty])))
+        #expect(try mapped != CanonicalBinaryState.encode(ringbuffer([empty, written(0)])))
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) {
+            try CanonicalBinaryState.mappingUpstreamValues(
+                CanonicalBinaryState.encode(ringbuffer([.string("0")])), constants: [], variants: variants)
+        }
+    }
+
     @Test("Disruptor's shared Advance and Access become each process's own next step")
     func programCounterLabelsBecomeEachProcessesSteps() throws {
         let scenario = DisruptorSPMCChecks.upstream.request

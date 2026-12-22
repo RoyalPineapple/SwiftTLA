@@ -26,6 +26,9 @@ package func publishedPorts() -> PortCatalog {
         "View": .init(at: [.field("ledgers"), .values, .values], cases: [.record: "signed", .named("NoBlockVal"): "absent"])]
     let slush = PortCatalog.ProcessCounter(ids: ["ClientRequest": "ClientRequest"])
     // Upstream's writers and readers share the labels Advance and Access; the port waits at its next step's name.
+    // Upstream leaves an unwritten slot NULL and a written one its bare sequence number.
+    let slots: [String: PortCatalog.UntaggedVariant] = [
+        "ringbuffer": .init(at: [.field("slots"), .values], cases: [.named("NULL"): "empty", .integer: "written"])]
     let disruptor = PortCatalog.ProcessCounter(labels: ["Writer": ["Advance": "BeginWrite", "Access": "EndWrite"],
                                                         "Reader": ["Advance": "BeginRead", "Access": "EndRead"]])
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
@@ -45,7 +48,8 @@ package func publishedPorts() -> PortCatalog {
                           "mc-write-through-cache": memoryQueue,
                           "nano-small": nanoView, "nano-medium": nanoView, "nano-large": nanoView],
         referenceConstants: ["ap-acp-sb": ["yes", "no", "undecided", "commit", "abort", "waiting", "notsent"]],
-        referenceVariants: ["mc-internal-memory": buffers, "mc-live-internal-memory": buffers,
+        referenceVariants: ["disruptor-spmc": slots, "disruptor-mpmc": slots, "disruptor-mpmc-liveliness": slots,
+                            "mc-internal-memory": buffers, "mc-live-internal-memory": buffers,
                             "mc-write-through-cache": buffers,
                             "nano-small": nanoLedgers, "nano-medium": nanoLedgers, "nano-large": nanoLedgers],
         // Upstream's Stuttering module defines `top == [top |-> "top"]`; the port's idle case is tagged by `id`.

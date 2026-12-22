@@ -124,7 +124,7 @@ public struct PortCatalog: Sendable {
         /// From the variable to the union's positions: every value of a function, or one record field.
         public enum Step: Sendable { case values, field(String) }
         /// `named` is one model value that stands for a case without a payload, `[tag |-> name]`.
-        public enum Kind: Hashable, Sendable { case record, modelValue, named(String) }
+        public enum Kind: Hashable, Sendable { case record, modelValue, integer, named(String) }
         package let path: [Step]
         package let cases: [Kind: String]
         public init(at path: [Step] = [], cases: [Kind: String]) {

@@ -605,6 +605,7 @@ enum CanonicalBinaryState {
             let kind: PortCatalog.UntaggedVariant.Kind
             switch value {
             case .record: kind = .record
+            case .int: kind = .integer
             case .constant(let name):
                 if let empty = variant.cases[.named(name)] {
                     return .record([CompiledVariantCase.defaultTagField: .string(empty)])

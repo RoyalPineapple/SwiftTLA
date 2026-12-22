@@ -15,7 +15,7 @@ package struct DisruptorSPMCModel {
     /// A buffer slot: empty (upstream NULL) until a writer stores a sequence number in it.
     package enum Slot: Hashable, Sendable {
         case empty
-        case written(sequence: Int)
+        case written(Int)
     }
     package struct Buffer: Hashable, Sendable {
         package var slots: TotalMap<Int, Slot>
@@ -88,7 +88,7 @@ package struct DisruptorSPMCModel {
         let slotIndex = sequence % bufferSize
         try #when(readers.allSatisfy { reader in readPosition[reader] >= sequence - bufferSize })
         buffer.writers[slotIndex].insert(writer)
-        buffer.slots[slotIndex] = .written(sequence: sequence)
+        buffer.slots[slotIndex] = .written(sequence)
     }
 
     @TLAName("EndWrite") @Unfair @Step private mutating func endWrite(_ writer: ThreadID) {
