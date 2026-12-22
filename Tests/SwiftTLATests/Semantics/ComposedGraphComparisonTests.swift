@@ -46,8 +46,10 @@ struct ComposedGraphComparisonTests {
             Issue.record("\(report)")
             return
         }
-        // TLC's graph of the export, in Tests/Fixtures/ComposedGraphs/ScopedRequestOwner.graph, has five states.
-        #expect(graph.transitions.count == 5)
+        // TLC's graph of the export, in Tests/Fixtures/ComposedGraphs/ScopedRequestOwner.graph, has five states and
+        // four edges, besides the stutter TLC writes at the finished state.
+        #expect(graph.states.count == 5)
+        #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 4)
     }
 
     @Test("Notes sent by nested handlers and then by the step reach the inbox in the order TLC finds")
