@@ -190,7 +190,7 @@ struct AuthoringRestrictionTests {
             private mutating func settle(_ id: Int) async { await finish(id) }
 
             @Unfair @Step private mutating func take(_ id: Int) throws { try #when(!inbox.isEmpty); current = inbox.removeFirst() }
-            @TLAName("Done") @Step private mutating func finish(_ id: Int) { current = nil }
+            @TLAName("done") @Step private mutating func finish(_ id: Int) { current = nil }
         }
         """
 
@@ -207,14 +207,14 @@ struct AuthoringRestrictionTests {
     func unmarkedStep() throws {
         let source = Self.worker
             .replacingOccurrences(of: "@Unfair @Step private mutating func take", with: "@Unfair private mutating func take")
-            .replacingOccurrences(of: "@TLAName(\"Done\") @Step private", with: "@TLAName(\"Done\") private")
+            .replacingOccurrences(of: "@TLAName(\"done\") @Step private", with: "@TLAName(\"done\") private")
         let found = try diagnostics(source)
         #expect(found.map { ($0.diagMessage as? Gate.AuthoringMessage)?.rule.rawValue } == ["unmarked-step", "unmarked-step"])
         #expect(found.first?.message == "`take` is awaited by the process, so it is a step. Mark it `@Step`.")
         #expect(found.last?.message == "`finish` is awaited by the process, so it is a step. Mark it `@Step`.")
         let result = try fixed(source)
         #expect(result.contains("@Unfair @Step private mutating func take"))
-        #expect(result.contains("@TLAName(\"Done\") @Step private mutating func finish"))
+        #expect(result.contains("@TLAName(\"done\") @Step private mutating func finish"))
         #expect(try rules(result).isEmpty)
     }
 

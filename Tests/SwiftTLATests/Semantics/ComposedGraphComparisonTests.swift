@@ -142,8 +142,7 @@ struct Rendering {
                         throw Unmapped(description: "copies of `\(swift).\(part.name)` are not a function")
                     }
                     for (id, value) in values {
-                        let done = isPosition && value == .string(CompilerControlSymbol.done.rawValue)
-                        copies[render(id), default: []].append("\(part.name)|->" + render(done ? .string("finished") : value))
+                        copies[render(id), default: []].append("\(part.name)|->" + render(value))
                     }
                 }
                 text = copies.isEmpty ? "<<>>"

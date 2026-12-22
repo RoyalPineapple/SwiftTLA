@@ -31,6 +31,7 @@ extension Gate {
         /// Header spellings for the async twins, even when a step body refers to a sibling.
         package let stepResults: [String: StepResult]
         package let implicitSteps: [String: FunctionDeclSyntax]
+        package let assertionMethods: [FunctionDeclSyntax]
         package let linkedCalls: [String: LinkedAwaitSyntax]
         package let diagnostics: [SwiftDiagnostics.Diagnostic]
         /// Why the body could not be resolved in isolation. The module reader has all the
@@ -44,7 +45,7 @@ extension Gate {
             guard header?.process != nil else { return nil }
             return Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], process: process, receivers: receivers,
                 procedureNames: procedureNames,
-                stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
+                stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved)
         }
     }
@@ -59,12 +60,13 @@ extension Gate {
         do { header = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
             return .init(header: nil, model: nil, claimIndices: [:], process: nil,
-                receivers: [:], procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:], diagnostics: [issue], unresolved: [])
+                receivers: [:], procedureNames: [], stepResults: [:], implicitSteps: [:], assertionMethods: [], linkedCalls: [:],
+                diagnostics: [issue], unresolved: [])
         }
         let (issues, _, receivers) = authoring(in: declaration, nestedInModel: nestedInModel)
         guard issues.isEmpty else {
             return .init(header: header, model: nil, claimIndices: [:], process: nil,
-                receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:],
+                receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], assertionMethods: [], linkedCalls: [:],
                 diagnostics: issues, unresolved: [])
         }
         let source = declaration.detached
@@ -92,7 +94,8 @@ extension Gate {
         }
         return .init(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
             process: reader.resolvedProcess, receivers: receivers, procedureNames: reader.procedureNames,
-            stepResults: reader.stepResults, implicitSteps: reader.implicitSteps, linkedCalls: reader.linkedCalls,
+            stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
+            assertionMethods: reader.assertionMethods, linkedCalls: reader.linkedCalls,
             diagnostics: [], unresolved: unresolved)
     }
 

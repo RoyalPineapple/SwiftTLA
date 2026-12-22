@@ -36,8 +36,7 @@ extension TLASpec {
     var actionConstraints = actionConstraints
     var formalOperatorDefinitions = formalOperatorDefinitions
 
-    // An action clears the requests and appends to them below. A process step assigns its whole list once: the parser
-    // wrote it so (`ProcessStepRequests`).
+    // An action clears the requests and appends to them below. A process turn runs the author's method, which records its own.
     if let cases = outputCases {
       guard actions.isEmpty else {
         throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation, path: "effects",

@@ -123,7 +123,7 @@ struct TypedSelectionTests {
 
         let safe = try turn.safety("select")
         #expect(turn.bundle.tla.contains(#"\#(safe) == position = "select" => {each \in {TRUE, FALSE} : TRUE} /= {}"#))
-        #expect(turn.bundle.tla.contains(#"select == IF \#(safe) THEN position = "select" /\ flag' = (IF FALSE \in {each \in {TRUE, FALSE} : TRUE} THEN FALSE ELSE TRUE) /\ position' = "finished" ELSE FALSE"#))
+        #expect(turn.bundle.tla.contains(#"select == IF \#(safe) THEN position = "select" /\ flag' = (IF FALSE \in {each \in {TRUE, FALSE} : TRUE} THEN FALSE ELSE TRUE) /\ position' = "Done" ELSE FALSE"#))
     }
 
     @Test("Enum selection uses the same canonical case order in Swift and TLA+")
@@ -211,7 +211,7 @@ struct TypedSelectionTests {
         #expect(machine.state.selected == [1])
 
         let safe = try turn.safety("select")
-        #expect(try definition(turn).contains(#"select == IF \#(safe) THEN position = "select" /\ selected' = (LET candidates == {each \in {<<2>>, <<1, 0>>, <<1>>} : TRUE} IN CHOOSE first \in candidates : \A other \in candidates : (\E index \in DOMAIN first \intersect DOMAIN other : first[index] < other[index] /\ (\A earlier \in 1..index - 1 : first[earlier] = other[earlier])) \/ (DOMAIN first \subseteq DOMAIN other /\ (\A index \in DOMAIN first \intersect DOMAIN other : first[index] = other[index]))) /\ position' = "finished" ELSE FALSE"#))
+        #expect(try definition(turn).contains(#"select == IF \#(safe) THEN position = "select" /\ selected' = (LET candidates == {each \in {<<2>>, <<1, 0>>, <<1>>} : TRUE} IN CHOOSE first \in candidates : \A other \in candidates : (\E index \in DOMAIN first \intersect DOMAIN other : first[index] < other[index] /\ (\A earlier \in 1..index - 1 : first[earlier] = other[earlier])) \/ (DOMAIN first \subseteq DOMAIN other /\ (\A index \in DOMAIN first \intersect DOMAIN other : first[index] = other[index]))) /\ position' = "Done" ELSE FALSE"#))
     }
 
     @Test("An empty matching domain fails when the choice is evaluated")

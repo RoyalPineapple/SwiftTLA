@@ -1,4 +1,6 @@
+import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
+import struct SwiftTLACheckedModel.SourceSpan
 import Foundation
 import SwiftSyntax
 import SwiftTLA
@@ -180,7 +182,8 @@ package enum ModelSourceCompiler {
             let program = try Pipeline.typedIR(compilation, types: resolver)
             return (try MacroCompilation(program: program,
                 surface: surface(of: read, declaration: normalized, resolver: resolver, inPlaceSteps: checked.inPlaceSteps,
-                                 locate: locate)), read, compilation)
+                                 locate: locate, arms: armLocations(checked.process, in: model, after: read.parsed.branchLocations,
+                                     locate: armLocation))), read, compilation)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)
@@ -188,10 +191,29 @@ package enum ModelSourceCompiler {
         }
     }
 
+    /// The authored source of each choice arm. The arms of the process turns follow those of the actions.
+    private static func armLocations(
+        _ process: SwiftTLACheckedModel.Model.Process?, in model: StructDeclSyntax, after actions: [Int: String],
+        locate: ((Syntax, Syntax) -> String?)?
+    ) -> [Int: String] {
+        guard let locate, let turns = process?.plan?.turns else { return actions }
+        var arms = actions
+        var seen: Set<SourceSpan> = []
+        for arm in turns.flatMap(\.choiceArms) where seen.insert(arm).inserted {
+            let start = AbsolutePosition(utf8Offset: model.position.utf8Offset + arm.utf8.lowerBound)
+            let end = AbsolutePosition(utf8Offset: model.position.utf8Offset + arm.utf8.upperBound - 1)
+            guard let first = model.token(at: start), first.positionAfterSkippingLeadingTrivia == start,
+                  [.keyword(.if), .keyword(.guard), .keyword(.else)].contains(first.tokenKind), let last = model.token(at: end),
+                  let location = locate(Syntax(first), Syntax(last)) else { continue }
+            arms[arms.count] = location
+        }
+        return arms
+    }
+
     /// The facts the generated Swift takes from the model's source, all read from the parse.
     private static func surface(
         of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>,
-        locate: ((Syntax, Syntax) -> String?)?
+        locate: ((Syntax, Syntax) -> String?)?, arms: [Int: String]
     ) -> GeneratedSurface {
         let facts = read.parsed, metadata = read.sourceMetadata
         var surface = GeneratedSurface(typeName: read.typeName)
@@ -241,7 +263,7 @@ package enum ModelSourceCompiler {
             }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
-        surface.branchLocations = facts.branchLocations
+        surface.branchLocations = arms
         surface.invariantLocations = facts.invariantLocations
         surface.effectsType = read.effects
         surface.authoredHeader = read.header

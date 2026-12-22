@@ -268,6 +268,33 @@ struct OneStepBodyTests {
         }
     }
 
+    @Test("Turns with choices, assertions, outputs or an unresolved sibling bind to the author's method", arguments: [
+        "let picked = #oneOf([1, 2]); if picked == 1 { value = picked } else { value = 3 }",
+        "value = 1; assert(value == 1)",
+        "outputs.written(value: value); value = 1",
+        "value = Sibling.next(value)"
+    ])
+    func everyTurnBindsToItsMethod(body: String) throws {
+        let model = try CompiledModel(source: """
+            @Outputs enum CounterOutput: Hashable, Sendable { case written(value: Int) }
+            @TLAModel(outputs: CounterOutput.self)
+            struct Counter {
+                private(set) var value: Int = 0
+
+                @TLAName("counter") @Process private static func run() async throws { try await advance() }
+
+                @Step private mutating func advance() { \(body) }
+            }
+            """, declarationNamed: "Counter")
+        let action = try #require(model.program.behavior.actions.first { $0.declaration.name == "advance" })
+        guard case .authoredTurn(let turn) = action.body else {
+            Issue.record("Expected an authored turn for advance")
+            return
+        }
+        #expect(turn.method == "advance")
+        _ = try model.nativeMembers()
+    }
+
     @Test("Compile and execute matched generated action families at increasing sizes",
           .enabled(if: stepGrowthBenchmarkRequested))
     func compiledActionGrowth() async throws {

@@ -143,7 +143,7 @@ extension ParserSession {
             $0.name.sourceIdentifierName
         }.filter { _, overloads in
             overloads.contains { method in
-                method.modifiers.contains { $0.name.text == "mutating" }
+                StructModelSyntax.runsAsStatement(method)
                     && StructModelSyntax.attribute(named: "Action", in: method.attributes) == nil
                     && StructModelSyntax.attribute(named: "Process", in: method.attributes) == nil
                     && method.signature.effectSpecifiers?.asyncSpecifier == nil
@@ -168,7 +168,7 @@ extension ParserSession {
         }
         if let process = model.process {
             do {
-                try registerProcess(process, model: model, helpers: helpers, captures: captures, into: &components)
+                try registerProcess(process, model: model, into: &components)
             } catch let error as SourceParseDiagnostic {
                 components.diagnostics.append(error)
             } catch {
@@ -217,6 +217,7 @@ extension ParserSession {
                 components.diagnostics.append(error)
             }
         }
+        registerTurnAssertions(model, into: &components)
         for binding in model.refinements {
             do {
                 let refinement = try refinementMapping(binding)

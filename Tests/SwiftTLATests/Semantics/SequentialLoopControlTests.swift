@@ -11,14 +11,14 @@ struct SequentialLoopControlTests {
         #expect(graph.transitions.count == 2)
         #expect(graph.deadlockedStates.map { $0.state.value } == [1])
         let turn = try CheckedTurn(machine: GuardedEndlessLoop.Machine.self, in: "SequentialLoopControlFixtures.swift")
-        // The shared process representation carries a position. No transition can reach finished.
+        // The shared process representation carries a position. No transition can reach Done.
         let advance = try turn.definition(turn.action("advance"))
         #expect(try turn.definition("Init").contains(#"position = "advance""#))
         #expect(advance.contains(#"position = "advance""#))
         #expect(advance.contains("value < 1"))
         #expect(advance.contains(#"position' = "advance""#))
-        #expect(!advance.contains("finished"))
-        #expect(try turn.definition(turn.action("Terminating")).contains(#"position = "finished""#))
+        #expect(!advance.contains(#""Done""#))
+        #expect(try turn.definition(turn.action("Terminating")).contains(#"position = "Done""#))
     }
 
     @Test("a conditional loop retains control state and normal completion")

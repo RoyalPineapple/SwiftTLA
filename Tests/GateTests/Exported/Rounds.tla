@@ -20,14 +20,14 @@ append ==
 
 stop ==
     /\ position = "stop"
-    /\ LET index3 == index IN LET index4 == index3 IN IF index4 = 1 THEN IF round < 2 THEN position' = "append" /\ round' = round + 1 /\ index' = 0 /\ UNCHANGED <<values, unused>> ELSE position' = "finished" /\ UNCHANGED <<values, unused, round, index>> ELSE IF index < 2 THEN position' = "append" /\ index' = index + 1 /\ UNCHANGED <<values, unused, round>> ELSE IF round < 2 THEN position' = "append" /\ round' = round + 1 /\ index' = 0 /\ UNCHANGED <<values, unused>> ELSE position' = "finished" /\ UNCHANGED <<values, unused, round, index>>
+    /\ LET index3 == index IN LET index4 == index3 IN IF index4 = 1 THEN IF round < 2 THEN position' = "append" /\ round' = round + 1 /\ index' = 0 /\ UNCHANGED <<values, unused>> ELSE position' = "Done" /\ UNCHANGED <<values, unused, round, index>> ELSE IF index < 2 THEN position' = "append" /\ index' = index + 1 /\ UNCHANGED <<values, unused, round>> ELSE IF round < 2 THEN position' = "append" /\ round' = round + 1 /\ index' = 0 /\ UNCHANGED <<values, unused>> ELSE position' = "Done" /\ UNCHANGED <<values, unused, round, index>>
 
 unreachable ==
     /\ position = "unreachable"
-    /\ LET unused3 == unused IN LET unused2 == unused3 IN IF unused < 3 THEN values' = Append(values, unused2) /\ position' = "unreachable" /\ unused' = unused + 1 /\ UNCHANGED <<round, index>> ELSE values' = Append(values, unused2) /\ position' = "finished" /\ UNCHANGED <<unused, round, index>>
+    /\ LET unused3 == unused IN LET unused2 == unused3 IN IF unused < 3 THEN values' = Append(values, unused2) /\ position' = "unreachable" /\ unused' = unused + 1 /\ UNCHANGED <<round, index>> ELSE values' = Append(values, unused2) /\ position' = "Done" /\ UNCHANGED <<unused, round, index>>
 
 Terminating ==
-    /\ position = "finished"
+    /\ position = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -42,7 +42,7 @@ ordered == <>(values = <<10, 11, 20, 21>>)
 
 TypeOK ==
     /\ values \in Seq(Int)
-    /\ position \in {"append", "stop", "unreachable", "finished"}
+    /\ position \in {"append", "stop", "unreachable", "Done"}
     /\ unused \in Int
     /\ round \in Int
     /\ index \in Int

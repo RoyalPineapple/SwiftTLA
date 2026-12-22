@@ -18,6 +18,8 @@ struct ModelReader {
     private(set) var procedureNames: Set<String> = []
     private(set) var stepResults: [String: Gate.StepResult] = [:]
     private(set) var implicitSteps: [String: FunctionDeclSyntax] = [:]
+    /// The steps that assert, as the machine asks them before it runs the author's (`Gate.assertionMethods`).
+    private(set) var assertionMethods: [FunctionDeclSyntax] = []
     private(set) var linkedCalls: [String: Gate.LinkedAwaitSyntax] = [:]
     /// Values for settings, by name, as Swift text.
     var values: [String: String] = [:]
@@ -54,6 +56,7 @@ struct ModelReader {
         procedureNames = []
         stepResults = [:]
         implicitSteps = [:]
+        assertionMethods = []
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
@@ -722,10 +725,14 @@ struct ModelReader {
                 throw expressions.refuse(mark,
                     "`@\(mark.attributeName.trimmedDescription)` on a function is not accepted by the new reader yet.")
             }
-            // An empty private method can still shadow a standard word. A call to it
-            // evaluates every argument, exactly like a helper that writes state.
+            // A method with no result runs as a statement, like a helper that writes state.
+            // An empty one can still shadow a standard word.
+            let statement = function.signature.returnClause == nil && function.signature.effectSpecifiers == nil
+                && function.genericParameterClause == nil && function.body != nil
+                && !function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
+                && !function.signature.parameterClause.parameters.contains(where: { $0.type.is(FunctionTypeSyntax.self) })
             let empty = function.signature.returnClause == nil && function.body?.statements.isEmpty == true
-            if empty || function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
+            if empty || statement || function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
                 let name = function.name.text
                 guard statements.mutations[name] == nil else {
                     throw expressions.refuse(function.name, "Give each mutating helper its own name.")
@@ -1218,6 +1225,11 @@ struct ModelReader {
                     }
                 }
                 resolvedProcess = own
+                if declarationOnly {
+                    assertionMethods = Gate.assertionMethods(
+                        shape.sites.map { ($0.step, $0.region ?? $0.step.body.map { Array($0.statements) } ?? []) },
+                        sites: plan.assertionSites, in: declaration, expressions: expressions)
+                }
                 actions += try read.get()
                 processList.append(own)
             } catch { refusals.append(error) }

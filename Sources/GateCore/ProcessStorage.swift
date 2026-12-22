@@ -126,7 +126,8 @@ extension Scope {
             Model.Process.Plan.Turn(method: turn.method, inputs: turn.inputs, resultKind: turn.resultKind,
                 payload: turn.payload, fairness: turn.fairness, frame: nil,
                 bindings: rewrite(turn.bindings, &self), result: turn.result.flatMap { sources[$0] }, conditional: turn.conditional,
-                completed: turn.completed, otherwise: turn.otherwise, absent: turn.absent, callReturnsHere: turn.callReturnsHere)
+                completed: turn.completed, otherwise: turn.otherwise, absent: turn.absent, isImplicit: turn.isImplicit, assertions: turn.assertions,
+                choiceArms: turn.choiceArms, asksEnabledness: turn.asksEnabledness)
         }
         let updated = actions.map { action in
             Model.Action(name: action.name, parameters: action.parameters, fairness: action.fairness,

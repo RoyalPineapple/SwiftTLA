@@ -15,7 +15,7 @@ struct ContinuationFamilyMutationTests {
         try #require(baseline.outcome == .completed, "\(baseline.output)")
 
         let original = #"position' = "finish""#
-        let mutant = #"position' = "finished""#
+        let mutant = #"position' = "Done""#
         let accept = try turn.definition(turn.action("accept"))
         try #require(accept.contains(original), "Expected finish assignment inside the actual accept definition")
         try #require(root.components(separatedBy: original).count == 2, "Expected one actual finish assignment to position")

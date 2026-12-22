@@ -1640,7 +1640,7 @@ package enum AlgorithmValidator {
         if controlTransferCounts(step.statements).contains(where: { $0 > 1 }) {
             diagnostics.append(AlgorithmDiagnostic(.invalidAtomicControlFlow, at: .algorithm))
         }
-        diagnostics += stepRules(step, procedureVariables: procedureVariables, returning: [])
+        diagnostics += plusCalStepRules(step.statements, procedureVariables: procedureVariables, returning: [])
             .map { AlgorithmDiagnostic($0, at: .algorithm) }
         validateStatements(
             step.statements,
@@ -1738,7 +1738,7 @@ package enum AlgorithmValidator {
         if controlTransferCounts(step.statements).contains(where: { $0 > 1 }) {
             diagnostics.append(AlgorithmDiagnostic(.invalidAtomicControlFlow, at: anchor))
         }
-        diagnostics += stepRules(step, procedureVariables: procedureVariables, returning: [])
+        diagnostics += plusCalStepRules(step.statements, procedureVariables: procedureVariables, returning: [])
             .map { AlgorithmDiagnostic($0, at: anchor) }
         validateStatements(
             step.statements,
@@ -1780,7 +1780,7 @@ package enum AlgorithmValidator {
             if controlTransferCounts(step.statements).contains(where: { $0 > 1 }) {
                 diagnostics.append(.init(.invalidAtomicControlFlow, at: stepAnchor))
             }
-            diagnostics += stepRules(step, procedureVariables: procedureVariables,
+            diagnostics += plusCalStepRules(step.statements, procedureVariables: procedureVariables,
                 returning: procedureVariables[procedure.name] ?? []).map { AlgorithmDiagnostic($0, at: stepAnchor) }
             validateStatements(
                 step.statements,
@@ -1877,19 +1877,6 @@ package enum AlgorithmValidator {
 
     /// The PlusCal labeling rules (manual 3.7) that apply inside one step, which is one PlusCal label.
     /// `returning` holds the variables that a `return` in this step sets: the enclosing procedure's.
-    private static func stepRules(
-        _ step: AlgorithmStepModel, procedureVariables: [String: Set<String>], returning: Set<String>
-    ) -> [AlgorithmDiagnosticCode] {
-        switch step.origin {
-        case .plusCal:
-            return plusCalStepRules(step.statements, procedureVariables: procedureVariables, returning: returning)
-        case .checkedSwiftTurn:
-            // The checked synchronous turn has ordered Swift writes. The
-            // existing atomic scheduler binds them before publishing each root.
-            return followsNestedTransfer(step.statements) ? [.plusCalStatementAfterTransfer] : []
-        }
-    }
-
     package static func plusCalStepRules(
         _ statements: [AlgorithmStatementModel], procedureVariables: [String: Set<String>], returning: Set<String>
     ) -> [AlgorithmDiagnosticCode] {
