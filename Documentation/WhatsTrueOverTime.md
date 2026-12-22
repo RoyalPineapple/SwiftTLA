@@ -4,7 +4,7 @@ There’s a line out the door. Does everyone who pays get a sandwich?
 
 No test can answer that: a test stops, and the question is about forever. This chapter builds a deli one step at a time and asks the checker at each step. Every model is in [Deli.swift](../Tests/GateRecordFixtures/Deli.swift) and [EndlessDeli.swift](../Tests/GateRecordFixtures/EndlessDeli.swift), and every report below is checked against what [DeliTests.swift](../Tests/TestingTests/DeliTests.swift) prints.
 
-## 1. Five customers
+## 1. Just Five Tickets
 
 You pay and get a number. You wait. When your number comes up, you get your sandwich and leave.
 
@@ -34,7 +34,7 @@ struct Deli {
 }
 ```
 
-We don’t take names. Your ticket says who you are, and the line is everyone between the two numbers. Money goes in through `pay()`, and a sandwich comes out.
+We don’t take names. You wait for your number, and the line is everyone between the two numbers. Money goes in through `pay()`, and a sandwich comes out.
 
 ### Play with it
 

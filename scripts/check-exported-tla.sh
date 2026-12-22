@@ -98,6 +98,9 @@ while read -r name verdict detail; do
         actual="ok $(sed -n 's/.* \([0-9][0-9]*\) distinct states found.*/\1/p' "$log" | tail -1)"
     elif grep -q "Invariant .* is violated" "$log"; then
         actual="violates $(sed -n 's/.*Invariant \([A-Za-z0-9_]*\) is violated.*/\1/p' "$log" | head -1)"
+    elif grep -q "Temporal properties .* were violated" "$log"; then
+        # Several properties broken by one behavior: TLC names them all, "a, b and c".
+        actual="violates $(sed -n 's/.*Temporal properties \(.*\) were violated.*/\1/p' "$log" | head -1)"
     elif grep -q "Temporal property .* was violated" "$log"; then
         actual="violates $(sed -n 's/.*Temporal property \([A-Za-z0-9_]*\) was violated.*/\1/p' "$log" | head -1)"
     elif grep -q "Action property .* is violated" "$log"; then
