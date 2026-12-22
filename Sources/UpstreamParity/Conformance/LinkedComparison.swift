@@ -34,9 +34,6 @@ extension Gate.Result {
     }
 }
 
-/// The state limit of a default `#check`. The linked search reduces roles only at this limit.
-private let defaultCheckStateLimit = 1_000_000
-
 extension LinkedEncoding {
     /// The rows of each linked role's table, in the checked schema of the role's field. A role without a checked record
     /// field, or a projection that does not convert to it, is an error: the export would not describe the native graph.
