@@ -95,9 +95,11 @@ An action changes an array or a set in place, as any Swift method does.
 | `a.removeFirst()` | `Tail(a)` |
 | `a.removeLast()` | `SubSeq(a, 1, Len(a) - 1)` |
 | `a.remove(at: i)` | `SubSeq(a, 1, i) \o SubSeq(a, i + 2, Len(a))` |
-| `s.insert(x)`, `s.formUnion(t)` | `s \cup {x}`, `s \cup t` |
+| `s.insert(x)`, `s.formUnion(t)` | `s \union {x}`, `s \union t` |
 | `s.remove(x)`, `s.subtract(t)` | `s \ {x}`, `s \ t` |
-| `s.formIntersection(t)` | `s \cap t` |
+| `s.formIntersection(t)` | `s \intersect t` |
+
+A set change takes a set: write `s.formUnion(Set(a))` for an array `a`.
 
 These calls are statements. To use the value that `removeFirst()`, `removeLast()`
 or `remove(at:)` takes out, read it first, such as `let next = a[0]`. An index outside the

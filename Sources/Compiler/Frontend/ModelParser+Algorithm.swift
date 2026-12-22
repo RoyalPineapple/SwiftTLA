@@ -102,7 +102,6 @@ extension ParserSession {
         var parsed: [AlgorithmStatementModel] = []
         /// A `let` binds the rest of its block: to one value, or to each element of a `#oneOf` source.
         var bindings: [(prefix: [AlgorithmStatementModel], name: String, value: StateExpr, chooses: Bool)] = []
-        var position = 0
         var statement: CodeBlockItemSyntax?
         let finish: (([AlgorithmStatementModel]) -> AlgorithmStatementParse?)?
         let helperName: String?
@@ -139,8 +138,7 @@ extension ParserSession {
         func fail(_ block: AlgorithmParseBlock) -> [AlgorithmStatementModel]? {
             algorithmFailureSite = algorithmFailureSite ?? block.statement
             if algorithmParseFailure == nil, let statement = block.statement {
-                algorithmParseFailure = "Statement \(block.position) could not be decoded: "
-                    + "'\(statement.description.trimmingCharacters(in: .whitespacesAndNewlines))'."
+                algorithmParseFailure = "This statement could not be decoded: '\(statement.trimmedDescription)'."
             }
             return nil
         }
@@ -171,7 +169,6 @@ extension ParserSession {
                 next = resumed
                 continue
             }
-            block.position += 1
             block.statement = statement
             if case .decl(let declaration) = statement.item,
                let variable = declaration.as(VariableDeclSyntax.self) {
@@ -193,7 +190,10 @@ extension ParserSession {
                     algorithmSourceDiagnostic = error
                     return fail(block)
                 }
-                guard let binding = parseFormalLet(variable, scope: block.scope) else { return fail(block) }
+                guard let binding = parseFormalLet(variable, scope: block.scope) else {
+                    rejectRemovedValue(variable, scope: block.scope)
+                    return fail(block)
+                }
                 block.bindings.append((block.parsed, saved, binding.value, false))
                 block.parsed = []
                 block.scope = block.scope.extending(binding: binding.name, to: .variable(saved), shape: binding.shape,
@@ -284,6 +284,7 @@ extension ParserSession {
                     + "Write the shared statements in this step, or move a shared value into a helper function.")
             } else {
                 rejectUnknownStatement(call)
+                rejectCollectionCall(call, scope: block.scope)
             }
             return fail(block)
         }
@@ -534,10 +535,62 @@ extension ParserSession {
         }
         let updates = ["append": "appending", "insert": "inserting", "remove": "removing", "formUnion": "union",
                        "formIntersection": "intersection", "subtract": "subtracting"]
+        if ["formUnion", "formIntersection", "subtract"].contains(method), case .set = type,
+           !isSetOperand(argument.expression, scope: scope) {
+            rejectActionStatement(argument, "`\(method)` takes a set here. Write "
+                + "`Set(\(argument.expression.trimmedDescription))`.")
+            return nil
+        }
         guard let update = updates[method],
               let value = decodeCollectionUpdate(update, base: target.expression, operand: argument.expression,
                 type: type, scope: scope) else { return nil }
         return .set(target: target, value: value)
+    }
+
+    /// Swift's set changes take any sequence. The models take a set, or an array literal read as one.
+    private func isSetOperand(_ operand: ExprSyntax, scope: TypedFacadeScope) -> Bool {
+        let operand = unparenthesized(operand)
+        if operand.is(ArrayExprSyntax.self) { return true }
+        if case .array = typedFacadeValueType(operand, scope: scope) { return false }
+        guard let infix = operand.as(InfixOperatorExprSyntax.self),
+              let symbol = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text else { return true }
+        return symbol != "..<" && symbol != "..."
+    }
+
+    /// Names the changes an action can make when a call on a stored array or set is not one of them.
+    private func rejectCollectionCall(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) {
+        guard algorithmParseFailure == nil, let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+              let receiver = member.base else { return }
+        let labels = call.arguments.map { $0.label?.text }
+        let change = (member.declName.baseName.sourceIdentifierName, labels)
+        let kind: String, supported: [(String, [String?])], names: String
+        switch typedFacadeValueType(receiver, scope: scope) {
+        case .array:
+            kind = "an array"
+            supported = [("append", [nil]), ("append", ["contentsOf"]), ("insert", [nil, "at"]), ("remove", ["at"]),
+                         ("removeFirst", []), ("removeLast", []), ("swapAt", [nil, nil])]
+            names = "`append(_:)`, `append(contentsOf:)`, `insert(_:at:)`, `remove(at:)`, `removeFirst()`, `removeLast()` "
+                + "and `swapAt(_:_:)`"
+        case .set:
+            kind = "a set"
+            supported = ["insert", "remove", "formUnion", "formIntersection", "subtract"].map { ($0, [nil]) }
+            names = "`insert(_:)`, `remove(_:)`, `formUnion(_:)`, `formIntersection(_:)` and `subtract(_:)`"
+        default: return
+        }
+        guard !supported.contains(where: { $0 == change }) else { return }
+        rejectActionStatement(call, "An action cannot make the call '\(call.trimmedDescription)'. It changes \(kind) with "
+            + "\(names). For any other change, assign the new value.")
+    }
+
+    /// `let next = queue.removeFirst()` both reads and changes the array, which a `let` in a step cannot do.
+    private func rejectRemovedValue(_ declaration: VariableDeclSyntax, scope: TypedFacadeScope) {
+        guard algorithmParseFailure == nil, let value = declaration.bindings.first?.initializer?.value,
+              let call = unparenthesized(value).as(FunctionCallExprSyntax.self),
+              let member = call.calledExpression.as(MemberAccessExprSyntax.self), let receiver = member.base,
+              ["removeFirst", "removeLast", "remove"].contains(member.declName.baseName.sourceIdentifierName),
+              case .array = typedFacadeValueType(receiver, scope: scope) else { return }
+        rejectActionStatement(call, "A `let` cannot take a value out of an array. Read the element first, such as "
+            + "`\(receiver.trimmedDescription)[0]`, then remove it in its own statement.")
     }
 
     struct SwiftIfConditions {

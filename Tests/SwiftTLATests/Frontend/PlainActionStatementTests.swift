@@ -72,9 +72,11 @@ struct PlainActionStatementTests {
          "cells' = SubSeq(cells, 1, Len(cells)) \\o <<n>> \\o SubSeq(cells, Len(cells) + 1, Len(cells))"),
         ("cells.removeFirst()", "cells' = Tail(cells)"),
         ("cells.removeLast()", "cells' = SubSeq(cells, 1, Len(cells) - 1)"),
+        ("points.insert(point, at: 0)", "<<point>> \\o SubSeq(points, 0 + 1, Len(points))"),
+        ("let last = cells.count - 1\ncells.insert(cells[0], at: last)", "SubSeq(cells, last + 1, Len(cells))"),
         ("seen.remove(n)", "seen' = seen \\ {n}"),
         ("seen.subtract([n])", "seen' = seen \\ {n}"),
-        ("seen.formIntersection([n])", "seen' = seen \\cap {n}")
+        ("seen.formIntersection([n])", "seen' = seen \\intersect {n}")
     ])
     func collectionChange(body: String, exported: String) throws {
         #expect(try Self.outputs(body)[0].contains(exported))
@@ -83,18 +85,24 @@ struct PlainActionStatementTests {
     @Test("A statement the reader does not know is the one the error points at", arguments: [
         ("n = 1\ncells.reverse()", "cells.reverse()"),
         ("if n == 0 {\n    n = 1\n    cells.reverse()\n}", "cells.reverse()"),
-        ("n = 1\ncells = cells.shuffled()\nn = 2", "cells = cells.shuffled()")
+        ("n = 1\ncells = cells.shuffled()\nn = 2", "cells = cells.shuffled()"),
+        ("n = 1\n// why\ncells.reverse()", "cells.reverse()"),
+        ("if n == 0 { n = 1 } else { cells.removeAll() }", "cells.removeAll()"),
+        ("switch phase {\ncase .idle: n = 1\ncase .busy, .done: points.reverse()\n}", "points.reverse()"),
+        ("seen.subtract(cells)", "cells"),
+        ("seen.formUnion(1...2)", "1...2"),
+        ("let next = cells.removeFirst()\nn = next", "cells.removeFirst()")
     ])
     func locatesStatement(body: String, statement: String) throws {
         let source = Self.model(body)
-        let start = try #require(source.range(of: statement)).lowerBound
+        let start = try #require(source.range(of: statement, options: .backwards)).lowerBound
         let offset = source[..<start].utf8.count
         do {
             _ = try Self.outputs(body)
             Issue.record("Compiled: \(body)")
         } catch {
             #expect(String(describing: error).contains("offset \(offset), length \(statement.utf8.count)"))
-            #expect(String(describing: error).contains("'\(statement)'"))
+            #expect(String(describing: error).contains(statement))
         }
     }
 
