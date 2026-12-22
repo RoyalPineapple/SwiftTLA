@@ -26,7 +26,7 @@ struct BuzzerKitchen {
 /// The till of a deli with two buzzers and a kitchen that runs on its own. Every buzzer keeps coming back to the rack.
 @TLAModel
 struct BuzzerTill {
-    enum Slot: Hashable, Sendable { case onRack, out, buzzing }
+    enum Slot: CaseIterable, Hashable, Sendable { case onRack, out, buzzing }
 
     @Linked(capacity: 2) var kitchen = BuzzerKitchen()
     private(set) var buzzers: TotalMap<Int, Slot> = TotalMap(keys: 1...2, repeating: .onRack)
@@ -57,7 +57,7 @@ struct BuzzerTill {
 /// The same till, where nobody ever picks up buzzer 2.
 @TLAModel
 struct ForgetfulTill {
-    enum Slot: Hashable, Sendable { case onRack, out, buzzing }
+    enum Slot: CaseIterable, Hashable, Sendable { case onRack, out, buzzing }
 
     @Linked(capacity: 2) var kitchen = BuzzerKitchen()
     private(set) var buzzers: TotalMap<Int, Slot> = TotalMap(keys: 1...2, repeating: .onRack)
