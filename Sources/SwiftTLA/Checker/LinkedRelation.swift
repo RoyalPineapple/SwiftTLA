@@ -34,7 +34,8 @@ struct LinkedGraph: Sendable {
     var complete: Bool
 
     /// Intern exact values in encounter order. The model owns all splitting and termination.
-    func partition() throws -> LinkedRelation {
+    /// Each step of refinement spends one unit of `budget`, the part of the check's state limit left.
+    func partition(budget: Int) throws -> LinkedRelation {
         var observations: [LinkedObservation: Int] = [:]
         var labels: [LinkedInteraction: Int] = [:]
         var colors: [Int] = [], offsets = [0], codes: [Int] = [], targets: [Int] = []
@@ -54,7 +55,14 @@ struct LinkedGraph: Sendable {
             }
             offsets.append(codes.count)
         }
-        let result = try LinkedPartition.run(.init(observations: colors, offsets: offsets, labels: codes, targets: targets))
+        let configuration = LinkedPartition.Configuration(observations: colors, offsets: offsets, labels: codes, targets: targets)
+        var machine = try LinkedPartition.Machine.makeMachine(configuration: configuration)
+        do {
+            _ = try machine.runToCompletion(maximumSteps: min(budget, configuration.stepBound))
+        } catch RunToCompletionError.stepLimitExceeded where budget < configuration.stepBound {
+            throw LinkedPlanError.budget
+        }
+        let result = machine.state
         var classes: [Int: Int] = [:], witnesses: [Int] = []
         let mapping = result.blocks.enumerated().map { index, block in
             if let number = classes[block] { return number }
@@ -74,12 +82,25 @@ struct LinkedGraph: Sendable {
     }
 }
 
-enum LinkedPlanError: Error {
+enum LinkedPlanError: Error, CustomStringConvertible {
     case incomplete
     case unsupported
     case invalid
     case outsideDomain
     case replay
+    /// Refinement would spend more than the check's state limit leaves.
+    case budget
+
+    var description: String {
+        switch self {
+        case .incomplete: "incomplete"
+        case .unsupported: "unsupported"
+        case .invalid: "invalid"
+        case .outsideDomain: "outsideDomain"
+        case .replay: "replay"
+        case .budget: "state limit reached during refinement"
+        }
+    }
 }
 
 struct LinkedRelation: Sendable {

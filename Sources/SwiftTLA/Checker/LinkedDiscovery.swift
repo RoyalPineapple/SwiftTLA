@@ -162,8 +162,8 @@ package struct LinkedSearch: Sendable {
         }
     }
 
-    static func validate(_ graph: LinkedGraph, keys: [SystemMemberState], children: LinkedSearch) throws -> Table {
-        let relation = try graph.partition()
+    static func validate(_ graph: LinkedGraph, keys: [SystemMemberState], children: LinkedSearch, budget: Int) throws -> Table {
+        let relation = try graph.partition(budget: budget)
         guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
         let evidence = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation).validated()
         return try bind(keys: keys, mapping: relation.mapping, evidence: evidence)

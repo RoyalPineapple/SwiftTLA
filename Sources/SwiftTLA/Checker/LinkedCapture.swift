@@ -182,6 +182,8 @@ package final class LinkedCapture<Machine: StateMachine> {
     package func publish(storage: any LinkedReductionStore) throws -> LinkedReductionSummary? {
         try Task.checkCancellation()
         guard valid, current == nil, keys.count == rows.count else { return nil }
+        // Published or given up, the recorded graph is not needed again.
+        defer { invalidate() }
         let starts = try node.starts.map { state -> Int in
             guard let id = ids[try children.project(state)] else { throw LinkedPlanError.invalid }
             return id

@@ -49,7 +49,8 @@ extension LinkedSearch {
                     case .complete(let material):
                         team.observe?(.partition(node.path, true))
                         defer { team.observe?(.partition(node.path, false)) }
-                        let result = try reduce(material, to: node, children: children)
+                        // Discovery spent one unit per admitted key. Refinement may spend the rest.
+                        let result = try reduce(material, to: node, children: children, budget: limit - material.keys.count)
                         guard let scope = scopes[index], let archive = result.table?.evidence?.archive else { return (result, nil) }
                         return (result, try? scope.encode(archive))
                     }
@@ -138,13 +139,14 @@ extension LinkedSearch {
             }
         }
 
-        private static func reduce(_ material: LinkedMaterial, to node: LinkedNode, children: LinkedSearch) throws -> Self {
+        private static func reduce(_ material: LinkedMaterial, to node: LinkedNode, children: LinkedSearch, budget: Int) throws -> Self {
             var result = Self(node)
             do {
                 let (local, positions) = try material.graph.restricted(to: node)
                 result.states = local.rows.count
                 result.edges = local.rows.reduce(0) { $0 + $1.edges.count }
-                let table = try LinkedSearch.validate(local, keys: positions.map { material.keys[$0] }, children: children)
+                let table = try LinkedSearch.validate(local, keys: positions.map { material.keys[$0] }, children: children,
+                                                      budget: budget)
                 result.partitioned = true
                 result.install(table)
             } catch is CancellationError {
