@@ -283,7 +283,7 @@ package enum WiredSystemSyntax {
         case .temporal: kind = .temporal
         default:
             guard let word = check.role.temporalWord else { return nil }
-            kind = .marked(word: word, source: check.source?.text)
+            kind = .marked(word: word, source: check.source?.baseName.text)
         }
         guard let binding = variable.bindings.first, let body = singleExpression(binding) else {
             throw SourceParseDiagnostic(message: "Write the claim as one expression over the model's state.", source: variable)

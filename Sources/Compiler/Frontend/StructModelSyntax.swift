@@ -140,7 +140,7 @@ package struct StructModelSyntax {
             facts.claimSwiftNames.merge(claimProperties(role)) { first, _ in first }
             guard let word = role.temporalWord else { continue }
             for (formal, swift) in claimNames(role) {
-                let source = properties.first { $0.check.name.unescapedSwift == swift }?.check.source?.text
+                let source = properties.first { $0.check.name.unescapedSwift == swift }?.check.source?.baseName.text
                 facts.temporalMarks[formal] = .init(word: word, source: source)
             }
         }

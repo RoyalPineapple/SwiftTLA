@@ -86,8 +86,9 @@ extension Gate {
         package let role: CheckingRole
         package let name: Name
         package let fairness: FairnessSelection?
-        /// `@LeadsTo(from: \Self.name)`: the Bool property of the same model the claim starts from.
-        package var source: TokenSyntax?
+        /// `@LeadsTo(from: \Self.name)`: the name of the Bool property of the same model the claim starts from, where
+        /// the author wrote it.
+        package var source: DeclReferenceExprSyntax?
     }
 
     static func checks(in model: StructDeclSyntax, inputs: Inputs) throws(HeaderError) -> (
@@ -112,7 +113,7 @@ extension Gate {
                 pending.append((index, method, mark))
             }
             var role: CheckingRole?
-            var source: TokenSyntax?
+            var source: DeclReferenceExprSyntax?
             var refinement: AttributeSyntax?
             for entry in attributes {
                 guard let mark = entry.as(AttributeSyntax.self), let kind = attributeName(mark) else { continue }
@@ -127,7 +128,9 @@ extension Gate {
                 if checking == .leadsTo {
                     guard role == nil else { throw HeaderError(message: "Give each checking property only one role.", source: mark) }
                     guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first,
-                          only.label?.text == "from", let name = modelPropertyName(in: only.expression, model: model.name.text) else {
+                          only.label?.text == "from", modelPropertyName(in: only.expression, model: model.name.text) != nil,
+                          let name = only.expression.as(KeyPathExprSyntax.self)?.components.first?.component
+                            .as(KeyPathPropertyComponentSyntax.self)?.declName else {
                         throw HeaderError(message: checking.propertyForm, source: mark)
                     }
                     source = name

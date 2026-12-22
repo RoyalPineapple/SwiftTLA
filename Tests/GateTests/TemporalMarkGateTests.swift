@@ -28,7 +28,7 @@ struct TemporalMarkGateTests {
         ("@EventuallyAlways var finishes: Bool { count == 3 }",
          "@Temporal var finishes: TemporalProperty { .eventuallyAlways(count == 3) }", "finishes == <>[](count = 3)"),
         ("@LeadsTo(from: \\Self.isLow) var finishes: Bool { count == 3 }",
-         "@Temporal var finishes: TemporalProperty { .leadsTo(isLow, count == 3) }", "finishes == isLow ~> (count = 3)"),
+         "@Temporal var finishes: TemporalProperty { .leadsTo(isLow, count == 3) }", "finishes == isLow ~> count = 3"),
     ])
     func aMarkedBoolIsTheFormulaWithThatLeaf(marked: String, written: String, line: String) throws {
         let mark = Gate.check(source: Self.source(marked), file: "Counter.swift")
@@ -39,7 +39,8 @@ struct TemporalMarkGateTests {
         let twin = try #require(formula.models.first)
         #expect(model.claims.isEmpty)
         #expect(model.temporals.count == 1)
-        #expect(model.temporals == twin.temporals)
+        // The same resolved model, apart from where each spelling sits in its source.
+        #expect(model.dump == twin.dump)
         let module = try model.exported()
         let expected = try twin.exported()
         #expect(module.tla == expected.tla)

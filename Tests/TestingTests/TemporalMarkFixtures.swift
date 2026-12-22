@@ -69,11 +69,15 @@ struct MarkedTally {
 @TLAModel
 struct MarkedTallyHolder {
     @Owned private(set) var tally = MarkedTally()
+    /// The holder's own record of its input. Fairness of the holder's action counts a step as progress only when the
+    /// holder's own state changes, so without this field a fair run could stop before the first bump.
+    private(set) var bumps = 0
 
     var isEmpty: Bool { tally.count == 0 }
 
     @Fair @Action mutating func bump() throws {
         try tally.bump()
+        bumps += 1
     }
 
     @Eventually var reachesTwo: Bool { tally.count == 2 }

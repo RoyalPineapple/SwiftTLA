@@ -1037,9 +1037,12 @@ struct ModelReader {
                 case .alwaysEventually: shape = .alwaysEventually(condition)
                 case .eventuallyAlways: shape = .eventuallyAlways(condition)
                 case .leadsTo:
+                    // The key path's own name, read where the author wrote it.
                     guard let source = check.source else { throw expressions.refuse(variable, check.role.propertyForm) }
-                    let start = try reader.read(ExprSyntax(DeclReferenceExprSyntax(baseName: source)), &scope, expecting: .bool)
-                    guard start.type == .bool else { throw expressions.refuse(source, "`\(source.text)` is \(start.type), not a Bool.") }
+                    let start = try reader.read(ExprSyntax(source), &scope, expecting: .bool)
+                    guard start.type == .bool else {
+                        throw expressions.refuse(source, "`\(source.baseName.text)` is \(start.type), not a Bool.")
+                    }
                     shape = .leadsTo(start, condition)
                 default: shape = .eventually(condition)
                 }

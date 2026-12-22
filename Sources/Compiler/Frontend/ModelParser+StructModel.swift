@@ -354,7 +354,7 @@ extension ParserSession {
                 guard let source = property.check.source else {
                     throw SourceParseDiagnostic(message: property.role.propertyForm, source: property.declaration)
                 }
-                formula = .leadsTo(try leaf(ExprSyntax(DeclReferenceExprSyntax(baseName: source.trimmed)), at: source), condition)
+                formula = .leadsTo(try leaf(ExprSyntax(source), at: source), condition)
             default: formula = .eventually(condition)
             }
             let reference = property.displayLabel.map { PropertyReference(name: name, displayLabel: $0) }
