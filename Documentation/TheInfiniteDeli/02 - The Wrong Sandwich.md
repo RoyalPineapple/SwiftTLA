@@ -48,29 +48,17 @@ Reached
   Distinct states: 73
   Transitions: 94
   Depth: 6
+```
+
+Here are the last two steps of [the trace](Reports/02/number.txt). Watch the ticket numbers.
+
+```text
+  4. deliver to kitchen.accept ... kitchen.tickets: [Ticket(number: 1, item: blt)] → [Ticket(number: 1, item: blt), Ticket(number: 2, item: blt)]
 ...
   5. kitchen.prepare (Chapter02/PileTill.swift:31:5): kitchen.grill: empty → cooking(ticket: Ticket(number: 2, item: blt))
 ```
 
-Five steps. We each placed an order. The kitchen accepted both tickets. The cook put mine on the grill.
-
-Look at what [SwiftTLA ordered for us](Reports/02/number.txt). Two BLTs. If we only checked the filling, we’d never catch me cutting in line.
-
-## Replay it on the actor
-
-I couldn’t get the bug to happen in a hundred runs. Now I can make it happen on the next one.
-
-We saved the report as `bad`. It has the five steps that put ticket 2 on the grill. Give it a fresh pair of actors and it will take those steps in order. Here’s the rest of [the test](Sources/02/Counterexamples.swift).
-
-```swift
-let replay = try await bad.replay(on: PileTill.Machine.Actor.self,
-                                  configuration: .init(buzzerCount: 5, menu: [.blt, .grilledCheese]))
-let value = try bad.replay(on: PileTill.Machine.self,
-                           configuration: .init(buzzerCount: 5, menu: [.blt, .grilledCheese]))
-#expect(replay.snapshot == value.snapshot)
-```
-
-The actor replay and the value machine end in the same state, right down to the messages in flight. They run the same Swift steps the checker explored. The machine you check is the machine you run.
+We both ordered BLTs. The cook took my ticket while yours was still at the front of the queue. If we only checked the filling, we’d never catch me cutting in line.
 
 ## The missing minute
 
@@ -226,7 +214,7 @@ Look back at the cashier’s two columns. Every occupied space on the shelf shou
 }
 ```
 
-This time we select that one rule with `claims:` and tell Swift Testing we expect it to break with `failing:`.
+`claims:` picks the rule. `failing:` tells Swift Testing we expect the checker to break it.
 
 ```swift
 let bad = try await #check(MixedTill.self, configuration: .init(buzzerCount: 5, menu: [.blt, .grilledCheese]),
@@ -240,11 +228,9 @@ Reached
   Distinct states: 302
   Transitions: 530
   Depth: 8
-...
-     delivered kitchen.ready(1, "grilledCheese") → self
 ```
 
-[Seven steps](Reports/02/mixed.txt), including the trip back from the kitchen. The BLT was promised to number 1. There’s a grilled cheese in space 1. Nobody’s picked anything up yet.
+This time it takes [seven steps](Reports/02/mixed.txt), including the trip back from the kitchen.
 
 ```mermaid
 sequenceDiagram
@@ -259,6 +245,14 @@ sequenceDiagram
     G->>G: 6 · Call 1 with the filling from ticket 2
     G-->>T: 7 · Grilled cheese for 1
 ```
+
+The trace ends with the sandwich on the shelf.
+
+```text
+  7. handle self.receive ... self.ready: [...1: Chapter02.MixedTill.Slot.empty...] → [...1: Chapter02.MixedTill.Slot.sandwich(item: DeliMenu.MenuItem.grilledCheese)...]
+```
+
+There’s our opening lunch with one change. Buzzer 1 goes off, and the sandwich in space 1 is a grilled cheese. You ordered a BLT.
 
 The fix is one line. Read both parts of the order from the same ticket.
 

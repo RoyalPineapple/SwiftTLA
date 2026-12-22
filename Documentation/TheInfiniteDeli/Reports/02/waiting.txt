@@ -16,9 +16,9 @@ Reached
   Depth: 26
 
 Trace
-  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.promises: [3: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.empty, 2: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 5: Chapter02.PatientTill.Slot.empty], self.ready: [5: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.empty, 2: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty]
+  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.promises: [5: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.empty, 2: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty], self.ready: [2: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.empty, 5: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty]
      in flight: none
-  1. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/PatientTill.swift:29:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.promises: [3: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.empty, 2: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 5: Chapter02.PatientTill.Slot.empty] → [3: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 2: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 5: Chapter02.PatientTill.Slot.empty]
+  1. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/PatientTill.swift:29:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.promises: [5: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.empty, 2: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty] → [5: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 2: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty]
      queued self.accept(1, "blt") → kitchen
      in flight: self.accept(1, "blt") → kitchen
   2. deliver to kitchen.accept (Chapter02/Till.swift:25:5): kitchen.inputs waiting: [accept(1, "blt")] → [], kitchen.tickets: [] → [Ticket(number: 1, item: blt)]
@@ -29,13 +29,9 @@ Trace
   4. kitchen.call (Chapter02/Till.swift:41:5): kitchen.grill: cooking(ticket: Ticket(number: 1, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(1, "blt")], kitchen.tickets: [Ticket(number: 1, item: blt)] → []
      queued kitchen.ready(1, "blt") → self
      in flight: kitchen.ready(1, "blt") → self
-  5. handle self.receive (Chapter02/PatientTill.swift:37:5) for kitchen.ready(1, "blt") → self: kitchen.outputs waiting: [ready(1, "blt")] → [], self.ready: [5: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.empty, 2: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty] → [5: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 2: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty]  ← the cycle starts here
+  5. handle self.receive (Chapter02/PatientTill.swift:37:5) for kitchen.ready(1, "blt") → self: kitchen.outputs waiting: [ready(1, "blt")] → [], self.ready: [2: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.empty, 5: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty] → [2: Chapter02.PatientTill.Slot.empty, 4: Chapter02.PatientTill.Slot.empty, 1: Chapter02.PatientTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 5: Chapter02.PatientTill.Slot.empty, 3: Chapter02.PatientTill.Slot.empty]  ← the cycle starts here
      delivered kitchen.ready(1, "blt") → self
      in flight: none
   6. the state stays: no field changed
      in flight: none
   From state 5 on, nothing happens: the state stays as it is forever.
-
-Replay in Swift
-  let value = try report.replay(on: PatientTill.Machine.self, configuration: configuration)
-  let actorValue = try await report.replay(on: PatientTill.Machine.Actor.self, configuration: configuration)

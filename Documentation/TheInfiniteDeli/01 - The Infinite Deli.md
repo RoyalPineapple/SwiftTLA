@@ -518,4 +518,4 @@ cd Documentation/TheInfiniteDeli
 ../../scripts/local-validation.sh swiftpm-test checkAllOrders 4
 ```
 
-Replace the test name with `reversePickup` to try the two actors or `oversell` to replay the sixth Reuben. Scheduling can change the order of events in the live runs.
+Replace the test name with `reversePickup` to try the two actors or `oversell` to see the till sell a sixth Reuben. Scheduling can change the order of events in the live runs.

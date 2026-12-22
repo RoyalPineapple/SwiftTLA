@@ -16,12 +16,12 @@ Reached
   Depth: 6
 
 Trace
-  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.promises: [4: Chapter02.PileTill.Slot.empty, 5: Chapter02.PileTill.Slot.empty, 1: Chapter02.PileTill.Slot.empty, 2: Chapter02.PileTill.Slot.empty, 3: Chapter02.PileTill.Slot.empty], self.ready: [5: Chapter02.PileTill.Slot.empty, 2: Chapter02.PileTill.Slot.empty, 3: Chapter02.PileTill.Slot.empty, 1: Chapter02.PileTill.Slot.empty, 4: Chapter02.PileTill.Slot.empty]
+  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.promises: [1: Chapter02.PileTill.Slot.empty, 3: Chapter02.PileTill.Slot.empty, 4: Chapter02.PileTill.Slot.empty, 2: Chapter02.PileTill.Slot.empty, 5: Chapter02.PileTill.Slot.empty], self.ready: [2: Chapter02.PileTill.Slot.empty, 4: Chapter02.PileTill.Slot.empty, 1: Chapter02.PileTill.Slot.empty, 3: Chapter02.PileTill.Slot.empty, 5: Chapter02.PileTill.Slot.empty]
      in flight: none
-  1. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/PileTill.swift:75:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.promises: [4: Chapter02.PileTill.Slot.empty, 5: Chapter02.PileTill.Slot.empty, 1: Chapter02.PileTill.Slot.empty, 2: Chapter02.PileTill.Slot.empty, 3: Chapter02.PileTill.Slot.empty] → [4: Chapter02.PileTill.Slot.empty, 5: Chapter02.PileTill.Slot.empty, 1: Chapter02.PileTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 2: Chapter02.PileTill.Slot.empty, 3: Chapter02.PileTill.Slot.empty]
+  1. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/PileTill.swift:75:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.promises: [1: Chapter02.PileTill.Slot.empty, 3: Chapter02.PileTill.Slot.empty, 4: Chapter02.PileTill.Slot.empty, 2: Chapter02.PileTill.Slot.empty, 5: Chapter02.PileTill.Slot.empty] → [1: Chapter02.PileTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 3: Chapter02.PileTill.Slot.empty, 4: Chapter02.PileTill.Slot.empty, 2: Chapter02.PileTill.Slot.empty, 5: Chapter02.PileTill.Slot.empty]
      queued self.accept(1, "blt") → kitchen
      in flight: self.accept(1, "blt") → kitchen
-  2. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/PileTill.swift:75:5): kitchen.inputs waiting: [accept(1, "blt")] → [accept(1, "blt"), accept(2, "blt")], self.promises: [4: Chapter02.PileTill.Slot.empty, 5: Chapter02.PileTill.Slot.empty, 1: Chapter02.PileTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 2: Chapter02.PileTill.Slot.empty, 3: Chapter02.PileTill.Slot.empty] → [4: Chapter02.PileTill.Slot.empty, 5: Chapter02.PileTill.Slot.empty, 1: Chapter02.PileTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 2: Chapter02.PileTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 3: Chapter02.PileTill.Slot.empty]
+  2. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/PileTill.swift:75:5): kitchen.inputs waiting: [accept(1, "blt")] → [accept(1, "blt"), accept(2, "blt")], self.promises: [1: Chapter02.PileTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 3: Chapter02.PileTill.Slot.empty, 4: Chapter02.PileTill.Slot.empty, 2: Chapter02.PileTill.Slot.empty, 5: Chapter02.PileTill.Slot.empty] → [1: Chapter02.PileTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 3: Chapter02.PileTill.Slot.empty, 4: Chapter02.PileTill.Slot.empty, 2: Chapter02.PileTill.Slot.sandwich(item: DeliMenu.MenuItem.blt), 5: Chapter02.PileTill.Slot.empty]
      queued self.accept(2, "blt") → kitchen
      in flight: self.accept(1, "blt") → kitchen, self.accept(2, "blt") → kitchen
   3. deliver to kitchen.accept (Chapter02/PileTill.swift:20:5): kitchen.inputs waiting: [accept(1, "blt"), accept(2, "blt")] → [accept(2, "blt")], kitchen.tickets: [] → [Ticket(number: 1, item: blt)]
@@ -32,7 +32,3 @@ Trace
      in flight: none
   5. kitchen.prepare (Chapter02/PileTill.swift:31:5): kitchen.grill: empty → cooking(ticket: Ticket(number: 2, item: blt))
      in flight: none
-
-Replay in Swift
-  let value = try report.replay(on: PileTill.Machine.self, configuration: configuration)
-  let actorValue = try await report.replay(on: PileTill.Machine.Actor.self, configuration: configuration)
