@@ -1,0 +1,14 @@
+{
+  "module": "Commit",
+  "variables": {
+    "decided": "decided",
+    "position_coordinator": "position.coordinator",
+    "position_participant": "position.participant",
+    "prepared": "prepared"
+  },
+  "actions": {
+    "decide": "decide",
+    "learn": "learn",
+    "prepare": "prepare"
+  }
+}
