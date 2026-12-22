@@ -316,6 +316,8 @@ extension SystemSpecification {
                             sameCaller: pending.path == caller.path && pending.hops.map(\.copy) == caller.hops.map(\.copy),
                             sameProcess: pending.process == caller.process, sameFamily: pending.family == caller.family)
                     }
+                    // A caller waits for its answer before it calls again, and a copy's removal retires its calls
+                    // (`LinkedCopies.removeValue`), so a second live call from one caller is a checker defect, not a step.
                     guard SystemScheduling.admitsCaller(collisions: collisions) else { throw SystemMachineError.memberMismatch }
                 }
                 let position = SystemScheduling.appendIndex(queued: queues[index].count)
@@ -735,15 +737,17 @@ extension SystemModels {
     public func storedCopies<Machine: UnconfiguredSystemMemberMachine>(
         _ index: Int, as type: Machine.Type, _ doors: LinkedCopies<Machine.SystemModel>, bindings: [SystemLinkReference] = []
     ) throws -> SystemMemberState {
-        try storedCopies(index, as: type, doors.models, bindings: bindings)
+        try storedCopies(index, as: type, doors.models, replacing: doors.removed, bindings: bindings)
     }
 
+    /// A copy whose id is in `replacing` was removed in this step, so the copy under that id now is a new one.
     public func storedCopies<Machine: UnconfiguredSystemMemberMachine>(
         _ index: Int, as _: Machine.Type, _ models: [MemberID<Machine.SystemModel>: Machine.SystemModel],
-        bindings: [SystemLinkReference] = []
+        replacing: Set<MemberID<Machine.SystemModel>> = [], bindings: [SystemLinkReference] = []
     ) throws -> SystemMemberState {
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
-        let before = Dictionary(uniqueKeysWithValues: try members[index].copies(as: Machine.self).map { ($0.number, $0.machine) })
+        let before = Dictionary(uniqueKeysWithValues: try members[index].copies(as: Machine.self)
+            .filter { !replacing.contains(MemberID(number: $0.number)) }.map { ($0.number, $0.machine) })
         var fresh: Machine?
         return SystemMemberState(copies: try models.map { id, model in
             let template: Machine
