@@ -170,7 +170,7 @@ struct OwnStateModelTests {
         // The speaker's `muted` reaches the method, which passes it out as the porch's own `muted`, in the same step.
         var context = CheckingContext(registers: Porch.Interleaving.CheckingRegisters())
         let hush = try porch.steps(checking: &context).filter { $0.action == .hush }
-        #expect(hush.map { $0.outputs.map(\.signature) } == [["muted()"]])
+        #expect(hush.map { $0.outputs.map { $0.swiftText() } } == [["muted"]])
         #expect(try porch.send(.hush) == [.muted])
         let model = try porch._systemModel()
         #expect(model.rings == 2 && model.speaker.isMuted && model.log.notes == 2)
