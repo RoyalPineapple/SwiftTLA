@@ -26,7 +26,7 @@ package struct TLCAssumptionReport: Codable, Sendable {
 package struct AssumptionComparisonReport: Codable, Sendable {
     package let schema: String
     package let caseID: String
-    package let result: String
+    package let result: ComparisonResult
     package let assumptionCompared: Bool
     package let difference: String?
     package let leftVerdict: ValidationVerdict
@@ -145,7 +145,7 @@ package enum AssumptionValidationEvidence {
         }
         let report = AssumptionComparisonReport(
             schema: "swifttla.assumption-comparison", caseID: id,
-            result: difference == nil ? "exact" : "different", assumptionCompared: true,
+            result: ComparisonResult(difference: difference), assumptionCompared: true,
             difference: difference, leftVerdict: left.verdict, rightVerdict: right.verdict)
         try write(report, in: directory, name: "comparison.json")
         return report
@@ -239,7 +239,7 @@ package enum AssumptionValidationEvidence {
         }
         let report = AssumptionComparisonReport(
             schema: "swifttla.assumption-upstream-comparison", caseID: id,
-            result: difference == nil ? "exact" : "different", assumptionCompared: true,
+            result: ComparisonResult(difference: difference), assumptionCompared: true,
             difference: difference, leftVerdict: left, rightVerdict: right)
         try write(report, in: directory, name: "comparison.json", create: false)
         return report

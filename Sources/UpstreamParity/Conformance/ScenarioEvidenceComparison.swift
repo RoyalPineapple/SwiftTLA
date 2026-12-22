@@ -85,7 +85,7 @@ package enum ScenarioEvidenceComparison {
             actions: rendered.actions, rendered: rendered, to: directory, spoolExecutable: spoolExecutable,
             prepared: prepared, stateComparison: stateComparison)
         try coverage.attach(to: directory.appendingPathComponent("comparison.json"))
-        guard result.result == "exact" else { return result }
+        guard result.result == .exact else { return result }
         for (property, expected) in scenario.expectations {
             guard let name = scenario.formalPropertyNames[property],
                   let nativeVerdict = swift.properties[name], nativeVerdict.satisfies(expected),
@@ -199,7 +199,7 @@ package enum ScenarioEvidenceComparison {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         let report = ValidationEvidenceComparisonReport(
             schema: "swifttla.validation-evidence-comparison", caseID: caseID,
-            result: difference == nil ? "exact" : "different", graphCompared: false, nativeSearch: nil,
+            result: ComparisonResult(difference: difference), graphCompared: false, nativeSearch: nil,
             difference: difference, initialEvaluationFailure: nil,
             properties: swift.properties, deadlock: swift.deadlock,
             deadlockSelected: swift.deadlockSelected)

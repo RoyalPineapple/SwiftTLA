@@ -214,7 +214,7 @@ package enum GeneratedTLCOracle {
                     $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated."
                         || $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated by the initial state:"
                 }) else { throw Error.invalidOutcome("unidentified simulated invariant violation") }
-                verdict = try Self.verdict(for: name, outcome: outcome,
+                verdict = try Self.verdict(for: .property(name), outcome: outcome,
                     rendered: rendered, retained: retained)
             default: throw Error.invalidOutcome("simulation pass: \(outcome)")
             }
@@ -298,7 +298,7 @@ package enum GeneratedTLCOracle {
             let name = names[property]!
             let verdict: ValidationVerdict
             if name == observedViolation {
-                verdict = try Self.verdict(for: name, outcome: checkedOutcome,
+                verdict = try Self.verdict(for: .property(name), outcome: checkedOutcome,
                     rendered: rendered, retained: decisive ? graphRetained : checkedRetained)
             } else if checkedOutcome == .completed && rendered.invariantNames.contains(name) {
                 verdict = .satisfied
@@ -318,7 +318,7 @@ package enum GeneratedTLCOracle {
                                           workRoot: work, retained: retained.appendingPathComponent("tlc"),
                                           invocation: .propertyCheck, renderedActions: rendered.actions,
                                           process: process)
-                    outcomes.append(try Self.verdict(for: name, outcome: outcome, rendered: rendered,
+                    outcomes.append(try Self.verdict(for: .property(name), outcome: outcome, rendered: rendered,
                                                 retained: retained.appendingPathComponent("tlc")))
                 }
                 verdict = if rendered.reachabilityNames.contains(name) {
@@ -335,7 +335,7 @@ package enum GeneratedTLCOracle {
             if decisive { deadlock = .unavailable }
             else if checkedOutcome == .completed { deadlock = .satisfied }
             else if checkedOutcome == .deadlock {
-                deadlock = try verdict(for: "deadlock", outcome: checkedOutcome,
+                deadlock = try verdict(for: .deadlock, outcome: checkedOutcome,
                     rendered: rendered, retained: checkedRetained)
             } else {
                 let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: true)
@@ -347,7 +347,7 @@ package enum GeneratedTLCOracle {
                                       workRoot: work, retained: retained.appendingPathComponent("tlc"),
                                       invocation: .propertyCheck, renderedActions: rendered.actions,
                                       process: process)
-                deadlock = try verdict(for: "deadlock", outcome: outcome, rendered: rendered,
+                deadlock = try verdict(for: .deadlock, outcome: outcome, rendered: rendered,
                                        retained: retained.appendingPathComponent("tlc"))
             }
         } else {
@@ -464,16 +464,24 @@ package enum GeneratedTLCOracle {
     }
 
     package static func verdict(
-        for name: String, outcome: TLCExecutionOutcome,
+        for check: ModelCheck, outcome: TLCExecutionOutcome,
         rendered: any GraphSpecification, retained: URL) throws -> ValidationVerdict {
-        if outcome == .completed {
-            return rendered.reachabilityNames.contains(name) ? .unreachable : .satisfied
+        let reachability, temporal: Bool
+        let name: String
+        switch check {
+        case .property(let property):
+            name = property
+            reachability = rendered.reachabilityNames.contains(property)
+            temporal = rendered.temporalNames.contains(property)
+        case .deadlock:
+            name = "deadlock"
+            reachability = false
+            temporal = false
         }
-        if outcome == .temporalTautology && rendered.temporalNames.contains(name) {
-            return .satisfied
-        }
-        let violated = if name == "deadlock" { outcome == .deadlock }
-            else { outcome == .safetyViolation || outcome == .livenessViolation }
+        if outcome == .completed { return reachability ? .unreachable : .satisfied }
+        if outcome == .temporalTautology && temporal { return .satisfied }
+        let violated = check == .deadlock ? outcome == .deadlock
+            : outcome == .safetyViolation || outcome == .livenessViolation
         guard violated else { throw Error.invalidOutcome("\(name): \(outcome)") }
         let trace = retained.appendingPathComponent("counterexample.json")
         guard FileManager.default.fileExists(atPath: trace.path),
@@ -481,7 +489,7 @@ package enum GeneratedTLCOracle {
               (try? JSONSerialization.jsonObject(with: data)) != nil else {
             throw Error.invalidOutcome("\(name): missing counterexample")
         }
-        return rendered.reachabilityNames.contains(name) ? .reached : .violated
+        return reachability ? .reached : .violated
     }
 
     package static func postconditionVerdict(name: String, outcome: TLCExecutionOutcome,

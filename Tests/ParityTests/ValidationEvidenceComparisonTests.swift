@@ -74,7 +74,7 @@ struct ValidationEvidenceComparisonTests {
         let root = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }
         let result = try compare(root)
-        #expect(result.result == "exact")
+        #expect(result.result == .exact)
         #expect(result.graphCompared)
         #expect(result.difference == nil)
         let coverage = try coverage(root)
@@ -98,7 +98,7 @@ struct ValidationEvidenceComparisonTests {
         let rendered = try renderCorpusValidation(scenario)
         let baseline = try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
             native: native, oracle: oracle, actions: actions, rendered: rendered, to: root.appendingPathComponent("baseline"))
-        #expect(baseline.result == "exact")
+        #expect(baseline.result == .exact)
         #expect(baseline.nativeSearch == expected)
         let otherPolicy: NativeStateComparison = expected.comparison == .exact ? .fingerprint64 : .exact
         let changedScopes: [[String: String]?] = [
@@ -132,7 +132,7 @@ struct ValidationEvidenceComparisonTests {
         defer { try? FileManager.default.removeItem(at: root) }
         if maximumStates == 2 {
             let comparison = try compare(root)
-            #expect(comparison.result == "exact")
+            #expect(comparison.result == .exact)
             #expect(comparison.graphCompared)
         } else {
             #expect(throws: ValidationEvidenceComparisonError.generatedTLCStateLimitExceeded(
@@ -151,7 +151,7 @@ struct ValidationEvidenceComparisonTests {
         let oracle = root.appendingPathComponent("oracle")
 
         let standalone = try compare(root)
-        #expect(standalone.result == "exact")
+        #expect(standalone.result == .exact)
         #expect(standalone.graphCompared)
         _ = try ValidationEvidenceComparison.GeneratedSpool(native: native, oracle: oracle, caseID: "fixture",
             maximumStates: 2, actions: actions, directory: root.appendingPathComponent("matching"))
@@ -186,7 +186,7 @@ struct ValidationEvidenceComparisonTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let alias = RenderedAction(sourceName: "procedure.copy.enter", emittedBaseName: "enter",
             arguments: [], renderedName: "enter")
-        #expect(try compare(root, actions: [alias]).result == "exact")
+        #expect(try compare(root, actions: [alias]).result == .exact)
     }
 
     @Test("matching reports cannot omit a selected property and claim parity")
@@ -210,7 +210,7 @@ struct ValidationEvidenceComparisonTests {
         let root = try fixture(scenarioName: "Selected")
         defer { try? FileManager.default.removeItem(at: root) }
         let result = try compare(root)
-        #expect(result.result == "exact")
+        #expect(result.result == .exact)
         #expect(result.graphCompared)
         let coverage = try coverage(root)
         #expect(coverage.selectedProperties == ["Reached", "Safe"])
@@ -339,14 +339,14 @@ struct ValidationEvidenceComparisonTests {
         defer { try? FileManager.default.removeItem(at: root) }
         try writeGzip(tlcGraph(edgeCount: 1, checked: true),
             to: root.appendingPathComponent("oracle/tlc-graph/graph-events.bin.gz"))
-        #expect(try compare(root).result == "exact")
+        #expect(try compare(root).result == .exact)
     }
 
     @Test("edges from both source states remain part of the complete graph")
     func multipleSourcesRemainDistinct() throws {
         let matching = try fixture(reverseEdge: true)
         defer { try? FileManager.default.removeItem(at: matching) }
-        #expect(try compare(matching).result == "exact")
+        #expect(try compare(matching).result == .exact)
 
         let missing = try fixture(reverseEdge: true)
         defer { try? FileManager.default.removeItem(at: missing) }
@@ -359,7 +359,7 @@ struct ValidationEvidenceComparisonTests {
     func distantSourceEdgeRemainsDistinct() throws {
         let root = try fixture(stateCount: 65)
         defer { try? FileManager.default.removeItem(at: root) }
-        #expect(try compare(root).result == "exact")
+        #expect(try compare(root).result == .exact)
 
         try writeGzip(tlcGraph(edgeCount: 1, stateCount: 65, lastEdgeTarget: 63, checked: true),
             to: root.appendingPathComponent("oracle/tlc-graph/graph-events.bin.gz"))
@@ -442,7 +442,7 @@ struct ValidationEvidenceComparisonTests {
             scenario: scenario, caseID: "fixture", native: root.appendingPathComponent("native"),
             oracle: root.appendingPathComponent("oracle"), actions: actions,
             to: root.appendingPathComponent("raw-comparison"))
-        #expect(result.result == "exact")
+        #expect(result.result == .exact)
         #expect(!result.graphCompared)
         #expect(result.deadlock == .unavailable)
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("scenario expected deadlock")) {
@@ -550,7 +550,7 @@ struct ValidationEvidenceComparisonTests {
             root.appendingPathComponent("native/machine.bin.gz"), caseID: "fixture",
             expectedComplete: true, actions: actions, in: nativeSpool)
         #expect(try Data(contentsOf: nativeSpool.appendingPathComponent("edges.raw")).count == 720_000)
-        #expect(try compare(root).result == "exact")
+        #expect(try compare(root).result == .exact)
     }
 
     @Test("two TLC runs compare full states despite different fingerprint IDs")
@@ -799,14 +799,14 @@ struct ValidationEvidenceComparisonTests {
             try GeneratedTLCOracleReport.Capture(in: directory).write(to: directory)
         }
         let prior = UpstreamTLCParityReport(
-            schema: "swifttla.upstream-tlc-parity", caseID: "fixture", result: "exact",
+            schema: "swifttla.upstream-tlc-parity", caseID: "fixture", result: .exact,
             graphCompared: true, difference: nil, generatedProperties: [:], referenceProperties: [:],
             generatedDeadlock: nil, referenceDeadlock: nil, deadlockSelected: false)
         let report = root.appendingPathComponent("comparison.json")
         let priorBytes = try JSONEncoder().encode(prior)
         try priorBytes.write(to: report)
         #expect(try UpstreamTLCParity.recompareCached(
-            id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root).result == "exact")
+            id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root).result == .exact)
 
         // Independently valid graph streams add a reverse edge while retaining case and run ids,
         // state keys, action labels, process inputs, status and the original digests.
@@ -822,7 +822,7 @@ struct ValidationEvidenceComparisonTests {
                     id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root)
             }
             let retained = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
-            #expect(retained.result != "exact")
+            #expect(retained.result != .exact)
             let original = try #require(originals[side])
             try original.write(to: root.appendingPathComponent("\(side)/graph-events.bin.gz"))
         }
@@ -869,14 +869,14 @@ struct ValidationEvidenceComparisonTests {
             try GeneratedTLCOracleReport.Capture(in: directory).write(to: directory)
         }
         let prior = UpstreamTLCParityReport(
-            schema: "swifttla.upstream-tlc-parity", caseID: "fixture", result: "exact",
+            schema: "swifttla.upstream-tlc-parity", caseID: "fixture", result: .exact,
             graphCompared: true, difference: nil,
             generatedProperties: ["Safe": .satisfied], referenceProperties: ["Safe": .satisfied],
             generatedDeadlock: nil, referenceDeadlock: nil, deadlockSelected: false)
         let report = root.appendingPathComponent("comparison.json")
         try JSONEncoder().encode(prior).write(to: report)
         #expect(try UpstreamTLCParity.recompareCached(
-            id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root).result == "exact")
+            id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root).result == .exact)
 
         #expect(throws: ValidationEvidenceComparisonError.generatedTLCStateLimitExceeded(
             maximumStates: 1, observedStates: 2)) {
@@ -884,7 +884,7 @@ struct ValidationEvidenceComparisonTests {
                 id: "fixture", decisive: false, actions: actions, maximumStates: 1, in: root)
         }
         let overBudget = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
-        #expect(overBudget.result != "exact")
+        #expect(overBudget.result != .exact)
 
         try JSONEncoder().encode(prior).write(to: report)
         try writeGzip(tlcGraph(edgeCount: 1, source: 303, target: 404, actionName: "Other"), to: reference)
@@ -895,7 +895,7 @@ struct ValidationEvidenceComparisonTests {
             id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root).difference
             == "complete labeled edge set")
         let retained = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
-        #expect(retained.result == "different")
+        #expect(retained.result == .different)
 
         try writeGzip(tlcGraph(edgeCount: 1, source: 303, target: 404), to: reference)
         try FileManager.default.removeItem(at: referenceReceipt)
@@ -905,7 +905,7 @@ struct ValidationEvidenceComparisonTests {
                 id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root)
         }
         let missing = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
-        #expect(missing.result != "exact")
+        #expect(missing.result != .exact)
 
         var interrupted = completed
         interrupted["invocation"] = ["exitStatus": 12]
@@ -916,7 +916,7 @@ struct ValidationEvidenceComparisonTests {
                 id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root)
         }
         let incomplete = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
-        #expect(incomplete.result != "exact")
+        #expect(incomplete.result != .exact)
     }
 
     private func compare(

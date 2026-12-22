@@ -46,15 +46,15 @@ func runUpstream(arguments: [String]) -> Never {
                 id: declaration.id, actions: try declaration.renderModel().actions,
                 maximumStates: declaration.exploration.maximumStateLimit, in: evidence, to: output,
                 spoolExecutable: validationExecutableURL())
-            let result = difference == nil ? "exact" : "different"
+            let result = ComparisonResult(difference: difference)
             let report: [String: Any] = [
                 "schema": "swifttla.retained-tlc-graph-replay",
-                "caseID": declaration.id, "result": result,
+                "caseID": declaration.id, "result": result.rawValue,
                 "graphCompared": true, "difference": (difference as Any?) ?? NSNull()
             ]
             try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
                 .write(to: output.appendingPathComponent("comparison.json"), options: .atomic)
-            print("upstream graph \(declaration.id): \(result)")
+            print("upstream graph \(declaration.id): \(result.rawValue)")
             exit(difference == nil ? 0 : 2)
         }
         if arguments.count == 5, arguments[0] == "annotate", arguments[1] == "--case",
@@ -110,14 +110,14 @@ func runUpstream(arguments: [String]) -> Never {
                         timeout: declaration.timeoutSeconds, traces: traces,
                         maximumDepth: maximumDepth, tools: tools, pin: pin, in: directory)
                     print("upstream \(declaration.id): \(report.result)")
-                    exit(report.result == "exact" ? 0 : 2)
+                    exit(report.result == .exact ? 0 : 2)
                 }
                 let report = try UpstreamTLCParity.recompareCached(
                     id: declaration.id, decisive: declaration.comparisonMode == .decisiveCounterexample,
                     actions: declaration.renderModel().actions, maximumStates: declaration.exploration.maximumStateLimit,
                     in: directory, spoolExecutable: validationExecutableURL())
                 print("upstream \(declaration.id): \(report.result)")
-                exit(report.result == "exact" ? 0 : 2)
+                exit(report.result == .exact ? 0 : 2)
             }
             exit(0)
         }
@@ -235,7 +235,7 @@ func runUpstream(arguments: [String]) -> Never {
                         timeout: declaration.timeoutSeconds, tools: tools, pin: pin,
                         to: output.appendingPathComponent(declaration.id), batch: &batch)
                     print("upstream \(declaration.id): \(report.result)")
-                    if report.result != "exact" { failures += 1 }
+                    if report.result != .exact { failures += 1 }
                 } else if declaration.comparisonMode == .simulation {
                     guard generatedOracle == nil,
                           let scenario = try declaration.resolveScenario(),
@@ -251,7 +251,7 @@ func runUpstream(arguments: [String]) -> Never {
                         maximumDepth: maximumDepth, tools: tools, pin: pin,
                         to: output.appendingPathComponent(declaration.id))
                     print("upstream \(declaration.id): \(report.result)")
-                    if report.result != "exact" { failures += 1 }
+                    if report.result != .exact { failures += 1 }
                 } else {
                     let rendered = try declaration.renderModel(in: &batch)
                     let workspace = output.appendingPathComponent(".generated-spool-" + UUID().uuidString)
@@ -273,7 +273,7 @@ func runUpstream(arguments: [String]) -> Never {
                             rendered: nativeModel, to: comparisons.appendingPathComponent(declaration.id),
                             spoolExecutable: validationExecutableURL(), prepared: prepared)
                         print("compare \(declaration.id): \(native.result)")
-                        if native.result != "exact" { failures += 1 }
+                        if native.result != .exact { failures += 1 }
                     }
                     let report = try UpstreamTLCParity.run(
                         id: declaration.id, rendered: rendered, reference: reference,
@@ -287,7 +287,7 @@ func runUpstream(arguments: [String]) -> Never {
                         generatedOracle: generatedOracle, requireOracleMatch: generatedOracle != nil && arguments[5] == "--exact-oracle",
                         prepared: prepared, referenceSupplement: supplementalJar)
                     print("upstream \(declaration.id): \(report.result)")
-                    if report.result != "exact" { failures += 1 }
+                    if report.result != .exact { failures += 1 }
                 }
             } catch {
                 failures += 1
