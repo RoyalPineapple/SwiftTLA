@@ -72,29 +72,23 @@ enum CopyLifetime {
         }
     }
 
-    /// Whether `condition` holds only when `target == nil`: one of its conjuncts, with no `||` around them.
+    /// Whether `condition` holds only when `target == nil`: it says so itself, or through either side of `&&`.
     private static func requiresAbsence(_ condition: ExprSyntax, _ target: String) -> Bool {
-        var conjuncts: [String] = []
-        var depth = 0
-        var piece = ""
-        let text = Array(squeezed(condition.trimmedDescription))
-        var index = 0
-        while index < text.count {
-            let character = text[index]
-            if character == "(" || character == "[" { depth += 1 }
-            if character == ")" || character == "]" { depth -= 1 }
-            if depth == 0, index + 1 < text.count, character == text[index + 1], character == "&" || character == "|" {
-                if character == "|" { return false }
-                conjuncts.append(piece)
-                piece = ""
-                index += 2
-                continue
-            }
-            piece.append(character)
-            index += 1
+        if let tuple = condition.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
+           only.label == nil {
+            return requiresAbsence(only.expression, target)
         }
-        conjuncts.append(piece)
-        return conjuncts.contains(target + "==nil") || conjuncts.contains("nil==" + target)
+        guard let infix = condition.as(InfixOperatorExprSyntax.self),
+              let operation = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text else { return false }
+        switch operation {
+        case "&&":
+            return requiresAbsence(infix.leftOperand, target) || requiresAbsence(infix.rightOperand, target)
+        case "==":
+            return infix.rightOperand.is(NilLiteralExprSyntax.self) && squeezed(infix.leftOperand.trimmedDescription) == target
+                || infix.leftOperand.is(NilLiteralExprSyntax.self) && squeezed(infix.rightOperand.trimmedDescription) == target
+        default:
+            return false
+        }
     }
 
     fileprivate static func squeezed(_ text: String) -> String { text.filter { !$0.isWhitespace } }

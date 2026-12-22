@@ -35,6 +35,7 @@ struct CopyReplacementRefusalTests {
     @Test("A new copy needs its id to be free on the same path", arguments: [
         "try #when(workers[id] == nil)\n        workers[id] = Worker()",
         "try #when(open && workers[id] == nil)\n        workers[id] = Worker()",
+        "try #when((workers[id] == nil) && open)\n        workers[id] = Worker()",
         "if workers[id] == nil {\n            workers[id] = Worker()\n        }"
     ])
     func freeIdAccepted(_ body: String) {
