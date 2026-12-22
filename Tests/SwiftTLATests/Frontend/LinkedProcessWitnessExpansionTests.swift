@@ -152,4 +152,40 @@ struct LinkedProcessWitnessExpansionTests {
         // Gate reports the unreached call. A witness would name a service the model does not declare.
         #expect(try attributes(of: "unused") == [])
     }
+
+    @Test func aWitnessedProcedureKeepsTheModelWordPlacementRule() throws {
+        let words = MacroExpansionHost.macros.filter { ["when", "oneOf", "anyOf", "choose", "_TLAProcessWitness"].contains($0.key) }
+        func messages(_ procedure: String) -> [String] {
+            let file = Parser.parse(source: """
+                struct WitnessedWords {
+                    @Linked var chime = Chime()
+                    private(set) var n = 0
+                \(procedure)
+                }
+                """)
+            let context = BasicMacroExpansionContext()
+            _ = file.expand(macroSpecs: words, contextGenerator: { node in
+                BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
+            }, indentationWidth: .spaces(4))
+            return context.diagnostics.map(\.message)
+        }
+        let refusal = "A static process or an async procedure orders its steps. "
+            + "Write `#when` in an instance @Process or a step it awaits."
+        #expect(messages("""
+            private mutating func ring() async throws {
+                try #when(n == 0)
+            }
+            """) == [refusal])
+        #expect(messages("""
+            @_TLAProcessWitness private mutating func ring() async throws {
+                try #when(n == 0)
+                try await chime.ring()
+            }
+            """) == [refusal])
+        #expect(messages("""
+            @_TLAProcessWitness @Process private mutating func run() async throws {
+                try await chime.ring(#choose(from: [1, 2], { $0 > 1 }))
+            }
+            """) == ["Write the test as a trailing closure: `#choose(from: members) { $0 > 1 }`."])
+    }
 }
