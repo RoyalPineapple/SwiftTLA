@@ -40,6 +40,8 @@ final class Translator {
         self.linked = linked
         self.reportingFailures = reportingFailures
         self.words = try model.integerEncoding(names, inheritedWords: inheritedWords)
+        // The class map writes each member's integers as TLC integers.
+        if linked != nil, words != nil { throw ExportDefect("A linked class map cannot export a model with 64-bit integers") }
         self.model = model
         self.names = names
         self.reads = model.helperReads
