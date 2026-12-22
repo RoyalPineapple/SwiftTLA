@@ -226,7 +226,13 @@ import Testing
         ("@Process private static func run() async throws { try await finished() }\n@Step private func finished() {}",
             "`finished` is the position after the last step; name the step something else.", "finished"),
         ("@Process private static func run() async throws { try await a() }\n@TLAName(\"Done\") @Step private func a() {}",
-            "`Done` is the position of a finished process; give this step another formal label.", "a"),
+            "`Done` is the position of a finished process. Give this step another formal name with `@TLAName(\"…\")`.", "a"),
+        ("@Process private static func run() async throws { try await a() }\n@Step private func a() {}\n"
+            + "@TLAName(\"Done\") @Action mutating func stop() { x = 1 }",
+            "`Done` is the position of a finished process. Give this action another formal name with `@TLAName(\"…\")`.", "stop"),
+        ("@Process private static func run() async throws { try await a() }\n@Step private func a() {}\n"
+            + "@Action mutating func Done() { x = 1 }",
+            "`Done` is the position of a finished process. Give this action another formal name with `@TLAName(\"…\")`.", "Done"),
         ("@Process private static func run() async throws { if let v = try await a() {} }\n@Step private mutating func a() -> Int { 1 }",
             "The process binds `a` in a condition, so it returns an optional.", "a()"),
         ("@Process private static func run() async throws { guard let v = try await a() else { return } }\n@Step private mutating func a() {}",
