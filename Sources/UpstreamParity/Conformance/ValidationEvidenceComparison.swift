@@ -513,6 +513,11 @@ package enum ValidationEvidenceComparison {
         let referenceConstants = includeSourceNames ? PortCatalog.current.referenceConstants[caseID] ?? [] : []
         let referenceVariants = includeSourceNames ? PortCatalog.current.referenceVariants[caseID] ?? [:] : [:]
         let referenceValues = includeSourceNames ? PortCatalog.current.referenceValues[caseID] ?? [:] : [:]
+        // The port's finished processes stutter through PlusCal's Terminating; a reference without that step leaves
+        // the final state a deadlock it does not check. A stutter is no step of a behavior, so it is not compared.
+        let skipsTerminatingStutter = !includeSourceNames && PortCatalog.current.referenceWithoutTerminating.contains(caseID)
+        var terminatingActions: Set<UInt32> = []
+        var stutterCount = 0
         var reader = try BinaryGraphEvidenceReader(url, checksumFooterLength: footerLength)
         defer { reader.close() }
         guard try reader.bytes(8) == Data("STLAGRF2".utf8),
@@ -591,6 +596,9 @@ package enum ValidationEvidenceComparison {
                 guard let labelID = labelIDs[label] else {
                     throw ValidationEvidenceComparisonError.invalidEvidence("binary action label")
                 }
+                if skipsTerminatingStutter && (name == "Terminating" || declaredNative[name] == "Terminating") {
+                    terminatingActions.insert(id)
+                }
                 actionIDs.append(labelID)
             case 2:
                 let identity = try reader.uint64()
@@ -654,6 +662,10 @@ package enum ValidationEvidenceComparison {
                 }
                 guard UInt64(action) < UInt64(actionIDs.count) else {
                     throw ValidationEvidenceComparisonError.invalidEvidence("binary edge identity")
+                }
+                if sourceID == targetID && terminatingActions.contains(action) {
+                    stutterCount += 1
+                    continue
                 }
                 try edgeOut.append(source: sourceID, action: actionIDs[Int(action)], target: targetID)
                 if producer == 2 && !expectedComplete && depths[Int(target)] == nil {
@@ -765,9 +777,9 @@ package enum ValidationEvidenceComparison {
                     : expectedComplete ? completion == 0 && !evaluationFailureSeen
                     : completion == 3 ? evaluationFailureSeen
                     : (completion == 1 || completion == 2) && !evaluationFailureSeen
-                guard counts == [stateCount, initialCount, edgeCount, excludedCount,
+                guard counts == [stateCount, initialCount, edgeCount + stutterCount, excludedCount,
                     unsupportedCount, violationCount, deadlockCount, reachabilityCount].map(UInt64.init),
-                    expectedCompletion, (try reader.isAtEnd()),
+                    expectedCompletion, try reader.isAtEnd(),
                     checksum == (try reader.sha256Prefix(endingAt: footerOffset)) else {
                     throw ValidationEvidenceComparisonError.invalidEvidence("binary graph footer")
                 }

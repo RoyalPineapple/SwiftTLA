@@ -585,6 +585,25 @@ struct ValidationEvidenceComparisonTests {
         }
     }
 
+    @Test("a reference without Terminating leaves the port's Terminating stutter out of the edges")
+    func terminatingStutterIsNotAnEdgeOfAReferenceWithoutIt() throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let generated = root.appendingPathComponent("generated.bin")
+        let reference = root.appendingPathComponent("reference.bin")
+        try tlcGraph(edgeCount: 1, terminatingStutter: true).write(to: generated)
+        try tlcGraph(edgeCount: 1).write(to: reference)
+        let terminating = RenderedAction(sourceName: "Terminating", arguments: [], renderedName: "Terminating")
+        func compare(without cases: Set<String>) throws -> String? {
+            try PortCatalog.$current.withValue(PortCatalog(referenceWithoutTerminating: cases)) {
+                try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture", generated: generated,
+                    reference: reference, actions: actions + [terminating], in: root, maximumGeneratedStates: 2)
+            }
+        }
+        #expect(try compare(without: ["fixture"]) == nil)
+        #expect(try compare(without: []) == "complete labeled edge set")
+    }
+
     @Test("substituted TLC actions retain the selected outer label")
     func substitutedActionUsesOuterLabel() throws {
         let root = try fixture()
@@ -1058,7 +1077,8 @@ struct ValidationEvidenceComparisonTests {
     private func tlcGraph(edgeCount: Int, source: UInt64 = 101, target: UInt64 = 202,
         actionName: String = "advance", actionLocation: String = "", reverseEdge: Bool = false,
         stateCount: Int = 2, lastEdgeTarget: Int? = nil, reverseStates: Bool = false,
-        viewRepresentativeOffset: Int? = nil, omitViewRepresentative: Bool = false, stateKeys: [Data]? = nil) -> Data {
+        viewRepresentativeOffset: Int? = nil, omitViewRepresentative: Bool = false, stateKeys: [Data]? = nil,
+        terminatingStutter: Bool = false) -> Data {
         var body = Data("STLAGRF2".utf8)
         body.append(1)
         append("fixture", to: &body)
@@ -1101,6 +1121,16 @@ struct ValidationEvidenceComparisonTests {
         append(UInt32(0), to: &body)
         append(actionName, to: &body)
         append(actionLocation, to: &body)
+        if terminatingStutter {
+            body.append(1)
+            append(UInt32(1), to: &body)
+            append("Terminating", to: &body)
+            append("", to: &body)
+            body.append(3)
+            append(target, to: &body)
+            append(UInt32(1), to: &body)
+            append(target, to: &body)
+        }
         if reverseEdge {
             body.append(3)
             append(target, to: &body)
@@ -1121,7 +1151,8 @@ struct ValidationEvidenceComparisonTests {
         }
         let digest = Data(Crypto.SHA256.hash(data: body))
         body.append(255)
-        for count in [stateCount, 1, edgeCount + (reverseEdge ? 1 : 0) + (stateCount > 2 ? 1 : 0), 0, 0, 0, 0, 0] {
+        let edges = edgeCount + (reverseEdge ? 1 : 0) + (stateCount > 2 ? 1 : 0) + (terminatingStutter ? 1 : 0)
+        for count in [stateCount, 1, edges, 0, 0, 0, 0, 0] {
             append(UInt64(count), to: &body)
         }
         body.append(0)

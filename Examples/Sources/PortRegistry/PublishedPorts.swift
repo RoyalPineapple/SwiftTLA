@@ -49,7 +49,9 @@ package func publishedPorts() -> PortCatalog {
                           "specification-refinement-abstract": finished, "specification-refinement-bad": finished,
                           "specification-refinement-good": finished],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
-                                  "specification-refinement-abstract"])
+                                  "specification-refinement-abstract"],
+        referenceWithoutTerminating: ["specification-refinement-good", "specification-refinement-bad",
+                                      "specification-refinement-abstract"])
 }
 
 private let models: [PortModel] = [
