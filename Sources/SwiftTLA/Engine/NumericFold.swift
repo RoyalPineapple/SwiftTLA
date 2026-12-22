@@ -1233,21 +1233,9 @@ package struct NumericFold {
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps {
-                    if case .cancel = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .cancel)
             case 2:
-                return try _systemTurnSteps {
-                    if case .accumulate = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .accumulate)
             default:
                 return []
             }
@@ -1391,7 +1379,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("76e172e582debf79a07c168992da6fcc0e2e223b94c7f3e08e60038941acb338", _build, [])
+        return ("221bd6b22503fe01367ba42e8b1ac87477f2a5c7bc2ff6172aa15ecf35d286e2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

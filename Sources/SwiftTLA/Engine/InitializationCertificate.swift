@@ -1526,37 +1526,13 @@ package struct InitializationCertificate {
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps {
-                    if case .nextToAdmit = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .nextToAdmit)
             case 2:
-                return try _systemTurnSteps {
-                    if case .admit = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .admit)
             case 3:
-                return try _systemTurnSteps {
-                    if case .cover = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .cover)
             case 4:
-                return try _systemTurnSteps {
-                    if case .certify = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .certify)
             default:
                 return []
             }
@@ -1713,7 +1689,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("b6455cf3e730d3815b21937d51545f5b863713e664b0b6a05adcc4c812078ff0", _build, [])
+        return ("79237b4bfa9d07032a4c44fbfe76183fd4244c53ddbd278d2774118f4e0245f7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -202,6 +202,26 @@ package struct StructModelSyntax {
     ///
     /// The methods are members of the author's struct, so `Self` is that struct and a name the domain reads resolves as
     /// it does where the author wrote it.
+    /// The `members` of a getter or domain that is exactly `Set.all(subsetsOf: members)`, as written.
+    static func subsetsMembers(of body: CodeBlockItemListSyntax) -> String? {
+        guard body.count == 1, let item = body.first?.item else { return nil }
+        if let expression = item.as(ExprSyntax.self) { return subsetsMembers(of: expression) }
+        if let statement = item.as(ReturnStmtSyntax.self), let expression = statement.expression {
+            return subsetsMembers(of: expression)
+        }
+        return nil
+    }
+
+    static func subsetsMembers(of expression: ExprSyntax) -> String? {
+        guard let call = expression.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
+              call.arguments.count == 1, let argument = call.arguments.first, argument.label?.text == "subsetsOf",
+              let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "all",
+              let base = member.base else { return nil }
+        let receiver = base.as(GenericSpecializationExprSyntax.self)?.expression ?? base
+        guard receiver.as(DeclReferenceExprSyntax.self)?.baseName.text == "Set" else { return nil }
+        return argument.expression.trimmedDescription
+    }
+
     package var domainFunctions: [String] {
         let constantNames = Set(constants.compactMap {
             $0.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
@@ -229,13 +249,18 @@ package struct StructModelSyntax {
             let property = Gate.modelPropertyName(in: domain, model: typeName)
             let values = property.map { "self." + $0.text } ?? constant ?? domain.trimmedDescription
             let type = parameter.type.trimmedDescription
+            // A set is in `Set.all(subsetsOf: members)` when it is a subset of `members`: the test reads `members`
+            // instead of building every subset, which is exponential in their number.
+            let members = property.flatMap { name in derived.first { $0.name.text == name.text } }
+                .flatMap { Self.subsetsMembers(of: $0.body) } ?? Self.subsetsMembers(of: domain)
+            let membership = members.map { "_swiftTLAValue.isSubset(of: \($0))" } ?? "(\(values)).contains(_swiftTLAValue)"
             return ["""
             private func \(name)() -> [\(type)] {
                 SwiftTLA._authoredDomain(\(values))
             }
             """, """
             private func \(name)(contains _swiftTLAValue: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                (\(values)).contains(_swiftTLAValue)
+                \(membership)
             }
             """]
         }

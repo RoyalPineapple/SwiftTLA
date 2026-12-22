@@ -237,8 +237,12 @@ extension SwiftEmitter {
         if let process = model.surface.authoredStruct?.process, turns.count != process.turns.count {
             throw unsupported("a process turn of a system member without its action")
         }
+        // A turn without parameters is its own one candidate: listing every candidate would enumerate the domains of
+        // the model's inputs, which can be every subset of a set, to find it.
         let insideCases = turns.enumerated().map { index, action in
-            "case \(index + 1): return try _systemTurnSteps { if case .\(action.swiftIdentifier) = $0 { true } else { false } }"
+            action.bindings.isEmpty
+                ? "case \(index + 1): return try _systemTurnSteps(of: .\(action.swiftIdentifier))"
+                : "case \(index + 1): return try _systemTurnSteps { if case .\(action.swiftIdentifier) = $0 { true } else { false } }"
         }
         let inside = turns.isEmpty ? "" : """
             @_documentation(visibility: internal)

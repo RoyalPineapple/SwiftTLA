@@ -2017,53 +2017,17 @@ package struct ValueNumbering {
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps {
-                    if case .nextRoot = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .nextRoot)
             case 2:
-                return try _systemTurnSteps {
-                    if case .startWalk = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .startWalk)
             case 3:
-                return try _systemTurnSteps {
-                    if case .descend = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .descend)
             case 4:
-                return try _systemTurnSteps {
-                    if case .leave = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .leave)
             case 5:
-                return try _systemTurnSteps {
-                    if case .numberNode = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .numberNode)
             case 6:
-                return try _systemTurnSteps {
-                    if case .price = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }
+                return try _systemTurnSteps(of: .price)
             default:
                 return []
             }
@@ -2283,7 +2247,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("743acaf4a5bfe5711e3c7b5f4b7d2a969eaefed946d03ca9abfbf25e522fee0f", _build, [])
+        return ("8be7e3688f1b4ead5b9a9f353a0167eec17338260cf788b50cd48c0804639952", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
