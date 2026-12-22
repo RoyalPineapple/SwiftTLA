@@ -22,6 +22,7 @@ package struct TeachingSimpleModel {
 
     @Assumption var validPopulation: Bool { processCount > 0 }
 
+    // Upstream's Spec has no fairness, so every step may wait forever.
     @TLAName("Simple") @Process
     private static func run(@In(\Self.processes) process: Int) async throws {
         try await raiseFlag(process)
@@ -29,12 +30,12 @@ package struct TeachingSimpleModel {
     }
 
     @TLAName("a")
-    @Step private mutating func raiseFlag(_ process: Int) {
+    @Unfair @Step private mutating func raiseFlag(_ process: Int) {
         flags[process] = 1
     }
 
     @TLAName("b")
-    @Step private mutating func readPredecessor(_ process: Int) {
+    @Unfair @Step private mutating func readPredecessor(_ process: Int) {
         let predecessor = process == 0 ? processCount - 1 : process - 1
         observations[process] = flags[predecessor]
     }
