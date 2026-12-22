@@ -82,8 +82,6 @@ package struct LinkedSearch: Sendable {
         for entry in entries {
             guard members.indices.contains(entry.index) else { throw LinkedPlanError.outsideDomain }
             if entry.copies, let table = entry.table {
-                // Copies are keyed by their own state. A copy whose members are reduced would need their keys too.
-                guard !entry.children.reduced else { throw LinkedPlanError.unsupported }
                 let copies = try members[entry.index].copies.map { copy in
                     guard let witness = table.projection[SystemMemberState(copy.machine)]?.base else { throw LinkedPlanError.outsideDomain }
                     return SystemMemberCopy(number: copy.number, machine: witness)
