@@ -94,13 +94,7 @@ extension SystemWire {
                   case .string(let name) = try action.formalValue else { throw TransitionEffectError.invalidRequest }
             return try .init(sender: request.address?.caller ?? "self", receiver: receiverRole(in: members), effect: name,
                              arguments: request.arguments.dropFirst().map { try $0.formalValue }, address: request.address,
-                             text: request.swiftText(inputs: inputs))
-        }
-
-        /// The checked values identify a message. Its text is for a reader.
-        public static func == (left: Self, right: Self) -> Bool {
-            left.sender == right.sender && left.receiver == right.receiver && left.effect == right.effect
-                && left.arguments == right.arguments && left.address == right.address
+                             text: request.swiftText())
         }
         return try .output(request, from: senderRole(in: members), inputs: members[linkedMember].inputNames)
     }
