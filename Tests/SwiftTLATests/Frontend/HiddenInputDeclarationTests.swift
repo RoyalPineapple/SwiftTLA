@@ -3,6 +3,7 @@ import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import Testing
 import SwiftTLAModelExpansion
+import SwiftTLAGateCore
 
 @Suite("The @TLAModel macro alone refuses a hidden input in a step, in a helper the step calls and in an action")
 struct HiddenInputDeclarationTests {
@@ -61,10 +62,15 @@ struct HiddenInputDeclarationTests {
     @Test("A hidden input is refused wherever a turn or an action runs it", arguments: inputs, Placement.allCases)
     func refused(input: HiddenInput, placement: Placement) throws {
         let found = try Self.messages(Self.source(input.body, at: placement))
-        withKnownIssue("A step body is no longer lowered, so nothing refuses a read of another declaration's variable there") {
+        guard placement == .step, input.name == "static var" else {
             #expect(!found.isEmpty, "\(input.name) in the \(placement.rawValue) was accepted")
-        } when: {
-            placement == .step && ["global var", "static var"].contains(input.name)
+            return
         }
+        // The macro cannot tell another type from a sibling it cannot see, so the build plugin's module check refuses this.
+        #expect(found.isEmpty)
+        let module = Gate.check(source: "enum ProbeShared { static var counter = 0 }\n" + Self.source(input.body, at: placement),
+            file: "Probe.swift")
+        #expect(!module.diagnostics.isEmpty)
+        #expect(module.models.isEmpty)
     }
 }

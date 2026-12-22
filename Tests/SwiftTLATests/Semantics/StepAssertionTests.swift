@@ -1,5 +1,7 @@
 import Foundation
 import SwiftParser
+import SwiftParserDiagnostics
+import SwiftBasicFormat
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import Testing
@@ -88,18 +90,16 @@ struct StepAssertionTests {
         #expect(result.diagnostics.isEmpty, "\(result.diagnostics.map(\.message))")
         let plan = try #require(result.process?.plan)
         #expect(plan.assertionSites.count == 2)
-        withKnownIssue("The turn's sites record no arm for a switch case") {
-            #expect(plan.turns.flatMap(\.choiceArms).count == 2)
-        }
+        #expect(plan.turns.flatMap(\.choiceArms).count == 2)
     }
 
     @Test("The machine for a switch on a chosen value with an assertion in each arm is valid Swift")
     func switchedMachineParses() throws {
         let members = try CompiledModel(source: Self.switched, declarationNamed: "SwitchedAssertion").nativeMembers()
-        let generated = Parser.parse(source: members.map(\.description).joined(separator: "\n"))
-        withKnownIssue("A turn that asks enabledness gets an assertion guard whose condition ends in a trailing closure") {
-            #expect(!generated.hasError)
-        }
+        // The machine's members belong in the model's type, where `static` is allowed. The macro host formats them.
+        let generated = Parser.parse(source: "extension SwitchedAssertion {\n" + members.map { $0.formatted().description }.joined(separator: "\n") + "\n}")
+        let diagnostics = ParseDiagnosticsGenerator.diagnostics(for: generated)
+        #expect(diagnostics.isEmpty, "\(diagnostics.prefix(3).map { "\($0.message) at \($0.node.trimmedDescription.prefix(160))" })")
     }
 
     @Test("A statement helper that calls itself is refused at the call")
@@ -131,7 +131,7 @@ struct StepAssertionTests {
         let context = BasicMacroExpansionContext()
         _ = try MacroExpansionHost.ModelMacro.expansion(of: mark, providingMembersOf: model, conformingTo: [], in: context)
         let messages = context.diagnostics.map(\.message)
-        #expect(messages.contains { $0.contains("helper `check` calls itself, directly or through another helper") }, "\(messages)")
+        #expect(messages.contains { $0.contains("The helper `check` calls itself, directly or through another helper") }, "\(messages)")
     }
 
     @Test("An assertion takes one unlabeled condition", arguments: [
