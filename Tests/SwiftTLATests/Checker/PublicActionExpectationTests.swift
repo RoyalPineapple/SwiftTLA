@@ -57,7 +57,7 @@ struct PublicActionExpectationTests {
             }
         }, state: { $0.state })
         #expect(observed.verdict == .failed)
-        #expect(observed.detail.hasPrefix("noMatchingSuccessor"))
+        #expect(observed.detail.contains("observed \(GeneratedMachineError.noMatchingSuccessor)"))
         #expect(observed.detail.hasSuffix("(snapshot changed)"))
     }
 
