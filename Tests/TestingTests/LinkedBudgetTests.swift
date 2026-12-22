@@ -221,13 +221,19 @@ struct LinkedBudgetTests {
         })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
+        let entered = DispatchSemaphore(value: 0)
         let task = Task.detached {
             try request.linkedSearch(initial: starts, maximumStates: 1_000_000,
-                storage: ReductionStorage(root: directory), workers: 1, observe: { event in
-                    if case .discovery("service", true) = event {
-                        withUnsafeCurrentTask { $0?.cancel() }
-                    }
+                storage: ReductionStorage(root: directory), workers: 2, observe: { event in
+                    guard case .discovery("service", true) = event else { return }
+                    entered.signal()
+                    let deadline = Date().addingTimeInterval(5)
+                    while !LaneCancellation.isCancelled, Date() < deadline { Thread.sleep(forTimeInterval: 0.001) }
                 })
+        }
+        Thread.detachNewThread {
+            _ = entered.wait(timeout: .now() + 4)
+            task.cancel()
         }
         await #expect(throws: CancellationError.self) { _ = try await task.value }
         let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
