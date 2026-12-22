@@ -209,7 +209,7 @@ struct CheckedGraphSpecification: GraphSpecification {
         module = exported
         positionProjection = try PositionProjection(model: model, names: exported.identifiers, nativeStart: nativeStart)
         var labels = try Self.actions(model, exported)
-        if positionProjection?.native != nil, let end = exported.identifiers.terminating {
+        if positionProjection?.storesPosition == true, let end = exported.identifiers.terminating {
             labels.append(RenderedAction(sourceName: end.text, arguments: [], renderedName: end.text))
         }
         actions = labels

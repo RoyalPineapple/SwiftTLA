@@ -133,6 +133,18 @@ public struct PortCatalog: Sendable {
         }
     }
 
+    /// Upstream PlusCal keeps every process's position in one function over `ProcSet`; a port has one position per
+    /// process. A family's position is that function restricted to the family's members. Each other process is keyed
+    /// here by its formal name, with its `ProcSet` id.
+    public struct ProcessCounter: Sendable {
+        package let field: String
+        package let ids: [String: TLAValue]
+        public init(field: String = "pc", ids: [String: TLAValue]) {
+            self.field = field
+            self.ids = ids
+        }
+    }
+
     package let referenceTuples: [String: [String: TupleRecord]]
     package let referenceRecords: [String: IndexedRecord]
     /// Strings an upstream configuration substitutes for the spec's uninterpreted constants, which the port
@@ -142,6 +154,7 @@ public struct PortCatalog: Sendable {
     /// Values in one variable that upstream spells another way, each replaced wherever it occurs by the port's
     /// spelling. The replacement must be one-to-one.
     package let referenceValues: [String: [String: [TLAValue: TLAValue]]]
+    package let referenceCounters: [String: ProcessCounter]
     /// Cases whose reference spec names every step only by its next-state relation, as TLC reports it,
     /// so the comparison with that spec matches states and edges without action names.
     package let unnamedReferenceActions: Set<String>
@@ -166,7 +179,7 @@ public struct PortCatalog: Sendable {
                 referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
                 referenceConstants: [String: Set<String>] = [:], referenceVariants: [String: [String: UntaggedVariant]] = [:],
                 referenceValues: [String: [String: [TLAValue: TLAValue]]] = [:],
-                unnamedReferenceActions: Set<String> = []) {
+                referenceCounters: [String: ProcessCounter] = [:], unnamedReferenceActions: Set<String> = []) {
         self.modelDirectory = modelDirectory
         self.models = models
         self.assumptions = assumptions
@@ -177,6 +190,7 @@ public struct PortCatalog: Sendable {
         self.referenceConstants = referenceConstants
         self.referenceVariants = referenceVariants
         self.referenceValues = referenceValues
+        self.referenceCounters = referenceCounters
         self.unnamedReferenceActions = unnamedReferenceActions
     }
 }

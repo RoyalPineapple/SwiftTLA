@@ -29,9 +29,9 @@ struct SoloDonePositionTests {
 
         let resolved = try PositionProjection(model: model, names: exported.identifiers, nativeStart: { start })
         let projection = try #require(resolved)
-        #expect(try projection.position("done") == "done")
-        #expect(try projection.position("Done") == "Done")
-        #expect(throws: EvidenceFormatError.self) { try projection.position("finished") }
+        #expect(try projection.processes[0].position("done") == "done")
+        #expect(try projection.processes[0].position("Done") == "Done")
+        #expect(throws: EvidenceFormatError.self) { try projection.processes[0].position("finished") }
 
         try machine.step(.update)
         #expect(machine.state.value == 2)
