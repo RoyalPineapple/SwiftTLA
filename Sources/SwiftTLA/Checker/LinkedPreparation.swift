@@ -63,11 +63,12 @@ package struct LinkedPreparation: Sendable {
     func map<Input: Sendable, Output: Sendable>(
         _ inputs: [Input], _ work: @escaping @Sendable (Input) throws -> Output
     ) throws -> [Output] {
-        try Task.checkCancellation()
+        // A map called from a lane has no task of its own: only the enclosing wave says it was cancelled.
+        try Self.checkCancellation()
         let width = min(workers, inputs.count)
         guard width > 1 else {
             return try inputs.map {
-                try Task.checkCancellation()
+                try Self.checkCancellation()
                 return try work($0)
             }
         }
@@ -110,12 +111,12 @@ package struct LinkedPreparation: Sendable {
             DispatchQueue(label: "SwiftTLA.linkedPreparation.\(lane)").async(group: group, execute: run)
         }
         while group.wait(timeout: .now() + .milliseconds(Self.cancellationPoll)) == .timedOut {
-            if Task.isCancelled {
+            if Self.isCancelled {
                 cancellation.cancel()
                 jobs.withLock { $0.cancelled = true }
             }
         }
-        try Task.checkCancellation()
+        try Self.checkCancellation()
         return try jobs.withLock { $0.results }.map {
             guard let result = $0 else { throw CancellationError() }
             return try result.get()

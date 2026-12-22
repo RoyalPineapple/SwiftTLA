@@ -101,4 +101,39 @@ struct WorkerCancellationTests {
             #expect(error is CancellationError)
         }
     }
+
+    private final class Ran: Sendable {
+        #if canImport(os)
+        private let storage = OSAllocatedUnfairLock(initialState: false)
+        #else
+        private let storage = Mutex(false)
+        #endif
+        func set() { storage.withLock { $0 = true } }
+        var value: Bool { storage.withLock { $0 } }
+    }
+
+    @Test("A preparation started inside a cancelled lane runs no job")
+    func nestedPreparationSeesTheWave() async throws {
+        let ran = Ran()
+        let entered = DispatchSemaphore(value: 0)
+        let task = Task.detached {
+            try LinkedPreparation(workers: 2).map([0, 1]) { _ -> Int in
+                entered.signal()
+                let deadline = Date().addingTimeInterval(5)
+                while !LinkedPreparation.isCancelled, Date() < deadline { Thread.sleep(forTimeInterval: 0.001) }
+                return try LinkedPreparation(workers: 1).map([0]) { _ in
+                    ran.set()
+                    return 0
+                }.count
+            }
+        }
+        Thread.detachNewThread {
+            _ = entered.wait(timeout: .now() + 4)
+            task.cancel()
+        }
+        let result = await task.result
+        #expect(!ran.value)
+        if case .success = result { Issue.record("Cancelled preparation returned results") }
+    }
 }
+
