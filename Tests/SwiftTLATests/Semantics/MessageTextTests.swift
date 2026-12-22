@@ -1,4 +1,4 @@
-import SharedTypeFixtures
+@testable import SharedTypeFixtures
 @testable import SwiftTLA
 import Testing
 
