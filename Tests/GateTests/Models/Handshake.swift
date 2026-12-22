@@ -4,7 +4,7 @@
     private(set) var greeted: Set<Int> = []
     private(set) var done: Set<Int> = []
 
-    @Process private static func side(@In(\Self.sides) id: Int) async throws {
+    @Process private static func side(@In(sides) id: Int) async throws {
         try await greet(id)
         try await finish(id)
     }

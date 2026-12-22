@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import SwiftTLAExport
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
@@ -107,7 +108,7 @@ struct ArrayValueTests {
             let graph = try scenario.explore(maximumStates: 20)
             #expect(graph.safetyViolations.isEmpty)
             #expect(graph.transitions.keys.contains(machine.snapshot))
-            #expect(try compiledFixture(ArrayValueMachine.self, in: "ArrayValueFixtures.swift").render(validation: scenario).checkNames == ["Shape"])
+            #expect(try checkedScenario(scenario, in: "ArrayValueFixtures.swift").checkNames == ["Shape"])
         }
     }
 
@@ -126,7 +127,9 @@ struct ArrayValueTests {
         #expect(graph.transitions.count == 3)
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 3)
         #expect(graph.safetyViolations.isEmpty)
-        #expect(try compiledFixture(ArrayAppendReadMachine.self, in: "ArrayValueFixtures.swift").render().tlaBundle.tla.contains("sequence[1]"))
+        let source = try String(contentsOf: testSourceFile("ArrayValueFixtures.swift"), encoding: .utf8)
+        let exported = try checkedModel(source: source, declaration: "ArrayAppendReadMachine").exported()
+        #expect(exported.tla.contains("result' = sequence[0 + 1]"))
     }
 
     @Test("sequence edits inside the array remove and keep the expected elements")

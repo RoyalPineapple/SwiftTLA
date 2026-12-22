@@ -17,7 +17,9 @@ struct ConfiguredFunctionDomainModel {
     @Action mutating func keep() throws { try #when(true) }
 
     @Invariant var total: Bool { Dictionary.all(from: 0..<size, to: Set([0, 1])).contains(values) }
+}
 
+extension ConfiguredFunctionDomainModel {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("empty", label: "Empty", configuration: .init(size: 0), checking: [.total]),
@@ -41,7 +43,9 @@ struct ConfiguredFunctionMappingModel {
     }
 
     @Action mutating func keep() throws { try #when(true) }
+}
 
+extension ConfiguredFunctionMappingModel {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("empty", label: "Empty", configuration: .init(size: 0), checking: []),

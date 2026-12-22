@@ -3,7 +3,7 @@ import Testing
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 @testable import SwiftTLA
-import SwiftTLAMacros
+import SwiftTLAExport
 
 private enum CompilerPipelineNode: String, FiniteTLAValueDomain, CaseIterable {
     case first
@@ -31,62 +31,6 @@ private enum SecondGeneratedSurfaceValue: String, FiniteTLAValueDomain {
 
     static let defaultValue = Self.value
     static let finiteValues = [Self.value]
-}
-
-/// One process turn adds one to `counter`.
-@TLAModel
-struct CompilerPipelineGeneratedModel {
-    private(set) var counter: Int = 0
-
-    @Process private static func run() async throws {
-        try await increment()
-    }
-
-    @Step private mutating func increment() {
-        counter += 1
-    }
-}
-
-/// The struct name differs from the formal module name that `@TLAName` gives.
-@TLAName("CompilerPipelineExplicitFormalName") @TLAModel
-struct CompilerPipelineExplicitFormalNameModel {
-    private(set) var counter: Int = 0
-
-    @Process private static func run() async throws {
-        try await increment()
-    }
-
-    @Step private mutating func increment() {
-        counter += 1
-    }
-}
-
-/// One process turn adds one to `count`.
-@TLAModel
-struct CompilerPipelineAlgorithmModel {
-    private(set) var count: Int = 0
-
-    @Process private static func run() async throws {
-        try await increment()
-    }
-
-    @Step private mutating func increment() {
-        count += 1
-    }
-}
-
-/// A plain starting value, one computed from an earlier field, and one chosen from a set.
-@TLAModel
-struct CompilerPipelineInitializationModel {
-    private(set) var seed: Int = 0
-    private(set) var computed: Int
-    private(set) var choice: Int = #anyOf(Set<Int>([1, 2]))
-
-    init() {
-        computed = seed + 1
-    }
-
-    @Invariant var chosen: Bool { choice > 0 }
 }
 
 @Suite("Compiler pipeline canonicalization")
@@ -202,8 +146,23 @@ struct CompilerPipelineCanonicalizationTests {
             Var("value", SecondGeneratedSurfaceValue.value)
         }.compile()
 
-        #expect(try first.productExport(registering: [FirstGeneratedSurfaceValue.self]).tlaBundle.tla
-            == second.productExport(registering: [SecondGeneratedSurfaceValue.self]).tlaBundle.tla)
+        func exported(_ type: String, asAction: Bool) throws -> String {
+            let name = asAction ? "GeneratedActionSurfaceIdentity" : "GeneratedSurfaceIdentity"
+            let declaration = asAction
+                ? "private(set) var value = 0; @Action mutating func Choose(choice: \(type)) throws { try #when(true) }"
+                : "private(set) var value: \(type) = .value"
+            return try checkedModel(source: """
+                @TLAModel struct \(name) {
+                    enum \(type): String, CaseIterable { case value }
+                    \(declaration)
+                }
+                """, declaration: name).exported().tla
+        }
+        let firstType = String(describing: FirstGeneratedSurfaceValue.self)
+        let secondType = String(describing: SecondGeneratedSurfaceValue.self)
+        let field = try exported(firstType, asAction: false)
+        #expect(field.contains(#"Init == value = "value""#))
+        #expect(try field == exported(secondType, asAction: false))
         #expect(first.layout.variables.filter { $0.declaration.origin == .source }.map(\.generatedSwiftType) == ["FirstGeneratedSurfaceValue"])
         #expect((first.identity == second.identity) == false)
 
@@ -222,8 +181,9 @@ struct CompilerPipelineCanonicalizationTests {
             ) { StateExpr.value(.bool(true)) }
         }.compile()
 
-        #expect(try firstAction.productExport(registering: [FirstGeneratedSurfaceValue.self]).tlaBundle.tla
-            == secondAction.productExport(registering: [SecondGeneratedSurfaceValue.self]).tlaBundle.tla)
+        let action = try exported(firstType, asAction: true)
+        #expect(action.contains(#"\E choice \in {"value"} : Choose(choice)"#))
+        #expect(try action == exported(secondType, asAction: true))
         #expect((firstAction.identity == secondAction.identity) == false)
 
         let firstBinding = ActionParameter("choice", values: FirstGeneratedSurfaceValue.finiteValues).actionBinding
@@ -246,8 +206,13 @@ struct CompilerPipelineCanonicalizationTests {
         let first = try sourceModel().compile()
         _ = sourceModel()
         let second = try sourceModel().compile()
-        let firstModule = try first.productExport().tlaBundle.root.tla
-        let secondModule = try second.productExport().tlaBundle.root.tla
+        let source = """
+            @TLAModel struct StableBinders {
+                @Invariant var allPositive: Bool { Set([1, 2]).allSatisfy { value in value >= 1 } }
+            }
+            """
+        let firstModule = try checkedModel(source: source, declaration: "StableBinders").exported().tla
+        let secondModule = try checkedModel(source: source, declaration: "StableBinders").exported().tla
 
         #expect(first.identity == second.identity)
         #expect(firstModule == secondModule)
@@ -267,24 +232,30 @@ struct CompilerPipelineCanonicalizationTests {
         }
 
         let compilation = try spec.compile()
-        let invariant = try #require(compilation.semantics.behavior.invariants.first)
-        guard case .forAll(let first) = invariant.predicate.expression.operation,
-              case .forAll(let second) = invariant.predicate.expression.children[1].operation,
-              case .forAll(let third) = invariant.predicate.expression.children[1].children[1].operation else {
+        let invariant = try #require(compilation.semantics.behavior.invariants.first?.loweredQuery)
+        guard case .forAll(let first) = invariant.expression.operation,
+              case .forAll(let second) = invariant.expression.children[1].operation,
+              case .forAll(let third) = invariant.expression.children[1].children[1].operation else {
             Issue.record("Expected nested compiled quantifiers")
             return
         }
-        let module = try compilation.productExport().tlaBundle.root.tla
+        let module = try checkedModel(source: """
+            @TLAModel struct DistinctBinders {
+                @Invariant var Safe: Bool {
+                    Set([1]).allSatisfy { value in
+                        Set([1]).allSatisfy { value in Set([1]).allSatisfy { value in true } }
+                    }
+                }
+            }
+            """, declaration: "DistinctBinders").exported().tla
 
         #expect(Set([first, second, third]).count == 3)
-        #expect(module.contains("\\A value \\in"))
-        #expect(module.contains("\\A value_1 \\in"))
-        #expect(module.contains("\\A value_2 \\in"))
+        #expect(module.contains("\\A value \\in {1} : \\A value2 \\in {1} : \\A value3 \\in {1} : TRUE"))
     }
 
-    @Test("Three nested authored array predicates allocate distinct sequence and index names")
+    @Test("Three nested array predicates retain distinct binders and their operand order")
     func nestedArrayPredicatesHaveDistinctRenderedBinders() throws {
-        let model = try CompiledModel(source: """
+        let model = try checkedModel(source: """
             @TLAModel
             struct NestedArrayPredicates {
                 private(set) var flag: Bool = false
@@ -303,15 +274,10 @@ struct CompilerPipelineCanonicalizationTests {
                     }
                 }
             }
-            """, declarationNamed: "NestedArrayPredicates")
-        let module = try model.render().tlaBundle.tla
-
-        #expect(module.contains("LET __sequence =="))
-        #expect(module.contains("LET __sequence_1 =="))
-        #expect(module.contains("LET __sequence_2 =="))
-        #expect(module.contains("\\A __index \\in"))
-        #expect(module.contains("\\A __index_1 \\in"))
-        #expect(module.contains("\\A __index_2 \\in"))
+            """, declaration: "NestedArrayPredicates")
+        let module = try model.exported().tla
+        #expect(module.contains("safe == \\A first \\in {FALSE, TRUE} : \\A second \\in {FALSE, TRUE} : "
+            + "\\A third \\in {FALSE, TRUE} : flag \\/ (first /\\ second /\\ third) = (third /\\ second /\\ first)"))
     }
 
     @Test("compiled binder rendered names remain distinct from declarations")
@@ -327,11 +293,15 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }
 
-        let module = try spec.compile().productExport().tlaBundle.root.tla
-
-        #expect(module.contains("VARIABLES value"))
-        #expect(module.contains("\\A value_1 \\in value"))
-        #expect(module.contains("(value_1 = value_1)"))
+        _ = try spec.compile()
+        let module = try checkedModel(source: """
+            @TLAModel struct BinderCollision {
+                private(set) var value: Set<Int> = [1]
+                @Invariant var Safe: Bool { value.allSatisfy { value in value == value } }
+            }
+            """, declaration: "BinderCollision").exported().tla
+        #expect(module.contains("VARIABLE value"))
+        #expect(module.contains("\\A value2 \\in value : value2 = value2"))
     }
 
     @Test("compiled binder rendered names remain distinct from temporal properties")
@@ -347,10 +317,16 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }
 
-        let module = try spec.compile().productExport().tlaBundle.root.tla
-
+        _ = try spec.compile()
+        let module = try checkedModel(source: """
+            @TLAModel struct BinderPropertyCollision {
+                @Temporal var value: TemporalProperty { .always(true) }
+                @Invariant var Safe: Bool { Set([1]).allSatisfy { value in value == 1 } }
+            }
+            """, declaration: "BinderPropertyCollision").exported().tla
         #expect(spec.temporalProperties.map(\.name) == ["value"])
-        #expect(module.contains("\\A value_1 \\in"))
+        #expect(module.contains("value == []TRUE"))
+        #expect(module.contains("\\A value2 \\in {1} : value2 = 1"))
     }
 
     @Test("compiled binder rendered names resolve reserved-name collisions")
@@ -362,9 +338,16 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }
 
-        let module = try spec.compile().productExport().tlaBundle.root.tla
-
-        #expect(module.contains("stay(_CASE_1) =="))
+        let compiled = try spec.compile()
+        #expect(compiled.bindings.binders.values.contains("_CASE_1"))
+        let module = try checkedModel(source: """
+            @TLAModel struct ReservedBinderCollision {
+                private(set) var _CASE = 0
+                @Action mutating func stay(@In(0...0) CASE: Int) throws { try #when(true) }
+            }
+            """, declaration: "ReservedBinderCollision").exported().tla
+        #expect(module.contains("stay(_CASE2) =="))
+        #expect(module.contains("\\E _CASE2 \\in 0..0 : stay(_CASE2)"))
     }
 
     @Test("nested same-spelling binders retain distinct compiler identities")
@@ -393,21 +376,37 @@ struct CompilerPipelineCanonicalizationTests {
             Issue.record("Expected nested compiled value binders")
             return
         }
-        let module = try compilation.productExport().tlaBundle.root.tla
+        let module = try checkedModel(source: """
+            @TLAModel struct NestedBinderIdentity {
+                private(set) var used = 1
+                static var Value: Int {
+                    let value = 1
+                    if true {
+                        let value = value
+                        if true {
+                            let value = value
+                            return value
+                        } else { return 0 }
+                    }
+                    return 0
+                }
+            }
+            """, declaration: "NestedBinderIdentity").exported().tla
 
         #expect(Set([outer, middle, inner]).count == 3)
         #expect(outerReference == outer)
         #expect(middleReference == middle)
         #expect(innerReference == inner)
-        #expect(module.contains("(LET value == 1 IN (LET value_1 == value IN (LET value_2 == value_1 IN value_2)))"))
+        #expect(module.contains("LET value == 1 IN IF TRUE THEN LET value2 == value IN "
+            + "IF TRUE THEN LET value3 == value2 IN value3 ELSE 0 ELSE 0"))
     }
 
     @Test("macro compilation uses the explicit formal module name")
     func macroUsesExplicitFormalModuleName() throws {
-        let compilation = try syntaxSpecification(CompilerPipelineExplicitFormalNameModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
-        let repeated = try syntaxSpecification(CompilerPipelineExplicitFormalNameModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
+        let compilation = try compiledFixture(CompilerPipelineExplicitFormalNameModel.self, in: "CompilerPipelineModels.swift").program
+        let repeated = try compiledFixture(CompilerPipelineExplicitFormalNameModel.self, in: "CompilerPipelineModels.swift").program
 
-        #expect(compilation.description.name == "CompilerPipelineExplicitFormalName")
+        #expect(compilation.moduleName == "CompilerPipelineExplicitFormalName")
         #expect(compilation.identity == repeated.identity)
     }
 
@@ -486,11 +485,21 @@ struct CompilerPipelineCanonicalizationTests {
         let source = try loweredSourceSpecification(algorithm)
         #expect(source.actions.map(\.isTermination) == [false, true])
         let compilation = try source.compile()
-        #expect(compilation.description.procedures.isEmpty)
-        #expect(compilation.description.controlLocations.map(\.sourceName) == ["start", "Done"])
-        let uncalledExport = try compilation.productExport(registering: [CompilerPipelineNode.self])
-        #expect(!uncalledExport.tlaBundle.root.tla.contains("procedure"))
-        #expect(!uncalledExport.tlaBundle.root.tla.contains("stack"))
+        #expect(compilation.layout.procedures.isEmpty)
+        #expect(compilation.layout.controlLocations.map(\.sourceName) == ["start", "Done"])
+        #expect(compilation.layout.procedureStackID() == nil)
+        let uncalledExport = try checkedModel(source: """
+            @TLAModel struct ControlLayout {
+                enum Node: String, CaseIterable { case first, second }
+                private(set) var value = 0
+                @Process private static func run(@In(Node.allCases) node: Node) async throws {
+                    try await start()
+                }
+                @Step private mutating func start() { value += 1 }
+            }
+            """, declaration: "ControlLayout").exported().tla
+        #expect(!uncalledExport.contains("procedure"))
+        #expect(!uncalledExport.contains("stack"))
 
         let called = Algorithm("ControlLayout") {
             Each(CompilerPipelineNode.all) { _ in
@@ -509,17 +518,13 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }.withFormalDeclarations([Variable(value, 0)])
         let calledCompilation = try loweredSourceSpecification(called).compile()
-        let description = calledCompilation.description
-        #expect(description.procedures.map { "\($0.algorithm).\($0.name)" } == [
-            "ControlLayout.first",
-            "ControlLayout.second"
-        ])
-        #expect(description.controlLocations.map(\.sourceName) == ["start", "changed", "start", "start", "Done"])
-        #expect(description.controlLocations.map(\.renderedName)
+        let locations = calledCompilation.layout.controlLocations
+        #expect(locations.map(\.sourceName) == ["start", "changed", "start", "start", "Done"])
+        #expect(locations.map(\.renderedName)
             == ["start", "changed", "procedure.first.start", "procedure.second.start", "Done"])
-        #expect(description.controlLocations.map(\.owner) == [
-            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
-            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
+        #expect(locations.map(\.owner) == [
+            .process(algorithm: "ControlLayout", ordinal: 0, typeName: "CompilerPipelineNode"),
+            .process(algorithm: "ControlLayout", ordinal: 0, typeName: "CompilerPipelineNode"),
             .procedure(algorithm: "ControlLayout", name: "first"),
             .procedure(algorithm: "ControlLayout", name: "second"),
             .generated(algorithm: "ControlLayout", purpose: "Done")
@@ -527,8 +532,25 @@ struct CompilerPipelineCanonicalizationTests {
         let scopedStarts = calledCompilation.layout.controlLocations.filter { $0.sourceName == "start" }
         #expect(scopedStarts.count == 3)
         #expect(Set(scopedStarts.map(\.formalName)).count == scopedStarts.count)
-        let outputs = try calledCompilation.productExport(registering: [CompilerPipelineNode.self])
-        let tla = outputs.tlaBundle.root.tla
+        let checked = try checkedModel(source: """
+            @TLAModel struct ControlLayout {
+                enum Node: String, CaseIterable { case first, second }
+                private(set) var value = 0
+                @Process private static func run(@In(Node.allCases) node: Node) async throws {
+                    try await start()
+                    try await first()
+                    try await changed()
+                    try await second()
+                }
+                @Step private func start() {}
+                @Step private func changed() {}
+                private mutating func first() async { await firstStart() }
+                private mutating func second() async { await secondStart() }
+                @TLAName("start") @Step private func firstStart() {}
+                @TLAName("start") @Step private func secondStart() {}
+            }
+            """, declaration: "ControlLayout")
+        let tla = try checked.exported().tla
         for location in scopedStarts {
             #expect(tla.contains("\"\(location.formalName)\""))
         }
@@ -950,8 +972,8 @@ struct CompilerPipelineCanonicalizationTests {
         #expect(firstIdentity != secondIdentity)
     }
 
-    @Test("compiled descriptions preserve declaration order without exposing runtime slots")
-    func compiledDescriptionPreservesDeclaredOrder() throws {
+    @Test("a lowered module keeps variables and actions in declaration order")
+    func loweredModulePreservesDeclaredOrder() throws {
         let compilation = try TLASpec(
             name: "Description",
             variables: [
@@ -962,20 +984,19 @@ struct CompilerPipelineCanonicalizationTests {
             invariants: []
         ).compile()
 
-        #expect(compilation.description.identity == compilation.identity)
-        #expect(compilation.description.variables.map(\.name) == ["count", "limit"])
-        #expect(compilation.description.actions.map(\.name) == ["advance"])
-        #expect(compilation.description.imports.isEmpty)
+        #expect(compilation.layout.variables.map(\.declaration.name) == ["count", "limit"])
+        #expect(compilation.semantics.behavior.actions.map(\.declaration.name) == ["advance"])
     }
 
     @Test("a process model reaches generated execution through one identity")
     func scopedAlgorithmMatchesGeneratedExecution() throws {
-        let model = try compiledFixture(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
-        let repeatedModel = try compiledFixture(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
-        let compilation = model.specification
-        let repeated = repeatedModel.specification
-        let rendered = try model.render().tlaBundle.tla
-        let repeatedRendered = try repeatedModel.render().tlaBundle.tla
+        let model = try compiledFixture(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift")
+        let repeatedModel = try compiledFixture(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift")
+        let compilation = model.program
+        let repeated = repeatedModel.program
+        let rendered = try CheckedTurn(machine: CompilerPipelineAlgorithmModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
+        let repeatedRendered = try CheckedTurn(machine: CompilerPipelineAlgorithmModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
+        #expect(rendered.tla.contains("increment =="))
         var machine = try CompilerPipelineAlgorithmModel.Machine.makeMachine()
         let transitionBefore = machine.state
         try machine.step(.increment)
@@ -1052,13 +1073,17 @@ struct CompilerPipelineCanonicalizationTests {
         let expectedKey = (1...64).reduce("value(int[1:0])") { key, value in
             "add(\(key),value(int[\(String(value).utf8.count):\(value)]))"
         }
-        let expectedSum = (1...64).reduce("0") { expression, value in
-            "(\(expression) + \(value))"
-        }
+        let expectedSum = (0...64).map(String.init).joined(separator: " + ")
         let compilation = try spec.compile()
-
+        #expect(compilation.layout.stateProperties.map(\.declaration.name) == ["PositiveSum"])
         #expect(alphaKey(sum) == expectedKey)
-        #expect(try compilation.productExport().tlaBundle.tla.contains("PositiveSum == (\(expectedSum) > 0)"))
+        let source = """
+            @TLAModel struct DeepExpression {
+                @Invariant var PositiveSum: Bool { \(expectedSum) > 0 }
+            }
+            """
+        let module = try checkedModel(source: source, declaration: "DeepExpression").exported()
+        #expect(module.tla.contains("PositiveSum == \(expectedSum) > 0"))
     }
 
     @Test("state identity traverses structured expressions and preserves lexical scope")
@@ -1268,12 +1293,13 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("macro-generated consumers and rendering retain the compiled identity")
     func macroGeneratedConsumersUseCompiledPayload() throws {
-        let model = try compiledFixture(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
-        let repeatedModel = try compiledFixture(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
-        let compilation = model.specification
-        let repeated = repeatedModel.specification
-        let rendered = try model.render().tlaBundle.tla
-        let repeatedRendered = try repeatedModel.render().tlaBundle.tla
+        let model = try compiledFixture(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineModels.swift")
+        let repeatedModel = try compiledFixture(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineModels.swift")
+        let compilation = model.program
+        let repeated = repeatedModel.program
+        let rendered = try CheckedTurn(machine: CompilerPipelineGeneratedModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
+        let repeatedRendered = try CheckedTurn(machine: CompilerPipelineGeneratedModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
+        #expect(rendered.tla.contains("increment =="))
 
         #expect(repeated.identity == compilation.identity)
         #expect(rendered == repeatedRendered)
@@ -1281,17 +1307,27 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("lowering preserves each typed variable initialization form")
     func specMacroRetainsInitializationForms() throws {
-        let source = try syntaxSource(CompilerPipelineInitializationModel.self, in: "CompilerPipelineCanonicalizationTests.swift").loweredSourceModel()
-        let compilation = try source.compile()
-        let seed = try #require(source.variables.first { $0.name == "seed" })
-        let computed = try #require(source.variables.first { $0.name == "computed" })
-        let choice = try #require(source.variables.first { $0.name == "choice" })
-        let repeated = try syntaxSpecification(CompilerPipelineInitializationModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
-
-        #expect(seed.initialization == .value(.int(0)))
-        #expect(computed.initialization == .expression(.add(.variable("seed"), .int(1))))
-        #expect(choice.initialization == .memberOf(.setLiteral([.value(.int(1)), .value(.int(2))])))
-        #expect(repeated.identity == compilation.identity)
+        let program = try compiledFixture(CompilerPipelineInitializationModel.self, in: "CompilerPipelineModels.swift").program
+        let repeated = try compiledFixture(CompilerPipelineInitializationModel.self, in: "CompilerPipelineModels.swift").program
+        let seedID = try #require(program.layout.variables.first { $0.declaration.name == "seed" }?.id)
+        let computedID = try #require(program.layout.variables.first { $0.declaration.name == "computed" }?.id)
+        let choiceID = try #require(program.layout.variables.first { $0.declaration.name == "choice" }?.id)
+        let initializations = program.behavior.initializations
+        guard case .value(let seed)? = initializations.first(where: { $0.variable == seedID })?.initialization,
+              case .value(let computed)? = initializations.first(where: { $0.variable == computedID })?.initialization,
+              case .memberOf(let choice)? = initializations.first(where: { $0.variable == choiceID })?.initialization else {
+            Issue.record("Expected the resolved literal, computed and membership initializers")
+            return
+        }
+        #expect(seed.operation == .value(.integer(0)))
+        #expect(seed.resultType == .int)
+        #expect(computed.operation == .add)
+        #expect(computed.resultType == .int)
+        #expect(computed.children.map(\.operation) == [.stateVariable(seedID), .value(.integer(1))])
+        #expect(choice.operation == .setLiteral)
+        #expect(choice.resultType == .set(.int))
+        #expect(choice.children.map(\.operation) == [.value(.integer(1)), .value(.integer(2))])
+        #expect(repeated.identity == program.identity)
     }
 
     /// The same resolved program with its initializers in the given order, not yet sealed again.
@@ -1302,25 +1338,21 @@ struct CompilerPipelineCanonicalizationTests {
         try #require(reorderedInitials.map(\.variable) != source.initializations.map(\.variable))
         let reordered = CompiledBehavior(checkDeadlock: source.checkDeadlock,
             parameterDomains: source.parameterDomains,
-            checkingRegisterInitializations: source.checkingRegisterInitializations,
-            validationScenarios: source.validationScenarios,
             initializations: reorderedInitials,
             actions: source.actions,
             enabledActionIndices: source.enabledActionIndices,
             enabledActionDependencies: source.enabledActionDependencies,
             invariants: source.invariants, reachabilityProperties: source.reachabilityProperties,
             temporalProperties: source.temporalProperties, fairness: source.fairness,
-            fairnessProfiles: source.fairnessProfiles, constraint: source.constraint,
-            actionConstraint: source.actionConstraint, assume: source.assume)
+            fairnessProfiles: source.fairnessProfiles, constraints: source.constraints,
+            actionConstraints: source.actionConstraints, assumptions: source.assumptions)
         return IRProgram.Storage(identity: program.identity, moduleMetadata: program.moduleMetadata,
-            moduleImports: program.moduleImports,
             formalModuleReplacements: program.formalModuleReplacements,
-            requiredStandardModules: program.requiredStandardModules, layout: program.layout,
-            behavior: reordered, refinements: program.refinements,
-            generatedRefinements: program.generatedRefinements, enums: program.enums,
+            layout: program.layout,
+            behavior: reordered, generatedRefinements: program.generatedRefinements, enums: program.enums,
             projections: program.projections, checkedProjectionRoutes: program.checkedProjectionRoutes,
             variableTypes: program.variableTypes,
-            checkingRegisterTypes: program.checkingRegisterTypes, bindingTypes: program.bindingTypes,
+            bindingTypes: program.bindingTypes,
             binderNames: program.binderNames, functions: program.functions)
     }
 
@@ -2215,13 +2247,21 @@ struct CompilerPipelineCanonicalizationTests {
             invariants: []
         ).compile()
 
-        #expect(compilation.description.actions.map(\.renderedName) == [
+        #expect(compilation.semantics.behavior.actions.map(\.renderedName) == [
             "procedure_work_enter",
             "procedure_work_enter__2"
         ])
-        let source = try compilation.productExport().tlaBundle.tla
-        #expect(source.contains("procedure_work_enter =="))
-        #expect(source.contains("procedure_work_enter__2 =="))
+        let names = compilation.semantics.behavior.actions.map(\.renderedName)
+        try #require(names.count == 2)
+        let source = try checkedModel(source: """
+            @TLAModel struct DirectActionNames {
+                private(set) var value = 0
+                @TLAName("\(names[0])") @Action mutating func enter() { value = 1 }
+                @TLAName("\(names[1])") @Action mutating func enterAgain() { value = 2 }
+            }
+            """, declaration: "DirectActionNames").exported().tla
+        #expect(source.contains("procedure_work_enter == value' = 1"))
+        #expect(source.contains("procedure_work_enter__2 == value' = 2"))
     }
 
     @Test("identity includes action domains, all initialisation forms, and imported semantics")
@@ -2342,7 +2382,7 @@ struct CompilerPipelineCanonicalizationTests {
             invariants: []
         ).compile()
 
-        #expect(compilation.description.actions[0].name == "IF")
-        #expect(compilation.description.actions[0].renderedName == "_IF")
+        #expect(compilation.semantics.behavior.actions[0].declaration.name == "IF")
+        #expect(compilation.semantics.behavior.actions[0].renderedName == "_IF")
     }
 }

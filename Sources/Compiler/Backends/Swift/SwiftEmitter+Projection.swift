@@ -45,7 +45,8 @@ extension SwiftEmitter {
         }
         """)
         let projection: DeclSyntax
-        if model.effectsType != nil || fields.contains(where: { hasConstantFunctionDomain($0.type) }) {
+        if program.layout.variables.contains(where: { $0.declaration.name == TransitionEffectCall.root })
+            || fields.contains(where: { hasConstantFunctionDomain($0.type) }) {
             projection = DeclSyntax(stringLiteral: """
             public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
                 var sink = SwiftTLA._NativeProjectionCollector()

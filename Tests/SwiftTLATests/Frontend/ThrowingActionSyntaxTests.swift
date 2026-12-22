@@ -1,3 +1,5 @@
+import SwiftTLAExport
+import enum SwiftTLAGateCore.Gate
 import Foundation
 import SwiftTLA
 import SwiftTLACompiler
@@ -12,8 +14,8 @@ struct ThrowingActionSyntaxTests {
         """
         @TLAModel
         struct ThrowingProbe {
-            var n: Int = 0
-            var seen: Set<Int> = []
+            private(set) var n: Int = 0
+            private(set) var seen: Set<Int> = []
 
             @Action mutating func step()\(effects) {
         \(body)
@@ -25,9 +27,10 @@ struct ThrowingActionSyntaxTests {
     }
 
     private static func outputs(effects: String, _ body: String) throws -> [String] {
-        let model = try CompiledModel(source: model(effects: effects, body), declarationNamed: "ThrowingProbe")
-        let rendered = try model.render()
-        return [rendered.tlaBundle.tla, rendered.tlaBundle.cfg,
+        let source = model(effects: effects, body)
+        let model = try CompiledModel(source: source, declarationNamed: "ThrowingProbe")
+        let module = try checkedModel(source: source, declaration: "ThrowingProbe").exported()
+        return [module.tla, module.configuration,
                 try model.nativeMembers().map(\.description).joined(separator: "\n")]
     }
 
@@ -53,15 +56,37 @@ struct ThrowingActionSyntaxTests {
         " async", " async throws", " throws(Refused)", " rethrows"
     ])
     func otherEffectsAreRejected(effects: String) {
+        let source = Self.model(effects: effects, "        n = 1")
+        let message = "An @Action is synchronous and mutating, with no typed throws or generics."
+        let checked = Gate.check(source: source, file: "ThrowingProbe.swift")
+        #expect(checked.models.isEmpty)
+        #expect(checked.diagnostics.contains { $0.message == message }, "\(checked.diagnostics)")
         #expect {
-            try CompiledModel(source: Self.model(effects: effects, "        n = 1"), declarationNamed: "ThrowingProbe")
+            try CompiledModel(source: source, declarationNamed: "ThrowingProbe")
         } throws: { error in
-            String(describing: error).contains("An @Action is a mutating method with no result, async, thrown type or generics.")
+            String(describing: error).contains(message)
         }
+    }
+
+    @Test("a synchronous action can return a typed result and use plain throws")
+    func returningActionWithPlainThrows() throws {
+        let body = "        try #when(n < 3)\n        n += 1\n        return n"
+        let source = Self.model(effects: " throws -> Int", body)
+        let checked = Gate.check(source: source, file: "ThrowingProbe.swift")
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let result = try #require(checked.models.first?.actions.first?.result)
+        #expect(result.type == .int)
+        let throwing = try Self.outputs(effects: " throws -> Int", body)
+        let plain = try Self.outputs(effects: Self.blanked(" throws -> Int"), Self.blanked(body))
+        #expect(throwing == plain)
     }
 
     @Test("try? and try! keep their own meaning and are not read as a plain try", arguments: ["try?", "try!"])
     func optionalAndForcedTryAreNotBlanked(spelling: String) {
+        let source = Self.model(effects: " throws", "let choice = \(spelling) #oneOf([1, 2])\nn = choice")
+        let result = Gate.check(source: source, file: "ThrowingProbe.swift")
+        #expect(result.models.isEmpty)
+        #expect(!result.diagnostics.isEmpty)
         #expect(throws: (any Error).self) {
             try CompiledModel(source: Self.model(effects: " throws", "        \(spelling) #when(n < 3)\n        n = 1"),
                 declarationNamed: "ThrowingProbe")

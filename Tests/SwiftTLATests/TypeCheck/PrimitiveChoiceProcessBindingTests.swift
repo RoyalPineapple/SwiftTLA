@@ -1,3 +1,4 @@
+import SwiftTLAExport
 import Foundation
 import SortAlgorithmsExampleModel
 import SwiftParser
@@ -16,8 +17,9 @@ struct PrimitiveChoiceProcessBindingTests {
             let successors = try start.successors(for: .choose)
             #expect(Set(successors.map(\.state.value)) == [2, 4, 7])
         }
-        let module = try CompiledModel(source: fixture(), declarationNamed: "QualifiedChoiceBindingModel").render()
-        #expect(module.actions.contains { $0.sourceName == "choose" })
+        let model = try fixtureDeclaration(of: "QualifiedChoiceBindingModel", in: "PrimitiveChoiceProcessBindingFixtures.swift")
+        let module = try checkedModel(source: model.description, declaration: "QualifiedChoiceBindingModel").exported()
+        #expect(module.identifiers.actions.values.contains("choose"))
     }
 
     @Test(arguments: ["let choice = try #oneOf([2, 4]); value = choice", "if try #oneOf([false, true]) { value = 7 }"])
@@ -26,13 +28,13 @@ struct PrimitiveChoiceProcessBindingTests {
         let result = element == "Int" ? "7" : "true"
         let source = """
         @TLAModel struct OwnChoiceName {
-            var value: Int = 0
+            private(set) var value: Int = 0
             private func oneOf(_ values: [\(element)]) -> \(element) { \(result) }
             @Action mutating func choose() throws { \(body) }
         }
         """
-        let module = try CompiledModel(source: source, declarationNamed: "OwnChoiceName").render()
-        #expect(module.actions.contains { $0.sourceName == "choose" })
+        let module = try checkedModel(source: source, declaration: "OwnChoiceName").exported()
+        #expect(module.identifiers.actions.values.contains("choose"))
     }
 
     @Test(arguments: [
@@ -150,7 +152,7 @@ struct PrimitiveChoiceProcessBindingTests {
     }
     #endif
 
-    @Test("The source compiler and real client reject optional lookup ambiguity and escaped control payloads")
+    @Test("The client rejects ambiguous optional lookups and retains values used after a branch")
     func rejectsUnsupportedOptionalClientForms() throws {
         let source = try String(contentsOf: testSourceFile("OptionalLookupTurnFixtures.swift"), encoding: .utf8)
         let client = """
@@ -168,19 +170,26 @@ struct PrimitiveChoiceProcessBindingTests {
         #expect(passing.output.split(whereSeparator: \.isNewline).last == "4")
 
         let opaque = source.replacingOccurrences(of: ".some(flags[key]!)", with: "flags[key]")
-        let escaped = source.replacingOccurrences(of: "await takeLeft()", with: "await takeLeft()\n                try await observe(left)")
-            .replacingOccurrences(of: "    @Step private func finish() {}",
-                                  with: "    @Step private func observe(_ result: Bool) {}\n    @Step private func finish() {}")
-        let controls = [
-            (opaque, "flags[key]", "Return `nil`, a Boolean expression, or `.some(value)`"),
-            (escaped, "left", "Use the result 'left' only in its immediate process condition")
-        ]
-        for (mutant, token, reason) in controls {
-            try requiresRejection(mutant, model: "OptionalLookupTurn", token: token, reason: reason)
-            let rejected = try runExternalGeneratedConsumer(files: [("OptionalLookupTurn.swift", mutant), ("Client.swift", client)])
-            #expect(rejected.status != 0, "\(rejected.output)")
-            #expect(rejected.output.contains(reason), "\(rejected.output)")
-        }
+        let reason = "Return `nil`, a Boolean expression, or `.some(value)`"
+        try requiresRejection(opaque, model: "OptionalLookupTurn", token: "flags[key]", reason: reason)
+        let rejected = try runExternalGeneratedConsumer(files: [("OptionalLookupTurn.swift", opaque), ("Client.swift", client)])
+        #expect(rejected.status != 0, "\(rejected.output)")
+        #expect(rejected.output.contains(reason), "\(rejected.output)")
+
+        let retained = source.replacingOccurrences(of: "await takeLeft()", with: "await takeLeft()\n                try await observe(left)")
+            .replacingOccurrences(of: "    @Step private func finish() {}", with: """
+                @Step private mutating func observe(_ result: Bool) { if result { total += 10 } }
+                @Step private func finish() {}
+            """)
+        let observer = client.replacingOccurrences(of: "try machine.step(.choose)", with: """
+            try machine.step(.choose)
+            try machine.step(.takeLeft)
+            try machine.step(.observe)
+            """)
+        _ = try CompiledModel(source: retained, declarationNamed: "OptionalLookupTurn")
+        let accepted = try runExternalGeneratedConsumer(files: [("OptionalLookupTurn.swift", retained), ("Client.swift", observer)])
+        try #require(accepted.status == 0, "\(accepted.output)")
+        #expect(accepted.output.split(whereSeparator: \.isNewline).last == "15")
     }
 
     private func fixture() throws -> String {

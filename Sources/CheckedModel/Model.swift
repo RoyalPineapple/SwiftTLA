@@ -7,8 +7,28 @@ public struct Model: Hashable, Sendable {
     public let name: Name
     public let span: SourceSpan
     public let constants: [Constant]
-    public let settings: [Setting]
+    public let keyParameters: [String]
+    public private(set) var settings: [Setting]
+
+    /// Bind one run's typed values without reading the source again. Preserve
+    /// every other declaration and check the values against their declared types.
+    package func bindingSettings(_ value: (Setting) throws -> Expr) throws -> Self {
+        var result = self
+        result.settings = try settings.map {
+            Setting(name: $0.name, type: $0.type, value: try value($0), span: $0.span, domain: $0.domain)
+        }
+        try result.checkAgreement()
+        return result
+    }
     public let fields: [Field]
+    /// Membership in Int or Seq(S) is meaningful even when Init cannot be enumerated.
+    public var hasUnboundedInitialDomain: Bool {
+        fields.contains { field in
+            guard case .anyOf(let choices) = field.start, case .apply(let operation, _) = choices.kind else { return false }
+            return operation == .sequences || operation == .integerDomain
+        }
+    }
+
     /// The ids of copies of a member, one pool for each member model: `MemberID<Light>` values are `Light1`, `Light2`,
     /// and so on.
     public let pools: [Pool]
@@ -26,7 +46,9 @@ public struct Model: Hashable, Sendable {
     /// export was told to use for it, if anything; it reads no state and no other setting.
     public struct Setting: Hashable, Sendable {
         public let name: Name, type: ModelType, value: Expr?, span: SourceSpan
-        public init(name: Name, type: ModelType, value: Expr?, span: SourceSpan) {
+        public let domain: Expr?
+        public init(name: Name, type: ModelType, value: Expr?, span: SourceSpan, domain: Expr? = nil) {
+            self.domain = domain
             self.name = name; self.type = type; self.value = value; self.span = span
         }
     }
@@ -37,11 +59,20 @@ public struct Model: Hashable, Sendable {
     public let nextFairness: Fairness
     public let fairnessGroups: [FairnessGroup]
 
-    /// One promise over the disjunction of the listed action families.
+    /// A named promise, or a separately selectable specification that omits some promises.
     public struct FairnessGroup: Hashable, Sendable {
         public let name: Name, strong: Bool, actions: [Int], span: SourceSpan
 
-        package init(name: Name, strong: Bool, actions: [Int], span: SourceSpan) {
+        public enum Target: Hashable, Sendable {
+            case families
+            case each(Parameter)
+            case projected(parameter: Parameter?, on: Expr?, preserving: Expr?)
+            case excluding
+        }
+        public let target: Target
+
+        package init(name: Name, strong: Bool, actions: [Int], span: SourceSpan, target: Target = .families) {
+            self.target = target
             self.name = name
             self.strong = strong
             self.actions = actions
@@ -102,7 +133,10 @@ public struct Model: Hashable, Sendable {
             public init(name: Name, type: ModelType) { self.name = name; self.type = type }
         }
         public let name: Name, parameters: [Parameter], value: Expr, span: SourceSpan
-        public init(name: Name, parameters: [Parameter], value: Expr, span: SourceSpan) {
+        /// A named projection available for an explicitly selected check.
+        public let isStateView: Bool
+        public init(name: Name, parameters: [Parameter], value: Expr, span: SourceSpan, isStateView: Bool = false) {
+            self.isStateView = isStateView
             self.name = name; self.parameters = parameters; self.value = value; self.span = span
         }
     }
@@ -114,8 +148,21 @@ public struct Model: Hashable, Sendable {
     }
 
     public struct Field: Hashable, Sendable {
+        /// Kept through composition, where a child field becomes a record component.
+        package enum Storage: Hashable, Sendable {
+            case state, position, carried, effects, queue, linked
+            case owned([Storage])
+        }
+        package private(set) var storage = Storage.state
+        package init(name: Name, type: ModelType, start: Start, span: SourceSpan, preferred: Expr? = nil, storage: Storage) {
+            self.init(name: name, type: type, start: start, span: span, preferred: preferred)
+            self.storage = storage
+        }
         public let name: Name, type: ModelType, start: Start, span: SourceSpan
-        public init(name: Name, type: ModelType, start: Start, span: SourceSpan) {
+        /// The application may prefer one of the checked starts. This never narrows Init.
+        public let preferred: Expr?
+        public init(name: Name, type: ModelType, start: Start, span: SourceSpan, preferred: Expr? = nil) {
+            self.preferred = preferred
             self.name = name; self.type = type; self.start = start; self.span = span
         }
     }
@@ -152,12 +199,27 @@ public struct Model: Hashable, Sendable {
 
     public struct Action: Hashable, Sendable {
         public let name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan
-        public init(name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan) {
+        public let fairnessProjection: Expr?
+        /// A synchronous action returns this expression after the accepted body, in its local scope.
+        public let result: Expr?
+        public init(name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan,
+                    fairnessProjection: Expr? = nil, result: Expr? = nil) {
+            self.result = result
+            self.fairnessProjection = fairnessProjection
             self.name = name; self.parameters = parameters; self.fairness = fairness; self.body = body; self.span = span
         }
     }
 
     public struct Claim: Hashable, Sendable {
+        package enum Origin: Hashable, Sendable {
+            case authored, scheduler
+            indirect case member(field: FieldID, owner: Name, claim: Int, origin: Origin)
+        }
+        package private(set) var origin = Origin.authored
+        package init(name: Name, role: Role, condition: Expr, span: SourceSpan, origin: Origin) {
+            self.init(name: name, role: role, condition: condition, span: span)
+            self.origin = origin
+        }
         /// An invariant holds in every state. A constraint tells the checker which states to
         /// go on from; it says nothing about the app.
         public enum Role: String, Hashable, Sendable { case invariant, constraint, assumption, actionConstraint, reachable }
@@ -201,6 +263,13 @@ public struct Model: Hashable, Sendable {
     public let processes: [Process]
 
     public struct Process: Hashable, Sendable {
+        /// The formal name of the position where the process has returned. No step or action takes it.
+        package static let finished = "Done"
+
+        package static func finishedNameTaken(by role: String) -> String {
+            "`\(finished)` is the position of a finished process. Give this \(role) another formal name with `@TLAName(\"…\")`."
+        }
+
         /// One copy for each value of `family`, or a single process.
         public let name: Name, family: Parameter?, position: FieldID
         /// Record fields from a held member down to its position. Empty for this model's own process.
@@ -214,6 +283,7 @@ public struct Model: Hashable, Sendable {
         public let positions: ModelType.Enumeration
         /// The actions that are its steps, in reading order: step `i` waits at case `i`.
         public let steps: [Int]
+        package var plan: Plan?
         /// True when every copy has returned. It reads only `position`.
         public let finished: Expr
         public let span: SourceSpan
@@ -233,7 +303,7 @@ public struct Model: Hashable, Sendable {
         name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
         actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = [], takes: [Take] = [],
         processes: [Process] = [], refinements: [Refinement] = [], symmetries: [Symmetry] = [],
-        nextFairness: Fairness = .none, fairnessGroups: [FairnessGroup] = [], pools: [Pool] = []
+        nextFairness: Fairness = .none, fairnessGroups: [FairnessGroup] = [], pools: [Pool] = [], keyParameters: [String] = []
     ) throws(Expr.Malformed) {
         self.nextFairness = nextFairness
         self.fairnessGroups = fairnessGroups
@@ -242,6 +312,7 @@ public struct Model: Hashable, Sendable {
         self.refinements = refinements
         self.takes = takes
         self.pools = pools
+        self.keyParameters = keyParameters
         self.settings = settings
         self.temporals = temporals
         self.helpers = helpers

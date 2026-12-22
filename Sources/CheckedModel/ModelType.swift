@@ -25,6 +25,8 @@ public indirect enum ModelType: Hashable, Sendable {
     /// `MemberID<Light>`: the key of one copy of the member model `Light`. Two ids are equal or not, and nothing else
     /// is known about them. A check takes them from a pool of a given size.
     case identifier(String)
+    /// A generic parameter constrained to TLAKey. Its representation is known only at configuration time.
+    case key(String)
 
     public struct Record: Hashable, Sendable {
         public struct Field: Hashable, Sendable {
@@ -32,7 +34,11 @@ public indirect enum ModelType: Hashable, Sendable {
             public init(name: String, type: ModelType) { self.name = name; self.type = type }
         }
         public let name: String, fields: [Field]
-        public init(name: String, fields: [Field]) { self.name = name; self.fields = fields }
+        /// SwiftTLA's Pair, Triple, Quadruple and Quintuple have named Swift
+        /// properties but use ordered, one-based positions in TLA+.
+        package let isTuple: Bool
+        public init(name: String, fields: [Field]) { self.name = name; self.fields = fields; isTuple = false }
+        package init(tuple name: String, fields: [Field]) { self.name = name; self.fields = fields; isTuple = true }
     }
 
     /// An enum by its name and its cases, in the order written. `text` is the formal
@@ -71,6 +77,12 @@ public indirect enum ModelType: Hashable, Sendable {
             }
         }
         public let name: String, cases: [Case]
+
+        package func emptyCaseIndex(named name: String) -> Int? {
+            let identifier = Name.unescaped(name)
+            return cases.firstIndex { $0.fields.isEmpty && Name.unescaped($0.name) == identifier }
+        }
+
         /// An authored payload case uses a flat tagged record. Output and input
         /// messages keep their own one-key representation.
         public let tagField: String?
@@ -116,7 +128,7 @@ public indirect enum ModelType: Hashable, Sendable {
     /// Whether an optional appears directly inside an optional anywhere in the type.
     public var hasNestedOptional: Bool {
         switch self {
-        case .bool, .int, .string, .identifier, .range, .recursiveEnum: false
+        case .bool, .int, .string, .key, .identifier, .range, .recursiveEnum: false
         case .enumeration(let declared): declared.cases.contains { $0.fields.contains { $0.type.hasNestedOptional } }
         case .set(let inner), .array(let inner): inner.hasNestedOptional
         case .record(let declared): declared.fields.contains { $0.type.hasNestedOptional }
@@ -144,7 +156,7 @@ public indirect enum ModelType: Hashable, Sendable {
         switch self {
         case .range: .int
         case .set(let element), .array(let element): element
-        case .bool, .int, .string, .identifier, .recursiveEnum, .optional, .enumeration, .record, .dictionary, .totalMap: nil
+        case .bool, .int, .string, .key, .identifier, .recursiveEnum, .optional, .enumeration, .record, .dictionary, .totalMap: nil
         }
     }
 }
@@ -165,6 +177,7 @@ extension ModelType: CustomStringConvertible {
         case .record(let declared): "record(\(declared.name))"
         case .totalMap(let key, let value): "TotalMap(\(key), \(value))"
         case .dictionary(let key, let value): "dictionary(\(key), \(value))"
+        case .key(let name): name
         case .identifier(let model): "MemberID<\(model)>"
         }
     }
@@ -183,13 +196,26 @@ extension ModelType {
             return usesStringNil == target.usesStringNil && from.canProject(to: to)
         case (.set(let from), .set(let to)), (.array(let from), .array(let to)):
             return from.canProject(to: to)
+        case (.record(let from), .record(let to)):
+            guard from.isTuple == to.isTuple, from.fields.count == to.fields.count else { return false }
+            return from.fields.allSatisfy { field in
+                guard let destination = to.fields.first(where: { $0.name == field.name }) else { return false }
+                return field.type.canProject(to: destination.type)
+            }
+        case (.string, .enumeration(let family)), (.enumeration(let family), .string):
+            return !family.tagged && family.cases.allSatisfy { $0.encoding == .string }
         case (.int, .enumeration(let family)), (.enumeration(let family), .int):
             return family.cases.allSatisfy { if case .integer = $0.encoding { true } else { false } }
         case (.enumeration(let from), .enumeration(let to)):
             guard !from.tagged && !to.tagged else { return false }
-            return from.cases.allSatisfy { source in
-                to.cases.contains { $0.encoding == source.encoding && $0.text == source.text }
+            // Either domain may be narrower. A model value and a string with the
+            // same spelling remain distinct. Export checks the actual value at each state.
+            func subset(_ left: Enumeration, _ right: Enumeration) -> Bool {
+                left.cases.allSatisfy { source in
+                    right.cases.contains { $0.encoding == source.encoding && $0.text == source.text }
+                }
             }
+            return subset(from, to) || subset(to, from)
         default: return false
         }
     }

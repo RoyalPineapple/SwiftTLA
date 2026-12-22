@@ -1,29 +1,36 @@
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
+import SwiftTLAGateCore
+@testable import UpstreamParity
 
 struct SymmetryDeclarationTests {
   @Test("Ordinary integers cannot be selected as TLC model values")
   func symmetryTLAOutput() throws {
-    let spec = TLASpec(
-      name: "SymOut",
-      variables: [NamedVar(
-        name: "x", initialization: .memberOf(.setLiteral([.value(1), .value(2), .value(3)])),
-        generatedSwiftType: "Int", origin: .source
-      )],
-      actions: [],
-      invariants: [NamedStatePredicate(name: "TypeOK", body: .greaterOrEqual(.variable("x"), .value(1)))],
-      symmetrySets: [SymmetrySet(variableName: "x", values: [.int(1), .int(2), .int(3)])]
-    )
-    let rendered = try spec.compile().productExport()
-    let tla = rendered.tlaBundle.tla
-    #expect(tla.contains("EXTENDS Integers, FiniteSets, Sequences, TLC"))
-    #expect(tla.contains("Symmx == Permutations({1, 2, 3})"))
-    #expect(tla.contains("Symmx"))
-    #expect(!rendered.tlaBundle.cfg.contains("SYMMETRY"))
-    #expect(throws: CompilationDiagnostic.self) {
-      try rendered.tlaBundle(symmetryReduction: .enabled(maximumPermutationCount: 6))
+    let source = """
+      @TLAModel struct SymOut {
+        private(set) var x: Int = #anyOf(1...3)
+        @Invariant var positive: Bool { x >= 1 }
+        @Symmetry var Symmx: Set<Int> { [1, 2, 3] }
+      }
+      """
+    let result = Gate.check(source: source, file: "SymOut.swift")
+    #expect(result.models.isEmpty)
+    #expect(result.diagnostics.contains { $0.message.contains("sets of model values") })
+    #expect(throws: EvidenceFormatError.self) {
+      try CheckedGraphSpecification(result: result, declaration: "SymOut", symmetry: "SymmSymmx")
     }
+    let valid = try CheckedGraphSpecification(source: """
+      @TLAModel struct SymOut {
+        enum Member: CaseIterable { case one, two, three }
+        private(set) var x: Member = #anyOf(Member.allCases)
+        @Symmetry var Symmx: Set<Member> { Set(Member.allCases) }
+      }
+      """, file: "SymOut.swift", declaration: "SymOut")
+    #expect(valid.tlaBundle.tla.contains("Symmx == Permutations({one, two, three})"))
+    #expect(!valid.tlaBundle.cfg.contains("SYMMETRY"))
+    let selected = try valid.tlaBundle(symmetryReduction: .enabled(maximumPermutationCount: 6))
+    #expect(selected.cfg.contains("SYMMETRY Symmx"))
   }
 
   @Test("Direct symmetry names and domains are validated during compilation")
@@ -72,14 +79,16 @@ struct SymmetryDeclarationTests {
     #expect(Set([recordTwo, recordOne]).sorted() == [recordOne, recordTwo])
     #expect(Set([functionTwo, functionOne]).sorted() == [functionOne, functionTwo])
 
-    let compilation = try TLASpec(
-      name: "AtomicSymmetryCompositePayload",
-      variables: [.init(name: "payload", initialization: .value(.tuple([tupleTwo, tupleOne])), origin: .compiler)],
-      actions: [], invariants: [],
-      symmetrySets: [.init(variableName: "value", values: [.int(2), .int(1)])]
-    ).compile()
-    let rendered = try compilation.productExport().tlaBundle.tla
-    #expect(rendered.contains("Symmvalue == Permutations({1, 2})"))
+    let rendered = try CheckedGraphSpecification(source: """
+      @TLAModel struct AtomicSymmetryCompositePayload {
+        enum Member: CaseIterable { case b, a }
+        private(set) var payload: [[Int]] = [[2], [1]]
+        @Symmetry var Symmvalue: Set<Member> { Set(Member.allCases) }
+      }
+      """, file: "Composite.swift", declaration: "AtomicSymmetryCompositePayload").tlaBundle.tla
+    #expect(rendered.contains("CONSTANTS a, b"))
+    #expect(rendered.contains("Symmvalue == Permutations({b, a})"))
+    #expect(rendered.contains("Init == payload = <<<<2>>, <<1>>>>"))
   }
 
   private func symmetryOnly(_ name: String, _ symmetrySets: [SymmetrySet]) -> TLASpec {

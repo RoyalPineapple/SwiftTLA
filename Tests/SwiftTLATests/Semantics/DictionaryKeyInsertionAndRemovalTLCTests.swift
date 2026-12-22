@@ -1,7 +1,7 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 import Testing
+import UpstreamParity
 
 /// The pinned TLC, run on the exported model of a dictionary that grows and shrinks one key at a time,
 /// finds the states the generated machine finds.
@@ -20,7 +20,8 @@ struct DictionaryKeyInsertionAndRemovalTLCTests {
         // Each of three keys is absent, or maps to 0 or 1.
         #expect(graph.transitions.count == 27)
 
-        let rendered = try compiledFixture(GrowingDictionary.self, in: "DictionaryKeyInsertionAndRemovalFixtures.swift").render()
+        let scenario = CheckRequest<GrowingDictionary.Machine>("GrowingDictionary", checking: [.CountsKeys, .ValuesAreBits])
+        let rendered = try checkedScenario(scenario, in: "DictionaryKeyInsertionAndRemovalFixtures.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "growing-dictionary",
             checking: ["CountsKeys", "ValuesAreBits"])
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
@@ -33,8 +34,7 @@ struct DictionaryKeyInsertionAndRemovalTLCTests {
         typealias Machine = DictionarySubscriptUpdates.Machine
         let scenario = CheckRequest<Machine>("dictionarySubscriptUpdates",
             checking: Set(Machine.Property.allCases), deadlock: nil)
-        let rendered = try compiledFixture(DictionarySubscriptUpdates.self,
-            in: "DictionaryKeyInsertionAndRemovalFixtures.swift").render(validation: scenario)
+        let rendered = try checkedScenario(scenario, in: "DictionaryKeyInsertionAndRemovalFixtures.swift")
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let (report, _) = try expectCompleteConfiguredTLCMatch(scenario: scenario, caseID: "dictionary-subscript-updates",
             rendered: rendered, maximumStates: 10, in: directory)

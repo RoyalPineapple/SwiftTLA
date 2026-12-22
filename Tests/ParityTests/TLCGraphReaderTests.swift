@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import SwiftTLA
-import SwiftTLACompiler
+import SwiftTLAIntegerEncoding
 @testable import UpstreamParity
 @Suite(.serialized)
 struct TLCGraphReaderTests {
@@ -70,7 +70,7 @@ struct TLCGraphReaderTests {
 
   @Test("configured integer capture preserves typed keys and escaped marker tuples")
   func parsesConfiguredInt64WithoutCollidingWithAuthoredValues() throws {
-    let tag = ConfiguredInt64.tag
+    let tag = ConfiguredInteger.tag
     let maximum = "<<\"\(tag)\", 32767, 65535, 65535, 65535>>"
     let minimum = "<<\"\(tag)\", -32768, 0, 0, 0>>"
     let lookalike = "<<\"\(FormalStringEncoding.encode(tag))\", 32767, 65535, 65535, 65535>>"

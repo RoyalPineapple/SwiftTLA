@@ -1,14 +1,14 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 
 package struct NativeCounterexampleRun: Sendable {
-    package let rendered: RenderedSpecification
+    package let rendered: any GraphSpecification
     package let checks: ModelCheckResults
     private let compareTrace: @Sendable (Data, TLCExecutionOutcome, String) throws -> PropertyComparison
 
-    package init<Machine: StateMachine>(_ result: SafetyCounterexample<Machine>,
-        initialMachines: [Machine], rendered: RenderedSpecification, maximumStates: Int) throws {
+    package init<Machine: StateMachine>(
+        _ result: SafetyCounterexample<Machine>,
+        initialMachines: [Machine], rendered: any GraphSpecification, maximumStates: Int) throws {
         guard let machine = initialMachines.first, !result.trace.isEmpty, !result.violations.isEmpty else {
             throw EvidenceFormatError.invalidField(record: "counterexample", field: "missing native witness")
         }
@@ -55,7 +55,8 @@ package struct NativeCounterexampleRun: Sendable {
                     throw EvidenceFormatError.invalidField(record: "counterexample", field: "different decisive check")
                 }
             }
-            let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64).replayCounterexample(data,
+            let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64,
+                position: rendered.positionProjection).replayCounterexample(data,
                 initialMachines: initialMachines, renderedActions: rendered.actions,
                 maximumStates: maximumStates, checkingDeadlock: outcome == .deadlock, globalFreeze: result.checking.globalFreeze)
             let check: ModelCheck
@@ -70,9 +71,9 @@ package struct NativeCounterexampleRun: Sendable {
             case .safetyViolation:
                 let reported = rendered.invariantNames.union(rendered.reachabilityNames).filter { name in
                     stdout.split(whereSeparator: \.isNewline).contains {
-                        $0 == "Error: Invariant \(name) is violated."
+                        $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated."
                             || (replay.trace.steps.count == 1
-                                && $0 == "Error: Invariant \(name) is violated by the initial state:")
+                                && $0 == "Error: Invariant \(rendered.violationOperator(for: name)) is violated by the initial state:")
                     }
                 }
                 guard reported.count == 1, let name = reported.first else {

@@ -25,6 +25,14 @@ struct CheckedViewInvariantMachine {
         slot == OneOf<Int, Entry>.first(0) || slot.secondValue!.limit == 2
     }
 
+    @TLAName("SkippedView") @Invariant var skippedView: Bool {
+        true || slot.secondValue!.id == 1
+    }
+
+    @TLAName("RequiredView") @Invariant var requiredView: Bool {
+        (true || slot.secondValue!.id == 1) && slot.secondValue!.limit == 2
+    }
+
     @TLAName("EarlierFailure") @Invariant var earlierFailure: Bool {
         5 / slot.secondValue!.id == 5 && slot.secondValue!.limit == 2
     }

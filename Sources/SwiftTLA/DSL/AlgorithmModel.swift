@@ -2,17 +2,21 @@ package struct AlgorithmModel: Sendable {
     package let name: String
     package let displayLabel: String?
     package let sequentialFairness: SequentialAlgorithmFairness
+    /// A process that executes no iterations returns before reaching its first await.
+    package let startsFinished: Bool
     package let components: [AlgorithmComponentModel]
 
     package init(
         name: String,
         displayLabel: String? = nil,
         sequentialFairness: SequentialAlgorithmFairness = .none,
+        startsFinished: Bool = false,
         components: [AlgorithmComponentModel]
     ) {
         self.name = name
         self.displayLabel = displayLabel
         self.sequentialFairness = sequentialFairness
+        self.startsFinished = startsFinished
         self.components = components
     }
 
@@ -105,6 +109,7 @@ package struct AlgorithmModel: Sendable {
         func component(_ value: AlgorithmComponentModel) -> AlgorithmComponentModel {
             switch value {
             case .step(let step):
+                if step.method != nil { return value }
                 if let scalarRoots, let statements = scheduleDirectScalarCopies(step.statements, roots: scalarRoots,
                     binding: binding) {
                     return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition))
@@ -123,7 +128,7 @@ package struct AlgorithmModel: Sendable {
                 return value
             }
         }
-        return AlgorithmModel(name: name, sequentialFairness: sequentialFairness,
+        return AlgorithmModel(name: name, sequentialFairness: sequentialFairness, startsFinished: startsFinished,
             components: components.map(component))
     }
 
@@ -161,13 +166,11 @@ package struct AlgorithmModel: Sendable {
 
 package enum InvalidAlgorithmComponent: String, Sendable {
     case genericFairness
-    case nestedCheckSelection
     case assumption
     case parameterizedStep
 
     package var expectedPlacement: String {
         switch self {
-        case .nestedCheckSelection: "a check selected at model or algorithm scope"
         case .genericFairness:
             "Algorithm(..., fairness:) for sequential fairness or Each(..., fairness:) for process fairness"
         case .assumption:
@@ -179,7 +182,6 @@ package enum InvalidAlgorithmComponent: String, Sendable {
 
     package var actualPlacement: String {
         switch self {
-        case .nestedCheckSelection: "a check selected inside a process or procedure"
         case .genericFairness: "generic fairness declaration inside Algorithm"
         case .assumption: "Assume declaration inside Algorithm"
         case .parameterizedStep: "parameterized Do inside Algorithm"
@@ -188,7 +190,6 @@ package enum InvalidAlgorithmComponent: String, Sendable {
 
     package var nextSafeAction: String {
         switch self {
-        case .nestedCheckSelection: "Move this check selection to the enclosing Algorithm."
         case .genericFairness: "Move the fairness requirement to Algorithm or Each."
         case .assumption: "Move the assumption outside Algorithm."
         case .parameterizedStep: "Declare independent actions outside Algorithm, or use Each for processes and With for local choices."
@@ -234,10 +235,13 @@ package struct AlgorithmProcedureParameterModel: Sendable {
     package let initial: StateExpr
     package let swiftTypeName: String?
 
-    package init(root: String, initial: StateExpr, swiftTypeName: String?) {
+    package let resolvedValueType: CompiledValueType?
+
+    package init(root: String, initial: StateExpr, swiftTypeName: String?, resolvedValueType: CompiledValueType? = nil) {
         self.root = root
         self.initial = initial
         self.swiftTypeName = swiftTypeName
+        self.resolvedValueType = resolvedValueType
     }
 }
 
@@ -329,15 +333,44 @@ package struct AlgorithmStateModel: Sendable {
 }
 
 package struct AlgorithmStepModel: Sendable {
+    package struct Method: Sendable {
+        package let turn: AuthoredTurn
+        package let entry: Bool
+        package let omitsPosition: Bool
+    }
+
+    private enum Body: Sendable {
+        case algorithm([AlgorithmStatementModel])
+        case method(Method)
+    }
+
     package let label: AlgorithmLabelModel
-    package let statements: [AlgorithmStatementModel]
+    private let body: Body
+
+    package var method: Method? {
+        guard case .method(let value) = body else { return nil }
+        return value
+    }
+
+    /// The algorithm statements to schedule. A Swift method owns its whole
+    /// transition, including the control transfer, and has none to schedule.
+    package var statements: [AlgorithmStatementModel] {
+        guard case .algorithm(let values) = body else { return [] }
+        return values
+    }
     /// A labeled PlusCal `while` loop. A true condition returns to `label`; a
     /// false condition advances to the following step.
     package let loopCondition: StateExpr?
 
+    package init(label: AlgorithmLabelModel, turn: AuthoredTurn, entry: Bool, omitsPosition: Bool) {
+        self.label = label
+        self.body = .method(.init(turn: turn, entry: entry, omitsPosition: omitsPosition))
+        self.loopCondition = nil
+    }
+
     package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr? = nil) {
         self.label = label
-        self.statements = statements
+        self.body = .algorithm(statements)
         self.loopCondition = loopCondition
     }
 }

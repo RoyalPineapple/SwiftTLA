@@ -5,7 +5,8 @@ extension ExprReader {
     /// Each closure invocation contributes zero or one element. Flattening
     /// keeps order and repetitions for arrays, and takes the union for sets.
     func compactMap(
-        _ call: FunctionCallExprSyntax, over collection: Expr, _ closure: ClosureExprSyntax, _ scope: inout Scope
+        _ call: FunctionCallExprSyntax, over collection: Expr, _ closure: ClosureExprSyntax, _ scope: inout Scope,
+        element: ModelType?
     ) throws(Refusal) -> Expr {
         guard call.arguments.count == (call.trailingClosure == nil ? 1 : 0), call.arguments.first?.label == nil,
             call.additionalTrailingClosures.isEmpty, let input = collection.type.element else {
@@ -13,7 +14,7 @@ extension ExprReader {
         }
         let name = try closureParameter(closure)
         let at = span(call)
-        var output: ModelType?
+        var output = element.map(ModelType.optional)
         if let annotation = closure.signature?.returnClause?.type {
             output = try TypeReader(expressions: self).read(annotation)
         }

@@ -21,7 +21,9 @@ struct SetConfiguredMachine {
 
     @TLAName("Members") @Invariant var members: Bool { selected.isSubset(of: nodes) }
     @TLAName("Quorum") @Reachable var quorumReached: Bool { selected.count >= quorum }
+}
 
+extension SetConfiguredMachine {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [

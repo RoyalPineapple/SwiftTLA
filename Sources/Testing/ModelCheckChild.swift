@@ -23,7 +23,7 @@ enum CheckChildExit: CInt {
 /// `#check` calls it inside the first child.
 @_documentation(visibility: internal)
 public func _runCheckInChild<Machine: StateMachine>(
-    named model: String, claims selection: [String], failing: [String], view: String?, fairness: String?,
+    recovering: Bool = false, named model: String, claims selection: [String], failing: [String], view: String?, fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {
@@ -36,8 +36,8 @@ public func _runCheckInChild<Machine: StateMachine>(
             deadlock: Machine._checksStopping ? .satisfied : nil, view: view, fairness: fairness,
             starts: { _ in .init(states: try initialMachines(), failures: []) })
         let initial = try request.initialMachines()
-        let search = try request.checkReport(maximumStates: maximumStates)
-        let report = try CheckReport(model: model, search: search, describedBy: initial[0], claims: claims)
+        let report = try linkedReport(request, initial: initial, claims: claims, maximumStates: maximumStates,
+                                      recovering: recovering)
         try writeUnbuffered(ReportOutput.text(report), to: 1)
         finishChild(.reported)
     } catch let error as ClaimSelectionError {
@@ -46,6 +46,100 @@ public func _runCheckInChild<Machine: StateMachine>(
         finishChild(.failed, message: error.description)
     } catch {
         finishChild(.failed, message: "\(model) could not be checked: \(error)")
+    }
+}
+
+/// Speculative execution can visit inputs no reachable parent ever sends. A Swift trap
+/// during that phase must be retried on the composed machine in a fresh child.
+private func linkedReport<Machine: StateMachine>(
+    _ request: CheckRequest<Machine>, initial: [Machine], claims: ClaimSelection<Machine>,
+    maximumStates: Int, recovering: Bool
+) throws -> CheckReport {
+    guard let first = initial.first else { throw ExplorationError.noInitialStates }
+    if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovery, to: 1) }
+    let storage = ReductionStorage.local
+    let plan = try request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: recovering,
+                                        storage: recovering ? nil : storage)
+    if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovered, to: 1) }
+    var exhausted = false
+    func run(_ plan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
+        let search = try request.checkReport(initial: initial, maximumStates: maximumStates, plan: plan, capture: recording)
+        var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
+        if !plan.roles.isEmpty { report.linkedRoles = plan.roles }
+        if case .exhausted = search.outcome, recording != nil { exhausted = true }
+        report.reductionUnavailable = recording == nil ? unavailable : "search did not exhaust"
+        return report
+    }
+    // The first child stopped in discovery, so this one searches the concrete model alone.
+    if recovering { return try run(plan).recovered(because: .discoveryStopped) }
+    let capture: LinkedCapture<Machine>?
+    let unavailable: String?
+    switch LinkedCapture.prepare(request, initial: initial, maximumStates: maximumStates, plan: plan) {
+    case .capture(let prepared): (capture, unavailable) = (prepared, nil)
+    case .unavailable(let reason): (capture, unavailable) = (nil, reason)
+    }
+    // A reduced run can still fail witness replay. Publish only after that check succeeds.
+    func publish(_ result: CheckReport) throws -> CheckReport {
+        guard exhausted, let capture else { return result }
+        var report = result
+        guard let storage else {
+            report.reductionUnavailable = "no .build directory to keep it in"
+            return report
+        }
+        do {
+            report.reduction = try capture.publish(storage: storage)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            report.reduction = nil
+        }
+        report.reductionUnavailable = report.reduction == nil ? "incomplete local evidence or unavailable storage" : nil
+        return report
+    }
+    // The concrete search gets the whole limit: a model that fits it never fails because reduction came first.
+    func recover(because reason: CheckReport.Recovery.Reason) throws -> CheckReport {
+        try run(request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: true)).recovered(because: reason)
+    }
+    var report: CheckReport
+    do {
+        report = try run(plan, recording: capture, unavailable: unavailable)
+    } catch is LinkedProjectionFailure {
+        return try recover(because: .projectionFailed)
+    }
+    guard plan.reduced else { return try publish(report) }
+    report.exploredKeys = report.distinctStates
+    report.distinctStates = nil
+    do {
+        var witnesses = report.witnesses
+        if case .violated(let name) = report.outcome {
+            guard let trace = report.trace else { throw CheckReportUnavailable(model: request.name) }
+            witnesses[name] = trace
+        }
+        guard report.claims.allSatisfy({ $0.value != .reached || witnesses[$0.key] != nil })
+        else { throw CheckReportUnavailable(model: request.name) }
+        for (name, trace) in witnesses {
+            try Task.checkCancellation()
+            let turns = trace.steps.compactMap(\.turn)
+            guard !turns.isEmpty, turns.count == trace.steps.count,
+                  let property = claims.checked.first(where: { ClaimSelection<Machine>.name($0) == name }) else {
+                throw CheckReportUnavailable(model: request.name)
+            }
+            do {
+                try request.verifyLinkedWitness(on: first, property: property, turns: turns)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // The classes that led here are wrong for this code. No later check may use them.
+                try? storage?.evict(Set(plan.roles.compactMap { $0.reduction?.handle }))
+                throw error
+            }
+        }
+        if !witnesses.isEmpty { report.replayedLinkedWitnesses = true }
+        return try publish(report)
+    } catch is CancellationError {
+        throw CancellationError()
+    } catch {
+        return try recover(because: .replayFailed)
     }
 }
 

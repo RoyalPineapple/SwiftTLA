@@ -1,7 +1,9 @@
 ---- MODULE Lift ----
-EXTENDS FiniteSets, Integers
+EXTENDS Integers
 
 VARIABLES floor, calls, served
+
+SwiftMin(s) == CHOOSE x \in s : \A y \in s : x <= y
 
 floors == 0..2
 
@@ -19,9 +21,9 @@ call(from) ==
 
 move ==
     /\ ~calls = {}
-    /\ LET next == CHOOSE target \in calls : \A each3 \in calls : target <= each3 IN floor' = next /\ calls' = calls \ {next} /\ served' = served + 1
+    /\ LET next == SwiftMin({target \in calls : \A each3 \in calls : target <= each3}) IN floor' = next /\ calls' = calls \ {next} /\ served' = served + 1
 
-move_defined == ~calls = {} => Cardinality({target \in calls : \A each3 \in calls : target <= each3}) = 1
+move_defined == ~calls = {} => {target \in calls : \A each3 \in calls : target <= each3} /= {}
 
 Next ==
     \/ \E from \in floors : call(from)

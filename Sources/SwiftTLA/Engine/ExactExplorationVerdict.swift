@@ -36,7 +36,7 @@ package struct ExactExplorationVerdict {
         case projected, fingerprints, starts, stopped, excluded, traversalDependent, unavailable
         case propertiesNotSelected, propertiesUndetermined, deadlockNotSelected, deadlockUndetermined
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .projected:
                 return 0
@@ -63,26 +63,26 @@ package struct ExactExplorationVerdict {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.projected, .fingerprints, .starts, .stopped, .excluded, .traversalDependent, .unavailable, .propertiesNotSelected, .propertiesUndetermined, .deadlockNotSelected, .deadlockUndetermined] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -162,6 +162,18 @@ package struct ExactExplorationVerdict {
         var limit: Limit = .projected
         package var applies: Bool = false
         package var finished: Bool = false
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ExactExplorationVerdict(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ExactExplorationVerdict(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(limit: Limit = .projected, applies: Bool = false, finished: Bool = false) {
             self.limit = limit
@@ -256,7 +268,7 @@ package struct ExactExplorationVerdict {
         public typealias Action = ExactExplorationVerdict.Action
         public typealias Configuration = ExactExplorationVerdict.Configuration
         fileprivate static var _configurationIdentity: String {
-            "7fda29a9779ee5a9aac823a82fb829f34460a4a3da6f56285b57346980fb3476"
+            "f21a0528291174a8a58519ba42182743340c9fb47699d9b57775f9b441dd9fa5"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`projected`: .init(swiftName: "projected", formalName: "projected"),
@@ -317,7 +329,7 @@ package struct ExactExplorationVerdict {
             "ExactExplorationVerdict"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "7fda29a9779ee5a9aac823a82fb829f34460a4a3da6f56285b57346980fb3476"
+            "f21a0528291174a8a58519ba42182743340c9fb47699d9b57775f9b441dd9fa5"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -339,7 +351,6 @@ package struct ExactExplorationVerdict {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -361,7 +372,6 @@ package struct ExactExplorationVerdict {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -374,6 +384,18 @@ package struct ExactExplorationVerdict {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -498,7 +520,6 @@ package struct ExactExplorationVerdict {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -524,7 +545,6 @@ package struct ExactExplorationVerdict {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -777,9 +797,12 @@ package struct ExactExplorationVerdict {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`limitsDescribeEvidence`
+        }
         private static func _invariant0(in state: Snapshot, model _model: ExactExplorationVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`limitsDescribeEvidence`
+            return Self._readInvariant0(_model)
         }
         public static var invariantProperties: [Property] {
             [.limitsDescribeEvidence]
@@ -807,7 +830,6 @@ package struct ExactExplorationVerdict {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -832,8 +854,15 @@ package struct ExactExplorationVerdict {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -843,6 +872,41 @@ package struct ExactExplorationVerdict {
         }
         public typealias SystemModel = ExactExplorationVerdict
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["Terminating": "Terminating", "assess": "assess"]
+        }
+        @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(limit: _model.limit, applies: _model.applies, finished: _model.finished)
+        }
+
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 3 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.limit) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.applies) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.finished) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(limit: _field0, applies: _field1, finished: _field2)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -995,6 +1059,34 @@ package struct ExactExplorationVerdict {
         }
     }
 
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `limitsDescribeEvidence`: Self {
+            Self(.limitsDescribeEvidence, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        return _all
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, projected _field0: (()) throws -> Bool, fingerprints _field1: (()) throws -> Bool, exhaustiveStarts _field2: (()) throws -> Bool, configuredStarts _field3: (()) throws -> Bool, startsMatch _field4: (()) throws -> Bool, exhausted _field5: (()) throws -> Bool, excluded _field6: (()) throws -> Bool, traversalDependent _field7: (()) throws -> Bool, traversalAvailable _field8: (()) throws -> Bool, missingProperties _field9: (()) throws -> Bool, unknownProperties _field10: (()) throws -> Bool, needsDeadlock _field11: (()) throws -> Bool, deadlockSelected _field12: (()) throws -> Bool, deadlockDefinite _field13: (()) throws -> Bool, limit _field14: @escaping (_Source) throws -> Limit, applies _field15: @escaping (_Source) throws -> Bool, finished _field16: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1004,6 +1096,17 @@ package struct ExactExplorationVerdict {
             let state = try State(limit: _field14(_snapshot), applies: _field15(_snapshot), finished: _field16(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("7ce6510a01d299f1d1a72c394dca42dd6021db181ee9b00b45e3974003fa17a1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1020,7 +1123,12 @@ package struct ExactExplorationVerdict {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ExactExplorationVerdict")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ExactExplorationVerdict.swift:ExactExplorationVerdict:f203f25be8a8bdee")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("ExactExplorationVerdict", "f203f25be8a8bdee")
     }
 
     func _swiftTLAChecks_assess(reason: @autoclosure () -> Limit) throws {

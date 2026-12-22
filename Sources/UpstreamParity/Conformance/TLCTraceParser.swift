@@ -1,7 +1,8 @@
 import CoreFoundation
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
+import SwiftTLAFormalStrings
+import SwiftTLAIntegerEncoding
 
 package enum TLCTraceError: Error, Equatable, Sendable {
     case dotIsNotTraceEvidence
@@ -17,7 +18,10 @@ package enum TLCTraceError: Error, Equatable, Sendable {
 package struct TLCTraceParser: Sendable {
     private let decodesConfiguredInt64: Bool
 
-    package init(decodesConfiguredInt64: Bool = false) {
+    private let position: PositionProjection?
+
+    package init(decodesConfiguredInt64: Bool = false, position: PositionProjection? = nil) {
+        self.position = position
         self.decodesConfiguredInt64 = decodesConfiguredInt64
     }
 
@@ -185,7 +189,7 @@ package struct TLCTraceParser: Sendable {
               Self.jsonInteger(pair[0]) == index + 1,
               let bindings = pair[1] as? [String: Any], Set(bindings.keys) == Set(variables)
         else { throw TLCTraceError.invalidState(index) }
-        return bindings
+        return try position?.traceBindings(bindings, at: index) ?? bindings
     }
 
     private func parseAction(
@@ -238,7 +242,10 @@ package struct TLCTraceParser: Sendable {
         } else {
             let arguments = parameters.map { context[$0]! }
             let matches = try renderedActions.filter { candidate in
-                guard candidate.sourceName.utf8.elementsEqual(name.utf8),
+                // Generated process traces name exported steps. Only the native
+                // action and reference trace use a procedure-qualified source name.
+                let label = position == nil ? candidate.sourceName : candidate.emittedBaseName
+                guard label.utf8.elementsEqual(name.utf8),
                       candidate.arguments.count == arguments.count else { return false }
                 return try zip(arguments, candidate.arguments).allSatisfy { raw, value in
                     matchesJSON(raw, value: try CanonicalValue(value))
@@ -255,9 +262,9 @@ package struct TLCTraceParser: Sendable {
         switch value {
         case .integer(let expected):
             if decodesConfiguredInt64, let parts = raw as? [Any], parts.count == 5,
-               parts.first as? String == ConfiguredInt64.tag {
+               parts.first as? String == ConfiguredInteger.tag {
                 let limbs = parts.dropFirst().compactMap(Self.jsonInteger)
-                return ConfiguredInt64.decodeLimbs(limbs) == expected
+                return ConfiguredInteger.decodeLimbs(limbs) == expected
             }
             guard let number = raw as? NSNumber, TLAJSONValue.isIntegerNumber(number), let actual = Int(number.stringValue) else { return false }
             return actual == expected
@@ -271,9 +278,10 @@ package struct TLCTraceParser: Sendable {
             }
             return actual.utf8.elementsEqual(expected.utf8)
         case .orderedTuple(let values):
+            if let nilMarker = raw as? ProcessSlot.AmbiguousNil { return values.isEmpty || values == [nilMarker.present] }
             if values.isEmpty, let object = raw as? [String: Any], object.isEmpty { return true }
             guard let array = raw as? [Any], array.count == values.count else { return false }
-            if decodesConfiguredInt64, array.first as? String == ConfiguredInt64.tag { return false }
+            if decodesConfiguredInt64, array.first as? String == ConfiguredInteger.tag { return false }
             return zip(array, values).allSatisfy { matchesJSON($0, value: $1) }
         case .orderedSet(let values):
             guard let array = raw as? [Any], array.count == values.count else { return false }

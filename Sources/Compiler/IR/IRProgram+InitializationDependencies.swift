@@ -122,7 +122,7 @@ extension IRProgram {
                 effect.variables.insert(variable)
             case .boundValue(let binder):
                 effect.binders.insert(binder)
-            case .enabledAction, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
+            case .enabledAction,
                  .nextState, .stutteringStep:
                 effect.requiresCompleteState = true
             case .letValue(let binder, let eager):

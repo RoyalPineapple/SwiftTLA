@@ -1,5 +1,4 @@
 import SwiftTLA
-import SwiftTLACompiler
 
 package struct ModelCheckResults: Equatable, Encodable, Sendable {
   package let properties: [String: PropertyResult]
@@ -17,12 +16,12 @@ package struct ModelCheckResults: Equatable, Encodable, Sendable {
 }
 
 package struct NativeModelRun: Sendable {
-  package let rendered: RenderedSpecification
+  package let rendered: any GraphSpecification
   package let graph: GraphRun
   package let checks: ModelCheckResults
   package let reachabilityTargets: [String: Set<CanonicalStateKey>]
 
-  package init(rendered: RenderedSpecification, graph: GraphRun, checks: ModelCheckResults,
+  package init(rendered: any GraphSpecification, graph: GraphRun, checks: ModelCheckResults,
     reachabilityTargets: [String: Set<CanonicalStateKey>] = [:]) throws {
     guard Set(checks.properties.keys) == rendered.checkNames,
           Set(reachabilityTargets.keys) == rendered.reachabilityNames,
@@ -82,7 +81,7 @@ package struct NativeModelRun: Sendable {
 
   package init<Machine: StateMachine>(
     _ native: ReachabilityGraph<Machine>,
-    rendered: RenderedSpecification, checkingDeadlock: Bool = false, for finiteGraphCase: FiniteGraphCase? = nil,
+    rendered: any GraphSpecification, checkingDeadlock: Bool = false, for finiteGraphCase: FiniteGraphCase? = nil,
     viewStarts: [Machine]? = nil
   ) throws {
     guard native.safetyViolations.keys.allSatisfy(native.contains),

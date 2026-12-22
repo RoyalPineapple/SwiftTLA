@@ -10,10 +10,9 @@ extension ExecutableFieldIdentityTests {
     /// Compare physical lexical identities even when TLC observes identical values.
     @Test("The third scheduled TLA definition reads the second equal writer")
     func configuredParameterizedWriter() throws {
-        let model = try compiledFixture(ParameterizedWrites.self, in: "ParameterizedWriteIdentityFixtures.swift")
-        let rendered = try model.render()
-        let root = rendered.tlaBundle.root.tla
-        let name = try #require(rendered.actions.first { $0.sourceName == "advance" }).emittedBaseName
+        let turn = try CheckedTurn(machine: ParameterizedWrites.Machine.self, in: "ParameterizedWriteIdentityFixtures.swift")
+        let root = turn.bundle.root.tla
+        let name = try turn.action("advance")
 
         let original = try orderedReads(of: name, in: root)
         try #require(original.first != original.second)
@@ -28,10 +27,9 @@ extension ExecutableFieldIdentityTests {
     @Test("Pinned TLC accepts the authored parameterized writes and rejects a module that reads the superseded one",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func configuredStaleParameterizedRead(stale: Bool) throws {
-        let model = try compiledFixture(ParameterizedWrites.self, in: "ParameterizedWriteIdentityFixtures.swift")
-        let rendered = try model.render()
-        let bundle = rendered.tlaBundle
-        let distinct = try #require(rendered.actions.first { $0.sourceName == "distinct" }).emittedBaseName
+        let turn = try CheckedTurn(machine: ParameterizedWrites.Machine.self, in: "ParameterizedWriteIdentityFixtures.swift")
+        let bundle = turn.bundle
+        let distinct = try turn.action("distinct")
         func number(_ value: Int) -> String {
             bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(value) : String(value)
         }
@@ -67,7 +65,9 @@ extension ExecutableFieldIdentityTests {
         try #require(!parsed.hasError)
         let declaration = try #require(parsed.module.units.compactMap { $0.as(OperatorDeclSyntax.self) }
             .first { $0.definedName == action })
-        var expression = declaration.body
+        let guarded = try #require(declaration.body.as(IfExprSyntax.self))
+        #expect(guarded.elseBody.trimmedDescription == "FALSE")
+        var expression = guarded.thenBody
         var bindings: [OperatorDeclSyntax] = []
         while bindings.count < 3 {
             while let group = expression.as(ParenExprSyntax.self) { expression = group.expression }
@@ -94,16 +94,16 @@ extension ExecutableFieldIdentityTests {
     @Test("Pinned TLC observes ordered parameterized writes before overflow and a false guard",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredParameterizedHistory() throws {
-        let model = try compiledFixture(ParameterizedWrites.self, in: "ParameterizedWriteIdentityFixtures.swift")
-        let rendered = try model.render()
-        let bundle = rendered.tlaBundle
+        let turn = try CheckedTurn(machine: ParameterizedWrites.Machine.self, in: "ParameterizedWriteIdentityFixtures.swift")
+        let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
-        func base(_ source: String) throws -> String {
-            try #require(rendered.actions.first { $0.sourceName == source }).emittedBaseName
+        let advance = try turn.action("advance")
+        let overflow = try turn.action("overflow")
+        let disabled = try turn.action("disabled")
+        func reports(_ action: String, argument: String) throws -> String {
+            try [turn.sites(action), turn.failure(action), turn.before(action)]
+                .map { "\($0)(\(argument))" }.joined(separator: ", ")
         }
-        let advance = try base("advance")
-        let overflow = try base("overflow")
-        let disabled = try base("disabled")
         let zero = #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>"#
         let one = #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 1>>"#
         let two = #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>"#
@@ -113,23 +113,24 @@ extension ExecutableFieldIdentityTests {
             ---- MODULE \#(probe) ----
             EXTENDS \#(bundle.root.name), Sequences, FiniteSets, TLC
             ProbeNext == x = \#(zero) /\ \#(advance)(\#(one))
-            CorrectPrefix(h) ==
-                IF Len(h) # 1 THEN FALSE ELSE
-                LET e == h[1]
-                    b == e.before
+            CorrectPrefix(e, payload, values) ==
+                LET b == e.before
                 IN /\ e.target = 0
-                   /\ e.payload = <<"integerOverflow", "addition", <<\#(one), \#(max)>>>>
+                   /\ e.branch = <<>>
+                   /\ payload = <<"integerOverflow.addition", <<\#(one), \#(max)>>>>
                    /\ Len(b) = 3
                    /\ <<b[1].target, b[2].target, b[3].target>> = <<0, 0, 1>>
-                   /\ <<b[1].value, b[2].value, b[3].value>> = <<\#(one), \#(one), \#(one)>>
+                   /\ values = <<\#(one), \#(one), \#(one)>>
                    /\ Cardinality({b[1].binding, b[2].binding, b[3].binding, e.site}) = 4
             Outcome ==
                 /\ z = \#(zero)
                 /\ IF x = \#(zero) THEN y = \#(zero) ELSE x = \#(two) /\ y = \#(one)
                 /\ ~ENABLED \#(overflow)(\#(max))
                 /\ ~ENABLED \#(disabled)(\#(max))
-                /\ CorrectPrefix(__SwiftTLAActionFailureHistory2(\#(max)))
-                /\ CorrectPrefix(__SwiftTLAActionFailureHistory3(\#(max)))
+                /\ ~\#(try turn.safety("overflow"))(\#(max))
+                /\ ~\#(try turn.safety("disabled"))(\#(max))
+                /\ CorrectPrefix(\#(try reports("overflow", argument: max)))
+                /\ CorrectPrefix(\#(try reports("disabled", argument: max)))
             ExpectedTotal == TLCGet("stats").distinct = 2
             ====
             """#

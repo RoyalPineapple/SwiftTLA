@@ -11,7 +11,7 @@ struct NativePropertyIdentityTests {
         #expect(graph.reachabilityResults.isEmpty)
         #expect(graph.temporalResults.isEmpty)
         #expect(graph.refinementFailures.isEmpty)
-        #expect(try compiledFixture(NativePropertylessModel.self, in: "NativePropertyIdentityFixtures.swift").render().checkNames.isEmpty)
+        #expect(try CheckedTurn(machine: NativePropertylessModel.Machine.self, in: "NativePropertyIdentityFixtures.swift").exported.checks.claims.isEmpty)
     }
 
     @Test("native checks retain model-owned properties without a validation scenario")
@@ -30,7 +30,8 @@ struct NativePropertyIdentityTests {
         #expect(graph.temporalResults[.NeverOne]?.status == .violated)
         #expect(graph.transitions.count == 2)
         #expect(try graph.trace(to: state).map(\.action) == [nil, .advance])
-        #expect(Set(Model.Property.allCases.map { Model.formalPropertyNames[$0]! }) == (try compiledFixture(NativePropertyIdentityModel.self, in: "NativePropertyIdentityFixtures.swift").render()).checkNames)
+        let exported = try CheckedTurn(machine: Model.self, in: "NativePropertyIdentityFixtures.swift").exported
+        #expect(Set(Model.Property.allCases.map { Model.formalPropertyNames[$0]! }) == Set(exported.checks.claims.keys.map(\.text)))
     }
 
     @Test("native property keys reject strings, missing cases, and foreign model identities")

@@ -3,7 +3,6 @@ import PortRegistry
 import UpstreamPorts
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 @testable import UpstreamParity
 
 @Suite("Least Circular Substring corpus module contract", PublishedPortsScope())
@@ -18,26 +17,23 @@ struct LeastCircularSubstringCorpusModuleContractTests {
       return
     }
 
-    #expect(Set(bundle.imports.map(\.name)) == ["ZSequences", "ZeroBasedSequenceOperators"])
-    #expect(bundle.root.tla.contains("EXTENDS Integers, FiniteSets, Sequences, ZSequences"))
-    #expect(bundle.root.tla.contains("ZSequencesNat == 0..MaxStringLength"))
-    // The local bounded operator can be renamed to avoid the import's ZSeq.
-    let lines = bundle.root.tla.split(separator: "\n")
-    let bounded = try #require(lines.first { $0.hasPrefix("ZSeq") && $0.contains("(elements) == UNION {") })
-    let name = try #require(bounded.split(separator: "(").first)
-    #expect(bounded.contains("\\in 0..MaxStringLength}"))
-    let membership = "b \\in \(name)("
+    let tla = bundle.root.tla
+    #expect(bundle.imports.isEmpty)
+    #expect(tla.contains("SwiftWords(a, b_) == UNION {[(0..n_ - 1) -> a] : n_ \\in 0..b_}"))
+    let lines = tla.split(separator: "\n")
     let initial = try #require(lines.firstIndex(of: "Init =="))
-    #expect(lines[initial...].dropFirst().prefix(while: { $0.hasPrefix("  ") }).contains { $0.contains(membership) && $0.contains("CharSetSize") })
-    // The port tests the input key by key, so the type invariant no longer names the whole input domain.
+    #expect(lines[initial...].dropFirst().prefix(while: { $0.hasPrefix("  ") }).contains {
+      $0.contains("b \\in SwiftWords(0..CharSetSize - 1, MaxStringLength)")
+    })
     #expect(lines.contains { $0.hasPrefix("TypeInvariant ==") })
-    #expect(config.contains("CONSTANT Nat <- [ZSequences]ZSequencesNat"))
+    #expect(config.contains("CONSTANT CharSetSize = 2"))
+    #expect(config.contains("CONSTANT MaxStringLength = 6"))
     #expect(config.contains("INVARIANT TypeInvariant"))
     #expect(config.contains("INVARIANT Correctness"))
-
-    let operators = try #require(bundle.imports.first { $0.name == "ZeroBasedSequenceOperators" })
-    #expect(operators.tla.contains("rotation(sequence, shift)"))
-    #expect(bundle.root.tla.contains("ZeroBasedSequenceOperators!rotation("))
+    let rotation = try #require(lines.first { $0.hasPrefix("ZeroBasedSequenceOperators_rotation(sequence, shift) ==") })
+    #expect(rotation.contains("ZeroBasedSequenceOperators_wrappedIndex("))
+    let correctness = try #require(lines.first { $0.hasPrefix("Correctness ==") })
+    #expect(correctness.contains("ZeroBasedSequenceOperators_rotation(sequence, k)"))
     #expect(!bundle.root.tla.contains("Rotation("))
   }
 
@@ -58,7 +54,8 @@ struct LeastCircularSubstringCorpusModuleContractTests {
         #expect(machine.state.matched == -1 && machine.state.cursor == 1 && machine.state.bestStart == 0)
       }
     }
-    #expect(try syntaxSpecification(LeastCircularSubstringModel.self, in: "../../Examples/Sources/UpstreamPorts/LeastCircularSubstring/LeastCircularSubstring.swift").description.actions.map(\.name) == [
+    let registered = try renderCorpusValidation(LeastCircularSubstringChecks.small.request)
+    #expect(registered.actions.map(\.sourceName) == [
       "L3", "L5", "L6", "L7", "L8", "L9", "L10", "L11", "L12", "L13", "L14", "LVR", "Terminating"
     ])
   }

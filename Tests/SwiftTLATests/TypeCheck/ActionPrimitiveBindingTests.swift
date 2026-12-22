@@ -1,3 +1,5 @@
+import SwiftTLAGateCore
+import SwiftTLAExport
 import Foundation
 import SwiftParser
 import SwiftSyntax
@@ -16,12 +18,15 @@ struct ActionPrimitiveBindingTests {
             .replacingOccurrences(of: "try #when(count == 0)\n        count += 1\n    }\n}\n\n@TLAModel\nstruct Labelled",
                 with: "\(module).\(name)(count == 0)\n        count += 1\n    }\n}\n\n@TLAModel\nstruct Labelled")
         try #require(qualified.contains("\(module).\(name)(count == 0)"))
-        let positive = try CompiledModel(source: qualified, declarationNamed: "QualifiedRequirementModel")
-        #expect(try positive.render().actions.contains { $0.sourceName == "increment" })
+        let positive = try checkedModel(source: qualified, declaration: "QualifiedRequirementModel").exported()
+        #expect(positive.identifiers.actions.values.contains("increment"))
+        #expect(positive.tla.contains("increment_defined == count = 0"))
 
         let mutant = qualified.replacingOccurrences(of: "\(module).\(name)(count == 0)", with: "\(name)(false)")
         try #require(mutant != qualified)
         let remedy = "Write `\(module).\(name)(...)` to name the model primitive."
+        let refused = Gate.check(source: mutant, file: "Shadow.swift")
+        #expect(refused.diagnostics.contains { $0.message.contains(remedy) })
         do {
             _ = try CompiledModel(source: mutant, declarationNamed: "QualifiedRequirementModel")
             Issue.record("A nonmutating model member was reinterpreted as a primitive")
@@ -99,7 +104,7 @@ struct ActionPrimitiveBindingTests {
     @Test("a model's own function named `require` leaves `#when` the model word")
     func anOwnRequireLeavesTheWordAlone() throws {
         let fixture = try String(contentsOf: testSourceFile("ActionPrimitiveBindingFixtures.swift"), encoding: .utf8)
-        let module = try CompiledModel(source: fixture, declarationNamed: "QualifiedRequirementModel").render()
-        #expect(module.actions.contains { $0.sourceName == "increment" })
+        let module = try checkedModel(source: fixture, declaration: "QualifiedRequirementModel").exported()
+        #expect(module.identifiers.actions.values.contains("increment"))
     }
 }

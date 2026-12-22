@@ -40,10 +40,11 @@ struct DictionaryConfigurationTests {
             }
             #expect(run.native.graph == (index < 2 ? nil : exhaustive.graph))
             let bundle = try renderCorpusValidation(scenario).tlaBundle
-            #expect(bundle.cfg.contains("CONSTANT capacity <- __SwiftTLAParameter1"))
-            #expect(bundle.tla.contains("__SwiftTLAParameter1 == ["))
+            #expect(bundle.cfg.contains("CONSTANT capacity <- __SwiftTLASetting1"))
+            let dictionaries = ["<<>>", "<<>>", #""small" :> 3"#, #""big" :> 5 @@ "small" :> 3"#]
+            #expect(bundle.tla.contains("__SwiftTLASetting1 == \(dictionaries[index])\n"))
             #expect(bundle.tla.contains(
-                #"hasCapacity == ((\E jug \in jugs : (\E amount \in {3, 5} : (contents[jug] = amount))) = (~(Cardinality(jugs) = 0)))"#))
+                #"hasCapacity == (\E jug2 \in jugs : \E amount \in {3, 5} : contents[jug2] = amount) = (~jugs = {})"#))
         }
         let configuration = ConfiguredDictionaryValues.Configuration(
             jugs: ["small", "big"], capacity: ["small": 3, "big": 5])

@@ -1,10 +1,19 @@
 // The front door of a `@Linked` member: what a model's own code may do with a member it does not own.
 
-/// The front door of a `@Linked` member, `$chime`: the model's own code sends it actions, and the model's claims read
-/// its state through `look`. Its own code cannot read the member: `@Linked` locks the property's getter.
-@dynamicMemberLookup
+/// Send an action to an independent member. Replies arrive through the parent's output handler.
 public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Sendable {
-    let member: Member
+    private let instance: Member?
+    var member: Member {
+        guard let instance else { preconditionFailure("A required link has no local state") }
+        return instance
+    }
+
+    @_documentation(visibility: internal)
+    public init(_requiring role: String, sender: Int = 1) {
+        instance = nil
+        self.role = role
+        self.sender = sender
+    }
     let role: String
     /// The mark of the model's own part, whose step sends: see `SystemRequestMarks`.
     let sender: Int
@@ -12,7 +21,7 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
 
     @_documentation(visibility: internal)
     public init(_ member: Member, role: String, sender: Int = 1) {
-        self.member = member
+        instance = member
         self.role = role
         self.sender = sender
     }
@@ -21,6 +30,7 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     /// step that sends it does not wait for it.
     public func send(_ action: Member.Machine.Action) throws {
         // The message carries the action itself; its checked fields are the action's name and its values.
+        guard !Member.Machine._hasReply(action) else { throw LinkedDoorError.requiresCaller }
         let call = try Member.Machine._systemFormalCall(for: action)
         let fields = [OutputField("action", TLAValue.string(call.name))]
             + call.arguments.enumerated().map { OutputField("value\($0.offset + 1)", $0.element) }
@@ -30,26 +40,27 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
         _ = _recordAuthoredEffect(message, requester: sender, arriving: nil)
     }
 
-    /// The member's state at `path`, for a claim to read with `look`.
-    public subscript<Value>(dynamicMember path: KeyPath<Member, Value>) -> Observed<Value> {
-        Observed(value: member[keyPath: path])
+    /// A refinement can carry the whole door to a differently named role.
+    /// Only a model's own door is assigned or marked: `$x` is read-only, so a door from `LinkedCopies[id]` is never
+    /// stored, and a door these rebuild has no copy number to lose.
+    @_documentation(visibility: internal)
+    public func _assigned(to role: String) -> Self {
+        precondition(copyNumber == nil, "A door of a linked copy is not stored")
+        return instance.map { Self($0, role: role, sender: sender) } ?? Self(_requiring: role, sender: sender)
     }
-}
 
-/// A value of a `@Linked` member's state, as its door shows it. Only a claim opens it, with `look`.
-public struct Observed<Value> {
-    let value: Value
-}
-
-/// The value a claim reads through a `@Linked` member's door: `look($chime.heard)`. The model's own code may not call
-/// it: it learns about a linked member only from the member's outputs.
-public func look<Value>(_ observed: Observed<Value>) -> Value {
-    observed.value
+    @_documentation(visibility: internal)
+    public func _requesting(_ mark: Int, sender: Int) -> Self {
+        precondition(copyNumber == nil, "A door of a linked copy is not stored")
+        guard let instance else { return Self(_requiring: role, sender: sender) }
+        return Self(Member.Machine._systemRequesting(instance, as: mark), role: role, sender: sender)
+    }
 }
 
 public enum LinkedDoorError: Error, Equatable, Sendable {
     /// The member's actions cannot be named for a wire: a model with members cannot be sent to yet.
     case cannotSend(String)
+    case requiresCaller
 }
 
 /// How a message sent through a door waits on its wire: the request `_send_<role>` with the action's name first.
@@ -65,11 +76,13 @@ enum LinkedDoorSend {
     }
 }
 
-/// A linked dictionary exposes membership and addressed doors. Only claims can read a copy's fields.
+/// A linked dictionary exposes membership and addressed doors.
 public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
     var models: [MemberID<Member>: Member]
     let role: String
     var sender = 1
+    /// The ids this step removed. A copy inserted again under one of them starts fresh.
+    private(set) var removed: Set<MemberID<Member>> = []
 
     @_documentation(visibility: internal)
     public init(_ models: [MemberID<Member>: Member], role: String) {
@@ -78,7 +91,12 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
     }
 
     @_documentation(visibility: internal)
-    public func _assigned(to role: String) -> Self { Self(models, role: role) }
+    public func _assigned(to role: String) -> Self {
+        var copies = Self(models, role: role)
+        copies.sender = sender
+        copies.removed = removed
+        return copies
+    }
 
     @_documentation(visibility: internal)
     public mutating func _mark(_ sender: Int) { self.sender = sender }
@@ -95,8 +113,10 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
         if models[id] == nil { models[id] = member }
     }
 
+    /// Removing a copy retires its outstanding calls, and a copy inserted again starts fresh (GateCore's `CopyLifetime`).
     public mutating func removeValue(forKey id: MemberID<Member>) {
         guard models.removeValue(forKey: id) != nil else { return }
+        removed.insert(id)
         // Preserve the removal even when a step adds the same id again.
         var reset = TransitionEffectObservation(id, named: LinkedDoorSend.effectName(role), fields: [])
         reset.copyNumber = id.number

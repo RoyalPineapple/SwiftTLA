@@ -15,14 +15,19 @@ struct RecursiveHelperContractTests {
 
     @Test("each recursive helper is one formal definition with its value parameters")
     func recursiveHelpersBecomeDefinitions() throws {
-        let definitions = try syntaxSource(Ledger.self, in: Self.fixture).formalOperatorDefinitions
-        let parameters = Dictionary(uniqueKeysWithValues: definitions.map { ($0.name, $0.parameters) })
-        #expect(parameters["total"] == [.value("values", typeName: "[Int]")])
-        #expect(parameters["totalFrom"] == [.value("values", typeName: "[Int]"), .value("subtotal", typeName: "Int")])
-        #expect(parameters["length"] == [.value("values", typeName: "[Int]")])
-        #expect(parameters["isEven"] == [.value("number", typeName: "Int")])
-        #expect(parameters["isOdd"] == [.value("number", typeName: "Int")])
-        #expect(definitions.count == 5)
+        let helpers = try CheckedTurn(machine: Ledger.Machine.self, in: Self.fixture).checked.helpers
+        let parameters = Dictionary(uniqueKeysWithValues: helpers.map { ($0.name.swift, $0.parameters) })
+        for name in ["total", "length"] {
+            #expect(parameters[name]?.map(\.name.swift) == ["values"])
+            #expect(parameters[name]?.map(\.type) == [.array(.int)])
+        }
+        #expect(parameters["totalFrom"]?.map(\.name.swift) == ["values", "subtotal"])
+        #expect(parameters["totalFrom"]?.map(\.type) == [.array(.int), .int])
+        for name in ["isEven", "isOdd"] {
+            #expect(parameters[name]?.map(\.name.swift) == ["number"])
+            #expect(parameters[name]?.map(\.type) == [.int])
+        }
+        #expect(helpers.count == 5)
     }
 
     /// Fails without recursion (the fixture does not build), without `?:` or `Array(values.dropFirst())` in the
@@ -59,10 +64,10 @@ struct RecursiveHelperContractTests {
 
     @Test("the export declares the recursive helpers RECURSIVE and calls them by name")
     func exportDeclaresRecursiveHelpers() throws {
-        let source = try compiledFixture(Ledger.self, in: Self.fixture).render().tlaBundle.root.tla
-        let recursive = try #require(source.split(separator: "\n").first { $0.hasPrefix("RECURSIVE ") })
+        let source = try CheckedTurn(machine: Ledger.Machine.self, in: Self.fixture).bundle.tla
+        let recursive = source.split(separator: "\n").filter { $0.hasPrefix("RECURSIVE ") }
         for signature in ["total(_)", "totalFrom(_, _)", "length(_)", "isEven(_)", "isOdd(_)"] {
-            #expect(recursive.contains(signature), "\(signature) is missing from \(recursive)")
+            #expect(recursive.contains("RECURSIVE " + signature), "\(signature) is missing from \(recursive)")
         }
         #expect(source.contains("\ntotal(values) == "))
         #expect(source.contains("\ntotalFrom(values, subtotal) == "))

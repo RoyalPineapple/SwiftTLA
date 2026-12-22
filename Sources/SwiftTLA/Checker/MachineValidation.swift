@@ -237,6 +237,31 @@ package struct ExplorationPrefix<Machine: StateMachine> {
 /// returns any evaluation failures it recorded before this interruption.
 private struct SuccessorBudgetExhausted: Error {}
 
+/// One worker's cache of deterministic ClaimReview transitions. A path is at most four
+/// inputs long and contains only policy flags and boolean replies. The checker still
+/// evaluates each requested claim on the actual candidate, even on a cache hit.
+final class ClaimReviewPrefix {
+    typealias Action = ClaimReview.Machine.Action
+    private let machine: ClaimReview.Machine
+    private var replies: [Action: (ReviewRequest, ClaimReviewPrefix)] = [:]
+
+    init() throws { machine = try ClaimReview.Machine.makeMachine() }
+
+    private init(_ machine: ClaimReview.Machine) { self.machine = machine }
+
+    enum ProtocolError: Error { case unexpectedOutputCount(Int) }
+
+    func sending(_ input: Action) throws -> (ReviewRequest, ClaimReviewPrefix) {
+        if let reply = replies[input] { return reply }
+        var next = machine
+        let outputs = try next.send(input)
+        guard outputs.count == 1, let request = outputs.first else { throw ProtocolError.unexpectedOutputCount(outputs.count) }
+        let reply = (request, ClaimReviewPrefix(next))
+        replies[input] = reply
+        return reply
+    }
+}
+
 /// The time spent in one section of the search that runs once or more for each edge, as an estimate.
 ///
 /// Reading the clock around every call of such a section costs more than some sections do, so the clock is read
@@ -558,6 +583,40 @@ public enum MachineValidator {
         }
     }
 
+    /// Keep concrete states in the frontier. A verified strong equivalence changes only
+    /// the visited key, with the same arrival checks as an ordinary exhaustive run.
+    static func linkedSearch<Machine: StateMachine>(
+        _ plan: LinkedSearch, initial: [Machine], maximumStates: Int, capture: LinkedCapture<Machine>? = nil
+    ) -> ReachabilityGraph<Machine>.Search {
+        { checking, stopOnViolation, stopOnReachability, fairness, emit in
+            var admitted = 0
+            do {
+                return try runWithIdentity(initialMachines: initial, initialFailure: nil, maximumStates: maximumStates,
+                    checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+                    fairness: fairness, identity: { machine, _ in
+                        guard let snapshot = machine.snapshot as? SystemSnapshot else { throw LinkedPlanError.invalid }
+                        return try plan.key(snapshot)
+                    }, usesView: false, capture: capture, emit: { event, _, _ in
+                        if case .state = event { admitted += 1 }
+                        try emit(event)
+                    })
+            } catch is LinkedPlanError {
+                throw LinkedProjectionFailure(admitted: admitted)
+            }
+        }
+    }
+
+    static func recordingSearch<Machine: StateMachine>(
+        _ capture: LinkedCapture<Machine>, initial: [Machine], maximumStates: Int
+    ) -> ReachabilityGraph<Machine>.Search {
+        { checking, stopOnViolation, stopOnReachability, fairness, emit in
+            try runWithIdentity(initialMachines: initial, maximumStates: maximumStates, checking: checking,
+                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
+                identity: { machine, _ in machine.snapshot }, usesView: false, capture: capture,
+                emit: { event, _, _ in try emit(event) })
+        }
+    }
+
     private static func runWithIdentity<Machine: StateMachine, Identity: Hashable & Sendable>(
         initialMachines: [Machine],
         initialFailure: NativeMachineEvaluationError? = nil,
@@ -568,6 +627,7 @@ public enum MachineValidator {
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         identity: (Machine, Int) throws -> Identity,
         usesView: Bool,
+        capture: LinkedCapture<Machine>? = nil,
         emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
@@ -700,6 +760,8 @@ public enum MachineValidator {
         let initialRegisters = try first.initialCheckingRegisters()
         let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil
         var context = CheckingContext(registers: initialRegisters, observations: observations, arrivalRegisters: arrivalRegisters)
+        context._linkedReplyRecorder = capture?.recordReply
+        context.linkedStepRecorder = capture?.recordSystemStep
 
         var inspectedExclusions = Set<Identity>()
         func checkArrivalEvaluation(_ machine: Machine, atLevel level: Int) throws {
@@ -810,24 +872,32 @@ public enum MachineValidator {
             return found
         }
 
+        // A throwing observation abandons only this candidate. The next one starts at the root.
+        let ready = try ClaimReviewPrefix()
         func observeClaims(from source: Machine, to successor: Machine, atLevel level: Int,
                            predecessor: Int?, action: Machine.Action?, identity: Identity? = nil,
                            excluded: Bool, redirected: Bool = false) throws -> AdmissionPolicy.Finding {
-            var reached = false
-            var failed = false
-            for claim in AdmissionPolicy.exhaustiveClaims(excluded: excluded, collision: redirected) {
-                switch claim {
+            var worker = ready
+            var answer = ClaimReview.Machine.Action.begin(excluded: excluded, redirected: redirected,
+                violations: stopOnViolation, goals: stopOnReachability)
+            while true {
+                let (request, next) = try worker.sending(answer)
+                worker = next
+                switch request {
                 case .reachability:
-                    reached = try checkReachability(successor, atLevel: level, predecessor: predecessor, action: action, identity: identity)
-                case .invariant:
-                    failed = try checkInvariants(successor, atLevel: level, predecessor: predecessor, action: action,
-                                                identity: identity, excluded: excluded)
+                    answer = .observedGoal(found: try checkReachability(successor, atLevel: level, predecessor: predecessor,
+                        action: action, identity: identity))
+                case .invariants:
+                    answer = .safety(violation: try checkInvariants(successor, atLevel: level, predecessor: predecessor,
+                        action: action, identity: identity, excluded: excluded))
                 case .temporal:
                     try checkTemporalSafetyProbe(from: source, to: successor, predecessor: predecessor, action: action)
+                    answer = .probed
+                case .violation: return .violation
+                case .goal: return .reachability
+                case .keepGoing: return .keepGoing
                 }
             }
-            return AdmissionPolicy.decisiveFinding(failed: failed, reached: reached,
-                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
         }
 
         func inspectInitial(_ machine: Machine, identity: Identity?, admitted: Bool) throws
@@ -917,6 +987,7 @@ public enum MachineValidator {
             while frontier.state.head < frontier.state.layerEnd {
                 try Task.checkCancellation()
                 let (source, machine) = try frontier.takeSource()
+                capture?.begin(machine)
                 let successorStartedAt = DispatchTime.now().uptimeNanoseconds
                 var decision: MachineValidationSummary<Machine.Property>.Completion?
                 var stateEvaluationFailed = false
@@ -928,6 +999,7 @@ public enum MachineValidator {
                 // `configurationChecked`: the caller already compared this successor's configuration.
                 func inspect(_ action: Machine.Action, _ successor: Machine, permitted: Bool,
                              configurationChecked: Bool) throws -> Bool {
+                    capture?.record(action, successor)
                     let processingStartedAt = processingTime.start()
                     let edgePosition = edgeCount
                     defer {
@@ -1117,6 +1189,7 @@ public enum MachineValidator {
                         hasSuccessor = true
                     }
                 }
+                capture?.end()
                 branchEvidence?.record(branchBatches, for: inspectedDestinations, delivered: delivered, stoppedEarly: stoppedVisitor)
                 expansionNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt
                 successorCalls += 1

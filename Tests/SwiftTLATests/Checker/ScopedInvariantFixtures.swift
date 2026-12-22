@@ -26,7 +26,9 @@ struct ScopedInvariantMachine {
     @Invariant var top: Bool { true }
     @Invariant var stable: Bool { value == 0 }
     @Invariant var unvisited: Bool { nodes.allSatisfy { member in !visited[member]! } }
+}
 
+extension ScopedInvariantMachine {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [
             .init("all", label: "All", configuration: .init(nodes: [1, 2]), checking: [.stable, .top],

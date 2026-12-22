@@ -14,7 +14,7 @@ usage() {
 usage: scripts/local-validation.sh static
        scripts/local-validation.sh export-build [1|4] [debug|release]
        scripts/local-validation.sh port-build [1|4] [debug|release]
-       scripts/local-validation.sh swiftpm-test <test-filter> [1|4] [attachments-directory]
+       scripts/local-validation.sh swiftpm-test <test-filter> [1|4] [attachments-directory] [--release]
        scripts/local-validation.sh xcode-test <test-identifier> [release]
        /path/to/SwiftTLA/scripts/local-validation.sh draft-save-ios <swifttla-sha> <simulator-udid>
 EOF
@@ -45,6 +45,11 @@ case "$mode" in
         [[ $# -eq 1 ]] || usage
         ;;
     swiftpm-test)
+        build_configuration=debug
+        if [[ "$#" -ge 3 && "${!#}" == --release ]]; then
+            build_configuration=release
+            set -- "${@:1:$#-1}"
+        fi
         [[ $# -ge 2 && $# -le 4 && -n "${2:-}" && "$2" != -* && "${3-1}" =~ ^(1|4)$ ]] || usage
         selector="$2"
         build_jobs="${3-1}"
@@ -358,8 +363,8 @@ run_guarded() {
             printf '%s\n' 'swiftpm-local-validation-macro-sources-v1'
             git ls-files --cached --others --exclude-standard -z -- \
                 Sources/SwiftTLA Sources/Compiler Sources/ModelPlugin Sources/DeclarationPlugin Sources/Macros Sources/Declarations \
-                Sources/GateCore Sources/CheckedModel Sources/OutputGraph Sources/FormalStrings Sources/ModelPluginMacro \
-                Sources/CompilerSupport Sources/ModelExpansion Sources/DeclarationExpansion Sources/StandardLibraries \
+                Sources/GateCore Sources/CheckedModel Sources/OutputGraph Sources/FormalStrings Sources/IntegerEncoding \
+                Sources/ModelPluginMacro Sources/CompilerSupport Sources/ModelExpansion Sources/DeclarationExpansion Sources/StandardLibraries \
                 Examples/Plugins Examples/Sources/UpstreamPorts/KeyValueStore/Modules |
                 while IFS= read -r -d '' input_path; do
                     if [[ -f "$input_path" && ! -L "$input_path" ]]; then
@@ -409,7 +414,7 @@ run_guarded() {
             ) &
             ;;
         swiftpm-test)
-            swift test -Xswiftc -warnings-as-errors --disable-automatic-resolution --filter "$selector" -j "$build_jobs" \
+            swift test --configuration "$build_configuration" -Xswiftc -warnings-as-errors --disable-automatic-resolution --filter "$selector" -j "$build_jobs" \
                 --scratch-path "$build_dir" ${attachment_arguments[@]+"${attachment_arguments[@]}"} &
             ;;
         xcode-test)

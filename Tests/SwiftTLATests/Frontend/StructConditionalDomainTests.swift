@@ -1,6 +1,6 @@
+import UpstreamParity
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 @Suite("An inferred set retains its element type in either branch of an initial domain")
 struct StructConditionalDomainTests {
@@ -18,13 +18,12 @@ struct StructConditionalDomainTests {
         let openStarts = try Model.Machine.initialMachines(configuration: open)
         let expected: Set<[Int: Phase]> = [
             [1: .idle, 2: .idle], [1: .idle, 2: .active],
-            [1: .active, 2: .idle], [1: .active, 2: .active],
+            [1: .active, 2: .idle], [1: .active, 2: .active]
         ]
         #expect(Set(openStarts.map { $0.state.phases }) == expected)
 
-        let model = try compiledFixture(Model.self, in: "StructConditionalDomainFixtures.swift")
         let scenario = CheckRequest<Model.Machine>("Open", configuration: open, checking: [])
-        let source = try model.render(validation: scenario).tlaBundle.root.tla
+        let source = try checkedScenario(scenario, in: "StructConditionalDomainFixtures.swift").tlaBundle.root.tla
         #expect(source.contains("IF restricted THEN"))
     }
 }

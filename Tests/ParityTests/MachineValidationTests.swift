@@ -273,7 +273,8 @@ struct MachineValidationTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let report = try NativeValidationRunner.run(
-            scenario: scenario, caseID: "initial-sibling", rendered: compiledFixture(InitialFailureWithSiblingModel.self, in: "ScenarioValidationFixtures.swift").render(validation: scenario), maximumStates: 2, to: directory)
+            scenario: scenario, caseID: "initial-sibling",
+            rendered: checkedFixture(scenario, in: "ScenarioValidationFixtures.swift"), maximumStates: 2, to: directory)
         #expect(report.graphComplete)
         #expect(report.initialStates == 1)
         #expect(report.initialEvaluationFailure == .violated)
@@ -289,7 +290,7 @@ struct MachineValidationTests {
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         let native = root.appendingPathComponent("native")
-        let rendered = try compiledFixture(InitialFailureWithSiblingModel.self, in: "ScenarioValidationFixtures.swift").render(validation: scenario)
+        let rendered = try checkedFixture(scenario, in: "ScenarioValidationFixtures.swift")
         _ = try NativeValidationRunner.run(
             scenario: scenario, caseID: caseID, rendered: rendered, maximumStates: 2, to: native)
         let oracle = root.appendingPathComponent("oracle")
@@ -378,7 +379,8 @@ struct MachineValidationTests {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         #expect(throws: ExplorationError.stateLimitExceeded(1)) {
-            try NativeValidationRunner.run(scenario: scenario, caseID: "limited-counter", rendered: compiledFixture(TraceReplayCounter.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario),
+            try NativeValidationRunner.run(scenario: scenario, caseID: "limited-counter",
+            rendered: checkedFixture(scenario, in: "DecisiveScenarioFixtures.swift"),
                 maximumStates: 1, to: directory)
         }
         #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("report.json").path))
@@ -463,4 +465,21 @@ private struct RenderlessScenario<Base: ModelValidationScenario>: ModelValidatio
     var deadlockExpectation: ValidationExpectation? { base.deadlockExpectation }
     var formalPropertyNames: [Property: String] { base.formalPropertyNames }
     func initialMachines() throws -> [Machine] { try base.initialMachines() }
+}
+
+struct IncompleteCounterScenario: ModelValidationScenario {
+    typealias Machine = ConfiguredCounter.Machine
+    typealias Property = ConfiguredCounter.Machine.Property
+    let original: CheckRequest<ConfiguredCounter.Machine>
+    static var modelDeclarationName: String { CheckRequest<ConfiguredCounter.Machine>.modelDeclarationName }
+    var compilationIdentity: String { original.compilationIdentity }
+    var name: String { original.name }
+    var displayName: String { original.displayName }
+    var checking: ModelChecks<Property> { original.checking }
+    var behavior: ModelBehavior { original.behavior }
+    var expectations: [Property: ValidationExpectation] { [:] }
+    var deadlockExpectation: ValidationExpectation? { original.deadlockExpectation }
+    func initialMachines() throws -> [Machine] { try original.initialMachines() }
+    func externalRunParameters() throws -> TLAStateProjection? { try original.externalRunParameters() }
+    var formalPropertyNames: [Property: String] { original.formalPropertyNames }
 }

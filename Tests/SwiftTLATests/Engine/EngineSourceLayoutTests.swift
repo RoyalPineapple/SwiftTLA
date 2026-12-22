@@ -21,8 +21,8 @@ struct EngineSourceLayoutTests {
             struct EngineCounter {
                 enum Phase: String, CaseIterable, Sendable { case ready }
                 let bound: Int
-                var count = 0
-                var phase: Phase = .ready
+                private(set) var count = 0
+                private(set) var phase: Phase = .ready
 
                 @TLAName("Advance") @Action mutating func advance(@In(1...2) delta: Int) throws {
                     try #when(count < bound)
@@ -95,6 +95,26 @@ struct EngineSourceLayoutTests {
             #expect(!expanded.contains(marker))
         }
         #expect(expanded.contains("typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>"))
+        #expect(expanded.contains("var pinger: Pinger = Pinger()"))
+        #expect(expanded.contains("var ponger: Ponger = Ponger()"))
+    }
+
+    @Test("An inferred linked property retains its authored type and constructor when expanded")
+    func linkedConstructor() throws {
+        let expanded = try Self.expand("""
+            @TLAModel
+            struct Store {
+                @Linked(capacity: 2) var inventory = Inventory()
+                @Owned private(set) var checkout = Checkout(inventory: \\Self.$inventory)
+            }
+            """)
+        let file = Parser.parse(source: expanded)
+        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+        let fields = model.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self)?.bindings.first }
+        let inventory = try #require(fields.first { $0.pattern.trimmedDescription == "inventory" })
+        #expect(inventory.typeAnnotation?.type.trimmedDescription == "Inventory")
+        #expect(inventory.initializer?.value.as(FunctionCallExprSyntax.self)?.calledExpression.trimmedDescription == "Inventory")
+        #expect(!file.hasError)
     }
 
     @Test("a shared type and a library in one file become plain Swift that a plugin can link")

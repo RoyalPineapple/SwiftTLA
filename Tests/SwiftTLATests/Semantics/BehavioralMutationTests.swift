@@ -29,9 +29,9 @@ struct BehavioralMutationTests {
     @Test("The emitted HourClock action fails the same exact rollover condition under the mutation",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func configuredHourClockWrapMutation(mutated: Bool) throws {
-        let rendered = try CompiledModel(source: clockSource(mutated: mutated), declarationNamed: "HourClockModel").render()
-        let action = try #require(rendered.actions.first { $0.sourceName == "HCnxt" }).emittedBaseName
-        let bundle = rendered.tlaBundle
+        let turn = try CheckedTurn(source: clockSource(mutated: mutated), declaration: "HourClockModel")
+        let action = try turn.action("tick")
+        let bundle = turn.bundle
         let twelve = smallInt(12, in: bundle)
         let one = smallInt(1, in: bundle)
         try checkFormalMutation(bundle, id: mutated ? "hour-wrap-to-two" : "hour-wrap-to-one", mutated: mutated, body: """
@@ -82,9 +82,9 @@ struct BehavioralMutationTests {
     @Test("The emitted mutant incorrectly enables the action whose first write overflows",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func configuredOmittedOverflowMutation(mutated: Bool) throws {
-        let rendered = try CompiledModel(source: overflowSource(mutated: mutated), declarationNamed: "SupersededWriteSeed").render()
-        let action = try #require(rendered.actions.first { $0.sourceName == "advance" }).emittedBaseName
-        let bundle = rendered.tlaBundle
+        let turn = try CheckedTurn(source: overflowSource(mutated: mutated), declaration: "SupersededWriteSeed")
+        let action = try turn.action("advance")
+        let bundle = turn.bundle
         let zero = smallInt(0, in: bundle)
         try checkFormalMutation(bundle, id: mutated ? "dropped-overflow" : "retained-overflow", mutated: mutated, body: """
             ProbeInit == Init
@@ -134,15 +134,15 @@ struct BehavioralMutationTests {
     @Test("The emitted continuation mutant leaves the public field correct and violates the expected position",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func configuredWrongContinuationMutation(mutated: Bool) throws {
-        let rendered = try CompiledModel(source: continuationSource(mutated: mutated), declarationNamed: "ContinuationSeed").render()
-        let action = try #require(rendered.actions.first { $0.sourceName == "launch" }).emittedBaseName
-        let bundle = rendered.tlaBundle
+        let turn = try CheckedTurn(source: continuationSource(mutated: mutated), declaration: "ContinuationSeed")
+        let action = try turn.action("launch")
+        let bundle = turn.bundle
         let zero = smallInt(0, in: bundle)
         let one = smallInt(1, in: bundle)
         try checkFormalMutation(bundle, id: mutated ? "wrong-continuation" : "authored-continuation", mutated: mutated, body: #"""
             ProbeInit == Init
             ProbeNext == \#(action)
-            AuthoredOutcome == (pc = "launch" /\ marker = \#(zero)) \/ (pc = "finish" /\ marker = \#(one))
+            AuthoredOutcome == (position = "launch" /\ marker = \#(zero)) \/ (position = "finish" /\ marker = \#(one))
             ExpectedStates == TLCGet("stats").distinct = 2
             """#)
     }

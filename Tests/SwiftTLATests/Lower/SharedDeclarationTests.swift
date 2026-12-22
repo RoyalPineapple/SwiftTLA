@@ -1,4 +1,6 @@
 import SharedTypeFixtures
+import SwiftTLAExport
+import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -12,11 +14,21 @@ struct SharedDeclarationTests {
         static var tlaLinkage: TLALinkage { .source(SharedPhase._tlaSource) }
     }
 
-    private enum LinkedReading: TLALinked {
-        static var tlaSwiftName: String { "SharedReading" }
-        static var tlaLinkage: TLALinkage {
-            .source("enum SharedReading: Hashable, Sendable { case none; case level(amount: Int, limit: Int) }")
-        }
+    private static let types = """
+        @TLAShared \(SharedPhase._tlaSource)
+        @TLAShared \(SharedTicket._tlaSource)
+        """
+
+    private static func check(_ source: String, libraries: [String: String] = ["SharedTypeFixtures": types]) -> Gate.Result {
+        let imports = libraries.keys.sorted().map { "import " + $0 }
+        let files = Dictionary(uniqueKeysWithValues: libraries.map { ($0.key, [(file: $0.key + ".swift", source: $0.value)]) })
+        return Gate.check(sources: [("Model.swift", (imports + [source]).joined(separator: "\n"))], libraries: files)
+    }
+
+    private static func export(_ source: String, libraries: [String: String] = ["SharedTypeFixtures": types]) throws -> String {
+        let result = check(source, libraries: libraries)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        return try #require(result.models.first).exported().tla
     }
 
     /// A model that names the shared types. `types` declares them nested instead, for the comparison below.
@@ -25,8 +37,8 @@ struct SharedDeclarationTests {
         @TLAModel
         struct \(name) {
             \(types)
-            var phase: SharedPhase = SharedPhase.idle
-            var tickets: Set<SharedTicket> = []
+            private(set) var phase: SharedPhase = SharedPhase.idle
+            private(set) var tickets: Set<SharedTicket> = []
 
             @Action mutating func start() throws {
                 try #when(phase == SharedPhase.idle)
@@ -72,32 +84,31 @@ struct SharedDeclarationTests {
 
     @Test("a model exports a shared enum's raw values and a shared record's fields")
     func exportsSharedFormalValues() throws {
-        let tla = try CompiledModel(fixtureSource: Self.queue(named: "SharedQueue"), declarationNamed: "SharedQueue",
-            linked: Self.linked).render().tlaBundle.tla
-        // Hand-written expectation: the enum is its raw strings, the record a TLA+ record of its two fields.
+        let tla = try Self.export(Self.queue(named: "SharedQueue"))
         #expect(tla.contains(#"phase = "idle""#))
-        let start = try #require(tla.split(whereSeparator: \.isNewline).first { $0.hasPrefix("start == ") })
-        let busyBindings = start.matches(of: #/\bLET ([A-Za-z_][A-Za-z_0-9]*) == "Busy" IN\b/#)
-        let phaseWrites = start.matches(of: #/\bphase' = ([A-Za-z_][A-Za-z_0-9]*)(?=\s*(?:\)|/\\|$))/#)
-        try #require(busyBindings.count == 1)
-        try #require(phaseWrites.count == 1)
-        let binding = busyBindings[0]
-        let write = phaseWrites[0]
-        #expect(write.1 == binding.1)
-        #expect(binding.range.upperBound <= write.range.lowerBound)
-        #expect(start.contains(#"[owner |-> "Busy", count |-> 1]"#))
+        #expect(tla.contains(#"""
+            start ==
+                /\ phase = "idle"
+                /\ phase' = "Busy"
+                /\ tickets' = tickets \union {[owner |-> "Busy", count |-> 1]}
+            """#))
     }
 
     @Test("a shared type exports the formal values of the same declaration nested in the model")
     func sharedMatchesNested() throws {
-        let shared = try CompiledModel(fixtureSource: Self.queue(named: "Queue"), declarationNamed: "Queue",
-            linked: Self.linked).render().tlaBundle.tla
-        let nested = try CompiledModel(fixtureSource: Self.queue(named: "Queue", types: Self.nestedTypes),
-            declarationNamed: "Queue", linked: Self.linked + [AnotherPhase.self]).render().tlaBundle.tla
+        let shared = try Self.export(Self.queue(named: "Queue"))
+        let nested = try Self.export(Self.queue(named: "Queue", types: Self.nestedTypes), libraries: [
+            "SharedTypeFixtures": Self.types, "Another": "@TLAShared \(SharedPhase._tlaSource)"
+        ])
         #expect(shared == nested)
     }
 
     @Test func rejectsDistinctSharedTypesEvenWithIdenticalSource() throws {
+        let result = Self.check(Self.queue(named: "Queue"), libraries: [
+            "SharedTypeFixtures": Self.types, "Another": "@TLAShared \(SharedPhase._tlaSource)"
+        ])
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message.contains("SharedPhase") })
         do {
             _ = try CompiledModel(fixtureSource: Self.queue(named: "Queue"), declarationNamed: "Queue",
                 linked: Self.linked + [AnotherPhase.self])
@@ -115,7 +126,8 @@ struct SharedDeclarationTests {
         let queue = Self.queue(named: "Queue")
         let once = try CompiledModel(fixtureSource: queue, declarationNamed: "Queue", linked: Self.linked)
         let twice = try CompiledModel(fixtureSource: queue, declarationNamed: "Queue", linked: Self.linked + [SharedPhase.self])
-        #expect(try once.render().tlaBundle.tla == twice.render().tlaBundle.tla)
+        #expect(try once.nativeMembers().map(\.description) == twice.nativeMembers().map(\.description))
+        #expect(try Self.export(queue) == Self.export("import SharedTypeFixtures\n" + queue))
     }
 
     @Test("two models in different modules name one shared type")
@@ -136,7 +148,7 @@ struct SharedDeclarationTests {
     func modelsShareEnumWithPayloads(name: String) throws {
         let source = """
             @TLAModel struct \(name) {
-                var reading: SharedReading = SharedReading.none
+                private(set) var reading: SharedReading = SharedReading.none
 
                 static func limit(_ value: SharedReading) -> Int {
                     switch value {
@@ -151,14 +163,13 @@ struct SharedDeclarationTests {
                 }
             }
             """
-        let tla = try CompiledModel(fixtureSource: source, declarationNamed: name, linked: Self.linked + [LinkedReading.self])
-            .render().tlaBundle.root.tla
+        let reading = "@TLAShared enum SharedReading: Hashable, Sendable { case none; case level(amount: Int, limit: Int) }"
+        let tla = try Self.export(source, libraries: ["Gauges": reading])
         // Hand-written expectation: each case is a record tagged with its name, and the switch reads that tag.
         #expect(tla.contains(#"reading = [tag |-> "none"]"#), "\(tla)")
         #expect(tla.contains(#"[tag |-> "level", amount |-> 1, limit |-> 3]"#), "\(tla)")
         let (limit, value) = try RecursiveDataContractTests.definition(of: "limit", in: tla)
-        #expect(limit.contains("(CASE (\(value)).tag = \"none\" -> 0 [] (\(value)).tag = \"level\" -> "
-            + "(LET bound == (\(value)).limit IN bound))"), "\(tla)")
+        #expect(limit.contains("IF \(value).tag = \"none\" THEN 0 ELSE LET bound == \(value).limit IN bound"), "\(tla)")
     }
 
     @Test("generated Swift names a shared type at top level, not as a member of the model")
@@ -175,13 +186,13 @@ struct SharedDeclarationTests {
     func unnamedLinkedTypeChangesNothing() throws {
         let source = """
             @TLAModel struct Counter {
-                var count = 0
+                private(set) var count = 0
                 @Action mutating func tick() { count += 1 }
             }
             """
         let linked = try CompiledModel(fixtureSource: source, declarationNamed: "Counter", linked: Self.linked)
         let standard = try CompiledModel(fixtureSource: source, declarationNamed: "Counter")
-        #expect(try linked.render().tlaBundle.tla == standard.render().tlaBundle.tla)
+        #expect(try Self.export(source) == Self.export(source, libraries: [:]))
         #expect(try linked.nativeMembers().map(\.description) == standard.nativeMembers().map(\.description))
     }
 
@@ -190,7 +201,7 @@ struct SharedDeclarationTests {
         // As in the Echo port, whose `Node` is a set of nodes, while the ports' plugin links the German `Node` enum.
         let source = """
             @TLAModel struct BoundedCounter {
-                var count = 0
+                private(set) var count = 0
                 @Action mutating func tick() throws {
                     let SharedPhase = 0...2
                     try #when(SharedPhase.contains(count + 1))
@@ -200,7 +211,7 @@ struct SharedDeclarationTests {
             """
         let linked = try CompiledModel(fixtureSource: source, declarationNamed: "BoundedCounter", linked: Self.linked)
         let standard = try CompiledModel(fixtureSource: source, declarationNamed: "BoundedCounter")
-        #expect(try linked.render().tlaBundle.tla == standard.render().tlaBundle.tla)
+        #expect(try Self.export(source) == Self.export(source, libraries: [:]))
         #expect(try linked.nativeMembers().map(\.description) == standard.nativeMembers().map(\.description))
     }
 }

@@ -5,6 +5,12 @@
 extension Model {
     func checkAgreement() throws(Expr.Malformed) {
         for setting in settings {
+            if let domain = setting.domain {
+                try check(domain, parameters: [])
+                try require(domain.type == .set(setting.type), "Wrong domain for \(setting.name.swift)")
+                try require(domain.readFields.isEmpty && domain.calledHelpers.isEmpty && domain.queriedActions.isEmpty,
+                    "The domain of \(setting.name.swift) depends on a state or helper")
+            }
             if let value = setting.value {
                 try check(value, parameters: [])
                 try require(value.type == setting.type, "\(setting.name.swift) is \(setting.type), given \(value.type)")
@@ -15,6 +21,10 @@ extension Model {
         }
         for field in fields {
             try require(!field.type.hasNestedOptional, "\(field.name.swift): an optional of an optional is outside the subset")
+            if let value = field.preferred {
+                try check(value, parameters: [])
+                try require(value.type == field.type, "Preferred value for \(field.name.swift) has the wrong type")
+            }
             switch field.start {
             case .value(let value):
                 try check(value, parameters: [])
@@ -40,17 +50,41 @@ extension Model {
         }
         for (index, helper) in helpers.enumerated() {
             try check(helper.value, parameters: helper.parameters.map(\.type))
-            try require(!reaches(index, from: index), "\(helper.name.swift) calls itself")
+            let cycle = helper.hasUnboundedCycle(at: index) { helpers.indices.contains($0) ? helpers[$0] : nil }
+            try require(!cycle, "\(helper.name.swift) calls itself")
         }
         try require(nextFairness != .weakEach && nextFairness != .strongEach, "Next has no parameters")
         for group in fairnessGroups {
-            try require(!group.actions.isEmpty && group.actions.allSatisfy(actions.indices.contains), "unknown action in fairness group")
+            try require(group.actions.allSatisfy(actions.indices.contains), "unknown action in fairness group")
+            switch group.target {
+            case .families, .excluding:
+                try require(!group.actions.isEmpty, "empty fairness group")
+            case .each(let parameter):
+                try require(!group.actions.isEmpty && group.actions.allSatisfy { actions[$0].parameters.first?.type == parameter.type },
+                    "each grouped action must accept the same first argument")
+                if case .members(let values) = parameter.domain { try check(values, parameters: []) }
+            case .projected(let parameter, let on, let preserving):
+                try require(group.actions.count <= 1 && (on != nil || preserving != nil), "missing fairness projection")
+                let parameters = parameter.map { [$0.type] } ?? []
+                if let on { try check(on, parameters: parameters) }
+                if let preserving {
+                    try require(group.actions.isEmpty && !group.strong, "only weak fairness of Next can preserve a value")
+                    try check(preserving, parameters: parameters)
+                }
+            }
+        }
+        for view in helpers where view.isStateView {
+            try require(view.parameters.isEmpty, "A state view takes no parameters")
         }
         let queries = Self.helperQueries(helpers)
         try require(initialOrder(reads: helperReads, queries: queries) != nil,
             "A starting value can read earlier values, but cannot form a cycle or ask whether an action is enabled")
         try require(Self.actionOrder(actions, queries: queries) != nil, "a cycle in enabledness queries")
         for action in actions {
+            if let projection = action.fairnessProjection {
+                try require(action.fairness != .none, "A projection needs a fairness promise")
+                try check(projection, parameters: [])
+            }
             for (index, parameter) in action.parameters.enumerated() {
                 switch parameter.domain {
                 case .wholeType:
@@ -67,6 +101,7 @@ extension Model {
                 }
             }
             try check(action.body, parameters: action.parameters.map(\.type))
+            if let result = action.result { try check(result, parameters: action.parameters.map(\.type)) }
         }
         func stored(_ field: FieldID, at path: [Int], copy: Parameter? = nil) throws(Expr.Malformed) -> ModelType {
             try require(fields.indices.contains(field.index), "no field \(field.index)")
@@ -128,17 +163,8 @@ extension Model {
             try require((1...2).contains(symmetry.domains.count), "A symmetry has one or two domains")
             for domain in symmetry.domains {
                 try check(domain, parameters: [])
-                guard case .set(.enumeration(let family)) = domain.type else {
-                    throw Expr.Malformed(description: "Symmetry needs a set of model values")
-                }
-                switch domain.kind {
-                case .setting: break
-                case .apply(.arrayElements, let values) where values.count == 1:
-                    guard case .allCases = values[0].kind, family.cases.allSatisfy(\.isModelValue) else {
-                        throw Expr.Malformed(description: "Expected all cases of a model value enum")
-                    }
-                default: throw Expr.Malformed(description: "A symmetry cannot depend on the current state")
-                }
+                try require(Symmetry.accepts(domain, sole: symmetry.domains.count == 1),
+                    "A symmetry requires fixed sets of primitive or model values or one complete enum domain")
             }
         }
         for refinement in refinements {
@@ -188,57 +214,70 @@ extension Model {
         }
     }
 
-    private func check(_ body: [Stmt], parameters: [ModelType]) throws(Expr.Malformed) {
+    /// A statement reads only the locals bound before it on its own path: a `let` inside an arm of an `if` is gone
+    /// after the `if`.
+    private func check(_ body: [Stmt], parameters: [ModelType], bound: Set<Int> = []) throws(Expr.Malformed) {
+        var bound = bound
         for statement in body {
             switch statement {
             case .when(let condition, _):
-                try check(condition, parameters: parameters)
+                try check(condition, parameters: parameters, bound: bound)
                 try require(condition.type == .bool, "#when takes bool, not \(condition.type)")
             case .assertion(let condition, _):
-                try check(condition, parameters: parameters)
+                try check(condition, parameters: parameters, bound: bound)
                 try require(condition.type == .bool, "assert takes bool, not \(condition.type)")
             case .assign(let id, let value, _):
-                try check(value, parameters: parameters)
+                try check(value, parameters: parameters, bound: bound)
                 try require(fields.indices.contains(id.index), "no field \(id.index)")
                 let field = fields[id.index]
                 try require(field.type == value.type, "\(field.name.swift) is \(field.type), assigned \(value.type)")
+            case .send(let requirement, let message, _):
+                try require(!requirement.isEmpty, "A linked send needs a requirement name")
+                try check(message, parameters: parameters, bound: bound)
+                guard case .enumeration(let inputs) = message.type, inputs.name.hasSuffix(".Input"), inputs.tagged,
+                      inputs.tagField == nil, !inputs.isUnion, !inputs.cases.isEmpty else {
+                    throw Expr.Malformed(description: "A linked send needs a checked input message")
+                }
             case .pick(let id, let values, _):
-                try check(values, parameters: parameters)
+                try check(values, parameters: parameters, bound: bound)
                 try require(locals.indices.contains(id.index), "no local \(id.index)")
                 try require(values.type.element == locals[id.index].type, "#oneOf needs a collection of the local's type")
+                bound.insert(id.index)
             case .local(let id, let value, _):
-                try check(value, parameters: parameters)
+                try check(value, parameters: parameters, bound: bound)
                 try require(locals.indices.contains(id.index), "no local \(id.index)")
                 let local = locals[id.index]
                 try require(local.type == value.type, "\(local.name.swift) is \(local.type), bound to \(value.type)")
+                bound.insert(id.index)
             case .branch(let condition, let yes, let no, _):
-                try check(condition, parameters: parameters)
+                try check(condition, parameters: parameters, bound: bound)
                 try require(condition.type == .bool, "if takes bool, not \(condition.type)")
-                try check(yes, parameters: parameters)
-                try check(no, parameters: parameters)
+                try check(yes, parameters: parameters, bound: bound)
+                try check(no, parameters: parameters, bound: bound)
             }
         }
     }
 
-    private func check(_ expression: Expr, parameters: [ModelType]) throws(Expr.Malformed) {
+    /// `bound` holds the locals in scope where a statement reads `expression`; nil where no statement reads it.
+    private func check(_ expression: Expr, parameters: [ModelType], bound: Set<Int>? = nil) throws(Expr.Malformed) {
         try require(!expression.type.hasNestedOptional, "an optional of an optional is outside the subset")
         try require(!expression.type.hasMixedRecordDomain, "OneOf records with matching keys are supported only in literal initial alternatives")
         switch expression.kind {
-        case .bool, .int, .string, .none, .allCases:
+        case .bool, .int, .string, .keyValue, .none, .allCases:
             break
         case .mapped(let variable, let keys, let value), .dictionaryFrom(let variable, let keys, let value):
-            try check(keys, parameters: parameters)
-            try check(value, parameters: parameters)
+            try check(keys, parameters: parameters, bound: bound)
+            try check(value, parameters: parameters, bound: bound.map { $0.union([variable.index]) })
             let declared = locals.indices.contains(variable.index) ? locals[variable.index].type : nil
             try require(declared == keys.type.element, "bound variable \(variable.index) does not match \(keys.type)")
         case .enumCase(_, let elements), .setLiteral(let elements), .arrayLiteral(let elements),
              .record(let elements), .dictionaryLiteral(let elements):
-            for element in elements { try check(element, parameters: parameters) }
+            for element in elements { try check(element, parameters: parameters, bound: bound) }
         case .isCase(let base, _), .caseField(let base, _, _), .recordField(let base, _):
-            try check(base, parameters: parameters)
+            try check(base, parameters: parameters, bound: bound)
         case .recordWith(let base, _, let value):
-            try check(base, parameters: parameters)
-            try check(value, parameters: parameters)
+            try check(base, parameters: parameters, bound: bound)
+            try check(value, parameters: parameters, bound: bound)
         case .field(let id):
             let declared = fields.indices.contains(id.index) ? fields[id.index].type : nil
             try require(declared == expression.type, "field \(id.index) is not \(expression.type)")
@@ -254,46 +293,35 @@ extension Model {
         case .local(let id):
             let declared = locals.indices.contains(id.index) ? locals[id.index].type : nil
             try require(declared == expression.type, "local \(id.index) is not \(expression.type)")
+            try require(bound?.contains(id.index) ?? true, "local \(id.index) is read outside its scope")
         case .enabled(let id, let arguments):
-            for argument in arguments { try check(argument, parameters: parameters) }
+            for argument in arguments { try check(argument, parameters: parameters, bound: bound) }
             try require(actions.indices.contains(id.index), "no action \(id.index)")
             let action = actions[id.index]
             try require(action.parameters.map(\.type) == arguments.map(\.type), "\(action.name.swift) does not take these arguments")
         case .call(let id, let arguments):
-            for argument in arguments { try check(argument, parameters: parameters) }
+            for argument in arguments { try check(argument, parameters: parameters, bound: bound) }
             try require(helpers.indices.contains(id.index), "no helper \(id.index)")
             let helper = helpers[id.index]
             try require(helper.parameters.map(\.type) == arguments.map(\.type), "\(helper.name.swift) does not take these arguments")
             try require(helper.value.type == expression.type, "\(helper.name.swift) is not \(expression.type)")
         case .apply(_, let operands):
-            for operand in operands { try check(operand, parameters: parameters) }
+            for operand in operands { try check(operand, parameters: parameters, bound: bound) }
         case .conditional(let condition, let yes, let no):
-            try check(condition, parameters: parameters)
-            try check(yes, parameters: parameters)
-            try check(no, parameters: parameters)
+            try check(condition, parameters: parameters, bound: bound)
+            try check(yes, parameters: parameters, bound: bound)
+            try check(no, parameters: parameters, bound: bound)
         case .binding(let variable, let value, let body):
-            try check(value, parameters: parameters)
-            try check(body, parameters: parameters)
+            try check(value, parameters: parameters, bound: bound)
+            try check(body, parameters: parameters, bound: bound.map { $0.union([variable.index]) })
             let declared = locals.indices.contains(variable.index) ? locals[variable.index].type : nil
             try require(declared == value.type, "local \(variable.index) is not \(value.type)")
         case .quantified(_, let variable, let collection, let body):
-            try check(collection, parameters: parameters)
-            try check(body, parameters: parameters)
+            try check(collection, parameters: parameters, bound: bound)
+            try check(body, parameters: parameters, bound: bound.map { $0.union([variable.index]) })
             let declared = locals.indices.contains(variable.index) ? locals[variable.index].type : nil
             try require(declared == collection.type.element, "bound variable \(variable.index) does not match \(collection.type)")
         }
-    }
-
-    /// Whether a call to `target` can be reached from the body of helper `start`.
-    private func reaches(_ target: Int, from start: Int) -> Bool {
-        var seen: Set<Int> = []
-        var pending = Array(helpers[start].value.calledHelpers)
-        if helpers[start].recursion(at: start) != nil { pending.removeAll { $0 == start } }
-        while let next = pending.popLast() {
-            if next == target { return true }
-            if seen.insert(next).inserted, helpers.indices.contains(next) { pending += helpers[next].value.calledHelpers }
-        }
-        return false
     }
 
     private func require(_ holds: Bool, _ message: @autoclosure () -> String) throws(Expr.Malformed) {
@@ -305,7 +333,7 @@ extension Expr {
     /// The parts this expression is built from, one level down.
     public var children: [Expr] {
         switch kind {
-        case .bool, .int, .string, .none, .allCases, .field, .constant, .setting, .parameter, .local: []
+        case .bool, .int, .string, .keyValue, .none, .allCases, .field, .constant, .setting, .parameter, .local: []
         case .enumCase(_, let parts), .setLiteral(let parts), .arrayLiteral(let parts),
              .apply(_, let parts), .call(_, let parts), .enabled(_, let parts), .record(let parts): parts
         case .dictionaryLiteral(let parts): parts
@@ -330,5 +358,23 @@ extension Expr {
         var result = Set(children.flatMap(\.readFields))
         if case .field(let id) = kind { result.insert(id.index) }
         return result
+    }
+}
+
+extension Model.Symmetry {
+    /// Permutations over primitive settings are ordinary operators. Only permutations
+    /// of model values may be selected to reduce the state graph.
+    package static func accepts(_ domain: Expr, sole: Bool) -> Bool {
+        switch (domain.kind, domain.type) {
+        case (.setting, .set(.int)), (.setting, .set(.string)), (.setting, .set(.bool)):
+            return true
+        case (.setting, .set(.enumeration(let family))):
+            return family.cases.contains(where: \.isModelValue)
+        case (.apply(.arrayElements, let parts), .set(.enumeration(let family))) where sole:
+            guard parts.count == 1, case .allCases = parts[0].kind else { return false }
+            return !family.tagged
+        default:
+            return false
+        }
     }
 }

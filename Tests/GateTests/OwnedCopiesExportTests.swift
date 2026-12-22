@@ -18,11 +18,13 @@ struct OwnedCopiesExportTests {
         #expect(open.contains("\\* CONSTANT ExportLightIDs = (give a set of model values)\n"))
     }
 
-    @Test func theHandlerOfCopiesIsToldWhichCopySpoke() throws {
+    @Test(arguments: ["", ", sender id: MemberID<ExportLight>", ", from id: MemberID<ExportHub>"])
+    func theHandlerOfCopiesIsToldWhichCopySpoke(_ sender: String) throws {
         let messages = try OwnedMemberExportTests.refusals(
-            replacing: "lightSaid(_ output: ExportLightOut, from id: MemberID<ExportLight>)", with: "lightSaid(_ output: ExportLightOut)")
+            replacing: "lightSaid(_ output: ExportLightOut, from id: MemberID<ExportLight>)",
+            with: "lightSaid(_ output: ExportLightOut\(sender))")
         #expect(messages.contains(
-            "An `@Outputs(of:)` method of copies takes the output and the copy's id: `(_ output: Out, from id: MemberID<Model>)`."),
+            "An `@Outputs(of:)` method of copies takes the output and the copy's id: `(_ output: Out, from id: MemberID<ExportLight>)`."),
             "\(messages)")
     }
 

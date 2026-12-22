@@ -16,6 +16,8 @@ The filter matches suite and test identifiers the way `swift test --filter`
 does. Pass a final `4` to use four compiler jobs on a large build, for example
 `./scripts/local-validation.sh swiftpm-test "FormalOperatorTests" 4`. The default
 is one compiler job. Both settings use the same cache lock and memory watchdog.
+To measure optimized code, append `--release` after the job count or attachments
+directory. For example, run `scripts/local-validation.sh swiftpm-test FormalOperatorTests 4 --release`.
 SwiftPM still builds every test target before running the selected
 suites. The wrapper keeps SwiftPM's incremental build cache in the worktree’s Git
 directory and records a source-content key. Product builds and tests share
@@ -72,7 +74,8 @@ Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
 - `upstream-examples` runs the parity and published port tests in Debug. It
   includes the fair Graph 7 Live counterexample replay and the local counting
   checks.
-- `upstream` runs UpstreamParityTests in Release.
+- `upstream` runs UpstreamParityTests in Release. This suite and the next leave
+  `SwiftTLATests` out of the build, which optimized needs more memory than the runner has.
 - `scenarios` runs every registered scenario in Release. EWD840 Animation
   follows its simulation selection and must replay the AnimInv violation.
   The two GraphDH diagnostics and four-node Sailfish require 10,000 states,
@@ -101,6 +104,27 @@ constraints at reached boundaries, signed arithmetic and overflow, bounded
 queues, traversal-dependent writes, VIEW and refinement. Missing, skipped
 and duplicate observations fail the job.
 
+### Process turns and linked calls
+
+To compare the Inventory example, install the pinned tools with
+`scripts/setup-finite-graph-tools.sh --skip-inputs` and run
+
+```sh
+FINITE_GRAPH_TOOL_ROOT="$PWD/.build/finite-graph-tools" scripts/local-validation.sh swiftpm-test \
+  'CheckedOutputTLCTests|StoreNativeGraphTests|DirectedCallsTests|DirectedScheduleTests|ImplicitTurnTests' 4
+```
+
+`DirectedStoreGraphTests` and `ImplicitTurnTLCTests` extend the serialized
+`CheckedOutputTLCTests` suite. Without the tool root Swift Testing skips those
+comparisons. The Store and MixedStore clients use the same two operations.
+TwoCounters sends the same operation twice, so its ledger distinguishes the
+callers by role. Each ledger contains the initial state and 44 labeled edges.
+The two requests can arrive in either order. The service and delivery queues
+preserve that order, but the callers can resume in either order. This gives
+38 complete schedules and 31 distinct states. The native tests also replay
+each edge. The formal tests check completion under fairness and require TLC
+to find the broken result and refused message in the mutated services.
+
 ### Tool-dependent verification tiers
 
 - **Ordinary.** Run each selected test from `scripts/check-semantic-probes.py`
@@ -123,13 +147,17 @@ and duplicate observations fail the job.
   - Public dispatch: run `PublicActionExpectationTests` with pinned tools.
     Its overflow and fold tests also exercise native assertions without the
     tools. Only a pinned run covers their formal comparisons.
+  - Run `NativeEnablednessTests` and `ConjunctionFailureSelectionTests` with
+    pinned TLC to exercise short-circuiting, guard failures and write history.
+    `CheckedSummationSemanticsTests` checks missing keys, cancellation and
+    the exact operands reported when a sum overflows.
   - Scheduled writes and branch histories: `OrderedWriteOutcomeTests`,
     `ScheduledWriteHistoryTests` and `NestedAlternativeOutcomeTests`.
     `ParameterizedWriteFormalTests`, `TypedFailurePayloadTests` and
     `ConfiguredWireActionDomainTests` extend `ExecutableFieldIdentityTests`.
     Select the enclosing suite to include all three.
   - Declaration identity and CASE evaluation: `ActionDeclarationBindingTests`
-    and `StructuredCaseSemanticsTests`.
+    and `StructuredCaseSemanticsTests`. `AssertionPathTests` compares a `break` that ends a case.
   - Process populations: `BakeryPopulationBoundaryTests` compares zero and
     one process against generated TLC. It requires the upstream ports build
     (`SWIFTTLA_UPSTREAM_EXAMPLES=1`), which includes `PortIntegration`.
@@ -137,7 +165,8 @@ and duplicate observations fail the job.
     `CompileTimeAlgorithmTLCTests`, `ConformanceAlgorithmTLCTests`,
     `LivenessAlgorithmTLCTests`, `ShortestTraceSearchPerInputTLCTests`,
     `ShortestTraceSearchTLCTests`, `SortedMergeTLCTests`,
-    `StronglyConnectedComponentsPerInputTLCTests`.
+    `StronglyConnectedComponentsPerInputTLCTests`. The `races` comparison in
+    `ManagedCheckerTests` checks the bounded two-worker schedules against pinned TLC.
   - Execution and export: `ConstantProjectionRefinementTests`,
     `DictionaryKeyInsertionAndRemovalTLCTests`, `ExportedTypeOKTLCTests`,
     `HelperFunctionTLCTests`,
@@ -145,7 +174,8 @@ and duplicate observations fail the job.
     `LibraryDeclarationTests`, `NestedInstanceExportTests`,
     `RecursiveDataTLCTests`,
     `RecursiveHelperTLCTests`, `SequenceFoldExportTests`,
-    `TLCIntegerRepresentationTests`, `DivisionAdmissionTLCTests`, `SwiftHelperLocalTests`.
+    `TLCIntegerRepresentationTests`, `DivisionAdmissionTLCTests`, `SwiftHelperLocalTests`,
+    `ConfigurationValueExportTests`, `WideDivisionTests` and `SwiftHelperArgumentTests`.
   - Temporal and symmetry: `DerivedKeySymmetryTLCTests`,
     `TemporalFairLassoGraphTLCTests` and the `formalSelections` comparison
     in `FairProgressMatrixTests`.

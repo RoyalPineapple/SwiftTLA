@@ -6,16 +6,14 @@ import SwiftTLAOutputGraph
 /// it when a model holding `@Owned` members is checked or run. The reading is `OutputGraphReader`'s, shared with the
 /// gate, so the build plugin and the checker see the same graph; this only writes it out.
 package enum OwnedOutputGraphSyntax {
-    /// The `static let _swiftTLAOutputGraph` of `declaration`. `line` gives the file and line of a handler's case.
+    /// The `static let _swiftTLAOutputGraph` of `model`. `line` gives the file and line of a handler's case.
     package static func declaration(
-        of declaration: StructDeclSyntax, line: (Syntax) -> (file: String, line: Int)?
+        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?,
+        line: (Syntax) -> (file: String, line: Int)?
     ) -> String {
-        let system = WiredSystemSyntax.recognizes(declaration) ? try? WiredSystemSyntax.read(declaration) : nil
         let owned = Dictionary((system?.members ?? []).filter { !$0.isLinked }.map { ($0.handle, $0.typeName) },
                                uniquingKeysWith: { first, _ in first })
-        let reading = OutputGraphReader.read(
-            declaration, owned: owned, handlers: (system?.handlers ?? []).map { ($0.memberHandle, $0.declaration) },
-            isAction: { StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil }, line: line)
+        let reading = OutputGraphReader.read(model, header: header, owned: owned, line: line)
         func text(_ names: [String]) -> String { names.map { String(reflecting: $0) }.joined(separator: ", ") }
         func source(_ reach: OwnedOutputGraph.Reach) -> String {
             let calls = reach.calls.map { ".init(member: \(String(reflecting: $0.member)), action: \(String(reflecting: $0.action)))" }

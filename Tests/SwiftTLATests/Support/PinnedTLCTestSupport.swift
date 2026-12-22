@@ -1,6 +1,5 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 import Testing
 import UpstreamParity
 
@@ -13,9 +12,13 @@ var pinnedTLCIsInstalled: Bool { ProcessInfo.processInfo.environment["FINITE_GRA
 /// `checks` names the checks TLC makes; nil selects every check. A reachability goal is exported as "this never
 /// happens", so TLC stops when it reaches one: leave goals out when the whole graph must be counted.
 func pinnedTLCDistinctStates(
-    _ rendered: RenderedSpecification, id: String, checking checks: Set<String>? = nil
+    _ rendered: any GraphSpecification, id: String, checking checks: Set<String>? = nil
 ) throws -> (distinct: Int, output: String) {
     let bundle = try rendered.tlaBundle(checking: checks ?? rendered.checkNames, checkDeadlock: false)
+    return try pinnedTLCDistinctStates(bundle, id: id)
+}
+
+func pinnedTLCDistinctStates(_ bundle: TLAModuleBundle, id: String) throws -> (distinct: Int, output: String) {
     let (outcome, stdout) = try pinnedTLCRun(bundle: bundle, id: id)
     try #require(outcome == .completed, "\(stdout)")
 

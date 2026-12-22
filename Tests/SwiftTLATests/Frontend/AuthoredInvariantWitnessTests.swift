@@ -1,3 +1,6 @@
+import SwiftSyntax
+import SwiftTLAExport
+import enum SwiftTLAGateCore.Gate
 import Foundation
 @testable import SwiftTLA
 import SwiftTLAMacros
@@ -75,10 +78,15 @@ struct AuthoredInvariantWitnessTests {
         let original = try CompiledModel(fixtureSource: source, declarationNamed: "InvariantSourceModel", fileName: #filePath)
         let moved = try CompiledModel(fixtureSource: "\n\n" + source, declarationNamed: "InvariantSourceModel", fileName: #filePath)
         #expect(original.program.identity == moved.program.identity)
-        let originalBundle = try original.render().tlaBundle
-        let movedBundle = try moved.render().tlaBundle
+        func exported(_ text: String) throws -> ExportedModule {
+            let declaration = try CompiledModel.sourceDeclaration(in: text, named: "InvariantSourceModel")
+            let checked = Gate.check(declaration: try #require(declaration.as(StructDeclSyntax.self)))
+            return try #require(checked.model).exported()
+        }
+        let originalBundle = try exported(source)
+        let movedBundle = try exported("\n\n" + source)
         #expect(originalBundle.tla == movedBundle.tla)
-        #expect(originalBundle.cfg == movedBundle.cfg)
+        #expect(originalBundle.configuration == movedBundle.configuration)
         let range = try #require(InvariantSourceModel.Machine.authoredInvariantLocations[.Safe])
         let path = String(reflecting: range.file)
         let originalMembers = try original.nativeMembers().map(\.description).joined(separator: "\n")

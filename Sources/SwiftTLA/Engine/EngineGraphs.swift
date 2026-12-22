@@ -121,10 +121,10 @@ extension NumberedGraph: SwiftTLA._GeneratedRecordValue {
     }
         self.init(count: value0, offsets: value1, targets: value2)
     }
-    package static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+    package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
         lhs.`count` == rhs.`count` && lhs.`offsets` == rhs.`offsets` && lhs.`targets` == rhs.`targets`
     }
-    package func hash(into hasher: inout Swift.Hasher) {
+    package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         hasher.combine(`count`)
     hasher.combine(`offsets`)
     hasher.combine(`targets`)

@@ -11,7 +11,11 @@ extension SystemMachine {
 
     /// Every combination of the boxes' initial states for `configuration`, with every queue empty.
     public static func initialMachines(configuration: Spec.Configuration) throws -> [Self] {
-        try initialMachines(configuration: configuration, copies: [:])
+        if let parent = SystemLinkReference.enclosing {
+            try refuseOwnedOutputLoops()
+            return try starts(configuration: configuration, pools: parent.pools)
+        }
+        return try initialMachines(configuration: configuration, copies: [:])
     }
 
     /// The check's bound on each of the model's dictionary members, by name.
@@ -42,7 +46,18 @@ extension SystemMachine {
 
     /// Every combination of the boxes' initial states. An application's machine has no pools: it takes any id it is sent.
     private static func starts(configuration: Spec.Configuration, pools: MemberIDPools) throws -> [Self] {
-        let starts = try Spec.members.map { try $0.initial(configuration) }
+        let required = Set(Spec._requirements)
+        guard required == SystemLinkReference.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
+        let targets = required.union(Spec._links.map(\.role))
+        let starts = try Spec.members.enumerated().map { index, member in
+            let bindings = Spec._bindings.filter { $0.box == index }
+            let names = Set(bindings.map(\.requirement))
+            guard bindings.count == names.count, bindings.allSatisfy({ targets.contains($0.target) }) else {
+                throw SystemMachineError.unresolvedLink(member.role)
+            }
+            let start = SystemLinkReference.Start(supplied: names, pools: pools)
+            return try SystemLinkReference.$enclosing.withValue(start) { try member.initial(configuration) }
+        }
         let sizes = starts.map(\.count)
         let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.filter { $0.bind == nil }.count)
         var carried = SystemConfiguration(value: configuration)
@@ -63,7 +78,7 @@ extension SystemMachine {
     /// Takes the step `action` and nothing more, as a trace records it. It must have exactly one outcome. An
     /// application sends an input with `send(_:)`, which takes the inside steps after it too.
     public mutating func step(_ action: Action) throws {
-        self = try MachineRun<Self>.only(_liveInputOutcomes(action)).machine
+        self = try MachineRun<Self>.only(turnOutcomes(action, inputOnly: false)).machine
     }
 
     public func isEnabled(_ action: Action) throws -> Bool {
@@ -76,6 +91,8 @@ extension SystemMachine {
     private struct Transition: Hashable {
         let action: Action
         let snapshot: SystemSnapshot
+        let outputs: [TransitionEffectObservation]
+        let inside: Int?
     }
 
     /// Visits each distinct transition once, of every action or of the selected ones. False from `visit` stops.
@@ -84,7 +101,9 @@ extension SystemMachine {
                             _ visit: (Step) throws -> Bool) throws -> Bool {
         var seen: Set<Transition> = [], found = false
         for step in try steps(checking: &context) where selected(step.action) {
-            guard seen.insert(Transition(action: step.action, snapshot: step.machine.snapshot)).inserted else { continue }
+            let transition = Transition(action: step.action, snapshot: step.machine.snapshot, outputs: step.outputs, inside: step.inside)
+            guard seen.insert(transition).inserted else { continue }
+            context.linkedStepRecorder?(step.inside, step.outputs)
             found = true
             if try !visit(step) { return true }
         }
@@ -108,13 +127,18 @@ extension SystemMachine {
         return try successors(checking: &context)
     }
 
-    /// Each passed-through action, at each of the member's arguments, then each delivery, then the actions
-    /// of each member's inside steps.
-    public func actionCandidates() throws -> [Action] {
+    func inputCandidates() throws -> [Action] {
         var result: [Action] = []
         for passthrough in Spec.passthroughs {
             result += try withIDPools { try passthrough.input?.candidates(snapshot.members[passthrough.member]) ?? [] }
         }
+        return result
+    }
+
+    /// Each passed-through action, at each of the member's arguments, then each delivery, then the actions
+    /// of each member's inside steps.
+    public func actionCandidates() throws -> [Action] {
+        var result = try inputCandidates()
         for wire in wires {
             result.append(wire.delivery)
         }
@@ -209,10 +233,9 @@ extension SystemMachine {
     public static var claimSwiftNames: [Property: String] {
         var names: [Property: String] = [:]
         for claim in Spec.claims {
-            if case .refinement(let name, _) = claim.kind {
-                names[claim.property] = name
-            } else {
-                names[claim.property] = claim.name
+            switch claim.kind {
+            case .refinement(let name, _), .invariant(let name, _): names[claim.property] = name
+            default: names[claim.property] = claim.name
             }
         }
         for member in Spec.members { names.merge(member.claimSwiftNames) { first, _ in first } }
@@ -228,7 +251,9 @@ extension SystemMachine {
         let idle = try SystemMachine(members: snapshot.members, queues: snapshot.queues,
             configuration: snapshot.configuration).isIdle
         return try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration,
-            queues: snapshot.queues, wires: wires(for: snapshot.members).map { ($0.declaration, $0.copyValue) }, isIdle: idle))
+            queues: snapshot.queues, wires: wires(for: snapshot.members).map {
+                ($0.linkedMember, $0.carried == nil, $0.copyValue)
+            }, isIdle: idle))
     }
 
     public func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
@@ -241,7 +266,7 @@ extension SystemMachine {
             return model
         }
         for claim in Spec.claims where checking.contains(claim.property) {
-            if case .invariant(let holds) = claim.kind, try !holds(model()) { violated.append(claim.property) }
+            if case .invariant(_, let holds) = claim.kind, try !holds(model()) { violated.append(claim.property) }
         }
         for (index, member) in Spec.members.enumerated() {
             violated += try member.violated(snapshot.members[index], checking, level)
@@ -405,11 +430,27 @@ extension SystemMachine where Spec.Configuration == EmptyModelConfiguration {
 }
 
 /// A system without a Configuration starts as a member with nothing from the model holding it.
+extension SystemMachine: _ConfiguredStarts {
+    public typealias Configuration = Spec.Configuration
+}
+
 extension SystemMachine: UnconfiguredSystemMemberMachine where Spec.Configuration == EmptyModelConfiguration {}
 
 /// A system as a member of a system. Its inputs are its passed-through actions, its effects its passed-through
 /// effects, and its inside steps its deliveries and its members' inside steps (`_systemInsideStepCount`).
 extension SystemMachine: SystemMemberMachine {
+    @_documentation(visibility: internal)
+    public func _reductionConfiguration() throws -> TLAStateProjection? { try configuration.formalParameters() }
+
+    /// A system's public action and its door message use the same passthrough name.
+    /// The underlying box can have a different name. Its outputs are never inputs.
+    @_documentation(visibility: internal)
+    public static var _inputNames: [String: String] {
+        var names: [String: String] = [:]
+        for entry in Spec.passthroughs where entry.input != nil { names[entry.name] = entry.name }
+        return names
+    }
+
     public typealias SystemModel = Spec.Model
     public typealias SystemEffects = Spec.SystemEffects
     public typealias SystemActions = Spec.SystemActions
@@ -461,13 +502,7 @@ extension SystemMachine: SystemMemberMachine {
             let step = SystemBoxStep(members: absorbed.members.enumerated().map { SystemBoxState(box: $0.offset, member: $0.element) },
                 requests: absorbed.requests)
             for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
-                var members = snapshot.members
-                for box in settled.members { members[box.box] = box.member }
-                let wires = Self.wires(for: members)
-                let routed = Spec.route(settled.requests, onto: aligned(snapshot.queues, to: wires), wires: wires)
-                guard SystemScheduling.withinCapacity(routed.queues.map(\.count), capacities: wires.map(\.capacity)) else { continue }
-                results.append((Self(members: members, queues: routed.queues, configuration: snapshot.configuration),
-                    routed.outputs))
+                if let result = try routing(settled, onto: snapshot.queues) { results.append(result) }
             }
         }
         return results

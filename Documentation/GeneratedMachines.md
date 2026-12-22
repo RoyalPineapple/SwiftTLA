@@ -6,16 +6,17 @@ value. Sending a typed action runs your own method and updates the machine in
 place.
 
 ```swift
-var machine = try BoundedCounter.Machine.makeMachine()
+var machine = try IndependentCounter.Machine.makeMachine()
 try machine.send(.advance)
 let state = machine.state
 ```
 
-Application code uses the generated machine. Tests check it with
-[`#check`](GettingStarted.md#check-a-model-in-a-test).
+Application code uses the generated machine. See the [independent counter](CounterAndClock.md#write-and-run-your-first-action)
+for the model above. Tests check it with [`#check`](GettingStarted.md#check-a-model-in-a-test).
 
 ## Generate a machine
 
+Add the [SwiftTLAGate build plugin](GettingStarted.md#try-it-in-swift) to your model target.
 Import `SwiftTLA` and `SwiftTLAMacros`. Write a `@TLAModel` struct. Its
 `private(set) var` properties describe state. Each method marked `@Action` or
 `@Step` gives the generated machine an action.
@@ -44,9 +45,9 @@ struct BoundedCounter {
 }
 ```
 
-This process awaits one increment and finishes. A second send fails even
-with a higher limit because execution has already reached the end of the
-process. The generated `.Terminating` action preserves the complete snapshot
+This process awaits one increment and finishes. A second `step(.advance)`
+fails even with a higher limit because execution has already reached the end
+of the process. The generated `.Terminating` action preserves the complete snapshot
 after completion.
 
 - **Run once.** Await the method once in a `@Process`.
@@ -57,8 +58,9 @@ after completion.
 A method marked `@Process` is a `private static async throws` function. Its body
 awaits the modeled turns in order. The compiler resolves each result's next
 turn and both backends use that continuation. A direct call such as `try await BoundedCounter.count()`
-stops the program, because no machine is running it. Use the generated
-`Machine`'s `step(_:)` or `send(_:)` instead. A process model runs on macOS 15, iOS 18 or later, and on Linux.
+stops the program, because no machine is running it. To take a specific
+process turn use the generated `Machine`'s `step(_:)`. The actor also runs
+startup turns automatically. A process model runs on macOS 15, iOS 18 or later, and on Linux.
 
 ## State, actions, and transitions
 
@@ -87,9 +89,11 @@ nested values.
 Use `try machine.step(action)` to commit the only distinct successor of an
 invocation: one transition, nothing more. It returns `Void`. Read
 `machine.state` after success and save any fields you need before stepping.
-`try machine.send(action)` takes that same step and then runs the machine until
-it is idle; see [Use the machine in an app](#use-the-machine-in-an-app). Use
-`try await actor.send(action)` for an actor-owned machine.
+`try machine.send(action)` accepts a public `@Action` input and then runs the
+machine until it is idle. Use `step(_:)` to commit a particular internal turn
+when inspecting or replaying execution. Sending an internal turn throws
+`GeneratedMachineError.noMatchingSuccessor`. See [Use the machine in an app](#use-the-machine-in-an-app).
+Use `try await actor.send(action)` for an actor-owned machine.
 
 Distinctness is equality of complete snapshots. Pending effect requests, queued
 messages, and process control can distinguish successors with equal public
@@ -134,7 +138,7 @@ Validation explores every legal start in those domains. Without a default,
 | `Machine.initialMachines()` | The complete permitted starts for the selected configuration. The preferred start does not remove other starts. |
 | `#check(Model.self)` | Every permitted start, as `initialMachines()` gives them. |
 
-The [typed external client](../Tests/Fixtures/ExternalConsumerContracts/Sources/GeneratedTypedSurface/GeneratedTypedSurface.swift)
+The [typed external client](../Tests/Fixtures/ExternalConsumerContracts/Sources/GeneratedTypedSurface/main.swift)
 chooses value 2 by default, also accepts value 1, and rejects value 3. The [DraftSave configuration test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
 starts both modes at the same public state, sends the same actions, and
 observes a different badge. Supply the intended configuration as well as a
@@ -177,8 +181,8 @@ func runDirectAction() throws {
 }
 ```
 
-Use `isEnabled(_:)` to advertise available actions. Handle errors from
-`send(_:)`, including ambiguity and changes since the view checked availability.
+Use `isEnabled(_:)` to inspect available transitions. Handle errors from
+`step(_:)`, including ambiguity and changes since the last enabledness check.
 
 ### Work through a step
 
@@ -220,7 +224,7 @@ import SwiftTLA
 import SwiftUI
 
 struct CounterView: View {
-    @State private var machine: BoundedCounter.Machine?
+    @State private var machine: IndependentCounter.Machine?
     @State private var diagnostic = ""
 
     var body: some View {
@@ -243,7 +247,7 @@ struct CounterView: View {
         .task {
             guard machine == nil else { return }
             do {
-                machine = try BoundedCounter.Machine.makeMachine()
+                machine = try IndependentCounter.Machine.makeMachine()
             } catch {
                 diagnostic = String(describing: error)
             }
@@ -253,8 +257,8 @@ struct CounterView: View {
 }
 ```
 
-The view creates the machine with its throwing factory. It reads generated
-state and sends generated actions. It stores each action error for display.
+The view creates the independent counter with its throwing factory. It reads
+generated state and sends its public `@Action` input. It stores each action error for display.
 
 ## Effects and presentation data
 
@@ -301,7 +305,7 @@ var machine = try Home.Machine.makeMachine()
 let outputs = try machine.send(.press)
 ```
 
-`send` runs the input as one step. Then it runs the machine's inside steps
+`send` runs a public `@Action` input as one step. Then it runs the machine's inside steps
 (process turns, and deliveries along wires) until none is enabled, and returns
 the outputs that reached the top, in the order they were made. A model without
 effects returns an empty array. The steps it took stay committed even if a later
@@ -315,7 +319,7 @@ inside step throws.
 
 The bound is `SystemScheduling.maximumInsideSteps()`. A process that loops
 forever, such as the clock's `while true { try await tick() }`, never becomes
-idle: drive it with `step` instead of `send`.
+idle. Drive that clock one turn at a time with `step(.tick)`.
 
 To react to each output as it happens, connect a handler:
 

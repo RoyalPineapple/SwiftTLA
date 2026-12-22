@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLAExport
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
@@ -39,33 +41,33 @@ struct StateDeclarationNamesTests {
             let expanded = try MacroExpansionHost.expandEngineModel(file, in: context)
             #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
             #expect(expanded.contains(".init(swiftName: \"\(name)\", formalName: \"\(formalName)\")"))
-            let output = try model.render().tlaBundle.tla
+            let output = try checkedModel(source: source, declaration: "BoundStateNames").exported().tla
             #expect(output.contains("VARIABLES \(formalName), \(sibling)\n"))
-            let initialAssignment = "  /\\ \(formalName) = " + #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>"#
-            #expect(output.split(separator: "\n").contains(Substring(initialAssignment)))
+            #expect(output.components(separatedBy: "\n").contains("    /\\ \(formalName) = 0"))
             #expect(output.contains("\(formalName)' ="))
         }
     }
 
     @Test("a state named vars retains its value without a conflicting generated tuple alias")
     func retainsVarsStateName() throws {
-        let model = try CompiledModel(source: """
+        let source = """
         @TLAModel
         struct BoundStateNames {
             private(set) var vars = 0
             private(set) var count = 1
         }
-        """, declarationNamed: "BoundStateNames")
-        let output = try model.render().tlaBundle.tla
+        """
+        let output = try checkedModel(source: source, declaration: "BoundStateNames").exported().tla
         #expect(output.contains("VARIABLES vars, count\n"))
         #expect(!output.split(separator: "\n").contains { $0.hasPrefix("vars ==") })
-        #expect(output.contains("[][Next]_<<vars, count>>"))
+        #expect(output.contains("vars2 == <<vars, count>>"))
+        #expect(output.contains("[][Next]_vars2"))
     }
 
     @Test("escaped Swift declarations retain unescaped model identities")
     func resolvesEscapedStateNames() throws {
-        let compiled = try syntaxSpecification(EscapedStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift")
-        let names = Set(compiled.layout.variables.map(\.declaration.name))
+        let program = try compiledFixture(EscapedStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift").program
+        let names = Set(program.layout.variables.map(\.declaration.name))
         #expect(names.isSuperset(of: ["repeat", "default", "case"]))
         #expect(names.allSatisfy { !$0.contains("`") })
         let scenario = try #require(EscapedStateNamesModel.scenarios().first)
@@ -77,6 +79,16 @@ struct StateDeclarationNamesTests {
         let next = try #require(initial.successors().first?.machine)
         #expect(next.state.`repeat` == "visited")
         #expect(next.state.`default` == 2)
+
+        let configuration = EscapedStateNamesModel.Configuration(switch: 1)
+        let claim: EscapedStateNamesModel.Invariant = .`defer`
+        #expect(initial.state.satisfies(claim, configuration: configuration))
+        #expect(try next.snapshot.satisfies(claim, configuration: configuration))
+        #expect(try next.satisfies(claim))
+        #expect(!EscapedStateNamesModel(switch: 3).satisfies(claim))
+        let outside = EscapedStateNamesModel.State(repeat: "payload", default: 3, case: false)
+        #expect(!outside.satisfies(claim, configuration: configuration))
+        #expect(!outside.satisfiesAll(configuration: configuration))
     }
 
     @Test("state labels require one nonempty literal at the declaration")
@@ -111,11 +123,13 @@ struct StateDeclarationNamesTests {
 
     @Test("state names and display labels derive from the Swift declarations")
     func derivesStateNames() throws {
-        let compiled = try syntaxSpecification(BoundStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift")
-        let names = Set(compiled.layout.variables.map(\.declaration.name))
+        let program = try compiledFixture(BoundStateNamesModel.self, in: "StateDeclarationNamesFixtures.swift").program
+        let names = Set(program.layout.variables.map(\.declaration.name))
         #expect(names.isSuperset(of: ["text", "Init", "seen"]))
         #expect(!names.contains("payload"))
-        let displayNames = Dictionary(uniqueKeysWithValues: compiled.description.variables.map { ($0.name, $0.displayName) })
+        let displayNames = Dictionary(uniqueKeysWithValues: program.layout.variables.map { variable in
+            (variable.declaration.name, variable.displayLabel ?? variable.declaration.name)
+        })
         #expect(displayNames["text"] == "Current text")
         #expect(displayNames["Init"] == "Current text")
         #expect(displayNames["seen"] == "Visited?")
@@ -139,21 +153,24 @@ struct StateDeclarationNamesTests {
 
     @Test("changing a state display label leaves formal identity unchanged")
     func stateLabelsArePresentationOnly() throws {
-        func compile(_ label: String) throws -> LoweredModule {
-            try CompiledModel(source: """
+        func source(_ label: String) -> String {
+            """
             @TLAModel
             struct LabelIdentity {
                 @TLAName(label: "\(label)") private(set) var count = 0
             }
-            """, declarationNamed: "LabelIdentity").specification
+            """
         }
-        let first = try compile("Count")
-        let second = try compile("Number of visits")
+        let firstSource = source("Count"), secondSource = source("Number of visits")
+        let first = try CompiledModel(source: firstSource, declarationNamed: "LabelIdentity").program
+        let second = try CompiledModel(source: secondSource, declarationNamed: "LabelIdentity").program
+        let firstExport = try checkedModel(source: firstSource, declaration: "LabelIdentity").exported()
+        let secondExport = try checkedModel(source: secondSource, declaration: "LabelIdentity").exported()
         #expect(first.identity == second.identity)
-        #expect(try first.productExport().tlaBundle.tla == second.productExport().tlaBundle.tla)
-        #expect(try !second.productExport().tlaBundle.tla.contains("Number of visits"))
-        #expect(first.description.variables.map(\.name) == second.description.variables.map(\.name))
-        #expect(first.description.variables.first?.displayName == "Count")
-        #expect(second.description.variables.first?.displayName == "Number of visits")
+        #expect(firstExport.tla == secondExport.tla)
+        #expect(!secondExport.tla.contains("Number of visits"))
+        #expect(first.layout.variables.map(\.declaration.name) == second.layout.variables.map(\.declaration.name))
+        #expect(first.layout.variables.first?.displayLabel == "Count")
+        #expect(second.layout.variables.first?.displayLabel == "Number of visits")
     }
 }

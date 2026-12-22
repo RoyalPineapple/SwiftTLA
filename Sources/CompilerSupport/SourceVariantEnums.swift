@@ -24,6 +24,16 @@ package struct SourceVariantEnum: Sendable {
 }
 
 extension SourceDeclarationTypes {
+    /// Member attributes are expanded in isolation. No step body or linked module
+    /// is needed to tell a payload enum from a raw-value enum.
+    package static func isPayloadEnum(_ declaration: EnumDeclSyntax) -> Bool {
+        let inherited = inheritedTypeNames(in: declaration.inheritanceClause)
+        guard !inherited.contains("Int"), !inherited.contains("String") else { return false }
+        return declaration.memberBlock.members.contains { member in
+            member.decl.as(EnumCaseDeclSyntax.self)?.elements.contains { $0.parameterClause != nil } == true
+        }
+    }
+
     /// Every enum member with a payload case and no raw type, except the actions: each is read when the model's
     /// types name it. A declaration that breaks a rule carries the rule as its `problem`.
     package static func collectVariantEnums(from members: MemberBlockItemListSyntax,
@@ -32,11 +42,8 @@ extension SourceDeclarationTypes {
         for member in members {
             guard let declaration = member.decl.as(EnumDeclSyntax.self),
                   declaration.name.text != actionNamespace else { continue }
-            let elements = declaration.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }
-                .flatMap(\.elements)
-            guard elements.contains(where: { $0.parameterClause != nil }) else { continue }
+            guard isPayloadEnum(declaration) else { continue }
             let inherited = inheritedTypeNames(in: declaration.inheritanceClause)
-            guard !inherited.contains("Int"), !inherited.contains("String") else { continue }
             let name = declaration.name.sourceIdentifierName
             var cases: [SourceVariantEnum.Case] = []
             var problem: String?

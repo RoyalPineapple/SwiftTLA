@@ -1,6 +1,6 @@
 import Testing
+import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 struct SetChoiceTests {
     @Test("Formal selection picks the member that passes the test and fails on an empty set")
@@ -37,7 +37,7 @@ struct SetChoiceTests {
                 #expect(throws: GeneratedMachineError.self) { try machine.send(.pick) }
                 #expect(machine.snapshot == before)
             }
-            let rendered = try compiledFixture(SetChoiceMachine.self, in: "SetChoiceFixtures.swift").render(validation: scenario)
+            let rendered = try checkedScenario(scenario, in: "SetChoiceFixtures.swift")
             #expect(rendered.tlaBundle.tla.contains("\\in members"))
             #expect(!rendered.tlaBundle.tla.contains("VARIABLES pc"))
         }

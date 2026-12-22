@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 enum ModelPrimitive: String {
     /// The model words are macros. The reader sees `#when(c)` as a call whose callee is named `#when`
@@ -26,16 +27,6 @@ enum ModelPrimitive: String {
               member.declName.baseName.sourceIdentifierName == rawValue,
               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == module else { return nil }
         return Reference(primitive: self, qualified: true)
-    }
-
-    func type(in syntax: TypeSyntax) -> (reference: Reference, arguments: GenericArgumentListSyntax?)? {
-        if let identifier = syntax.as(IdentifierTypeSyntax.self), identifier.name.sourceIdentifierName == rawValue {
-            return (Reference(primitive: self, qualified: false), identifier.genericArgumentClause?.arguments)
-        }
-        guard let member = syntax.as(MemberTypeSyntax.self), member.name.sourceIdentifierName == rawValue,
-              let owner = member.baseType.as(IdentifierTypeSyntax.self), owner.name.sourceIdentifierName == module,
-              owner.genericArgumentClause == nil else { return nil }
-        return (Reference(primitive: self, qualified: true), member.genericArgumentClause?.arguments)
     }
 
     struct Reference {
@@ -99,48 +90,9 @@ struct ModelPrimitiveBindings {
         return argument.expression
     }
 
-    func isFairnessRuleType(_ written: TypeSyntax) throws(SourceParseDiagnostic) -> Bool {
-        guard let rule = ModelPrimitive.fairnessRule.type(in: try underlyingType(of: written)),
-              Self.isModelAction(rule.arguments) else { return false }
-        try validate(rule.reference, at: written)
-        return true
-    }
-
-    func fairnessOperation(in call: FunctionCallExprSyntax) throws(SourceParseDiagnostic) -> DeclReferenceExprSyntax? {
-        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil else { return nil }
-        guard let base = member.base else { return member.declName }
-        if let generic = base.as(GenericSpecializationExprSyntax.self),
-           let reference = ModelPrimitive.fairnessRule.call(in: generic.expression),
-           Self.isModelAction(generic.genericArgumentClause.arguments) {
-            try validate(reference, at: base)
-            return member.declName
-        }
-        if let identifier = base.as(DeclReferenceExprSyntax.self), identifier.argumentNames == nil,
-           try isFairnessRuleType(TypeSyntax(IdentifierTypeSyntax(name: identifier.baseName))) {
-            return member.declName
-        }
-        return nil
-    }
-
-    private static func isModelAction(_ arguments: GenericArgumentListSyntax?) -> Bool {
-        guard let arguments, arguments.count == 1, let argument = arguments.first?.argument.as(IdentifierTypeSyntax.self) else { return false }
-        return argument.name.sourceIdentifierName == "Action" && argument.genericArgumentClause == nil
-    }
-
     func underlyingType(of written: TypeSyntax) throws(SourceParseDiagnostic) -> TypeSyntax {
-        guard let model else { return written }
-        var type = written
-        var seen = Set<String>()
-        while let identifier = type.as(IdentifierTypeSyntax.self),
-              let alias = model.memberBlock.members.compactMap({ $0.decl.as(TypeAliasDeclSyntax.self) })
-                .first(where: { $0.name.sourceIdentifierName == identifier.name.sourceIdentifierName }) {
-            let name = alias.name.sourceIdentifierName
-            guard seen.insert(name).inserted else {
-                throw SourceParseDiagnostic(message: "A model type alias cannot refer to itself.", source: written)
-            }
-            if alias.genericParameterClause != nil || identifier.genericArgumentClause != nil { break }
-            type = alias.initializer.value
+        do { return try Gate.underlyingType(of: written, in: model) } catch {
+            throw SourceParseDiagnostic(message: error.message, source: error.source)
         }
-        return type
     }
 }

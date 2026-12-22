@@ -3,7 +3,7 @@
     static let people: Set<Int> = Set(0...1)
     private(set) var done: Set<Int> = []
 
-    @Process @Fair(.strong) private static func run(@In(\Self.people) id: Int) async throws {
+    @Process @Fair(.strong) private static func run(@In(people) id: Int) async throws {
         let ticket = try await issue(id)
         try await finish(ticket)
     }

@@ -4,7 +4,6 @@ import PortRegistry
 import Foundation
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 @testable import UpstreamParity
 
 @Suite(PublishedPortsScope())
@@ -25,7 +24,7 @@ struct UpstreamParityTests {
 
     @Test("HourClock TLA+ module is TLC-shaped")
     func hourClockTLA() throws {
-        let tla = try compiledFixture(HourClockModel.self, in: "../../Examples/Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift").render().tlaBundle.tla
+        let tla = try renderCorpusValidation(HourClockChecks.upstream.request).tlaBundle.tla
         #expect(tla.contains("MODULE HourClock"))
         #expect(tla.contains("hr \\in"))
         #expect(tla.contains("HCnxt"))
@@ -34,7 +33,7 @@ struct UpstreamParityTests {
 
     @Test("DieHard actions match upstream names")
     func dieHardNames() throws {
-        let tla = try compiledFixture(DieHardModel.self, in: "../../Examples/Sources/UpstreamPorts/DieHard/DieHard.swift").render().tlaBundle.tla
+        let tla = try renderCorpusValidation(DieHardChecks.upstream.request).tlaBundle.tla
         for name in ["FillSmallJug", "FillBigJug", "EmptySmallJug", "EmptyBigJug", "SmallToBig", "BigToSmall", "TypeOK", "NotSolved"] {
             #expect(tla.contains(name), "missing \(name)")
         }
@@ -175,7 +174,7 @@ struct UpstreamParityTests {
         let temporary = try #require(TLAStateProjection.Token(validating: "temp"))
         for population in [
             Set<DijkstraMutexModel.Process>([.one, .two, .three]),
-            Set<DijkstraMutexModel.Process>([.one, .two, .three, .four]),
+            Set<DijkstraMutexModel.Process>([.one, .two, .three, .four])
         ] {
             let initial = try DijkstraMutexModel.Machine.initialMachines(
                 configuration: DijkstraMutexModel.Configuration(processes: .init(population)))
@@ -223,15 +222,15 @@ struct UpstreamParityTests {
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["MutualExclusion"])
         #expect(rendered.checksDeadlock)
-        #expect(rendered.tlaBundle.root.tla.contains("DeadlockFree == (\\A __binder_4_1_26_0_4_0_1_0_s0 \\in Proc :"))
-        #expect(rendered.tlaBundle.root.tla.contains("StarvationFree == (\\A __binder_4_1_27_0_4_0_1_0_s0 \\in Proc :"))
-        #expect(rendered.tlaBundle.root.tla.contains("DeadlockFreedom == (\\A __binder_4_1_28_0_4_0_1_0_s0 \\in Proc :"))
+        #expect(rendered.tlaBundle.root.tla.contains("DeadlockFree == \\A process \\in Proc :"))
+        #expect(rendered.tlaBundle.root.tla.contains("StarvationFree == \\A process \\in Proc :"))
+        #expect(rendered.tlaBundle.root.tla.contains("DeadlockFreedom == \\A process \\in Proc :"))
         let module = rendered.tlaBundle.root.tla
-        let profileStart = try #require(module.range(of: "SwiftTLAProfile0 =="))
+        let profileStart = try #require(module.range(of: "NonCriticalMayStutter =="))
         let fairness = module[..<profileStart.lowerBound].split(separator: "\n").filter { $0.contains("WF_") }
         #expect(fairness.count == 1)
         let obligation = try #require(fairness.first)
-        #expect(obligation.contains("\\A process \\in Proc : WF_"))
+        #expect(obligation.contains("\\A process \\in Proc : WF_vars("))
         #expect(obligation.contains("Li0(process)"))
         #expect(obligation.contains("ncs(process)"))
         let configuration = try #require(rendered.tlaBundle.root.cfg)
@@ -254,11 +253,11 @@ struct UpstreamParityTests {
         let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == ["MutualExclusion", "DeadlockFreedom"])
         let configuration = try #require(rendered.tlaBundle.root.cfg)
-        #expect(configuration.contains("SPECIFICATION SwiftTLAProfile0"))
+        #expect(configuration.contains("SPECIFICATION NonCriticalMayStutter"))
         #expect(configuration.contains("INVARIANT MutualExclusion"))
         #expect(configuration.contains("PROPERTY DeadlockFreedom"))
         let module = rendered.tlaBundle.root.tla
-        let profile = try #require(module.components(separatedBy: "SwiftTLAProfile0 ==").last)
+        let profile = try #require(module.components(separatedBy: "NonCriticalMayStutter ==").last)
         let obligation = try #require(profile.split(separator: "\n").first { $0.contains("WF_") })
         #expect(obligation.contains("Li0(process)"))
         #expect(!obligation.contains("ncs(process)"))

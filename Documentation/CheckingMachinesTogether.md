@@ -7,10 +7,12 @@ Each part is a model of its own. To check them together, write one more model
 that holds them as members, and say in plain Swift what happens to each of
 their outputs.
 
-The composition examples live under `Tests/SwiftTLATests/Semantics`
+Tested copies of these models are in `Tests/SwiftTLATests/Semantics`
 (`WiredSystemFixtures.swift`, `NestedWiredModelFixtures.swift`,
 `OwnStateModelFixtures.swift`, `ProcessMemberModelFixtures.swift`,
-`LinkedMemberFixtures.swift` and `PendingDeliveriesAndIdleFixtures.swift`).
+`LinkedMemberFixtures.swift`, `PendingDeliveriesAndIdleFixtures.swift` and
+`MemberCopiesFixtures.swift`) and `Tests/TestingTests/ChildProcessCheckFixtures.swift`,
+each with a `…Tests.swift` file beside it.
 
 ## Owned and linked members
 
@@ -20,7 +22,7 @@ carries one of two marks:
 | Mark | Meaning |
 | --- | --- |
 | `@Owned` | The member is part of this model. Its own code may call the member's actions and read its state. What the member says is taken inside the same step. |
-| `@Linked` | The member runs on its own. Own code reaches it only through its front door, `$member.send(...)`, and learns about it only from its outputs. What is sent to it, and what it says, is in flight: it arrives in a later step. |
+| `@Linked` | The member runs on its own. Send a one-way input with `$member.send(...)` or await a typed result in a process. What is sent to it, and what it says, is in flight: it arrives in a later step. |
 
 A stored model without a mark is a compile error at its line.
 
@@ -126,12 +128,16 @@ call, at the call: call it first, or split the step. A debug build runs such an
 action both ways on every state it checks, and names the call if the two
 differ.
 
-For a **linked** member, the member's outputs wait in its outbox, and the method
-runs later, as a step of its own. A linked member has two queues: its inbox
-(what `$chime.send` sends) and its outbox (its outputs). Each holds one
-message, or as many as `@Linked(capacity: 2) var chime = Chime()` says. A step
-that would overfill either is held back until there is room. An owned member's
-outputs never wait, so it has no capacity.
+For a **linked** member, retained outputs wait in its outbox, and the method
+runs later, as a step of its own. The inbox holds what `$chime.send` sends.
+Each queue holds one message, or as many as
+`@Linked(capacity: 2) var chime = Chime()` says. A case such as
+`case .battery: break` that ignores the entire output drops it before
+enqueue. Its arguments still evaluate in the sender, so a payload that
+traps fails the check. A default arm or a payload-dependent match can still
+require an outbox entry and a delivery step. Capacity applies to the inbox
+messages and the retained outputs, so a full queue can delay a step.
+An owned member's outputs never wait, so it has no capacity.
 
 An output is the enum value at the moment of the call: `outputs.send(batch: batch)`
 carries the whole batch, and a later write to `batch.items` leaves the sent message
@@ -146,6 +152,8 @@ duplicates; sets and dictionaries ignore insertion order.
 struct LinkedDoorbell {
     @Owned private(set) var bell = LinkedBell()
     @Linked var chime = LinkedChime()
+    private(set) var deliveries = 0
+    private(set) var confirmed = 0
 
     @Action mutating func press() throws {
         try bell.press()
@@ -161,11 +169,14 @@ struct LinkedDoorbell {
     @Outputs(of: \Self.$chime)
     private mutating func chimeSaid(_ output: LinkedChimeOut) {
         switch output {
-        case .chimed(let count): outputs.chimed(count: count)
+        case .chimed(let count):
+            deliveries += 1
+            confirmed = count
+            outputs.chimed(count: count)
         }
     }
 
-    @Invariant var heardNoMoreThanRung: Bool { look($chime.heard) <= bell.rings }
+    @Invariant var confirmationsMatch: Bool { confirmed == deliveries && deliveries <= bell.rings }
 }
 ```
 
@@ -176,7 +187,7 @@ struct LinkedDoorbell {
   `NoUnacceptedMessage` fails there. Write the chime to take every message it
   can be sent, or the sender to send only what the chime takes.
 - **Own code cannot read or call a linked member.** `chime.heard` in an action
-  is a compile error at that line. Claims read it with `look($chime.heard)`.
+  is a compile error at that line. Claims follow the same rule. Check private state inside the member and record replies in the parent.
 - **Every delivery is weakly fair**, at every depth: a door's message and a
   linked member's output are taken in the end.
 
@@ -409,7 +420,7 @@ Name the door in both `@Outputs(of: \Self.$lights)` and
 
 Each copy has its own actor, inbox and outbox. The capacity applies to
 each queue separately. Removing a copy discards its pending inputs and
-outputs. A claim can unwrap a door and read `look(door.on)`. In
+outputs. A parent can track the replies it receives for each id. In
 `pendingDeliveries`, `.sentTo_lights(id)` and `.lightsOutput(id)`
 identify the copy whose queue holds the message.
 
@@ -493,8 +504,8 @@ The model keeps no outputs in its state: what it says leaves it.
 
 A linked member is a record variable too, with two queues beside it:
 `chime_inbox` for what the model sent through `$chime.send`, and
-`chime_outbox` for what the chime said back. The chime takes the next message
-in a step of its own (`chime_receive`), and the model's `@Outputs(of:)` method
+`chime_outbox` for the chime's retained outputs and replies. The chime takes
+the next message in a step of its own (`chime_receive`), and the model's `@Outputs(of:)` method
 takes the next answer in a later step of the model (`chimeSaid`). Both steps
 are weakly fair. A step that adds to a queue that already holds messages may
 not leave more than its room, and `NoQueueOverfill` reports a step that fills
@@ -540,11 +551,53 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
 
 ## What a model with members cannot do yet
 
-- A model with members and a configuration holds no state of its own.
 - A linked member's capacity comes from a literal, not from a configuration
   field.
 - Copies with temporal claims and copies that hold members of their own.
 - TLA+ export of copies of a member with helpers.
-- The outer model's own part has no `@Process` of its own next to members.
 - The TLA+ export of a member made with values, a member with temporal claims,
   or a member that starts with `#anyOf`.
+
+## Sharing a service
+
+Declare the service once and supply a reference to each client. The
+[Store example](../Tests/TestingTests/DirectedCallsFixtures.swift) contains
+both clients and the service. Put [the check](../Tests/TestingTests/DirectedCallsTests.swift)
+in a separate test file. Pass the file containing the models to
+`swifttla-export`. The exporter checks imports and rejects `import Testing`
+in model files.
+
+```swift
+@Linked(capacity: 2) var inventory = Inventory()
+@Owned private(set) var checkout = Checkout(inventory: \Self.$inventory)
+@Owned private(set) var warehouse = Warehouse(inventory: \Self.$inventory)
+```
+
+A client declares the requirement without an initializer. Inventory owns the
+stock. Store holds one inbox and one outbox for its inventory. Passing the reference through another owner adds no
+delivery and copies no stock. Constructing two inventories creates two stores
+of stock.
+
+```swift
+@Linked var inventory: Inventory
+private(set) var reserved = false
+private(set) var answered = false
+
+@Process private mutating func buy() async throws {
+    reserved = try await inventory.reserve()
+    answered = true
+}
+```
+
+The request enters the inbox. The service takes it in a later turn and its
+synchronous `@Action mutating func reserve() -> Bool` returns the result.
+Delivery fills only the waiting caller's slot. The next turn writes both
+`reserved` and `answered`. A returned `false` completes the call. A refused
+request stays at the front and triggers the unaccepted-message check.
+A full queue can delay a step. Ordinary outputs go to the owner's handler.
+After removing a caller, a late reply cannot wake a replacement at the same ID.
+
+A claim about stock belongs in Inventory. Store can check that at most one
+client succeeds and that exactly one succeeds once both have answered.
+Those checks alone could miss swapped results. The [schedule tests](../Tests/TestingTests/DirectedScheduleTests.swift)
+also check the recipient and value of each delivery against request order.

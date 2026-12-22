@@ -1,0 +1,170 @@
+import struct SwiftTLACheckedModel.Name
+import SwiftSyntax
+
+extension Gate {
+    /// An explicit receiver bypasses a local binding with the field's name.
+    package static func explicitField(_ expression: ExprSyntax) -> TokenSyntax? {
+        guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+              let base = member.base?.as(DeclReferenceExprSyntax.self), base.baseName.tokenKind == .keyword(.self) else { return nil }
+        return member.declName.baseName
+    }
+
+    /// Resolve ownership and the optional queue bound before looking up the
+    /// held type. A required link inherits its capacity from its owner.
+    package enum MemberRole: Sendable {
+        case owned
+        case linked(capacity: Int?)
+
+        package var isLinked: Bool {
+            if case .linked = self { return true }
+            return false
+        }
+
+        package var bound: Int? {
+            if case .linked(let value) = self { return value }
+            return nil
+        }
+
+        package var capacity: Int { bound ?? 1 }
+
+        init?(_ variable: VariableDeclSyntax) throws(HeaderError) {
+            let owned = variable.attributes.has(Vocabulary.owned)
+            guard let mark = variable.attributes.attribute(Vocabulary.linked) else {
+                guard owned else { return nil }
+                self = .owned
+                return
+            }
+            guard !owned else {
+                throw HeaderError(message: "A member is @Owned or @Linked, not both.", source: mark)
+            }
+            guard let arguments = mark.argumentList, !arguments.isEmpty else {
+                self = .linked(capacity: nil)
+                return
+            }
+            guard arguments.count == 1, let argument = arguments.first, argument.label?.text == "capacity" else {
+                throw HeaderError(message: "Write `@Linked(capacity: n)` with a positive number.", source: mark)
+            }
+            if argument.expression.is(KeyPathExprSyntax.self) {
+                throw HeaderError(message: "A capacity read from the model's Configuration is not supported yet. "
+                    + "Write the capacity as a number: capacity: 2.", source: argument)
+            }
+            guard let literal = argument.expression.as(IntegerLiteralExprSyntax.self),
+                  let value = Int(literal.literal.text.filter { $0 != "_" }), value > 0 else {
+                throw HeaderError(message: "Write `@Linked(capacity: n)` with a positive number.", source: mark)
+            }
+            self = .linked(capacity: value)
+        }
+    }
+
+    struct MemberDeclarations: Sendable {
+        var roles: [Int: MemberRole] = [:]
+        var targets: [String: HandlerTarget] = [:]
+        var linkedNames: Set<String> = []
+        var handlers: [Int: OutputHandler] = [:]
+        var isSystem: Bool { !handlers.isEmpty || !roles.isEmpty }
+    }
+}
+
+extension Gate {
+    /// A stored property has a single role, even when a sibling type is unavailable
+    /// to the attached macro. The initializer, state loader and exporter share it.
+    package enum Storage {
+        case state
+        case setting
+        case constant(ExprSyntax)
+
+        package init?(_ variable: VariableDeclSyntax, _ binding: PatternBindingSyntax) {
+            guard binding.accessorBlock == nil else { return nil }
+            if variable.bindingSpecifier.tokenKind == .keyword(.let), let value = binding.initializer?.value {
+                self = .constant(value)
+                return
+            }
+            guard !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }) else { return nil }
+            self = variable.bindingSpecifier.tokenKind == .keyword(.var) ? .state : .setting
+        }
+    }
+}
+
+extension Gate {
+    /// Keep the original declarations for Swift's type aliases, access modifiers and defaults.
+    /// Full initializers interleave state and settings in the order written by the author.
+    package struct StoredProperty {
+        package let member: MemberBlockItemSyntax
+        package let variable: VariableDeclSyntax
+        package let binding: PatternBindingSyntax
+        package let identifier: TokenSyntax
+        package let setting: Bool
+        package var name: String { Name.unescaped(identifier.text) }
+
+        /// Validate storage before binding handlers. A malformed collection
+        /// must not be mistaken for a singleton with a one-argument handler.
+        func checkedCopies() throws(HeaderError) -> TypeSyntax? {
+            let type = binding.typeAnnotation?.type
+            let initial = binding.initializer?.value
+            guard type?.is(DictionaryTypeSyntax.self) == true || type?.is(ArrayTypeSyntax.self) == true
+                || initial?.is(DictionaryExprSyntax.self) == true || initial?.is(ArrayExprSyntax.self) == true else { return nil }
+            guard let model = Gate.copyModel(in: binding), let empty = initial?.as(DictionaryExprSyntax.self),
+                  empty.content.is(TokenSyntax.self) else {
+                throw HeaderError(message: "Hold many copies of one model in a dictionary keyed by the ids the app makes, starting empty: "
+                    + "`@Owned private(set) var \(name): [MemberID<Device>: Device] = [:]`.", source: variable)
+            }
+            return model
+        }
+
+        package init?(_ member: MemberBlockItemSyntax) {
+            guard let variable = member.decl.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
+                  let token = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return nil }
+            switch Storage(variable, binding) {
+            case .state: setting = false
+            case .setting: setting = true
+            case .constant, nil: return nil
+            }
+            self.member = member
+            self.variable = variable
+            self.binding = binding
+            self.identifier = token
+        }
+    }
+
+    /// The fields to copy when resuming an existing machine. The process counter
+    /// and saved values belong to the machine, outside the author's State.
+    package struct NativeStorage {
+        package enum Position {
+            case single
+            case family(TypeSyntax)
+        }
+
+        package let state: [String]
+        package let settings: [String]
+        package let position: Position?
+        package let hasMachine: Bool
+
+        package init(_ declaration: StructDeclSyntax, checked: DeclarationResult) {
+            let process = checked.header?.process?.function
+            // Keep the author's spelling of a family key, including type aliases.
+            position = process.map { method in
+                method.signature.parameterClause.parameters.first.map { Position.family($0.type) } ?? .single
+            }
+            if let model = checked.model {
+                let end = checked.process?.position.index ?? model.fields.count
+                state = model.fields.prefix(end).compactMap { field in
+                    field.name.swift == "$effects" ? nil : Name.unescaped(field.name.swift)
+                }
+                settings = model.settings.map { Name.unescaped($0.name.swift) }
+                hasMachine = !model.fields.isEmpty || !model.actions.isEmpty
+                return
+            }
+
+            // An adjacent type may be unavailable to a single-declaration macro.
+            // Collect only stored names. Swift supplies their types at the call site.
+            let fields = declaration.memberBlock.members.compactMap(StoredProperty.init)
+            state = fields.filter { !$0.setting }.map(\.name)
+            settings = fields.filter(\.setting).map(\.name)
+            let action = declaration.memberBlock.members.contains { member in
+                member.decl.as(FunctionDeclSyntax.self)?.attributes.has(Vocabulary.action) == true
+            }
+            hasMachine = action || process != nil || !state.isEmpty
+                || checked.header?.output != nil
+        }
+    }
+}

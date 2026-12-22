@@ -1,3 +1,4 @@
+import SwiftTLAExport
 import Foundation
 import SwiftTLA
 import Testing
@@ -21,7 +22,8 @@ struct SourceLayoutIndependentOutputTests {
         let swift = try model.nativeMembers().map(\.description).joined(separator: "\n")
             .replacingOccurrences(of: #"(\.init\(file: "[^"]*"), line: \d+, column: \d+, endLine: \d+, endColumn: \d+(, fileID: "[^"]*"\))"#,
                 with: "$1, line: 0, column: 0, endLine: 0, endColumn: 0$2", options: .regularExpression)
-        return (swift, try model.render().tlaBundle)
+        let turn = try CheckedTurn(source: source, declaration: "SourceLayoutModel", identity: model.program.identity)
+        return (swift, turn.bundle)
     }
 
     @Test("comments and whitespace before the model, between its members and inside expressions change no output")
@@ -34,7 +36,7 @@ struct SourceLayoutIndependentOutputTests {
             source.replacingOccurrences(of: "\n", with: " // a trailing comment\n\n"),
             source.replacingOccurrences(of: "(", with: "( /* inside an expression */ "),
             source.replacingOccurrences(of: "@TLAModel", with: "/// A documented model.\n// More.\n@TLAModel")
-                .replacingOccurrences(of: "    ", with: "\t"),
+                .replacingOccurrences(of: "    ", with: "\t")
         ]
         for layout in layouts {
             let other = try Self.output(layout)
@@ -73,10 +75,7 @@ struct SourceLayoutIndependentOutputTests {
         }
     }
 
-    /// The closure's path by inspection from `struct Tiny`: member block 4, members 1,
-    /// the first property 0, declaration 0, bindings 3, binding 0, accessor block 2, getter 1,
-    /// statement 0, expression 0, operator-sequence elements 0, left operand 0, map closure 2.
-    @Test("a compiler-generated binder is named by its path in the model")
+    @Test("The export binds each element of the original sequence at its own index")
     func handWrittenName() throws {
         let tiny = """
             @TLAModel
@@ -84,9 +83,9 @@ struct SourceLayoutIndependentOutputTests {
                 @Assumption var valid: Bool { [1, 2].map { $0 * 2 } == [2, 4] }
             }
             """
-        let expected = "__binder_4_1_0_0_3_0_2_1_0_0_0_0_2_e0"
-        let model = try CompiledModel(source: "// Leading text moves every offset.\n" + tiny, declarationNamed: "Tiny")
-        let tla = try model.render().tlaBundle.root.tla
+        let expected = #"valid == [i \in DOMAIN <<1, 2>> |-> LET each == <<1, 2>>[i] IN each * 2] = <<2, 4>>"#
+        let model = try checkedModel(source: "// Leading text moves every offset.\n" + tiny, declaration: "Tiny")
+        let tla = try model.exported().tla
         #expect(tla.contains(expected), "\(tla)")
         #expect(!tla.contains("ModelParser"))
     }

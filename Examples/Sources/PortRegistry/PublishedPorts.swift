@@ -1,7 +1,5 @@
 import Foundation
-import GermanProtocolTypes
 import SwiftTLA
-import SwiftTLAStandardLibraries
 import UpstreamParity
 import UpstreamPorts
 
@@ -27,7 +25,10 @@ package func publishedPorts() -> PortCatalog {
     let nanoLedgers: [String: PortCatalog.UntaggedVariant] = [
         "View": .init(at: [.field("ledgers"), .values, .values], cases: [.record: "signed", .named("NoBlockVal"): "absent"])]
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
-        refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"], linked: TLAStandardLibrary.linked + [Node.self, CacheState.self, Command.self],
+        refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"],
+        sources: .init(module: "UpstreamPorts", digests: SwiftTLAGateRecord()._inputs_UpstreamPorts, shared: ["PortModel.swift"],
+            libraries: ["GermanProtocolTypes": ["../GermanProtocolTypes/GermanProtocolTypes.swift"],
+                        "UpstreamModelPlugin": ["../../Plugins/UpstreamModelPlugin/UpstreamModelPlugin.swift"]]),
         referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger],
         referenceTuples: ["ap-readers-writers": request, "readers-writers": request,
                           "spanning": message, "ap-spanning": message,
@@ -180,11 +181,18 @@ private let models: [PortModel] = [
 
 
 private let assumptions: [PortAssumptions] = [
-    .init(id: "block-dag-test", file: "dag-consensus/BlockDAGAssumptions.swift", declaration: "BlockDAGAssumptions", checks: { [BlockDAGAssumptionsChecks.published] }),
-    .init(id: "reachability-assumptions", file: "MisraReachability/ReachabilityAssumptions.swift", declaration: "ReachabilityAssumptions", checks: { [ReachabilityAssumptionsChecks.allGraphs, ReachabilityAssumptionsChecks.randomGraphs, ReachabilityAssumptionsChecks.twoNodes] }),
-    .init(id: "car-talk-puzzle", file: "CarTalkPuzzle/CarTalkPuzzle.swift", declaration: "CarTalkPuzzleModel", checks: { [CarTalkPuzzleChecks.arithmetic, CarTalkPuzzleChecks.allSolutions, CarTalkPuzzleChecks.fivePieceSolutions] }),
-    .init(id: "print-values", file: "SpecifyingSystems/AsynchronousInterface/PrintValues.swift", declaration: "PrintValuesModel", checks: { [PrintValuesChecks.published] }),
-    .init(id: "simple-math", file: "SpecifyingSystems/SimpleMath/SimpleMath.swift", declaration: "SimpleMathModel", checks: { [SimpleMathChecks.published, SimpleMathChecks.repeatedAtom] }),
-    .init(id: "sums-even", file: "sums_even/SumsEven.swift", declaration: "SumsEvenModel", checks: { [SumsEvenChecks.published, SumsEvenChecks.small] }),
-    .init(id: "stones", file: "Stones/Stones.swift", declaration: "StonesModel", checks: { [StonesChecks.published, StonesChecks.small] })
+    .init(id: "block-dag-test", file: "dag-consensus/BlockDAGAssumptions.swift", declaration: BlockDAGAssumptions._modelDeclarationName,
+        compilationIdentity: BlockDAGAssumptions._compilationIdentity, checks: { [BlockDAGAssumptionsChecks.published] }),
+    .init(id: "reachability-assumptions", file: "MisraReachability/ReachabilityAssumptions.swift", declaration: ReachabilityAssumptions._modelDeclarationName,
+        compilationIdentity: ReachabilityAssumptions._compilationIdentity, checks: { [ReachabilityAssumptionsChecks.allGraphs, ReachabilityAssumptionsChecks.randomGraphs, ReachabilityAssumptionsChecks.twoNodes] }),
+    .init(id: "car-talk-puzzle", file: "CarTalkPuzzle/CarTalkPuzzle.swift", declaration: CarTalkPuzzleModel._modelDeclarationName,
+        compilationIdentity: CarTalkPuzzleModel._compilationIdentity, checks: { [CarTalkPuzzleChecks.arithmetic, CarTalkPuzzleChecks.allSolutions, CarTalkPuzzleChecks.fivePieceSolutions] }),
+    .init(id: "print-values", file: "SpecifyingSystems/AsynchronousInterface/PrintValues.swift", declaration: PrintValuesModel._modelDeclarationName,
+        compilationIdentity: PrintValuesModel._compilationIdentity, checks: { [PrintValuesChecks.published] }),
+    .init(id: "simple-math", file: "SpecifyingSystems/SimpleMath/SimpleMath.swift", declaration: SimpleMathModel._modelDeclarationName,
+        compilationIdentity: SimpleMathModel._compilationIdentity, checks: { [SimpleMathChecks.published, SimpleMathChecks.repeatedAtom] }),
+    .init(id: "sums-even", file: "sums_even/SumsEven.swift", declaration: SumsEvenModel._modelDeclarationName,
+        compilationIdentity: SumsEvenModel._compilationIdentity, checks: { [SumsEvenChecks.published, SumsEvenChecks.small] }),
+    .init(id: "stones", file: "Stones/Stones.swift", declaration: StonesModel._modelDeclarationName,
+        compilationIdentity: StonesModel._compilationIdentity, checks: { [StonesChecks.published, StonesChecks.small] })
 ]

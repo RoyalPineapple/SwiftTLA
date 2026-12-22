@@ -9,17 +9,17 @@ import SwiftTLA
 ///     4 Lower       DeclTable, Lowerer.lower                  linked AST                 LoweredModule (untyped IR)
 ///     5 TypeCheck   TypeChecker.checkProgram                  LoweredModule, Swift types CheckedIR
 ///     6 Specialize  Specializer.resolve                       CheckedIR                  specialized storage
-///     7 Emit        SwiftEmitter, TLAEmitter                  IRProgram                  Swift, TLA+, TLC .cfg
+///     7 Emit        SwiftEmitter                              IRProgram                  Swift
 ///
 /// Every pass is a pure function of its input. `ModelSourceCompiler` runs pass 1 and then the two steps below;
-/// `MacroCompilation` and `LoweredModule`'s rendering run pass 7.
+/// `MacroCompilation` runs pass 7.
 package enum Pipeline {
     /// Passes 2 to 4: from the parsed AST to untyped IR.
     package static func lower(_ ast: TLASpec) throws -> LoweredModule {
         try ast.compile()
     }
 
-    /// Passes 5 and 6, followed by sealing the specialized result for the backends.
+    /// Passes 5 and 6, followed by sealing the specialized result for Swift generation.
     package static func typedIR(_ lowered: LoweredModule, types: SourceTypeResolver) throws -> IRProgram {
         try typedIR(types.resolve(in: lowered))
     }

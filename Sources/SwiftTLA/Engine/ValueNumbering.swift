@@ -39,7 +39,7 @@ package struct ValueNumbering {
         case admit, finish, descend, number, price, record
         case done = "Done"
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .admit:
                 return 0
@@ -58,26 +58,26 @@ package struct ValueNumbering {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.admit, .finish, .descend, .number, .price, .record, .done] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -406,6 +406,45 @@ package struct ValueNumbering {
         package var number: Int = 0
         package var edge: Int = 0
         package var pc: Location = .admit
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ValueNumbering(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ValueNumbering(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant6(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant7(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant8(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant9(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(visited: [Bool], value: [Int], frames: [Int] = [], cursors: [Int] = [], admitted: Int = 0, classes: [[Int]: Int] = [:], counts: [Int] = [], costs: [Int] = [], order: [Int] = [], node: Int = 0, number: Int = 0, edge: Int = 0, pc: Location = .admit) {
             self.visited = visited
@@ -426,7 +465,7 @@ package struct ValueNumbering {
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.visited: .init(swiftName: "visited", formalName: "visited"), \State.value: .init(swiftName: "value", formalName: "value"), \State.frames: .init(swiftName: "frames", formalName: "frames"), \State.cursors: .init(swiftName: "cursors", formalName: "cursors"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.classes: .init(swiftName: "classes", formalName: "classes"), \State.counts: .init(swiftName: "counts", formalName: "counts"), \State.costs: .init(swiftName: "costs", formalName: "costs"), \State.order: .init(swiftName: "order", formalName: "order"), \State.node: .init(swiftName: "node", formalName: "node"), \State.number: .init(swiftName: "number", formalName: "number"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
+            [\State.visited: .init(swiftName: "visited", formalName: "visited"), \State.value: .init(swiftName: "value", formalName: "value"), \State.frames: .init(swiftName: "frames", formalName: "frames"), \State.cursors: .init(swiftName: "cursors", formalName: "cursors"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.classes: .init(swiftName: "classes", formalName: "classes"), \State.counts: .init(swiftName: "counts", formalName: "counts"), \State.costs: .init(swiftName: "costs", formalName: "costs"), \State.order: .init(swiftName: "order", formalName: "order"), \State.node: .init(swiftName: "node", formalName: "node"), \State.number: .init(swiftName: "number", formalName: "number2"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
@@ -492,7 +531,7 @@ package struct ValueNumbering {
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
         fileprivate static var _configurationIdentity: String {
-            "434da707ca143ccebf328909b594e244acf0c5a22109988c50ecca42ada3a3ff"
+            "fb8b08c6ed1daec75e64ab35a5768750b6e35ab9ec5ec6a6a66762d9600ccdff"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -580,7 +619,7 @@ package struct ValueNumbering {
             "ValueNumbering"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "434da707ca143ccebf328909b594e244acf0c5a22109988c50ecca42ada3a3ff"
+            "fb8b08c6ed1daec75e64ab35a5768750b6e35ab9ec5ec6a6a66762d9600ccdff"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -598,7 +637,7 @@ package struct ValueNumbering {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "costs")!, value: try ValueNumbering.Machine._nativeFormalValue0(state.costs)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try ValueNumbering.Machine._nativeFormalValue0(state.order)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "node")!, value: SwiftTLA._nativeFormalInt(state.node)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "number")!, value: SwiftTLA._nativeFormalInt(state.number)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "number2")!, value: SwiftTLA._nativeFormalInt(state.number)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, value: SwiftTLA._nativeFormalInt(state.edge)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try ValueNumbering.Machine._nativeFormalValue3(state.pc))])
         }
@@ -612,7 +651,6 @@ package struct ValueNumbering {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -634,7 +672,6 @@ package struct ValueNumbering {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -647,6 +684,45 @@ package struct ValueNumbering {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant6(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant7(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant8(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant9(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -672,7 +748,7 @@ package struct ValueNumbering {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "visited")!, SwiftTLA._nativeFormalProjectionToken(validating: "value")!, SwiftTLA._nativeFormalProjectionToken(validating: "frames")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursors")!, SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "classes")!, SwiftTLA._nativeFormalProjectionToken(validating: "counts")!, SwiftTLA._nativeFormalProjectionToken(validating: "costs")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "node")!, SwiftTLA._nativeFormalProjectionToken(validating: "number")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "visited")!, SwiftTLA._nativeFormalProjectionToken(validating: "value")!, SwiftTLA._nativeFormalProjectionToken(validating: "frames")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursors")!, SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "classes")!, SwiftTLA._nativeFormalProjectionToken(validating: "counts")!, SwiftTLA._nativeFormalProjectionToken(validating: "costs")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "node")!, SwiftTLA._nativeFormalProjectionToken(validating: "number2")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue1(snapshot.state.visited)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue0(snapshot.state.value)),
@@ -912,7 +988,6 @@ package struct ValueNumbering {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -938,7 +1013,6 @@ package struct ValueNumbering {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -964,7 +1038,6 @@ package struct ValueNumbering {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -990,7 +1063,6 @@ package struct ValueNumbering {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1016,7 +1088,6 @@ package struct ValueNumbering {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1042,7 +1113,6 @@ package struct ValueNumbering {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1068,7 +1138,6 @@ package struct ValueNumbering {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1125,7 +1194,7 @@ package struct ValueNumbering {
             case .descend:
                 return FormalActionCall(name: "descend", arguments: [])
             case .numberNode:
-                return FormalActionCall(name: "number__2", arguments: [])
+                return FormalActionCall(name: "number", arguments: [])
             case .price:
                 return FormalActionCall(name: "price", arguments: [])
             case .record:
@@ -1419,45 +1488,75 @@ package struct ValueNumbering {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`cursorsStayInRange`
+        }
         private static func _invariant0(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cursorsStayInRange`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`walkIsAPathOfOpenNodes`
         }
         private static func _invariant1(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`walkIsAPathOfOpenNodes`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`classesAreTheKeysOfNumberedNodes`
         }
         private static func _invariant2(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`classesAreTheKeysOfNumberedNodes`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`classesHaveDistinctKeys`
         }
         private static func _invariant3(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`classesHaveDistinctKeys`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`childrenAreNumberedFirst`
         }
         private static func _invariant4(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`childrenAreNumberedFirst`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`costsAreCapped`
         }
         private static func _invariant5(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`costsAreCapped`
+            return Self._readInvariant5(_model)
+        }
+        fileprivate static func _readInvariant6(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedRunNumbersEveryEligibleNode`
         }
         private static func _invariant6(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedRunNumbersEveryEligibleNode`
+            return Self._readInvariant6(_model)
+        }
+        fileprivate static func _readInvariant7(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`costsAreTheCostsOfTheKeys`
         }
         private static func _invariant7(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`costsAreTheCostsOfTheKeys`
+            return Self._readInvariant7(_model)
+        }
+        fileprivate static func _readInvariant8(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedRunCountsEveryUse`
         }
         private static func _invariant8(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedRunCountsEveryUse`
+            return Self._readInvariant8(_model)
+        }
+        fileprivate static func _readInvariant9(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedVisitsExactlyTheRootClosure`
         }
         private static func _invariant9(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedVisitsExactlyTheRootClosure`
+            return Self._readInvariant9(_model)
         }
         public static var invariantProperties: [Property] {
             [.cursorsStayInRange, .walkIsAPathOfOpenNodes, .classesAreTheKeysOfNumberedNodes, .classesHaveDistinctKeys, .childrenAreNumberedFirst, .costsAreCapped, .finishedRunNumbersEveryEligibleNode, .costsAreTheCostsOfTheKeys, .finishedRunCountsEveryUse, .finishedVisitsExactlyTheRootClosure]
@@ -1512,7 +1611,6 @@ package struct ValueNumbering {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1541,8 +1639,15 @@ package struct ValueNumbering {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1557,6 +1662,71 @@ package struct ValueNumbering {
         }
         public typealias SystemModel = ValueNumbering
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["Terminating": "Terminating", "admit": "admit", "descend": "descend", "finish": "finish", "numberNode": "number", "price": "price", "record": "record"]
+        }
+        @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge, pc: _model.pc)
+        }
+
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 13 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.visited) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.value) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.frames) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.cursors) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.admitted) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.classes) else {
+                return nil
+            }
+            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.counts) else {
+                return nil
+            }
+            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.costs) else {
+                return nil
+            }
+            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.order) else {
+                return nil
+            }
+            guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: _execution.state.node) else {
+                return nil
+            }
+            guard let _field10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), matching: _execution.state.number) else {
+                return nil
+            }
+            guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: _execution.state.edge) else {
+                return nil
+            }
+            guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: _execution.state.pc) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(visited: _field0, value: _field1, frames: _field2, cursors: _field3, admitted: _field4, classes: _field5, counts: _field6, costs: _field7, order: _field8, node: _field9, number: _field10, edge: _field11, pc: _field12)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -1709,6 +1879,106 @@ package struct ValueNumbering {
         }
     }
 
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `cursorsStayInRange`: Self {
+            Self(.cursorsStayInRange, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `walkIsAPathOfOpenNodes`: Self {
+            Self(.walkIsAPathOfOpenNodes, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `classesAreTheKeysOfNumberedNodes`: Self {
+            Self(.classesAreTheKeysOfNumberedNodes, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `classesHaveDistinctKeys`: Self {
+            Self(.classesHaveDistinctKeys, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `childrenAreNumberedFirst`: Self {
+            Self(.childrenAreNumberedFirst, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `costsAreCapped`: Self {
+            Self(.costsAreCapped, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `finishedRunNumbersEveryEligibleNode`: Self {
+            Self(.finishedRunNumbersEveryEligibleNode, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+        static var `costsAreTheCostsOfTheKeys`: Self {
+            Self(.costsAreTheCostsOfTheKeys, read: {
+                    Machine._readInvariant7($0)
+                })
+        }
+        static var `finishedRunCountsEveryUse`: Self {
+            Self(.finishedRunCountsEveryUse, read: {
+                    Machine._readInvariant8($0)
+                })
+        }
+        static var `finishedVisitsExactlyTheRootClosure`: Self {
+            Self(.finishedVisitsExactlyTheRootClosure, read: {
+                    Machine._readInvariant9($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant6(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant7(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant8(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant9(_value) {
+            _all = false
+        }
+        return _all
+    }
+
     init(count: Int, code: [Int], offsets: [Int], targets: [Int], roots: [Int], visited: [Bool], value: [Int], frames: [Int], cursors: [Int], admitted: Int, classes: [[Int]: Int], counts: [Int], costs: [Int], order: [Int], node: Int, number: Int, edge: Int, pc: Location) {
         self.count = count
         self.code = code
@@ -1741,6 +2011,17 @@ package struct ValueNumbering {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("b11adb47a38e97125c7b2f39d8717bec5ebf306fa6376b64e3c42192c135d528", _build, [])
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1755,7 +2036,12 @@ package struct ValueNumbering {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ValueNumbering")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ValueNumbering.swift:ValueNumbering:6975804abe3600c")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("ValueNumbering", "6975804abe3600c")
     }
 
     func _swiftTLAChecks_admit() throws {

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Checks that every pinned TLA+ module and CFG under Verification/FiniteGraph/fixtures matches
+# the SHA-256 recorded for it in Verification/FiniteGraph/cases.json.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

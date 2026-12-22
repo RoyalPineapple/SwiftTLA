@@ -179,6 +179,8 @@ struct NativeMachineExecutionTests {
 
     @Test("Saved values preserve a swap across a complete cycle")
     func swapsSavedValues() throws {
+        let value = SavedValueExecutionSwap.Swift.swap
+        #expect(Set([value, value]).count == 1)
         var machine = try SavedValueExecutionSwap.Machine.makeMachine()
         for _ in 0..<2 {
             let before = machine.state

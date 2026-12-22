@@ -29,7 +29,7 @@ struct NativeSampledValidationTests {
     @Test("sampled native checking retains a complete initial invariant witness")
     func initialInvariantWitness() throws {
         let scenario = try sampledScenario()
-        let rendered = try compiledFixture(TraceReplayInitialFailure.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario)
+        let rendered = try checkedFixture(scenario, in: "DecisiveScenarioFixtures.swift")
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let report = try NativeValidationRunner.run(
@@ -49,8 +49,7 @@ struct NativeSampledValidationTests {
     @Test("Sampled evidence cannot claim a visited-state comparison")
     func rejectsSearchScopeOnSimulation() throws {
         let scenario = try sampledScenario()
-        let rendered = try compiledFixture(TraceReplayInitialFailure.self,
-            in: "DecisiveScenarioFixtures.swift").render(validation: scenario)
+        let rendered = try checkedFixture(scenario, in: "DecisiveScenarioFixtures.swift")
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let caseID = "sampled-scope"
@@ -77,7 +76,8 @@ struct NativeSampledValidationTests {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let report = try NativeValidationRunner.run(
-            scenario: scenario, caseID: "sampled-complete", rendered: compiledFixture(TraceReplayInitialFailure.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario), maximumStates: 10, to: output)
+            scenario: scenario, caseID: "sampled-complete",
+            rendered: checkedFixture(scenario, in: "DecisiveScenarioFixtures.swift"), maximumStates: 10, to: output)
         let lines = try Data(contentsOf: output.appendingPathComponent("sampled-traces.jsonl"))
             .split(separator: 0x0A)
         let traces = try lines.map { try JSONDecoder().decode(Trace.self, from: Data($0)) }
@@ -93,7 +93,7 @@ struct NativeSampledValidationTests {
     @Test("sampled comparison rejects an illegal or already failing earlier behavior", arguments: [999, 3])
     func rejectsInvalidEarlierSample(initialValue: Int) throws {
         let scenario = try sampledScenario()
-        let rendered = try compiledFixture(TraceReplayInitialFailure.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario)
+        let rendered = try checkedFixture(scenario, in: "DecisiveScenarioFixtures.swift")
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let report = try NativeValidationRunner.run(
@@ -127,7 +127,6 @@ struct NativeSampledValidationTests {
     @Test("each earlier sampled verdict, label or total can invalidate an unchanged final violation")
     func rejectsIndependentMutationsBeforeTheFinalSample() throws {
         typealias Model = SampledEvidenceMutationModel
-        let model = try compiledFixture(Model.self, in: "SampledEvidenceMutationFixtures.swift")
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -139,7 +138,8 @@ struct NativeSampledValidationTests {
         }
         let allowed = try scenario(3)
         let baseline = root.appendingPathComponent("baseline")
-        _ = try NativeValidationRunner.run(scenario: allowed, caseID: caseID, rendered: model.render(validation: allowed),
+        _ = try NativeValidationRunner.run(scenario: allowed, caseID: caseID,
+            rendered: checkedFixture(allowed, in: "SampledEvidenceMutationFixtures.swift"),
             maximumStates: 4, to: baseline)
         let baselineLines = try Data(contentsOf: baseline.appendingPathComponent("sampled-traces.jsonl")).split(separator: 0x0A)
         let baselineChoices = try baselineLines.map { line in
@@ -154,7 +154,8 @@ struct NativeSampledValidationTests {
         let later = try #require(baselineChoices.firstIndex { $0 != first })
         let checked = try scenario(baselineChoices[later])
         let evidence = root.appendingPathComponent("evidence")
-        let report = try NativeValidationRunner.run(scenario: checked, caseID: caseID, rendered: model.render(validation: checked),
+        let report = try NativeValidationRunner.run(scenario: checked, caseID: caseID,
+            rendered: checkedFixture(checked, in: "SampledEvidenceMutationFixtures.swift"),
             maximumStates: 4, to: evidence)
         let stream = evidence.appendingPathComponent("sampled-traces.jsonl")
         let original = try Data(contentsOf: stream)
@@ -212,7 +213,7 @@ struct NativeSampledValidationTests {
         let scenario = CheckRequest<Model.Machine>(caseID, configuration: .init(includeBoundary: includeBoundary),
             checking: [.BelowThree], expectingViolations: [.BelowThree], deadlock: nil,
             checkingMode: .simulation(traces: 2, maximumDepth: 4))
-        let rendered = try compiledFixture(Model.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario)
+        let rendered = try checkedFixture(scenario, in: "DecisiveScenarioFixtures.swift")
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let report = try NativeValidationRunner.run(scenario: scenario, caseID: caseID, rendered: rendered, maximumStates: 10, to: output)
@@ -270,7 +271,7 @@ struct NativeSampledValidationTests {
     @Test("sampled verdict parity requires replayable independent TLC evidence")
     func comparesSampledWitnesses() throws {
         let scenario = try sampledScenario()
-        let rendered = try compiledFixture(TraceReplayInitialFailure.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario)
+        let rendered = try checkedFixture(scenario, in: "DecisiveScenarioFixtures.swift")
         let caseID = "sampled-initial"
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

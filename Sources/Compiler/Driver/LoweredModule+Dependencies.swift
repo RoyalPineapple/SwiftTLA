@@ -11,7 +11,7 @@ extension IRAction {
         while let action = pending.popLast() {
             switch action {
             case .assign(_, let value), .guard_(let value): dependencies.formUnion(expression(value))
-            case .unchanged: break
+            case .authoredTurn, .unchanged: break
             case .existsAction(_, let domain, let body), .define(_, let domain, let body):
                 dependencies.formUnion(expression(domain))
                 pending.append(body)

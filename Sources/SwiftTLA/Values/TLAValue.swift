@@ -129,18 +129,6 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
     /// Literal syntax using the value's names as supplied. The caller resolves model-value symbols before rendering.
     package var expressionSyntax: TLAPlusSyntax.ExprSyntax? { try? _tlaForm().expression }
 
-    package var isTLCConfigurationLiteral: Bool {
-        switch self {
-        // CFG values require a numeric token; larger integers render as expressions.
-        case .int(let value): value >= 0 && value <= 1_000_000_000
-        case .bool, .constant: true
-        case .string(let value):
-            !value.unicodeScalars.contains { $0 == "\"" || $0 == "\\" || $0.value < 32 }
-        case .set(let values): values.allSatisfy(\.isTLCConfigurationLiteral)
-        case .tuple, .record, .function: false
-        }
-    }
-
     package func _tlaForm(_ depth: Int = 0) throws -> TLAExpressionSource {
         switch self {
         case .int(let n): return .syntax(Self.integerSyntax(n))

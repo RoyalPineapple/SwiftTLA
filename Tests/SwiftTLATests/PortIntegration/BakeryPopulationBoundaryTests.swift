@@ -35,7 +35,9 @@ struct BakeryPopulationBoundaryTests {
         let edges = try #require(graph.transitions[before])
         #expect(edges.map(\.action) == [.Terminating])
         #expect(edges.map(\.target) == [before])
-        try machine.send(.Terminating)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.Terminating) }
+        #expect(machine.snapshot == before)
+        try machine.step(.Terminating)
         #expect(machine.snapshot == before)
 
         let absentMember = BakeryModel.Action.outside(process: 1)
@@ -149,7 +151,10 @@ struct BakeryPopulationBoundaryTests {
         let (report, _) = try expectCompleteConfiguredTLCMatch(scenario: scenario, caseID: testID,
             rendered: rendered, maximumStates: 128, in: directory)
         let expected = population == 0 ? (states: 1, edges: 1) : (states: 12, edges: 24)
-        try #require(report.initialStates == expected.states && report.states == expected.states && report.edges == expected.edges)
+        // Both populations use the single ordinary Init, not every state satisfying Inv.
+        try #require(report.initialStates == 1)
+        try #require(report.states == expected.states)
+        try #require(report.edges == expected.edges)
         try #require(Set(report.properties.keys) == Self.invariantNames && report.properties.values.allSatisfy { $0 == .satisfied })
         print("Semantic probe · \(testID) · TLC=exact · starts=\(report.initialStates) states=\(report.states) edges=\(report.edges)")
     }

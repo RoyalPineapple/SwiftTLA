@@ -12,12 +12,12 @@ struct ProjectedFairnessTests {
             checking: .init(properties: [.Complete], checkDeadlock: false))
         #expect(graph.transitions.count == 4)
         #expect(graph.temporalResults[.Complete]?.status == .satisfied)
-        let tla = try compiledFixture(ProjectedProgress.self, in: "ProjectedFairnessFixtures.swift").render().tlaBundle.tla
-        #expect(tla.contains("WF_((position).progress)(Next)"))
-        #expect(tla.contains("SF_((position).progress)(Next)"))
-        let preserved = "Next /\\ UNCHANGED ((position).noise)"
+        let tla = try CheckedTurn(machine: ProjectedProgress.Machine.self, in: "ProjectedFairnessFixtures.swift").bundle.tla
+        #expect(tla.contains("WF_(position.progress)(Next)"))
+        #expect(tla.contains("SF_(position.progress)(Next)"))
+        let preserved = "Next /\\ UNCHANGED position.noise"
         try #require(tla.components(separatedBy: preserved).count == 2)
-        try #require(tla.components(separatedBy: "SF_((position).progress)(Next)").count == 2)
+        try #require(tla.components(separatedBy: "SF_(position.progress)(Next)").count == 2)
         let obligations = try machine.fairnessConditions()
         #expect(obligations.count == 3)
         for obligation in obligations {
@@ -43,8 +43,8 @@ struct ProjectedFairnessTests {
         let witness = try #require(result.witness)
         #expect(witness.cycle == [machine.snapshot, machine.snapshot])
         #expect(witness.cycleActions == [nil])
-        let tla = try compiledFixture(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift").render().tlaBundle.tla
-        #expect(tla.contains("  /\\ WF_(progress)(toggle)\n"))
+        let tla = try CheckedTurn(machine: ProjectedStuttering.Machine.self, in: "ProjectedFairnessFixtures.swift").bundle.tla
+        #expect(tla.contains("Spec == Init /\\ [][Next]_vars /\\ WF_progress(toggle)\n"))
 
         let strongMachine = try StronglyProjectedStuttering.Machine.makeMachine()
         let strongGraph = try ReachabilityGraph(initialMachines: [strongMachine], maximumStates: 10,
@@ -55,9 +55,8 @@ struct ProjectedFairnessTests {
         let strongWitness = try #require(strongResult.witness)
         #expect(strongWitness.cycle == [strongMachine.snapshot, strongMachine.snapshot])
         #expect(strongWitness.cycleActions == [nil])
-        let strongTLA = try compiledFixture(StronglyProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")
-            .render().tlaBundle.tla
-        #expect(strongTLA.contains("  /\\ SF_(progress)(toggle)\n"))
+        let strongTLA = try CheckedTurn(machine: StronglyProjectedStuttering.Machine.self, in: "ProjectedFairnessFixtures.swift").bundle.tla
+        #expect(strongTLA.contains("Spec == Init /\\ [][Next]_vars /\\ SF_progress(toggle)\n"))
     }
 
     @Test("fairness arguments must name a resolved current-state projection")
@@ -67,12 +66,20 @@ struct ProjectedFairnessTests {
             LocalOperator("Selected", body: .variable("progress"))
         ], .operatorApplication(.reference("Selected", arity: 0), [])))]
         let compiled = try local.compile()
-        let tla = try compiled.productExport().tlaBundle.tla
-        let clauses = tla.components(separatedBy: "\n  /\\ ").dropFirst().filter { $0.hasPrefix("WF_") }
-        try #require(clauses.count == 1)
-        // A local of a root expression is a top-level definition under its own name.
-        #expect(tla.contains("\nSelected == progress\n"))
-        #expect(clauses[0].hasPrefix("WF_(Selected)(Next)\n"))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        #expect(program.behavior.fairness.count == 1)
+        let model = try CheckedTurn(source: """
+            @TLAModel struct ProjectedLocal {
+                private(set) var progress = 0
+                private(set) var noise = 0
+                var Selected: Int { progress }
+                @Action mutating func toggle() { noise = 1 - noise }
+                @Fairness var weakSelected: FairnessRule<Action> { .weak(.next, on: Selected) }
+            }
+            """, declaration: "ProjectedLocal")
+        #expect(try model.definition("Selected") == "progress")
+        #expect(try model.definition("weakSelected") == "WF_Selected(Next)")
+        #expect(model.bundle.tla.components(separatedBy: "WF_").count == 2)
 
         for projection: StateExpr in [.variable("missing"), .nextState(.variable("progress"))] {
             var spec = try syntaxSource(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")

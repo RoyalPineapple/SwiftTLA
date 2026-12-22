@@ -1,4 +1,7 @@
 import SwiftTLACompilerSupport
+import SwiftTLACheckedModel
+import SwiftTLAExport
+import SwiftTLAGateCore
 import Foundation
 import Testing
 import SwiftBasicFormat
@@ -63,10 +66,9 @@ import SwiftSyntax
         #expect(machine.state.source == 7 && machine.state.earlier == 7 && machine.state.later == 7)
 
         // The machine runs the author's method, so only the TLA+ export has its own read declarations to check.
-        let rendered = try compiledFixture(EqualWriteReadModel.self, in: "OrderedStepFixtures.swift").render()
-        let action = try #require(rendered.actions.first { $0.sourceName == "copy" })
-        let module = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla)
-        let definition = try #require(module.split(separator: "\n").first { $0.hasPrefix("\(action.emittedBaseName) == ") })
+        let turn = try CheckedTurn(machine: EqualWriteReadModel.Machine.self, in: "OrderedStepFixtures.swift")
+        let action = try turn.action("copy")
+        let definition = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(action) == ") })
         let lets = #/\bLET ([A-Za-z_][A-Za-z_0-9]*) == ([A-Za-z_0-9]+) IN\b/#
         let tlaCaptures = definition.matches(of: lets).map { (name: String($0.1), value: String($0.2)) }
         try #require(tlaCaptures.count == 4)
@@ -76,21 +78,34 @@ import SwiftSyntax
 
     @Test("The checked repeated-write module matches normalized generated TLA")
     func renderedRepeatedWriteProofInput() throws {
-        let rendered = try compiledFixture(OrderedCopyModel.self, in: "OrderedStepFixtures.swift").render().tlaBundle.root.tla
+        let turn = try CheckedTurn(machine: OrderedCopyModel.Machine.self, in: "OrderedStepFixtures.swift")
+        #expect(try turn.arithmetic("repeatWrites") == [.intAdd, .intAdd])
+        #expect(turn.bundle.tla.contains("LET __write"))
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
-        let physicalModule = try ConfiguredInt64.checkingModuleComponents(rendered)
+
+        // The small model uses ordinary integers. Spell its same start as a difference
+        // of two wide literals as well, so the wire format remains covered.
+        let source = try String(contentsOf: testSourceFile("OrderedStepFixtures.swift"), encoding: .utf8)
+        let wide = source.replacingOccurrences(of: "private(set) var x = 1\n    private(set) var y = 0",
+            with: "private(set) var x = 9_223_372_036_854_775_807 - 9_223_372_036_854_775_806\n    private(set) var y = 0")
+        try #require(source != wide)
+        let result = Gate.check(source: wide, file: "OrderedStepFixtures.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.declarations.first { $0.record.name == "OrderedCopyModel" }).model
+        let physicalModule = try ConfiguredInt64.checkingModuleComponents(model.exportedForComparison().tla)
         _ = try #require(physicalModule.wire)
     }
 
     @Test("A later checked addition exports its failing operands")
     func laterAdditionFailure() throws {
-        let rendered = try compiledFixture(OrderedOverflowModel.self, in: "../../Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift").render()
-        let lines = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla).split(separator: "\n")
-        let laterFailure = try #require(lines.first { $0.hasPrefix("__SwiftTLAOverflowFailure0_1 ==") })
-        let operands = try #require(lines.first { $0.hasPrefix("__SwiftTLAOverflowOperands0_1 ==") })
-        #expect(laterFailure.contains("LET __atomic_0 == (count + 1)"))
-        #expect(operands.contains("<<__atomic_0, 1>>"))
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        let turn = try CheckedTurn(machine: OrderedOverflowModel.Machine.self, in: "../../Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift")
+        let failure = try turn.failure("advance")
+        let report = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failure) == ") })
+        let before = try turn.before("advance")
+        #expect(turn.bundle.tla.contains("\(before) == IF __SwiftIntCanAdd(count,"))
+        #expect(report.contains("\"integerOverflow.addition\", <<__SwiftIntAdd(count,"))
+        #expect(try turn.arithmetic("advance") == [.intAdd, .intAdd])
+        #expect(turn.exported.checks.invariants.map(\.text).contains("advance_defined"))
     }
 
     #if os(macOS) || os(Linux)
@@ -105,11 +120,13 @@ import SwiftSyntax
 
     @Test("Nested checked additions retain the selected failure in both outputs")
     func nestedAdditionFailure() throws {
-        let rendered = try compiledFixture(NestedAdditionOverflowModel.self, in: "OrderedStepFixtures.swift").render()
-        let definitions = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla).split(separator: "\n")
-        #expect(definitions.filter { $0.hasPrefix("__SwiftTLAOverflowFailure") }.count == 2)
-        #expect(definitions.contains { $0.hasPrefix("__SwiftTLAOverflowOperands0_1 ==") && $0.contains("count + 1") })
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        let turn = try CheckedTurn(machine: NestedAdditionOverflowModel.Machine.self, in: "OrderedStepFixtures.swift")
+        let failure = try turn.failure("advance")
+        let report = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failure) == ") })
+        #expect(try turn.arithmetic("advance") == [.intAdd, .intAdd])
+        #expect(report.components(separatedBy: "integerOverflow.addition").count == 3)
+        #expect(report.contains("<<__SwiftIntAdd(count,"))
+        #expect(turn.exported.checks.invariants.map(\.text).contains("advance_defined"))
     }
 
     @Test("Choices and following statements read their current branch values")
@@ -140,12 +157,38 @@ import SwiftSyntax
         #expect(graph.transitions.count == 2)
     }
 
+    @Test("A turn's assertion is an invariant of the state the turn starts from, and a false one leaves the turn no successor")
+    func assertionInvariantGuardsItsTurn() throws {
+        var machine = try #require(try ChosenAssertionModel.Machine.initialMachines().first)
+        let assertions: Set<ChosenAssertionModel.Machine.Property> = [.__pcal_assert_0, .__pcal_assert_1]
+        #expect(Set(ChosenAssertionModel.Machine.invariantProperties) == assertions)
+        #expect(try machine.violatedInvariants(checking: assertions, atLevel: 1).isEmpty)
+        try machine.step(.write)
+        #expect(machine.state.value == 1)
+        #expect(try machine.violatedInvariants(checking: assertions, atLevel: 2) == [.__pcal_assert_1])
+        // The choice of 3 fails the assertion and has no successor; the choice of 2 holds it and keeps its own.
+        #expect(try machine.successors(for: .choose).map(\.state.value) == [3])
+    }
+
     #if os(macOS) || os(Linux)
-    @Test("A Swift assert that fails in the author's turn stops the process")
-    func failingAssertionStops() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            _ = try? ReachabilityGraph.check(initialMachines: FailingAssertionModel.Machine.initialMachines(), maximumStates: 2)
+    // Each check runs in a child: a machine that ran the author's step into a false Swift assert would stop it.
+    @Test("A false assertion in the first turn is reported, and the author's step never runs into it")
+    func failingAssertionIsReported() async {
+        await #expect(processExitsWith: .success) {
+            let result = try ReachabilityGraph.check(initialMachines: FailingAssertionModel.Machine.initialMachines(), maximumStates: 2)
+            guard case .counterexample(let witness) = result else { preconditionFailure("expected a counterexample") }
+            precondition(witness.violations == [.invariant(.__pcal_assert_0)])
+            precondition(witness.trace.count == 1)
+        }
+    }
+
+    @Test("A full check reports the assertion that one choice of a later turn breaks")
+    func chosenAssertionIsReported() async {
+        await #expect(processExitsWith: .success) {
+            let result = try ReachabilityGraph.check(initialMachines: ChosenAssertionModel.Machine.initialMachines(), maximumStates: 8)
+            guard case .counterexample(let witness) = result else { preconditionFailure("expected a counterexample") }
+            precondition(witness.violations == [.invariant(.__pcal_assert_1)])
+            precondition(witness.trace.map(\.action) == [nil, .write])
         }
     }
     #endif
@@ -206,8 +249,8 @@ import SwiftSyntax
         let source = """
         @TLAModel
         struct BranchingCall {
-            var value = 0
-            @Process static func run() async throws {
+            private(set) var value = 0
+            @Process private static func run() async throws {
                 if try await choose() {
                     try await start()
                     try await copy(7)
@@ -216,19 +259,23 @@ import SwiftSyntax
                 }
                 try await finish()
             }
-            @Step func choose() -> Bool { value == 0 }
-            @Step func start() {}
-            mutating func copy(_ input: Int) async { await write(input) }
-            @Step mutating func write(_ input: Int) { value = input }
-            @Step func skip() {}
-            @Step func finish() {}
+            @Step private func choose() -> Bool { value == 0 }
+            @Step private func start() {}
+            private mutating func copy(_ input: Int) async { await write(input) }
+            @Step private mutating func write(_ input: Int) { value = input }
+            @Step private func skip() {}
+            @Step private func finish() {}
         }
         """
+        let message = "A procedure call must return to the next awaited step in source order."
+        let result = Gate.check(source: source, file: "BranchingCall.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message == message })
         do {
             _ = try CompiledModel(source: source, declarationNamed: "BranchingCall")
             Issue.record("Accepted a procedure call that would return to the other branch")
         } catch {
-            #expect(String(describing: error).contains("A procedure call must return to the next awaited step in source order."))
+            #expect(String(describing: error).contains(message))
         }
     }
 

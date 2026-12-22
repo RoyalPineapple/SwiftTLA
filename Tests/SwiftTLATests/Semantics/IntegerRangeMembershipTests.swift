@@ -32,8 +32,8 @@ struct IntegerRangeMembershipTests {
 
     @Test("generated range membership matches independent ascending and empty bounds")
     func matchesIndependentBounds() throws {
-        let compilation = try syntaxSpecification(IntegerRangeMembershipModel.self, in: Self.fixtures)
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let model = try compiledFixture(IntegerRangeMembershipModel.self, in: Self.fixtures)
+        let program = model.program
         let checkedQuery = try membershipQuery("check", in: program)
         let lowerBinder = try #require(program.layout.parameters.first { $0.reference.name == "lower" }).binder
         let upperBinder = try #require(program.layout.parameters.first { $0.reference.name == "upper" }).binder
@@ -49,7 +49,7 @@ struct IntegerRangeMembershipTests {
                     #expect(machine.state.result == (lower <= value && value <= upper))
                     let bindings = CompiledBindings().binding(.integer(lower), to: lowerBinder)
                         .binding(.integer(upper), to: upperBinder).binding(.integer(value), to: valueBinder)
-                    let evaluator = IREvaluator(variableValues: [:], operators: compilation.semantics.operators,
+                    let evaluator = IREvaluator(variableValues: [:], operators: model.specification.semantics.operators,
                         functions: program.functions, bindings: bindings)
                     #expect(try evaluator.evaluate(checkedQuery) == .boolean(lower <= value && value <= upper))
                 }
@@ -62,14 +62,14 @@ struct IntegerRangeMembershipTests {
         var machine = try IntegerRangeMembershipModel.Machine.makeMachine(configuration: .init(lower: 0, upper: 0, value: 4))
         try machine.send(.large)
         #expect(machine.state.result)
-        let compilation = try syntaxSpecification(IntegerRangeMembershipModel.self, in: Self.fixtures)
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let model = try compiledFixture(IntegerRangeMembershipModel.self, in: Self.fixtures)
+        let program = model.program
         let query = try membershipQuery("large", in: program)
         var bindings = CompiledBindings()
         for parameter in program.layout.parameters {
             bindings = bindings.binding(.integer(parameter.reference.name == "value" ? 4 : 0), to: parameter.binder)
         }
-        let evaluator = IREvaluator(variableValues: [:], operators: compilation.semantics.operators,
+        let evaluator = IREvaluator(variableValues: [:], operators: model.specification.semantics.operators,
             functions: program.functions, bindings: bindings)
         #expect(try evaluator.evaluate(query) == .boolean(true))
         try #require(query.operation == .in && query.children.count == 2)
@@ -109,37 +109,32 @@ struct IntegerRangeMembershipTests {
 
     @Test("formal range membership preserves child failures independently of enumeration width")
     func preservesFailures() throws {
-        let compilation = try syntaxSpecification(IntegerRangeMembershipModel.self, in: Self.fixtures)
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let model = try compiledFixture(IntegerRangeMembershipModel.self, in: Self.fixtures)
+        let program = model.program
         let zero = try #require(program.layout.variables.first { $0.declaration.name == "zero" }).id
         var bindings = CompiledBindings()
         for parameter in program.layout.parameters {
             bindings = bindings.binding(.integer(0), to: parameter.binder)
         }
         let evaluator = IREvaluator(variableValues: [zero: .integer(0)],
-            operators: compilation.semantics.operators, functions: program.functions, bindings: bindings)
-        let output = try program.renderModule()
-        let aggregate = try #require(output.evaluationFailureDeclarations.first {
-            $0.hasPrefix("__SwiftTLAEvaluationOK ==")
-        })
-        #expect(output.configuration.intrinsicInvariants.contains("__SwiftTLAEvaluationOK"))
+            operators: model.specification.semantics.operators, functions: program.functions, bindings: bindings)
+        let source = try String(contentsOf: testSourceFile(Self.fixtures), encoding: .utf8)
+        let turn = try CheckedTurn(source: source, declaration: "IntegerRangeMembershipModel",
+            values: ["lower": "1", "upper": "2", "value": "2"])
+        #expect(turn.bundle.usesConfiguredInt64)
+        #expect(try turn.definition("large").contains("__SwiftIntLessEqual"))
+        #expect(try turn.definition("check").contains("__SwiftIntLess(value,"))
+        let config = try #require(turn.bundle.root.cfg)
         for name in ["overflow", "candidateFailure", "lowerFailure", "upperFailure"] {
-            let action = try #require(program.behavior.actions.first {
-                $0.declaration.name == name
-            })
             let query = try membershipQuery(name, in: program)
             #expect(throws: EvalError.divisionByZero, "Compiled membership must retain \(name)'s child failure") {
                 try evaluator.evaluate(query)
             }
-            let division = "__SwiftTLADivisionByZeroFailure\(action.id.ordinal)"
-            let failure = "__SwiftTLAAnyEvaluationFailure\(action.id.ordinal)"
-            #expect(output.evaluationFailureDeclarations.contains {
-                $0.hasPrefix("\(division) ==") && output.renderedModuleSource.contains($0)
-            }, "The emitted failure protocol must retain \(name)'s division failure")
-            #expect(output.evaluationFailureDeclarations.contains {
-                $0.hasPrefix("\(failure) ==") && output.renderedModuleSource.contains($0)
-            }, "The emitted failure protocol must retain \(name)'s aggregate")
-            #expect(aggregate.contains("~(\(failure))"), "The checking invariant must cover \(name)")
+            let safe = try turn.safety(name)
+            #expect(try turn.definition(safe).contains("zero /= "))
+            #expect(try turn.definition(turn.failure(name)).contains(#"<<"divisionByZero", <<zero>>>>"#))
+            #expect(try turn.definition(name).contains("IF " + safe + " THEN"))
+            #expect(config.contains("INVARIANT " + name + "_defined"))
         }
     }
 

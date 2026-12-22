@@ -40,6 +40,7 @@ struct CounterexampleReplayTests {
         #expect(replay.machine.state.value == 2)
         #expect(start.state.value == 0)
         #expect(witness.violations == [.invariant(.Safe)])
+        #expect(Machine.authoredBranchLocations.count == 2)
         #expect(replay.yields(at: 0).isEmpty)
         #expect(!replay.hasCompleteYieldEvidence(at: 0))
         #expect(replay.hasCompleteYieldEvidence(at: 2))

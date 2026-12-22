@@ -22,8 +22,12 @@ enum LinkedBellOut: Hashable, Sendable {
 @TLAModel(outputs: LinkedChimeOut.self)
 struct LinkedChime {
     private(set) var heard = 0
+    private(set) var accepted = 0
+
+    @Invariant var onePerRequest: Bool { heard == accepted }
 
     @Action mutating func hear() throws {
+        accepted += 1
         heard += 1
         outputs.chimed(count: heard)
     }
@@ -40,6 +44,8 @@ enum LinkedChimeOut: Hashable, Sendable {
 struct LinkedDoorbell {
     @Owned private(set) var bell = LinkedBell()
     @Linked var chime = LinkedChime()
+    private(set) var confirmed = 0
+    private(set) var deliveries = 0
 
     @Action mutating func press() throws {
         try bell.press()
@@ -55,11 +61,14 @@ struct LinkedDoorbell {
     @Outputs(of: \Self.$chime)
     private mutating func chimeSaid(_ output: LinkedChimeOut) {
         switch output {
-        case .chimed(let count): outputs.chimed(count: count)
+        case .chimed(let count):
+            deliveries += 1
+            confirmed = count
+            outputs.chimed(count: count)
         }
     }
 
-    @Invariant var heardNoMoreThanRung: Bool { look($chime.heard) <= bell.rings }
+    @Invariant var confirmationsMatch: Bool { confirmed == deliveries && deliveries <= bell.rings }
 }
 
 /// The same two members, both owned: the ring is heard inside the step of the press, and the chime's answer leaves
@@ -110,6 +119,8 @@ struct LinkedDoorbellHouse {
 struct RoomyLinkedDoorbell {
     @Owned private(set) var bell = LinkedBell()
     @Linked(capacity: 2) var chime = LinkedChime()
+    private(set) var confirmed = 0
+    private(set) var deliveries = 0
 
     @Action mutating func press() throws {
         try bell.press()
@@ -125,9 +136,12 @@ struct RoomyLinkedDoorbell {
     @Outputs(of: \Self.$chime)
     private mutating func chimeSaid(_ output: LinkedChimeOut) {
         switch output {
-        case .chimed(let count): outputs.chimed(count: count)
+        case .chimed(let count):
+            deliveries += 1
+            confirmed = count
+            outputs.chimed(count: count)
         }
     }
 
-    @Invariant var heardNoMoreThanRung: Bool { look($chime.heard) <= bell.rings }
+    @Invariant var confirmationsMatch: Bool { confirmed == deliveries && deliveries <= bell.rings }
 }

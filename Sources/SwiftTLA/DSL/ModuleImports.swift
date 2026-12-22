@@ -73,29 +73,12 @@ package struct FormalModuleInstance: SpecComponent, Sendable, Equatable {
     lhs.name == rhs.name && lhs.module.name == rhs.module.name && lhs.arguments == rhs.arguments
   }
 
-  package var reference: FormalModuleInstanceReference {
-    .init(instance: self)
-  }
-
   /// References one operator through this instance's TLA+ namespace.
   ///
   /// The expression exports as `Name!Operator(...)` and the checker resolves
   /// it against this instance's separately declared module.
   package func call(_ operatorName: String, _ arguments: StateExpr...) -> StateExpr {
     .recursiveCall("\(name)!\(operatorName)", arguments)
-  }
-}
-
-/// A source-model reference to one declared module instance.
-package struct FormalModuleInstanceReference: Sendable, Equatable {
-  package let namespace: String
-
-  package init(instance: FormalModuleInstance) {
-    self.namespace = instance.name
-  }
-
-  package func resolves(_ instance: FormalModuleInstance) -> Bool {
-    namespace == instance.name
   }
 }
 

@@ -2,7 +2,6 @@ import Crypto
 import Dispatch
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 
 package struct ValidationEvidenceComparisonReport: Codable, Sendable {
     package let schema: String
@@ -73,17 +72,19 @@ package enum ValidationEvidenceComparison {
         let input: URL
         let caseID: String
         let actions: [RenderedAction]
+        let position: PositionProjection?
         let directory: URL
         private let maximumStates: Int
         private let graphSHA256: String
 
         package init(
             native: URL, oracle: URL, caseID: String, maximumStates: Int,
-            actions: [RenderedAction], directory: URL, executable: URL? = nil
+            actions: [RenderedAction], position: PositionProjection? = nil, directory: URL, executable: URL? = nil
         ) throws {
             self.input = oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz")
             self.caseID = caseID
             self.actions = actions
+            self.position = position
             self.directory = directory
             self.maximumStates = maximumStates
             let decoder = JSONDecoder()
@@ -95,7 +96,7 @@ package enum ValidationEvidenceComparison {
             graphSHA256 = try SHA256.hex(Data(contentsOf: input, options: .mappedIfSafe))
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             try measured("shared generated TLC spool") {
-                _ = try spoolTLC(input, caseID: caseID, actions: actions, in: directory, executable: executable, kind: "native")
+                _ = try spoolTLC(input, caseID: caseID, actions: actions, in: directory, executable: executable, kind: "native", position: position)
             }
             try requireMatchingGraph()
         }
@@ -134,7 +135,8 @@ package enum ValidationEvidenceComparison {
     package static func compareTLCGraphs(
         caseID: String, generated: URL, reference: URL,
         actions: [RenderedAction], in directory: URL, maximumGeneratedStates: Int,
-        spoolExecutable: URL? = nil, prepared: GeneratedSpool? = nil, referenceKind: String = "reference"
+        spoolExecutable: URL? = nil, prepared: GeneratedSpool? = nil, referenceKind: String = "reference",
+        position: PositionProjection? = nil
     ) throws -> String? {
         let generatedRoot = directory.appendingPathComponent("generated-graph-spool")
         let referenceRoot = directory.appendingPathComponent("reference-graph-spool")
@@ -150,7 +152,7 @@ package enum ValidationEvidenceComparison {
         let referenceSpoolKind = unnamed ? referenceKind + unnamedKindSuffix : referenceKind
         let generatedGraph = try measured("generated TLC spool") {
             try spoolTLC(generated, caseID: caseID, actions: actions,
-                in: generatedRoot, executable: spoolExecutable, kind: generatedKind, prepared: prepared)
+                in: generatedRoot, executable: spoolExecutable, kind: generatedKind, prepared: prepared, position: position)
         }
         try requireGeneratedStateBudget(generatedGraph, maximumStates: maximumGeneratedStates)
         let referenceGraph = try measured("reference TLC spool") {
@@ -193,7 +195,7 @@ package enum ValidationEvidenceComparison {
 
     package static func compare<Scenario: ModelValidationScenario>(
         scenario: Scenario, caseID: String, native: URL, oracle: URL,
-        actions: [RenderedAction], rendered supplied: RenderedSpecification? = nil, to directory: URL, spoolExecutable: URL? = nil,
+        actions: [RenderedAction], rendered supplied: (any GraphSpecification)? = nil, to directory: URL, spoolExecutable: URL? = nil,
         prepared: GeneratedSpool? = nil, stateComparison: NativeStateComparison? = nil
     ) throws -> ValidationEvidenceComparisonReport {
         let decoder = JSONDecoder()
@@ -262,7 +264,7 @@ package enum ValidationEvidenceComparison {
                     try spoolTLC(
                         oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz"),
                         caseID: caseID, actions: actions, in: tlcRoot,
-                        executable: spoolExecutable, kind: "native", prepared: prepared)
+                        executable: spoolExecutable, kind: "native", prepared: prepared, position: supplied?.positionProjection)
                 }
                 try requireGeneratedStateBudget(tlcGraph, maximumStates: tlc.maximumStates)
                 difference = try measured("complete graph") {
@@ -449,12 +451,13 @@ package enum ValidationEvidenceComparison {
     }
 
     package static func writeTLCSpool(
-        _ input: URL, caseID: String, actions: [RenderedAction], kind: String = "upstream", in directory: URL
+        _ input: URL, caseID: String, actions: [RenderedAction], kind: String = "upstream", position: PositionProjection? = nil, in directory: URL
     ) throws {
         let unnamed = kind.hasSuffix(unnamedKindSuffix)
         let baseKind = unnamed ? String(kind.dropLast(unnamedKindSuffix.count)) : kind
         let spool = try readTLC(input, caseID: caseID, actions: actions,
-            includeSourceNames: baseKind == "reference", unnamedActions: unnamed, in: directory)
+            includeSourceNames: baseKind == "reference", unnamedActions: unnamed,
+            position: baseKind == "reference" ? nil : position, in: directory)
         try writeManifest(spool, in: directory)
     }
 
@@ -499,7 +502,7 @@ package enum ValidationEvidenceComparison {
 
     private static func readBinary(
         _ url: URL, caseID: String, actions: [RenderedAction], producer: UInt8, expectedComplete: Bool,
-        includeSourceNames: Bool = false, unnamedActions: Bool = false, in directory: URL
+        includeSourceNames: Bool = false, unnamedActions: Bool = false, position: PositionProjection? = nil, in directory: URL
     ) throws -> Spool {
         let states = stateBucketURLs(in: directory)
         let initial = directory.appendingPathComponent("initial.raw")
@@ -625,7 +628,11 @@ package enum ValidationEvidenceComparison {
                     let mapped = try CanonicalBinaryState.mappingUpstreamValues(
                         CanonicalBinaryState.mappingUpstreamTuples(input, layouts: referenceTuples),
                         constants: referenceConstants, variants: referenceVariants, values: referenceValues)
-                    key = try referenceRecord.map { try CanonicalBinaryState.wrappingIndexedField(in: mapped, layout: $0) } ?? mapped
+                    if let position {
+                        key = try CanonicalBinaryState.mappingPosition(mapped, position)
+                    } else {
+                        key = try referenceRecord.map { try CanonicalBinaryState.wrappingIndexedField(in: mapped, layout: $0) } ?? mapped
+                    }
                 }
                 catch { throw ValidationEvidenceComparisonError.invalidEvidence("binary state key") }
                 pendingRepresentative = CanonicalBinaryState.isView(key) ? identity : nil
@@ -800,10 +807,11 @@ package enum ValidationEvidenceComparison {
         }
     }
 
-    private static func spoolTLC(_ input: URL, caseID: String, actions: [RenderedAction],
-        in directory: URL, executable: URL?, kind: String, prepared: GeneratedSpool? = nil) throws -> Spool {
+    private static func spoolTLC(
+        _ input: URL, caseID: String, actions: [RenderedAction],
+        in directory: URL, executable: URL?, kind: String, prepared: GeneratedSpool? = nil, position: PositionProjection? = nil) throws -> Spool {
         if let prepared, kind != "reference", !kind.hasSuffix(unnamedKindSuffix), prepared.input == input,
-           prepared.caseID == caseID, prepared.actions == actions {
+           prepared.caseID == caseID, prepared.actions == actions, prepared.position == position {
             try prepared.materialize(in: directory, consuming: kind == "upstream")
             return try readManifest(in: directory)
         }
@@ -811,7 +819,7 @@ package enum ValidationEvidenceComparison {
             try runSpool(executable, arguments: ["compare", "spool-tlc", "--kind", kind,
                 "--case", caseID, "--input", input.path, "--output", directory.path])
         } else {
-            try writeTLCSpool(input, caseID: caseID, actions: actions, kind: kind, in: directory)
+            try writeTLCSpool(input, caseID: caseID, actions: actions, kind: kind, position: position, in: directory)
         }
         return try readManifest(in: directory)
     }
@@ -868,14 +876,14 @@ package enum ValidationEvidenceComparison {
 
     private static func readTLC(
         _ url: URL, caseID: String, actions: [RenderedAction],
-        includeSourceNames: Bool, unnamedActions: Bool = false, in directory: URL
+        includeSourceNames: Bool, unnamedActions: Bool = false, position: PositionProjection? = nil, in directory: URL
     ) throws -> Spool {
         guard url.pathExtension == "bin" || url.lastPathComponent.hasSuffix(".bin.gz") else {
             throw ValidationEvidenceComparisonError.invalidEvidence("TLC binary evidence required")
         }
         return try readBinary(url, caseID: caseID, actions: actions,
             producer: 1, expectedComplete: true, includeSourceNames: includeSourceNames,
-            unnamedActions: unnamedActions, in: directory)
+            unnamedActions: unnamedActions, position: position, in: directory)
     }
     private static func resolvedAction(name: String, location: String,
         declared: [String: Set<String>]) throws -> String {

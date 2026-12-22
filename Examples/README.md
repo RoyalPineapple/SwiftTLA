@@ -36,6 +36,12 @@ Use the [pinned inventory](Verification/UpstreamExamples/inventory.json) to find
 
 At [`e49bb98b`](https://github.com/tlaplus/Examples/tree/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications), the two PlusCal Dining Philosophers cases use `DiningPhilosophersPCal` and `APDiningPhilosophersPCal`. The direct TLA+ version uses strong fairness per seat. Its animation selects the same transitions without the named properties. The animation alias affects upstream display only. Upstream retired the EWD840 JSON export. Case `ewd840-json-0` keeps the [earlier module](https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/EWD840_json.tla), CFG and both imports at that revision as a historical regression.
 
+## What the build checks
+
+Both this package and the repository’s optional examples build apply `SwiftTLAGate` to `UpstreamPorts`. The plugin checks the whole target, including models that use `@PortModel` and the German protocol’s shared value types. It writes the TLA+ modules and a record of the accepted Swift declarations to the build folder. This step does not run TLC.
+
+When you copy a model into a client, add the plugin once to the target that declares the model. A separate test target can call `#check` without applying the plugin again. If the record is missing or out of date, the test reports a warning and still checks the model. See [setting up the model target](../Documentation/GettingStarted.md#try-it-in-swift).
+
 ## Inspecting a configuration
 
 From the repository root, build once and run the executable from this package. Exporting writes the generated module, selected CFG and imports without running TLC.

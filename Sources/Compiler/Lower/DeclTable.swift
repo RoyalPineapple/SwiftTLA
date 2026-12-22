@@ -1,4 +1,6 @@
 import SwiftTLA
+import struct SwiftTLACheckedModel.Model
+import enum SwiftTLAGateCore.Gate
 
 package struct CompiledDeclaration: Hashable, Sendable {
     package enum Kind: String, Hashable, Sendable {
@@ -35,7 +37,6 @@ package struct CompiledVariableLayout: Hashable, Sendable {
     package let generatedSwiftType: String?
     package let resolvedValueType: CompiledValueType?
     package let authoredSwiftType: AuthoredSwiftType?
-    package fileprivate(set) var preferredValue: CompiledValue?
     package fileprivate(set) var formalName: String
     package var exposesPublicState: Bool { declaration.origin == .source }
 
@@ -76,6 +77,12 @@ struct CompiledProcedureLayout: Hashable, Sendable {
 package struct CompiledControlLocation: Hashable, Sendable {
     package let id: ControlLocationID
     package let owner: ControlOwner
+
+    var isTerminal: Bool {
+        guard case .generated(_, let purpose) = owner else { return false }
+        return purpose == CompilerControlSymbol.done.rawValue
+    }
+
     package let sourceName: String
     package let renderedName: String
     package var formalName: String
@@ -91,7 +98,7 @@ struct CompiledModuleInstanceLayout: Hashable, Sendable {
 package struct DeclTable: Hashable, Sendable {
     package private(set) var specificationName = "Spec"
     package var properties: [CompiledPropertyLayout] {
-        stateProperties + temporalProperties + refinementProperties + generatedRefinementProperties
+        stateProperties + temporalProperties + generatedRefinementProperties
     }
 
     package func propertyDisplayName(_ id: PropertyID) -> String? {
@@ -100,13 +107,9 @@ package struct DeclTable: Hashable, Sendable {
     }
 
     package let parameters: [CompiledParameterLayout]
-    package let checkingRegisters: [CompiledCheckingRegisterLayout]
     package private(set) var variables: [CompiledVariableLayout]
-    // A selected empty State has no field on which to store its preference.
-    private(set) var hasEmptyPreferredStart = false
     private(set) var stateProperties: [CompiledPropertyLayout]
     private(set) var temporalProperties: [CompiledPropertyLayout]
-    private(set) var refinementProperties: [CompiledPropertyLayout]
     private(set) var generatedRefinementProperties: [CompiledPropertyLayout]
     let procedures: [CompiledProcedureLayout]
     package let controlLocations: [CompiledControlLocation]
@@ -115,10 +118,6 @@ package struct DeclTable: Hashable, Sendable {
     /// Each table is one pass over its source array, and renaming keeps the order. So a table and its source array
     /// agree by position, which is how the lowerer pairs a declaration with the identity given to it here.
     init(source spec: TLASpec) {
-        checkingRegisters = spec.checkingRegisters.enumerated().map {
-            .init(id: CheckingRegisterID(ordinal: $0.offset), reference: $0.element.reference,
-                swiftType: $0.element.swiftType)
-        }
         parameters = spec.parameters.enumerated().map {
             .init(binder: BinderID(ordinal: $0.offset), reference: $0.element.reference,
                 swiftType: $0.element.swiftType)
@@ -159,14 +158,8 @@ package struct DeclTable: Hashable, Sendable {
             )
         }
         let temporalPropertyCount = temporalProperties.count
-        refinementProperties = spec.refinements.enumerated().map { ordinal, refinement in
-            .init(id: .init(ordinal: statePropertyCount + temporalPropertyCount + ordinal),
-                declaration: .init(kind: .refinement, name: refinement.name, sourceOffset: nil),
-                reference: refinement.reference)
-        }
-        let formalRefinementCount = refinementProperties.count
         generatedRefinementProperties = spec.generatedRefinements.enumerated().map { ordinal, refinement in
-            .init(id: .init(ordinal: statePropertyCount + temporalPropertyCount + formalRefinementCount + ordinal),
+            .init(id: .init(ordinal: statePropertyCount + temporalPropertyCount + ordinal),
                 declaration: .init(kind: .refinement, name: refinement.name, sourceOffset: nil),
                 reference: refinement.reference)
         }
@@ -204,13 +197,10 @@ package struct DeclTable: Hashable, Sendable {
     mutating func resolvePropertyNames(
         reserving names: Set<String>, actionDeclarations: [CompiledDeclaration], directBehavior: Bool = false
     ) {
-        if directBehavior, !names.contains("Spec"),
-           generatedRefinementProperties.contains(where: { $0.declaration.name == "Spec" }) {
-            let taken = names.union(declarations(including: actionDeclarations).map(\.name))
-            specificationName = "SwiftTLABehavior"
-            while taken.contains(specificationName) { specificationName += "_" }
-        }
-        let reserved = names.union(["Init", "Next", specificationName, "vars"])
+        specificationName = behaviorOperatorName(
+            preservingRefinementSpec: directBehavior && generatedRefinementProperties.contains(where: { $0.declaration.name == "Spec" }),
+            reserving: names, avoiding: Set(declarations(including: actionDeclarations).map(\.name)))
+        let reserved = names.union(["Init", "Next", specificationName, "vars"]).union(tlcDirectiveNames)
         var used = reserved.union(properties.map(\.declaration.name))
         func resolve(_ property: CompiledPropertyLayout) -> CompiledPropertyLayout {
             let stem = tlaDeclarationStem(property.declaration.name)
@@ -227,32 +217,7 @@ package struct DeclTable: Hashable, Sendable {
         }
         stateProperties = stateProperties.map(resolve)
         temporalProperties = temporalProperties.map(resolve)
-        refinementProperties = refinementProperties.map(resolve)
         generatedRefinementProperties = generatedRefinementProperties.map(resolve)
-    }
-
-    mutating func bindPreferredStart(
-        _ start: [(field: String, value: StateExpr)], folding: (StateExpr, String) throws -> CompiledValue
-    ) throws {
-        func failure(_ field: String, actual: String) -> CompilationDiagnostic {
-            .init(code: .invalidFormalDeclaration, stage: .lowering, path: "variables.\(field).preferredStart",
-                expected: "exactly one preferred value for each public State field",
-                actual: actual, nextSafeAction: "Supply a complete preferred State with only its declared fields.")
-        }
-
-        var unbound = Dictionary(uniqueKeysWithValues: variables.filter(\.exposesPublicState).map {
-            ($0.declaration.name, $0.id)
-        })
-        for (field, expression) in start {
-            guard let id = unbound.removeValue(forKey: field) else {
-                throw failure(field, actual: "a repeated or undeclared public State field")
-            }
-            variables[id.ordinal].preferredValue = try folding(expression, "variables.\(field).preferredStart")
-        }
-        if let missing = unbound.values.min(by: { $0.ordinal < $1.ordinal }) {
-            throw failure(variables[missing.ordinal].declaration.name, actual: "no preferred value")
-        }
-        hasEmptyPreferredStart = start.isEmpty
     }
 
     mutating func resolveVariableNames(reserving names: Set<String>) {
@@ -406,7 +371,7 @@ package struct DeclTable: Hashable, Sendable {
                 )
             )
         }
-        if hasProgramCounter, labels.contains(where: { $0.sourceName == CompilerControlSymbol.done.rawValue }) == false {
+        if hasProgramCounter, !labels.contains(where: \.isTerminal) {
             labels.append(
                 .init(
                     id: .init(ordinal: labels.count),
@@ -417,16 +382,8 @@ package struct DeclTable: Hashable, Sendable {
                 )
             )
         }
-        let counts = Dictionary(grouping: labels, by: \.sourceName).mapValues(\.count)
-        var used = Set(labels.map(\.sourceName))
-        for index in labels.indices {
-            let source = labels[index].sourceName
-            // A label also becomes an action name in the exported module.
-            guard counts[source, default: 0] > 1 || tlaDeclarationStem(source) != source else { continue }
-            var name = "__pcal_location_\(index)"
-            while !used.insert(name).inserted { name += "_" }
-            labels[index].formalName = name
-        }
+        let formal = Gate.formalLocations(labels.map { $0.isTerminal ? Model.Process.finished : $0.sourceName })
+        for index in labels.indices { labels[index].formalName = formal[index] }
         return labels
     }
 

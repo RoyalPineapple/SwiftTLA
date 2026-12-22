@@ -63,7 +63,6 @@ func withSerializedExternalPackageBuild<Value>(_ body: () throws -> Value) rethr
 
 /// The products of the external consumer package that need the strict settings its manifest gives them.
 private let strictExternalConsumers: Set<String> = ["GeneratedTypedSurface", "InvalidEffectSessionTransfer"]
-private let compilerExternalConsumers: Set<String> = ["ConfiguredPopulationConsumer"]
 
 /// Compiles one product of the external consumer package against this test run's own build of SwiftTLA.
 /// The clean build of that package from outside, through SwiftPM, runs once in CI's portable job.
@@ -75,7 +74,7 @@ private func compileExternalConsumer(_ product: String, run: Bool, arguments: [S
         // Each product is top-level code, as SwiftPM compiles an executable target without `@main`.
         inputs: inputs, moduleName: product, parseAsLibrary: false,
         strict: strictExternalConsumers.contains(product),
-        usingCompiler: compilerExternalConsumers.contains(product), packageInternal: false, run: run, arguments: arguments)
+        packageInternal: false, run: run, arguments: arguments)
 }
 
 func buildExternalConsumer(_ product: String) throws -> (status: Int32, output: String) {
@@ -90,9 +89,8 @@ func runExternalConsumer(_ product: String, arguments: [String] = []) throws -> 
 private final class ExternalConsumerBundleAnchor: NSObject {}
 #endif
 
-func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = false, usingCompiler: Bool = false) throws -> (status: Int32, output: String) {
-    try runExternalGeneratedConsumer(files: [("GeneratedConsumer.swift", source)], packageInternal: packageInternal,
-        usingCompiler: usingCompiler)
+func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = false) throws -> (status: Int32, output: String) {
+    try runExternalGeneratedConsumer(files: [("GeneratedConsumer.swift", source)], packageInternal: packageInternal)
 }
 
 struct ExternalConsumerBuildMeasurement {
@@ -127,7 +125,7 @@ func benchmarkSeed() -> Int {
 /// Compiles the files as one module, in the given order. The driver type-checks each file in its own job,
 /// so a declaration from one file is first seen from inside another.
 func runExternalGeneratedConsumer(files: [(name: String, source: String)], packageInternal: Bool = false,
-                                  usingCompiler: Bool = false, run: Bool = true,
+                                  run: Bool = true,
                                   linkedLibrary: (module: String, plugin: String)? = nil,
                                   benchmark: ExternalConsumerBenchmark? = nil,
                                   recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil) throws -> (status: Int32, output: String) {
@@ -146,13 +144,13 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
     }
     return try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
-        usingCompiler: usingCompiler, packageInternal: packageInternal, run: run, linkedLibrary: linkedLibrary,
+        packageInternal: packageInternal, run: run, linkedLibrary: linkedLibrary,
         benchmark: benchmark, recordBuild: recordBuild)
 }
 
 private func compileAgainstTestProducts(
     inputs: [URL], moduleName: String, parseAsLibrary: Bool, strict: Bool,
-    usingCompiler: Bool, packageInternal: Bool, run: Bool,
+    packageInternal: Bool, run: Bool,
     arguments: [String] = [], linkedLibrary: (module: String, plugin: String)? = nil,
     benchmark: ExternalConsumerBenchmark? = nil,
     recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil
@@ -174,12 +172,6 @@ private func compileAgainstTestProducts(
         #if os(Linux)
         if linksSwiftTLA { names.append("CryptoBoringWrapper") }
         #endif
-        if usingCompiler {
-            names += ["SwiftTLACompiler", "SwiftTLACompilerSupport", "SwiftTLAGateCore", "SwiftTLACheckedModel",
-                      "SwiftOperators", "SwiftBasicFormat", "SwiftDiagnostics",
-                      "SwiftParser", "SwiftParserDiagnostics", "SwiftSyntaxBuilder", "SwiftSyntax",
-                      "SwiftSyntax509", "SwiftSyntax510", "SwiftSyntax600", "SwiftSyntax601", "SwiftSyntax602"]
-        }
         var plugins = linksSwiftTLA && benchmark?.loadsModelPlugins != false
             ? ["SwiftTLADeclarationPlugin", "SwiftTLAModelPlugin"] : []
         if let linkedLibrary {
@@ -227,9 +219,8 @@ private func compileAgainstTestProducts(
         var linkInputs = swiftLinkInputs
         var linkerFlags: [String] = []
         #endif
-        // The syntax libraries' C shims ship as checkout headers plus one object each.
+        // TLAPlusSyntax ships its C shim as checkout headers plus one object.
         let shims = (linksSwiftTLA ? [("TLAPlusSyntax", "_TLAPlusSyntaxCShims")] : [])
-            + (usingCompiler ? [("swift-syntax", "_SwiftSyntaxCShims")] : [])
         for (package, target) in shims {
             var directory = products
             let headers = "checkouts/\(package)/Sources/\(target)/include"
@@ -374,39 +365,16 @@ private func runExternalConsumerProcess(_ command: [String]) throws -> (status: 
 }
 
 extension CompiledModel {
-    /// Legacy source fixtures exercise internal lowering without using the public authoring boundary.
-    init<D: DeclGroupSyntax & NamedDeclSyntax>(fixtureDeclaration: D, fileName: String = "<source>",
-        fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
-    ) throws {
-        do {
-            try ModelSourceCompiler.requireStructAuthoring(fixtureDeclaration)
-        } catch {
-            try self.init(uncheckedDeclaration: fixtureDeclaration, fileName: fileName, fileID: fileID, linked: linked)
-            return
-        }
-        try self.init(declaration: fixtureDeclaration, fileName: fileName, fileID: fileID, linked: linked)
-    }
-
     init(fixtureSource source: String, declarationNamed name: String, fileName: String = "<source>",
         fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
     ) throws {
-        self = try AuthoredSwiftSource.withCompilerStack {
-            let declaration = try Self.sourceDeclaration(in: source, named: name)
-            return try Self(fixtureDeclaration: declaration, fileName: fileName, fileID: fileID, linked: linked)
-        }
-    }
-
-    init(fixtureContentsOf file: URL, declarationNamed name: String,
-        fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
-    ) throws {
-        try self.init(fixtureSource: String(contentsOf: file, encoding: .utf8), declarationNamed: name,
-            fileName: file.path, fileID: fileID, linked: linked)
+        try self.init(source: source, declarationNamed: name, fileName: fileName, fileID: fileID, linked: linked)
     }
 }
 
 func compiledFixture<Model>(_ model: Model.Type, in path: String) throws -> CompiledModel {
     let source = testSourceFile(path)
-    return try CompiledModel(fixtureContentsOf: source, declarationNamed: String(describing: model))
+    return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model))
 }
 
 /// The compilation a fixture model's generated machine was built from: the syntax parser's
@@ -419,27 +387,4 @@ func syntaxSpecification<Model>(_ model: Model.Type, in path: String) throws -> 
 /// machine was compiled from, not the runtime value of `Model.spec`.
 func syntaxSource<Model>(_ model: Model.Type, in path: String) throws -> TLASpec {
     try compiledFixture(model, in: path).parsedSpecification
-}
-
-extension LoweredModule {
-    /// The product export of a specification built at run time: the resolved program renders it,
-    /// as `CompiledModel.render(validation:linking:)` does for a model read from source.
-    ///
-    /// `CompiledModel` reads the model's Swift types from its source. A specification built at
-    /// run time has none, so a test names the finite domains its state and processes use.
-    func productExport(registering domains: [any FiniteTLAValueDomain.Type] = []) throws -> RenderedSpecification {
-        try productExport(sourceEnums: domains.map { registeredDomain($0) })
-    }
-
-    /// The same export for a specification parsed from source text with these enum declarations.
-    func productExport(sourceEnums: [SourceEnum]) throws -> RenderedSpecification {
-        let metadata = SourceTypeMetadata(enums: sourceEnums)
-        return try IRProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: self)).render(validation: nil)
-    }
-}
-
-private func registeredDomain<Domain: FiniteTLAValueDomain>(_ domain: Domain.Type) -> SourceEnum {
-    SourceEnum(typeName: String(describing: domain),
-        cases: domain.finiteValues.map { (name: String(describing: $0), value: $0.tlaValue) },
-        isFiniteDomain: true)
 }

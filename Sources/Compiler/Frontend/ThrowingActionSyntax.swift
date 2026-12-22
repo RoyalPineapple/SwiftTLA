@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLACompilerSupport
+import SwiftTLAGateCore
 
 /// An `@Action` may be written as a throwing method that marks `#when` and `#oneOf` with `try`:
 ///
@@ -21,7 +22,7 @@ import SwiftTLACompilerSupport
 struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
     /// The declaration with every plain `try` and `throws` of its methods blanked.
     let declaration: Declaration
-    /// The names of the methods written with `throws`.
+    /// The names of the methods written with `throws` or awaited with `try`.
     let throwingMethods: Set<String>
     private let authored: Declaration
 
@@ -46,10 +47,11 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
         Self.node(in: authored.root, matching: node) ?? node
     }
 
-    /// Whether `function` has no effects or is exactly `throws`: no `async`, no thrown type and no `rethrows`.
-    static func hasPlainEffects(_ function: FunctionDeclSyntax) -> Bool {
-        guard let effects = function.signature.effectSpecifiers else { return true }
-        return effects.tokens(viewMode: .sourceAccurate).map(\.text) == ["throws"]
+    /// Apply the same lexical normalization to a synchronous region supplied by Gate.
+    static func normalizedRegion(_ method: FunctionDeclSyntax) -> FunctionDeclSyntax {
+        let blanking = Blanking(methods: [method.id])
+        let words = ModelWordCalls(viewMode: .sourceAccurate)
+        return words.rewrite(blanking.rewrite(method)).as(FunctionDeclSyntax.self) ?? method
     }
 
     /// The node of `root` with the kind and the trimmed source range of `target`, which belongs to another tree
@@ -128,6 +130,11 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
 
         override func visit(_ node: TryExprSyntax) -> ExprSyntax {
             guard insideMethod, node.questionOrExclamationMark == nil else { return super.visit(node) }
+            // The async overload a procedure awaits must accept the author's
+            // `try await` even if the underlying synchronous method cannot throw.
+            if let invocation = Gate.AwaitedCall(node.expression) {
+                throwing.insert(invocation.reference.baseName.text)
+            }
             var expression = visit(node.expression)
             expression.leadingTrivia = Self.blank(node.tryKeyword.description) + expression.leadingTrivia
             changed = true

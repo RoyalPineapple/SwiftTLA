@@ -1,5 +1,6 @@
 import Foundation
 import SwiftParser
+import SwiftTLAExport
 import SwiftSyntax
 import Testing
 @testable import SwiftTLA
@@ -16,7 +17,8 @@ struct VariantPatternContractTests {
     static let fixture = "VariantPatternFixtures.swift"
 
     static func export() throws -> String {
-        try compiledFixture(Model.self, in: fixture).render().tlaBundle.root.tla
+        let source = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)
+        return try checkedModel(source: source, declaration: "VariantPatternProbe").exported().tla
     }
 
     static func definition(_ name: String, in tla: String) throws -> String {
@@ -48,36 +50,36 @@ struct VariantPatternContractTests {
     @Test("compactMap with a case pattern is a set map over the members that pass the tag test")
     func compactMapIsFilterThenMap() throws {
         let tla = try Self.export()
-        let projection = "(CASE (m).type = \"phase1b\" -> (LET bal == (m).bal val == (m).val IN [bal |-> bal, val |-> val]))"
-        #expect(try Self.definition("replies", in: tla) == "replies(msgs_1, i) == {\(projection) : m \\in {m \\in msgs_1 : "
-            + "(((m).type = \"phase1b\" /\\ (LET ins == (m).ins IN (ins = i))))}}")
-        // `guard case .promise(i, let bal, let val) = m, bal >= 0`: the compared value has a name of its own.
-        #expect(try Self.definition("guardedReplies", in: tla) == "guardedReplies(msgs_1, i) == {\(projection) : "
-            + "m \\in {m \\in msgs_1 : (((m).type = \"phase1b\" /\\ (LET ins == (m).ins bal == (m).bal IN "
-            + "(IF (ins = i) THEN (bal >= 0) ELSE FALSE))))}}")
-        // The `if case` expression in the closure means the same.
-        #expect(try Self.definition("expressionReplies", in: tla)
-            == (try Self.definition("replies", in: tla)).replacingOccurrences(of: "replies", with: "expressionReplies"))
+        // A passing invocation contributes a singleton, every other invocation the empty set.
+        #expect(try Self.definition("replies", in: tla) == "replies(msgs2, i) == UNION {(IF m.type = \"phase1b\" /\\ "
+            + "(LET ins == m.ins IN LET bal == m.bal IN LET val == m.val IN ins = i) THEN LET ins2 == m.ins IN "
+            + "LET bal2 == m.bal IN LET val2 == m.val IN {[bal |-> bal2, val |-> val2]} ELSE {}) : m \\in msgs2}")
+        // A compared value is tested before the additional Boolean condition.
+        #expect(try Self.definition("guardedReplies", in: tla) == "guardedReplies(msgs3, i) == UNION {(IF m2.type = \"phase1b\" "
+            + "/\\ m2.ins = i /\\ (LET bal3 == m2.bal IN LET val3 == m2.val IN bal3 >= 0) THEN LET bal4 == m2.bal IN "
+            + "LET val4 == m2.val IN {[bal |-> bal4, val |-> val4]} ELSE {}) : m2 \\in msgs3}")
+        #expect(try Self.definition("expressionReplies", in: tla) == "expressionReplies(msgs4, i) == UNION {(IF m3.type = \"phase1b\" "
+            + "/\\ m3.ins = i THEN LET bal5 == m3.bal IN LET val5 == m3.val IN {[bal |-> bal5, val |-> val5]} ELSE {}) : m3 \\in msgs4}")
     }
 
     @Test("contains with a case pattern is an existential over the tag test and the pattern's comparisons")
     func containsIsExists() throws {
         let tla = try Self.export()
         // `.vote(let ins, b, .prepared)`: `b` and `.prepared` compare; `ins` binds.
-        #expect(try Self.definition("voted", in: tla) == "voted(msgs_1, i, b) == (\\E m \\in msgs_1 : (((m).type = \"phase2b\" "
-            + "/\\ (LET ins == (m).ins bal == (m).bal val == (m).val IN "
-            + "(IF (IF (bal = b) THEN (val = \"prepared\") ELSE FALSE) THEN (ins = i) ELSE FALSE)))))")
+        #expect(try Self.definition("voted", in: tla) == "voted(msgs5, i, b) == \\E m4 \\in msgs5 : IF m4.type = \"phase2b\" "
+            + "/\\ m4.bal = b /\\ m4.val = \"prepared\" /\\ (LET ins3 == m4.ins IN ins3 = i) THEN LET ins4 == m4.ins IN TRUE ELSE FALSE")
         #expect(try Self.definition("anyVote", in: tla)
-            == "anyVote(msgs_1, i) == (\\E m \\in msgs_1 : (((m).type = \"phase2b\" /\\ (LET ins == (m).ins IN (ins = i)))))")
+            == "anyVote(msgs6, i) == \\E m5 \\in msgs6 : IF m5.type = \"phase2b\" /\\ m5.ins = i THEN TRUE ELSE FALSE")
         #expect(try Self.definition("votes", in: tla)
-            == "votes(msgs_1, i) == {m \\in msgs_1 : (((m).type = \"phase2b\" /\\ (LET ins == (m).ins IN (ins = i))))}")
+            == "votes(msgs7, i) == {m6 \\in msgs7 : IF m6.type = \"phase2b\" /\\ m6.ins = i THEN TRUE ELSE FALSE}")
     }
 
     @Test("a switch case that names several cases, and a payload-free test, are tag tests")
     func multiplePatternCase() throws {
         let tla = try Self.export()
-        #expect(try Self.definition("isDecision", in: tla) == "isDecision(m) == ((m).type = \"Commit\" \\/ (m).type = \"Abort\")")
-        #expect(try Self.definition("isCommit", in: tla) == "isCommit(m) == ((m).type = \"Commit\")")
+        #expect(try Self.definition("isDecision", in: tla) == "isDecision(m) == IF m.type = \"Commit\" THEN TRUE ELSE "
+            + "IF m.type = \"Abort\" THEN TRUE ELSE IF m.type = \"phase1b\" THEN FALSE ELSE FALSE")
+        #expect(try Self.definition("isCommit", in: tla) == "isCommit(m) == IF m.type = \"Commit\" THEN TRUE ELSE FALSE")
     }
 
     @Test("an unsupported pattern shape is a diagnostic", arguments: [
@@ -109,7 +111,7 @@ struct VariantPatternContractTests {
             """
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseForExpansion(declaration).model
             Issue.record("\(body) compiled")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message.contains(rule), "\(diagnostic.message)")

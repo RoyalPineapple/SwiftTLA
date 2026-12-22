@@ -1,15 +1,14 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 import UpstreamParity
 
 /// Compare a complete configured engine search and all its selected claims with pinned TLC.
 @discardableResult
 func compareEngineWithTLC<Scenario: ModelValidationScenario>(
-    _ scenario: Scenario, declaration: String, id: String, maximumStates: Int = 100_000
+    _ scenario: Scenario, declaration: String, id: String, maximumStates: Int = 100_000, importing: [String] = []
 ) throws -> NativeValidationReport {
-    let source = packageRoot().appendingPathComponent("Sources/EngineModels/\(declaration).swift")
-    let rendered = try CompiledModel(contentsOf: source, declarationNamed: declaration).render(validation: scenario)
+    let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/\(declaration).swift",
+                                        importing: importing.map { "../../Sources/EngineModels/\($0).swift" })
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     do {
         let (report, _) = try expectCompleteConfiguredTLCMatch(scenario: scenario, caseID: id, rendered: rendered,

@@ -1,7 +1,7 @@
 import PortTestScope
 import PortRegistry
 import SwiftTLA
-import SwiftTLACompiler
+import UpstreamParity
 import Testing
 import UpstreamPorts
 
@@ -9,18 +9,20 @@ import UpstreamPorts
 struct PublishedAssumptionClauseTests {
     @Test("Token ring requires positive N and M and N at most M + 1")
     func tokenRingConfiguration() throws {
-        let source = try syntaxSource(TokenRingModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd426/TokenRing.swift")
-        #expect(source.assumptions.count == 3)
         let invalid = CheckRequest<TokenRingModel.Machine>("TooFewValues",
             configuration: .init(nodeCount: 4, counterModulus: 2), checking: [.TypeOK], deadlock: nil)
         #expect(throws: ExplorationError.assumptionViolated) {
             try invalid.explore(maximumStates: 16)
         }
-        let model = try compiledFixture(TokenRingModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd426/TokenRing.swift")
-        let rendered = try model.render(validation: TokenRingChecks.sixNodes.request).tlaBundle
-        let assumptions = rendered.tla.split(separator: "\n").filter { $0.hasPrefix("ASSUME ") }
-        for predicate in ["(N > 0)", "(M > 0)", "(N <= (M + 1))"] {
-            #expect(assumptions.contains { $0.contains(predicate) })
+        let rendered = try renderCorpusValidation(TokenRingChecks.sixNodes.request).tlaBundle
+        let lines = Set(rendered.tla.split(separator: "\n").map(String.init))
+        let assumed: Set<String> = lines.filter { $0.hasPrefix("ASSUME ") }
+        #expect(assumed == ["ASSUME positiveNodeCount", "ASSUME positiveModulus", "ASSUME sufficientValues"])
+        // The comparison reports a range that traps as a failed start instead of assuming it away.
+        #expect(lines.contains { $0.hasPrefix("__SwiftTLAAnyInitialEvaluationFailure ==") && $0.contains("0 <= N /\\ 0 <= M") })
+        for (name, predicate) in [("positiveNodeCount", "N > 0"), ("positiveModulus", "M > 0"), ("sufficientValues", "N <= M + 1")] {
+            #expect(lines.contains("ASSUME \(name)"))
+            #expect(lines.contains("\(name) == \(predicate)"))
         }
         let start = try TokenRingModel.Machine.makeMachine(.init(counters: TotalMap(keys: 0..<6,
             repeating: 0)), configuration: .init(nodeCount: 6, counterModulus: 6))
@@ -34,8 +36,9 @@ struct PublishedAssumptionClauseTests {
 
     @Test("Paxos commit registers both membership and intersection for the published quorum family")
     func paxosConfiguration() throws {
-        let source = try syntaxSource(PaxosCommitModel.self, in: "../../Examples/Sources/UpstreamPorts/transaction_commit/PaxosCommit.swift")
-        #expect(source.assumptions.count == 2)
+        let rendered = try renderCorpusValidation(PaxosCommitChecks.published.request).tlaBundle
+        let assumptions = rendered.tla.split(separator: "\n").filter { $0.hasPrefix("ASSUME ") }
+        #expect(assumptions == ["ASSUME quorumsUseAcceptors", "ASSUME quorumsIntersect"])
         let machine = try PaxosCommitModel.Machine.makeMachine(
             configuration: .init(quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]))
         #expect(try machine.assumptionsHold())

@@ -1,6 +1,5 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 struct ProcessLocalDomainTests {
     @Test("each member's keyed starting value is chosen independently")
@@ -17,6 +16,9 @@ struct ProcessLocalDomainTests {
         })
         let subsets: [TLAValue] = [.set([]), .set([.int(1)]), .set([.int(2)]), .set([.int(1), .int(2)])]
         #expect(combinations == Set(subsets.flatMap { first in subsets.map { second in [first, second] } }))
-        #expect(try compiledFixture(IndependentLocalChoices.self, in: "ProcessLocalDomainFixtures.swift").render().tlaBundle.tla.contains("choice \\in ["))
+        let checked = try CheckedTurn(machine: IndependentLocalChoices.Machine.self, in: "ProcessLocalDomainFixtures.swift")
+        let initial = try checked.definition("Init")
+        #expect(initial.contains(#"choice \in ["#))
+        #expect(initial.contains("SUBSET"))
     }
 }

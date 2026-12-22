@@ -1,0 +1,134 @@
+import SwiftSyntax
+import struct SwiftTLACheckedModel.Name
+
+extension Gate {
+    /// Member accessors, storage and request routing must agree on which
+    /// properties hold copies, including qualified names and generic trivia.
+    package static func copyModel(in binding: PatternBindingSyntax) -> TypeSyntax? {
+        guard let dictionary = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self),
+              let model = memberIDArgument(in: dictionary.key),
+              model.trimmedDescription == dictionary.value.trimmedDescription else { return nil }
+        return dictionary.value
+    }
+
+    /// The copy key and the action or output parameter must name the same member type.
+    package static func memberIDArgument(in type: TypeSyntax) -> TypeSyntax? {
+        let arguments: GenericArgumentClauseSyntax?
+        if let named = type.as(IdentifierTypeSyntax.self), named.name.text == "MemberID" {
+            arguments = named.genericArgumentClause
+        } else if let qualified = type.as(MemberTypeSyntax.self), qualified.name.text == "MemberID",
+                  let module = qualified.baseType.as(IdentifierTypeSyntax.self),
+                  module.name.text == "SwiftTLA", module.genericArgumentClause == nil {
+            arguments = qualified.genericArgumentClause
+        } else {
+            return nil
+        }
+        guard let arguments, arguments.arguments.count == 1,
+              case .type(let model)? = arguments.arguments.first?.argument else { return nil }
+        return model
+    }
+
+    /// The machine's action payload and the argument label at a Swift call
+    /// are distinct. An unlabeled input still has a named payload.
+    package struct InputParameter: Sendable {
+        package let label: String
+        package let name: String
+        package let callLabel: String?
+        package private(set) var syntax: FunctionParameterSyntax
+        package var type: TypeSyntax { syntax.type }
+        package var isMemberID: Bool { Gate.memberIDArgument(in: type) != nil }
+        var mark: AttributeSyntax? { syntax.attributes.first?.as(AttributeSyntax.self) }
+        package var domain: ExprSyntax? { mark?.argumentList?.first?.expression }
+
+        static func payloadLabel(_ parameter: FunctionParameterSyntax) -> TokenSyntax {
+            parameter.firstName.tokenKind == .wildcard ? parameter.secondName ?? parameter.firstName : parameter.firstName
+        }
+
+        init(_ parameter: FunctionParameterSyntax, process: Bool) throws(HeaderError) {
+            syntax = parameter
+            name = (parameter.secondName ?? parameter.firstName).text
+            callLabel = parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.text
+            label = process ? "process" : Self.payloadLabel(parameter).text
+            guard parameter.defaultValue == nil, parameter.ellipsis == nil, name != "_" else {
+                throw HeaderError(message: "Name each parameter, with no default value.", source: parameter)
+            }
+            guard !parameter.attributes.isEmpty else { return }
+            guard parameter.attributes.count == 1, let mark,
+                  [Vocabulary.domain, "SwiftTLA.In"].contains(mark.attributeName.trimmedDescription),
+                  let arguments = mark.argumentList, arguments.count == 1, arguments.first?.label == nil else {
+                throw HeaderError(message: "A parameter takes one attribute: its domain, `@In(values)`.", source: parameter.attributes)
+            }
+        }
+
+        func bound(to parameter: FunctionParameterSyntax) -> Self {
+            var copy = self
+            copy.syntax = parameter
+            return copy
+        }
+    }
+
+    /// The gate folds operators and the Swift writer blanks plain `try` and
+    /// `throws`. Both retain the method's byte offset relative to its model.
+    struct Inputs: Sendable {
+        var actions: [Int: ActionHeader] = [:]
+        var otherParameters: [Int: [InputParameter]] = [:]
+        private var steps: Set<String> = []
+        private var process: Int?
+
+        /// A grouped step selects the process instance. Its method arguments
+        /// are supplied by the process and are never external inputs.
+        func participant(of name: String) -> InputParameter? {
+            if steps.contains(name), let process { return otherParameters[process]?.first }
+            return actions.values.first { $0.name.unescapedSwift == name }?.parameters.first
+        }
+
+        static func key(_ method: FunctionDeclSyntax, in model: StructDeclSyntax) -> Int {
+            method.name.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
+        }
+
+        mutating func record(_ method: FunctionDeclSyntax, in model: StructDeclSyntax) throws(HeaderError) {
+            if method.attributes.has(Vocabulary.step) { steps.insert(Name.unescaped(method.name.text)) }
+            let process = method.attributes.has(Vocabulary.process)
+            let mark = method.attributes.attribute(Vocabulary.action)
+            guard process || mark != nil || method.attributes.has(Vocabulary.temporal)
+                || method.attributes.has(Vocabulary.fairness) || method.attributes.has(Vocabulary.actionConstraint) else { return }
+            let key = Self.key(method, in: model)
+            if process { self.process = key }
+            var inputs: [InputParameter] = []
+            for parameter in method.signature.parameterClause.parameters {
+                inputs.append(try InputParameter(parameter, process: process))
+            }
+            if let mark {
+                let header = try ActionHeader(method, mark: mark, parameters: inputs, in: model)
+                let name = header.name.unescapedSwift
+                guard !actions.values.contains(where: { $0.name.unescapedSwift == name }) else {
+                    throw HeaderError(message: "Two actions are named `\(name)`. Give each action its own Swift name: "
+                        + "enabledness, fairness and output reads select an action by it.", source: method.name)
+                }
+                actions[key] = header
+            } else {
+                otherParameters[key] = inputs
+            }
+        }
+    }
+
+    /// A property of this model, as written in a domain or fairness projection.
+    package static func modelPropertyName(in expression: ExprSyntax, model: String?) -> TokenSyntax? {
+        guard let path = expression.as(KeyPathExprSyntax.self), path.components.count == 1,
+              path.root == nil || path.root?.trimmedDescription == "Self" || path.root?.trimmedDescription == model,
+              let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) else { return nil }
+        return property.declName.baseName.trimmed
+    }
+}
+
+extension Gate.ModelHeader {
+    package func action(of method: FunctionDeclSyntax, in model: StructDeclSyntax) -> Gate.ActionHeader? {
+        inputs.actions[Gate.Inputs.key(method, in: model)]?.bound(to: method)
+    }
+
+    package func parameters(of method: FunctionDeclSyntax, in model: StructDeclSyntax) -> [Gate.InputParameter] {
+        let key = Gate.Inputs.key(method, in: model)
+        guard let inputs = inputs.otherParameters[key] ?? inputs.actions[key]?.parameters else { return [] }
+        return zip(inputs, method.signature.parameterClause.parameters).map { $0.bound(to: $1) }
+    }
+}

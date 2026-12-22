@@ -1,23 +1,34 @@
 import SwiftTLA
-import SwiftTLACompiler
+import SwiftTLAExport
 import Testing
 import UpstreamParity
 
 extension PrimitiveChoiceProcessBindingTests {
+    @Test("The checked lookup reports a missing key after the first write")
+    func checkedOptionalLookup() throws {
+        let turn = try CheckedTurn(machine: OptionalLookupTurn.Machine.self, in: "OptionalLookupTurnFixtures.swift")
+        #expect(try turn.safety("choose") != "TRUE")
+        #expect(try turn.before("choose") != turn.failure("choose"))
+        #expect(turn.bundle.tla.contains("<<\"missingKey\", <<key>>>>"))
+        // The binding selects the next step immediately. No later step reads it.
+        #expect(turn.bundle.tla.contains("VARIABLES key, flags, choices, total, position\n"))
+        #expect(!turn.bundle.cfg.contains("CONSTANT None = None"))
+    }
+
     @Test("Configured TLC checks each labeled optional continuation and a reached lookup with no successor",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredOptionalLookup() throws {
-        let model = try compiledFixture(OptionalLookupTurn.self, in: "OptionalLookupTurnFixtures.swift")
-        let rendered = try model.render()
-        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let turn = try CheckedTurn(machine: OptionalLookupTurn.Machine.self, in: "OptionalLookupTurnFixtures.swift")
+        let bundle = turn.bundle
         try #require(!bundle.usesConfiguredInt64)
         guard case let .compiled(_, _, imports) = bundle.provenance else {
             Issue.record("Expected the compiled optional-turn module and its imports")
             return
         }
-        let first = try #require(rendered.actions.first { $0.sourceName == "choose" && $0.arguments.isEmpty })
-        let failure = try #require(model.program.renderModule().actionFailureOperators[first.emittedBaseName])
-        let evaluationOK = try #require(rendered.intrinsicInvariantNames.first { $0.hasPrefix("__SwiftTLAEvaluationOK") })
+        let safe = try turn.safety("choose")
+        let report = try turn.failure("choose")
+        let evaluationOK = try #require(turn.exported.checks.invariants.first { $0.text == "choose_defined" }).text
+        let constants = bundle.cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTANT ") }.joined(separator: "\n")
 
         typealias Frame = (position: String, choices: Int, total: Int)
         let keyOne: [Frame] = [
@@ -29,7 +40,7 @@ extension PrimitiveChoiceProcessBindingTests {
             ("choose", 2, 8), ("finish", 2, 8), ("Done", 2, 8)
         ]
         func predicate(_ frame: Frame, key: Int, prime: String = "") -> String {
-            "(key\(prime) = \(key) /\\ pc\(prime) = \(String(reflecting: frame.position)) "
+            return "(key\(prime) = \(key) /\\ position\(prime) = \(String(reflecting: frame.position)) "
                 + "/\\ choices\(prime) = \(frame.choices) /\\ total\(prime) = \(frame.total))"
         }
         let traces = [(1, keyOne), (2, keyTwo)]
@@ -47,8 +58,7 @@ extension PrimitiveChoiceProcessBindingTests {
         var allowed: [String] = []
         var obligations: [String] = []
         for (label, edges) in outcomesByLabel.sorted(by: { $0.key < $1.key }) {
-            let action = try #require(rendered.actions.first { $0.sourceName == label && $0.arguments.isEmpty })
-            let invocation = action.emittedInvocationName
+            let invocation = try turn.action(label)
             let allowedByLabel = edges.map { "(\($0) /\\ \($1))" }
             allowed += allowedByLabel
             obligations.append("~ENABLED (\(invocation) /\\ ~(\(allowedByLabel.joined(separator: " \\/ "))))")
@@ -65,7 +75,8 @@ extension PrimitiveChoiceProcessBindingTests {
                 /\ flags = [i \in {1, 2} |-> i = 1]
                 /\ (\#(states.joined(separator: disjunction)))
                 /\ (Init <=> (\#(starts.joined(separator: disjunction))))
-                /\ (\#(failure) <=> \#(failedStart))
+                /\ (~\#(safe) <=> \#(failedStart))
+                /\ (\#(failedStart) => \#(report) = <<"missingKey", <<3>>>>)
                 /\ (\#(evaluationOK) <=> ~\#(failedStart))
                 /\ ~ENABLED (Next /\ ~ExpectedEdges)
             \#(expected)
@@ -78,6 +89,7 @@ extension PrimitiveChoiceProcessBindingTests {
         let graph = try pinnedTLCRun(modules: modules, root: module, cfg: """
             INIT Init
             NEXT Next
+            \(constants)
             CHECK_DEADLOCK FALSE
             INVARIANT AuthoredOutcomes
             POSTCONDITION ExpectedPopulation
@@ -88,6 +100,7 @@ extension PrimitiveChoiceProcessBindingTests {
         let reached = try pinnedTLCRun(modules: modules, root: module, cfg: """
             INIT ReachedFailure
             NEXT Next
+            \(constants)
             CHECK_DEADLOCK FALSE
             INVARIANT \(evaluationOK)
             """, id: "optional-lookup-failure", dependencies: dependencies)

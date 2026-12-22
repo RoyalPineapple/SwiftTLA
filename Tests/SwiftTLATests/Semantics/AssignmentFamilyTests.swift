@@ -3,6 +3,9 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftTLA
+import SwiftTLACheckedModel
+import SwiftTLAExport
+import SwiftTLAGateCore
 import SwiftTLAModelExpansion
 import Testing
 import UpstreamParity
@@ -12,7 +15,7 @@ struct AssignmentFamilyTests {
     fileprivate typealias Expected = AssignmentFamilyExpectations
 
     private static let turns = Result {
-        try CompiledModel(source: AssignmentFamilyFixtures.turns, declarationNamed: "AssignmentFamilyModel")
+        try CheckedTurn(source: AssignmentFamilyFixtures.turns, declaration: "AssignmentFamilyModel")
     }
 
     private static let initialization = Result {
@@ -24,14 +27,6 @@ struct AssignmentFamilyTests {
         ("nested", Expected.nested), ("parenthesizedNested", Expected.parenthesizedNested),
         ("qualifiedNested", Expected.nested)
     ]
-
-    private func actionOrdinal(_ action: String, in model: CompiledModel) throws -> Int {
-        try #require(model.program.behavior.actions.first { $0.declaration.name == action }).id.ordinal
-    }
-
-    private func actionName(_ action: String, in rendered: RenderedSpecification) throws -> String {
-        try #require(rendered.actions.first { $0.sourceName == action && $0.arguments.isEmpty }).emittedBaseName
-    }
 
     private func assertReads(_ original: AssignmentFamilyBindings, _ changed: AssignmentFamilyBindings) throws {
         for (action, good, wrong) in [
@@ -72,21 +67,28 @@ struct AssignmentFamilyTests {
         #expect(output.output.split(whereSeparator: \.isNewline).map(String.init) == expected)
     }
 
+    @Test("The fourth read names the third assignment even when the first assignment has the same value")
+    func checkedAssignmentReads() throws {
+        let turn = try Self.turns.get()
+        let original = try AssignmentFamilyBindings.tla(turn.bundle.tla, actionName: turn.action)
+        let changed = try AssignmentFamilyBindings.tla(original.replacingReadWithFirstWrite(), actionName: turn.action)
+        try assertReads(original, changed)
+        try #require(try turn.arithmetic("overflow") == [.intAdd, .intAdd, .intAdd])
+        #expect(try turn.before("overflow") != turn.failure("overflow"))
+    }
+
     @Test("Pinned TLC observes ordered assignments and rejects the same distinct stale read as Swift",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredAssignments() throws {
-        let model = try Self.turns.get()
-        let rendered = try model.render()
-        let bundle = rendered.tlaBundle
-        let original = try AssignmentFamilyBindings.tla(bundle.root.tla) { try actionName($0, in: rendered) }
-        let changed = try AssignmentFamilyBindings.tla(original.replacingReadWithFirstWrite()) {
-            try actionName($0, in: rendered)
-        }
+        let rendered = try Self.turns.get()
+        let bundle = rendered.bundle
+        let original = try AssignmentFamilyBindings.tla(bundle.root.tla, actionName: rendered.action)
+        let changed = try AssignmentFamilyBindings.tla(original.replacingReadWithFirstWrite(), actionName: rendered.action)
         try assertReads(original, changed)
 
         let successes = try Self.successfulTurns.map { ($0.0, try committed($0.1)) }
         let good = try assignmentProbe(
-            rendered, rootText: original.text, successes: successes, overflowOrdinal: actionOrdinal("overflow", in: model),
+            rendered, rootText: original.text, successes: successes, checkOverflow: true,
             id: "assignment-family-ordered")
         try #require(good.outcome == .completed, "\(good.output)")
         print("Semantic probe · assignment-family-ordered · TLC=completed with five commits and an ordered failure")
@@ -116,23 +118,30 @@ struct AssignmentFamilyTests {
           .enabled(if: pinnedTLCIsInstalled))
     func configuredInitialization() throws {
         let model = try Self.initialization.get()
-        let key = try #require(TLAStateProjection.Token(validating: "overflow"))
-        let success = try model.render(configuration: TLAStateProjection(validating: [.init(token: key, value: .int(0))]))
+        func comparison(_ overflow: Int) throws -> TLAModuleBundle {
+            let result = Gate.check(source: AssignmentFamilyFixtures.initialization, file: "Initialization.swift",
+                values: ["overflow": String(overflow)])
+            try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+            let checked = try #require(result.models.first)
+            return try checked.exportedForComparison().comparisonBundle(
+                checking: [], checkDeadlock: false, identity: model.program.identity)
+        }
+        let success = try comparison(0)
         guard case .initialized(let state) = Expected.initialSuccess.outcome,
               case .overflow(let initializer, let field, let operands) = Expected.initialOverflow.outcome else {
             Issue.record("Missing authored initializer outcomes")
             return
         }
 
-        let good = try probe(success.tlaBundle, id: "assignment-family-initial-success", body: #"""
+        let good = try probe(success, id: "assignment-family-initial-success", body: #"""
             CheckNext == FALSE /\ UNCHANGED <<x, y, z>>
-            ExpectedAssignment == \#(predicate(state, encoded: success.tlaBundle.usesConfiguredInt64))
+            ExpectedAssignment == \#(predicate(state, encoded: success.usesConfiguredInt64))
             CountMatches == TLCGet("stats").distinct = 1
             """#, checking: ["INIT Init", "NEXT CheckNext", "INVARIANT ExpectedAssignment", "POSTCONDITION CountMatches"])
         try #require(good.outcome == .completed, "\(good.output)")
         print("Semantic probe · assignment-family-initial-success · TLC=one initialized state")
 
-        let bundle = try model.render(configuration: TLAStateProjection(validating: [.init(token: key, value: .int(1))])).tlaBundle
+        let bundle = try comparison(1)
         try #require(bundle.usesConfiguredInt64)
         try expectNoInitializedStates(bundle, id: "assignment-family-configured-no-start")
 
@@ -195,32 +204,36 @@ private extension AssignmentFamilyTests {
     }
 
     func assignmentProbe(
-        _ rendered: RenderedSpecification, rootText: String, successes: [(String, Expected.State)],
-        overflowOrdinal: Int? = nil, id: String
+        _ rendered: CheckedTurn, rootText: String, successes: [(String, Expected.State)],
+        checkOverflow: Bool = false, id: String
     ) throws -> (outcome: TLCExecutionOutcome, output: String) {
-        let bundle = rendered.tlaBundle
+        let bundle = rendered.bundle
         let encoded = bundle.usesConfiguredInt64
         let arms = try successes.map { (name, state) in
-            (name, "(variant = \"\(name)\" /\\ \(try actionName(name, in: rendered)))",
+            (name, "(variant = \"\(name)\" /\\ \(try rendered.action(name)))",
                 "variant = \"\(name)\" -> \(predicate(state, encoded: encoded))")
         }
         var variants = successes.map(\.0)
         var next = arms.map(\.1)
         var failureCheck = "TRUE"
-        if let n = overflowOrdinal {
+        if checkOverflow {
             variants.append("overflow")
-            let action = try actionName("overflow", in: rendered)
+            let action = try rendered.action("overflow")
+            let safe = try rendered.safety("overflow")
+            let failure = try rendered.failure("overflow")
+            let before = try rendered.before("overflow")
+            try #require(try rendered.arithmetic("overflow") == [.intAdd, .intAdd, .intAdd])
             next.append("(variant = \"overflow\" /\\ \(action))")
             let (_, operands, _) = try overflow()
             let prefix = Expected.overflow.writes.map(\.value)
             failureCheck = #"""
                 variant = "overflow" =>
-                  /\ __SwiftTLAOverflowFailure\#(n)
-                  /\ __SwiftTLAOverflowOperation\#(n) = "addition"
-                  /\ __SwiftTLAOverflowOperands\#(n) = \#(tuple(operands, encoded: encoded))
-                  /\ __SwiftTLAOverflowBefore\#(n) = \#(tuple(prefix, encoded: encoded))
-                  /\ ~__SwiftTLAOverflowFailure\#(n)_1
-                  /\ ~__SwiftTLAOverflowFailure\#(n)_2
+                  /\ ~\#(safe)
+                  /\ \#(failure)[1] = "integerOverflow.addition"
+                  /\ \#(failure)[2] = \#(tuple(operands, encoded: encoded))
+                  /\ \#(before) = \#(tuple(prefix, encoded: encoded))
+                  /\ \#(failure)[2][2] /= \#(integer(0, encoded: encoded))
+                  /\ ~(3 \in DOMAIN \#(before))
                   /\ ~ENABLED \#(action)
                 """#
         }
@@ -228,7 +241,7 @@ private extension AssignmentFamilyTests {
             VARIABLES variant, sent
             CheckInit == Init /\ sent = FALSE /\ variant \in {\#(variants.map { "\"\($0)\"" }.joined(separator: ", "))}
             CheckNext == ~sent /\ UNCHANGED variant /\ sent' = TRUE /\ (\#(next.joined(separator: " \\/ ")))
-            ExpectedAssignment == (pc = "overflow") /\ tail = \#(integer(Expected.entryTail, encoded: encoded)) /\
+            ExpectedAssignment == (position = "overflow") /\ tail = \#(integer(Expected.entryTail, encoded: encoded)) /\
                 (IF sent THEN CASE \#(arms.map(\.2).joined(separator: " [] ")) [] OTHER -> FALSE
                          ELSE (\#(predicate(Expected.entry, encoded: encoded))) /\ (\#(failureCheck)))
             CountMatches == TLCGet("stats").distinct = \#(variants.count + successes.count)

@@ -16,9 +16,7 @@ extension TLASpec {
     @SpecBuilder scoped builder: (SpecificationScope) -> [SpecComponent]
   ) {
     let scope = SpecificationScope()
-    let body = builder(scope)
-    let components = scope.declarations + body
-    self.init(name, components: components)
+    self.init(name, components: builder(scope))
     parameters = scope.parameters
   }
 
@@ -38,37 +36,25 @@ extension TLASpec {
           bindings: a.bindings
         ))
       } else if let algorithm = comp as? Algorithm {
-        validationScenarios += algorithm.validations
-        initialInvariantSelections += algorithm.initialSelections.map(\.invariant)
         sourceAlgorithms.append(algorithm)
       } else if let step = comp as? AtomicStep {
         sourceAtomicSteps.append(step)
-      } else if let action = comp as? any PublicActionDeclaration {
-        register(publicAction: action)
       } else if let view = comp as? StateView {
         stateViews.append(view)
-      } else if let scenario = comp as? ValidationDeclaration {
-        validationScenarios.append(scenario)
       } else if let profile = comp as? FairnessProfileDecl {
         fairnessProfiles.append(profile)
       } else if let i = comp as? InvDecl {
         invariants.append(NamedStatePredicate(name: i.name, body: i.body, reference: i.reference))
-      } else if let initial = comp as? InitialStatesDecl {
-        initialInvariantSelections.append(initial.invariant)
       } else if let property = comp as? ReachableDecl {
         reachabilityProperties.append(.init(name: property.name, body: property.body, reference: property.reference))
       } else if let t = comp as? TemporalDecl {
         temporalProperties.append(NamedTemporal(name: t.name, expr: t.expr, bindings: t.bindings, reference: t.reference))
-      } else if let f = comp as? FairnessDecl {
-        fairness.append(f.condition)
       } else if let c = comp as? ConstantDecl {
         constants.append(c)
       } else if let parameter = comp as? FormalModuleParameter {
         formalParameters.append(parameter)
       } else if let a = comp as? AssumeDecl {
         assumptions.append(.init(a.expr))
-      } else if let e = comp as? ExtendsDecl {
-        extendsModules.append(contentsOf: e.modules)
       } else if let c = comp as? ConstraintDecl {
         constraints.append(.init(c.body))
       } else if let c = comp as? ActionConstraintDecl {
@@ -82,12 +68,6 @@ extension TLASpec {
         if let configuration = imported.configuration { importConfigurations.append(configuration) }
       } else if let instance = comp as? FormalModuleInstance {
         moduleInstances.append(instance)
-      } else if let refinement = comp as? RefinementDecl {
-        refinements.append(refinement)
-      } else if let instance = comp as? any GeneratedModelInstanceSource {
-        generatedModelInstances.append(instance)
-      } else if let refinement = comp as? any GeneratedModelRefinementSource {
-        generatedRefinements.append(refinement)
       }
     }
 

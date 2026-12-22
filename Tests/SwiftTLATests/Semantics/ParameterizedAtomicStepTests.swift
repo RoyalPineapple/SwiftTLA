@@ -72,13 +72,14 @@ struct ParameterizedAtomicStepTests {
             #expect(!rendered.tlaBundle.tla.contains("VARIABLES pc"))
             #expect(rendered.tlaBundle.tla.contains("select(member)"))
             #expect(rendered.tlaBundle.tla.contains("transfer(source, destination)"))
-            let compilation = try syntaxSpecification(ParameterizedAtomicSteps.self, in: "../../Sources/UpstreamParity/ValidationModels/ParameterizedAtomicSteps.swift")
-            let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-            let builderSource = try program.renderModule().renderedModuleSource
-            let generatedSource = rendered.tlaBundle.tla
-            let differences = zip(builderSource.split(separator: "\n"), generatedSource.split(separator: "\n"))
-                .filter { $0 != $1 }.map { "builder: \($0)\ngenerated: \($1)" }.joined(separator: "\n")
-            #expect(builderSource == generatedSource, "\(differences)")
+            #expect(rendered.tlaBundle.cfg.contains("INVARIANT transfer_defined"))
+            #expect(rendered.tlaBundle.cfg.contains("INVARIANT select_defined"))
+            let members = scenario.configuration.members.sorted()
+            let pairs = members.flatMap { source in members.map { [TLAValue.int(source), .int($0)] } }
+            let transfers = rendered.actions.filter { $0.sourceName == "transfer" }
+            let selections = rendered.actions.filter { $0.sourceName == "select" }
+            #expect(Set(transfers.map(\.arguments)) == Set(pairs))
+            #expect(Set(selections.map(\.arguments)) == Set(members.map { [.int($0)] }))
         }
     }
 
@@ -131,7 +132,8 @@ struct ParameterizedAtomicStepTests {
         try machine.send(.transfer(source: 2, destination: 20, amount: 200))
         #expect(machine.state.value == 182)
 
-        let rendered = try compiledFixture(ThreeArgumentActionModel.self, in: "ThreeArgumentActionFixtures.swift").render()
+        let request = CheckRequest<Model.Machine>("Cartesian", checking: [], deadlock: nil)
+        let rendered = try checkedScenario(request, in: "ThreeArgumentActionFixtures.swift")
         #expect(rendered.tlaBundle.tla.contains("transfer(source, destination, amount) =="))
         #expect(rendered.actions.count == 6)
         #expect(rendered.actions.allSatisfy { $0.sourceName == "transfer" })

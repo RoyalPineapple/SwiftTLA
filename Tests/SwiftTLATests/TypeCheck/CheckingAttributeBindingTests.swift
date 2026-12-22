@@ -1,3 +1,5 @@
+import SwiftTLAExport
+import enum SwiftTLAGateCore.Gate
 import Foundation
 import SwiftParser
 import SwiftSyntax
@@ -17,21 +19,25 @@ struct CheckingAttributeBindingTests {
         try generated.send(.advance)
         #expect(try generated.violatedInvariants(atLevel: 1) == [.AtMostZero])
 
-        let model = try CompiledModel(contentsOf: testSourceFile("CheckingAttributeBindingFixtures.swift"),
-            declarationNamed: "QualifiedCheckingAttributeControl")
-        #expect(try model.render().invariantNames.contains("AtMostZero"))
+        let source = try String(contentsOf: testSourceFile("CheckingAttributeBindingFixtures.swift"), encoding: .utf8)
+        let exported = try checkedModel(source: source, declaration: "QualifiedCheckingAttributeControl").exported()
+        #expect(exported.configuration.contains("INVARIANT AtMostZero"))
+        #expect(exported.tla.contains("AtMostZero == value = 0"))
     }
 
     @Test(arguments: ["Invariant", "Reachable", "Temporal", "Assumption", "Constraint", "Symmetry"])
     func rejectsForeignCheckingOwnersBeforeInterpretingTheProperty(_ name: String) throws {
         let source = """
         @TLAModel struct ForeignCheckingAttributeControl {
-            var value: Int = 0
+            private(set) var value: Int = 0
             @CompilerFixtures.\(name) var atMostZero: Bool { value == 0 }
             @Action mutating func advance() { value = 1 }
         }
         """
         let reason = "Use @\(name) or @SwiftTLAMacros.\(name)."
+        let result = Gate.check(source: source, file: "ForeignCheckingAttributeControl.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.map(\.message) == [reason])
         do {
             _ = try CompiledModel(source: source, declarationNamed: "ForeignCheckingAttributeControl")
             Issue.record("An unrecognized owner silently dropped the checking declaration")

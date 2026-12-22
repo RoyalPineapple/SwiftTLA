@@ -38,7 +38,7 @@ package struct TemporalEvidence {
     package enum MissingGoal: String, CaseIterable, Sendable {
         case unreachable, view, traversal
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .unreachable:
                 return 0
@@ -49,26 +49,26 @@ package struct TemporalEvidence {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.unreachable, .view, .traversal] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -83,7 +83,7 @@ package struct TemporalEvidence {
     package enum Request: String, CaseIterable, Sendable {
         case evaluate, safetyOnly, preserveBoundary, unavailable
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .evaluate:
                 return 0
@@ -96,26 +96,26 @@ package struct TemporalEvidence {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.evaluate, .safetyOnly, .preserveBoundary, .unavailable] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -130,7 +130,7 @@ package struct TemporalEvidence {
     package enum Decision: String, CaseIterable, Sendable {
         case retainBoundary, retainResult, viewOmitted, fingerprintOmitted
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .retainBoundary:
                 return 0
@@ -143,26 +143,26 @@ package struct TemporalEvidence {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.retainBoundary, .retainResult, .viewOmitted, .fingerprintOmitted] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -262,6 +262,30 @@ package struct TemporalEvidence {
         package var decision: Decision = .retainResult
         package var validIdentity: Bool = false
         package var finished: Bool = false
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = TemporalEvidence(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = TemporalEvidence(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(missing: MissingGoal = .unreachable, request: Request = .evaluate, decision: Decision = .retainResult, validIdentity: Bool = false, finished: Bool = false) {
             self.missing = missing
@@ -274,7 +298,7 @@ package struct TemporalEvidence {
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.missing: .init(swiftName: "missing", formalName: "missing"), \State.request: .init(swiftName: "request", formalName: "request__2"), \State.decision: .init(swiftName: "decision", formalName: "decision__2"), \State.validIdentity: .init(swiftName: "validIdentity", formalName: "validIdentity"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
+            [\State.missing: .init(swiftName: "missing", formalName: "missing"), \State.request: .init(swiftName: "request", formalName: "request"), \State.decision: .init(swiftName: "decision", formalName: "decision"), \State.validIdentity: .init(swiftName: "validIdentity", formalName: "validIdentity"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
@@ -345,7 +369,7 @@ package struct TemporalEvidence {
         public typealias Action = TemporalEvidence.Action
         public typealias Configuration = TemporalEvidence.Configuration
         fileprivate static var _configurationIdentity: String {
-            "caf5510d3d0537ebe9ab8e54e61be2427386ba64a5e2174115fbda151f45ca4b"
+            "dd4b58bb55db6fad9904e35515cd3e390c603f851146eefaa58ac0735cf486a0"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`traversal`: .init(swiftName: "traversal", formalName: "traversal"),
@@ -418,7 +442,7 @@ package struct TemporalEvidence {
             "TemporalEvidence"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "caf5510d3d0537ebe9ab8e54e61be2427386ba64a5e2174115fbda151f45ca4b"
+            "dd4b58bb55db6fad9904e35515cd3e390c603f851146eefaa58ac0735cf486a0"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -427,8 +451,8 @@ package struct TemporalEvidence {
         }
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "missing")!, value: try TemporalEvidence.Machine._nativeFormalValue0(state.missing)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "request__2")!, value: try TemporalEvidence.Machine._nativeFormalValue1(state.request)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "decision__2")!, value: try TemporalEvidence.Machine._nativeFormalValue2(state.decision)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "request")!, value: try TemporalEvidence.Machine._nativeFormalValue1(state.request)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, value: try TemporalEvidence.Machine._nativeFormalValue2(state.decision)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "validIdentity")!, value: SwiftTLA.TLAValue.bool(state.validIdentity)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
         }
@@ -442,7 +466,6 @@ package struct TemporalEvidence {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -464,7 +487,6 @@ package struct TemporalEvidence {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -477,6 +499,30 @@ package struct TemporalEvidence {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -502,7 +548,7 @@ package struct TemporalEvidence {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "missing")!, SwiftTLA._nativeFormalProjectionToken(validating: "request__2")!, SwiftTLA._nativeFormalProjectionToken(validating: "decision__2")!, SwiftTLA._nativeFormalProjectionToken(validating: "validIdentity")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "missing")!, SwiftTLA._nativeFormalProjectionToken(validating: "request")!, SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, SwiftTLA._nativeFormalProjectionToken(validating: "validIdentity")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.missing)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue1(snapshot.state.request)),
@@ -629,7 +675,6 @@ package struct TemporalEvidence {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -655,7 +700,6 @@ package struct TemporalEvidence {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -904,25 +948,40 @@ package struct TemporalEvidence {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`missingGoalRespectsSearchScope`
+        }
         private static func _invariant0(in state: Snapshot, model _model: TemporalEvidence,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`missingGoalRespectsSearchScope`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`traversalPrecludesGraphAnalysis`
         }
         private static func _invariant1(in state: Snapshot, model _model: TemporalEvidence,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`traversalPrecludesGraphAnalysis`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`shortestConcreteBoundaryIsRetained`
         }
         private static func _invariant2(in state: Snapshot, model _model: TemporalEvidence,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`shortestConcreteBoundaryIsRetained`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`omittedSnapshotsWithholdProof`
         }
         private static func _invariant3(in state: Snapshot, model _model: TemporalEvidence,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`omittedSnapshotsWithholdProof`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`requiredIdentityMustBePresent`
         }
         private static func _invariant4(in state: Snapshot, model _model: TemporalEvidence,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`requiredIdentityMustBePresent`
+            return Self._readInvariant4(_model)
         }
         public static var invariantProperties: [Property] {
             [.missingGoalRespectsSearchScope, .traversalPrecludesGraphAnalysis, .shortestConcreteBoundaryIsRetained, .omittedSnapshotsWithholdProof, .requiredIdentityMustBePresent]
@@ -962,7 +1021,6 @@ package struct TemporalEvidence {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -987,8 +1045,15 @@ package struct TemporalEvidence {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -998,6 +1063,47 @@ package struct TemporalEvidence {
         }
         public typealias SystemModel = TemporalEvidence
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["Terminating": "Terminating", "decide": "decide"]
+        }
+        @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(missing: _model.missing, request: _model.request, decision: _model.decision, validIdentity: _model.validIdentity, finished: _model.finished)
+        }
+
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 5 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.missing) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.request) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.decision) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.validIdentity) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.finished) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(missing: _field0, request: _field1, decision: _field2, validIdentity: _field3, finished: _field4)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -1160,6 +1266,66 @@ package struct TemporalEvidence {
         }
     }
 
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `missingGoalRespectsSearchScope`: Self {
+            Self(.missingGoalRespectsSearchScope, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `traversalPrecludesGraphAnalysis`: Self {
+            Self(.traversalPrecludesGraphAnalysis, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `shortestConcreteBoundaryIsRetained`: Self {
+            Self(.shortestConcreteBoundaryIsRetained, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `omittedSnapshotsWithholdProof`: Self {
+            Self(.omittedSnapshotsWithholdProof, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `requiredIdentityMustBePresent`: Self {
+            Self(.requiredIdentityMustBePresent, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        return _all
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, traversal _field0: (()) throws -> Bool, viewOmitted _field1: (()) throws -> Bool, fingerprintOmitted _field2: (()) throws -> Bool, hasBoundary _field3: (()) throws -> Bool, boundaryLength _field4: (()) throws -> Int, hasRetainedSafety _field5: (()) throws -> Bool, retainedLength _field6: (()) throws -> Int, satisfiedOrVacuous _field7: (()) throws -> Bool, requiresIdentity _field8: (()) throws -> Bool, identityAvailable _field9: (()) throws -> Bool, missing _field10: @escaping (_Source) throws -> MissingGoal, request _field11: @escaping (_Source) throws -> Request, decision _field12: @escaping (_Source) throws -> Decision, validIdentity _field13: @escaping (_Source) throws -> Bool, finished _field14: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1169,6 +1335,17 @@ package struct TemporalEvidence {
             let state = try State(missing: _field10(_snapshot), request: _field11(_snapshot), decision: _field12(_snapshot), validIdentity: _field13(_snapshot), finished: _field14(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("bab7f536a762b849b868b0f5d67a64e6fff052bc1d3781866cfe12223ddee7bb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1185,7 +1362,12 @@ package struct TemporalEvidence {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalEvidence")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalEvidence.swift:TemporalEvidence:db77aab29b1cb83f")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("TemporalEvidence", "db77aab29b1cb83f")
     }
 
     func _swiftTLAChecks_decide() throws {

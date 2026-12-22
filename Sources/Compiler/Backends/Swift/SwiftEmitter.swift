@@ -29,7 +29,6 @@ struct SwiftEmitter {
     let propertyCases: [PropertyID: String]
     private let variableNames: [VariableID: String]
     private var expressionValues: [IRExpr: String] = [:]
-    private var invariantReadBindings: [IRExpr: String]?
     private var stateProjectionScopes: [StateProjectionScope] = []
     private var successorBindings: [BinderID: (value: IRExpr, substitutions: [BinderID: String])] = [:]
     var nativeBinderTypes: [BinderID: CompiledValueType] = [:]
@@ -169,8 +168,6 @@ struct SwiftEmitter {
     private var hasDepthScope = false
     private var enclosingSharedOperator: ResolvedFunctionID?
     private var nextMembershipPredicate = 0
-    var checkingContextName: String?
-    var checkingLevelName: String?
     var printTOutputName: String?
     var sourceNominalPrefix: String?
 
@@ -207,6 +204,18 @@ struct SwiftEmitter {
         let ordinal = expressionOrdinals.count
         expressionOrdinals[expression] = ordinal
         return ordinal
+    }
+
+    /// The case of `Property` that names `id`.
+    func propertyCase(_ id: PropertyID) throws -> String {
+        guard let name = propertyCases[id] else { throw unsupported("a property the layout does not hold") }
+        return name
+    }
+
+    /// The type the checker gave `binder`.
+    func bindingType(_ binder: BinderID) throws -> CompiledValueType {
+        guard let type = program.bindingTypes[binder] else { throw unsupported("a binding without a checked type") }
+        return type
     }
 
     func unsupported(_ operation: String) -> CompilationDiagnostic {
@@ -467,12 +476,6 @@ struct SwiftEmitter {
             try emitter.projectingStateOnce(body)
         }
         return (current + next, result)
-    }
-
-    /// A single-expression body over `state` and `nextState` that projects each variable of each at most once.
-    mutating func projectingTransitionOnce(expression body: (inout SwiftEmitter) throws -> String) throws -> String {
-        let (declarations, value) = try projectingTransitionOnce(body)
-        return declarations.isEmpty ? value : (declarations + ["return \(value)"]).joined(separator: "\n")
     }
 
     func binder(_ id: BinderID) -> String { "_\(program.binderNames[id]!)_\(id.ordinal)" }
@@ -938,8 +941,7 @@ struct SwiftEmitter {
                     bound.insert(fold.member)
                     bound.insert(fold.accumulator)
                 case .variantSwitch(let selection): bound.formUnion(selection.boundBinders)
-                case .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
-                     .enabledAction, .nextState, .stutteringStep, .printT, .printReturning:
+                case .enabledAction, .nextState, .stutteringStep, .printT, .printReturning:
                     inputs.contextDependent = true
                 default: break
                 }
@@ -978,7 +980,6 @@ struct SwiftEmitter {
         // Resumed operands, successor bindings and checking observations belong to their lexical site.
         let specialized = inputs.contextDependent
             || !inputs.expressions.isDisjoint(with: expressionValues.keys)
-            || (invariantReadBindings.map { !inputs.expressions.isDisjoint(with: $0.keys) } ?? false)
             || (callerState == "nextState." && !successorBindings.isEmpty)
         let share = activeFunctions.contains(id) ? enclosingSharedOperator == id : !specialized
         if share {
@@ -1290,7 +1291,7 @@ struct SwiftEmitter {
                 bound.insert(fold.member)
                 bound.insert(fold.accumulator)
             case .variantSwitch(let selection): bound.formUnion(selection.boundBinders)
-            case .stateVariable, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
+            case .stateVariable,
                  .enabledAction, .nextState, .stutteringStep, .printT, .printReturning, .call,
                  .checkedCall, .operatorReference, .operatorApplication, .letIn,
                  .integerSet, .stringSet, .typeParameterValues:
@@ -1307,8 +1308,8 @@ struct SwiftEmitter {
         activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
         switch id.operation {
-        case .checkingRegister, .setCheckingRegister, .integerSet, .stringSet, .typeParameterValues, .checkingLevel,
-             .checkingDiameter, .stutteringStep, .printT, .printReturning, .nextState:
+        case .integerSet, .stringSet, .typeParameterValues,
+             .stutteringStep, .printT, .printReturning, .nextState:
             return try contextExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate:
             return try arithmeticExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
@@ -1365,32 +1366,9 @@ struct SwiftEmitter {
         activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
         switch id.operation {
-        case .checkingRegister(let register), .setCheckingRegister(let register):
-            guard let context = checkingContextName else {
-                return "(try { () throws -> \(try swiftType(id.resultType)) in throw NativeMachineEvaluationError.checkingContextRequired }())"
-            }
-            let names = GeneratedMachineAPI.generatedIdentifiers(program.layout.checkingRegisters.map { $0.reference.name }, fallback: "register")
-            let storage = "\(context)!.registers.\(names[register.ordinal])"
-            let body: String
-            if case .setCheckingRegister = id.operation {
-                let value = try expression(id.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-                let field = names[register.ordinal]
-                body = "let value = \(value)\n\(context)!._assignCheckingRegister(value, at: \\.\(field))\nreturn true"
-            } else {
-                body = "return \(storage)"
-            }
-            return "(try { () throws -> \(try swiftType(id.resultType)) in\nguard \(context) != nil else { throw NativeMachineEvaluationError.checkingContextRequired }\n\(body)\n}())"
         case .integerSet: return "(try SwiftTLA._nativeIntegerSet())"
         case .stringSet: return "(try SwiftTLA._nativeStringSet())"
         case .typeParameterValues(let name): return "(try SwiftTLA._nativeTypeParameterValues(of: \(name).self))"
-        case .checkingLevel:
-            if let checkingLevelName { return checkingLevelName }
-            guard let context = checkingContextName else {
-                return "(try { () throws -> \(nativeIntType) in throw NativeMachineEvaluationError.checkingContextRequired }())"
-            }
-            return "(try { () throws -> \(nativeIntType) in guard let level = \(context)?.level else { throw NativeMachineEvaluationError.checkingContextRequired }; return level }())"
-        case .checkingDiameter:
-            throw unsupported("checking diameter")
         case .stutteringStep:
             guard state != "nextState." else { throw unsupported("nested successor-state read") }
             let before = try expression(id.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
@@ -1694,9 +1672,8 @@ struct SwiftEmitter {
             guard !state.isEmpty else { throw unsupported("enabledness without a state") }
             let snapshot = state.hasSuffix(".") ? String(state.dropLast()) : state
             let arguments = machineArguments.isEmpty ? "" : ", " + machineArguments
-            let checking = checkingContextName.map { ", checking: &\($0)" } ?? ""
             let selected = node.children.isEmpty ? "" : ", for: \(try emit(0))"
-            return "(try Self._isEnabled\(id.ordinal)(in: \(snapshot)\(selected)\(arguments)\(checking)))"
+            return "(try Self._isEnabled\(id.ordinal)(in: \(snapshot)\(selected)\(arguments)))"
         case .equal:
             if let match = try dictionaryDomainEquality(0) ?? dictionaryDomainEquality(1) { return match }
             if let structural = try nominalEquality(negated: false) { return structural }
@@ -1807,74 +1784,6 @@ struct SwiftEmitter {
         return "SwiftTLA._nativeSetContains(\(try emit(1)), \(try emit(0)))"
     }
 
-    mutating func invariantStatements(_ predicate: IRExpr) throws -> [String] {
-        invariantReadBindings = [:]
-        defer { invariantReadBindings = nil }
-        switch predicate.operation {
-        case .and, .or, .not, .ifThenElse:
-            let (declarations, statements) = try projectingStateOnce { emitter in
-                try emitter.booleanStatements(predicate, state: "state.", substitutions: [:], activeFunctions: [])
-            }
-            return declarations + statements
-        default:
-            return [try projectingStateOnce { emitter in try emitter.expression(predicate) }]
-        }
-    }
-
-    private struct DictionaryReadPath: Hashable {
-        let variable: VariableID
-        let keys: [BinderID]
-
-        init?(_ expression: IRExpr, endingAt binding: BinderID, types: [BinderID: CompiledValueType]) {
-            var receiver = expression
-            var keys: [BinderID] = []
-            while case .functionApply = receiver.operation,
-                  case .dictionary(let key, let value) = receiver.children[0].resultType,
-                  case .boundValue(let id) = receiver.children[1].operation,
-                  types[id] == key, receiver.children[1].resultType == key, receiver.resultType == value {
-                keys.append(id)
-                receiver = receiver.children[0]
-            }
-            guard keys.first == binding, case .stateVariable(let variable) = receiver.operation else { return nil }
-            self.variable = variable
-            self.keys = keys
-        }
-    }
-
-    private mutating func quantifiedPredicate(_ predicate: IRExpr, binding: BinderID,
-        state: String, substitutions: [BinderID: String], activeFunctions: Set<ResolvedFunctionID>) throws -> String {
-        func emit(_ node: IRExpr) throws -> String {
-            try expression(node, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        }
-        guard let outer = invariantReadBindings, state == "state.", substitutions.isEmpty, expressionValues.isEmpty else {
-            return try emit(predicate)
-        }
-        defer { invariantReadBindings = outer }
-
-        var reads: [DictionaryReadPath: [IRExpr]] = [:]
-        var repeated: [DictionaryReadPath] = []
-        var pending = [predicate]
-        while let node = pending.popLast() {
-            if let path = DictionaryReadPath(node, endingAt: binding, types: nativeBinderTypes) {
-                reads[path, default: []].append(node)
-                if reads[path]?.count == 2 { repeated.append(path) }
-            }
-            pending.append(contentsOf: node.children)
-        }
-        var declarations: [String] = []
-        for path in repeated {
-            let occurrences = reads[path]!
-            let first = occurrences[0]
-            let name = "_dictionaryRead\(ordinal(for: first))"
-            // Each iteration caches its first successful read at the original use site.
-            let value = try emit(first)
-            declarations.append(try cachedBinding(named: name, type: first.resultType, value: value))
-            for occurrence in occurrences { invariantReadBindings?[occurrence] = "(try \(name)())" }
-        }
-        let body = try emit(predicate)
-        return declarations.isEmpty ? body : (declarations + ["return \(body)"]).joined(separator: "\n")
-    }
-
     private mutating func setAlgebraExpression(
         _ root: IRExpr, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
@@ -1941,7 +1850,7 @@ struct SwiftEmitter {
                 substitutions: substitutions, activeFunctions: activeFunctions)
             let upper = try self.expression(range.children[1], state: state,
                 substitutions: substitutions, activeFunctions: activeFunctions)
-            let predicate = try quantifiedPredicate(node.children[1], binding: binding, state: state,
+            let predicate = try expression(node.children[1], state: state,
                 substitutions: substitutions, activeFunctions: activeFunctions)
             return """
             (try { () throws -> \(nativeBoolType) in
@@ -1952,7 +1861,7 @@ struct SwiftEmitter {
         }
         let domain = try nominalSetElements(domainNode, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
             ?? expression(domainNode, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        let predicate = try quantifiedPredicate(node.children[1], binding: binding, state: state,
+        let predicate = try expression(node.children[1], state: state,
                 substitutions: substitutions, activeFunctions: activeFunctions)
         return "(try SwiftTLA.\(method)(\(domain)) { (\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(predicate) })"
     }
@@ -2482,9 +2391,6 @@ struct SwiftEmitter {
         substitutions: [BinderID: String], activeFunctions: Set<ResolvedFunctionID>) throws -> String {
         func emit(_ index: Int) throws -> String {
             try expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        }
-        if state == "state.", substitutions.isEmpty, expressionValues.isEmpty, let read = invariantReadBindings?[node] {
-            return read
         }
         let argument = node.children[1].operation
         let result = node.resultType

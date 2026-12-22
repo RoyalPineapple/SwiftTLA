@@ -62,7 +62,7 @@ package struct ShortestTraceSearch {
         case admit, take, endSearch, finish, admitState, scan, discover, startTrace, walk, extendTrace
         case done = "Done"
 
-        private var _formalSetIndex: Swift.Int {
+        private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .admit:
                 return 0
@@ -89,26 +89,26 @@ package struct ShortestTraceSearch {
             }
         }
 
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public func hash(into hasher: inout Swift.Hasher) {
+        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(_formalSetIndex)
         }
 
-        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+        public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
 
-        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             hasher.combine(value._formalSetIndex)
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.admit, .take, .endSearch, .finish, .admitState, .scan, .discover, .startTrace, .walk, .extendTrace, .done] as [Self])
 
-        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+        public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
         }
 
@@ -499,6 +499,60 @@ package struct ShortestTraceSearch {
         package var trace: [Int] = []
         package var traceEdges: [Int] = []
         package var pc: Location = .admit
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ShortestTraceSearch(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
+        }
+        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ShortestTraceSearch(_swiftTLALoading: self, configuration: configuration)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant3(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant4(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant5(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant6(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant7(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant8(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant9(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant10(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant11(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant12(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant13(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant14(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(level: [Int], parent: [Int], parentEdge: [Int], queue: [Int] = [], admitted: Int = 0, head: Int = 0, current: Int = 0, edge: Int = 0, candidate: Int = 0, found: Bool = false, walker: Int = 0, trace: [Int] = [], traceEdges: [Int] = [], pc: Location = .admit) {
             self.level = level
@@ -590,7 +644,7 @@ package struct ShortestTraceSearch {
         public typealias Action = ShortestTraceSearch.Action
         public typealias Configuration = ShortestTraceSearch.Configuration
         fileprivate static var _configurationIdentity: String {
-            "749f8519282baf6519fd1877f2fbe2210537126821c31a21b0c93548ec7dbdfc"
+            "1f86082790e09e312b293454151c5af98a937444fa693226bdf4a8ab7f69d65f"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`stateCount`: .init(swiftName: "stateCount", formalName: "stateCount"),
@@ -703,7 +757,7 @@ package struct ShortestTraceSearch {
             "ShortestTraceSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "749f8519282baf6519fd1877f2fbe2210537126821c31a21b0c93548ec7dbdfc"
+            "1f86082790e09e312b293454151c5af98a937444fa693226bdf4a8ab7f69d65f"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -736,7 +790,6 @@ package struct ShortestTraceSearch {
             }
         }
         public struct CheckingRegisters: Sendable {
-
         }
         public func initialCheckingRegisters() throws -> CheckingRegisters {
             return CheckingRegisters()
@@ -758,7 +811,6 @@ package struct ShortestTraceSearch {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
             var probe: CheckingContext<CheckingRegisters>? = context
             defer {
@@ -771,6 +823,60 @@ package struct ShortestTraceSearch {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
+            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self, configuration: configuration)
+            return invariant._read(_value)
+            }
+            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _value = try Machine._authoredModel(self, configuration: configuration)
+                var _all = true
+                if !Machine._readInvariant0(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant1(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant3(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant4(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant5(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant6(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant7(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant8(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant9(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant10(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant11(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant12(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant13(_value) {
+                    _all = false
+                }
+                if !Machine._readInvariant14(_value) {
+                    _all = false
+                }
+                return _all
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -1064,7 +1170,6 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1090,7 +1195,6 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1116,7 +1220,6 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1142,7 +1245,6 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1168,7 +1270,6 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1194,7 +1295,6 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1220,7 +1320,6 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1246,7 +1345,6 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1272,7 +1370,6 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1298,7 +1395,6 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1324,7 +1420,6 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
-
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1731,65 +1826,110 @@ package struct ShortestTraceSearch {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`cursorsStayInRange`
+        }
         private static func _invariant0(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cursorsStayInRange`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`queueHoldsEachVisitedStateOnce`
         }
         private static func _invariant1(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`queueHoldsEachVisitedStateOnce`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`queueIsInLevelOrder`
         }
         private static func _invariant2(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`queueIsInLevelOrder`
+            return Self._readInvariant2(_model)
+        }
+        fileprivate static func _readInvariant3(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`initialRootsKeepFirstOccurrence`
         }
         private static func _invariant3(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`initialRootsKeepFirstOccurrence`
+            return Self._readInvariant3(_model)
+        }
+        fileprivate static func _readInvariant4(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`parentsUseTheFirstOrderedEdge`
         }
         private static func _invariant4(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`parentsUseTheFirstOrderedEdge`
+            return Self._readInvariant4(_model)
+        }
+        fileprivate static func _readInvariant5(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`queueKeepsFirstDiscoveryOrder`
         }
         private static func _invariant5(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`queueKeepsFirstDiscoveryOrder`
+            return Self._readInvariant5(_model)
+        }
+        fileprivate static func _readInvariant6(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`foundGoalHasExpandedEarlierLevels`
         }
         private static func _invariant6(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`foundGoalHasExpandedEarlierLevels`
+            return Self._readInvariant6(_model)
+        }
+        fileprivate static func _readInvariant7(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`levelIsOneMoreThanParentsLevel`
         }
         private static func _invariant7(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`levelIsOneMoreThanParentsLevel`
+            return Self._readInvariant7(_model)
+        }
+        fileprivate static func _readInvariant8(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`expandedStatesHaveEverySuccessorVisited`
         }
         private static func _invariant8(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`expandedStatesHaveEverySuccessorVisited`
+            return Self._readInvariant8(_model)
+        }
+        fileprivate static func _readInvariant9(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`scannedEdgesLeadToVisitedStates`
         }
         private static func _invariant9(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`scannedEdgesLeadToVisitedStates`
+            return Self._readInvariant9(_model)
+        }
+        fileprivate static func _readInvariant10(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`foundMeansTheGoalIsVisited`
         }
         private static func _invariant10(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`foundMeansTheGoalIsVisited`
+            return Self._readInvariant10(_model)
+        }
+        fileprivate static func _readInvariant11(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedSearchVisitedReachableStates`
         }
         private static func _invariant11(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedSearchVisitedReachableStates`
+            return Self._readInvariant11(_model)
+        }
+        fileprivate static func _readInvariant12(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`traceFollowsTheStatesFoundFrom`
         }
         private static func _invariant12(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`traceFollowsTheStatesFoundFrom`
+            return Self._readInvariant12(_model)
+        }
+        fileprivate static func _readInvariant13(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`traceIsWrittenFromTheGoalBack`
         }
         private static func _invariant13(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`traceIsWrittenFromTheGoalBack`
+            return Self._readInvariant13(_model)
+        }
+        fileprivate static func _readInvariant14(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedTraceReachesAnInitialState`
         }
         private static func _invariant14(in state: Snapshot, model _model: ShortestTraceSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedTraceReachesAnInitialState`
+            return Self._readInvariant14(_model)
         }
         public static var invariantProperties: [Property] {
             [.cursorsStayInRange, .queueHoldsEachVisitedStateOnce, .queueIsInLevelOrder, .initialRootsKeepFirstOccurrence, .parentsUseTheFirstOrderedEdge, .queueKeepsFirstDiscoveryOrder, .foundGoalHasExpandedEarlierLevels, .levelIsOneMoreThanTheLevelOfTheStateFoundFrom, .expandedStatesHaveEverySuccessorVisited, .readEdgesOfTheCurrentStateLeadToVisitedStates, .foundMeansTheGoalIsVisited, .finishedSearchWithoutTheGoalVisitedEveryReachableState, .traceFollowsTheStatesFoundFrom, .traceIsWrittenFromTheGoalBack, .finishedTraceReachesAnInitialState]
@@ -1859,7 +1999,6 @@ package struct ShortestTraceSearch {
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
@@ -1888,8 +2027,15 @@ package struct ShortestTraceSearch {
             []
         }
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
             return [:]
+        }
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            get throws {
+                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+            }
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1908,6 +2054,74 @@ package struct ShortestTraceSearch {
         }
         public typealias SystemModel = ShortestTraceSearch
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+            ["Terminating": "Terminating", "admit": "admit", "admitState": "admitState", "discover": "discover", "endSearch": "endSearch", "extendTrace": "extendTrace", "finish": "finish", "scan": "scan", "startTrace": "startTrace", "take": "take", "walk": "walk"]
+        }
+        @_documentation(visibility: internal)
+        public typealias _OwnedState = State
+        @_documentation(visibility: internal)
+        public static func _ownedState(_ _model: SystemModel) -> State {
+            State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges, pc: _model.pc)
+        }
+
+        @_documentation(visibility: internal)
+        public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            try configuration.formalParameters()
+        }
+        @_documentation(visibility: internal)
+        public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard _saved.entries.count == 14 else {
+                return nil
+            }
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.level) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.parent) else {
+                return nil
+            }
+            guard let _field2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), matching: _execution.state.parentEdge) else {
+                return nil
+            }
+            guard let _field3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), matching: _execution.state.queue) else {
+                return nil
+            }
+            guard let _field4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), matching: _execution.state.admitted) else {
+                return nil
+            }
+            guard let _field5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), matching: _execution.state.head) else {
+                return nil
+            }
+            guard let _field6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), matching: _execution.state.current) else {
+                return nil
+            }
+            guard let _field7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), matching: _execution.state.edge) else {
+                return nil
+            }
+            guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.candidate) else {
+                return nil
+            }
+            guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: _execution.state.found) else {
+                return nil
+            }
+            guard let _field10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), matching: _execution.state.walker) else {
+                return nil
+            }
+            guard let _field11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), matching: _execution.state.trace) else {
+                return nil
+            }
+            guard let _field12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), matching: _execution.state.traceEdges) else {
+                return nil
+            }
+            guard let _field13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), matching: _execution.state.pc) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(level: _field0, parent: _field1, parentEdge: _field2, queue: _field3, admitted: _field4, head: _field5, current: _field6, edge: _field7, candidate: _field8, found: _field9, walker: _field10, trace: _field11, traceEdges: _field12, pc: _field13)), configuration: configuration)
+            guard try _result.formalProjection(of: _result.snapshot) == _saved else {
+                return nil
+            }
+            return _result
+        }
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             try _formalCall(for: action)
@@ -2080,6 +2294,146 @@ package struct ShortestTraceSearch {
         }
     }
 
+    public struct Invariant: Sendable {
+        fileprivate let _property: Machine.Property
+        fileprivate let _read: @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+            self._property = property
+            self._read = read
+        }
+        static var `cursorsStayInRange`: Self {
+            Self(.cursorsStayInRange, read: {
+                    Machine._readInvariant0($0)
+                })
+        }
+        static var `queueHoldsEachVisitedStateOnce`: Self {
+            Self(.queueHoldsEachVisitedStateOnce, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
+        static var `queueIsInLevelOrder`: Self {
+            Self(.queueIsInLevelOrder, read: {
+                    Machine._readInvariant2($0)
+                })
+        }
+        static var `initialRootsKeepFirstOccurrence`: Self {
+            Self(.initialRootsKeepFirstOccurrence, read: {
+                    Machine._readInvariant3($0)
+                })
+        }
+        static var `parentsUseTheFirstOrderedEdge`: Self {
+            Self(.parentsUseTheFirstOrderedEdge, read: {
+                    Machine._readInvariant4($0)
+                })
+        }
+        static var `queueKeepsFirstDiscoveryOrder`: Self {
+            Self(.queueKeepsFirstDiscoveryOrder, read: {
+                    Machine._readInvariant5($0)
+                })
+        }
+        static var `foundGoalHasExpandedEarlierLevels`: Self {
+            Self(.foundGoalHasExpandedEarlierLevels, read: {
+                    Machine._readInvariant6($0)
+                })
+        }
+        static var `levelIsOneMoreThanParentsLevel`: Self {
+            Self(.levelIsOneMoreThanTheLevelOfTheStateFoundFrom, read: {
+                    Machine._readInvariant7($0)
+                })
+        }
+        static var `expandedStatesHaveEverySuccessorVisited`: Self {
+            Self(.expandedStatesHaveEverySuccessorVisited, read: {
+                    Machine._readInvariant8($0)
+                })
+        }
+        static var `scannedEdgesLeadToVisitedStates`: Self {
+            Self(.readEdgesOfTheCurrentStateLeadToVisitedStates, read: {
+                    Machine._readInvariant9($0)
+                })
+        }
+        static var `foundMeansTheGoalIsVisited`: Self {
+            Self(.foundMeansTheGoalIsVisited, read: {
+                    Machine._readInvariant10($0)
+                })
+        }
+        static var `finishedSearchVisitedReachableStates`: Self {
+            Self(.finishedSearchWithoutTheGoalVisitedEveryReachableState, read: {
+                    Machine._readInvariant11($0)
+                })
+        }
+        static var `traceFollowsTheStatesFoundFrom`: Self {
+            Self(.traceFollowsTheStatesFoundFrom, read: {
+                    Machine._readInvariant12($0)
+                })
+        }
+        static var `traceIsWrittenFromTheGoalBack`: Self {
+            Self(.traceIsWrittenFromTheGoalBack, read: {
+                    Machine._readInvariant13($0)
+                })
+        }
+        static var `finishedTraceReachesAnInitialState`: Self {
+            Self(.finishedTraceReachesAnInitialState, read: {
+                    Machine._readInvariant14($0)
+                })
+        }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant3(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant4(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant5(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant6(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant7(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant8(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant9(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant10(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant11(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant12(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant13(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant14(_value) {
+            _all = false
+        }
+        return _all
+    }
+
     init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int, level: [Int], parent: [Int], parentEdge: [Int], queue: [Int], admitted: Int, head: Int, current: Int, edge: Int, candidate: Int, found: Bool, walker: Int, trace: [Int], traceEdges: [Int], pc: Location) {
         self.stateCount = stateCount
         self.offsets = offsets
@@ -2113,6 +2467,17 @@ package struct ShortestTraceSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGeneratedSwift: (
+        digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
+        #if DEBUG
+        let _build = "debug"
+        #else
+        let _build = "release"
+        #endif
+        return ("b8927d14440f982ed842e2f7d1c3d4e043ebabd931653a03646da842bd806e89", _build, [])
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -2127,7 +2492,12 @@ package struct ShortestTraceSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ShortestTraceSearch")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ShortestTraceSearch.swift:ShortestTraceSearch:eafb54fae0250107")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
+        ("ShortestTraceSearch", "eafb54fae0250107")
     }
 
     func _swiftTLAChecks_admit() throws {

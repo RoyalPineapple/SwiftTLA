@@ -23,7 +23,6 @@ package struct ModuleLinker: Sendable {
   struct Entry: Sendable {
     let id: ModuleID
     let module: TLASpec
-    let owningRoot: String
     let structuralPath: [String]
   }
 
@@ -33,7 +32,6 @@ package struct ModuleLinker: Sendable {
   }
 
   struct Edge: Sendable, Equatable {
-    let owningRoot: String
     let fromModule: String
     let toModule: String
     let structuralPath: [String]
@@ -269,7 +267,7 @@ package struct ModuleLinker: Sendable {
         )
       }
       for instance in module.moduleInstances {
-        let arguments = module.instanceArguments(for: instance).map(\.parameter)
+        let arguments = instance.arguments.map(\.parameter)
         if let duplicate = Self.firstDuplicate(in: arguments) {
           throw diagnostic(
             .duplicateFormalModuleArgument,
@@ -336,7 +334,7 @@ package struct ModuleLinker: Sendable {
       }
       for instance in module.moduleInstances {
         links.append(Link(from: node, toModule: instance.module.name, label: [instance.name, instance.module.name],
-          kind: .namedInstance(namespace: instance.name, arguments: module.instanceArguments(for: instance))))
+          kind: .namedInstance(namespace: instance.name, arguments: instance.arguments)))
         targets.append(number(instance.module))
       }
       successors.append(targets)
@@ -378,11 +376,10 @@ package struct ModuleLinker: Sendable {
       )
     }
     let entries = try search.order.enumerated().map { ordinal, node in
-      Entry(id: .init(ordinal: ordinal), module: try modules[node - 1].get(), owningRoot: root.name,
-        structuralPath: paths[node - 1])
+      Entry(id: .init(ordinal: ordinal), module: try modules[node - 1].get(), structuralPath: paths[node - 1])
     }
     let edges = try search.edges.map { position in
-      Edge(owningRoot: root.name, fromModule: try modules[links[position - 1].from - 1].get().name,
+      Edge(fromModule: try modules[links[position - 1].from - 1].get().name,
         toModule: links[position - 1].toModule, structuralPath: edgePath(position), kind: links[position - 1].kind)
     }
     try Self.validateImportedSymbols(entries: entries, edges: edges, diagnostic: diagnostic)
@@ -422,7 +419,7 @@ package struct ModuleLinker: Sendable {
       switch action {
       case .assign(_, let value), .guard_(let value), .authoredGuard(let value, _), .queueCapacityGuard(let value):
         return value.freeVariableNames
-      case .unchanged:
+      case .authoredTurn, .unchanged:
         return []
       case .existsAction(let name, let set, let body):
         return set.freeVariableNames.union(actionFreeNames(body).subtracting([name]))
@@ -447,16 +444,18 @@ package struct ModuleLinker: Sendable {
     for action in module.actions {
       freeNames.formUnion(actionFreeNames(action.body).subtracting(Set(action.bindings.map(\.name))))
     }
-    module.invariants.forEach { freeNames.formUnion($0.body.freeVariableNames) }
-    module.reachabilityProperties.forEach { freeNames.formUnion($0.body.freeVariableNames) }
+    for property in module.invariants + module.reachabilityProperties {
+        if case .expression(let expression) = property.body { freeNames.formUnion(expression.freeVariableNames) }
+    }
     for temporal in module.temporalProperties {
       let scoped = temporal.bindings.reversed().reduce(StateExpr.tupleLiteral(temporal.expr.predicates)) { body, binding in
         .forAll(binding.domain, binding.name, body)
       }
       freeNames.formUnion(scoped.freeVariableNames)
     }
-    module.constraints.forEach { freeNames.formUnion($0.expression.freeVariableNames) }
-    module.assumptions.forEach { freeNames.formUnion($0.expression.freeVariableNames) }
+    for clause in module.constraints + module.assumptions + module.actionConstraints {
+      if case .expression(let expression) = clause.body { freeNames.formUnion(expression.freeVariableNames) }
+    }
     for function in module.recursiveFuncs {
       freeNames.formUnion(function.body.freeVariableNames.subtracting(Set(function.params)))
     }

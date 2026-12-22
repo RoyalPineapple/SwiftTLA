@@ -20,7 +20,7 @@ struct RandomElementExpressionTests {
             let matching = successors.filter { $0.machine.state.chosen == choice }
             #expect(Set(matching.map(\.machine.state.drawn)) == Set(10...19))
         }
-        let tla = try compiledFixture(AuthoredPairChoiceModel.self, in: "RandomElementFixtures.swift").render().tlaBundle.tla
+        let tla = try CheckedTurn(machine: AuthoredPairChoiceModel.Machine.self, in: "RandomElementFixtures.swift").bundle.tla
         #expect(!tla.contains("RandomElement("))
         #expect(!tla.contains("PrintT("))
     }

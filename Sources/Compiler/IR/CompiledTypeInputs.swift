@@ -10,35 +10,6 @@ package struct CompiledEnums: Sendable {
         return members.count != values.count
     }
 
-    /// The TLA value of a projected read is determined by the declared integer cases.
-    func integerProjectionInput(_ rhs: IRExpr) -> IRExpr? {
-        guard rhs.operation == .convert, rhs.resultType == .int, rhs.children.count == 1 else { return nil }
-        let read = rhs.children[0]
-        guard read.children.isEmpty else { return nil }
-        switch read.operation {
-        case .stateVariable, .boundValue: break
-        default: return nil
-        }
-        guard let members = integerMembers(of: read.resultType) else { return nil }
-        for member in members {
-            var stack = [member]
-            guard (try? rhs.operation.apply(to: &stack, operandCount: 1)) != nil, stack == [member] else { return nil }
-        }
-        return read
-    }
-
-    private func integerMembers(of type: CompiledValueType) -> [CompiledValue]? {
-        let members: [CompiledValue]
-        switch type {
-        case .named(let name): members = cases[name]?.map(\.value) ?? []
-        case .finite(let values): members = values
-        default: return nil
-        }
-        guard !members.isEmpty, members.allSatisfy({ if case .integer = $0 { true } else { false } })
-        else { return nil }
-        return members
-    }
-
     /// The values that a finite type declares, in order; nil for a type that declares none.
     func declaredMembers(of type: CompiledValueType) -> [CompiledValue]? {
         let members: [CompiledValue]
@@ -69,17 +40,13 @@ package struct CompiledEnums: Sendable {
 
 /// Resolved declaration types and domains shared by compiler checking scopes.
 package final class CompiledTypeInputs: Sendable {
-    let refinements: [CompiledRefinementProgram]
     let generatedRefinements: [CompiledGeneratedModelRefinement]
     let identity: CompilationIdentity
     let moduleMetadata: CompiledModuleMetadata
-    let moduleImports: CompiledModuleImports
-    let requiredStandardModules: Set<StandardModule>
     let layout: DeclTable
     let semantics: CompiledSemantics
     let bindings: CompiledBindingTable
     package let variableTypes: [VariableID: CompiledValueType]
-    package let checkingRegisterTypes: [CheckingRegisterID: CompiledValueType]
     package let bindingTypes: [BinderID: CompiledValueType]
     package let types: CompiledTypeContext
 
@@ -88,22 +55,13 @@ package final class CompiledTypeInputs: Sendable {
         types: CompiledTypeContext,
         resolveSourceType: (String) throws -> CompiledValueType
     ) throws {
-        refinements = try compilation.refinements.map {
-            try .init(source: $0, types: types, resolveSourceType: resolveSourceType)
-        }
         generatedRefinements = compilation.generatedRefinements
         identity = compilation.identity
         moduleMetadata = compilation.moduleMetadata
-        moduleImports = compilation.moduleImports
-        requiredStandardModules = compilation.requiredStandardModules
         layout = compilation.layout
         semantics = compilation.semantics
         bindings = compilation.bindings
         self.types = types
-        checkingRegisterTypes = try Dictionary(uniqueKeysWithValues: layout.checkingRegisters.map {
-            ($0.id, try resolveSourceType($0.swiftType))
-        })
-
         variableTypes = try Dictionary(uniqueKeysWithValues: layout.variables.map { variable in
             (variable.id, try variable.resolvedValueType
                 ?? variable.generatedSwiftType.map(resolveSourceType) ?? .unknown)
@@ -315,7 +273,6 @@ package struct CompiledTypeContext: Sendable {
 package struct CheckedIR: Sendable {
     let behavior: CompiledBehavior
     let formalModuleReplacements: [CompiledFormalModuleReplacement]
-    let refinements: [CompiledRefinementProgram]
     let generatedRefinements: [CompiledGeneratedModelRefinement]
     let variableTypes: [VariableID: CompiledValueType]
     let bindingTypes: [BinderID: CompiledValueType]

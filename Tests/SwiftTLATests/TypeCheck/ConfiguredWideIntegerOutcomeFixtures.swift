@@ -20,7 +20,9 @@ struct ConfiguredWideIntegerSuccessModel {
     @TLAName("CommittedValues") @Invariant var committedValues: Bool {
         !committed || (small == 2_147_483_648 && maximum == 9_223_372_036_854_775_807)
     }
+}
 
+extension ConfiguredWideIntegerSuccessModel {
     /// `wideSend` checks only the public send of `add`.
     static func scenarios() throws -> [CheckRequest<Machine>] {
         let add = Machine.Expect(sending: .add, from: .init(small: 0, maximum: 0, committed: false),
@@ -66,7 +68,9 @@ struct ConfiguredWideIntegerParameterModel {
     }
 
     @TLAName("UnderCeiling") @Invariant var underCeiling: Bool { value <= ceiling }
+}
 
+extension ConfiguredWideIntegerParameterModel {
     static func scenarios() throws -> [CheckRequest<Machine>] {
         [.init("Boundary", configuration: .init(increment: 2, ceiling: Int.max), checking: Set(Machine.Property.allCases))]
     }

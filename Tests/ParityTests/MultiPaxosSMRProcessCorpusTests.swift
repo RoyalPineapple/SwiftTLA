@@ -23,7 +23,9 @@ struct MultiPaxosSMRProcessCorpusTests {
         #expect(candidates.count == 6)
         #expect(Set(candidates.map(\.action)) == [.rloop(process: .s1), .rloop(process: .s2), .rloop(process: .s3)])
         var ambiguous = machine
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try ambiguous.send(.rloop(process: .s1)) }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try ambiguous.step(.rloop(process: .s1)) }
+        #expect(ambiguous.snapshot == machine.snapshot)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try ambiguous.send(.rloop(process: .s1)) }
         #expect(ambiguous.snapshot == machine.snapshot)
 
         try advance(&machine, .s1) { $0.node[.s1].leader == .atom(.s1) && $0.node[.s1].balMaxKnown == 1 }

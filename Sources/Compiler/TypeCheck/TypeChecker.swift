@@ -348,20 +348,6 @@ package struct TypeChecker: Sendable {
 
     package mutating func checkProgram() throws -> CheckedIR {
         try inputs.requireBindersInScope()
-        var checkingRegisterInitializations: [CheckingRegisterID: IRExpr] = [:]
-        for register in inputs.layout.checkingRegisters {
-            guard let type = inputs.checkingRegisterTypes[register.id], type.resolved,
-                  let initial = inputs.semantics.behavior.checkingRegisterInitializations[register.id] else {
-                throw CompiledValueType.unresolvedDiagnostic(inputs.checkingRegisterTypes[register.id] ?? .unknown,
-                    at: "checkingRegisters.\(register.reference.name)")
-            }
-            do {
-                checkingRegisterInitializations[register.id] = try checkOperand(initial, expected: type)
-            } catch let diagnostic as CompilationDiagnostic {
-                throw Self.contextualDiagnostic("checkingRegisters.\(register.reference.name).initialization",
-                    causedBy: diagnostic, sourceSpan: register.reference.sourceSpan)
-            }
-        }
         var parameterDomains: [BinderID: IRExpr] = [:]
         for parameter in inputs.layout.parameters {
             guard let type = bindings[parameter.binder], type.resolved else {
@@ -378,33 +364,9 @@ package struct TypeChecker: Sendable {
             }
         }
         var initializations: [(variable: VariableID, initialization: CompiledVariableInitialization)] = []
-        let scenarios = try inputs.semantics.behavior.validationScenarios.map { scenario in
-            var values: [BinderID: IRExpr] = [:]
-            for (binder, value) in scenario.bindings {
-                guard let type = bindings[binder],
-                      let parameter = inputs.layout.parameters.first(where: { $0.binder == binder }) else {
-                    throw CompiledValueType.unresolvedDiagnostic(.unknown, at: "validation.\(scenario.name)")
-                }
-                do {
-                    values[binder] = try checkOperand(value, expected: type)
-                } catch let diagnostic as CompilationDiagnostic {
-                    throw Self.contextualDiagnostic("validation.\(scenario.name).\(parameter.reference.name)",
-                        causedBy: diagnostic)
-                }
-            }
-            return CompiledValidationScenario(publicActionNames: scenario.publicActionNames, name: scenario.name, displayLabel: scenario.displayLabel,
-                bindings: values,
-                expectations: scenario.expectations, deadlockExpectation: scenario.deadlockExpectation,
-                behavior: scenario.behavior, checkingMode: scenario.checkingMode, symmetry: scenario.symmetry,
-                fairnessProfileIndex: scenario.fairnessProfileIndex,
-                view: try scenario.view.map { try checkView($0, at: "validation.\(scenario.name).view") })
-        }
         var invariants: [CompiledStatePredicate] = []
         var reachabilityProperties: [CompiledStatePredicate] = []
         var temporalProperties: [CompiledTemporal<CompiledStateQuery>] = []
-        var constraint: CompiledStateQuery?
-        var actionConstraint: CompiledStateQuery?
-        var assume: CompiledStateQuery?
         let declarations = Dictionary(uniqueKeysWithValues: inputs.layout.variables.map { ($0.id, $0.declaration) })
         for initialization in inputs.semantics.behavior.initializations {
             guard let declaration = declarations[initialization.variable] else {
@@ -481,14 +443,14 @@ package struct TypeChecker: Sendable {
                 throw Self.contextualDiagnostic("temporalProperties.\(property.name)", causedBy: diagnostic)
             }
         }
-        constraint = try inputs.semantics.behavior.constraint.map {
-            try checkModelPredicate($0, named: "constraint")
+        let constraints = try inputs.semantics.behavior.constraints.enumerated().map { index, clause in
+            try checkModelClause(clause, named: "constraint", index: index)
         }
-        actionConstraint = try inputs.semantics.behavior.actionConstraint.map {
-            try checkModelPredicate($0, named: "actionConstraint")
+        let actionConstraints = try inputs.semantics.behavior.actionConstraints.enumerated().map { index, clause in
+            try checkModelClause(clause, named: "actionConstraint", index: index)
         }
-        assume = try inputs.semantics.behavior.assume.map {
-            try checkModelPredicate($0, named: "assume")
+        let assumptions = try inputs.semantics.behavior.assumptions.enumerated().map { index, clause in
+            try checkModelClause(clause, named: "assume", index: index)
         }
         for variable in inputs.layout.variables {
             guard let type = variables[variable.id], type.resolved else {
@@ -527,19 +489,6 @@ package struct TypeChecker: Sendable {
                 return try checkOperand(source, expected: expected)
             }
         }
-        let refinements = try inputs.refinements.map { refinement in
-            try refinement.mapQueries { variable, expression in
-                do {
-                    guard let expected = refinement.abstract.variableTypes[variable.id] else {
-                        throw CompiledValueType.diagnostic("refinement", "missing abstract target type")
-                    }
-                    return try checkOperand(expression, expected: expected)
-                } catch let diagnostic as CompilationDiagnostic {
-                    throw Self.contextualDiagnostic("refinements.\(refinement.name).mappings.\(variable.declaration.name)",
-                        causedBy: diagnostic)
-                }
-            }
-        }
         let generatedRefinements = try inputs.generatedRefinements.map { refinement in
             try refinement.mapBindings { binding in
                 try binding.map { expression in try checkOperand(expression, expected: binding.expectedType ?? .unknown) }
@@ -548,9 +497,7 @@ package struct TypeChecker: Sendable {
         let behavior = CompiledBehavior(
             checkDeadlock: inputs.semantics.behavior.checkDeadlock,
             parameterDomains: parameterDomains,
-            checkingRegisterInitializations: checkingRegisterInitializations,
             namedViews: try inputs.semantics.behavior.namedViews.map { ($0.name, try checkView($0.expression, at: "views.\($0.name)")) },
-            validationScenarios: scenarios,
             initializations: initializations,
             actions: actions,
             enabledActionIndices: inputs.semantics.behavior.enabledActionIndices,
@@ -568,15 +515,15 @@ package struct TypeChecker: Sendable {
                         try condition.map { try checkOperand($0, expected: .unknown) }
                     })
             },
-            constraint: constraint,
-            actionConstraint: actionConstraint,
-            assume: assume)
+            constraints: constraints,
+            actionConstraints: actionConstraints,
+            assumptions: assumptions)
         let replacements = try inputs.semantics.formalModuleReplacements.map {
             CompiledFormalModuleReplacement(moduleName: $0.moduleName, operatorName: $0.operatorName,
                 definitionName: $0.definitionName, expression: try checkOperand($0.expression, expected: .unknown))
         }
         return CheckedIR(behavior: behavior, formalModuleReplacements: replacements,
-            refinements: refinements, generatedRefinements: generatedRefinements, variableTypes: variables, bindingTypes: bindingTypes)
+            generatedRefinements: generatedRefinements, variableTypes: variables, bindingTypes: bindingTypes)
     }
 
     private mutating func boundNode<Node>(_ binder: BinderID, source: IRExpr, isDomain: Bool,
@@ -734,41 +681,17 @@ package struct TypeChecker: Sendable {
         }
     }
 
-    private mutating func checkModelPredicate(_ predicate: CompiledStateQuery,
-        named name: String) throws -> CompiledStateQuery {
-        let offsets = predicate.clauseSourceOffsets
-        guard !offsets.isEmpty else {
-            do { return try predicate.map { try checkOperand($0, expected: .bool) } }
-            catch let diagnostic as CompilationDiagnostic {
-                throw Self.contextualDiagnostic(name, causedBy: diagnostic)
+    private mutating func checkModelClause(
+        _ clause: CompiledClause, named name: String, index: Int
+    ) throws -> CompiledClause {
+        do {
+            return try clause.map { try checkOperand($0, expected: .bool) }
+        } catch let diagnostic as CompilationDiagnostic {
+            let sourceSpan = clause.sourceOffset.map {
+                CompilerSourceSpan(location: .utf8Offset($0), utf8Length: 0)
             }
+            throw Self.contextualDiagnostic("\(name)[\(index)]", causedBy: diagnostic, sourceSpan: sourceSpan)
         }
-        var clauses: [IRExpr] = []
-        var first = predicate.expression
-        for _ in 1..<offsets.count {
-            guard case .and = first.operation, first.children.count == 2 else {
-                throw CompiledValueType.diagnostic(name, "invalid predicate clause structure")
-            }
-            clauses.append(first.children[1])
-            first = first.children[0]
-        }
-        clauses.append(first)
-        var checked: [IRExpr] = []
-        for (index, clause) in clauses.reversed().enumerated() {
-            do { checked.append(try checkOperand(clause, expected: .bool)) }
-            catch let diagnostic as CompilationDiagnostic {
-                let sourceSpan = offsets[index].map {
-                    CompilerSourceSpan(location: .utf8Offset($0), utf8Length: 0)
-                }
-                throw Self.contextualDiagnostic("\(name)[\(index)]", causedBy: diagnostic,
-                    sourceSpan: sourceSpan)
-            }
-        }
-        let expression = checked.dropFirst().reduce(checked[0]) {
-            .init(operation: .and, resultType: .bool, children: [$0, $1])
-        }
-        // The Swift emitter counts the clauses: a struct model's machine reads one authored property for each.
-        return .init(expression: expression, enabledActions: predicate.enabledActions, clauseSourceOffsets: offsets)
     }
 
     private static func contextualDiagnostic(_ context: String, causedBy cause: CompilationDiagnostic,
@@ -909,7 +832,7 @@ package struct TypeChecker: Sendable {
             let checked = try checkOperand(expression, expected: variables[id] ?? .unknown)
             variables[id] = try CompiledValueType.merge(variables[id] ?? .unknown, checked.resultType)
             return .leaf(.assign(id, checked))
-        case .unchanged: return .leaf(action)
+        case .authoredTurn, .unchanged: return .leaf(action)
         case .guard_(let expression):
             return .leaf(.guard_(try checkOperand(expression, expected: .bool).recordingGuard(expression.guardObservation)))
         case .and(let lhs, let rhs): return .children([lhs, rhs]) { _, children in .and(children[0], children[1]) }
@@ -1060,7 +983,7 @@ package struct TypeChecker: Sendable {
             if case .checked(let result) = check { return checkedOccurrence(expression, annotation: result) }
             return try checkWorklist(startingWith: .boundValue(id, check, expected: expected))
         case .sequenceSelect, .foldFunction, .setSum, .enabledAction, .randomSubset, .randomElement, .nextState, .stutteringStep,
-             .setCheckingRegister, .printT, .printReturning, .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral,
+             .printT, .printReturning, .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral,
              .recordLiteral, .tupleLiteral, .assertView, .except, .recordAccess, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleHead,
              .tupleTail, .tupleRemoving, .tuplePrefix, .setMap, .setFilter, .choose, .forAll, .exists, .add, .subtract, .multiply, .divide,
              .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
@@ -1624,16 +1547,10 @@ package struct TypeChecker: Sendable {
                             .discard,
                             .retainOperand(0), .check(lhs, expected: .bool),
                         ])
-                    case .nextState, .stutteringStep, .setCheckingRegister, .printReturning, .printT:
+                    case .nextState, .stutteringStep, .printReturning, .printT:
                         let contexts: [CompiledValueType]
                         let returnsBool: Bool
                         switch expression.operation {
-                        case .setCheckingRegister(let id):
-                            guard let type = inputs.checkingRegisterTypes[id] else {
-                                throw CompiledValueType.diagnostic("setCheckingRegister", "register has no declared type")
-                            }
-                            contexts = [type]
-                            returnsBool = true
                         case .stutteringStep: contexts = [.unknown, .bool]; returnsBool = true
                         case .printT: contexts = [.unknown]; returnsBool = true
                         case .printReturning: contexts = [.unknown, expected]; returnsBool = false
@@ -2946,13 +2863,6 @@ package struct TypeChecker: Sendable {
     private mutating func inferResolved(_ expression: IRExpr, expected: CompiledValueType = .unknown) throws -> CheckedType {
         let result: CompiledValueType
         switch expression.operation {
-        case .checkingRegister(let id):
-            guard let type = inputs.checkingRegisterTypes[id] else {
-                throw CompiledValueType.diagnostic("checkingRegister", "register has no declared type")
-            }
-            return try checkedType(type, expected: expected)
-        case .checkingLevel: return try checkedType(.int, expected: expected)
-        case .checkingDiameter: return try checkedType(.int, expected: expected)
         case .integerSet: return try checkedType(.set(.int), expected: expected)
         case .stringSet: return try checkedType(.set(.string), expected: expected)
         case .typeParameterValues(let name): return try checkedType(.set(.parameter(name)), expected: expected)

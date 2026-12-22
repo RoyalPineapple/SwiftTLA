@@ -10,7 +10,16 @@ extension AuthoredStateExpansion {
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax,
                                  conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         guard let state = declaration.as(StructDeclSyntax.self) else { return [] }
-        let fields = try AuthoredStateField.read(state)
+        // Query members are already present when the nested macro runs. Only
+        // stored properties participate in State's initializer and structural identity.
+        let storage = state.memberBlock.members.filter { member in
+            if let method = member.decl.as(FunctionDeclSyntax.self) {
+                return !["satisfies", "satisfiesAll"].contains(method.name.text)
+            }
+            guard let binding = member.decl.as(VariableDeclSyntax.self)?.bindings.first else { return true }
+            return binding.accessorBlock == nil || binding.pattern.trimmedDescription != "satisfiesAll"
+        }
+        let fields = try AuthoredStateField.read(members: Array(storage), ownerName: state.name.text, source: Syntax(state))
         let arguments = node.arguments?.as(LabeledExprListSyntax.self)
         let effect: String
         if let argument = arguments?.first(where: { $0.label?.text == "effectsType" }),

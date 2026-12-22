@@ -99,11 +99,12 @@ struct ForgetfulDesk {
 @Outputs enum LendingOut: Hashable, Sendable { case lend, notice, dropOff }
 
 /// The desk and the borrower checked together. The desk is linked: what the counter sends it waits at its door, and
-/// what it says waits for the counter. When no message waits, a borrower who is not idle needs an open desk.
+/// what it says waits for the counter. When no message waits, a borrower who is not idle needs a delivered loan without a later closure notice.
 @TLAModel(outputs: LendingOut.self)
 struct LendingCounter {
     @Linked(capacity: 2) var desk = RecallingDesk()
     @Owned private(set) var borrower = LendingBorrower()
+    private(set) var loanOutstanding = false
 
     @Action mutating func open() throws {
         try $desk.send(.open)
@@ -133,19 +134,25 @@ struct LendingCounter {
     @Outputs(of: \Self.$desk)
     private mutating func deskSaid(_ output: DeskOut) {
         switch output {
-        case .lend: outputs.lend()
-        case .recall: borrower.giveBack()
-        case .notice: outputs.notice()
+        case .lend:
+            loanOutstanding = true
+            outputs.lend()
+        case .recall:
+            loanOutstanding = false
+            borrower.giveBack()
+        case .notice:
+            loanOutstanding = false
+            outputs.notice()
         }
     }
 
-    @Invariant var heldBookNeedsOpenDesk: Bool {
-        !pendingDeliveries.isEmpty || borrower.phase == .idle || look($desk.isOpen)
+    @Invariant var heldBookNeedsLoan: Bool {
+        !pendingDeliveries.isEmpty || borrower.phase == .idle || loanOutstanding
     }
 
     /// Holds because every wire is weakly fair: the recall that a closing desk sends does arrive.
     @Temporal var recallArrives: TemporalProperty {
-        .leadsTo(borrower.phase != .idle && !look($desk.isOpen), borrower.phase == .idle || look($desk.isOpen))
+        .leadsTo(borrower.phase != .idle && !loanOutstanding, borrower.phase == .idle || loanOutstanding)
     }
 }
 
@@ -154,6 +161,7 @@ struct LendingCounter {
 struct ForgetfulLendingCounter {
     @Linked(capacity: 2) var desk = ForgetfulDesk()
     @Owned private(set) var borrower = LendingBorrower()
+    private(set) var loanOutstanding = false
 
     @Action mutating func open() throws {
         try $desk.send(.open)
@@ -183,14 +191,20 @@ struct ForgetfulLendingCounter {
     @Outputs(of: \Self.$desk)
     private mutating func deskSaid(_ output: DeskOut) {
         switch output {
-        case .lend: outputs.lend()
-        case .recall: borrower.giveBack()
-        case .notice: outputs.notice()
+        case .lend:
+            loanOutstanding = true
+            outputs.lend()
+        case .recall:
+            loanOutstanding = false
+            borrower.giveBack()
+        case .notice:
+            loanOutstanding = false
+            outputs.notice()
         }
     }
 
-    @Invariant var heldBookNeedsOpenDesk: Bool {
-        !pendingDeliveries.isEmpty || borrower.phase == .idle || look($desk.isOpen)
+    @Invariant var heldBookNeedsLoan: Bool {
+        !pendingDeliveries.isEmpty || borrower.phase == .idle || loanOutstanding
     }
 }
 

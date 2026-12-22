@@ -1,4 +1,5 @@
 import Testing
+import UpstreamParity
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -11,8 +12,7 @@ struct SequenceMappingTests {
                                        compilationIdentity: SequenceMappingFixture._compilationIdentity,
                                        evaluate: { try SequenceMappingFixture.evaluateAssumptions() })
         #expect(try scenario.evaluateAssumptions().satisfied)
-        let rendered = try compiledFixture(SequenceMappingFixture.self, in: "SequenceMappingFixtures.swift")
-            .render(validation: scenario).tlaBundle.tla
+        let rendered = try checkedAssumptions(scenario, in: "SequenceMappingFixtures.swift").tlaBundle.tla
         // Swift's `(1...3).map` exports as a function over `1..n`, where n is the range's count computed from its bounds.
         #expect(rendered.contains("1.."))
         #expect(rendered.contains("|->"))

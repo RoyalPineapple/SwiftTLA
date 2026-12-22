@@ -31,3 +31,36 @@ extension StructRangeMappingTests {
         #expect(machine.state.sums == expected.sums)
     }
 }
+
+extension StructRangeMappingTests {
+    @Test("The filtered range starts at index zero and keeps the ascending offsets")
+    func orderedFilter() throws {
+        var machine = try FilteredOffsets.Machine.makeMachine()
+        try machine.send(.select)
+        #expect(machine.state.chosen == 48)
+    }
+
+    @Test("Set consumes the flattened image of an ordered range filter")
+    func filteredSetImage() throws {
+        var machine = try FilteredSetImages.Machine.makeMachine()
+        try machine.send(.collect)
+        #expect(machine.state.image == [0, 4, 5, 6, 7, 8, 9])
+    }
+}
+
+
+extension StructRangeMappingTests {
+    @Test("Generic recursive set images resolve nested collection shapes at specialization")
+    func genericPermutationImage() throws {
+        let cases: [(Set<Int>, Set<[Int]>)] = [
+            ([], [[]]),
+            ([7], [[7]]),
+            ([2, 5, 7], [[2, 5, 7], [2, 7, 5], [5, 2, 7], [5, 7, 2], [7, 2, 5], [7, 5, 2]])
+        ]
+        for (members, expected) in cases {
+            var machine = try GenericPermutationImage.Machine.makeMachine(configuration: .init(members: members))
+            try machine.send(.collect)
+            #expect(machine.state.orderings == expected)
+        }
+    }
+}

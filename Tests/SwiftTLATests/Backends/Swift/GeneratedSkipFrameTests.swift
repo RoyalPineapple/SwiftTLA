@@ -15,7 +15,7 @@ struct GeneratedSkipFrameTests {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "GeneratedSkipFrameModel" })
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         let actions = model.program.behavior.actions
         let action = try #require(actions.first)
         #expect(actions.count == 1)
@@ -41,7 +41,7 @@ struct GeneratedSkipFrameTests {
         #expect(frames == [variable.id])
         #expect(others == 0)
 
-        _ = try compiledFixture(GeneratedSkipFrameModel.self, in: "GeneratedSkipFrameFixtures.swift").render().tlaBundle.root.tla
+        _ = try CheckedTurn(machine: GeneratedSkipFrameModel.Machine.self, in: "GeneratedSkipFrameFixtures.swift").bundle.tla
 
         let machine = try GeneratedSkipFrameModel.Machine.makeMachine()
         let successors = try machine.successors(for: .stay)

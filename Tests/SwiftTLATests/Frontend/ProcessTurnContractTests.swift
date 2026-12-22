@@ -1,6 +1,9 @@
 import Foundation
+import SharedTypeFixtures
 import Testing
 import SwiftTLA
+import SwiftTLACheckedModel
+import SwiftTLAGateCore
 @testable import SwiftTLACompiler
 
 struct ProcessTurnContractTests {
@@ -36,40 +39,74 @@ struct ProcessTurnContractTests {
     }
 
     @Test("An independent action cannot be an awaited process turn")
-    func rejectsAwaitedIndependentAction() {
+    func rejectsAwaitedIndependentAction() throws {
         let source = """
         @TLAModel struct AwaitedAction {
-            var value = 0
-            @TLAName("Once") @Process static func once() async throws { try await increment() }
+            private(set) var value = 0
+            @TLAName("Once") @Process private static func once() async throws { try await increment() }
             @TLAName("Increment") @Action mutating func increment() { value += 1 }
         }
         """
-        do {
+        let message = "The process step `once` calls the @Action `increment`, so one step of the shipped machine is two steps of the checked one. "
+            + "Move the shared work into a private method that is not an @Action, and call that."
+        let rejected = Gate.check(source: source, file: "AwaitedAction.swift")
+        #expect(rejected.models.isEmpty)
+        #expect(rejected.diagnostics.map(\.message) == [message])
+        let diagnostic = try #require(throws: SourceParseDiagnostic.self) {
             _ = try CompiledModel(source: source, declarationNamed: "AwaitedAction")
-            Issue.record("An independent action was accepted as an awaited turn")
-        } catch {
-            #expect(String(describing: error).contains("Remove @Action from process steps"))
         }
+        #expect(diagnostic.message == message)
+
+        let valid = source.replacingOccurrences(of: "@Action mutating", with: "@Step private mutating")
+        let accepted = Gate.check(source: valid, file: "AwaitedAction.swift")
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        let model = try #require(accepted.models.first)
+        let process = try #require(model.processes.first)
+        let plan = try #require(process.plan)
+        #expect(plan.turns.map(\.action) == ["Increment"])
+        #expect(process.steps.count == 1)
+        let compiled = try CompiledModel(source: valid, declarationNamed: "AwaitedAction")
+        #expect(try !compiled.nativeMembers().isEmpty)
     }
 
     @Test("An early return inside a branch must not fall through to a later write")
-    func rejectFallthrough() {
-        let source = """
-        @TLAModel struct EarlyExit {
-            var count = 0
-            @TLAName("Count") @Process static func countOnce() async throws { try await increment() }
-            @Step mutating func increment() -> Progress<Void> {
-                if count == 0 { return .pending }
-                count += 1
-                return .completed()
+    func preventsFallthrough() throws {
+        let graph = try ReachabilityGraph(initialMachines: CheckedEarlyExit.Machine.initialMachines(), maximumStates: 4)
+        #expect(Set(graph.initialStates.map(\.state.count)) == [0, 1])
+        try #require(graph.transitions.count == 3)
+        for (start, edges) in graph.transitions {
+            try #require(edges.count == 1)
+            let edge = try #require(edges.first)
+            if start.state.count == 1 {
+                #expect(edge.action == .increment)
+                #expect(edge.target.state.count == 2)
+            } else {
+                #expect(edge.action == (start.state.count == 0 ? .increment : .Terminating))
+                #expect(edge.target == start)
             }
         }
+    }
+
+    @Test("Each path must return exactly once", arguments: [
+        ("if count == 0 { return .pending }; count += 1", "This way through the step returns nothing."),
+        ("return .pending; count += 1", "No statements may follow a return.")
+    ])
+    func rejectsInvalidReturns(_ body: String, _ diagnostic: String) {
+        let source = """
+        @TLAModel struct EarlyExit {
+            private(set) var count = 0
+            @TLAName("Count") @Process private static func countOnce() async throws { try await increment() }
+            @Step private mutating func increment() -> Progress<Void> { \(body) }
+        }
         """
+        let result = Gate.check(source: source, file: "EarlyExit.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message == diagnostic })
         do {
             _ = try CompiledModel(source: source, declarationNamed: "EarlyExit")
-            Issue.record("Unexpectedly scheduled a write after a conditional return")
+            Issue.record("Unexpectedly scheduled a turn with an invalid return")
         } catch {
-            #expect(String(describing: error).contains("end of each branch"))
+            #expect(String(describing: error).contains(diagnostic))
         }
     }
 
@@ -120,44 +157,39 @@ struct ProcessTurnContractTests {
     @Test("Pinned TLC sees the same successful transfer and blocked overflow, including the earlier unread debit",
           .enabled(if: pinnedTLCIsInstalled))
     func formalTransferAfterPending() throws {
-        let compiled = try compiledFixture(ProcessTransfer.self, in: "ProcessTransferFixtures.swift")
-        let rendered = try compiled.render()
-        let action = try #require(rendered.actions.first { $0.sourceName == "transfer" })
-        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let turn = try CheckedTurn(machine: ProcessTransfer.Machine.self, in: "ProcessTransferFixtures.swift")
+        let action = try turn.action("transfer")
+        let bundle = turn.bundle
         try #require(bundle.usesConfiguredInt64)
         guard case let .compiled(_, _, imports) = bundle.provenance else {
             Issue.record("Expected the compiler's declared import edges")
             return
         }
-        let module = try compiled.program.renderModule()
-        let sites = try #require(module.orderedActionFailures[action.emittedBaseName])
-        try #require(sites.count == 1)
-        let site = sites[0]
-        #expect(site.operation == "addition")
-        let operands = try #require(site.operands)
-        let before = site.predicate.replacingOccurrences(of: "__SwiftTLAOverflowFailure", with: "__SwiftTLAOverflowBefore")
+        let safe = try turn.safety("transfer")
+        let failure = try turn.failure("transfer")
+        let before = try turn.before("transfer")
         let integer = ConfiguredInt64.literal
         let probe = "ProcessTransferProbe"
         let source = #"""
         ---- MODULE \#(probe) ----
         EXTENDS \#(bundle.root.name), TLC
         TransferContract ==
-            /\ IF pc = "transfer" THEN
+            /\ IF position = "transfer" THEN
                   /\ prepared = \#(integer(2))
                   /\ debit = \#(integer(8))
                   /\ settled = \#(integer(0))
                   /\ IF credit = \#(integer(Int.max)) THEN
-                        /\ \#(site.predicate)
-                        /\ \#(operands) = <<\#(integer(Int.max)), \#(integer(1))>>
+                        /\ ~\#(safe)
+                        /\ \#(failure) = <<"integerOverflow.addition", <<\#(integer(Int.max)), \#(integer(1))>>>>
                         /\ \#(before) = <<\#(integer(7))>>
-                        /\ ~ENABLED \#(action.emittedBaseName)
-                     ELSE /\ ~\#(site.predicate)
-                          /\ ENABLED \#(action.emittedBaseName)
-               ELSE ~\#(site.predicate)
-            /\ IF pc = "settle" \/ pc = "Done" THEN
+                        /\ ~ENABLED \#(action)
+                     ELSE /\ \#(safe)
+                          /\ ENABLED \#(action)
+               ELSE \#(safe)
+            /\ IF position = "settle" \/ position = "Done" THEN
                   /\ debit = \#(integer(7))
                   /\ credit = \#(integer(42))
-                  /\ settled = (IF pc = "Done" THEN \#(integer(1)) ELSE \#(integer(0)))
+                  /\ settled = (IF position = "Done" THEN \#(integer(1)) ELSE \#(integer(0)))
                ELSE TRUE
         ExpectedStates == TLCGet("stats").distinct = 8
         ====
@@ -199,17 +231,47 @@ struct ProcessTurnContractTests {
         #expect(machine.state.total == 3)
     }
 
-    @Test("The compiler rejects a process that can overwrite a peer's pending result")
-    func rejectSharedResultSlot() throws {
+    @Test("A peer can overwrite the source entry but cannot replace the returned result")
+    func preservesSharedResultSlot() throws {
+        let graph = try ReachabilityGraph(initialMachines: CheckedSharedSource.Machine.initialMachines(), maximumStates: 20)
+        let terminal = graph.transitions.filter { $0.value.contains { $0.action == .Terminating } }
+        // Member 2 always contributes zero. Member 1 contributes its own reservation number.
+        #expect(Set(terminal.keys.map { $0.state.total }) == [1, 2])
+        var machine = try CheckedSharedSource.Machine.makeMachine()
+        try machine.step(.reserve(process: 1))
+        try machine.step(.reserve(process: 2))
+        #expect(machine.state.saved[1] == 2)
+        try machine.step(.record(process: 1))
+        #expect(machine.state.total == 1)
+    }
+
+    @Test("A linked call does not discard the isolated return slot of a process family")
+    func linkedCallPreservesPrivateStorage() throws {
         let source = try String(contentsOf: testSourceFile("ProcessTurnFixtures.swift"), encoding: .utf8)
-        let changed = source.replacingOccurrences(of: "saved[id] = count", with: "saved[1] = count")
-        try #require(source != changed)
-        _ = try CompiledModel(source: source, declarationNamed: "InterleavedTurns")
-        do {
-            _ = try CompiledModel(source: changed, declarationNamed: "InterleavedTurns")
-            Issue.record("A process may not overwrite another process's saved result")
-        } catch {
-            #expect(String(describing: error).contains("outside its own process slot"))
+        let procedure = source.replacingOccurrences(of: "try await record(id, value: contribution)",
+            with: "try await record(id, value: contribution)\n        try await finish()")
+            .replacingOccurrences(of: "    @Step private mutating func reserve", with: """
+                private func finish() async throws { try await check() }
+                @Step private func check() throws { try #when(NestedInnerLibrary.inner(false)) }
+                @Step private mutating func reserve
+            """)
+        let changed = procedure.replacingOccurrences(of: "saved[id] = count", with: "saved[1] = count")
+        try #require(procedure != changed)
+        let library = try String(contentsOf: testSourceFile("../SharedTypeFixtures/NestedLibraries.swift"), encoding: .utf8)
+        for input in [procedure, changed] {
+            let model = try CompiledModel(source: input, declarationNamed: "InterleavedTurns", linked: [NestedInnerLibrary.self])
+            _ = try model.nativeMembers()
+            let result = Gate.check(sources: [("ProcessTurnFixtures.swift", input), ("NestedLibraries.swift", library)])
+            try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+            let checked = try #require(result.models.first { $0.name.swift == "InterleavedTurns" })
+            let plan = try #require(checked.processes.first?.plan)
+            #expect(plan.turns.compactMap(\.frame?.procedure) == ["finish"])
+            #expect(plan.locals.map(\.name) == ["contribution"])
+            let record = try #require(checked.actions.first { $0.name.swift == "record" })
+            let body = checked.dump(of: record)
+            #expect(body.contains("let contribution = optionalUnwrap(dictValue(process.contribution, id))"))
+            #expect(body.contains("let value = contribution"))
+            #expect(body.contains("assign total = intAdd(total, value)"))
         }
     }
 }

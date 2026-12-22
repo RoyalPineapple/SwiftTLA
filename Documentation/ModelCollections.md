@@ -26,12 +26,12 @@ The process runs one turn at a time for each configured device.
 }
 ```
 
-The two devices start at zero. Sending one action to east increments only its phase.
+The two devices start at zero. Stepping the east process increments only its phase.
 
 ```swift
 let configuration = try DeviceContract.Configuration(devices: [.east, .west])
 var machine = try DeviceContract.Machine.makeMachine(configuration: configuration)
-try machine.send(.advance(process: .east))
+try machine.step(.advance(process: .east))
 let eastPhase = machine.state.phase[.east]  // 1
 let westPhase = machine.state.phase[.west]  // 0
 ```

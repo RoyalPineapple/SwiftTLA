@@ -1,0 +1,54 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+/// One active candidate per worker. The driver evaluates only the requested claim and
+/// hands back its observation. The last observation resolves the finding in the same step.
+@TLAModel(outputs: ReviewRequest.self)
+struct ClaimReview {
+    @Owned private(set) var inspection = ClaimInspection()
+    @Owned private(set) var resolution = ClaimResolution()
+
+    @Action mutating func begin(@In([false, true]) excluded: Bool, @In([false, true]) redirected: Bool,
+                                @In([false, true]) violations: Bool, @In([false, true]) goals: Bool) throws {
+        try resolution.start(violations: violations, goals: goals)
+        try inspection.begin(excluded: excluded, redirected: redirected)
+    }
+
+    @Action mutating func observedGoal(@In([false, true]) found: Bool) throws {
+        try inspection.goal(found: found)
+    }
+
+    @Action mutating func safety(@In([false, true]) violation: Bool) throws {
+        try inspection.safety(violation: violation)
+    }
+
+    @Action mutating func probed() throws {
+        try inspection.probed()
+    }
+
+    @Outputs(of: \Self.inspection)
+    private mutating func inspected(_ output: InspectionOutput) throws {
+        switch output {
+        case .reachability: outputs.reachability()
+        case .invariants: outputs.invariants()
+        case .temporal: outputs.temporal()
+        case .complete(let reached, let failed):
+            if resolution.pending { try resolution.resolve(reached: reached, failed: failed) }
+        }
+    }
+
+    @Outputs(of: \Self.resolution)
+    private mutating func resolved(_ output: ReviewDecision) {
+        switch output {
+        case .violation: outputs.violation()
+        case .goal: outputs.goal()
+        case .keepGoing: outputs.keepGoing()
+        }
+    }
+
+    @Invariant var exactlyOneReview: Bool { resolution.pending == (inspection.phase != .idle) }
+}
+
+@Outputs enum ReviewRequest: Hashable, Sendable {
+    case reachability, invariants, temporal, violation, goal, keepGoing
+}

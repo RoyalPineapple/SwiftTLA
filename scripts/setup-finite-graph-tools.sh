@@ -1,4 +1,6 @@
 #!/bin/bash
+# Installs the pinned Java runtime and TLC jar, builds the TLC graph bridge, and stages the pinned
+# TLA+ inputs named in Verification/FiniteGraph/toolchain.json, for the comparison with TLC.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"

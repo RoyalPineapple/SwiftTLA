@@ -1,6 +1,9 @@
 import PortTestScope
 import PortRegistry
 import UpstreamPorts
+import Foundation
+import SwiftTLAExport
+import SwiftTLAGateCore
 import Testing
 import SwiftTLA
 import UpstreamParity
@@ -41,13 +44,17 @@ struct EWD840CorpusExecutionTests {
         #expect(conditions[0].matches(.passToken(node: 1)))
         #expect(!conditions[0].matches(.sendMessage(sender: 1)))
         #expect(!conditions[0].matches(.deactivate(node: 1)))
-        let rendered = try compiledFixture(EWD840Model.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/EWD840.swift").render(configuration: configuration,
-            linking: [compiledFixture(SyncTerminationDetectionModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift")])
-        let obligations = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.contains("WF_") }
+        let rendered = try renderCorpusValidation(EWD840Checks.ewd840.request)
+        let tla = rendered.tlaBundle.root.tla
+        let obligations = tla.split(separator: "\n").filter { $0.contains("WF_") }
         #expect(obligations.count == 1)
-        #expect(obligations[0].contains("InitiateProbe"))
-        #expect(obligations[0].contains("PassToken"))
-        #expect(obligations[0].contains("\\/"))
+        #expect(obligations[0].hasSuffix("/\\ WF_vars(probing)"))
+        // The one promise covers the group, which is exactly the probe's two actions.
+        let start = try #require(tla.range(of: "\nprobing ==")?.upperBound)
+        let group = tla[start...].components(separatedBy: "\n\n")[0]
+        #expect(group.components(separatedBy: "\\/").count == 3)
+        #expect(group.contains("\\/ InitiateProbe"))
+        #expect(group.contains(": PassToken("))
     }
 
     @Test("each configured EWD840 node can deactivate without changing the token or colors")
@@ -83,8 +90,7 @@ struct EWD840CorpusExecutionTests {
         #expect(native.temporalResults[.Liveness]?.status == .satisfied)
         #expect(native.checking.properties.contains(.TDSpec))
         #expect(native.refinementFailures[.TDSpec] == nil)
-        #expect(try compiledFixture(EWD840Model.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/EWD840.swift").render(configuration: configuration,
-            linking: [compiledFixture(SyncTerminationDetectionModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift")]).checkNames.contains("Liveness"))
+        #expect(try renderCorpusValidation(EWD840Checks.ewd840.request).checkNames.contains("Liveness"))
         let sender = try #require(initial.first {
             $0.state.active[0] == true && $0.state.active[1] == false && $0.state.active[2] == false
         })
@@ -156,13 +162,16 @@ struct EWD840CorpusExecutionTests {
     func refinementExportsGeneratedAbstractModel() throws {
         let scenario = try #require(EWD840Checks.scenarios.map(\.request).first { $0.name == "EWD840" })
         let rendered = try renderCorpusValidation(scenario)
-        let abstractConfiguration = SyncTerminationDetectionModel.Machine.Configuration(nodeCount: 3)
-        let abstract = try compiledFixture(SyncTerminationDetectionModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift").render(configuration: abstractConfiguration)
+        let file = projectURL("Examples/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        try #require(result.diagnostics.isEmpty && result.models.count == 1)
+        let abstract = try #require(result.models.first).exported()
         #expect(rendered.checkNames.contains("TDSpec"))
         #expect(rendered.tlaBundle.cfg.contains("PROPERTY TDSpec"))
-        #expect(rendered.tlaBundle.imports.first { $0.name == abstract.tlaBundle.root.name }?.tla
-            == abstract.tlaBundle.root.tla)
-        #expect(rendered.tlaBundle.root.tla.contains("TDSpec == RefinementTarget_terminationReference!Spec"))
+        #expect(rendered.tlaBundle.imports.first { $0.name == "SyncTerminationDetectionModel" }?.tla == abstract.tla)
+        #expect(rendered.tlaBundle.root.tla.contains(
+            "TDSpec_target == INSTANCE SyncTerminationDetectionModel WITH N <- N, active <- active, terminationDetected <- terminationDetected"))
+        #expect(rendered.tlaBundle.root.tla.contains("TDSpec == TDSpec_target!Spec"))
     }
 
     @Test("EWD840's configured domain supplies all four-node initial functions")

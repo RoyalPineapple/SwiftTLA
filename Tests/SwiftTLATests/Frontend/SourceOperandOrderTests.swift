@@ -30,8 +30,8 @@ struct SourceOperandOrderTests {
             ]
         )
         let compilation = try spec.compile()
-        let predicates = Dictionary(uniqueKeysWithValues: compilation.semantics.behavior.invariants.map {
-            ($0.name, $0.predicate.expression.computation)
+        let predicates = Dictionary(uniqueKeysWithValues: try compilation.semantics.behavior.invariants.map {
+            ($0.name, try #require($0.loweredQuery).expression.computation)
         })
         func variable(_ name: String) throws -> CompiledOperation {
             .stateVariable(try #require(compilation.layout.testVariableID(named: name)))

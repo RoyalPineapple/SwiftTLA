@@ -239,13 +239,13 @@ struct RetryFairnessTests {
     @Test("pinned TLC checks the selected property and fairness configuration independently",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredTLC() throws {
-        let family = try compiledFixture(RetryFairnessFamily.self, in: "RetryFairnessFixtures.swift")
+        let fixture = "RetryFairnessFixtures.swift"
         let properties: [Family.Property] = [.RightPulses, .AllFinish]
         for perMember in [false, true] {
             for property in properties {
                 let run = CheckRequest<Family>("retryFamily", checking: [property],
                     deadlock: nil, fairness: perMember ? nil : "globalOnly")
-                let bundle = try family.render(validation: run).tlaBundle
+                let bundle = try checkedScenario(run, in: fixture).tlaBundle
                 let result = try pinnedTLCRun(bundle: bundle, id: "retry-family-\(perMember)-\(property)")
                 #expect(result.outcome == (perMember && property == .RightPulses ? .completed : .livenessViolation),
                     "\(result.output)")
@@ -253,12 +253,11 @@ struct RetryFairnessTests {
             }
         }
 
-        let toggle = try compiledFixture(IntermittentRetryFairness.self, in: "RetryFairnessFixtures.swift")
         for strong in [0, 1] {
             let configuration = IntermittentRetryFairness.Configuration(strong: strong)
             let run = CheckRequest<Toggle>("intermittentRetry", configuration: configuration,
                 checking: [.Finishes], deadlock: nil)
-            let result = try pinnedTLCRun(bundle: toggle.render(validation: run).tlaBundle, id: "retry-toggle-\(strong)")
+            let result = try pinnedTLCRun(bundle: checkedScenario(run, in: fixture).tlaBundle, id: "retry-toggle-\(strong)")
             #expect(result.outcome == (strong == 0 ? .livenessViolation : .completed), "\(result.output)")
             print("Semantic probe · retry-toggle-\(strong) · TLC=\(result.outcome)")
         }

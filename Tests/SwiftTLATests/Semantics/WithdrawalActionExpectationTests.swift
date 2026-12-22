@@ -33,8 +33,7 @@ struct WithdrawalActionExpectationTests {
     @Test("The configured TLA interaction checks the same requested amount",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func configuredWithdrawal(shortDebit: Bool) throws {
-        let compiled = try compiledFixture(WithdrawalAccount.self, in: "WithdrawalActionExpectationFixtures.swift")
-        let rendered = try compiled.render(validation: scenario(shortDebit: shortDebit))
+        let rendered = try checkedScenario(scenario(shortDebit: shortDebit), in: "WithdrawalActionExpectationFixtures.swift")
         try #require(rendered.publicActionChecks.count == 1)
         let check = rendered.publicActionChecks[0]
         #expect(check.name == "exactDebit")

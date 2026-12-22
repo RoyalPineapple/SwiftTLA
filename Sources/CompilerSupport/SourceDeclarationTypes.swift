@@ -53,17 +53,6 @@ package enum SourceDeclarationTypes {
         }
     }
 
-    /// Payload declarations eligible for a generated `Action.Delivery` member.
-    package static func payloadDeliveryCases(in action: EnumDeclSyntax) -> [EnumCaseElementSyntax] {
-        let members = action.memberBlock.members
-        guard !actionLabelCases(in: action).isEmpty, !declaresMember(named: "Delivery", in: members) else { return [] }
-        let cases = members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }.flatMap(\.elements)
-        let byName = Dictionary(grouping: cases, by: { $0.name.sourceIdentifierName })
-        return cases.filter { item in
-            item.parameterClause?.parameters.isEmpty == false && byName[item.name.sourceIdentifierName]?.count == 1
-        }
-    }
-
     package static func declaresMember(named name: String, in members: MemberBlockItemListSyntax) -> Bool {
         members.contains { member in
             if member.decl.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == name { return true }
@@ -437,7 +426,7 @@ package enum ModelMacroError: Error, CustomStringConvertible, Equatable {
     package var description: String {
         switch self {
         case .invalidHost: "A model declaration must be a struct."
-        case .emptyState: "Declare at least one state property, or use @Assumption for an assumption-only model."
+        case .emptyState: "Declare a state property or an @Action, or use @Assumption for an assumption-only model."
         case .dynamicFiniteDomain(let typeName): "Enum \(typeName).finiteValues must be an array of its declared cases or synthesized allCases; dynamic or computed domains are not supported"
         case .unsupportedEnumEncoding(let typeName):
             "Enum \(typeName).tlaValue must encode rawValue as .string, .constant, or .int matching its raw type, "

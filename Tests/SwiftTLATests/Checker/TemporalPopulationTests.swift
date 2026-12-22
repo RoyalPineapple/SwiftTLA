@@ -20,9 +20,9 @@ struct TemporalPopulationTests {
             try native.validateExpectations()
             let tla = try renderCorpusValidation(scenario).tlaBundle.tla
             #expect(try normalizedMemberDefinition("EachRecurs", in: tla)
-                == "EachRecurs == (\\A _process \\in members : []<>(value = _process))")
+                == "EachRecurs == \\A _process \\in members : []<>(value = _process)")
             #expect(try normalizedMemberDefinition("EachVisits", in: tla)
-                == "EachVisits == (\\A _process \\in members : <>visited[_process])")
+                == "EachVisits == \\A _process \\in members : <>visited[_process]")
         }
     }
 
@@ -47,7 +47,7 @@ struct TemporalPopulationTests {
     func exportsAuthoredProperties() throws {
         for scenario in try RecurringPopulation.scenarios() {
             let module = try renderCorpusValidation(scenario).tlaBundle.root.tla
-            #expect(module.contains("CONSTANTS members"))
+            #expect(module.contains("\nCONSTANT members\n"))
             for name in ["EachRecurs", "EachVisits"] {
                 let (definition, _) = try memberQuantifier(name, in: module)
                 #expect(module.components(separatedBy: definition).count == 2)

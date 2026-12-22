@@ -265,7 +265,7 @@ func runUpstream(arguments: [String]) -> Never {
                         let nativeEvidence = URL(fileURLWithPath: arguments[8]).standardizedFileURL
                         prepared = try .init(native: nativeEvidence, oracle: generatedOracle, caseID: declaration.id,
                             maximumStates: declaration.exploration.maximumStateLimit, actions: nativeModel.actions,
-                            directory: workspace, executable: validationExecutableURL())
+                            position: nativeModel.positionProjection, directory: workspace, executable: validationExecutableURL())
                         let comparisons = output.appendingPathComponent("native-comparison")
                         try FileManager.default.createDirectory(at: comparisons, withIntermediateDirectories: false)
                         let native = try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: declaration.id,

@@ -10,7 +10,7 @@ struct ClosedWorld {
     static let standardTypes: Set<String> = [
         "Int", "Bool", "String", "FormalString", "Set", "Array", "Dictionary", "TotalMap", "OneOf", "Optional", "Range", "ClosedRange",
         "Sequence", "Collection", "BidirectionalCollection", "RandomAccessCollection", "MutableCollection", "RangeReplaceableCollection",
-        "SetAlgebra",
+        "SetAlgebra", "ZSequences", "ZeroBasedSequence", "TLCComparison",
         "Equatable", "Hashable", "Comparable", "CaseIterable", "BinaryInteger", "FixedWidthInteger", "SignedInteger", "Numeric",
         "AdditiveArithmetic", "ExpressibleByIntegerLiteral", "ExpressibleByArrayLiteral", "ExpressibleByDictionaryLiteral",
         "ExpressibleByStringLiteral", "ExpressibleByBooleanLiteral", "ExpressibleByNilLiteral",
@@ -34,6 +34,7 @@ struct ClosedWorld {
     let file: String
     let hasModel: Bool
     var libraries: Set<String> = []
+    var modelNames = Gate.builtInModels
     private(set) var refusals: [Refusal] = []
 
     private func span(_ node: some SyntaxProtocol) -> SourceSpan {
@@ -50,8 +51,9 @@ struct ClosedWorld {
 
     private final class Declarations: SyntaxVisitor {
         var models: [AttributeSyntax] = []
+        var modelNames: Set<String> = []
         override func visit(_ node: AttributeSyntax) -> SyntaxVisitorContinueKind {
-            if let name = attributeName(node), name == Vocabulary.model || name == "PortModel" { models.append(node) }
+            if let name = attributeName(node), modelNames.contains(name) { models.append(node) }
             return .visitChildren
         }
 
@@ -62,8 +64,9 @@ struct ClosedWorld {
         }
     }
 
-    mutating func scan(_ tree: SourceFileSyntax) {
+    mutating func scan(_ tree: SourceFileSyntax, models: Set<SyntaxIdentifier> = []) {
         let all = Declarations(viewMode: .sourceAccurate)
+        all.modelNames = modelNames
         all.walk(tree)
         aliases = all.found
         // Every model in a successful module check needs a record. Never silently omit a
@@ -73,10 +76,8 @@ struct ClosedWorld {
                 refuse(mark, Gate.modelHostMessage)
                 continue
             }
-            let parent = model.parent?.parent?.parent
-            if let outer = parent?.parent?.as(StructDeclSyntax.self), Gate.modelAttribute(in: outer) != nil { continue }
-            if parent?.id != tree.id {
-                refuse(mark, "Declare the model at file scope, outside conditional compilation, so the gate can check it.")
+            if !models.contains(model.id) {
+                refuse(mark, "Declare the model at file scope, in another model or in a plain enum namespace, outside conditional compilation.")
             }
         }
         for item in tree.statements { scan(item.item, inExtension: false) }
@@ -182,6 +183,7 @@ struct ClosedWorld {
                     if case .decls(let inner)? = clause.elements { members(inner, owner: owner) }
                 }
             } else if let function = member.decl.as(FunctionDeclSyntax.self), Self.synthesized.contains(function.name.text) {
+                if ["hash", "=="].contains(function.name.text), !Gate.mayDefineIdentity(function) { continue }
                 refuse(function.name, "`\(owner)` keeps the `\(function.name.text)` Swift writes for it; a hand-written one is not in the subset.")
             } else if let variable = member.decl.as(VariableDeclSyntax.self) {
                 for binding in variable.bindings {
@@ -192,6 +194,38 @@ struct ClosedWorld {
             } else {
                 scan(member.decl, inExtension: true)
             }
+        }
+    }
+}
+
+extension Gate {
+    /// Named types can be aliases or generic parameters, including qualified
+    /// spellings. Rule out only signatures that cannot witness Hashable or Equatable.
+    package static func mayDefineIdentity(_ function: FunctionDeclSyntax) -> Bool {
+        guard function.signature.effectSpecifiers?.asyncSpecifier == nil else { return false }
+        let signature = function.signature
+        let parameters = signature.parameterClause.parameters
+        let isStatic = function.modifiers.contains { $0.name.text == "static" || $0.name.text == "class" }
+        switch function.name.text {
+        case "hash":
+            guard !isStatic, parameters.count == 1, let parameter = parameters.first, parameter.firstName.text == "into",
+                  let type = parameter.type.as(AttributedTypeSyntax.self),
+                  type.specifiers.contains(where: { $0.as(SimpleTypeSpecifierSyntax.self)?.specifier.text == "inout" })
+            else { return false }
+            return canNameNominalType(type.baseType)
+        case "==":
+            return isStatic && parameters.count == 2 && parameters.allSatisfy { canNameNominalType($0.type) }
+        default:
+            return false
+        }
+    }
+
+    private static func canNameNominalType(_ type: TypeSyntax) -> Bool {
+        switch type.kind {
+        case .arrayType, .dictionaryType, .functionType, .metatypeType, .optionalType, .implicitlyUnwrappedOptionalType:
+            return false
+        default:
+            return true
         }
     }
 }

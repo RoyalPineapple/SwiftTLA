@@ -17,7 +17,7 @@ struct BoulangerCorpusRenderingTests {
         #expect(Set(rendered.checkNames) == ["TypeOK", "Inv", "MutualExclusion"])
         #expect(rendered.checksDeadlock)
         let module = rendered.tlaBundle.root.tla
-        #expect(module.contains("StateConstraint =="))
+        #expect(module.contains("withinTicketBound =="))
         #expect(module.contains("MutualExclusion =="))
         #expect(module.contains("w2"))
         #expect(module.contains("TypeOK =="))

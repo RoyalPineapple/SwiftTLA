@@ -44,7 +44,7 @@ struct LexicalScopeBoundaryTests {
         _ = try IRProgram(sealing: specialize(checked, inputs: inputs))
         let redirected = CheckedIR(behavior: checked.behavior.replacing(original, with: foreign),
             formalModuleReplacements: checked.formalModuleReplacements,
-            refinements: checked.refinements, generatedRefinements: checked.generatedRefinements,
+            generatedRefinements: checked.generatedRefinements,
             variableTypes: checked.variableTypes, bindingTypes: checked.bindingTypes)
         #expect(throws: CompilationDiagnostic.self) {
             _ = try IRProgram(sealing: specialize(redirected, inputs: inputs))
@@ -69,7 +69,7 @@ struct LexicalScopeBoundaryTests {
         var storage = try specialized(TLASpec(name: "SiblingOperand", variables: [.init(name: "count", initial: .int(0))],
             actions: [], invariants: [.init(name: "Local", body: .and(local("first"), local("second")))]))
         _ = try IRProgram(sealing: storage)
-        let root = try #require(storage.behavior.invariants.first?.predicate.expression)
+        let root = try #require(storage.behavior.invariants.first?.loweredQuery).expression
         guard root.children.count == 2, case .letValue(let first, _) = root.children[0].operation,
               case .letValue(let second, _) = root.children[1].operation, first != second else {
             Issue.record("Expected two sibling operands with their own binders")
@@ -89,7 +89,7 @@ struct LexicalScopeBoundaryTests {
         var storage = try specialized(TLASpec(name: "CapturedArgument", variables: [.init(name: "count", initial: .int(0))],
             actions: [], invariants: [.init(name: "Ordered", body: body)]))
         _ = try IRProgram(sealing: storage)
-        let lower = try #require(storage.behavior.invariants.first?.predicate.expression)
+        let lower = try #require(storage.behavior.invariants.first?.loweredQuery).expression
         guard case .letValue(let binder, _) = lower.operation, let withoutLower = lower.children.last else {
             Issue.record("Expected the declaration of the captured value")
             return
@@ -157,12 +157,9 @@ struct LexicalScopeBoundaryTests {
         semantics.behavior = semantics.behavior.replacing(original, with: foreign)
         let module = lowered.module
         let redirected = CompiledModule(metadata: module.metadata, layout: module.layout, bindings: module.bindings,
-            semantics: semantics, refinements: module.refinements, generatedRefinements: module.generatedRefinements,
-            requiredStandardModules: module.requiredStandardModules,
-            definitionsBeforeInstances: module.definitionsBeforeInstances,
-            definitionsAfterInstances: module.definitionsAfterInstances, foldedInitializations: module.foldedInitializations)
-        return .init(description: lowered.description, module: redirected, imports: lowered.imports,
-            provenance: lowered.provenance)
+            semantics: semantics, generatedRefinements: module.generatedRefinements,
+            requiredStandardModules: module.requiredStandardModules, foldedInitializations: module.foldedInitializations)
+        return .init(identity: lowered.identity, module: redirected)
     }
 
     private func checkedProgram(_ lowered: LoweredModule) throws -> CheckedIR {

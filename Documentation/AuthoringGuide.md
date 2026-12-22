@@ -35,6 +35,58 @@ try counter.send(.increment)
 counter.state.count // 1
 ```
 
+## Test an invariant before writing actions
+
+Start with the rule you want to enforce. For a single seat, checking bookings alone misses two people holding competing reservations.
+
+**Example ID:** `seat-invariants`
+
+```swift
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+public struct Seat {
+    public private(set) var pending: Set<Int> = []
+    public private(set) var booked: Set<Int> = []
+
+    @Invariant public var oneSeat: Bool { booked.count <= 1 }
+    @Invariant public var exclusiveReservation: Bool { pending.count + booked.count <= 1 }
+}
+```
+
+Try a few values in a Swift Testing test. You can construct a state even if the machine can never reach it.
+
+```swift
+let sold = Seat.State(booked: [1])
+#expect(sold.satisfiesAll)
+
+let competing = Seat.State(pending: [1, 2])
+#expect(competing.satisfies(.oneSeat))
+#expect(!competing.satisfies(.exclusiveReservation))
+
+let soldTwice = Seat.State(booked: [1, 2])
+#expect(!soldTwice.satisfies(.oneSeat))
+```
+
+Here `try await #check(Seat.self)` checks the single empty start and finds no transitions. It passes. The double sale still fails the value test. After adding actions, you can keep these tests and use `#check` to explore what the actions can reach.
+
+### Choose a value with enough information
+
+| What you have | What to call |
+| --- | --- |
+| An authored model value | `model.satisfies(.oneSeat)` reads its existing Swift getter. |
+| A state | `state.satisfies(.oneSeat)` uses the supplied fields, including values excluded by a constraint. |
+| A state from a configured model | `state.satisfies(.withinCapacity, configuration: settings)` supplies the settings needed to load the Swift model, even if a particular getter reads only state. |
+| A process snapshot | `try snapshot.satisfies(.consistent)` uses the saved position. Supply `configuration:` for a configured model. |
+| A running machine | `try machine.satisfies(.canAdd)` can ask which actions are enabled without taking a step. |
+
+Use the Swift property name even when `@TLAName` changes the name in the exported specification. Completion lists the invariants available on that receiver. Goals, constraints and temporal properties keep their own meaning in `#check`. A partial predicate can still trap on a hand-built value. A single query evaluates just the selected getter.
+
+Use `satisfiesAll` for the whole set of invariants. It is available only when the set is nonempty and the receiver can evaluate every obligation. With settings, write `state.satisfiesAll(configuration: settings)`. On a machine, write `try machine.satisfiesAll`. A query is independent of the last selection passed to `#check`.
+
+For owned members, `try machine.ownedState` projects the parent's state and its owned children. A linked child's private state stays with the child. Test what the parent has recorded from real messages. An in-flight reply has no effect on that record until delivery. Use the checker report for whole-system safety when the system has linked members.
+
 ## State
 
 A state machine needs some state. We use the standard Swift var.
@@ -89,7 +141,9 @@ public enum ResetPolicy {
 }
 ```
 
-For a separate local library, give the models target a direct dependency on the library target and import it in the model file. The build plugin reads the library’s Swift sources too. Keep that target to SwiftTLA imports and `@TLALibrary` enums. The accessory reset demo shows how to use the same policy in the macro and the export.
+For a local library, add its target as a direct dependency of the model target. Import the library in the model file. The build plugin reads the library’s Swift sources too. Use only SwiftTLA imports, `@TLALibrary` enums for functions and `@TLAShared` enums for values in that target. The accessory reset demo uses the same policy in the macro and the export.
+
+For a custom model macro, add the macro target as a direct dependency too. The gate follows `#externalMacro` to the type you marked with `@TLAModelPlugin`.
 
 ## Actions
 
@@ -129,22 +183,32 @@ try foo.send(.book(seat: 2))   // throws if the action is not enabled
 
 ## Processes
 
-Actions can be called from outside to step through states. But sometimes the model has its own work to do, in order. That’s a process. A process is a plain `async` function: each `await` is one atomic step, and the machine keeps track of where you are.
+An `@Action` is an input. An `@Process` describes work the machine schedules itself. Use a private mutating instance method to write state directly. The machine commits a synchronous region as one turn, including branches and calls to ordinary synchronous helpers.
 
-Rules
+```swift
+@TLAModel
+struct Reservation {
+    private(set) var reserved = false
+    private(set) var answered = false
 
-- A process is `@Process private static func name() async throws`. It’s `static` and not `mutating` because it only declares the order of atomic steps. The steps perform the work.
-- The steps it awaits are synchronous `@Step private mutating` methods. Only a process may call a step, with `await`. Calling one from anywhere else, or awaiting a method that isn’t a `@Step`, is a compile error.
-- Each awaited step is one atomic step. Other processes and outside actions can slip in between two steps.
+    @Process private mutating func buy() async throws {
+        reserved = true
+        answered = true
+    }
+
+    @Invariant var atomicAnswer: Bool { reserved == answered }
+}
+```
+
+Both writes become visible together. A private synchronous `@Step` gives you a named boundary for reuse, position checks, `@TLAName` or `@Unfair`. Each awaited named step runs in its own turn. Other work can run between turns. Use `@Process private static func run() async throws` when the process only orders named steps.
+
+- Only the process and its async procedures can await a named step. A linked action that returns a value is a separate kind of await. Its request and the preceding synchronous work commit together. Delivery stores the answer. The next turn runs the statements that use it.
 - Use `while`, `if`, or `guard` to choose the next step. Use `while let` to repeat a step that returns an optional value until it returns `nil`.
 - A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”.
 - Want one copy per member? Give the process a parameter with a domain, `private static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
 - A procedure is a private `async` instance method. Await it in one place.
-- The generated `position` tells you where a process is: an enum of its steps in reading order, plus `.finished`. For a family it’s `position[id]`. You can read it. You can’t set it.
-- Your app moves a process along by sending the machine its actions. Calling the process function yourself stops the program.
-
-**Export only.** The standalone `swifttla-export` tool accepts three more forms. The current Swift macro cannot generate a runnable machine for these yet.
-
+- The generated `position` tells you where a process is. Its enum contains the steps in reading order, plus `.finished`. For a family it’s `position[id]`. Compare it to a Swift case such as `.start` or `Position.start`, even when `@TLAName` gives that step a different formal name. You can read it. The machine sets it.
+- The machine tracks progress and schedules internal turns. Call the machine’s public inputs from your app.
 - Use `if let` or `guard let` to unwrap an awaited step’s optional value.
 - Use `for i in 0..<3` to run the same steps in order. The bounds can be integer literals or static integer constants. Each iteration must await a step.
 - To pass a procedure’s last step result to the caller, write `return try await read()`. Each branch can return a different awaited step. The return takes no extra turn.
@@ -180,20 +244,18 @@ A step that waits:
 
 ### Where sync and async go
 
-The rule is short: sync is a step, async is an order. A synchronous method runs all in one go, so it’s one atomic step. An `async` function only says which step comes next, and every `await` is a spot where something else can happen.
+An `await` can suspend a process. A synchronous helper runs in its caller’s turn.
 
 | What | Sync or async | Why |
 | --- | --- | --- |
 | `@Action` | sync, `mutating throws` | One call from outside is one atomic step |
-| Process step | sync, `@Step private mutating` | Each awaited step is one atomic step |
-| `@Process` function | `private static async throws` | It only orders the steps. Each `await` is a boundary between steps |
+| Named process step | sync, `@Step private` | Each awaited step runs in one turn |
+| `@Process` function | `private mutating` or `private static`, `async throws` | Schedules synchronous regions and explicit steps |
 | Procedure | `async`, private | A small process inside a process. It awaits several steps, so other work can run between them. A process calls it with `try await` |
 | Helper | sync, private | Not a step. Its code becomes part of the step that calls it, so nothing can run in the middle. A step calls it with no `await` |
 | Claims | sync, computed properties | Read one state and change nothing |
 
-The quick test is `await`. Called with `await`, it’s a step or a procedure, and other things can happen right there. Called without, it’s a helper, and it runs inside the current step.
-
-So you never need `await` inside an action or a step, and you never write state inside a process function.
+Keep actions and named steps synchronous. Put waits in a process or one of its async procedures.
 
 ### Steps and processes, step by step
 
@@ -205,7 +267,7 @@ Actions and steps are both synchronous, atomic, mutating methods. The only diffe
 | Runs when | The outside world sends it: your app, or the checker at any moment | Its process is at its `await`, and its `#when` conditions pass |
 | Fairness (the promise that it eventually runs) | The caller must keep it | The runtime keeps it |
 
-A process never awaits an `@Action`. If it did, that one method would mean both “the world did this” and “the machine did this”. Instead, the action is the inbox and a step reacts to it.
+A process can request a value from a linked member with `try await inventory.reserve()`. See [sharing a service](CheckingMachinesTogether.md#sharing-a-service). It cannot await an action of its own model. Use a helper for work that belongs to the current turn.
 
 Example: a device that answers pairing requests.
 
@@ -332,16 +394,16 @@ Each member carries one of two marks:
 | Mark | What it means | Waits? |
 | --- | --- | --- |
 | `@Owned` | Part of this model. Its own code may call the member's actions and read its state. | Never: its outputs are taken inside the same step |
-| `@Linked` | Runs on its own. Reached only through its front door, `$member.send(...)`. | Yes: what is sent to it and what it says is in flight, taken in a later step |
+| `@Linked` | Runs on its own. Accepts one-way messages and typed requests from a process. | Yes: what is sent to it and what it says is in flight, taken in a later step |
 
 Rules
 
 - Every member is marked. A stored model without a mark is a compile error at its line. Members can be declared anywhere: another file, another module, or nested right inside.
-- Each member with outputs has one `@Outputs(of: \Self.member)` method: a plain `switch` over the member's `@Outputs` enum, so the compiler tells you which output you forgot. A case calls another member's action, changes own state, sends an own effect, or sends through a linked member's door. A case that only says `break` drops those outputs on purpose. There's no ignore-everything.
+- Each member with outputs has one handler, `@Outputs(of: \Self.member)` for an owned member or `@Outputs(of: \Self.$member)` for a linked one. Write a plain `switch` over the member's output enum, so the compiler tells you which output you forgot. A case calls another member's action, changes own state, sends an own effect, or sends through a linked member's door. An explicit named case whose only statement is `break` and that ignores the whole payload drops the output on purpose. The sender still evaluates its arguments, including any expression that can trap.
 - The model's inputs are its own `@Action` methods. A forwarding action is one line: `@Action mutating func tapPair() throws { try phone.tapPair() }`.
 - An owned member's outputs are handled inside the step that made them. If the handler refuses, the whole step is refused.
-- A linked member's outputs and the messages at its door wait, and are delivered later as their own steps; the checker tries every order. A linked member's inbox (its door) and its outbox (its outputs) each hold one message, or as many as `@Linked(capacity: 2)` says. Deliveries don't need a fairness mark: the runtime keeps them fair.
-- Own code never reads or calls a linked member. Claims read it with `look($chime.heard)`.
+- A linked member's retained outputs and the messages at its door wait for later delivery steps. The checker tries every permitted order. Its inbox and outbox each hold one message, or as many as `@Linked(capacity: 2)` says. Explicitly dropped outputs never enter the outbox. A default arm or a payload-dependent match can still require space in the outbox. The runtime keeps deliveries fair.
+- A linked member exposes typed messages and results. Its state stays private. Claims follow the same rule. Check private state inside the member and record replies in the parent.
 - A model that holds other models can still have its own state, actions and effects.
 - Every member's invariants are checked on every state of the whole system. One `#check` can be placed at any layer to cover an individual model or composition as a whole.
 - Checked alone, a model gets every input in every order. Held in a model, it only gets what that model sends it, so it reaches only states it could reach alone. An invariant that holds alone still holds in the composition, and a violation found alone may be one the composition never lets happen. Liveness is different: a temporal claim that holds alone can fail in the composition, if the input it was waiting for never comes.
@@ -396,6 +458,8 @@ A linked member, an own effect and a dropped output:
 struct Doorbell {
     @Owned private(set) var bell = Bell()
     @Linked var chime = Chime()
+    private(set) var deliveries = 0
+    private(set) var confirmed = 0
 
     @Action mutating func press() throws {
         try bell.press()
@@ -412,11 +476,14 @@ struct Doorbell {
     @Outputs(of: \Self.$chime)
     private mutating func chimeSaid(_ output: ChimeOut) {
         switch output {
-        case .chimed(let count): outputs.chimed(count: count)
+        case .chimed(let count):
+            deliveries += 1
+            confirmed = count
+            outputs.chimed(count: count)
         }
     }
 
-    @Invariant var heardNoMoreThanRung: Bool { look($chime.heard) <= bell.rings }
+    @Invariant var confirmationsMatch: Bool { confirmed == deliveries && deliveries <= bell.rings }
 }
 ```
 
@@ -610,7 +677,7 @@ One line in a test checks the whole model: every start, every action, every clai
 Rules
 
 - Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to the Swift package target that declares the models. The plugin checks the whole target and writes its TLA+ files at build time.
-- If the model has no record from the plugin, `#check` gives a warning and sets `report.gateNotice`. The check still runs and the warning alone does not fail the test.
+- If the record is missing or out of date, `#check` warns you and sets `report.gateNotice`. The check still runs. The warning alone does not fail the test. Check the plugin on the target that declares the model, then rebuild it.
 - `let report = try await #check(Model.self)` goes in a Swift Testing test (add the `SwiftTLATesting` product). It runs in a child process, so if an action crashes, the test fails with the action, its arguments, the state and the trace, and your test run keeps going.
 - All claims are checked by default. `claims: \.a, \.b` narrows the check to the claims you name; the others are not evaluated, and the report lists them as left out.
 - A stop is a finding only when some process has not finished and no step can run. A model with no process never stops this way, and a finished process is never stuck.

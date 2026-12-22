@@ -18,9 +18,7 @@ struct LinkedLamps {
     @Reachable var waiting: Bool {
         pendingDeliveries.contains { delivery in
             switch delivery {
-            case .sentTo_lamps(let id):
-                guard let door = $lamps[id] else { return false }
-                return look(door.lit)
+            case .sentTo_lamps(let id): return $lamps[id] != nil
             }
         }
     }

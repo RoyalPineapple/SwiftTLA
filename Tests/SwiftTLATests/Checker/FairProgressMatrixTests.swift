@@ -77,10 +77,12 @@ struct FairProgressMatrixTests {
     @Test("TLC checks each matrix property by itself so safety cannot mask liveness",
           .enabled(if: pinnedTLCIsInstalled))
     func formalSelections() throws {
-        let compiler = try compiledFixture(Model.self, in: "FairProgressMatrixFixtures.swift")
         try forEachCase { config, claim, expected, label in
             let name = try #require(Machine.formalPropertyNames[claim])
-            let bundle = try compiler.render(configuration: config).tlaBundle(checking: [name], checkDeadlock: false)
+            let scenario = CheckRequest<Machine>("matrix", configuration: config, checking: [claim], deadlock: nil)
+            let rendered = try checkedScenario(scenario, in: "FairProgressMatrixFixtures.swift")
+            try #require(rendered.checkNames == [name])
+            let bundle = rendered.tlaBundle
             let run = try pinnedTLCRun(bundle: bundle, id: label)
             #expect(run.outcome == expected.tlc, "\(label): \(run.output)")
         }

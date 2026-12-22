@@ -25,12 +25,39 @@ struct LinkedMemberExportTests {
         return try #require(result.models.first { $0.name.swift == name })
     }
 
+    @Test(arguments: ["$chime.heard", "self.$chime.heard", "look($chime.heard)", "($chime).heard"])
+    func privateReads(_ read: String) throws {
+        let result = try Self.read(replacing: "confirmed == deliveries", with: "\(read) == deliveries")
+        #expect(!result.diagnostics.isEmpty)
+        #expect(!result.models.contains { $0.name.swift == "LinkedDoorbell" })
+    }
+
+    @Test(arguments: ["@Owned @Linked", "@Linked @Owned"])
+    func aMemberCannotHaveBothMarks(marks: String) throws {
+        let source = """
+            @TLAModel struct Bell {
+                private(set) var rings = 0
+                @Action mutating func ring() { rings += 1 }
+            }
+            @TLAModel struct Door {
+                \(marks) private(set) var bell = Bell()
+                private(set) var opened = false
+                @Action mutating func open() { opened = true }
+            }
+            """
+        let result = Gate.check(source: source, file: "Door.swift")
+        #expect(!result.models.contains { $0.name.swift == "Door" })
+        let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
+        #expect(diagnostic.message == "A member is @Owned or @Linked, not both.")
+        #expect(String(decoding: Array(source.utf8)[diagnostic.span.utf8], as: UTF8.self) == "@Linked")
+    }
+
     @Test func queuesAreVariables() throws {
         let tla = try Self.model("LinkedDoorbell").exported().tla
-        #expect(tla.contains("VARIABLES bell, chime, chime_inbox, chime_outbox\n"))
-        #expect(tla.contains("Spec == Init /\\ [][Next]_vars /\\ WF_vars(chime_receive) /\\ WF_vars(chimeSaid)"))
-        #expect(tla.contains("NoQueueOverfill == Len(chime_inbox) <= 1 /\\ Len(chime_outbox) <= 1"))
-        #expect(try Self.model("RoomyLinkedDoorbell").exported().tla.contains("Len(chime_inbox) <= 2 /\\ Len(chime_outbox) <= 2"))
+        #expect(tla.contains("VARIABLES bell, chime, confirmed, deliveries, chime_outbox, chime_inbox\n"))
+        #expect(tla.contains("Spec == Init /\\ [][Next]_vars /\\ WF_vars(chimeSaid) /\\ WF_vars(chime_receive)"))
+        #expect(tla.contains("NoQueueOverfill == Len(chime_outbox) <= 1 /\\ Len(chime_inbox) <= 1"))
+        #expect(try Self.model("RoomyLinkedDoorbell").exported().tla.contains("Len(chime_outbox) <= 2 /\\ Len(chime_inbox) <= 2"))
         #expect(!tla.contains("requestedEffects"))
     }
 
@@ -42,15 +69,15 @@ struct LinkedMemberExportTests {
         #expect(module.tla.contains("chime_outbox_takes =="))
         #expect(module.tla.contains("""
             NoUnacceptedMessage ==
-                /\\ chime_inbox = <<>> \\/ ENABLED chime_inbox_takes
                 /\\ chime_outbox = <<>> \\/ ENABLED chime_outbox_takes
+                /\\ chime_inbox = <<>> \\/ ENABLED chime_inbox_takes
             """), "\(module.tla)")
         #expect(module.configuration.contains("INVARIANT NoUnacceptedMessage\n"))
         let house = try Self.model("LinkedDoorbellHouse").exported().tla
         #expect(house.contains("""
             NoUnacceptedMessage ==
-                /\\ door.chime_inbox = <<>> \\/ ENABLED door_chime_inbox_takes
                 /\\ door.chime_outbox = <<>> \\/ ENABLED door_chime_outbox_takes
+                /\\ door.chime_inbox = <<>> \\/ ENABLED door_chime_inbox_takes
             """), "\(house)")
     }
 
@@ -59,28 +86,112 @@ struct LinkedMemberExportTests {
         #expect(messages.contains("`$chime` has outputs: take them in an `@Outputs(of: \\Self.$chime)` method."), "\(messages)")
     }
 
-    @Test func roomIsAPositiveNumber() throws {
-        let messages = try Self.read(replacing: "@Linked(capacity: 2)", with: "@Linked(capacity: 0)").diagnostics.map(\.message)
+    @Test func separatedDigitsGiveTheActualQueueCapacity() throws {
+        let result = try Self.read(replacing: "@Linked(capacity: 2)", with: "@Linked(capacity: 1_0)")
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "RoomyLinkedDoorbell" })
+        let tla = try model.exported().tla
+        #expect(tla.contains("NoQueueOverfill == Len(chime_outbox) <= 10 /\\ Len(chime_inbox) <= 10"))
+    }
+
+    @Test(arguments: ["@Linked(capacity: 0)", "@Linked(capacity: 0_0)", "@Linked(capacity: -2)",
+                      "@Linked(capacity: 1.5)", "@Linked(capacity: 1 + 1)", "@Linked(size: 2)"])
+    func roomIsAPositiveNumber(_ mark: String) throws {
+        let result = try Self.read(replacing: "@Linked(capacity: 2)", with: mark)
+        let messages = result.diagnostics.map(\.message)
         #expect(messages.contains("Write `@Linked(capacity: n)` with a positive number."), "\(messages)")
+        #expect(!result.models.contains { $0.name.swift == "RoomyLinkedDoorbell" })
+    }
+
+    @Test func aCapacityFromTheConfigurationIsRefused() throws {
+        let result = try Self.read(replacing: "@Linked(capacity: 2)", with: "@Linked(capacity: \\Self.room)")
+        let messages = result.diagnostics.map(\.message)
+        #expect(messages.contains("A capacity read from the model's Configuration is not supported yet. "
+            + "Write the capacity as a number: capacity: 2."), "\(messages)")
+        #expect(!result.models.contains { $0.name.swift == "RoomyLinkedDoorbell" })
     }
 }
 
 extension CheckedOutputTLCTests {
+    /// Render named record fields in canonical order. The linked house holds
+    /// nested records and at most one message in each nested queue. Sequences
+    /// keep the original message values and order, including in the roomy model.
+    /// A member's request argument read after an `if` that writes it: the request leaves from each arm of the
+    /// carried turn, so it reads the argument bound in that arm. TLC's graph is held in
+    /// Tests/Fixtures/ComposedGraphs; the Swift checker's state count in `ComposedGraphComparisonTests`.
+    @Test func aCarriedRequestReadsTheArgumentBoundInItsArm() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("SwiftTLATests/Semantics/ScopedRequestFixtures.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "ScopedRequestOwner" })
+        let found = try graph(model, count: 5, projecting: Self.linkedState)
+        #expect(try found == composed("ScopedRequestOwner", found))
+    }
+
+    /// The chime's note, then the bell handler's, then the press's: `inOrder` holds and `heard` reaches 132.
+    @Test func handlerRequestsQueueInCallOrder() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("SwiftTLATests/Semantics/HandlerOrderFixtures.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "OrderChainPanel" })
+        let found = try graph(model, count: 11, projecting: Self.linkedState)
+        #expect(found.contains { $0.hasSuffix(",heard=132,recorder=[notes|->3],recorder_inbox=<<>>,recorder_outbox=<<>>") })
+    }
+
+    /// Each worker copy gets its own weak fairness, and the liveness claim holds.
+    @Test func fairCopiesAreFairPerCopy() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("SwiftTLATests/Semantics/ProcessCopiesFixtures.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path, copies: ["workers": 2])
+        let model = try #require(result.models.first { $0.name.swift == "FairShift" }, "\(result.diagnostics)")
+        #expect(try model.exported().tla.contains(
+            "(\\A copyID \\in ShiftWorkerIDs : WF_vars(workers_start(copyID) \\/ workers_finish(copyID)))"))
+        #expect(try model.exported().configuration.contains("PROPERTY done\n"))
+        _ = try graph(model, count: 6, projecting: Self.linkedState)
+    }
+
+    private static func linkedState(_ state: Event.State) throws -> String {
+        func normalizeRecord(_ value: String) throws -> String {
+            guard value.hasPrefix("[") else { return value }
+            let fields = try DirectedStoreGraphTests.record(value).mapValues(normalizeRecord)
+            return linkedRecord(fields)
+        }
+        return try state.bindings.sorted { $0.name < $1.name }.map { binding in
+            let value = try normalizeRecord(binding.tla.filter { !$0.isWhitespace })
+            return binding.name + "=" + value
+        }.joined(separator: ",")
+    }
+
+    private static func linkedRecord(_ fields: [String: String]) -> String {
+        "[" + fields.sorted { $0.key < $1.key }.map { "\($0.key)|->\($0.value)" }.joined(separator: ",") + "]"
+    }
+
     @Test func linkedMessagesWaitInFlight() throws {
         func state(_ rings: Int, _ door: String, _ heard: Int, _ answer: String) -> String {
-            "bell=[rings|->\(rings)],chime=[heard|->\(heard)],chime_inbox=\(door),chime_outbox=\(answer)"
+            let bell = Self.linkedRecord(["rings": String(rings)])
+            let chime = Self.linkedRecord(["heard": String(heard), "accepted": String(heard)])
+            let confirmed = heard - (answer == "<<>>" ? 0 : 1)
+            return "bell=\(bell),chime=\(chime),chime_inbox=\(door),chime_outbox=\(answer),confirmed=\(confirmed),deliveries=\(confirmed)"
         }
-        let doorbell = try graph(LinkedMemberExportTests.model("LinkedDoorbell"), count: 8)
+        let doorbell = try graph(LinkedMemberExportTests.model("LinkedDoorbell"), count: 8, projecting: Self.linkedState)
         #expect(doorbell == Self.doorbell(state, prefix: ""))
         #expect(try doorbell == composed("LinkedDoorbell", doorbell))
         // Room for two each way: both rings at the door at once, and both answers waiting at once.
-        let roomy = try graph(LinkedMemberExportTests.model("RoomyLinkedDoorbell"), count: 10)
+        let roomy = try graph(LinkedMemberExportTests.model("RoomyLinkedDoorbell"), count: 10, projecting: Self.linkedState)
         #expect(try roomy == composed("RoomyLinkedDoorbell", roomy))
         // Held by a house, the doorbell's steps that move the chime's messages are the house's.
         func held(_ rings: Int, _ door: String, _ heard: Int, _ answer: String) -> String {
-            "door=[bell|->[rings|->\(rings)],chime|->[heard|->\(heard)],chime_inbox|->\(door),chime_outbox|->\(answer)]"
+            let confirmed = String(heard - (answer == "<<>>" ? 0 : 1))
+            return "door=" + Self.linkedRecord([
+                "bell": Self.linkedRecord(["rings": String(rings)]),
+                "chime": Self.linkedRecord(["heard": String(heard), "accepted": String(heard)]),
+                "chime_inbox": door, "chime_outbox": answer, "confirmed": confirmed, "deliveries": confirmed
+            ])
         }
-        #expect(try graph(LinkedMemberExportTests.model("LinkedDoorbellHouse"), count: 8) == Self.doorbell(held, prefix: "door_"))
+        let house = try graph(LinkedMemberExportTests.model("LinkedDoorbellHouse"), count: 8, projecting: Self.linkedState)
+        #expect(house == Self.doorbell(held, prefix: "door_"))
         print("Semantic probe · linked-messages-in-flight · TLC=eight states with exact labeled edges, ten with room for two, eight held")
     }
 

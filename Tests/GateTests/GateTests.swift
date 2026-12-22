@@ -8,7 +8,7 @@ import Testing
 @Suite struct GateTests {
     static func golden(_ folder: String, _ name: String) throws -> String {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("ExportTests/Goldens/\(folder)/\(name).tla")
+            .appendingPathComponent("TLAExportTests/Goldens/\(folder)/\(name).tla")
         return try String(contentsOf: url, encoding: .utf8)
     }
 
@@ -47,6 +47,42 @@ import Testing
 
     @Test func counterSourceBecomesTheGoldenModule() throws {
         #expect(try Self.model(Self.counter).exported().tla == Self.golden("Counter", "Counter"))
+    }
+
+    @Test func aKnownGuardSurvivesOnlyImmutableArgumentBindings() throws {
+        let source = """
+            @TLAModel struct Guarded {
+                private(set) var ready = true
+                private(set) var value = false
+                @Action mutating func record() throws {
+                    value = true
+                    if ready {
+                        let argument = value
+                        try #when(ready)
+                        value = argument
+                    }
+                }
+            }
+            """
+        let owner = """
+
+            @TLAModel struct Owner {
+                @Owned private(set) var worker = Guarded()
+                @Action mutating func record() throws { try worker.record() }
+            }
+            """
+        let accepted = Gate.check(source: source + owner, file: "Guarded.swift")
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        #expect(accepted.models.contains { $0.name.swift == "Owner" })
+        for change in ["ready = false", "try #when(value)"] {
+            let mutant = source.replacingOccurrences(of: "try #when(ready)", with: change + "\ntry #when(ready)")
+            // The standalone action can abandon its copy. Its owner carries
+            // the same action and cannot move either changed guard.
+            _ = try Self.model(mutant)
+            let result = Gate.check(source: mutant + owner, file: "Guarded.swift")
+            #expect(!result.models.contains { $0.name.swift == "Owner" })
+            #expect(result.diagnostics.contains { $0.message.contains("before the first assignment") }, "\(result.diagnostics)")
+        }
     }
 
     @Test func aLaterStatementSeesAnEarlierAssignment() throws {
@@ -119,7 +155,7 @@ import Testing
         let model = try Self.model(source)
         // Two closures use the name `seat`; each gets its own TLA+ name so neither can capture.
         #expect(model.locals.map { $0.name.tla ?? $0.name.swift } == ["seat", "other", "pick", "seat2", "seat3"])
-        #expect(try model.exported().tla.contains("LET pick == CHOOSE seat \\in free : \\A other \\in free : seat <= other IN "))
+        #expect(try model.exported().tla.contains("LET pick == SwiftMin({seat \\in free : \\A other \\in free : seat <= other}) IN "))
     }
 
     @Test func ifLetNamesTheValueInsideItsArm() throws {
@@ -156,12 +192,6 @@ import Testing
         ("private(set) var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "n: Int"),
         ("private(set) var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
         ("private(set) var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", "This kind of statement is not in the subset.", "while a < 3 { a += 1 }"),
-        ("private(set) var a = 0\n    @Action mutating func f() throws { a += 1; try #when(a < 3) }",
-            "`try #when` comes before the first assignment: an action that says no must leave the model unchanged.", "try #when(a < 3)"),
-        ("private(set) var a = 0\n    @Action mutating func f() throws { if a > 0 { a = 0 }; try #when(a < 3) }",
-            "`try #when` comes before the first assignment: an action that says no must leave the model unchanged.", "try #when(a < 3)"),
-        ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; if a > 0 { try #when(a < 3) } }",
-            "`try #when` comes before the first assignment: an action that says no must leave the model unchanged.", "try #when(a < 3)"),
         ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
             "An action says no with `try #when(condition)`; `throw` is not in the subset.", "throw CancellationError()"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = true ? 1 : false }", "This does not type-check in the subset: the arms differ: int and bool.", "true ? 1 : false"),
@@ -179,8 +209,8 @@ import Testing
         ("private(set) var a = 0\n    var twice: Int { var b = a; return b * 2 }", "A local is `let name = value` in the subset.", "var b = a"),
         ("private(set) var a = 0\n    var twice: Int { for _ in 0..<a { }; return 1 }", "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value.", "for _ in 0..<a { }"),
         ("private(set) var a = 0\n    func twice() -> Int { a * 2 }\n    var b: Int { twice(a) }", "`twice` is called as `twice()`.", "twice(a)"),
-        ("private(set) var a = 0\n    private mutating func bump() { a += 1 }",
-            "A function that is not an `@Action` returns a value and changes nothing, in the subset.", "bump"),
+        ("private(set) var a = 0\n    private mutating func bump() -> Int { a += 1; return a }",
+            "Write a mutating helper as a private method with no result or generic parameters.", "bump"),
         ("struct P: Hashable { var x: Int }\n    private(set) var p = P(x: 0)\n    @Action mutating func f() { p.y = 1 }",
             "A step changes only the model's own stored properties, written `name = value`.", "p.y"),
         ("struct P: Hashable { var x: Int }\n    private(set) var p = P(0)", "Write `P(x:)`, every property in order.", "P(0)"),
@@ -379,10 +409,12 @@ import Testing
         #expect(try #require(result.models.first).fields.first?.type == .array(.int))
     }
 
-    @Test func aNumberTLCCannotHoldIsNotExported() throws {
+    @Test func aNumberTLCCannotHoldUsesExactWordsInThePredicate() throws {
         let source = "@TLAModel struct M {\n    private(set) var a = 0\n    @Invariant var small: Bool { a < 3_000_000_000 }\n}\n"
         let model = try #require(Gate.check(source: source, file: "M.swift").models.first)
-        #expect(throws: ExportDefect.self) { try model.exported() }
+        let module = try model.exported()
+        #expect(!module.tla.contains("3000000000"))
+        #expect(module.tla.contains(#"small == __SwiftIntLess(a, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 45776, 24064>>)"#))
     }
 
     @Test func positionsEndsAndExtremesBecomeTheCommittedModule() throws {

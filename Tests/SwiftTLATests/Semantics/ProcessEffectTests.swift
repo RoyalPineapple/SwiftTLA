@@ -1,6 +1,7 @@
 import Foundation
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
+import SwiftTLAExport
+import SwiftTLAGateCore
 import Testing
 
 /// A step of a `@Process` requests outputs exactly like an `@Action`: the step's requests are part of the step, the
@@ -18,7 +19,7 @@ struct ProcessEffectTests {
 
     @Test("A process step's requests are part of the state its step leaves, as an action's are")
     func stepRequestsAreState() throws {
-        // The hand count (UNVERIFIED: not yet run). A state is (inbox, current, where the process stands, the requests
+        // The hand count. A state is (inbox, current, where the process stands, the requests
         // of the step that left it). `submit` runs only on an empty inbox, so the inbox holds at most one job.
         //   start ([], nil, take, none)                                                        1
         //   after submit j at take: ([j], nil, take, none)                                     2
@@ -68,12 +69,19 @@ struct ProcessEffectTests {
 
     @Test("The TLA+ export assigns the requests of a process step")
     func exportAssignsTheRequests() throws {
-        // UNVERIFIED: the rendered text was not read. Each step assigns its whole list once (`ProcessStepRequests`).
-        let fixture = packageRoot().appendingPathComponent("Tests/SwiftTLATests/Semantics/ProcessEffectFixtures.swift")
-        let rendered = try CompiledModel(contentsOf: fixture, declarationNamed: "JobWorker").render()
-        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
-        let text = bundle.files.map(\.tla).joined(separator: "\n")
-        #expect(text.contains("requestedEffects'"), "\(text)")
+        let sources = try ["ProcessCopiesFixtures.swift", "ProcessEffectFixtures.swift"].map { file in
+            (file: file, source: try String(contentsOf: testSourceFile(file), encoding: .utf8))
+        }
+        let result = Gate.check(sources: sources)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == JobWorker.Machine._modelDeclarationName })
+        let text = try model.exported().tla
+        let definitions = text.components(separatedBy: "\n\n")
+        for (name, value) in [("submit(job)", "<<>>"), ("take", "<<>>"), ("finish", "Append(<<>>, [done |-> [job |-> current]])")] {
+            let action = try #require(definitions.first { $0.hasPrefix("\(name) ==") })
+            let requests = action.split(separator: "\n").filter { $0.contains("requestedEffects'") }
+            #expect(requests.map { $0.trimmingCharacters(in: .whitespaces) } == ["/\\ requestedEffects' = \(value)"])
+        }
     }
 
     @Test("A request between the steps of a process is an error")
@@ -91,13 +99,8 @@ struct ProcessEffectTests {
             @Step private mutating func step() { count += 1 }
         }
         """
-        do {
-            _ = try CompiledModel(source: source, declarationNamed: "Reporter")
-            Issue.record("A request between steps was accepted")
-        } catch {
-            #expect(String(describing: error).contains("Request an output inside a step. Code between steps is only order."),
-                "\(error)")
-        }
+        let result = Gate.check(source: source, file: "Reporter.swift")
+        #expect(result.diagnostics.map(\.message) == ["Request an output inside a step. Code between steps is only order."])
     }
 
     @Test("A member's process step makes an output, and the model's @Outputs method takes it in that step")

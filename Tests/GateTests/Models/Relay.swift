@@ -39,7 +39,7 @@
     private(set) var issued = 0
     private(set) var used: [Int: Int] = [:]
 
-    @Process private static func person(@In(\Self.people) id: Int) async throws {
+    @Process private static func person(@In(people) id: Int) async throws {
         let ticket = try await take(id)
         try await use(id, ticket)
     }

@@ -37,14 +37,83 @@ struct ComposedGraphComparisonTests {
         try compare(TallyWatcher.Machine.self, "TallyWatcher", in: "OwnedMemberExportFixtures.swift")
     }
 
+    @Test("A request whose argument an earlier `if` writes has the states TLC finds for the export")
+    func scopedRequest() throws {
+        typealias M = ScopedRequestOwner.Machine
+        let report = try CheckRequest<M>("ScopedRequestOwner", checking: Set(M.Property.allCases), deadlock: nil,
+            starts: { _ in .init(states: try M.initialMachines(), failures: []) }).checkReport(maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        // TLC's graph of the export, in Tests/Fixtures/ComposedGraphs/ScopedRequestOwner.graph, has five states and
+        // four edges, besides the stutter TLC writes at the finished state.
+        #expect(graph.states.count == 5)
+        #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 4)
+    }
+
+    @Test("Notes sent by nested handlers and then by the step reach the inbox in the order TLC finds")
+    func handlerRequestOrder() throws {
+        typealias M = OrderChainPanel.Machine
+        let report = try CheckRequest<M>("OrderChainPanel", checking: Set(M.Property.allCases), deadlock: nil,
+            starts: { _ in .init(states: try M.initialMachines(), failures: []) }).checkReport(maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        // TLC finds 11 states and 13 edges for the export, and `inOrder` holds there too.
+        #expect(graph.states.count == 11)
+        #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 13)
+    }
+
+    @Test("Fair copies satisfy their liveness claim natively, as TLC finds for the export")
+    func fairCopies() throws {
+        typealias M = FairShift.Machine
+        let report = try CheckRequest<M>("FairShift", checking: Set(M.Property.allCases), deadlock: nil,
+            starts: { _ in .init(states: try M.initialMachines(copies: ["workers": 2]), failures: []) }).checkReport(maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        // TLC finds 6 distinct states for the export with two workers.
+        #expect(graph.states.count == 6)
+    }
+
+    @Test("The production claim review agrees with the exported protocol on every incoming edge")
+    func claimReview() throws {
+        let directory = packageRoot().appendingPathComponent("Sources/EngineModels")
+        let sources = try ["AdmissionRules", "ClaimInspection", "ClaimResolution", "ClaimReview"].map { name in
+            let file = directory.appendingPathComponent(name + ".swift")
+            return (file: file.path, source: try String(contentsOf: file, encoding: .utf8))
+        }
+        try compare(ClaimReview.Machine.self, "ClaimReview", result: Gate.check(sources: sources), copies: [:])
+    }
+
+    @Test("The production call router agrees with the independent graph for both slots and every retired delivery")
+    func callRouting() throws {
+        let directory = packageRoot().appendingPathComponent("Sources/EngineModels")
+        let sources = try ["AdmissionRules", "CallSlot", "CallRouting"].map { name in
+            let file = directory.appendingPathComponent(name + ".swift")
+            return (file: file.path, source: try String(contentsOf: file, encoding: .utf8))
+        }
+        try compare(CallRouting.Machine.self, "CallRouting", result: Gate.check(sources: sources), copies: [:])
+    }
+
     func compare<Spec: SystemSpecification>(
         _ machine: SystemMachine<Spec>.Type, _ name: String, in fixture: String, copies: [String: Int] = [:]
     ) throws
     where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
-        typealias M = SystemMachine<Spec>
         let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let source = here.appendingPathComponent(fixture)
         let result = Gate.check(source: try String(contentsOf: source, encoding: .utf8), file: source.path, copies: copies)
+        try compare(machine, name, result: result, copies: copies)
+    }
+
+    func compare<Spec: SystemSpecification>(
+        _ machine: SystemMachine<Spec>.Type, _ name: String, result: Gate.Result, copies: [String: Int]
+    ) throws
+    where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
+        typealias M = SystemMachine<Spec>
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == name })
         let names = try model.exported().identifiers
@@ -65,7 +134,7 @@ struct ComposedGraphComparisonTests {
                 lines.insert("\(from) -\(label)-> \(try rendering.state(graph.formalProjection(of: edge.target)))")
             }
         }
-        let expected = here.deletingLastPathComponent().deletingLastPathComponent()
+        let expected = packageRoot().appendingPathComponent("Tests")
             .appendingPathComponent("Fixtures/ComposedGraphs/\(name).graph")
         let held = try String(contentsOf: expected, encoding: .utf8).split(separator: "\n").map(String.init)
         #expect(lines == Set(held), "Swift's graph:\n\(lines.sorted().joined(separator: "\n"))")
@@ -115,8 +184,7 @@ struct Rendering {
                         throw Unmapped(description: "copies of `\(swift).\(part.name)` are not a function")
                     }
                     for (id, value) in values {
-                        let done = isPosition && value == .string(CompilerControlSymbol.done.rawValue)
-                        copies[render(id), default: []].append("\(part.name)|->" + render(done ? .string("finished") : value))
+                        copies[render(id), default: []].append("\(part.name)|->" + render(value))
                     }
                 }
                 text = copies.isEmpty ? "<<>>"
@@ -124,7 +192,7 @@ struct Rendering {
             } else if case .record(let record) = field.type {
                 text = "[" + (try record.fields.map { part in
                     "\(part.name)|->" + render(try take(SystemFormalNames.variableName(role: role, field: part.name)))
-                }).joined(separator: ",") + "]"
+                }).sorted().joined(separator: ",") + "]"
             } else {
                 text = render(try take(SystemFormalNames.variableName(role: "self", field: swift)))
             }

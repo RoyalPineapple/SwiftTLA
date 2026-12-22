@@ -1,8 +1,8 @@
 import SwiftTLA
-import SwiftTLACompiler
-import SwiftTLAMacros
+import Foundation
+import SwiftTLAGateCore
 import Testing
-import UpstreamParity
+@testable import UpstreamParity
 
 struct ConstantProjectionRefinementTests {
     private typealias Concrete = ConstantProjectionRefinement.Machine
@@ -11,10 +11,13 @@ struct ConstantProjectionRefinementTests {
         .init("constantProjection", checking: [.Step], expectingViolations: [.Progress], deadlock: nil)
     }
 
-    private func render(_ run: CheckRequest<Concrete>) throws -> RenderedSpecification {
-        let concrete = try compiledFixture(ConstantProjectionRefinement.self, in: "ConstantProjectionRefinementTests.swift")
-        let abstract = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
-        return try concrete.render(validation: run, linking: [abstract])
+    private func render(_ run: CheckRequest<Concrete>) throws -> any GraphSpecification {
+        let sources = try ["ConstantProjectionRefinement.swift", "GeneratedRefinementBehaviorFixtures.swift"].map { name in
+            let url = testSourceFile(name)
+            return (url.path, try String(contentsOf: url, encoding: .utf8))
+        }
+        let result = Gate.check(sources: sources)
+        return try CheckedGraphSpecification(result: result, identity: .init(value: run.compilationIdentity), scenario: run)
     }
 
     @Test("A concrete step projected to a stutter simulates steps and violates fair abstract progress")
@@ -62,9 +65,14 @@ struct ConstantProjectionRefinementTests {
         #expect(abstract.state.value == 1 && abstract.snapshot != abstractStart)
 
         let rendered = try render(run)
-        // Each struct refinement owns the instance `RefinementTarget_<property>`.
-        #expect(rendered.tlaBundle.root.tla.contains("Step == RefinementTarget_step!Init /\\ [][RefinementTarget_step!Next]_"))
-        #expect(rendered.tlaBundle.root.tla.contains("Progress == RefinementTarget_progress!Spec"))
+        let tla = rendered.tlaBundle.root.tla
+        #expect(rendered.tlaBundle.imports.map(\.name) == ["FairRefinementTarget"])
+        for name in ["Step", "Progress"] {
+            #expect(tla.contains("\(name)_target == INSTANCE FairRefinementTarget WITH N <- 1, value <- 0"))
+        }
+        #expect(tla.contains("Step_state == <<0>>"))
+        #expect(tla.contains("Step == Step_target!Init /\\ [][Step_target!Next]_Step_state"))
+        #expect(tla.contains("Progress == Progress_target!Spec"))
         #expect(rendered.checkNames == ["Step", "Progress"])
         let parity = try NativeScenarioRun(run, rendered: rendered, maximumStates: 2)
         #expect(parity.native.checks.properties["Step"] == .satisfied)
@@ -113,22 +121,4 @@ struct ConstantProjectionRefinementTests {
         #expect(trace.steps.map(\.action) == [nil, label, nil])
         #expect(trace.cycleStartIndex == 1)
     }
-}
-
-/// One fair step from stage 0 to stage 1. Both refinements map every state to the abstract start, so the concrete step
-/// is an abstract stutter: it satisfies the abstract initial predicate and next step, but not the abstract fairness.
-@TLAModel
-struct ConstantProjectionRefinement {
-    private(set) var stage: Int = 0
-
-    @Fair @Action mutating func advance() throws {
-        try #when(stage == 0)
-        stage = 1
-    }
-
-    @TLAName("Step") @Refinement(behavior: .initialAndNext)
-    var step: FairRefinementTarget { FairRefinementTarget(N: 1, value: 0) }
-
-    @TLAName("Progress") @Refinement
-    var progress: FairRefinementTarget { FairRefinementTarget(N: 1, value: 0) }
 }

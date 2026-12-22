@@ -9,7 +9,7 @@ macro SharedModel() = #externalMacro(module: "SharedPhasePlugin", type: "SharedP
 
 @SharedModel
 struct AdmissionGate {
-    var phase: SharedPhase = SharedPhase.available
+    private(set) var phase: SharedPhase = SharedPhase.available
 
     @Action mutating func admit() throws {
         try #when(phase == SharedPhase.available)
@@ -19,7 +19,7 @@ struct AdmissionGate {
 
 @SharedModel
 struct ReleaseGate {
-    var phase: SharedPhase = SharedPhase.occupied
+    private(set) var phase: SharedPhase = SharedPhase.occupied
 
     @Action mutating func release() throws {
         try #when(phase == SharedPhase.occupied)

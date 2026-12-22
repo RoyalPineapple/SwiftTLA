@@ -35,10 +35,27 @@ struct FoldGateTests {
             }
             """
         let tla = try exported(source)
-        #expect(tla.contains("RECURSIVE SwiftFoldProduct(_, _)"))
-        #expect(tla.contains("IF s = <<>> THEN n ELSE Head(s) * SwiftFoldProduct(Tail(s), n)"))
-        #expect(tla.contains("IF s = <<>> THEN n ELSE Head(s) + SwiftFoldSum(Tail(s), n)"))
-        #expect(tla.contains("SwiftFoldSum(factors, 3) = 9"))
+        #expect(tla.contains("LET total == SwiftSequenceFold0(SubSeq(items, 2, Len(items)), seed) IN factor * total"))
+        #expect(tla.contains("LET each2 == SwiftSequenceFold1(SubSeq(items, 2, Len(items)), seed) IN each + each2"))
+        #expect(tla.contains("SwiftSequenceFold0(factors, 1) = 8"))
+        #expect(tla.contains("SwiftSequenceFold1(factors, 3) = 9"))
+    }
+
+    @Test func leftFoldCarriesTheLocalThatShadowsAFieldThroughRecursion() throws {
+        let source = """
+            @TLAModel struct Digits {
+                private(set) var base = 2
+                private(set) var number = 0
+                @Action mutating func read() {
+                    let base = 10
+                    number = [1, 2].reduce(0) { n, digit in n * base + digit }
+                }
+            }
+            """
+        let tla = try exported(source)
+        #expect(tla.contains("SwiftSequenceFold0(SubSeq(items, 2, Len(items)), seed, captured0)"))
+        #expect(tla.contains("n * captured0 + digit"))
+        #expect(!tla.contains("n * base + digit"))
     }
 
     @Test(arguments: [
@@ -47,6 +64,8 @@ struct FoldGateTests {
         "[1, 2].foldRight(0) { $0 + $0 }",
         "[1, 2].foldRight(0) { [other = 3] x, y in x + y }",
         "[1, 2].foldRight(0) { x, y in x + y + 1 }",
+        "[1, 2].reduce(0) { n, digit in n * unknown + digit }",
+        "[1, 2].reduce(0) { n, digit in n == digit }",
         "[true].foldRight(1) { $0 * $1 }"
     ])
     func unknownCombinationsAreRefused(expression: String) {

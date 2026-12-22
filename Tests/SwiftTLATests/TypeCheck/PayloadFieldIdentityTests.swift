@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 import Testing
+import UpstreamParity
 @testable import SwiftTLACompiler
 
 extension ExecutableFieldIdentityTests {
@@ -57,11 +58,11 @@ extension ExecutableFieldIdentityTests {
     @Test("Pinned TLC sees the same payload membership and transitions with and without the selected Available invariant",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredPayloadEnabledness() throws {
-        let model = try compiledFixture(EnablednessCounter.self, in: "StructEnablednessFixtures.swift")
-        let rendered = try model.render()
-        let exported = rendered.tlaBundle
-        let raise = try #require(model.program.behavior.actions.first { $0.declaration.name == "Raise" }).renderedName
-        let finish = try action("Finish", in: rendered)
+        let turn = try CheckedTurn(machine: EnablednessCounter.Machine.self, in: "StructEnablednessFixtures.swift")
+        let exported = turn.bundle
+        let raise = try turn.action("raise")
+        let finish = try turn.action("next")
+        #expect(raise == "Raise" && finish == "Finish")
 
         func n(_ value: Int) -> String { exported.usesConfiguredInt64 ? ConfiguredInt64.literal(value) : String(value) }
 
@@ -73,7 +74,7 @@ extension ExecutableFieldIdentityTests {
                 /\ value \in {\#(n(0)), \#(n(2)), \#(n(3))}
                 /\ (ENABLED \#(raise)(\#(n(2)))) = (value = \#(n(0)))
                 /\ ~(ENABLED \#(raise)(\#(n(1))))
-                /\ (ENABLED \#(finish.emittedInvocationName)) = (value = \#(n(2)))
+                /\ (ENABLED \#(finish)) = (value = \#(n(2)))
             AllowedEdge ==
                 \/ value = \#(n(0)) /\ value' = \#(n(2))
                 \/ value = \#(n(2)) /\ value' = \#(n(3))
@@ -83,9 +84,11 @@ extension ExecutableFieldIdentityTests {
             """#
         for selected in [true, false] {
             let keys: Set<String> = selected ? ["Available"] : []
-            let checks = try rendered.checkSelection(checking: keys, checkDeadlock: false)
-            #expect(Set(checks.tlcInvariantNames) == keys)
-            let bundle = try rendered.tlaBundle(checking: keys, checkDeadlock: false)
+            let request = CheckRequest<EnablednessCounter.Machine>("payload", checking: selected ? [.Available] : [], deadlock: nil)
+            let rendered = try checkedScenario(request, in: "StructEnablednessFixtures.swift")
+            #expect(rendered.invariantNames == keys)
+            let bundle = rendered.tlaBundle
+            #expect(bundle.cfg.contains("INVARIANT Available\n") == selected)
             let id = selected ? "field-identity-payload-available" : "field-identity-payload-unselected"
             let cfg = """
                 INIT Init
@@ -94,7 +97,7 @@ extension ExecutableFieldIdentityTests {
                 INVARIANT ExpectedSnapshot
                 PROPERTY ExpectedEdges
                 POSTCONDITION ExpectedTotal
-                """ + checks.tlcInvariantNames.map { "\nINVARIANT \($0)" }.joined()
+                """ + rendered.invariantNames.map { "\nINVARIANT \($0)" }.joined()
             let result = try runProbe(bundle: bundle, root: bundle.root.tla, name: name, probe: probe, cfg: cfg, id: id)
             try #require(result.outcome == .completed, "\(result.output)")
             print("Semantic probe · \(id) · TLC=three states with only the admitted payload edge and Finish")

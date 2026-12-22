@@ -92,9 +92,9 @@
   {
     "id": "tla-less-or-equal-renders-less",
     "construct": "comparison <=",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "case .lessOrEqual: .lessThanOrEqual",
-    "replace": "case .lessOrEqual: .lessThan",
+    "file": "Sources/TLAExport/Semantics/Rules.swift",
+    "find": "case .intLessOrEqual: Rule(tla: { .infix(.lessOrEqual,",
+    "replace": "case .intLessOrEqual: Rule(tla: { .infix(.less,",
     "expect_layer": "tests",
     "expect_test": "",
     "why": "The TLA+ export writes < where the model says <=."
@@ -102,9 +102,9 @@
   {
     "id": "tla-greater-renders-greater-or-equal",
     "construct": "comparison >",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "case .greaterThan: .greaterThan",
-    "replace": "case .greaterThan: .greaterThanOrEqual",
+    "file": "Sources/TLAExport/Semantics/Rules.swift",
+    "find": "case .intGreater: Rule(tla: { .infix(.greater,",
+    "replace": "case .intGreater: Rule(tla: { .infix(.greaterOrEqual,",
     "expect_layer": "tests",
     "expect_test": "",
     "why": "The TLA+ export writes >= where the model says >."
@@ -112,9 +112,9 @@
   {
     "id": "tla-subtract-renders-add",
     "construct": "Int subtraction",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "case .subtract: .subtract",
-    "replace": "case .subtract: .add",
+    "file": "Sources/TLAExport/Semantics/Rules.swift",
+    "find": "case .intSubtract: Rule(tla: { .infix(.minus,",
+    "replace": "case .intSubtract: Rule(tla: { .infix(.plus,",
     "expect_layer": "tests",
     "expect_test": "",
     "why": "The TLA+ export writes + where the model says -."
@@ -122,9 +122,9 @@
   {
     "id": "tla-union-renders-intersection",
     "construct": "set union",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "case .union: .union",
-    "replace": "case .union: .intersection",
+    "file": "Sources/TLAExport/Semantics/Rules.swift",
+    "find": "case .setUnion: Rule(tla: { .infix(.union,",
+    "replace": "case .setUnion: Rule(tla: { .infix(.intersection,",
     "expect_layer": "tests",
     "expect_test": "",
     "why": "The TLA+ export writes an intersection where the model says union."
@@ -163,7 +163,7 @@
     "id": "bluetooth-central-reset-keeps-connections",
     "construct": "members of one example model: coordination effect",
     "file": "Demo/ApplePlatformDemo/Sources/Bluetooth/BluetoothLink.swift",
-    "find": "            phase = .resetting\n            effects.connectionsLost()\n",
+    "find": "            phase = .resetting\n            outputs.connectionsLost()\n",
     "replace": "            phase = .resetting\n",
     "expect_layer": "example-tests",
     "expect_test": "ApplePlatformDemoTests/BluetoothLinkCheckTests",
@@ -214,9 +214,9 @@
   {
     "id": "array-write-out-of-range-export-is-silent",
     "construct": "array element write: index outside the array",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "let indices = value.operation == .tupleReplacing ? value.children[1...1] : value.children[1...2]",
-    "replace": "let indices = value.children[1..<1]",
+    "file": "Sources/TLAExport/Semantics/Rules.swift",
+    "find": "definedWhen: { .infix(.isIn, $0[1], .infix(.range, .int(0), .infix(.minus, Self.len($0[0]), .int(1)))) })\n        case .arraySubscript:",
+    "replace": "definedWhen: nil)\n        case .arraySubscript:",
     "expect_layer": "tests",
     "expect_test": "ArraySortingAlgorithmTests",
     "why": "The exported TLA+ states no failure for a write to an index outside the array. TLC leaves the array unchanged there while the generated machine fails."
@@ -319,57 +319,57 @@
     "replace": "                        throw CompiledValueType.diagnostic(\"expression\", \"operator reference \\(id.ordinal)\")\n",
     "expect_layer": "tests",
     "expect_test": "LocalOperatorNameExportTests",
-    "why": "A LET operator without parameters, named in an invariant, is a call with no arguments. Checked as a plain value it falls outside the native subset and the whole product export throws (G3)."
+    "why": "A local without parameters can be named in value position inside an invariant. Treating its name as an ordinary value rejects the native expression before it can return true at count 1 and false at count 2."
   },
   {
     "id": "export-root-without-behavior-writes-an-empty-module",
     "construct": "export: a root that declares only definitions",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "                || behavior.assume != nil else {\n",
-    "replace": "                || behavior.assume != nil || true else {\n",
+    "file": "Sources/UpstreamParity/Conformance/GraphSpecification.swift",
+    "find": "let matches = result.declarations.filter { $0.record.name == declaration }.map(\\.model)",
+    "replace": "var matches = result.declarations.filter { $0.record.name == declaration }.map(\\.model)\n        if matches.isEmpty {\n            matches.append(try Model(name: Name(declaration), span: SourceSpan(file: declaration, utf8: 0..<0),\n                constants: [], fields: [], locals: [], actions: [], claims: []))\n        }",
     "expect_layer": "tests",
-    "expect_test": "TLAModuleBundleTests",
-    "why": "A library module exported as a root has no behaviour and no reachable definition: the export is an empty module that TLC accepts and checks nothing. It must be refused with a diagnostic."
+    "expect_test": "TLAModuleBundleTests/libraryRootIsRefused",
+    "why": "Substituting an empty model for an absent model lets a library masquerade as an executable specification. The comparison must reject the missing declaration."
   },
   {
     "id": "export-repeated-author-name-loses-its-suffix",
-    "construct": "export names: instances of one author's name whose texts differ",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "                    result.names[id] = candidate\n",
-    "replace": "                    result.names[id] = name\n",
+    "construct": "Local helpers with the same name in different scopes",
+    "file": "Sources/GateCore/LocalFunctions.swift",
+    "find": "let qualified = (parent.tla ?? parent.swift) + \"_\" + item.function.name",
+    "replace": "let qualified = item.function.name",
     "expect_layer": "tests",
-    "expect_test": "LocalOperatorNameExportTests",
-    "why": "Two different definitions written under one name: the module declares the name twice (SANY rejects it) or a call reaches the wrong body."
+    "expect_test": "LocalOperatorNameExportTests/repeatedLocalName",
+    "why": "Two local functions named Step have different bodies. Dropping the owner gives both definitions the same name and loses the distinction at both call sites."
   },
   {
     "id": "export-invariant-level-counts-ignored-arguments",
     "construct": "invariant witness: a call whose operator ignores its state argument",
-    "file": "Sources/Compiler/IR/StateLevelDependencies.swift",
-    "find": "for (index, argument) in expression.children.enumerated() where callee.parameters.contains(index) {",
-    "replace": "for (index, argument) in expression.children.enumerated() where index >= 0 {",
+    "file": "Sources/TLAExport/Export.swift",
+    "find": "var result = Set<Input>()",
+    "replace": "var result = arguments.reduce(into: Set<Input>()) { $0.formUnion(inputs($1)) }",
     "expect_layer": "tests",
     "expect_test": "ConstantStateClaimsTests",
-    "why": "SANY gives F(x) the level of F's body when F ignores its parameter, so Instance!Never(value) is a constant and TLC folds the invariant before it registers it. The export must add the state witness there, as it does for any constant invariant."
+    "why": "SANY gives F(x) the level of F's body when F ignores its parameter, so Predicates_Never(value) is a constant and TLC folds the invariant before it registers it. The export must add the state witness there, as it does for any constant invariant."
   },
   {
     "id": "export-refinement-of-module-without-behavior-names-nothing",
     "construct": "refinement: an abstract module that declares no behaviour",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "            guard !refinement.abstract.layout.variables.isEmpty || !refinement.abstract.behavior.actions.isEmpty else {\n",
-    "replace": "            guard true else {\n",
+    "file": "Sources/GateCore/ModelReader.swift",
+    "find": "guard let target = targets[type] else {\n                throw expressions.refuse(\n                    annotation, \"`\\(type)` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.\")\n            }",
+    "replace": "let target: Model\n            if let found = targets[type] { target = found }\n            else {\n                target = try! Model(name: Name(type), span: expressions.span(annotation),\n                    constants: [], fields: [], locals: [], actions: [], claims: [])\n            }",
     "expect_layer": "tests",
-    "expect_test": "RefinementDeclarationTests",
-    "why": "The abstract module is written from its typed program, which holds only what its behaviour uses. Without a behaviour the nested module is empty and the root's Refines == Instance!Spec names nothing; SANY rejects the module."
+    "expect_test": "RefinementExportTests/refusesLibraryTarget",
+    "why": "Inventing a target with no behavior hides the fact that a library supplies no model to refine. The checked reader must reject it at the type annotation."
   },
   {
     "id": "export-suffixed-copy-counts-as-instance-call",
-    "construct": "named instance: a typed copy written under a suffixed name",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "            guard let definition = importedFunctionDefinitions[id], definition.name == name else { return nil }\n",
-    "replace": "            guard let definition = importedFunctionDefinitions[id] else { return nil }\n",
+    "construct": "Distinct names for specializations of a linked function",
+    "file": "Sources/GateCore/Specializations.swift",
+    "find": "let operatorName = Name(name + suffix, tla: formal.map { $0 + suffix })",
+    "replace": "let operatorName = Name(name + suffix, tla: formal)",
     "expect_layer": "tests",
-    "expect_test": "FormalOperatorTests",
-    "why": "A copy of an instance operator written under its own suffixed name calls nothing through the instance. Counting it writes an INSTANCE line and bundles a module that nothing uses."
+    "expect_test": "FormalOperatorTests|PublicActionExpectationTests/orderedFoldOutcome",
+    "why": "A second specialization of a linked function must call its own copy. Giving every copy the imported name binds different callback bodies to the same operator."
   },
   {
     "id": "compiled-model-arm-lines-from-the-declaration",
@@ -423,13 +423,13 @@
   },
   {
     "id": "fold-export-swaps-base-and-sequence",
-    "construct": "TLA+ renderer: sequence fold printed as FoldRight",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "schedule([head, .expression(fold.body), .text(\", \"), .expression(fold.sequence), .text(\", \"),\n                                  .expression(fold.initial), .text(\")\")])",
-    "replace": "schedule([head, .expression(fold.body), .text(\", \"), .expression(fold.initial), .text(\", \"),\n                                  .expression(fold.sequence), .text(\")\")])",
+    "construct": "Checked sequence fold arguments",
+    "file": "Sources/GateCore/FoldReader.swift",
+    "find": "return .call(id, [input, seed] + captures.map(\\.value), result: seed.type, at: at)",
+    "replace": "return .call(id, [seed, input] + captures.map(\\.value), result: seed.type, at: at)",
     "expect_layer": "tests",
     "expect_test": "SequenceFoldExportTests",
-    "why": "The export writes FoldRight(op, base, seq) instead of FoldRight(op, seq, base): TLC folds over the base's domain, or fails, while the generated Swift folds the sequence. The renderer compiles and the Swift machine is unchanged; only the hand-written export text sees it."
+    "why": "The recursive operator receives its starting value where the sequence belongs. The Boolean fold must call SwiftSequenceFold0(values, FALSE)."
   },
   {
     "id": "key-ordering-accepted-by-type-checker",
@@ -504,32 +504,32 @@
   {
     "id": "temporal-obligation-checks-every-initial-state",
     "construct": "temporal obligation: a property claimed only from a partition of the initial states",
-    "file": "Sources/Compiler/Backends/TLA/RenderedSpecification.swift",
-    "find": "                ? .specification(behaviorName) : .initialAndNext(initial: behaviorName, next: \"Next\"),\n",
-    "replace": "                ? .specification(configuration.specificationName) : .initialAndNext(initial: behaviorName, next: \"Next\"),\n",
+    "file": "Sources/TLAExport/Module/ExportedConfiguration.swift",
+    "find": "(partition?.specifications[base] ?? base).text",
+    "replace": "base.text",
     "expect_layer": "tests",
     "expect_test": "ModuleFrameAssemblyTests",
     "why": "The obligation's cfg names the model's own specification instead of the restricted behaviour: TLC checks the property from every initial state, not from the states the claim's condition selects, and reports a violation the native checker does not. The module text is unchanged; only the cfg differs."
   },
   {
     "id": "fold-export-prints-fold-left",
-    "construct": "TLA+ renderer: sequence fold printed as FoldRight",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "let head = StateRenderingTask.text(\"\\(foldRightNames[\"FoldRight\"]!)(LAMBDA",
-    "replace": "let head = StateRenderingTask.text(\"FoldLeft(LAMBDA",
+    "construct": "Checked right fold traversal",
+    "file": "Sources/GateCore/FoldReader.swift",
+    "find": "let input = left ? try apply(.arrayReversed, [array], call, at) : array",
+    "replace": "let input = try apply(.arrayReversed, [array], call, at)",
     "expect_layer": "tests",
-    "expect_test": "SequenceFoldExportTests|TypedCollectionOperatorTests",
-    "why": "The export calls the fold FoldLeft. Swift Fold is a right fold, so for an order-dependent body such as element - accumulated the name promises the other order: TypedCollectionOperatorTests pins the machine's right-fold result (2 for <<1, 2, 2, 3>> from base 4) beside the exported FoldRight call."
+    "expect_test": "SequenceFoldExportTests",
+    "why": "Reversing the input of a right fold processes its head first. The checked sum must pass values unchanged for sumRight. The remainder test also distinguishes the two traversal orders."
   },
   {
     "id": "operator-parameter-call-written-as-callback-copy",
-    "construct": "TLA+ renderer: definitions with operator parameters written as authored",
-    "file": "Sources/Compiler/Specialize/Specializer.swift",
-    "find": "            parameterCalls[function, default: [:]][target] = origin",
-    "replace": "            directCalls[function, default: []].insert(target)",
+    "construct": "Calls through a function parameter",
+    "file": "Sources/GateCore/Scope.swift",
+    "find": "if !membersOnly, let argument = forwarded[name] { return [argument] }",
+    "replace": "if !membersOnly, let argument = forwarded[name] { return [(HelperID(0), argument.1)] }",
     "expect_layer": "tests",
-    "expect_test": "OperatorParameterExportTests",
-    "why": "The resolver no longer records which calls go through an operator parameter, so the export writes `op(a, b)` as a call to the callback's per-instance function, which has no definition: the body reads __Module_resolvedFunctionN(a, b) instead of op(a, b). The Swift machine is unchanged; only the hand-written export text sees it."
+    "expect_test": "OperatorParameterExportTests/forwardsEachCallback",
+    "why": "A call through a function parameter must use the supplied callback. Reusing the first helper sends the addition and multiplication calls to the same definition."
   },
   {
     "id": "emitter-mirrors-an-authored-record-again",
@@ -553,13 +553,13 @@
   },
   {
     "id": "helper-call-lambda-loses-its-parameter",
-    "construct": "TLA+ renderer: a LAMBDA passed for a helper's closure parameter",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "        return \"LAMBDA \\(parameters.joined(separator: \", \")) : \\(value)\"",
-    "replace": "        return \"LAMBDA \\(parameters.dropFirst().joined(separator: \", \")) : \\(value)\"",
+    "construct": "The formal argument of a specialized closure",
+    "file": "Sources/TLAExport/Translate/Translator.swift",
+    "find": "declarations.append(.define(names.helpers[index], parameters: parameters, as: value.tla))",
+    "replace": "declarations.append(.define(names.helpers[index], parameters: helper.parameters.first?.name.tla == nil ? parameters : Array(parameters.dropFirst()), as: value.tla))",
     "expect_layer": "tests",
-    "expect_test": "HelperFunctionContractTests",
-    "why": "The LAMBDA written at each call of a helper drops its first parameter: `total(shelves, LAMBDA  : level)` reads an unbound name. The Swift machine is unchanged; only the hand-written export text sees it (OperatorParameterExportTests too)."
+    "expect_test": "HelperFunctionContractTests/exportBindsEachClosure",
+    "why": "The exported closure definition drops its first formal parameter. The warehouse closure must bind the shelf level used in the expression and keep its captured shipment count."
   },
   {
     "id": "helper-reduce-folds-last-element-first",
@@ -594,9 +594,9 @@
   {
     "id": "derived-key-symmetry-ignores-the-configuration",
     "construct": "TLA+ export: symmetry derived from a key type parameter",
-    "file": "Sources/Compiler/Backends/TLA/DerivedKeySymmetry.swift",
-    "find": "                if configuration.allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {",
-    "replace": "                if configuration.prefix(0).allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {",
+    "file": "Sources/SwiftTLA/Formal/KeySymmetry.swift",
+    "find": "                if configuration.allSatisfy({ renamingModelValues($0, names: swap) == $0 }) {",
+    "replace": "                if configuration.prefix(0).allSatisfy({ renamingModelValues($0, names: swap) == $0 }) {",
     "expect_layer": "tests",
     "expect_test": "DerivedKeySymmetryTests",
     "why": "The derivation no longer compares the configured values, so a key the configuration names (RootedVisit's first: Key, KeyedClosure's ordered seeds) is treated as interchangeable and TLC gets Permutations(Key): an unsound reduction. The class tests read one class, and the commutation witness finds a renaming that moves `first` and does not commute with the generated machine's steps."
@@ -614,12 +614,12 @@
   {
     "id": "typeok-drops-a-record-field",
     "construct": "TLA+ export: TypeOK from the state variables' resolved types",
-    "file": "Sources/Compiler/Backends/TLA/TypeOKRendering.swift",
-    "find": "let names = try fields.map { try Operand.literal(.string($0.name)) }",
-    "replace": "let names = try fields.dropLast().map { try Operand.literal(.string($0.name)) }",
+    "file": "Sources/TLAExport/Translate/Translator.swift",
+    "find": "return .recordSet(declared.fields.map { (TLAName(Name.unescaped($0.name))!, values(of: $0.type)) })",
+    "replace": "return .recordSet(declared.fields.dropLast().map { (TLAName(Name.unescaped($0.name))!, values(of: $0.type)) })",
     "expect_layer": "tests",
-    "expect_test": "ExportedTypeOKTests",
-    "why": "TypeOK forgets a record's last field: DOMAIN note = {\"count\"} rejects every state TLC reaches, and no field predicate checks label. The predicate-text and AuthoredStorageModel tests read the missing field."
+    "expect_test": "ExportedTypeOKTests/predicateForEachType",
+    "why": "Removing the last field from the record set changes the accepted domain. The test requires the complete Note record with both count and label."
   },
   {
     "id": "shared-type-qualified-by-model",
@@ -672,34 +672,14 @@
     "why": "A constant-encoded enum literal bound with to: is typed as a model value, so generated Swift passes _ModelValue.other where the abstract model expects the enum."
   },
   {
-    "id": "definition-order-places-dependency-on-instance-reader-early",
-    "construct": "compile-time algorithm run by the export: definition declaration order (DependencyOrder)",
-    "file": "Sources/Compiler/IR/LoweredModule.swift",
-    "find": "positions[$0] ?? (second ? nil : position + 1)",
-    "replace": "positions[$0] ?? nil",
-    "expect_layer": "tests",
-    "expect_test": "DefinitionDeclarationOrderTests",
-    "why": "A definition declared before the instances that depends on a definition that reads an instance is placed as if its dependency were declared. The module then declares it before the definition it uses, where the hand-written scan refused the model."
-  },
-  {
-    "id": "import-closure-drops-direct-imports",
-    "construct": "compile-time algorithm run by the export: imported module closure (ShortestTraceSearch)",
-    "file": "Sources/Compiler/IR/LoweredModule.swift",
-    "find": "from: directImports.compactMap { numbers[$0] })",
-    "replace": "from: [])",
-    "expect_layer": "tests",
-    "expect_test": "ImportedModuleClosureTests",
-    "why": "The search starts from no module, so the export bundles no imported module and names none: the root's EXTENDS and INSTANCE lines name modules that are not in the bundle."
-  },
-  {
     "id": "state-reading-closure-ignores-initializer-calls",
-    "construct": "compile-time algorithm run by the export: functions called against substituted initial state (ShortestTraceSearch)",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "from: ResolvedFunction.calledFunctions(in: roots).map { $0.ordinal + 1 })",
-    "replace": "from: [])",
+    "construct": "Helper calls that read a previously initialized field",
+    "file": "Sources/TLAExport/Export.swift",
+    "find": "let rhs = initial(try translate.expression(value, .init()))",
+    "replace": "let operand: Expr\n                if case .call(_, let arguments) = value.kind, let first = arguments.first { operand = first } else { operand = value }\n                let rhs = initial(try translate.expression(operand, .init()))",
     "expect_layer": "tests",
-    "expect_test": "StateReadingDefinitionExportTests",
-    "why": "A function that an initializer calls is taken to read the state by name, so the initial-state predicate calls it against the candidate value of an earlier variable while its definition reads the variable itself."
+    "expect_test": "StateReadingDefinitionExportTests/keepsStateParameterForInitializer",
+    "why": "The initializer skips a helper call and reads its input directly. The initial limit must use Successor(count), just as the step does."
   },
   {
     "id": "initializer-order-returns-declaration-order",
@@ -774,12 +754,12 @@
   {
     "id": "variant-typeok-skips-payload",
     "construct": "TypeOK of an enum with payloads",
-    "file": "Sources/Compiler/Backends/TLA/TypeOKRendering.swift",
-    "find": "            conjuncts += try zip(reads, item.payload).compactMap { read, type in",
-    "replace": "            conjuncts += try zip(reads, item.payload).dropFirst(item.payload.count).compactMap { read, type in",
+    "file": "Sources/TLAExport/Translate/Translator.swift",
+    "find": "checks += tupleChecks(tuple, fields: fields)",
+    "replace": "checks.append(.infix(.equal, .call(TLAName(\"Len\")!, [tuple]), .int(fields.count)))",
     "expect_layer": "tests",
-    "expect_test": "RecursiveDataContractTests",
-    "why": "The RECURSIVE TypeOK predicate checks a case's tag and shape but not its payload values, so a subtree of the wrong type passes."
+    "expect_test": "RecursiveDataContractTests/searchTreeTypeOK",
+    "why": "Checking only the payload length admits ill-typed trees. The recursive predicate must check both subtrees and the integer between them."
   },
   {
     "id": "variant-start-from-every-value",
@@ -943,10 +923,10 @@
   },
   {
     "id": "linked-formal-operator-missing-recursion-declaration",
-    "construct": "A recursive typed helper in an imported TLA+ module",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "definitionsBeforeInstances: (formalRecursion + module.definitionsBeforeInstances.map { definitions[$0] })",
-    "replace": "definitionsBeforeInstances: (formalRecursion.filter { _ in false } + module.definitionsBeforeInstances.map { definitions[$0] })",
+    "construct": "Recursive helpers from a linked library",
+    "file": "Sources/TLAExport/Translate/Translator.swift",
+    "find": "var declarations: [TLADeclaration] = [.recursive(names.helpers[index], arity: arity)]",
+    "replace": "var declarations: [TLADeclaration] = []",
     "expect_layer": "tests",
     "expect_test": "StandardFunctionLibraryTests/recursiveZeroBasedOrder",
     "why": "The imported definition still calls itself, and the generated Swift still compares sequences correctly, but SANY cannot bind that call without the recursive declaration."
@@ -954,9 +934,9 @@
   {
     "id": "resolved-call-skips-checked-overflow",
     "construct": "The checked arithmetic operation in a resolved callback of a recursive fold",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "let failure = failed(.arithmetic(operation.operation), operands: operation.operands.text)",
-    "replace": "let failure = result",
+    "file": "Sources/TLAExport/Translate/Translator.swift",
+    "find": "if reportingFailures, let failure = defined.failure {",
+    "replace": "if reportingFailures, recursive[index] != nil, let failure = defined.failure {",
     "expect_layer": "tests",
     "expect_test": "PublicActionExpectationTests/orderedFoldOutcome",
     "why": "Without the callback's arithmetic failure sites, the emitted fold cannot expose the first mapping overflow to the actual public-action TLA probe."
@@ -1034,32 +1014,32 @@
   {
     "id": "linked-library-helper-loses-instance-dependency",
     "construct": "authored library calls across module instances",
-    "file": "Sources/Compiler/Frontend/ModelParser+HelperFunctions.swift",
-    "find": "let dependencies = helper.callees.compactMap { helperSignatures[$0]?.name }\n            + (helperLibraryDependencies ?? []).sorted()",
-    "replace": "let dependencies = helper.callees.compactMap { helperSignatures[$0]?.name }",
+    "file": "Sources/TLAExport/Export.swift",
+    "find": "for called in helper.value.calledHelpers.sorted() { try write(called) }",
+    "replace": "",
     "expect_layer": "tests",
     "expect_test": "LibraryDeclarationTests/nestedLibraryInstancePrecedesConsumers",
-    "why": "The call still names the correct linked operator, but the emitted private helper appears before its INSTANCE. The test checks the qualified call and both local and instance ordering in the imported module. It needs no TLC and does not check other library dependency shapes."
+    "why": "The export writes helpers in the order the checked model lists them, so a linked library function can be defined after the function that calls it. The test checks that each definition precedes its uses. It needs no TLC."
   },
   {
     "id": "linked-export-discards-nested-instance-path",
-    "construct": "compiler-owned imports through nested module instances",
-    "file": "Sources/Compiler/IR/LoweredModule.swift",
-    "find": "        var path = [importName]",
-    "replace": "        guard qualifiers.isEmpty else { return nil }\n        var path = [importName]",
+    "construct": "Linked library functions that call another library",
+    "file": "Sources/GateCore/LibraryReader.swift",
+    "find": "if let body = method.function.body { calls.walk(body) }",
+    "replace": "if let body = method.function.body, method.owner.isEmpty { calls.walk(body) }",
     "expect_layer": "tests",
     "expect_test": "LibraryDeclarationTests/nestedLibraryInstancePrecedesConsumers",
-    "why": "Discarding the resolved inner operator forces all transitive callers to flatten into the root and loses both imported modules. The test checks the declared closure, the root call and each step of the imported call chain."
+    "why": "Only looking at direct calls loses the inner library function. The outer function must call the linked inner definition before the action uses its result."
   },
   {
     "id": "checked-operator-callback-drops-state-capture",
     "construct": "ordered checked results from operator parameters that read state",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "case .stateVariable(let id):\n                stateCaptures.insert(id)\n                return success(stateParameter(id))",
-    "replace": "case .stateVariable:\n                return nil",
+    "file": "Sources/TLAExport/Translate/Translator.swift",
+    "find": "case .field(let id): return plain(scope.assigned[id.index] ?? current(id.index))",
+    "replace": "case .field(let id): return plain(scope.parameters.first ?? scope.assigned[id.index] ?? current(id.index))",
     "expect_layer": "tests",
     "expect_test": "OperatorParameterExportTests/stateReadingCallbackRetainsOverflowOperands",
-    "why": "The callback reads other from the current state and may overflow while multiplying. Dropping support for that capture restores the bare call and omits the second assignment's failure. The test binds the capture, the guarded write and its failure operands to the same helper."
+    "why": "The callback multiplies by other from the current state. Replacing that capture with its first argument changes both the calculation and the overflow operands."
   },
   {
     "id": "tuple-set-member-forgets-source-validity",
@@ -1114,22 +1094,22 @@
   {
     "id": "type-ok-omits-nested-variant-declaration",
     "construct": "TypeOK predicates for variants nested in payloads",
-    "file": "Sources/Compiler/Backends/TLA/TypeOKRendering.swift",
-    "find": "recursiveDeclaration(names.map(variantPredicateName))",
-    "replace": "recursiveDeclaration(names.prefix(1).map(variantPredicateName))",
+    "file": "Sources/TLAExport/Translate/Translator.swift",
+    "find": "guard declared.recursive else { return tagged(value, declared) }",
+    "replace": "guard declared.recursive else { return .bool(true) }",
     "expect_layer": "tests",
-    "expect_test": "RecursiveDataContractTests/nestedVariantTypeOKDeclaresPayloadFirst",
-    "why": "The outer predicate names the nested payload predicate before its definition without first declaring it. Single-variant models emit the same declaration."
+    "expect_test": "RecursiveDataContractTests/nestedVariantTypeOKChecksPayloadInline",
+    "why": "Nonrecursive variants are checked inline. Omitting that check lets an invalid nested number payload pass the outer tag check."
   },
   {
     "id": "ordered-call-forgets-scheduled-binding",
-    "construct": "Overflow in a scheduled library call with a choice",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "guard body.hasOnlyTotalFrameOperations(reading: binder) else { return nil }",
-    "replace": "guard body.hasOnlyTotalFrameOperations() else { return nil }",
+    "construct": "A checked addition that reads a scheduled write",
+    "file": "Sources/TLAExport/Sequence/Transition.swift",
+    "find": "next.assigned[field.index] = saved",
+    "replace": "next.assigned[field.index] = scope.assigned[field.index] ?? saved",
     "expect_layer": "tests",
-    "expect_test": "PublicActionExpectationTests/orderedFoldOutcome",
-    "why": "The terminal write copies the scheduled value. Rejecting that copy loses the ordered overflow report for the first mapping call."
+    "expect_test": "OrderedWriteOutcomeTests/orderedBindings|PublicActionExpectationTests/orderedFoldOutcome",
+    "why": "A later write copies the latest scheduled value before a checked addition. Reusing the first write instead loses the binding that supplies the overflow operand."
   },
   {
     "id": "authored-string-equality-compares-unnormalized-bytes",
@@ -1313,23 +1293,23 @@
   },
   {
     "id": "left-fold-checks-wrong-end",
-    "construct": "TLA+ checked left reduction",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "let position = foldPosition(fold.direction, index: index, sequence: \"\\(setup)[1]\")",
-    "replace": "let position = foldPosition(.right, index: index, sequence: \"\\(setup)[1]\")",
+    "construct": "Checked left fold traversal",
+    "file": "Sources/GateCore/FoldReader.swift",
+    "find": "let input = left ? try apply(.arrayReversed, [array], call, at) : array",
+    "replace": "let input = array",
     "expect_layer": "tests",
     "expect_test": "SequenceFoldExportTests",
-    "why": "The action combines the first element first but the overflow observer starts at the last. With [Int.max, 1, -1] it misses the first overflowing prefix."
+    "why": "A left fold needs the reversed sequence because the recursive call evaluates the suffix first. The sumLeft guard must use SwiftReversed(values) to detect the overflowing prefix of [Int.max, 1, -1]."
   },
   {
     "id": "checked-sequence-fold-stores-base",
-    "construct": "TLA+ checked intrinsic fold: successful assignment uses the returned cell",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "let success: TLASpelling = \"[site |-> 0, operands |-> <<>>, value |-> \\(body)]\"",
-    "replace": "let success: TLASpelling = \"[site |-> 0, operands |-> <<>>, value |-> \\(base)]\"",
+    "construct": "Checked fold returns the combined value",
+    "file": "Sources/GateCore/SpecializedFold.swift",
+    "find": ".binding(accumulated, value: suffix, body: value, at: at)",
+    "replace": ".binding(accumulated, value: suffix, body: seed, at: at)",
     "expect_layer": "tests",
-    "expect_test": "SequenceFoldExportTests|TypedCollectionOperatorTests",
-    "why": "A successful combination stores the starting value in the outcome cell instead of its actual result. The emitted action then picks up the wrong value despite running the same guard. The right-to-left success oracle expects 11 % (8 % 3) = 1, and the zero-divisor case depends on the inner combination producing zero."
+    "expect_test": "SequenceFoldExportTests|FoldGateTests",
+    "why": "Every successful combination discards its result and returns the starting value. The exported Boolean fold must return item = total2, and the product fold must return factor * total. The remainder fixture expects 11 % (8 % 3) = 1."
   },
   {
     "id": "authored-string-selected-read-throws",
@@ -1352,34 +1332,14 @@
     "why": "Unqualified String equality in the client can be ambiguous and uses canonical equivalence instead of exact formal field spelling."
   },
   {
-    "id": "preferred-initializer-loses-field-type",
-    "construct": "Preferred initial values retain the authored field type",
-    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
-    "find": "let native = needsType ? \"(\\(valueSource) as \\(try swiftType(type)))\" : valueSource",
-    "replace": "let native: String\n            if case .dictionary(let key, let element) = type, typeDeclarations.usesFormalIdentity(type) {\n                native = \"(\\(valueSource) as [\\(try swiftType(key)): \\(try swiftType(element))])\"\n            } else {\n                native = needsType ? \"(\\(valueSource) as \\(try swiftType(type)))\" : valueSource\n            }",
-    "expect_layer": "tests",
-    "expect_test": "NestedComposableMacroConformanceTests/generatedTypedSurfaceCompilesExternally",
-    "why": "The generated preferred-start call gives a FormalDictionary alias field an ordinary Swift dictionary. The external client exercises a nonempty preferred value and checks that both legal starts and a typed dictionary update are available."
-  },
-  {
-    "id": "preferred-zero-based-sequence-loses-native-type",
-    "construct": "Preferred initial values for zero-based sequence fields",
-    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
-    "find": "let needsType = needsStateProjection(field.id) || zeroBasedStateFields.contains(field.id)",
-    "replace": "let needsType = needsStateProjection(field.id)",
-    "expect_layer": "tests",
-    "expect_test": "SequenceIndexConversionTests/preferredSequenceAliasPreservesAllLegalStarts",
-    "why": "A nonempty literal becomes an ordinary dictionary before the generated offset check and the preferred start fails to compile. An empty literal already names its type."
-  },
-  {
     "id": "control-label-preserves-reserved-spelling",
     "construct": "Control label and exported action identity",
-    "file": "Sources/Compiler/Lower/DeclTable.swift",
-    "find": "counts[source, default: 0] > 1 || tlaDeclarationStem(source) != source",
+    "file": "Sources/GateCore/ProcessReader.swift",
+    "find": "counts[source, default: 0] > 1 || !source.isValidTLAPlusIdentifier(for: .variableName)",
     "replace": "counts[source, default: 0] > 1",
     "expect_layer": "tests",
-    "expect_test": "",
-    "why": "A unique control label can still be illegal as a TLA+ operator name. The exported action and its jump must use the same fresh name while retaining the authored identity. Its suite, PlusCalEmitterTests, was removed with the PlusCal writer; the seed needs an owning test."
+    "expect_test": "ProcessGateTests/aReservedStepKeepsItsSwiftIdentityAcrossTheJump",
+    "why": "A unique step name can be a TLA+ keyword. The action and the jump to it need the same fresh label while the Swift step keeps its authored name."
   },
   {
     "id": "view-redirect-admitted-as-concrete-edge",
@@ -1424,9 +1384,9 @@
   {
     "id": "every-instance-hash-is-a-custom-witness",
     "construct": "classification of Swift Hashable witnesses",
-    "file": "Sources/Compiler/Driver/ModelSourceCompiler.swift",
-    "find": "switch function.name.text {\n            case \"hash\":",
-    "replace": "if function.name.text == \"hash\" && !isStatic { return true }\n            switch function.name.text {\n            case \"hash\":",
+    "file": "Sources/GateCore/ClosedWorld.swift",
+    "find": "switch function.name.text {\n        case \"hash\":",
+    "replace": "if function.name.text == \"hash\" && !isStatic { return true }\n        switch function.name.text {\n        case \"hash\":",
     "expect_layer": "tests",
     "expect_test": "DictionaryKeyIdentityTests/sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes",
     "why": "Treating an unrelated instance method as the Hashable witness rejects an ordinary dictionary that has distinct formal keys. The macro fixture has both hash(seed:) and overloads of hash(into:) with different parameter shapes."
@@ -1444,12 +1404,12 @@
   {
     "id": "resolved-instance-name-falls-back-to-raw-source",
     "construct": "compiler-owned instance name validation",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter+Instances.swift",
-    "find": "throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,\n                path: \"instance.\\(alias)\",\n                expected: \"a valid instance alias, module name and substitution parameter names\",\n                actual: \"alias '\\(alias)', module '\\(module)', parameters \\(bindings.map(\\.0))\",\n                nextSafeAction: \"Use valid formal names and resolve the module instance again.\")",
-    "replace": "return legacyInstance()",
+    "file": "Sources/TLAExport/Module/TLAName.swift",
+    "find": "guard text.isValidTLAPlusIdentifier(for: .variableName) else { return nil }",
+    "replace": "guard !text.isEmpty else { return nil }",
     "expect_layer": "tests",
     "expect_test": "NestedInstanceExportTests/rejectsInvalidResolvedInstanceNames",
-    "why": "The original string fallback writes invalid compiler-owned names as if they were an external expression. The renderer must reject invalid aliases, module names and substitution identifiers before producing a declaration."
+    "why": "Accepting raw nonempty text as a formal name allows an invalid alias, module or parameter to enter a typed substitution."
   },
   {
     "id": "let-value-binding-leaks-to-sibling-operand",
@@ -1464,12 +1424,12 @@
   {
     "id": "invalid-refinement-name-is-emitted-as-opaque-definition",
     "construct": "compiler-owned forwarding declaration names",
-    "file": "Sources/Compiler/Backends/TLA/TLAEmitter+Instances.swift",
-    "find": "throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,\n                path: \"instance.\\(alias).forwarding.\\(definition)\", expected: \"a valid formal alias, member and definition name\",\n                actual: \"\\(definition) == \\(alias)!\\(member)\", nextSafeAction: \"Use valid formal names for the forwarded definition.\")",
-    "replace": "return .rendered(\"\\(definition) == \\(alias)!\\(member)\")",
+    "file": "Sources/TLAExport/Module/Names.swift",
+    "find": "if DeclarationNames.tlaPredefinedIdentifierNames.contains(text) {",
+    "replace": "if text.isEmpty && DeclarationNames.tlaPredefinedIdentifierNames.contains(text) {",
     "expect_layer": "tests",
     "expect_test": "NestedInstanceExportTests/linkingRejectsInvalidRefinementName",
-    "why": "A generated spec refinement can otherwise return invalid text such as TRUE == Linked!Spec even though it has no legal formal declaration name."
+    "why": "A refinement may not shadow a predefined identifier. Skipping that check would let a generated forwarding operator replace TRUE."
   },
   {
     "id": "missing-view-goal-claims-unreachable",

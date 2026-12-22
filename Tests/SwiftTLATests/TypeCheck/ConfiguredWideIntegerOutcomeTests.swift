@@ -2,6 +2,7 @@ import SwiftTLA
 import SwiftTLACompiler
 import SwiftTLACompilerSupport
 import Testing
+import UpstreamParity
 
 struct ConfiguredWideIntegerOutcomeTests {
     @Test("Configured output retains successful wide additions")
@@ -11,27 +12,27 @@ struct ConfiguredWideIntegerOutcomeTests {
         #expect(machine.state.small == 2_147_483_648)
         #expect(machine.state.maximum == Int.max)
         #expect(machine.state.committed)
-        let rendered = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render()
-        try retainConfiguredOutput(rendered)
-        try #require(rendered.tlaBundle.usesConfiguredInt64)
+        typealias Machine = ConfiguredWideIntegerSuccessModel.Machine
+        let request = CheckRequest<Machine>("wideSuccess", checking: Set(Machine.Property.allCases))
+        let rendered = try checkedScenario(request, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        try retainConfiguredOutput(rendered.tlaBundle)
         #expect(rendered.invariantNames.contains("CommittedValues"))
     }
 
     @Test("Configured output selects checking for a reached wide addition overflow")
     func wideOverflowSelectsEvaluationChecking() throws {
-        let rendered = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
-        try retainConfiguredOutput(rendered)
-        try #require(rendered.tlaBundle.usesConfiguredInt64)
-        // The evaluation-failure check and TypeOK, the translation witness every export selects.
-        #expect(rendered.intrinsicInvariantNames.count == 2)
-        #expect(rendered.intrinsicInvariantNames.contains("TypeOK"))
+        let turn = try CheckedTurn(machine: GeneratedMixedPrefixOverflowModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
+        try retainConfiguredOutput(turn.bundle)
+        let checks = turn.bundle.cfg.split(separator: "\n").filter { $0.hasPrefix("INVARIANT ") }
+        #expect(Set(checks) == ["INVARIANT TypeOK", "INVARIANT choose_defined"])
+        #expect(turn.bundle.tla.contains("integerOverflow.addition"))
     }
 
     @Test("Configured integer inputs without a domain bind the selected wide integer values")
     func wideIntegerParameterBindings() throws {
         let scenario = try #require(ConfiguredWideIntegerParameterModel.scenarios().first)
-        let rendered = try compiledFixture(ConfiguredWideIntegerParameterModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render(validation: scenario)
-        try retainConfiguredOutput(rendered)
+        let rendered = try checkedScenario(scenario, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        try retainConfiguredOutput(rendered.tlaBundle)
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         for (name, value) in [("increment", 2), ("ceiling", Int.max)] {
             let assignment = try #require(cfg.split(separator: "\n").first { $0.hasPrefix("CONSTANT \(name) <- ") })
@@ -40,19 +41,20 @@ struct ConfiguredWideIntegerOutcomeTests {
         }
     }
 
-    @Test("Linked integer refinements interpret mathematical state substitutions")
+    @Test("Linked integer refinements keep the same words for each substituted value")
     func integerRefinementSubstitutions() throws {
-        let source = try compiledFixture(ConfiguredWideIntegerRefinementSource.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
-        let target = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
-        let linked = try source.render(linking: [target])
+        typealias Machine = ConfiguredWideIntegerRefinementSource.Machine
+        let request = CheckRequest<Machine>("projection", checking: Set(Machine.Property.allCases))
+        let linked = try checkedScenario(request, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
         let abstract = try #require(linked.tlaBundle.imports.first { $0.name == "ConfiguredWideIntegerSuccess" })
-        #expect(linked.tlaBundle.root.tla.contains("projected == INSTANCE ConfiguredWideIntegerSuccess"))
-        #expect(linked.tlaBundle.root.tla.contains("small <- (0)"))
-        #expect(linked.tlaBundle.root.tla.contains("maximum <- (limit)"))
-        #expect(linked.tlaBundle.root.tla.contains("committed <- (flag)"))
-        #expect(abstract.tla.contains("small = 0"))
-        #expect(!abstract.tla.contains(ConfiguredInt64.declaration))
-        #expect(!linked.tlaBundle.usesConfiguredInt64)
+        #expect(linked.refinementNames == ["Projected"])
+        #expect(linked.tlaBundle.tla.contains("Projected_target == INSTANCE ConfiguredWideIntegerSuccess"))
+        #expect(linked.tlaBundle.tla.contains("small <- \(ConfiguredInt64.literal(0))"))
+        #expect(linked.tlaBundle.tla.contains("maximum <- limit"))
+        #expect(linked.tlaBundle.tla.contains("committed <- flag"))
+        #expect(abstract.tla.contains("small = \(ConfiguredInt64.literal(0))"))
+        #expect(abstract.tla.contains(ConfiguredInt64.declaration))
+        #expect(linked.tlaBundle.usesConfiguredInt64)
     }
 
     // The armed `copy` overflows in the author's Swift method, where it stops the process, so it is not sent.
@@ -63,22 +65,22 @@ struct ConfiguredWideIntegerOutcomeTests {
         #expect(machine.state.first == 2 && machine.state.second == 2)
         try machine.send(.arm)
         #expect(machine.state.armed)
-        let compiled = try compiledFixture(ConditionalArithmeticModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: syntaxSpecification(ConditionalArithmeticModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")))
+        let turn = try CheckedTurn(machine: ConditionalArithmeticModel.Machine.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        let program = try compiledFixture(ConditionalArithmeticModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").program
         let bindings = program.expressionOutlining.definitions.flatMap(\.bindings)
         #expect(bindings.contains { $0.value.operation == .add && $0.uses.count == 2 })
-        try retainConfiguredOutput(compiled.render())
+        try retainConfiguredOutput(turn.bundle)
     }
 
-    private func retainConfiguredOutput(_ rendered: RenderedSpecification) throws {
-        try #require(rendered.tlaBundle.usesConfiguredInt64)
-        for file in rendered.tlaBundle.files {
+    private func retainConfiguredOutput(_ bundle: TLAModuleBundle) throws {
+        try #require(bundle.usesConfiguredInt64)
+        for file in bundle.files {
             let stem = file.name.hasSuffix(".tla") ? String(file.name.dropLast(4)) : file.name
             Attachment.record(Array(file.tla.utf8), named: "\(stem).tla")
             if let cfg = file.cfg {
                 Attachment.record(Array(cfg.utf8), named: "\(stem).cfg")
             }
         }
-        _ = try #require(rendered.tlaBundle.root.cfg)
+        _ = try #require(bundle.root.cfg)
     }
 }

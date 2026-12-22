@@ -1,6 +1,7 @@
+import SwiftTLACheckedModel
+import SwiftTLAExport
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 @Suite("Action-constrained checking")
 struct ActionConstraintCheckingTests {
@@ -29,11 +30,13 @@ struct ActionConstraintCheckingTests {
 
     @Test("The generated TLA and TLC configuration carry the same transition bound")
     func rendersFormalActionConstraint() throws {
-        let model = try compiledFixture(ActionConstrainedCounter.self, in: "ActionConstraintCheckingFixtures.swift")
-        #expect(model.specification.description.actionConstraint == "ActionConstraint")
-        let bundle = try model.render().tlaBundle
-        #expect(bundle.root.tla.contains("ActionConstraint =="))
-        #expect(bundle.cfg.contains("ACTION_CONSTRAINT ActionConstraint"))
+        let turn = try CheckedTurn(machine: ActionConstrainedCounter.Machine.self, in: "ActionConstraintCheckingFixtures.swift")
+        let constraints = turn.checked.claims.filter { $0.role == .actionConstraint }
+        #expect(constraints.map(\.name.tla) == ["ActionConstraint"])
+        #expect(ActionConstrainedCounter.Machine.actionConstraintNames == ["ActionConstraint"])
+        #expect(turn.exported.checks.actionConstraints.map(\.text) == ["ActionConstraint"])
+        #expect(try turn.definition("ActionConstraint") == "count' <= 1")
+        #expect(turn.bundle.cfg.contains("ACTION_CONSTRAINT ActionConstraint"))
     }
 
     @Test("An excluded successor does not become a sampled deadlock")

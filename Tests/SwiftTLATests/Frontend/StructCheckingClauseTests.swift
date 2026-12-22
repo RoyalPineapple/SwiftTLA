@@ -1,4 +1,5 @@
 import Testing
+import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -8,10 +9,10 @@ struct StructCheckingClauseTests {
 
     @Test("A symmetry pair permutes its configured sets independently")
     func independentSymmetry() throws {
-        let model = try compiledFixture(IndependentSymmetryCounter.self, in: fixture)
         let configuration = IndependentSymmetryCounter.Configuration(clients: [1, 2], keys: ["a", "b"])
-        let bundle = try model.render(configuration: configuration).tlaBundle
-        #expect(bundle.tla.contains("Symmindividual == Permutations(clients) \\union Permutations(keys)"))
+        let request = CheckRequest<IndependentSymmetryCounter.Machine>("both", configuration: configuration, checking: [], deadlock: nil)
+        let bundle = try checkedScenario(request, in: fixture).tlaBundle
+        #expect(bundle.tla.contains("individual == Permutations(clients) \\union Permutations(keys)"))
         #expect(!bundle.cfg.contains("SYMMETRY"))
     }
 
@@ -28,7 +29,6 @@ struct StructCheckingClauseTests {
 
     @Test("The first applicable constraint excludes the successor without disabling public dispatch")
     func explorationBoundary() throws {
-        let model = try compiledFixture(BoundedClauseCounter.self, in: fixture)
         for (limit, states) in [(1, 2), (6, 4)] {
             let configuration = BoundedClauseCounter.Configuration(lower: 0, upper: limit)
             let scenario = CheckRequest<BoundedClauseCounter.Machine>("Boundary",
@@ -42,7 +42,7 @@ struct StructCheckingClauseTests {
             for _ in 0..<states { try machine.send(.advance) }
             #expect(machine.state.value == states)
             #expect(try !machine.satisfiesStateConstraint())
-            let bundle = try model.render(validation: scenario).tlaBundle
+            let bundle = try checkedScenario(scenario, in: fixture).tlaBundle
             #expect(bundle.tla.contains("ASSUME"))
             #expect(bundle.cfg.contains("CONSTRAINT "))
         }
@@ -50,7 +50,6 @@ struct StructCheckingClauseTests {
 
     @Test("A stateless module evaluates only its assumptions, including false cases")
     func assumptionsOnly() throws {
-        let model = try compiledFixture(EvenCapacity.self, in: fixture)
         for (value, expected) in [(0, false), (1, false), (2, true)] {
             let configuration = EvenCapacity.Configuration(capacity: value)
             let scenario = AssumptionCheck("Even", model: EvenCapacity._modelDeclarationName,
@@ -58,7 +57,7 @@ struct StructCheckingClauseTests {
                                            parameters: { try configuration.formalParameters() },
                                            evaluate: { try EvenCapacity.evaluateAssumptions(configuration: configuration) })
             #expect(try scenario.evaluateAssumptions().satisfied == expected)
-            let bundle = try model.render(validation: scenario).tlaBundle
+            let bundle = try checkedAssumptions(scenario, in: fixture).tlaBundle
             #expect(bundle.tla.contains("ASSUME"))
             #expect(!bundle.tla.contains("VARIABLES"))
             #expect(!bundle.tla.contains("Init =="))

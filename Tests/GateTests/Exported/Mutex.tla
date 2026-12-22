@@ -32,7 +32,7 @@ release(id) ==
 release_defined == \A id \in workers : id \in DOMAIN position
 
 Terminating ==
-    /\ \A id6 \in workers : position[id6] = "finished"
+    /\ \A id6 \in workers : position[id6] = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -41,11 +41,11 @@ Next ==
     \/ \E id \in workers : release(id)
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars /\ (\A id \in workers : WF_vars(acquire(id))) /\ (\A id \in workers : WF_vars(release(id)))
+Spec == Init /\ [][Next]_vars /\ (\A id \in workers : WF_vars(acquire(id) \/ release(id)))
 
 theLockComesBack == \A id \in workers : holder = id ~> holder /= id
 
 TypeOK ==
     /\ holder \in Int \union {None}
-    /\ \A key \in DOMAIN position : key \in Int /\ position[key] \in {"rest", "acquire", "release", "finished"}
+    /\ \A key \in DOMAIN position : key \in Int /\ position[key] \in {"rest", "acquire", "release", "Done"}
 ====

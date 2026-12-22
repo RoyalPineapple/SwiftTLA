@@ -8,6 +8,10 @@
 /// types when it picks the row. `intAdd` traps on overflow and `intDivide` truncates toward zero
 /// and traps on a zero divisor, as in Swift. How that is written in TLA+ is the export's concern.
 public enum Op: String, Hashable, Sendable, CaseIterable {
+    /// Observations made only while evaluating comparison fixtures with assumptions and no machine.
+    case recordObservation, recordReturning
+    /// The unbounded mathematical domain in an initializer written for proof.
+    case integerDomain
     case intAdd, intSubtract, intMultiply, intDivide, intRemainder, intNegate
     /// The free functions `min(a, b)`, `max(a, b)` and `abs(x)` on `Int`.
     case intMinimum, intMaximum, intAbsolute
@@ -54,9 +58,10 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// All sequences over a set, for membership tests.
     case sequences
     /// All arrays of the supplied lengths, optionally in nondecreasing order.
+    case zeroBasedWords
     case arrays, sortedArrays
-    /// A finite sum over map keys, and right folds over integer arrays.
-    case mapSum, foldSum, foldProduct
+    /// A finite sum over map keys.
+    case mapSum
     /// Make a `TotalMap` from entries. An update replaces a value and traps if the key is absent.
     case fixedDomain, replacingValue
     /// `x` used where `T?` is wanted, `x == nil`, and `x!`, which traps on `nil`.
@@ -68,6 +73,9 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// ill-typed application cannot be built.
     public func resultType(for operands: [ModelType]) -> ModelType? {
         switch self {
+        case .integerDomain: operands.isEmpty ? .set(.int) : nil
+        case .recordObservation: operands.count == 1 ? .bool : nil
+        case .recordReturning: operands.count == 2 ? operands[1] : nil
         case .intAdd, .intSubtract, .intMultiply, .intDivide, .intRemainder, .intMinimum, .intMaximum:
             operands == [.int, .int] ? .int : nil
         case .intNegate, .intAbsolute:
@@ -168,10 +176,12 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             } else { nil }
         case .mapSum:
             if operands.count == 2, let map = operands[0].mapTypes, map.value == .int, operands[1] == .set(map.key) { .int } else { nil }
-        case .foldSum, .foldProduct:
-            operands == [.array(.int), .int] ? .int : nil
         case .sequences:
             if operands.count == 1, case .set(let element) = operands[0] { .set(.array(element)) } else { nil }
+        case .zeroBasedWords:
+            if operands.count == 2, case .set(let element) = operands[0], operands[1] == .int {
+                .set(.dictionary(.int, element))
+            } else { nil }
         case .arrays, .sortedArrays:
             if operands.count == 2, case .set(let element) = operands[0], operands[1] == .set(.int),
                 self == .arrays || element == .int {

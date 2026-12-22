@@ -1,3 +1,4 @@
+import Crypto
 import Foundation
 import SwiftTLAExport
 import SwiftTLAGateCore
@@ -28,7 +29,7 @@ var arguments = Array(CommandLine.arguments.dropFirst())
 var checkOnly = false
 var output: URL?
 var inputs: [URL] = []
-var libraries: [String: [(file: String, source: String)]] = [:]
+var libraryInputs: [(module: String, file: String)] = []
 var values: [String: String] = [:]
 var copies: [String: Int] = [:]
 var record: URL?
@@ -49,10 +50,7 @@ while !arguments.isEmpty {
         record = URL(fileURLWithPath: arguments.removeFirst())
     case "--library-source":
         guard arguments.count >= 2 else { fail("--library-source needs a module and a Swift file") }
-        let module = arguments.removeFirst()
-        let path = arguments.removeFirst()
-        guard let source = try? String(contentsOfFile: path, encoding: .utf8) else { fail("cannot read \(path)") }
-        libraries[module, default: []].append((path, source))
+        libraryInputs.append((arguments.removeFirst(), arguments.removeFirst()))
     case "--set":
         guard !arguments.isEmpty, let equals = arguments[0].firstIndex(of: "=") else { fail("--set needs name=value") }
         let pair = arguments.removeFirst()
@@ -68,6 +66,24 @@ while !arguments.isEmpty {
 }
 guard let output, !inputs.isEmpty else { fail("usage: swifttla-export [--check] --output <folder> <file or folder>...") }
 
+// Do not leave a successful record behind if a later build fails to read, check or export a model.
+let recordHeader = "// Written by swifttla-export: every Swift file of this target passed the gate."
+if let record {
+    guard module != nil else { fail("--record needs --module") }
+    if !checkOnly, FileManager.default.fileExists(atPath: record.path) {
+        do {
+            let previous = try String(contentsOf: record, encoding: .utf8)
+            guard previous.hasPrefix(recordHeader) else { fail("will not overwrite \(record.path) with a gate record") }
+            try FileManager.default.removeItem(at: record)
+        } catch { fail("cannot clear \(record.path): \(error)") }
+    }
+}
+
+var libraries: [String: [(file: String, source: String)]] = [:]
+for (module, path) in libraryInputs {
+    guard let source = try? String(contentsOfFile: path, encoding: .utf8) else { fail("cannot read \(path)") }
+    libraries[module, default: []].append((path, source))
+}
 var sources: [URL] = []
 for input in inputs {
     var isDirectory: ObjCBool = false
@@ -95,11 +111,18 @@ for diagnostic in result.diagnostics {
     print(diagnostic)
     refused += 1
 }
-for model in result.models {
+// Independent models can share a formal name, as the fairness variants of a spec do.
+// Keep them in separate plugin folders. A refinement needs an unambiguous module beside it.
+let groups = Dictionary(grouping: result.declarations) { $0.model.name.tla ?? $0.model.name.swift }
+let required = Set(result.models.flatMap { $0.refinements.map { $0.target.name.tla ?? $0.target.name.swift } })
+for (model, identity) in result.declarations {
     let source = URL(fileURLWithPath: model.span.file)
     let name = model.name.tla ?? model.name.swift
-    if let earlier = seen[name] { fail("two models are named \(name): \(earlier) and \(source.path)") }
-    seen[name] = source.path
+    let separate = record != nil && groups[name, default: []].count > 1 && !required.contains(name)
+    let folder = separate ? output.appendingPathComponent(source.lastPathComponent).appendingPathComponent(identity.name) : output
+    let path = folder.appendingPathComponent(name).path
+    if let earlier = seen[path] { fail("two models are named \(name): \(earlier) and \(source.path)") }
+    seen[path] = source.path
     let exported: ExportedModule
     do { exported = try model.exported() } catch {
         // The gate accepted what the export cannot write: a defect in this tool.
@@ -110,14 +133,14 @@ for model in result.models {
     let main = [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration), ("\(name).names.json", exported.names)]
     let searches = exported.reachability.sorted { $0.key < $1.key }.map { ("\(name).reach.\($0.key).cfg", $0.value) }
     for (file, content) in main + searches {
-        let target = output.appendingPathComponent(file)
+        let target = folder.appendingPathComponent(file)
         let current = try? String(contentsOf: target, encoding: .utf8)
         if current == content { continue }
         if checkOnly {
             stale.append(target.path)
         } else {
             do {
-                try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try content.write(to: target, atomically: true, encoding: .utf8)
                 written += 1
             } catch { fail("cannot write \(target.path): \(error)") }
@@ -125,23 +148,39 @@ for model in result.models {
     }
 }
 if refused > 0 { exit(1) }
+if let record, let module {
+    let names = result.declarations.map(\.record.key).sorted().map { String(reflecting: $0) }.joined(separator: ", ")
+    // A client that reopens the sources must compare the exact inputs of this build.
+    // Swift requires distinct basenames within each module, including imported libraries.
+    var digests: [String: String] = [:]
+    for (owner, files) in [(module, target)] + libraries.map({ ($0.key, $0.value) }) {
+        for (file, source) in files {
+            let key = owner + "/" + URL(fileURLWithPath: file).lastPathComponent
+            guard digests[key] == nil else { fail("duplicate Swift source \(key)") }
+            digests[key] = SHA256.hash(data: Data(source.utf8)).map { String(format: "%02x", $0) }.joined()
+        }
+    }
+    let inputs = digests.sorted { $0.key < $1.key }.map { "\(String(reflecting: $0.key)): \(String(reflecting: $0.value))" }
+        .joined(separator: ", ")
+    let text = """
+        \(recordHeader)
+        import SwiftTLA
+        extension SwiftTLAGateRecord {
+            nonisolated var _record_\(module): [Swift.String] { [\(names)] }
+            package nonisolated var _inputs_\(module): [Swift.String: Swift.String] { [\(inputs.isEmpty ? ":" : inputs)] }
+        }
+
+        """
+    if checkOnly {
+        if (try? String(contentsOf: record, encoding: .utf8)) != text { stale.append(record.path) }
+    } else {
+        do { try text.write(to: record, atomically: true, encoding: .utf8) } catch { fail("cannot write \(record.path): \(error)") }
+    }
+}
 if checkOnly {
     for path in stale { print("\(path): error: out of date; run swifttla-export without --check and commit the result") }
     if !stale.isEmpty { exit(1) }
     print("\(seen.count) model(s): exported files are up to date")
 } else {
     print("\(seen.count) model(s), \(written) file(s) written to \(output.path)")
-}
-if let record {
-    guard let module else { fail("--record needs --module") }
-    let names = result.models.map(\.name.swift).sorted().map { String(reflecting: $0) }.joined(separator: ", ")
-    let text = """
-        // Written by swifttla-export: every Swift file of this target passed the gate.
-        import SwiftTLA
-        extension SwiftTLAGateRecord {
-            var _record_\(module): [Swift.String] { [\(names)] }
-        }
-
-        """
-    do { try text.write(to: record, atomically: true, encoding: .utf8) } catch { fail("cannot write \(record.path): \(error)") }
 }

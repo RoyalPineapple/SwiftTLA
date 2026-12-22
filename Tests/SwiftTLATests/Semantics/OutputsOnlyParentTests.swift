@@ -45,7 +45,7 @@ struct OutputsOnlyParentTests {
         let actor = try await LinkedAnnouncer.Machine.Actor { output, _, _ in said.withLock { $0.append(output) } }
         try await actor.settle()
         #expect(said.withLock { $0 } == [.announced])
-        #expect(look(try await actor.model.$arrival.moves) == 2)
+        #expect(try await actor.model.$arrival.member.moves == 2)
     }
 
     @Test("A model without members that declares outputs still needs a step to send them", arguments: [
@@ -54,6 +54,6 @@ struct OutputsOnlyParentTests {
     ])
     func outputsWithoutSteps(source: String) throws {
         let model = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        #expect(throws: (any Error).self) { _ = try ModelSourceCompiler.parseAndVerify(model) }
+        #expect(throws: (any Error).self) { _ = try ModelSourceCompiler.parseForExpansion(model).model }
     }
 }

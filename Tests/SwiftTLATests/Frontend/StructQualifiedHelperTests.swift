@@ -1,3 +1,4 @@
+import UpstreamParity
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -6,7 +7,6 @@ import Testing
 struct StructQualifiedHelperTests {
     @Test("The start domain and transition use the same qualified helpers in Swift and TLA+")
     func qualifiedCalls() throws {
-        let model = try compiledFixture(QualifiedHelperCounter.self, in: "StructQualifiedHelperFixtures.swift")
         let configuration = QualifiedHelperCounter.Configuration(limit: 3)
         let initialMachines = try QualifiedHelperCounter.Machine.initialMachines(configuration: configuration)
         #expect(Set(initialMachines.map { $0.state.value }) == [1, 3])
@@ -18,7 +18,7 @@ struct StructQualifiedHelperTests {
 
         let scenario = CheckRequest<QualifiedHelperCounter.Machine>(
             "Qualified", configuration: configuration, checking: [])
-        let source = try model.render(validation: scenario).tlaBundle.root.tla
+        let source = try checkedScenario(scenario, in: "StructQualifiedHelperFixtures.swift").tlaBundle.root.tla
         #expect(source.contains("startingValues(limit)"))
         #expect(source.contains("\nadvanceValue("))
         #expect(source.contains("increment("))

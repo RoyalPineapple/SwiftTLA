@@ -2,6 +2,9 @@ import Combine
 import CoreBluetooth
 import SwiftTLA
 
+// The central's adapter: turns `CBCentralManager` callbacks into actions on the central's machine, carries out its
+// outputs, and keeps one `Device` for each peripheral found.
+
 extension BluetoothLink.Central.Action {
     public init?(managerState: CBManagerState) {
         switch managerState {

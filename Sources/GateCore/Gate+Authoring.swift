@@ -2,10 +2,13 @@ import SwiftDiagnostics
 import SwiftSyntax
 
 extension Gate {
+    package static let builtInModels: Set<String> = [Vocabulary.model, "PortModel"]
     package static let modelHostMessage = "@TLAModel requires a struct."
 
-    package static func modelAttribute(in declaration: some DeclGroupSyntax) -> AttributeSyntax? {
-        declaration.attributes.attribute(Vocabulary.model) ?? declaration.attributes.attribute("PortModel")
+    package static func modelAttribute(
+        in declaration: some DeclGroupSyntax, names: Set<String> = Gate.builtInModels
+    ) -> AttributeSyntax? {
+        declaration.attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }.first { names.contains(attributeName($0) ?? "") }
     }
 
     /// The macro may be invoked under a custom name. It always supplies a model at the root.
@@ -25,10 +28,26 @@ extension Gate {
     /// author's syntax so the macro can offer fixes at the original tokens.
     /// `nestedInModel` is true for a model declared inside another model. The outer
     /// model's machine sets this model's state, so a stored `var` there needs `fileprivate(set)`, not `private(set)`.
-    package static func authoringDiagnostics(in model: StructDeclSyntax, nestedInModel: Bool = false) -> [SwiftDiagnostics.Diagnostic] {
-        var pass = Pass(model: model, nestedInModel: nestedInModel)
+    package static func authoringDiagnostics(
+        in model: StructDeclSyntax, nestedInModel: Bool = false, modelNames: Set<String> = Gate.builtInModels
+    ) -> [SwiftDiagnostics.Diagnostic] {
+        authoring(in: model, nestedInModel: nestedInModel, modelNames: modelNames).issues
+    }
+
+    /// Independent macro callbacks see their own syntax tree. Use the same
+    /// process walk there as in a full declaration check.
+    package static func processReceivers(in model: StructDeclSyntax) -> Set<SyntaxIdentifier> {
+        var pass = Pass(model: model, nestedInModel: false, modelNames: builtInModels)
+        _ = pass.processMethods()
+        return Set(pass.receivers.keys)
+    }
+
+    static func authoring(
+        in model: StructDeclSyntax, nestedInModel: Bool, modelNames: Set<String> = Gate.builtInModels
+    ) -> (issues: [SwiftDiagnostics.Diagnostic], awaited: [String: Set<String>], receivers: [SyntaxIdentifier: String]) {
+        var pass = Pass(model: model, nestedInModel: nestedInModel, modelNames: modelNames)
         pass.run()
-        return pass.found.sorted { $0.position < $1.position }
+        return (pass.found.sorted { $0.position < $1.position }, pass.awaited, pass.receivers)
     }
 
     /// Calls that read a hidden input: time, randomness, the environment, files, the network, other threads, or
@@ -48,12 +67,15 @@ extension Gate {
     fileprivate static let unsafeNames: Set<String> = ["Unmanaged", "withoutActuallyEscaping", "unowned", "unsafe"]
 
     package enum AuthoringRule: String, CaseIterable, Sendable {
+        case oldWord = "renamed-model-word"
         case mutatingAccess = "mutating-method-access"
         case settableState = "settable-state"
         case staticStoredVar = "static-stored-var"
         case referenceState = "reference-type-state"
         case nestedReferenceType = "nested-reference-type"
         case processAccess = "process-access"
+        case procedure = "process-procedure"
+        case outputBetweenSteps = "output-between-steps"
         case actionCallsAction = "action-calls-action"
         case unsafeConstruct = "unsafe-construct"
         case hiddenInput = "hidden-input"
@@ -63,6 +85,7 @@ extension Gate {
         case unawaitedStep = "unawaited-step"
         case stepCall = "step-call"
         case startingValuePlacement = "starting-value-placement"
+        case assertionSite = "assertion-site"
     }
 
     package struct AuthoringMessage: DiagnosticMessage {
@@ -83,12 +106,12 @@ extension Gate {
 private struct Pass {
     let model: StructDeclSyntax
     let nestedInModel: Bool
+    let modelNames: Set<String>
     var found: [SwiftDiagnostics.Diagnostic] = []
-
-    init(model: StructDeclSyntax, nestedInModel: Bool) {
-        self.model = model
-        self.nestedInModel = nestedInModel
-    }
+    var awaited: [String: Set<String>] = [:]
+    var receivers: [SyntaxIdentifier: String] = [:]
+    private(set) var allowed: Set<SyntaxIdentifier> = []
+    private var withoutAwaits: Set<SyntaxIdentifier> = []
 
     private var functions: [FunctionDeclSyntax] {
         model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
@@ -99,6 +122,7 @@ private struct Pass {
     }
 
     mutating func run() {
+        if let old = Gate.oldWord(in: model) { report(.oldWord, at: old.call.calledExpression, old.message) }
         let awaited = processMethods()
         // A well-placed `@Step` keeps the rules of a step even when nothing awaits it.
         let awaitedIDs = Set(awaited.map(\.id))
@@ -112,8 +136,16 @@ private struct Pass {
         checkHiddenInputs()
         checkUnorderedIteration(steps)
         checkStepMarks(awaited)
-        checkStepCalls(awaited)
+        checkStepCalls()
         checkStartingValues()
+        checkAssertionSites(steps)
+    }
+
+    /// The machine checks a turn's assertions before it runs the author's step, so it must find every one.
+    private mutating func checkAssertionSites(_ steps: [FunctionDeclSyntax]) {
+        for step in steps where !isAsync(step) && !marked(step.attributes, "Process") {
+            if let refused = TurnSites.refusal(in: step, of: model) { report(.assertionSite, at: refused.node, refused.message) }
+        }
     }
 
     private mutating func report(
@@ -144,7 +176,7 @@ private struct Pass {
             else { continue }
             let name = variable.bindings.first?.pattern.trimmedDescription ?? "this property"
             if has(variable.modifiers, "static") || has(variable.modifiers, "class") {
-                guard variable.bindings.contains(where: isStored) else { continue }
+                guard variable.bindings.contains(where: Gate.isStored) else { continue }
                 let fix = variable.bindings.allSatisfy({ $0.initializer != nil && $0.accessorBlock == nil })
                     ? FixIt(message: Gate.AuthoringFix(message: "Declare it `static let`"), changes: [
                         .replace(oldNode: Syntax(variable.bindingSpecifier),
@@ -160,7 +192,7 @@ private struct Pass {
                 continue
             }
             // A computed property with a setter changes state just as a stored `var` does.
-            let settable = variable.bindings.contains { isStored($0) || hasSetter($0) }
+            let settable = variable.bindings.contains { Gate.isStored($0) || hasSetter($0) }
             guard settable, !isPrivate(variable.modifiers), !hasPrivateSetter(variable.modifiers) else { continue }
             let setter = nestedInModel ? "fileprivate(set)" : "private(set)"
             report(.settableState, at: variable.bindings.first.map { Syntax($0.pattern) } ?? Syntax(variable),
@@ -173,7 +205,7 @@ private struct Pass {
     // MARK: Rule 3: no reference types in stored state.
 
     private mutating func checkReferenceTypes() {
-        let declared = NestedDeclarations(model: model)
+        let declared = NestedDeclarations(model: model, modelNames: modelNames)
         for reference in declared.referenceTypes {
             let kind = reference.is(ActorDeclSyntax.self) ? "an actor" : "a class"
             guard let name = reference.asProtocol(NamedDeclSyntax.self)?.name else { continue }
@@ -189,7 +221,7 @@ private struct Pass {
                         + "identifier of the other part, instead.")
                 continue
             }
-            for binding in variable.bindings where isStored(binding) {
+            for binding in variable.bindings where Gate.isStored(binding) {
                 let name = binding.pattern.trimmedDescription
                 if let type = binding.typeAnnotation?.type {
                     checkStoredType(type, named: name, classes: classNames)
@@ -223,7 +255,7 @@ private struct Pass {
     // MARK: Rule 4: the process function, its steps and its procedures are private.
 
     /// The `@Process` function and every method it awaits, directly or through an async method (a procedure).
-    private func processMethods() -> [FunctionDeclSyntax] {
+    mutating func processMethods() -> [FunctionDeclSyntax] {
         let processes = functions.filter { marked($0.attributes, "Process") }
         guard !processes.isEmpty else { return [] }
         let instance = functions.filter { !has($0.modifiers, "static") && !marked($0.attributes, "Action") }
@@ -236,14 +268,42 @@ private struct Pass {
             result.append(next)
             let awaitsInside = next.signature.effectSpecifiers?.asyncSpecifier != nil || marked(next.attributes, "Process")
             guard awaitsInside, let body = next.body else { continue }
-            let awaited = AwaitedCalls(viewMode: .sourceAccurate)
-            awaited.walk(body)
-            for name in awaited.names { work += byName[name] ?? [] }
+            let calls = Gate.AwaitedCalls(in: body)
+            if !has(next.modifiers, "mutating"), let request = calls.output,
+               (try? Gate.outputDeclaration(in: model, names: modelNames)) != nil {
+                report(.outputBetweenSteps, at: request, "Request an output inside a step. Code between steps is only order.")
+            }
+            // Swift type-checks every lexical await. Only reachable turns require a return wire.
+            for call in calls.linked {
+                if let token = call.receiver { receivers[token.id] = token.spelling }
+            }
+            // The local call graph omits linked receivers. Both kinds suspend a procedure.
+            if calls.calls.isEmpty { withoutAwaits.insert(next.id) }
+            allowed.formUnion(calls.calls)
+            awaited[next.name.spelling, default: []].formUnion(calls.names)
+            for name in calls.names { work += byName[name] ?? [] }
         }
         return result
     }
 
     private mutating func checkProcess(_ steps: [FunctionDeclSyntax]) {
+        let procedures = steps.filter { isAsync($0) && !marked($0.attributes, "Process") && !marked($0.attributes, "Step") }
+        if !procedures.isEmpty {
+            let declarations = Dictionary(grouping: functions) { $0.name.spelling }
+            // The process reader diagnoses a missing return-await at the returning procedure itself.
+            let empty = Set(procedures.filter {
+                $0.signature.returnClause == nil && withoutAwaits.contains($0.id)
+            }.map { $0.name.spelling })
+            for procedure in procedures where declarations[procedure.name.spelling]?.count != 1 {
+                report(.procedure, at: procedure.signature, "A procedure is an async instance method with one definition.")
+            }
+            for caller in steps where isAsync(caller) {
+                guard let names = awaited[caller.name.spelling], let body = caller.body else { continue }
+                if !names.isDisjoint(with: empty) {
+                    report(.procedure, at: body, "A procedure awaits only the model's synchronous steps and other procedures.")
+                }
+            }
+        }
         for function in steps where !isPrivate(function.modifiers) {
             let what: String
             if marked(function.attributes, "Process") {
@@ -304,16 +364,9 @@ private struct Pass {
     }
 
     /// A step runs as one turn of the process, so only an `await` in the process function or in a procedure calls it.
-    private mutating func checkStepCalls(_ processMethods: [FunctionDeclSyntax]) {
+    private mutating func checkStepCalls() {
         let steps = Set(functions.filter { marked($0.attributes, "Step") }.map { $0.name.spelling })
         guard !steps.isEmpty else { return }
-        var allowed: Set<SyntaxIdentifier> = []
-        for awaiter in processMethods where marked(awaiter.attributes, "Process") || isAsync(awaiter) {
-            guard let body = awaiter.body else { continue }
-            let awaited = AwaitedCalls(viewMode: .sourceAccurate)
-            awaited.walk(body)
-            allowed.formUnion(awaited.calls)
-        }
         let calls = ModelCalls(root: model)
         calls.walk(model)
         for call in calls.calls where steps.contains(call.name) && !allowed.contains(call.node.id) {
@@ -332,7 +385,7 @@ private struct Pass {
         let actions = actionNames
         guard !actions.isEmpty else { return }
         let callers: [(FunctionDeclSyntax, String)] = functions.filter { marked($0.attributes, "Action") }.map { ($0, "@Action") }
-            + steps.filter { !marked($0.attributes, "Process") }.map { ($0, "process step") }
+            + steps.map { ($0, "process step") }
         let rooted = Set(callers.map { $0.0.id })
         let helpers = Dictionary(grouping: functions.filter { !rooted.contains($0.id) && !marked($0.attributes, "Action") }) {
             $0.name.spelling
@@ -371,7 +424,7 @@ private struct Pass {
     // MARK: Rule 6: no unsafe pointers or unchecked references.
 
     private mutating func checkUnsafe() {
-        let tokens = ModelTokens(root: model)
+        let tokens = ModelTokens(root: model, modelNames: modelNames)
         tokens.walk(model)
         for token in tokens.tokens {
             if case .stringSegment = token.tokenKind { continue }
@@ -390,7 +443,7 @@ private struct Pass {
     private mutating func checkHiddenInputs() {
         let names = DeclaredNames(viewMode: .sourceAccurate)
         names.walk(model)
-        let references = HiddenInputReferences(root: model, declared: names.names)
+        let references = HiddenInputReferences(root: model, declared: names.names, modelNames: modelNames)
         references.walk(model)
         for reference in references.found {
             report(.hiddenInput, at: reference,
@@ -404,7 +457,7 @@ private struct Pass {
         var unordered: Set<String> = []
         for member in model.memberBlock.members {
             guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
-            for binding in variable.bindings where isStored(binding) {
+            for binding in variable.bindings where Gate.isStored(binding) {
                 guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.spelling else { continue }
                 if let type = binding.typeAnnotation?.type, isUnordered(type) { unordered.insert(name) }
                 if binding.typeAnnotation == nil, let value = binding.initializer?.value, isUnorderedValue(value) {
@@ -435,7 +488,7 @@ private struct Pass {
         for member in model.memberBlock.members {
             guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
             let isStatic = has(variable.modifiers, "static") || has(variable.modifiers, "class")
-            guard isStatic || !variable.bindings.allSatisfy(isStored) else { continue }
+            guard isStatic || !variable.bindings.allSatisfy(Gate.isStored) else { continue }
             let words = StartingValueWords(viewMode: .sourceAccurate)
             words.walk(variable)
             let name = variable.bindings.first?.pattern.trimmedDescription ?? "this property"
@@ -542,42 +595,26 @@ func attributeName(_ attribute: AttributeSyntax) -> String? {
     return name.name.spelling
 }
 
-/// A stored binding: no accessors, or only `willSet` and `didSet`.
-private func isStored(_ binding: PatternBindingSyntax) -> Bool {
-    guard let block = binding.accessorBlock else { return true }
-    guard case .accessors(let accessors) = block.accessors else { return false }
-    let observers: [TokenKind] = [.keyword(.willSet), .keyword(.didSet)]
-    return accessors.allSatisfy { observers.contains($0.accessorSpecifier.tokenKind) }
-}
-
-/// Whether a declaration is a model of its own, declared inside another. It gets its own expansion and its own pass.
-private func isNestedModel(_ node: some SyntaxProtocol) -> Bool {
-    guard let structure = node.as(StructDeclSyntax.self) else { return false }
-    return structure.attributes.contains {
-        guard let attribute = $0.as(AttributeSyntax.self) else { return false }
-        let name = attributeName(attribute)
-        return name == "TLAModel" || name == "PortModel"
-    }
-}
-
 // MARK: - Visitors
 
 /// The classes and actors declared anywhere inside the model, the stored properties of the model and of the structs
 /// inside it, and the payloads of the enum cases inside it.
 private final class NestedDeclarations: SyntaxVisitor {
     let root: StructDeclSyntax
+    let modelNames: Set<String>
     var referenceTypes: [DeclSyntax] = []
     var storedVariables: [VariableDeclSyntax] = []
     var casePayloads: [EnumCaseParameterSyntax] = []
 
-    init(model: StructDeclSyntax) {
+    init(model: StructDeclSyntax, modelNames: Set<String>) {
+        self.modelNames = modelNames
         root = model
         super.init(viewMode: .sourceAccurate)
         walk(model)
     }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        if node.id != root.id, isNestedModel(node) { return .skipChildren }
+        if node.id != root.id, Gate.modelAttribute(in: node, names: modelNames) != nil { return .skipChildren }
         for member in node.memberBlock.members {
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                   !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }) else { continue }
@@ -632,27 +669,39 @@ private final class TypeParts: SyntaxVisitor {
     }
 }
 
+/// A leading value function shadows an unqualified call with its own signature.
+/// Its body is still visited, including any calls to self made from inside it.
+private func callsLocalFunction(_ name: String, _ call: FunctionCallExprSyntax) -> Bool {
+    guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return false }
+    var scope = call.parent
+    while let parent = scope, !parent.is(MemberBlockSyntax.self) {
+        if let statements = parent.as(CodeBlockItemListSyntax.self) {
+            for item in statements {
+                guard let function = item.item.as(FunctionDeclSyntax.self) else { break }
+                guard function.name.spelling == name else { continue }
+                let parameters = function.signature.parameterClause.parameters
+                guard function.signature.returnClause != nil, parameters.count == call.arguments.count else { return false }
+                return zip(parameters, call.arguments).allSatisfy { parameter, argument in
+                    let label = parameter.firstName.spelling
+                    return (label == "_" ? nil : label) == argument.label?.spelling
+                }
+            }
+        }
+        scope = parent.parent
+    }
+    return false
+}
+
 /// The name of a call on the model itself: `name(...)` or `self.name(...)`. A call on a member, `right.mute()` or
 /// `self.right.mute()`, has none.
 private func ownCallName(_ call: FunctionCallExprSyntax) -> String? {
-    if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) { return reference.baseName.spelling }
+    if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) {
+        let name = reference.baseName.spelling
+        return callsLocalFunction(name, call) ? nil : name
+    }
     guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
           let base = member.base?.as(DeclReferenceExprSyntax.self), base.baseName.tokenKind == .keyword(.self) else { return nil }
     return member.declName.baseName.spelling
-}
-
-/// The methods of the model called under `await`, by name and by call.
-private final class AwaitedCalls: SyntaxVisitor {
-    var names: Set<String> = []
-    var calls: Set<SyntaxIdentifier> = []
-
-    override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind {
-        let own = OwnCalls(viewMode: .sourceAccurate)
-        own.walk(node.expression)
-        names.formUnion(own.calls.map(\.name))
-        calls.formUnion(own.calls.map(\.node.id))
-        return .visitChildren
-    }
 }
 
 /// Every call on the model itself anywhere in the model: in its methods, its claims and its initializer. A type nested
@@ -701,15 +750,17 @@ private final class StartingValueWords: SyntaxVisitor {
 /// Every token of the model, outside the models nested in it.
 private final class ModelTokens: SyntaxVisitor {
     let root: StructDeclSyntax
+    let modelNames: Set<String>
     var tokens: [TokenSyntax] = []
 
-    init(root: StructDeclSyntax) {
+    init(root: StructDeclSyntax, modelNames: Set<String>) {
+        self.modelNames = modelNames
         self.root = root
         super.init(viewMode: .sourceAccurate)
     }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        node.id != root.id && isNestedModel(node) ? .skipChildren : .visitChildren
+        node.id != root.id && Gate.modelAttribute(in: node, names: modelNames) != nil ? .skipChildren : .visitChildren
     }
 
     override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
@@ -764,17 +815,19 @@ private final class DeclaredNames: SyntaxVisitor {
 /// References to a hidden input anywhere in the model: a call or member access through one of the listed names.
 private final class HiddenInputReferences: SyntaxVisitor {
     let root: StructDeclSyntax
+    let modelNames: Set<String>
     let declared: Set<String>
     var found: [DeclReferenceExprSyntax] = []
 
-    init(root: StructDeclSyntax, declared: Set<String>) {
+    init(root: StructDeclSyntax, declared: Set<String>, modelNames: Set<String>) {
+        self.modelNames = modelNames
         self.root = root
         self.declared = declared
         super.init(viewMode: .sourceAccurate)
     }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        node.id != root.id && isNestedModel(node) ? .skipChildren : .visitChildren
+        node.id != root.id && Gate.modelAttribute(in: node, names: modelNames) != nil ? .skipChildren : .visitChildren
     }
 
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {

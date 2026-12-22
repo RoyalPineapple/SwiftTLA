@@ -2,7 +2,6 @@ import Foundation
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 struct ViewWitnessReplayTests {
     private typealias Run = CheckRequest<ViewLassoCounter.Machine>
@@ -57,15 +56,13 @@ struct ViewWitnessReplayTests {
           .enabled(if: pinnedTLCIsInstalled))
     func configuredConcreteCycles() throws {
         let fixture = "ViewWitnessReplayFixtures.swift"
-        let terminal = try compiledFixture(ViewLassoCounter.self, in: fixture)
         let terminalRun = Run("terminal", checking: [.reachesEnd], deadlock: nil)
-        let terminalResult = try pinnedTLCRun(bundle: terminal.render(validation: terminalRun).tlaBundle, id: "view-lasso-terminal")
+        let terminalResult = try pinnedTLCRun(bundle: checkedScenario(terminalRun, in: fixture).tlaBundle, id: "view-lasso-terminal")
         try #require(terminalResult.outcome == .completed, "\(terminalResult.output)")
         print("Semantic probe · view-lasso-terminal · TLC=\(terminalResult.outcome)")
 
-        let cycling = try compiledFixture(RepeatableViewedCycle.self, in: fixture)
         let cyclingRun = CheckRequest<RepeatableViewedCycle.Machine>("cycle", checking: [.reachesEnd], deadlock: nil)
-        let cycleResult = try pinnedTLCRun(bundle: cycling.render(validation: cyclingRun).tlaBundle, id: "view-lasso-cycle")
+        let cycleResult = try pinnedTLCRun(bundle: checkedScenario(cyclingRun, in: fixture).tlaBundle, id: "view-lasso-cycle")
         try #require(cycleResult.outcome == .livenessViolation, "\(cycleResult.output)")
         print("Semantic probe · view-lasso-cycle · TLC=\(cycleResult.outcome)")
     }
@@ -192,11 +189,10 @@ struct ViewWitnessReplayTests {
 
     @Test("parity reports concrete reachability and leave an omitted goal inconclusive")
     func parityRetainsTheGoalScope() throws {
-        let model = try compiledFixture(ViewLassoCounter.self, in: "ViewWitnessReplayFixtures.swift")
         let views: [String?] = [nil, "includingHistory", "phaseOnly"]
         for view in views {
             let run = Run("goalParity", checking: [.atEnd, .atMiddle], deadlock: nil, view: view)
-            let rendered = try model.render(validation: run)
+            let rendered = try checkedScenario(run, in: "ViewWitnessReplayFixtures.swift")
             let checked = try NativeValidationRunner.check(scenario: run, rendered: rendered, maximumStates: 3)
             let evidence = try NativeScenarioRun(run, rendered: rendered, maximumStates: 3)
             if view == "phaseOnly" {

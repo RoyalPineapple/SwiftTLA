@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
@@ -27,19 +29,27 @@ struct PositiveReachabilityTests {
         }
     }
 
-    @Test("positive predicates and parameter bindings survive typed lowering")
+    @Test("positive predicates and setting bindings survive Gate checking")
     func retainsPositivePredicate() throws {
-        let compilation = try syntaxSpecification(ReachabilityCounter.self, in: "ReachabilityFixtures.swift")
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let goal = try #require(program.behavior.reachabilityProperties.first)
-        #expect(goal.name == "Target")
-        #expect(goal.predicate.expression.operation == .equal)
-        #expect(goal.predicate.expression.resultType == .bool)
-        #expect(goal.predicate.expression.children.map(\.resultType) == [.int, .int])
-        let target = try #require(program.layout.parameters.first { $0.reference.name == "target" })
-        #expect(goal.predicate.expression.children.last?.operation == .boundValue(target.binder))
-        #expect(compilation.description.reachabilityProperties == ["Target"])
-        #expect(program.layout.stateProperties.map(\.declaration.kind) == [.invariant, .reachability])
+        let file = "ReachabilityFixtures.swift"
+        let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
+        let model = try checkedModel(source: source, declaration: "ReachabilityCounter", file: file)
+        let goals = model.claims.filter { $0.role == .reachable }
+        let goal = try #require(goals.first)
+        #expect(goals.map { $0.name.tla ?? $0.name.swift } == ["Target"])
+        #expect(goal.condition.type == .bool)
+        guard case .apply(.equal, let operands) = goal.condition.kind, operands.count == 2,
+              case .field(let field) = operands[0].kind,
+              case .setting(let setting) = operands[1].kind else {
+            Issue.record("Expected the positive goal to compare the state to its configured target.")
+            return
+        }
+        #expect(operands.map(\.type) == [.int, .int])
+        #expect(model.fields[field.index].name.swift == "count")
+        #expect(model.settings[setting.index].name.swift == "target")
+        #expect(model.settings[setting.index].type == .int)
+        #expect(model.claims.filter { $0.role == .invariant || $0.role == .reachable }.map(\.role)
+            == [.invariant, .reachable])
     }
 
     @Test("native reachability retains full witnesses and does not truncate graph capture")
@@ -99,15 +109,21 @@ struct PositiveReachabilityTests {
 
     @Test("TLC export alone negates the predicate and retains positive check metadata")
     func negatesOnlyAtExport() throws {
-        let first = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 2, stopAtLimit: true))
-        let second = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 4, stopAtLimit: false))
+        let scenarios = try ConfiguredCounter.scenarios()
+        let first = try renderCorpusValidation(scenarios[0])
+        let second = try renderCorpusValidation(scenarios[1])
         #expect(first.tlaBundle.tla == second.tlaBundle.tla)
-        #expect(first.tlaBundle.tla.contains("AtLimit == ~("))
-        #expect(first.tlaBundle.cfg.contains("INVARIANT AtLimit"))
+        #expect(first.tlaBundle.cfg.contains("CONSTANT limit = 2"))
+        #expect(second.tlaBundle.cfg.contains("CONSTANT limit = 4"))
+        #expect(first.tlaBundle.tla.contains("AtLimit == value = limit"))
+        let probe = first.violationOperator(for: "AtLimit")
+        #expect(probe == "AtLimit_unreached")
+        #expect(first.tlaBundle.tla.contains("\(probe) == ~AtLimit"))
+        #expect(first.tlaBundle.cfg.contains("INVARIANT \(probe)\n"))
         #expect(first.reachabilityNames == ["AtLimit"])
         #expect(!first.invariantNames.contains("AtLimit"))
         let selected = try first.tlaBundle(checking: ["AtLimit"], checkDeadlock: false)
-        #expect(selected.cfg.contains("INVARIANT AtLimit"))
+        #expect(selected.cfg.contains("INVARIANT \(probe)\n"))
         #expect(!selected.cfg.contains("INVARIANT Bounded"))
     }
 

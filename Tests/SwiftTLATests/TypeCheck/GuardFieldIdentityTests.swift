@@ -1,9 +1,19 @@
 import Foundation
 import SwiftTLA
+import SwiftTLACheckedModel
 import Testing
 @testable import SwiftTLACompiler
 
 extension ExecutableFieldIdentityTests {
+    @Test("The checked guard stops before division and retains an earlier overflow")
+    func checkedGuardOrder() throws {
+        let turn = try CheckedTurn(source: FieldIdentityGuardFixture.model, declaration: FieldIdentityGuardFixture.name)
+        #expect(try turn.safety("blocked") == "TRUE")
+        #expect(try turn.arithmetic("overflowFirst") == [.intAdd])
+        #expect(try turn.safety("overflowFirst") != "TRUE")
+        #expect(try turn.before("overflowFirst") != turn.failure("overflowFirst"))
+    }
+
     @Test("An unconditional rejection skips its suffix")
     func constantGuardOrder() throws {
         let fixture = FieldIdentityGuardFixture.self
@@ -16,21 +26,16 @@ extension ExecutableFieldIdentityTests {
           .enabled(if: pinnedTLCIsInstalled))
     func configuredRejectingGuards() throws {
         let fixture = FieldIdentityGuardFixture.self
-        let model = try CompiledModel(source: fixture.model, declarationNamed: fixture.name)
-        let rendered = try model.render()
-        let bundle = rendered.tlaBundle
-        let formal = try model.program.renderModule()
-        let blocked = try action("blocked", in: rendered)
-        let overflow = try action("overflowFirst", in: rendered)
-        let commit = try action("commit", in: rendered)
-        let blockedFailure = formal.actionFailureOperators[blocked.emittedBaseName] ?? "FALSE"
-        let sites = try #require(formal.orderedActionFailures[overflow.emittedBaseName])
-        try #require(sites.count == 1)
-        let first = try #require(sites.first)
-        let operands = try #require(first.operands)
-        try #require(first.operation == "addition")
-        let prefix = first.predicate.replacingOccurrences(of: "OverflowFailure", with: "OverflowBefore")
-        try #require(prefix != first.predicate)
+        let turn = try CheckedTurn(source: fixture.model, declaration: fixture.name)
+        let bundle = turn.bundle
+        let blocked = try turn.action("blocked")
+        let overflow = try turn.action("overflowFirst")
+        let commit = try turn.action("commit")
+        let blockedSafe = try turn.safety("blocked")
+        let safe = try turn.safety("overflowFirst")
+        try #require(try turn.arithmetic("overflowFirst") == [.intAdd])
+        let first = try turn.failure("overflowFirst")
+        let prefix = try turn.before("overflowFirst")
 
         func n(_ value: Int) -> String { bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(value) : String(value) }
 
@@ -42,14 +47,14 @@ extension ExecutableFieldIdentityTests {
                 /\ maximum = \#(n(Int.max))
                 /\ \/ value = \#(n(0)) /\ prefix = \#(n(0))
                    \/ value = \#(n(1)) /\ prefix = \#(n(31))
-                /\ (ENABLED \#(commit.emittedInvocationName)) = (value = \#(n(0)))
+                /\ (ENABLED \#(commit)) = (value = \#(n(0)))
             ExpectedFailure ==
-                /\ ~(ENABLED \#(blocked.emittedInvocationName))
-                /\ ~\#(blockedFailure)
-                /\ ~(ENABLED \#(overflow.emittedInvocationName))
-                /\ \#(first.predicate) = (value = \#(n(0)))
+                /\ ~(ENABLED \#(blocked))
+                /\ \#(blockedSafe)
+                /\ ~(ENABLED \#(overflow))
+                /\ (~\#(safe)) = (value = \#(n(0)))
                 /\ (value = \#(n(0)) =>
-                    /\ \#(operands) = <<\#(n(Int.max)), \#(n(1))>>
+                    /\ \#(first) = <<"integerOverflow.addition", <<\#(n(Int.max)), \#(n(1))>>>>
                     /\ \#(prefix) = <<\#(n(23))>>)
             ExpectedTotal == TLCGet("stats").distinct = 2
             ====

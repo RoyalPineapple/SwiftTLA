@@ -1,34 +1,30 @@
 import SwiftTLACompilerSupport
+import SwiftTLAGateCore
+import SwiftTLAExport
 import Foundation
 import Testing
-import SwiftParser
-import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 import UpstreamParity
 
-private enum InvalidInitialFailureShape: Error { case unexpected }
-
 @Suite("Initial branch failures")
 struct InitialBranchFailureTests {
     @Test("A later initial overflow remains visible after an earlier checked addition")
     func preservesFailureAfterFallibleInitialPrefix() throws {
-        let sourceCompilation = try syntaxSpecification(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")
-        let sourceFile = testSourceFile("../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")
-            .standardizedFileURL
-        let syntax = Parser.parse(source: try String(contentsOf: sourceFile, encoding: .utf8))
-        let declaration = try #require(syntax.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "CheckedAdditionPrefixInitialModel" })
-        let parsedModel = try ModelSourceCompiler.parseAndVerify(declaration)
-        for layout in [sourceCompilation.layout, parsedModel.program.layout] {
-            let intNames = Set(layout.variables.filter {
-                $0.resolvedValueType.map { $0 == .int } ?? ($0.generatedSwiftType == "Int")
-            }.map { $0.declaration.name })
-            #expect(intNames == ["first", "second", "last"])
-        }
-        #expect(InitialIntFailureObservation.required(
-            parsedModel.program.behavior, layout: parsedModel.program.layout).selected)
+        let file = "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift"
+        let program = try compiledFixture(CheckedAdditionPrefixInitialModel.self, in: file).program
+        let sourceFile = testSourceFile(file).standardizedFileURL
+        let source = try String(contentsOf: sourceFile, encoding: .utf8)
+        let intNames = Set(program.layout.variables.filter {
+            $0.resolvedValueType.map { $0 == .int } ?? ($0.generatedSwiftType == "Int")
+        }.map { $0.declaration.name })
+        #expect(intNames == ["first", "second", "last"])
+        let checked = Gate.check(source: source, file: sourceFile.path)
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let exported = try #require(checked.models.first).exportedForComparison()
+        let recording = try #require(exported.initialProbe(capturingRecord: true))
+        #expect(recording.tla.contains("PrintT(__SwiftTLASelectedInitialFailureRecord)"))
         let generated = try CheckedAdditionPrefixInitialModel.Machine.initialOutcomes()
         #expect(generated.states.isEmpty)
         #expect(generated.firstFailure == .integerOverflow(.addition,
@@ -41,35 +37,24 @@ struct InitialBranchFailureTests {
         ])
         #expect(try event.formalBindingsBeforeFailure() == prefix)
 
-        let rendered = try compiledFixture(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift").render().tlaBundle.root.tla
-        let selectedRecordName = "__SwiftTLASelectedInitialFailureRecord"
-        let selectedRecord = try #require(rendered.split(separator: "\n").first {
-            $0.hasPrefix("\(selectedRecordName) == ")
+        let rendered = exported.tla
+        let record = try #require(rendered.split(separator: "\n").first {
+            $0.hasPrefix("__SwiftTLASelectedInitialFailureRecord == ")
         })
-        #expect(selectedRecord.contains("site |-> 2"))
-        #expect(selectedRecord.contains("kind |-> \"integerOverflow.addition\""))
-        #expect(selectedRecord.contains("operands |-> <<"))
+        #expect(record.contains("site |-> 2"))
+        #expect(record.contains("kind |-> ") && record.contains("\"integerOverflow.addition\""))
+        #expect(record.contains("operands |-> ") && record.contains("<<initial_second"))
+        #expect(record.contains("name |-> \"first\", value |-> initial_first"))
+        #expect(record.contains("name |-> \"second\", value |-> initial_second"))
         let aggregateName = "__SwiftTLAAnyInitialEvaluationFailure"
-        let aggregate = try #require(rendered.split(separator: "\n").first {
-            $0.hasPrefix("\(aggregateName) == ")
-        })
-        let predicates = String(aggregate.dropFirst("\(aggregateName) == ".count))
-            .components(separatedBy: " \\/ ").map { String($0.dropFirst().dropLast()) }
-        guard predicates.count == 2 else { throw InvalidInitialFailureShape.unexpected }
+        let aggregate = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("\(aggregateName) == ") })
+        #expect(aggregate.components(separatedBy: "__SwiftIntCanAdd(").count == 3)
+        #expect(aggregate.contains("IF __SwiftIntCanAdd(initial_first"))
+        #expect(aggregate.contains("THEN LET initial_second"))
+        #expect(aggregate.contains("__SwiftIntCanAdd(initial_second"))
         #expect(!rendered.contains("ASSUME ~\(aggregateName)"))
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(
-            in: sourceCompilation))
-        let requiresRecord = InitialIntFailureObservation.required(
-            program.behavior, layout: program.layout).selected
-        #expect(requiresRecord)
-        let failures = rendered.split(separator: "\n").filter {
-            $0.hasPrefix("__SwiftTLAInitialOverflowFailure2(")
-        }
-        let failure = try #require(failures.count == 1 ? failures[0] : nil)
-        #expect(failure.contains("THEN (LET __SwiftTLAInitialValue1 =="))
-        #expect(rendered.contains("__SwiftTLAInitialOverflowOperation2 == \"addition\""))
-
         let last = try #require(program.layout.variables.first { $0.declaration.name == "last" })
+        #expect(record.components(separatedBy: "site |-> \(last.id.ordinal)").count == 2)
         #expect(generated.firstFailureInitializerOrdinal == last.id.ordinal)
     }
 

@@ -1,6 +1,6 @@
 # SwiftTLA compiler invariants
 
-The compiler resolves a Swift model into one program for native execution and formal export. The [pipeline overview](../../Documentation/Compiler.md) describes the passes. This document identifies the facts each pass must preserve, the failures that motivate specific checks and the conditions for removing those checks.
+These passes support native generation. The [checked model](../CheckedModel) supplies resolved semantics to the [formal exporter](../TLAExport) and to native generation as each decision moves to the shared reader. The [pipeline overview](../../Documentation/Compiler.md) describes the passes. This document identifies the facts each pass must preserve, the failures that motivate specific checks and the conditions for removing those checks.
 
 ## Validation policy
 
@@ -48,6 +48,8 @@ With two true guards returning 7 and 19 followed by division by zero, the result
 ## State dependencies
 
 A function can read state through a helper or domain guard. It can also ignore an argument that refers to state. Propagate state reads and parameter demand through recursive groups until the result is stable. Preserve both cases when replacing an analysis. Constant versus state dependency alone does not determine whether an action or temporal expression is valid in a given context.
+
+For authored invariant and reachability getters resolved by Gate, use the checked model's claim dependencies, including their transitive enabled input dependencies. An unresolved getter still has a native expression for dependency analysis. An assertion in an `@Action` requires an executable lowered expression. One in a process turn calls the generated asserting copy of the author's step.
 
 [Operator dependency tests](../../Tests/SwiftTLATests/Backends/TLA/OperatorStateDependencyExportTests.swift)
 

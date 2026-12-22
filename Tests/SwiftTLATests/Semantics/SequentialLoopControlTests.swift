@@ -1,12 +1,6 @@
 import Foundation
-import SwiftParser
-import SwiftBasicFormat
-import SwiftSyntax
-import SwiftTLACompilerSupport
+import SwiftTLA
 import Testing
-@testable import UpstreamParity
-@testable import SwiftTLA
-@testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 
 struct SequentialLoopControlTests {
@@ -16,7 +10,15 @@ struct SequentialLoopControlTests {
         let graph = try ReachabilityGraph(initialMachines: GuardedEndlessLoop.Machine.initialMachines(), maximumStates: 4)
         #expect(graph.transitions.count == 2)
         #expect(graph.deadlockedStates.map { $0.state.value } == [1])
-        #expect(try compiledFixture(GuardedEndlessLoop.self, in: "SequentialLoopControlFixtures.swift").render().tlaBundle.tla.contains("VARIABLES value\n"))
+        let turn = try CheckedTurn(machine: GuardedEndlessLoop.Machine.self, in: "SequentialLoopControlFixtures.swift")
+        // The shared process representation carries a position. No transition can reach Done.
+        let advance = try turn.definition(turn.action("advance"))
+        #expect(try turn.definition("Init").contains(#"position = "advance""#))
+        #expect(advance.contains(#"position = "advance""#))
+        #expect(advance.contains("value < 1"))
+        #expect(advance.contains(#"position' = "advance""#))
+        #expect(!advance.contains(#""Done""#))
+        #expect(try turn.definition(turn.action("Terminating")).contains(#"position = "Done""#))
     }
 
     @Test("a conditional loop retains control state and normal completion")
@@ -39,7 +41,7 @@ struct SequentialLoopControlTests {
     @Test("A disabled loop step retains only failures reached before its guard")
     func retainsOverflowBeforeDisabledGuard() throws {
         let assignment = "value += 9_223_372_036_854_775_807"
-        let disabled = "#when(false)"
+        let disabled = "try #when(false)"
 
         for captureFirst in [true, false] {
             let first = captureFirst ? assignment : disabled
@@ -49,12 +51,12 @@ struct SequentialLoopControlTests {
             let source = """
                 @TLAModel
                 struct GuardedLoopOverflow {
-                    var value = 1
-                    var unread = 0
+                    private(set) var value = 1
+                    private(set) var unread = 0
 
-                    @TLAName("loop") @Process static func run() async throws { try await advance() }
+                    @TLAName("loop") @Process private static func run() async throws { try await advance() }
 
-                    @Step mutating func advance() -> Progress<Void> {
+                    @Step private mutating func advance() throws -> Progress<Void> {
                         if value < 2 {
                             unread = 7
                             \(first)
@@ -66,64 +68,32 @@ struct SequentialLoopControlTests {
                     }
                 }
                 """
-            let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
-            let macroCompilation = try ModelSourceCompiler.parseAndVerify(declaration)
-            let program = macroCompilation.program
-            let value = try #require(program.layout.variables.first { $0.declaration.name == "value" })
-            let unread = try #require(program.layout.testVariableID(named: "unread"))
-            let module = try program.renderModule()
-            let configuration = module.configuration
-            let rendered = try RenderedSpecification(_generatedModule: module.source,
-                compilationIdentity: program.identity.value, declarations: configuration.declarations,
-                _generatedConstants: module.constantValues, checkDeadlock: configuration.checkDeadlock,
-                _generatedIntegerBitWidth: Int.bitWidth, _generatedIntrinsicInvariants: configuration.intrinsicInvariants,
-                invariants: configuration.invariants, reachabilityProperties: configuration.reachabilityProperties,
-                properties: configuration.properties, refinements: configuration.refinements, symmetry: configuration.symmetry,
-                actions: module.renderedActions)
-            // TypeOK is always selected. The overflow check and operands exist only when the addition is reached.
-            #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK") == captureFirst)
-            let operands = module.evaluationFailureDeclarations.filter { $0.hasPrefix("__SwiftTLAOverflowOperands") }
-            #expect(operands.count == (captureFirst ? 1 : 0))
-            let counter = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
-            let advance = try #require(program.behavior.actions.first { $0.declaration.name == "advance" })
-            let histories = module.renderedModuleSource.split(separator: "\n").filter {
-                $0.hasPrefix("__SwiftTLAActionFailureHistory\(advance.id.ordinal) == ")
-            }
+            let turn = try CheckedTurn(source: source, declaration: "GuardedLoopOverflow")
+            let checks = turn.exported.checks
+            #expect(turn.bundle.cfg.contains("INVARIANT TypeOK"))
+            #expect(turn.bundle.cfg.contains("INVARIANT advance_defined") == captureFirst)
+            #expect(checks.actionFailure.count == (captureFirst ? 1 : 0))
+            #expect(checks.actionSites.count == (captureFirst ? 1 : 0))
+            #expect(checks.actionBefore.count == (captureFirst ? 1 : 0))
+            let safe = try turn.safety("advance")
             guard captureFirst else {
-                #expect(histories.isEmpty)
+                #expect(safe == "TRUE")
                 continue
             }
-
-            guard case .and(.guard_, .ifElse(_, let reached, _)) = advance.body,
-                  case .define(.write(let prefix, let prefixTarget, _), _, .define(.write(let site, let siteTarget, _), _, _)) = reached else {
-                Issue.record("The selected process arm lost its two scheduled writes")
-                return
-            }
-            try #require(prefixTarget == unread && siteTarget == value.id)
-            let prefixName = try #require(program.binderNames[prefix])
-            let history = try #require(histories.first)
-            let wireIntegers = ConfiguredInt64.isDeclared(in: module.renderedModuleSource)
-            let bound = wireIntegers ? ConfiguredInt64.literal(2) : "2"
-            let maximum = wireIntegers ? ConfiguredInt64.literal(Int.max) : String(Int.max)
-            let seven = wireIntegers ? ConfiguredInt64.literal(7) : "7"
-            let left = value.formalName
-            let location = try #require(program.layout.controlLocations.first { $0.sourceName == "advance" })
-            let entry = try #require(history.range(of: "\(counter.formalName) = \"\(location.formalName)\""))
-            let selector = wireIntegers ? "Less(\(left), \(bound))" : "\(left) < \(bound)"
-            let selected = try #require(history.range(of: selector))
-            let overflow = try #require(history.range(of: "~("))
-            let captured = try #require(history.range(of: "LET \(prefixName) == \(seven) IN"))
-            let occurrence = try #require(history.range(of:
-                "branch |-> 0, site |-> \(site.ordinal), target |-> \(value.id.ordinal), "
-                    + "payload |-> <<\"integerOverflow\", \"addition\", <<\(left), \(maximum)>>>>, "
-                    + "before |-> <<[binding |-> \(prefix.ordinal), "
-                    + "target |-> \(unread.ordinal), value |-> \(prefixName)]>>"))
-            try #require(entry.upperBound <= selected.lowerBound && selected.upperBound <= captured.lowerBound)
-            #expect(captured.upperBound <= overflow.lowerBound)
-            #expect(overflow.lowerBound < occurrence.lowerBound)
-            let guards = String(history[entry.upperBound..<overflow.lowerBound])
-            #expect(guards.components(separatedBy: " THEN ").count == 3)
-            #expect(!guards.contains(" ELSE "))
+            try #require(turn.bundle.usesConfiguredInt64)
+            let word = ConfiguredInt64.literal
+            let selected = "__SwiftIntLess(value, \(word(2)))"
+            let overflow = "__SwiftIntCanAdd(value, \(word(Int.max)))"
+            let predicate = try turn.definition(safe)
+            #expect(predicate == "position = \"advance\" => (\(selected) => \(overflow))")
+            let action = try turn.definition(turn.action("advance"))
+            #expect(action.hasPrefix("IF \(safe) THEN"))
+            let sites = try turn.definition(turn.sites("advance"))
+            #expect(sites.contains("branch |-> <<0>>, site |-> 1, target |-> 0"))
+            #expect(sites.contains("before |-> <<[binding |-> 0, target |-> 1]>>"))
+            #expect(try turn.definition(turn.before("advance")) == "<<\(word(7))>>")
+            let payload = try turn.definition(turn.failure("advance"))
+            #expect(payload == "<<\"integerOverflow.addition\", <<value, \(word(Int.max))>>>>")
         }
     }
 }

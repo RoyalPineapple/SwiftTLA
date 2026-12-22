@@ -34,6 +34,30 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         case undetermined(String)
     }
 
+    /// Why a check left its search over linked classes and searched the concrete model with its whole state limit.
+    public struct Recovery: Sendable, Equatable, Codable {
+        public enum Reason: String, Sendable, Equatable, Codable {
+            /// The search reached a state that no linked class holds. Discovery starts from the members the model
+            /// starts with, and a step can build a member it never saw, so this is an ordinary limit of discovery.
+            case projectionFailed = "a reached state has no linked class"
+            /// A trace found with linked classes did not replay on the concrete model. Validated classes always
+            /// replay, so this is a defect of SwiftTLA, and the check records an issue that says so.
+            case replayFailed = "a witness did not replay on the concrete model"
+            /// The model's code stopped while discovery tried inputs on a linked member that no reachable state may
+            /// send. The concrete search runs only the steps the model takes.
+            case discoveryStopped = "the model stopped while its linked members were explored"
+        }
+
+        public let reason: Reason
+    }
+
+    /// What `#check` records as an issue when the checker disagreed with itself, or nil.
+    var checkerDefect: String? {
+        guard recovery?.reason == .replayFailed else { return nil }
+        return "SwiftTLA's linked classes disagreed with the concrete model. The result below comes from the concrete "
+            + "search. Please report this."
+    }
+
     /// What a checked claim's search found.
     public enum ClaimResult: String, Sendable, Equatable, Codable {
         /// The claim holds in every state or behavior the search reached.
@@ -109,7 +133,7 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
 
     /// The model's type name, as `#check` names it.
     public let model: String
-    /// Why the model has no record from the SwiftTLAGate build plugin, if one is missing.
+    /// A warning when the SwiftTLAGate build record is missing or out of date.
     public internal(set) var gateNotice: String?
     public let outcome: Outcome
     /// Every checked claim by its Swift name, with what the search found. A member's claim is `role.name`.
@@ -121,10 +145,26 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     /// The fairness the search assumed, as the report writes it: `weak advance`, `strong serve`. Nil when the check
     /// crashed before the fairness was known.
     public let fairnessAssumed: [String]?
-    /// The state limit the search ran with.
+    /// The state limit of the check, as `#check` was given it. A recovered check gives its concrete search the whole
+    /// limit.
     public let maximumStates: Int
-    /// The distinct states the search reached. Nil when the check crashed: the search did not finish counting.
-    public let distinctStates: Int?
+    /// Set when the search over linked classes could not stand and the check searched the concrete model instead.
+    public internal(set) var recovery: Recovery?
+    /// The distinct states the search reached. Nil when the check crashed, because the search did not finish
+    /// counting, and nil when linked classes stood in for reached states: then `exploredKeys` counts the search.
+    public internal(set) var distinctStates: Int?
+    /// Validated local evidence for this model. The reusable table stays in checker storage.
+    public internal(set) var reduction: LinkedReductionSummary?
+    /// Why the current check did not publish reusable local evidence.
+    public internal(set) var reductionUnavailable: String?
+    /// The linked roles considered by this check and the reason each stayed concrete, if any.
+    public internal(set) var linkedRoles: [LinkedCheckScope]?
+    /// The keys the search explored when linked classes stood in for reached states: each key is one class of
+    /// equivalent states, so this is not a count of reached states. Nil for every other check, which counts
+    /// `distinctStates`.
+    public internal(set) var exploredKeys: Int?
+    /// True when the checker replayed all reported reduced witnesses on concrete machines.
+    public internal(set) var replayedLinkedWitnesses: Bool?
     /// The transitions between them that the search kept. Nil when the check crashed.
     public let transitions: Int?
     /// The highest breadth-first level the search reached: 1 when only starting states were reached. Nil when the
@@ -190,6 +230,8 @@ public struct CheckReportUnavailable: Error, CustomStringConvertible {
 /// The report as the first child writes it on standard output, between two marker lines, and as the parent reads it.
 /// The author's own code may print too, so the markers say where the report is.
 enum ReportOutput {
+    static let discovery = "SWIFTTLA-LINKED-DISCOVERY\n"
+    static let discovered = "SWIFTTLA-LINKED-READY\n"
     static let begin = "SWIFTTLA-REPORT-BEGIN"
     static let end = "SWIFTTLA-REPORT-END"
 
@@ -208,6 +250,14 @@ enum ReportOutput {
 }
 
 extension CheckReport {
+    /// This report, from the concrete search, as the check it recovers.
+    func recovered(because reason: Recovery.Reason) -> Self {
+        var report = self
+        report.recovery = Recovery(reason: reason)
+        report.reductionUnavailable = "concrete recovery: " + reason.rawValue
+        return report
+    }
+
     /// What the check found that the test did not expect, as the first lines of its issue, or nil when the check went as
     /// expected: every claim held, except that each claim of `failing` failed (violated, or not reached).
     func surprise(failing: Set<String>) -> String? {
