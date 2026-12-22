@@ -82,6 +82,8 @@ package struct LinkedSearch: Sendable {
         for entry in entries {
             guard members.indices.contains(entry.index) else { throw LinkedPlanError.outsideDomain }
             if entry.copies, let table = entry.table {
+                // Copies are keyed by their own state. A copy whose members are reduced would need their keys too.
+                guard !entry.children.reduced else { throw LinkedPlanError.unsupported }
                 let copies = try members[entry.index].copies.map { copy in
                     guard let witness = table.projection[SystemMemberState(copy.machine)]?.base else { throw LinkedPlanError.outsideDomain }
                     return SystemMemberCopy(number: copy.number, machine: witness)
@@ -350,7 +352,7 @@ enum LinkedBudget {
 }
 
 /// The state limit `#check` uses when none is given. Linked classes stand in for concrete states only under it.
-package let defaultCheckStateLimit = 1_000_000
+public let defaultCheckStateLimit = 1_000_000
 
 extension CheckRequest {
     /// Why this check searches concrete states instead of linked classes, or nil when classes may stand in for
@@ -382,8 +384,8 @@ extension CheckRequest {
         guard let first = snapshots.first else { return try LinkedSearch() }
         return try MemberIDPools.$current.withValue(first.configuration.pools) {
             let nodes = try provider.topology(snapshots, selection: selection, prefix: "", discovering: reason == nil)
-            return try LinkedSearch(nodes, reason: reason, limit: min(LinkedBudget.states, maximumStates), storage: storage,
-                                    workers: workers, observe: observe)
+            return try LinkedSearch(nodes, reason: reason, limit: LinkedBudget.states, storage: storage, workers: workers,
+                                    observe: observe)
         }
     }
 }

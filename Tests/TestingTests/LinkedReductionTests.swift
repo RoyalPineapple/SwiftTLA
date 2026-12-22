@@ -26,6 +26,7 @@ struct LinkedReductionTests {
         #expect(report.distinctStates == 14)
         #expect(report.exploredKeys == nil)
         #expect(report.linkedRoles?.first?.fallback == "concrete state limit")
+        #expect(report.reductionUnavailable == "a state limit was given")
     }
 
     @Test("Identical requests and destinations retain both replies through queues and actor replay")

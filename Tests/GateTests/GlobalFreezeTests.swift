@@ -45,7 +45,8 @@ struct GlobalFreezeTests {
         let model = try GateTests.model(source)
         let selections: [FreezeSelection] = [
             ([], 2), ([("a", "first"), ("a", "first")], 2), ([("count", "count")], 2),
-            ([("a", "a")], 2), ([("unknown", "b")], 2), ([("b", "b")], Int.max)
+            ([("a", "a")], 2), ([("unknown", "b")], 2), ([("b", "b")], Int.max),
+            ([("b", "b")], -2_147_483_648)
         ]
         for selection in selections {
             #expect(throws: ExportDefect.self) { try model.exportedForComparison(freezing: selection) }

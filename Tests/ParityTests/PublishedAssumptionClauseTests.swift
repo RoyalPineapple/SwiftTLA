@@ -16,9 +16,8 @@ struct PublishedAssumptionClauseTests {
         }
         let rendered = try renderCorpusValidation(TokenRingChecks.sixNodes.request).tlaBundle
         let lines = Set(rendered.tla.split(separator: "\n").map(String.init))
-        #expect(lines.filter { $0.hasPrefix("ASSUME ") } == [
-            "ASSUME positiveNodeCount", "ASSUME positiveModulus", "ASSUME sufficientValues"
-        ])
+        let assumed: Set<String> = lines.filter { $0.hasPrefix("ASSUME ") }
+        #expect(assumed == ["ASSUME positiveNodeCount", "ASSUME positiveModulus", "ASSUME sufficientValues"])
         // The comparison reports a range that traps as a failed start instead of assuming it away.
         #expect(lines.contains { $0.hasPrefix("__SwiftTLAAnyInitialEvaluationFailure ==") && $0.contains("0 <= N /\\ 0 <= M") })
         for (name, predicate) in [("positiveNodeCount", "N > 0"), ("positiveModulus", "M > 0"), ("sufficientValues", "N <= M + 1")] {

@@ -409,18 +409,26 @@ struct LinkedPreparationTests {
     @Test("Cancelling the caller stops every lane from starting another job")
     func lanesStopOnCancellation() async throws {
         let started = Started()
+        let release = DispatchSemaphore(value: 0)
         let team = LinkedPreparation(workers: 3)
         let task = Task.detached {
             try team.map(Array(0..<400)) { input in
                 started.add()
-                // The first job, and any job on the caller's own thread, outlasts the cancellation.
-                let slow = input == 0 || withUnsafeCurrentTask { $0 != nil }
-                Thread.sleep(forTimeInterval: slow ? 1 : 0.005)
+                // The first job, and any job on the caller's own thread, holds the preparation open until the
+                // caller is cancelled, so it cannot finish first however slowly this machine runs.
+                if input == 0 || withUnsafeCurrentTask(body: { $0 != nil }) {
+                    _ = release.wait(timeout: .now() + 10)
+                } else {
+                    Thread.sleep(forTimeInterval: 0.005)
+                }
             }
         }
-        try await Task.sleep(for: .milliseconds(50))
+        while started.value < 4 { try await Task.sleep(for: .milliseconds(1)) }
         let beforeCancellation = started.value
         task.cancel()
+        // The caller looks for its cancellation every few milliseconds. Release the held jobs after it has.
+        try await Task.sleep(for: .milliseconds(200))
+        for _ in 0..<3 { release.signal() }
         do {
             _ = try await task.value
             Issue.record("A cancelled preparation returned its results")

@@ -17,7 +17,7 @@ extension Translator {
     func key(_ value: Expr.KeyValue, configuration: Bool) throws(ExportDefect) -> TLA {
         switch value {
         case .int(let number):
-            guard number.magnitude <= Int32.max else { throw ExportDefect("Integer key outside TLC's integer range") }
+            guard number.fitsTLCLiteral else { throw ExportDefect("Integer key outside TLC's integer range") }
             if number < 0 { needsIntegers() }
             return .int(number)
         case .string(let string): return .string(string)
