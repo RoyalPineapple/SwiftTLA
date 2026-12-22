@@ -144,26 +144,36 @@ extension SwiftEmitter {
 
     /// Whether assertion `site` of turn `index` holds when the turn runs from `_model`, asked of the copy of the step.
     func assertionHolds(turn index: Int, site: Int, binding: BinderID?, configurationArguments: String) throws -> String {
-        guard let plan = model.surface.authoredStruct?.process?.plan else { throw unsupported("an assertion outside a process") }
-        let turn = plan.turns[index]
-        let step = "$0.\(Gate.assertionMethod(turn.name))(\(try turnArguments(turn, slots: try processSlots(plan), binding: binding)))"
-        let marked = turn.resultKind == .unit || turn.call != nil && turn.captures.isEmpty
-            ? "try SwiftTLA._authoredStep(\(step))" : "_ = try SwiftTLA._authoredResult(\(step))"
-        let check = "try SwiftTLA._assertionHolds(\(site), in: _model, { \(marked) })"
+        let check = "try SwiftTLA._assertionHolds(\(site), in: _model, { \(try assertingCall(turn: index, binding: binding)) })"
         let action = model.processTurnActions[index].compiledAction
         return asksEnabledness(action) ? withEnabledness(check, configurationArguments: configurationArguments) : check
     }
 
-    /// Before the machine runs the author's turn, each of its assertions must hold: a false one would stop the
-    /// program. The state then has no successor through this turn, and the assertion's invariant reports it.
-    func assertionGuards(turn index: Int, binding: BinderID?, configurationArguments: String) throws -> String {
-        guard let plan = model.surface.authoredStruct?.process?.plan else { return "" }
-        // A check that asks enabledness ends in a trailing closure, which a guard condition takes only in parentheses.
-        let enclosed = asksEnabledness(model.processTurnActions[index].compiledAction)
-        return try plan.turnAssertions.filter { $0.turn == index }.map { _, site in
-            let holds = try assertionHolds(turn: index, site: site, binding: binding, configurationArguments: configurationArguments)
-            return "guard \(enclosed ? "(\(holds))" : holds) else { return [] }"
-        }.joined(separator: "\n")
+    /// Whether turn `index` reaches an assertion.
+    func turnAsserts(_ index: Int) -> Bool {
+        model.surface.authoredStruct?.process?.plan?.turnAssertions.contains { $0.turn == index } == true
+    }
+
+    /// Whether the machine marks the call of `turn`'s method with `_authoredStep`, because the method gives back
+    /// nothing the machine reads. The call and its copy both ask this.
+    func runsAsStep(_ turn: SwiftTLACheckedModel.Model.Process.Plan.Turn, receiving: Bool = false) -> Bool {
+        receiving || turn.captures.isEmpty && (turn.call != nil || turn.resultKind == .unit)
+    }
+
+    /// The copy of turn `index`'s method, called on `$0` with the turn's arguments.
+    func assertingCall(turn index: Int, binding: BinderID?) throws -> String {
+        guard let plan = model.surface.authoredStruct?.process?.plan else { throw unsupported("an assertion outside a process") }
+        let turn = plan.turns[index]
+        let step = "$0.\(Gate.assertionMethod(turn.name))(\(try turnArguments(turn, slots: try processSlots(plan), binding: binding)))"
+        return runsAsStep(turn) ? "try SwiftTLA._authoredStep(\(step))" : "_ = try SwiftTLA._authoredResult(\(step))"
+    }
+
+    /// `call`, the call of the author's method inside `_forEachAuthoredSuccessor`, as the machine writes it for turn
+    /// `index`. Every successor of a turn is written through here. A turn that asserts runs its copy first, on the
+    /// same choices: a false assertion removes the path it is on and no other, as the TLA+ action guards each path.
+    func authoredTurnCall(_ call: String, turn index: Int?, binding: BinderID?) throws -> String {
+        guard let index, !call.isEmpty, turnAsserts(index) else { return call }
+        return "try SwiftTLA._assertionsHold(on: $0, { \(try assertingCall(turn: index, binding: binding)) })\n" + call
     }
 
     /// The gate has already followed the procedure calls and assigned every
@@ -211,7 +221,7 @@ extension SwiftEmitter {
         let saved = (call.call?.result ?? call.result).flatMap { plan.forwarded[$0] == nil ? $0 : nil }
         let capturesLocals = !receiving && !call.captures.isEmpty
         let entry: String, method: String, result: String, progresses: Bool
-        switch receiving || call.call != nil ? .unit : call.resultKind {
+        switch runsAsStep(call, receiving: receiving) ? .unit : call.resultKind {
         case _ where capturesLocals:
             guard let payload = call.capturePayload else { throw unsupported("a process region without its captured value type") }
             entry = "var _turn: (\(payload))?"

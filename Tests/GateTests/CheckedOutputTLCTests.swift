@@ -37,20 +37,25 @@ struct CheckedOutputTLCTests {
     /// Runs the pinned TLC on `model`: its exit status, what it printed, and the graph events file.
     func runTLC(
         _ model: Model, in directory: URL, reaching goal: String? = nil, constants: [String: Int] = [:],
-        linked: LinkedEncoding? = nil
+        linked: LinkedEncoding? = nil, comparison: Bool = false
     ) throws -> (status: Int32, stdout: String, events: URL) {
-        let module = try model.exported(linked: linked)
+        let module = comparison ? try model.exportedForComparison() : try model.exported(linked: linked)
         let configuration: String
         if let goal {
             configuration = try #require(module.reachability[goal])
         } else {
             configuration = module.configuration
         }
+        // The comparison export guards each path by its assertions. Without its invariants or a deadlock check TLC
+        // explores the whole graph, past a state where an assertion fails.
+        let checked = !comparison ? configuration
+            : configuration.split(separator: "\n").filter { !$0.hasPrefix("INVARIANT") && !$0.hasPrefix("CHECK_DEADLOCK") }
+                .joined(separator: "\n") + "\nCHECK_DEADLOCK FALSE\n"
         let root = try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"])
         let name = model.name.tla ?? model.name.swift
         try Data(module.tla.utf8).write(to: directory.appendingPathComponent(name + ".tla"))
         let settings = constants.sorted { $0.key < $1.key }.map { "CONSTANT \($0.key) = \($0.value)\n" }.joined()
-        try Data((settings + configuration).utf8).write(to: directory.appendingPathComponent(name + ".cfg"))
+        try Data((settings + checked).utf8).write(to: directory.appendingPathComponent(name + ".cfg"))
         let events = directory.appendingPathComponent("events.jsonl")
         let log = directory.appendingPathComponent("tlc.log")
         try Data().write(to: log)
@@ -83,12 +88,13 @@ struct CheckedOutputTLCTests {
 
     /// Keep TLC's values and action names. Two bad transfers can still give the right count.
     func graph(
-        _ model: Model, count: Int, linked: LinkedEncoding? = nil, projecting stateValue: (Event.State) throws -> String = { $0.value }
+        _ model: Model, count: Int, linked: LinkedEncoding? = nil, comparison: Bool = false,
+        projecting stateValue: (Event.State) throws -> String = { $0.value }
     ) throws -> Set<String> {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let (status, stdout, events) = try runTLC(model, in: directory, linked: linked)
+        let (status, stdout, events) = try runTLC(model, in: directory, linked: linked, comparison: comparison)
         let tla = try model.exported(linked: linked).tla
         try #require(status == 0, "\(stdout)\n\(tla)")
         try #require(stdout.contains(" \(count) distinct states found"), "\(stdout)")
