@@ -106,18 +106,9 @@ package struct LockHSModel {
         }
     }
 
-    /// The Lock step each location stands for.
-    static func lockLabel(_ location: Location) -> String {
-        switch location {
-        case .outside: "l0"
-        case .acquiring: "l1"
-        case .criticalSection: "cs"
-        case .releasing: "l2"
-        }
-    }
-
+    /// Lock's labels are the location's raw values.
     var lockPC: TotalMap<Int, String> {
-        locations.mapValues { Self.lockLabel($0) }
+        locations.mapValues { $0.rawValue }
     }
 
     @TLAName("Spec") @Refinement var lockRefinement: LockModel {
@@ -127,12 +118,8 @@ package struct LockHSModel {
     /// Upstream's `pc_translation`: inside the critical section, the stuttering process is still at Peterson's a2
     /// or a3.
     static func petersonLabel(_ location: Location, history: Stutter, process: Int) -> String {
-        switch location {
-        case .outside: "a0"
-        case .acquiring: "a1"
-        case .releasing: "a4"
-        case .criticalSection: Self.petersonInside(history, process: process)
-        }
+        location == .outside ? "a0" : (location == .acquiring ? "a1" : (location == .releasing ? "a4"
+            : Self.petersonInside(history, process: process)))
     }
 
     static func petersonInside(_ history: Stutter, process: Int) -> String {

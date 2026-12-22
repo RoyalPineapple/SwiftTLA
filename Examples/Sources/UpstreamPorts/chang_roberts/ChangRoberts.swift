@@ -56,14 +56,19 @@ package struct ChangRobertsModel {
 
     @TLAName("n1") @Step private mutating func processIncomingID(_ process: Int) throws {
         let candidate = try #oneOf(messages[process])
-        messages[process].remove(candidate)
+        let remaining = messages[process].subtracting([candidate])
         if status[process] == .lost || candidate < id(of: process) {
-            // Forward the smaller ID. With one node the successor is the node itself, so the ID goes back in, as in
-            // upstream's `[_msgs EXCEPT ![succ(self)] = @ \cup {id}]`.
-            messages[successor(of: process)].insert(candidate)
+            let next = successor(of: process)
+            // One assignment to `messages` per step: with one node the ID leaves and comes back, so nothing changes.
+            if next != process {
+                messages = TotalMap(keys: nodes) { node in
+                    node == process ? remaining : (node == next ? messages[node].union([candidate]) : messages[node])
+                }
+            }
             status[process] = .lost
-        } else if candidate == id(of: process) {
-            status[process] = .won
+        } else {
+            messages[process] = remaining
+            if candidate == id(of: process) { status[process] = .won }
         }
     }
 
