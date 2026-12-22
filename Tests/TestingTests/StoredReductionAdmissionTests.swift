@@ -75,6 +75,34 @@ struct StoredReductionAdmissionTests {
         return warm.map(\.loaded)
     }
 
+    /// The entry with linked classes 0 and 1 merged into one, and later classes renumbered to stay contiguous.
+    private static func mergedClasses(_ entry: Data) throws -> Data {
+        var payload = try #require(JSONSerialization.jsonObject(with: entry) as? [String: Any])
+        var archive = try #require(payload["archive"] as? [String: Any])
+        let mapping = try #require(archive["mapping"] as? [Int])
+        archive["mapping"] = mapping.map { $0 == 0 ? 0 : $0 - 1 }
+        payload["archive"] = archive
+        return try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+    }
+
+    @Test("A stored relation that merges distinct classes is refused and the check builds its own")
+    func mergedClassesRefused() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = ReductionStorage(root: directory)
+        let nodes = try nodes()
+        let cold = try LinkedSearch(nodes, storage: storage).roles.compactMap(\.reduction)
+        try #require(cold.contains { $0.classes > 1 }, "No stored reduction has two classes to merge")
+        // Restore explores every row again, so the merged relation is checked against the live graph: an
+        // observation or an edge of one merged state is not the other's, and the entry is not used.
+        let corrupt = try LinkedSearch(nodes, storage: Rewritten(storage: storage, edit: Self.mergedClasses))
+            .roles.compactMap(\.reduction)
+        for (built, read) in zip(cold, corrupt) where built.classes > 1 {
+            #expect(!read.loaded, "\(String(describing: read.handle)) used a relation with merged classes")
+            #expect(read.built == built.built && read.classes == built.classes)
+        }
+    }
+
     @Test("The running code has one identity in a process")
     func stable() throws {
         let code = try #require(ReductionIdentity.runningCode)
