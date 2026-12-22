@@ -43,7 +43,7 @@ struct LinkedGraph: Sendable {
             throw LinkedPlanError.incomplete
         }
         for (index, row) in rows.enumerated() {
-            try LinkedPreparation.checkCancellation()
+            try LaneCancellation.check()
             if observations[row.observation] == nil { observations[row.observation] = index }
             colors.append(observations[row.observation] ?? index)
             for edge in row.edges {

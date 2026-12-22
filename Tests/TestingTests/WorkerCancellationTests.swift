@@ -47,7 +47,7 @@ struct WorkerCancellationTests {
             let deadline = Date().addingTimeInterval(10)
             while Date() < deadline {
                 do {
-                    try LinkedPreparation.checkCancellation()
+                    try LaneCancellation.check()
                 } catch is CancellationError {
                     storage.withLock { $0.lanesCancelled += 1 }
                     throw CancellationError()
@@ -120,7 +120,7 @@ struct WorkerCancellationTests {
             try LinkedPreparation(workers: 2).map([0, 1]) { _ -> Int in
                 entered.signal()
                 let deadline = Date().addingTimeInterval(5)
-                while !LinkedPreparation.isCancelled, Date() < deadline { Thread.sleep(forTimeInterval: 0.001) }
+                while !LaneCancellation.isCancelled, Date() < deadline { Thread.sleep(forTimeInterval: 0.001) }
                 return try LinkedPreparation(workers: 1).map([0]) { _ in
                     ran.set()
                     return 0

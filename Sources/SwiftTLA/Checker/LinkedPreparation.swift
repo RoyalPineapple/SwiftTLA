@@ -24,33 +24,6 @@ package struct LinkedPreparation: Sendable {
         self.observe = observe
     }
 
-    // Dispatch workers have no Swift task. Keep cancellation scoped to
-    // this wave, including the time the caller waits for slower siblings.
-    private final class Cancellation: Sendable {
-        #if canImport(os)
-        private let flag = OSAllocatedUnfairLock(initialState: false)
-        #else
-        private let flag = Mutex(false)
-        #endif
-
-        func cancel() { flag.withLock { $0 = true } }
-        var cancelled: Bool { flag.withLock { $0 } }
-    }
-
-    @TaskLocal private static var wave: Cancellation?
-
-    static func checkCancellation() throws {
-        if Task.isCancelled {
-            wave?.cancel()
-            throw CancellationError()
-        }
-        if wave?.cancelled == true { throw CancellationError() }
-    }
-
-    static var isCancelled: Bool {
-        Task.isCancelled || wave?.cancelled == true
-    }
-
     private struct Jobs<Value: Sendable>: Sendable {
         var next = 0
         var cancelled = false
@@ -64,16 +37,16 @@ package struct LinkedPreparation: Sendable {
         _ inputs: [Input], _ work: @escaping @Sendable (Input) throws -> Output
     ) throws -> [Output] {
         // A map called from a lane has no task of its own: only the enclosing wave says it was cancelled.
-        try Self.checkCancellation()
+        try LaneCancellation.check()
         let width = min(workers, inputs.count)
         guard width > 1 else {
             return try inputs.map {
-                try Self.checkCancellation()
+                try LaneCancellation.check()
                 return try work($0)
             }
         }
         let pools = MemberIDPools.current
-        let cancellation = Cancellation()
+        let cancellation = LaneCancellation.Flag()
         let enclosing = SystemLinkReference.enclosing
         let initial = Jobs<Output>(results: Array(repeating: nil, count: inputs.count))
         #if canImport(os)
@@ -90,7 +63,7 @@ package struct LinkedPreparation: Sendable {
                         return state.next
                     }) {
                         let result = Result {
-                            try Self.checkCancellation()
+                            try LaneCancellation.check()
                             return try work(inputs[index])
                         }
                         jobs.withLock { state in
@@ -102,7 +75,7 @@ package struct LinkedPreparation: Sendable {
             }
         }
         @Sendable func run() {
-            Self.$wave.withValue(cancellation) { consume() }
+            LaneCancellation.$current.withValue(cancellation) { consume() }
         }
         // Each lane has its own serial queue, which always gets a thread. Lanes on a shared concurrent queue waited
         // for threads that blocked callers held, and a caller waiting on such a lane never returned.
@@ -111,12 +84,12 @@ package struct LinkedPreparation: Sendable {
             DispatchQueue(label: "SwiftTLA.linkedPreparation.\(lane)").async(group: group, execute: run)
         }
         while group.wait(timeout: .now() + .milliseconds(Self.cancellationPoll)) == .timedOut {
-            if Self.isCancelled {
+            if LaneCancellation.isCancelled {
                 cancellation.cancel()
                 jobs.withLock { $0.cancelled = true }
             }
         }
-        try Self.checkCancellation()
+        try LaneCancellation.check()
         return try jobs.withLock { $0.results }.map {
             guard let result = $0 else { throw CancellationError() }
             return try result.get()

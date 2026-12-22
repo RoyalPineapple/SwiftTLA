@@ -13,7 +13,7 @@ public enum RunToCompletionError: Error, Equatable, Sendable {
 /// Support for the generated `runToCompletion(maximumSteps:)`.
 @_documentation(visibility: internal)
 public enum _RunToCompletion {
-    /// The run reads the task's cancellation flag once in this many steps, starting with the first.
+    /// The run reads its cancellation, the task's or its preparation lane's, once in this many steps, starting with the first.
     public static let cancellationInterval = 1024
 
     /// Decides whether the run may take step number `steps` (counted from zero) at `location`.
@@ -24,7 +24,7 @@ public enum _RunToCompletion {
 
     @usableFromInline
     static func admission(_ steps: Int, limit: Int, at location: String) throws {
-        let cancelled = LiveExecution.cancellationDue(steps: steps, interval: cancellationInterval) && LinkedPreparation.isCancelled
+        let cancelled = LiveExecution.cancellationDue(steps: steps, interval: cancellationInterval) && LaneCancellation.isCancelled
         switch LiveExecution.stepAdmission(steps: steps, limit: limit, cancelled: cancelled) {
         case .admit: break
         case .cancelled: throw CancellationError()

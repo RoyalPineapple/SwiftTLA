@@ -97,7 +97,7 @@ struct LinkedScope: Sendable {
     }
 
     func restore(_ data: Data, node: LinkedNode, children: LinkedSearch, captured: LinkedMaterial? = nil) throws -> LinkedSearch.Table {
-        try LinkedPreparation.checkCancellation()
+        try LaneCancellation.check()
         let decoded = try JSONDecoder().decode(Payload.self, from: data)
         let archive = decoded.archive
         guard decoded.key == key, archive.rows.count <= limit, let first = node.starts.first?.base else {
@@ -123,7 +123,7 @@ struct LinkedScope: Sendable {
         let positions = Dictionary(projections.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
         guard positions.count == keys.count else { throw LinkedPlanError.invalid }
         for (index, state) in keys.enumerated() {
-            try LinkedPreparation.checkCancellation()
+            try LaneCancellation.check()
             let row = try explore(state, node: node, children: children, positions: positions)
             let stored = archive.rows[index]
             guard row.observation == stored.observation, Set(row.edges) == Set(stored.edges) else { throw LinkedPlanError.invalid }
@@ -156,7 +156,7 @@ struct LinkedScope: Sendable {
 
     private func restoreKeys<M: SystemMemberMachine>(_ first: M, _ states: [TLAStateProjection]) throws -> [SystemMemberState] {
         try states.map { state in
-            try LinkedPreparation.checkCancellation()
+            try LaneCancellation.check()
             guard let restored = try first._restoringReductionState(state),
                   restored.hasSameConfiguration(as: first),
                   try restored.formalProjection(of: restored.snapshot) == state else { throw LinkedPlanError.invalid }
