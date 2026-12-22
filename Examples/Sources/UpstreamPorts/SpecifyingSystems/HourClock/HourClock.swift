@@ -8,6 +8,7 @@ import SwiftTLAMacros
 package struct HourClockModel {
     private(set) package var hr: Int = #anyOf(1...12)
 
+    // Upstream's Spec has no fairness, so every step may wait forever.
     @TLAName("Clock") @Process
     private static func clock() async throws {
         while true {
@@ -15,7 +16,7 @@ package struct HourClockModel {
         }
     }
 
-    @TLAName("HCnxt") @Step private mutating func tick() {
+    @TLAName("HCnxt") @Unfair @Step private mutating func tick() {
         hr = hr == 12 ? 1 : hr + 1
     }
 

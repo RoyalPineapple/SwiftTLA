@@ -4,26 +4,33 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAName("bad") @TLAModel
+@TLAName("bad") @TLAModel(refinementTarget: true)
 package struct SplitCounter {
-    @TLAName("pc") private(set) package var phase: TotalMap<Int, String> = TotalMap(keys: 1...2, repeating: "start")
     private(set) package var counter = 0
     @TLAName("tmp") private(set) package var savedCounter: TotalMap<Int, Int> = TotalMap(keys: 1...2, repeating: 0)
 
-    @TLAName("GetCounter") @Action mutating func read(@In(1...2) thread: Int) throws {
-        try #when(phase[thread] == "start")
-        phase[thread] = "inc"
-        savedCounter[thread] = counter
+    // Upstream's Spec has no fairness, so every step may wait forever.
+    @TLAName("thread") @Process
+    private static func thread(@In(1...2) id: Int) async throws {
+        try await read(id)
+        try await write(id)
     }
 
-    @TLAName("IncCounter") @Action mutating func write(@In(1...2) thread: Int) throws {
-        try #when(phase[thread] == "inc")
-        phase[thread] = "done"
-        counter = savedCounter[thread] + 1
+    @TLAName("start") @Unfair @Step private mutating func read(_ id: Int) {
+        savedCounter[id] = counter
     }
 
-    // Reading is invisible in the atomic machine. Writing must perform the increment.
+    @TLAName("inc") @Unfair @Step private mutating func write(_ id: Int) {
+        counter = savedCounter[id] + 1
+    }
+
+    /// Reading is invisible in the atomic machine: a thread that has read is still at its start there.
+    var atomicPosition: TotalMap<Int, String> {
+        TotalMap(keys: 1...2) { id in position[id] == .finished ? "Done" : "start" }
+    }
+
+    // Writing must perform the increment.
     @TLAName("Refinement") @Refinement var atomic: AtomicCounter {
-        AtomicCounter(phase: phase.mapValues { $0 == "inc" ? "start" : $0 }, counter: counter)
+        AtomicCounter(counter: counter, position: SwiftTLA.formalProjection(atomicPosition))
     }
 }

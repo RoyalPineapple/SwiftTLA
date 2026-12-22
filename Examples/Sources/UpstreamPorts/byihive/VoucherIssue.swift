@@ -66,21 +66,19 @@ package struct VoucherIssueModel {
 
     var participants: Set<Participant> { holders.union(issuers) }
 
-    var allVouchersAreUnissued: Bool {
-        Set(voucherStatus.keys) == vouchers && voucherStatus.values.allSatisfy { $0 == .phantom }
-    }
-    var allLifecyclesAreInitial: Bool {
-        Set(lifecyclePhase.keys) == vouchers && lifecyclePhase.values.allSatisfy { $0 == .initial }
+    /// No voucher has been issued yet: upstream's
+    /// `vState = [v \in V |-> "phantom"] /\ vlcState = [v \in V |-> "init"]`.
+    var noVoucherIssued: Bool {
+        voucherStatus.values.allSatisfy { $0 == .phantom } && lifecyclePhase.values.allSatisfy { $0 == .initial }
     }
 
     @TLAName("VTPRcvPrepared") @Action mutating func providerRecordsPreparedPair(
         @In(\Self.holders) holder: Participant,
         @In(\Self.issuers) issuer: Participant) throws {
-        try #when(allVouchersAreUnissued)
-        try #when(allLifecyclesAreInitial)
+        try #when(noVoucherIssued)
         try #when(transactionProviderState == .initial)
-        try #when(messages.contains(Message.holderPrepared(vh: holder)))
-        try #when(messages.contains(Message.issuerPrepared(vi: issuer)))
+        try #when(messages.contains(.holderPrepared(vh: holder)))
+        try #when(messages.contains(.issuerPrepared(vi: issuer)))
         preparedParticipants.insert(holder)
         preparedParticipants.insert(issuer)
     }
@@ -93,7 +91,7 @@ package struct VoucherIssueModel {
         transactionProviderState = .done
         voucherStatus[voucher] = .valid
         lifecyclePhase[voucher] = .working
-        messages.insert(Message.issue)
+        messages.insert(.issue)
     }
 
     @TLAName("VTPAbort") @Action mutating func providerAbort(@In(\Self.vouchers) voucher: Voucher) throws {
@@ -101,68 +99,60 @@ package struct VoucherIssueModel {
         try #when(lifecyclePhase[voucher] == .initial)
         try #when(transactionProviderState == .initial)
         transactionProviderState = .done
-        messages.insert(Message.abort)
+        messages.insert(.abort)
     }
 
     @TLAName("HPrepare") @Action mutating func holderPrepare(@In(\Self.holders) holder: Participant) throws {
-        try #when(allVouchersAreUnissued)
-        try #when(allLifecyclesAreInitial)
+        try #when(noVoucherIssued)
         try #when(holderState[holder] == .waiting)
         holderState[holder] = .prepared
-        messages.insert(Message.holderPrepared(vh: holder))
+        messages.insert(.holderPrepared(vh: holder))
     }
 
     @TLAName("HChooseToAbort") @Action mutating func holderChooseToAbort(@In(\Self.holders) holder: Participant) throws {
-        try #when(allVouchersAreUnissued)
-        try #when(allLifecyclesAreInitial)
+        try #when(noVoucherIssued)
         try #when(holderState[holder] == .waiting)
         holderState[holder] = .aborted
     }
 
     @TLAName("HRcvIssueMsg") @Action mutating func holderReceivesIssue(@In(\Self.holders) holder: Participant) throws {
-        try #when(Set(voucherStatus.keys) == vouchers)
-        try #when(Set(lifecyclePhase.keys) == vouchers)
+        // Upstream also restates the type of vState and vlcState here, which their Swift types already prove.
         try #when(holderState[holder] == .waiting)
-        try #when(messages.contains(Message.issue))
+        try #when(messages.contains(.issue))
         holderState[holder] = .holding
     }
 
     @TLAName("HRcvAbortMsg") @Action mutating func holderReceivesAbort(@In(\Self.holders) holder: Participant) throws {
-        try #when(allVouchersAreUnissued)
-        try #when(allLifecyclesAreInitial)
+        try #when(noVoucherIssued)
         try #when(holderState[holder] == .waiting)
-        try #when(messages.contains(Message.abort))
+        try #when(messages.contains(.abort))
         holderState[holder] = .aborted
     }
 
     @TLAName("IPrepare") @Action mutating func issuerPrepare(@In(\Self.issuers) issuer: Participant) throws {
-        try #when(allVouchersAreUnissued)
-        try #when(allLifecyclesAreInitial)
+        try #when(noVoucherIssued)
         try #when(issuerState[issuer] == .waiting)
         issuerState[issuer] = .prepared
-        messages.insert(Message.issuerPrepared(vi: issuer))
+        messages.insert(.issuerPrepared(vi: issuer))
     }
 
     @TLAName("IChooseToAbort") @Action mutating func issuerChooseToAbort(@In(\Self.issuers) issuer: Participant) throws {
-        try #when(allVouchersAreUnissued)
-        try #when(allLifecyclesAreInitial)
+        try #when(noVoucherIssued)
         try #when(issuerState[issuer] == .waiting)
         issuerState[issuer] = .aborted
     }
 
     @TLAName("IRcvIssueMsg") @Action mutating func issuerReceivesIssue(@In(\Self.issuers) issuer: Participant) throws {
-        try #when(Set(voucherStatus.keys) == vouchers)
-        try #when(Set(lifecyclePhase.keys) == vouchers)
+        // Upstream also restates the type of vState and vlcState here, which their Swift types already prove.
         try #when(issuerState[issuer] == .waiting)
-        try #when(messages.contains(Message.issue))
+        try #when(messages.contains(.issue))
         issuerState[issuer] = .issued
     }
 
     @TLAName("IRcvAbortMsg") @Action mutating func issuerReceivesAbort(@In(\Self.issuers) issuer: Participant) throws {
-        try #when(allVouchersAreUnissued)
-        try #when(allLifecyclesAreInitial)
+        try #when(noVoucherIssued)
         try #when(issuerState[issuer] == .waiting)
-        try #when(messages.contains(Message.abort))
+        try #when(messages.contains(.abort))
         issuerState[issuer] = .aborted
     }
 

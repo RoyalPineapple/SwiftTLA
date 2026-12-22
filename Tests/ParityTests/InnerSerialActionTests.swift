@@ -10,7 +10,7 @@ struct InnerSerialActionTests {
     func seesNewlyQueuedOperation() throws {
         let scenario = try InnerSerialChecks.upstream.request
         var firstIssued = try #require(scenario.initialMachines().first)
-        let write = InnerSerialModel.RegisterValue(adr: .a1, val: .v1, op: "Wr")
+        let write = InnerSerialModel.RegisterValue(adr: .a1, val: .v1, op: .write)
         try firstIssued.send(.issueRequest(proc: .p1, req: write, reg: .r1))
         #expect(firstIssued.state.operationQueues[.p1].count == 1)
         #expect(firstIssued.state.operationOrder.isEmpty)
