@@ -127,6 +127,25 @@ struct CheckedOutputTLCTests {
         return try #require(result.models.first { $0.name.swift == name }, "\(result.diagnostics)")
     }
 
+    /// Each step leaves TLC's 32-bit integers from Int32.min. The export writes the model in words, so TLC
+    /// checks it instead of stopping with "Overflow when computing".
+    @Test(arguments: ["abs(value)", "value / -1", "-value"])
+    func stepsPastTheThirtyTwoBitBoundaryAreCheckedInWords(_ step: String) throws {
+        let model = try GateTests.model("""
+            @TLAModel struct Narrow {
+                private(set) var value = -2147483648
+                @Action mutating func overflow() { value = \(step) }
+            }
+            """)
+        #expect(try model.exported().tla.contains("INT64"))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (status, stdout, _) = try runTLC(model, in: directory)
+        #expect(status == 0, "\(stdout)")
+        #expect(!stdout.contains("Overflow when computing"), "\(stdout)")
+    }
+
     @Test func literalContext() throws {
         let start = "requestedEffects=<<>>,sent=FALSE"
         let end = "requestedEffects=<<[empty|->[items|-><<>>,names|-><<>>,status|->\"none\"]]>>,sent=TRUE"

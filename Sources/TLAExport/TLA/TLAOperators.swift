@@ -82,7 +82,7 @@ public enum TLAPrefixOperator: String, CaseIterable, Sendable {
     }
 
     /// A keyword operator needs a space before its operand; a symbol does not.
-    var isKeyword: Bool { rawValue.first!.isLetter }
+    var isKeyword: Bool { rawValue.first?.isLetter == true }
 }
 
 /// SANY's precedence range and associativity for one operator.

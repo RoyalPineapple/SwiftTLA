@@ -82,11 +82,11 @@ extension Translator {
     private func initialEvent(_ site: Int, _ detail: OrderedFailure, before: ArraySlice<InitialBinding>) -> TLA {
         let sorted = before.sorted { names.fields[$0.index].text < names.fields[$1.index].text }
         let prefix: [TLA] = sorted.map { binding in
-            .record([(TLAName("name")!, .string(names.fields[binding.index].text)), (TLAName("value")!, .name(binding.name))])
+            .record([(TLAName(known: "name"), .string(names.fields[binding.index].text)), (TLAName(known: "value"), .name(binding.name))])
         }
         return .record([
-            (TLAName("site")!, .int(site)), (TLAName("kind")!, .apply(detail.value, [.int(1)])),
-            (TLAName("operands")!, .apply(detail.value, [.int(2)])), (TLAName("before")!, .tuple(prefix))
+            (TLAName(known: "site"), .int(site)), (TLAName(known: "kind"), .apply(detail.value, [.int(1)])),
+            (TLAName(known: "operands"), .apply(detail.value, [.int(2)])), (TLAName(known: "before"), .tuple(prefix))
         ])
     }
 }
@@ -104,10 +104,10 @@ extension ExportedModule {
         guard let failure = checks.initialFailure else { return nil }
         var prefix = DeclarationNames.tlaDeclarationStem(identifiers.module.text + "__InitialFailureCheck")
         while tla.contains(prefix) || imports.values.contains(where: { $0.tla.contains(prefix) }) { prefix += "_" }
-        let name = TLAName(prefix)!
-        let start = TLAName(prefix + "__ProbeInit")!
-        let next = TLAName(prefix + "__ProbeNext")!
-        let state = TLAName(prefix + "__ProbeState")!
+        let name = TLAName(known: prefix)
+        let start = TLAName(known: prefix + "__ProbeInit")
+        let next = TLAName(known: prefix + "__ProbeNext")
+        let state = TLAName(known: prefix + "__ProbeState")
         let empty = TLA.infix(.and, .bool(false), .name(checks.initial))
         let initial = TLA.infix(.and, empty, .infix(.equal, .name(state), .int(0)))
         let step = TLA.infix(.and, .bool(false), .infix(.equal, .prime(.name(state)), .name(state)))
@@ -115,8 +115,8 @@ extension ExportedModule {
         var modules = [identifiers.module]
         if capturingRecord {
             guard let record = checks.initialFailureRecord else { return nil }
-            modules.append(TLAName("TLC")!)
-            assumption = .infix(.and, .call(TLAName("PrintT")!, [.name(record)]), assumption)
+            modules.append(TLAName(known: "TLC"))
+            assumption = .infix(.and, .call(TLAName(known: "PrintT"), [.name(record)]), assumption)
         }
         let probe = TLAModule(name: name, extending: modules, [
             .variables([state]), .assume(assumption),

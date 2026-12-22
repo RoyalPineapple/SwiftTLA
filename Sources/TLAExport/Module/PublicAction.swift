@@ -67,15 +67,15 @@ extension ExportedModule {
         let base = identifiers.module
         var prefix = DeclarationNames.tlaDeclarationStem(base.text + "__Expect\(index)")
         while tla.contains(prefix) || imports.values.contains(where: { $0.identifiers.module.text == prefix }) { prefix += "_" }
-        let name = TLAName(prefix)!
-        let sent = TLAName(prefix + "Sent")!
-        let initial = TLAName(prefix + "Init")!, next = TLAName(prefix + "Next")!
-        let invariant = TLAName(prefix + "Outcome")!, count = TLAName(prefix + "Cardinality")!
+        let name = TLAName(known: prefix)
+        let sent = TLAName(known: prefix + "Sent")
+        let initial = TLAName(known: prefix + "Init"), next = TLAName(known: prefix + "Next")
+        let invariant = TLAName(known: prefix + "Outcome"), count = TLAName(known: prefix + "Cardinality")
         let expected = try target.map(matches) ?? .bool(false)
         // The extra phase makes even a real self-loop distinct from its start.
         // Cardinality then rules out a second start or a second successor.
-        let distinct = TLA.field(.call(TLAName("TLCGet")!, [.string("stats")]), TLAName("distinct")!)
-        let probe = TLAModule(name: name, extending: [base, TLAName("TLC")!], [
+        let distinct = TLA.field(.call(TLAName(known: "TLCGet"), [.string("stats")]), TLAName(known: "distinct"))
+        let probe = TLAModule(name: name, extending: [base, TLAName(known: "TLC")], [
             .variables([sent]),
             .define(initial, as: .conjunction([try matches(start), .name(checks.initial), .infix(.equal, .name(sent), .bool(false))])),
             .define(next, as: .conjunction([.prefix(.not, .name(sent)), call, .infix(.equal, .prime(.name(sent)), .bool(true))])),

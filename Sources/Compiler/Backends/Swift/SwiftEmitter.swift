@@ -206,6 +206,18 @@ struct SwiftEmitter {
         return ordinal
     }
 
+    /// The case of `Property` that names `id`.
+    func propertyCase(_ id: PropertyID) throws -> String {
+        guard let name = propertyCases[id] else { throw unsupported("a property the layout does not hold") }
+        return name
+    }
+
+    /// The type the checker gave `binder`.
+    func bindingType(_ binder: BinderID) throws -> CompiledValueType {
+        guard let type = program.bindingTypes[binder] else { throw unsupported("a binding without a checked type") }
+        return type
+    }
+
     func unsupported(_ operation: String) -> CompilationDiagnostic {
         CompilationDiagnostic(
             code: .unsupportedGeneratedValueShape, stage: .validation,
