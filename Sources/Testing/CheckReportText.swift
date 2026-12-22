@@ -16,7 +16,7 @@ enum CheckReportText {
             "Fairness: " + (report.fairnessAssumed.map(list) ?? "not known: the check crashed before the search began"),
             "State limit: \(report.maximumStates)"
         ] + (report.bounds.isEmpty ? [] : ["Bounded: " + list(report.bounds)])
-          + (report.recovery.map { ["Recovered: \($0.reason.rawValue); the concrete search had \($0.budget) states left"] } ?? [])))
+          + (report.recovery.map { ["Searched concrete states: " + $0.reason.rawValue] } ?? [])))
         if let roles = report.linkedRoles {
             let descriptions = roles.map { role in
                 var scope = "\(role.name) · \(role.states) local states · \(role.edges) interactions"
@@ -31,7 +31,8 @@ enum CheckReportText {
             sections.append(lines("Linked members", descriptions))
         }
         if let keys = report.exploredKeys, let transitions = report.transitions, let depth = report.depth {
-            var reached = ["Parent keys: \(keys)", "Transitions: \(transitions)", "Depth: \(depth)"]
+            var reached = ["Explored keys: \(keys), each a class of equivalent linked states, not a count of reached states",
+                           "Transitions: \(transitions)", "Depth: \(depth)"]
             if report.replayedLinkedWitnesses == true { reached.append("Witnesses replayed on the concrete model") }
             sections.append(lines("Reached", reached))
         } else if let states = report.distinctStates, let transitions = report.transitions, let depth = report.depth {

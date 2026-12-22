@@ -13,10 +13,25 @@ import SwiftTLA
 struct ReductionStorage: LinkedReductionStore {
     @TaskLocal static var overrideRoot: URL?
 
-    static var local: Self {
-        let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
-        return Self(root: overrideRoot ?? directory.appendingPathComponent(".build/swifttla/reductions", isDirectory: true))
+    /// The store under the working directory's `.build`, or nil when there is none: the check then keeps its classes
+    /// in memory and creates no build directory.
+    static var local: Self? {
+        local(in: URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true))
     }
+
+    static func local(in directory: URL) -> Self? {
+        if let overrideRoot { return Self(root: overrideRoot) }
+        let build = directory.appendingPathComponent(".build", isDirectory: true)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: build.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            return nil
+        }
+        return Self(root: build.appendingPathComponent("swifttla/reductions", isDirectory: true))
+    }
+
+    /// How long a reader waits for a key another checker holds before it goes on without the store, in microseconds.
+    /// The store only saves work: a check is correct with or without it.
+    private static let lockWait: UInt64 = 10_000_000
     func digest(_ behavior: Data) -> String {
         SHA256.hash(data: behavior).map { String(format: "%02x", $0) }.joined()
     }
@@ -148,6 +163,7 @@ struct ReductionStorage: LinkedReductionStore {
         // O_NONBLOCK governs open, not flock. A lock held by another
         // process must not prevent a cancelled check from leaving the wait.
         var delay: useconds_t = 250
+        var waited: UInt64 = 0
         while flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
             let code = errno
             if Task.isCancelled {
@@ -159,7 +175,12 @@ struct ReductionStorage: LinkedReductionStore {
                 close(descriptor)
                 return -1
             }
+            guard waited < Self.lockWait else {
+                close(descriptor)
+                return -1
+            }
             usleep(delay)
+            waited += UInt64(delay)
             delay = min(delay * 2, 10_000)
         }
         return descriptor
