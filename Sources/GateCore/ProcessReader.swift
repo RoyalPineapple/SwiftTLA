@@ -831,8 +831,9 @@ struct ProcessReader {
                     }
                 } ?? true))
             guard let body else { continue }
-            // The machine checks the sites read from syntax; the export checks the resolved statements.
-            guard Set(body.flatMap(\.assertionSites)) == sites.assertions else {
+            // The machine checks the sites read from syntax; the export checks the resolved statements. Both ask
+            // `Gate.runsAsStatement` and `Gate.Assertion`. A turn the sites refuse is reported by the authoring pass.
+            guard sites.refused != nil || Set(body.flatMap(\.assertionSites)) == sites.assertions else {
                 throw expressions.refuse(step.name, "SwiftTLA read this turn's assertions two ways and they disagree. Please report it.")
             }
             let position = shape.positions.cases[index].text

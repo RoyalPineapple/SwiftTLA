@@ -19,6 +19,49 @@ struct TurnReadingTests {
             """, file: "M.swift")
     }
 
+    @Test("A throwing helper that asserts is a statement helper, called from a step")
+    func throwingHelperFromAStep() throws {
+        let result = check("""
+            @Process private static func run() async throws { try await a() }
+            @Step private mutating func a() throws { try bump() }
+            private mutating func bump() throws {
+                assert(count < 3)
+                count += 1
+            }
+            """)
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let turn = try #require(result.models.first?.processes.first?.plan?.turns.first)
+        #expect(turn.assertions.count == 1)
+    }
+
+    @Test("A throwing helper that asserts is a statement helper, called from an inferred region")
+    func throwingHelperFromARegion() throws {
+        let result = check("""
+            @Process private static func run() async throws {
+                try await a()
+                try bump()
+            }
+            @Step private mutating func a() { flag = true }
+            private mutating func bump() throws {
+                assert(count < 3)
+                count += 1
+            }
+            """)
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let turns = try #require(result.models.first?.processes.first?.plan?.turns)
+        #expect(turns.map(\.assertions.count) == [0, 1])
+    }
+
+    @Test("A helper with a typed throws is refused with its reason")
+    func typedThrowsHelper() {
+        let found = check("""
+            @Process private static func run() async throws { try await a() }
+            @Step private mutating func a() throws { try bump() }
+            private mutating func bump() throws(Never) { count += 1 }
+            """).diagnostics.map(\.message)
+        #expect(found.contains("A helper says no with `try #when`: write `throws` without an error type."), "\(found)")
+    }
+
     #if os(macOS) || os(Linux)
     @Test("A procedure that never returns still has its continuation read")
     func continuationAfterAnEndlessProcedure() async {
