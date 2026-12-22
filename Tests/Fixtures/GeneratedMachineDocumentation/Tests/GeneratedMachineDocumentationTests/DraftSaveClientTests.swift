@@ -254,9 +254,9 @@ struct DraftSaveClientTests {
 }
 
 private actor DraftSaveServiceProbe {
-    private(set) var received: [DraftSaveRequest] = []
+    private(set) var received: [DraftSave.Output] = []
 
-    func completion(for request: DraftSaveRequest) -> DraftSaveClient.Event {
+    func completion(for request: DraftSave.Output) -> DraftSaveClient.Event {
         received.append(request)
         switch request {
         case .write(let id, _): return .completed(request: id)
@@ -269,9 +269,9 @@ private final class DraftSaveTransport {
     enum Failure: Error, Equatable { case full }
 
     var persisted: Data?
-    var writes: [DraftSaveRequest] = []
+    var writes: [DraftSave.Output] = []
     var failPersistence = false
-    var onWrite: ((DraftSaveRequest) -> Void)?
+    var onWrite: ((DraftSave.Output) -> Void)?
 
     func open(restoring data: Data? = nil) throws -> DraftSaveClient {
         try DraftSaveClient(restoring: data, persist: { bytes in

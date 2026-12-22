@@ -126,7 +126,7 @@ final class CameraAdoptionProofTests: XCTestCase {
             var kept: [Int] = []
             var phaseWhenStopped: CameraWorkflow.Phase?
             var phase: () -> CameraWorkflow.Phase? = { nil }
-            func handle(_ effect: CameraEffects) {
+            func handle(_ effect: CameraWorkflow.Output) {
                 switch effect {
                 case .stopWriter(let attempt): stopped.append(attempt); phaseWhenStopped = phase()
                 case .keepClip(let attempt): kept.append(attempt)

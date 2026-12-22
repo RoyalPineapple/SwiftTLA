@@ -9,13 +9,13 @@ No test can answer that: a test stops, and the question is about forever. This c
 You pay and get a number. You wait. When your number comes up, you get your sandwich and leave.
 
 ```swift
-@Outputs
-enum Counter: Hashable, Sendable {
-    case sandwich(ticket: Int)
-}
-
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct Deli {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case sandwich(ticket: Int)
+    }
+
     private(set) var nextTicket = 0
     private(set) var nowServing = 0
 

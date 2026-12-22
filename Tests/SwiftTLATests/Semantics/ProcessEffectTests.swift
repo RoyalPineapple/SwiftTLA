@@ -50,7 +50,7 @@ struct ProcessEffectTests {
     @MainActor
     @Test("A send runs the input, then the process's turns until none can run, and the handler gets each output then")
     func handlerReceivesTheStepRequest() throws {
-        var received: [(output: JobEffect, current: Int)] = []
+        var received: [(output: JobWorker.Output, current: Int)] = []
         let session = try JobWorker.Machine.makeMachine().connect { output, state in
             received.append((output: output, current: state.current))
         }
@@ -87,9 +87,10 @@ struct ProcessEffectTests {
     @Test("A request between the steps of a process is an error")
     func rejectsRequestBetweenSteps() {
         let source = """
-        @Outputs enum Report: Hashable, Sendable { case done }
-        @TLAModel(outputs: Report.self)
+        @TLAModel
         struct Reporter {
+            @Outputs enum Output: Hashable, Sendable { case done }
+
             private(set) var count = 0
             @Action mutating func bump() { count += 1 }
             @Process private static func run() async throws {

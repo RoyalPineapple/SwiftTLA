@@ -30,7 +30,7 @@ actor DeliveryWorker {
     }
 
     /// The runtime traps when the caller is not on this actor.
-    func record(_ command: DeliveryCommand) {
+    func record(_ command: EnumEffectDelivery.Output) {
         preconditionIsolated()
         records.append(DeliveryRecord(command: command, stage: stage, onMainThread: false))
     }

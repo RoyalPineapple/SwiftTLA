@@ -5,7 +5,7 @@ import Testing
 /// model `LiveExecution` decides (`sessionAdmission(connected:running:)`). The run in progress goes on.
 @MainActor
 struct ReentrantEffectSendTests {
-    private let begun: [DeliveryCommand] = [.open(channel: 0), .label(name: "ready", urgent: true), .close]
+    private let begun: [EnumEffectDelivery.Output] = [.open(channel: 0), .label(name: "ready", urgent: true), .close]
 
     @Test("a handler that sends gets an error, and the outer send delivers the rest of its requests")
     func sendInsideAHandlerIsRefused() throws {

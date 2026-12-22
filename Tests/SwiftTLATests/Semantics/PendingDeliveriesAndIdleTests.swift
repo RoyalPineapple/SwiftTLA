@@ -114,9 +114,6 @@ struct PendingDeliveriesAndIdleTests {
             import SwiftTLA
             import SwiftTLAMacros
 
-            @Outputs enum PhoneOut: Hashable, Sendable { case pairRequest }
-            @Outputs enum DeviceOut: Hashable, Sendable { case accepted }
-
             \(WiredSystemSourceFixture.phone)
 
             \(WiredSystemSourceFixture.device)

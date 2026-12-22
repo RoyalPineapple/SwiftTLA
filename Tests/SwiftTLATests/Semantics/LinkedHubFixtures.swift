@@ -2,8 +2,10 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// A light that says when it switches.
-@TLAModel(outputs: HubLightOut.self)
+@TLAModel
 struct HubLight {
+    @Outputs enum Output: Hashable, Sendable { case switched(on: Bool) }
+
     private(set) var on = false
 
     @Action mutating func toggle() {
@@ -11,8 +13,6 @@ struct HubLight {
         outputs.switched(on: on)
     }
 }
-
-@Outputs enum HubLightOut: Hashable, Sendable { case switched(on: Bool) }
 
 @TLAModel
 struct LinkedHub {
@@ -36,7 +36,7 @@ struct LinkedHub {
     }
 
     @Outputs(of: \Self.$lights)
-    private mutating func lightSaid(_ output: HubLightOut, from id: MemberID<HubLight>) {
+    private mutating func lightSaid(_ output: HubLight.Output, from id: MemberID<HubLight>) {
         switch output {
         case .switched(let on):
             if on { lit.insert(id) } else { lit.remove(id) }

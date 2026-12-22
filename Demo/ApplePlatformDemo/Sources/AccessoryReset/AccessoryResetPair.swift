@@ -12,24 +12,19 @@ import SwiftTLAMacros
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
 macro PortModel() = #externalMacro(module: "AccessoryModelPlugin", type: "AccessoryModelPlugin.ModelMacro")
 
-@Outputs
-enum ResetHubEffect: Sendable {
-    case linkLost
-}
-
-@Outputs
-enum ResetAccessoryEffect: Sendable {
-    case requestLink
-}
-
 /// A hub and an accessory, checked together: one model that holds both as members.
 ///
 /// A hub reset can leave the accessory connected to a hub that has no power. The fix is the reset notice: once it is
 /// installed, every reset tells the accessory that its link is lost.
 @PortModel
 struct AccessoryResetPair {
-    @TLAModel(outputs: ResetHubEffect.self)
+    @TLAModel
     struct Hub {
+        @Outputs
+        enum Output: Sendable {
+            case linkLost
+        }
+
         fileprivate(set) var powered = false
         fileprivate(set) var sendsResetNotice = false
 
@@ -57,8 +52,13 @@ struct AccessoryResetPair {
         }
     }
 
-    @TLAModel(outputs: ResetAccessoryEffect.self)
+    @TLAModel
     struct Accessory {
+        @Outputs
+        enum Output: Sendable {
+            case requestLink
+        }
+
         fileprivate(set) var connected = false
 
         @Action mutating func connect() throws {
@@ -94,7 +94,7 @@ struct AccessoryResetPair {
 
     /// The accessory's request reaches the hub inside the connect: a hub without power refuses it, and so the connect.
     @Outputs(of: \Self.accessory)
-    private mutating func accessorySaid(_ output: ResetAccessoryEffect) throws {
+    private mutating func accessorySaid(_ output: Accessory.Output) throws {
         switch output {
         case .requestLink: try hub.linkRequested()
         }
@@ -102,7 +102,7 @@ struct AccessoryResetPair {
 
     /// A notice is always taken, inside the hub's step.
     @Outputs(of: \Self.hub)
-    private mutating func hubSaid(_ output: ResetHubEffect) {
+    private mutating func hubSaid(_ output: Hub.Output) {
         switch output {
         case .linkLost: accessory.linkLost()
         }

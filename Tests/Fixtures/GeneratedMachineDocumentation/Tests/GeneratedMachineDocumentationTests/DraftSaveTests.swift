@@ -39,7 +39,7 @@ struct DraftSaveTests {
 
         let edit: DraftSave.Action = .edit
         let acknowledge: DraftSave.Action = .acknowledged(request: 1)
-        var requests: [DraftSaveRequest] = []
+        var requests: [DraftSave.Output] = []
         let session = restored.connect { request, _ in requests.append(request) }
         defer { session.close() }
         try session.send(edit)

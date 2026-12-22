@@ -160,7 +160,7 @@ struct WiredSystemTests {
     func handlerCallsUnknownAction() throws {
         let result = try typeCheck(WiredSystemSourceFixture.source(body: [WiredSystemSourceFixture.tapPair, """
             @Outputs(of: \\Self.phone)
-            private mutating func phoneSaid(_ output: PhoneOut) throws {
+            private mutating func phoneSaid(_ output: Phone.Output) throws {
                 switch output {
                 case .pairRequest: try device.sleep()
                 }
@@ -198,9 +198,6 @@ struct WiredSystemTests {
         import SwiftTLA
         import SwiftTLAMacros
 
-        @Outputs enum PhoneOut: Hashable, Sendable { case pairRequest }
-        @Outputs enum DeviceOut: Hashable, Sendable { case accepted }
-
         \(WiredSystemSourceFixture.phone)
 
         \(WiredSystemSourceFixture.device)
@@ -237,7 +234,7 @@ struct WiredSystemTests {
         let result = try typeCheckAcrossFiles(body: [WiredSystemSourceFixture.tapPair, WiredSystemSourceFixture.phoneSaid,
             """
             @Outputs(of: \\Self.device)
-            private mutating func deviceSaid(_ output: DeviceOut) {
+            private mutating func deviceSaid(_ output: Device.Output) {
                 switch output {
                 }
             }
@@ -273,7 +270,7 @@ struct WiredSystemTests {
     func twoHandlers() {
         expectDiagnostic(WiredSystemSourceFixture.source(extra: """
             @Outputs(of: \\Self.device)
-            private mutating func deviceAgain(_ output: DeviceOut) {
+            private mutating func deviceAgain(_ output: Device.Output) {
                 switch output {
                 case .accepted: break
                 }
@@ -286,17 +283,17 @@ struct WiredSystemTests {
         expectDiagnostic(WiredSystemSourceFixture.source(body: [WiredSystemSourceFixture.tapPair,
             WiredSystemSourceFixture.phoneSaid, """
             @Outputs(of: \\Self.device)
-            private mutating func deviceSaid(_ output: DeviceOut, again: Bool) {}
+            private mutating func deviceSaid(_ output: Device.Output, again: Bool) {}
             """].joined(separator: "\n")), "one parameter, the member's output")
         expectDiagnostic(WiredSystemSourceFixture.source(body: [WiredSystemSourceFixture.tapPair,
             WiredSystemSourceFixture.phoneSaid, """
             @Outputs(of: \\Self.device)
-            private mutating func deviceSaid(_ output: DeviceOut) async {}
+            private mutating func deviceSaid(_ output: Device.Output) async {}
             """].joined(separator: "\n")), "one parameter, the member's output")
         expectDiagnostic(WiredSystemSourceFixture.source(body: [WiredSystemSourceFixture.tapPair,
             WiredSystemSourceFixture.phoneSaid, """
             @Outputs(of: \\Self.device, capacity: 2)
-            private mutating func deviceSaid(_ output: DeviceOut) {
+            private mutating func deviceSaid(_ output: Device.Output) {
                 switch output {
                 case .accepted: break
                 }

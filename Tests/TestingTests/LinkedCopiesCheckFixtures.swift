@@ -13,7 +13,7 @@ struct LinkedCopiesRoom {
     }
 
     @Outputs(of: \Self.$lamps)
-    private mutating func lampSaid(_ output: CopiesLampOut, from id: MemberID<CopiesLamp>) {
+    private mutating func lampSaid(_ output: CopiesLamp.Output, from id: MemberID<CopiesLamp>) {
         switch output {
         case .switched(let on): answered = on && $lamps[id] != nil
         }

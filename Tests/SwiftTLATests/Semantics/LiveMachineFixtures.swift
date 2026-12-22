@@ -4,14 +4,14 @@ import SwiftTLAMacros
 // Models an application runs with `send` and `connect`: one with a linked member, and one without members whose
 // process changes its state after an output.
 
-@Outputs enum DoorButtonOut: Hashable, Sendable {
-    case clicked
-    case pressed
-}
-
 /// Clicks, then asks the chime to ring.
-@TLAModel(outputs: DoorButtonOut.self)
+@TLAModel
 struct DoorButton {
+    @Outputs enum Output: Hashable, Sendable {
+        case clicked
+        case pressed
+    }
+
     fileprivate(set) var presses = 0
 
     @Action mutating func press() throws {
@@ -22,11 +22,11 @@ struct DoorButton {
     }
 }
 
-@Outputs enum ChimeOut: Hashable, Sendable { case rang(count: Int) }
-
 /// Rings and says how often it has rung. A muted chime refuses to ring.
-@TLAModel(outputs: ChimeOut.self)
+@TLAModel
 struct Chime {
+    @Outputs enum Output: Hashable, Sendable { case rang(count: Int) }
+
     fileprivate(set) var rings = 0
     fileprivate(set) var muted = false
 
@@ -41,14 +41,14 @@ struct Chime {
     }
 }
 
-@Outputs enum DoorbellOut: Hashable, Sendable {
-    case clicked
-    case rang(count: Int)
-}
-
 /// A button and a linked chime, whose door holds one message. Both the click and the ring leave the model.
-@TLAModel(outputs: DoorbellOut.self)
+@TLAModel
 struct Doorbell {
+    @Outputs enum Output: Hashable, Sendable {
+        case clicked
+        case rang(count: Int)
+    }
+
     @Owned private(set) var button = DoorButton()
     @Linked var chime = Chime()
 
@@ -61,7 +61,7 @@ struct Doorbell {
     }
 
     @Outputs(of: \Self.button)
-    private mutating func buttonSaid(_ output: DoorButtonOut) throws {
+    private mutating func buttonSaid(_ output: DoorButton.Output) throws {
         switch output {
         case .clicked: outputs.clicked()
         case .pressed: try $chime.send(.ring)
@@ -69,21 +69,21 @@ struct Doorbell {
     }
 
     @Outputs(of: \Self.$chime)
-    private mutating func chimeSaid(_ output: ChimeOut) {
+    private mutating func chimeSaid(_ output: Chime.Output) {
         switch output {
         case .rang(let count): outputs.rang(count: count)
         }
     }
 }
 
-@Outputs enum KettleOut: Hashable, Sendable {
-    case started
-    case boiled
-}
-
 /// Says it started as soon as it is switched on; its process boils the water in a later turn.
-@TLAModel(outputs: KettleOut.self)
+@TLAModel
 struct Kettle {
+    @Outputs enum Output: Hashable, Sendable {
+        case started
+        case boiled
+    }
+
     fileprivate(set) var on = false
     fileprivate(set) var boiling = false
 

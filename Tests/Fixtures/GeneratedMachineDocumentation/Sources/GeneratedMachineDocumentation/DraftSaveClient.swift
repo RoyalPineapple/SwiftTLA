@@ -34,13 +34,13 @@ public final class DraftSaveClient {
     @ObservationIgnored private var journal: Journal
     private var machine: DraftSave.Machine
     private let persist: (Data) throws -> Void
-    private let issue: (DraftSaveRequest) -> Void
+    private let issue: (DraftSave.Output) -> Void
 
     public var state: DraftSave.State { machine.state }
     public var snapshot: DraftSave.Machine.Snapshot { machine.snapshot }
 
     public init(restoring data: Data? = nil, persist: @escaping (Data) throws -> Void,
-                issue: @escaping (DraftSaveRequest) -> Void) throws {
+                issue: @escaping (DraftSave.Output) -> Void) throws {
         journal = try Self.readJournal(data)
         machine = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
         self.persist = persist
@@ -93,7 +93,7 @@ public final class DraftSaveClient {
         }
     }
 
-    private var pendingWrites: [DraftSaveRequest] {
+    private var pendingWrites: [DraftSave.Output] {
         [(state.firstRequest, state.firstRevision), (state.secondRequest, state.secondRevision)]
             .filter { $0.0 != 0 }
             .map { .write(request: $0.0, revision: $0.1) }

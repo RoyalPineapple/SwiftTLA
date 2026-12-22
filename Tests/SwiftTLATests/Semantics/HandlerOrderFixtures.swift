@@ -4,8 +4,9 @@ import SwiftTLAMacros
 // One press sends three notes to a linked recorder. The bell's handler calls the owned chime, whose handler sends 1,
 // then sends 3 itself; the press sends 2 after the bell. The recorder answers in inbox order: 1, 3, 2.
 
-@TLAModel(outputs: OrderBellOut.self)
+@TLAModel
 struct OrderBell {
+    @Outputs enum OrderBellOut: Hashable, Sendable { case ring }
     private(set) var rings = 0
 
     @Action mutating func press() throws {
@@ -15,10 +16,9 @@ struct OrderBell {
     }
 }
 
-@Outputs enum OrderBellOut: Hashable, Sendable { case ring }
-
-@TLAModel(outputs: OrderRecorderOut.self)
+@TLAModel
 struct OrderRecorder {
+    @Outputs enum OrderRecorderOut: Hashable, Sendable { case noted(value: Int) }
     private(set) var notes = 0
 
     @Action mutating func note(@In(1...3) value: Int) {
@@ -27,10 +27,9 @@ struct OrderRecorder {
     }
 }
 
-@Outputs enum OrderRecorderOut: Hashable, Sendable { case noted(value: Int) }
-
-@TLAModel(outputs: OrderChimeOut.self)
+@TLAModel
 struct OrderChime {
+    @Outputs enum OrderChimeOut: Hashable, Sendable { case chimed }
     private(set) var heard = 0
 
     @Action mutating func hear() {
@@ -38,8 +37,6 @@ struct OrderChime {
         outputs.chimed()
     }
 }
-
-@Outputs enum OrderChimeOut: Hashable, Sendable { case chimed }
 
 /// `heard` keeps the notes in the order the recorder answered them.
 @TLAModel
@@ -55,7 +52,7 @@ struct OrderChainPanel {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: OrderBellOut) throws {
+    private mutating func bellSaid(_ output: OrderBell.OrderBellOut) throws {
         switch output {
         case .ring:
             chime.hear()
@@ -64,14 +61,14 @@ struct OrderChainPanel {
     }
 
     @Outputs(of: \Self.chime)
-    private mutating func chimeSaid(_ output: OrderChimeOut) throws {
+    private mutating func chimeSaid(_ output: OrderChime.OrderChimeOut) throws {
         switch output {
         case .chimed: try $recorder.send(.note(value: 1))
         }
     }
 
     @Outputs(of: \Self.$recorder)
-    private mutating func recorderSaid(_ output: OrderRecorderOut) {
+    private mutating func recorderSaid(_ output: OrderRecorder.OrderRecorderOut) {
         switch output {
         case .noted(let value): heard = heard * 10 + value
         }

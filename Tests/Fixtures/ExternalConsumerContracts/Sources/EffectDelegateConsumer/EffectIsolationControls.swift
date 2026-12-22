@@ -1,7 +1,7 @@
 import Foundation
 import SwiftTLA
 
-let expectedRecorderRequests: [DeviceCommand] = [
+let expectedRecorderRequests: [Recorder.Output] = [
     .stopWriter(attempt: 7), .stopWriter(attempt: 8), .mark(name: "finished", enabled: true)
 ]
 
@@ -12,7 +12,7 @@ func recordBoundary(_ message: String) {
 
 @MainActor
 func exerciseWired() throws {
-    var observed: [DeviceCommand] = []
+    var observed: [RecorderLink.Output] = []
     var attempts: [Int] = []
     let session = try RecorderLink.Machine.makeMachine().connect { output, state in
         observed.append(output)
@@ -20,14 +20,17 @@ func exerciseWired() throws {
     }
     try session.send(.start)
     // The sender's mark and the receiver's three requests leave with the one step of `start`, in the order made.
-    guard observed == [.mark(name: "queued", enabled: true)] + expectedRecorderRequests, attempts == [8, 8, 8, 8]
+    let expected: [RecorderLink.Output] = [
+        .mark(name: "queued", enabled: true), .stopWriter(attempt: 7), .stopWriter(attempt: 8), .mark(name: "finished", enabled: true)
+    ]
+    guard observed == expected, attempts == [8, 8, 8, 8]
     else { throw ContractError.failed }
     recordBoundary("wired-main delivered in order after each step")
 }
 
 actor RecorderWorker {
     func exerciseActorNeutral() throws {
-        var observed: [DeviceCommand] = []
+        var observed: [Recorder.Output] = []
         let session = try Recorder.Machine.makeMachine().connect { command, _ in
             self.preconditionIsolated()
             observed.append(command)

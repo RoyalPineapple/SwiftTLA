@@ -260,9 +260,10 @@ sees its writes. It may compute a value, mutate state when it is `private
 mutating`, and use plain Swift recursion, local functions and closure
 parameters.
 
-Declare outputs as an `@Outputs` enum: each case is one output. `@Outputs` on
-anything else, such as a protocol, is an error. Name the enum on the model with
-`@TLAModel(outputs: CameraEffects.self)`. The methods on `outputs` take the declared payload types and observe the values at the request
+Declare outputs as an `@Outputs` enum inside the model's struct: each case is one
+output. A model has at most one, of any name (`Output` reads best), and a model
+holding it names it `Camera.Output`. `@Outputs` on anything else, such as a
+protocol or an enum outside a `@TLAModel` struct, is an error. The methods on `outputs` take the declared payload types and observe the values at the request
 site. An `@Action` or a `@Step` of the `@Process` requests outputs. The
 requests of a step belong to that step and are delivered after it. A request in the process function or in an `async`
 helper, between steps, is an error: "Request an output inside a step. Code between steps is only order." A connected session delivers requests in issue order after a successful

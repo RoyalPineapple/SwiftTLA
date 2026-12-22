@@ -151,7 +151,13 @@ extension FormalNameExpansion {
         case "Outputs":
             // `@Outputs` alone declares a model's outputs on an enum; `@Outputs(of:)` marks a method that takes a
             // member's outputs.
-            if node.arguments == nil { return try OutputsEnum.expansion(of: node, providingPeersOf: declaration, in: context) }
+            if node.arguments == nil {
+                if let enumeration = declaration.as(EnumDeclSyntax.self), !isModelStruct(context.lexicalContext.first) {
+                    throw SourceParseDiagnostic(message: "Declare the @Outputs enum '\(enumeration.name.text)' inside its "
+                        + "@TLAModel struct: a model's outputs belong to the model.", source: node)
+                }
+                return try OutputsEnum.expansion(of: node, providingPeersOf: declaration, in: context)
+            }
             guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 throw SourceParseDiagnostic(message: "Put @Outputs(of: \\Self.member) on a method of a @TLAModel struct.",
                     source: node)

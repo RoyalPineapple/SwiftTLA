@@ -4,36 +4,29 @@ import SwiftTLAMacros
 // The Bluetooth radio and one peripheral as SwiftTLA models, checked alone and together in `BluetoothLink`.
 // CoreBluetooth callbacks and user taps arrive as actions; the outputs ask for CoreBluetooth calls.
 
-@Outputs
-public enum CentralEffect: Sendable {
-    case startScanning, stopScanning
-    /// Opens the connection that a device asked for. `connect` is a call on the central manager.
-    case openConnection
-    /// Tells the device that its connection is gone, or was refused. `BluetoothLink` hands it to the device.
-    case connectionsLost
-}
-
-@Outputs
-public enum DeviceEffect: Sendable {
-    /// Asks the central to open a connection. `BluetoothLink` hands it to the central.
-    case requestLink
-    case closeConnection, discoverServices
-}
-
-/// What leaves `BluetoothLink`: the calls on CoreBluetooth that the central and the device ask for.
-@Outputs
-public enum BluetoothLinkEffect: Sendable {
-    case startScanning, stopScanning, openConnection, closeConnection, discoverServices
-}
-
 /// The central (the radio) and one device, checked together: one model that holds both as members.
 ///
 /// The rule of the two: a device that is not disconnected needs a powered radio.
 /// The two models are also checked alone. Only together do they show a radio that goes away without telling the device.
-@TLAModel(outputs: BluetoothLinkEffect.self)
+@TLAModel
 public struct BluetoothLink {
-    @TLAModel(outputs: CentralEffect.self)
+    /// What leaves `BluetoothLink`: the calls on CoreBluetooth that the central and the device ask for.
+    @Outputs
+    public enum Output: Sendable {
+        case startScanning, stopScanning, openConnection, closeConnection, discoverServices
+    }
+
+    @TLAModel
     public struct Central {
+        @Outputs
+        public enum Output: Sendable {
+            case startScanning, stopScanning
+            /// Opens the connection that a device asked for. `connect` is a call on the central manager.
+            case openConnection
+            /// Tells the device that its connection is gone, or was refused. `BluetoothLink` hands it to the device.
+            case connectionsLost
+        }
+
         public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case unknown, resetting, unsupported, unauthorized, poweredOff, poweredOn, scanning
 
@@ -101,8 +94,15 @@ public struct BluetoothLink {
         @Reachable var canScan: Bool { phase == .scanning }
     }
 
-    @TLAModel(outputs: DeviceEffect.self)
+    @TLAModel
     public struct Device {
+        @Outputs
+        public enum Output: Sendable {
+            /// Asks the central to open a connection. `BluetoothLink` hands it to the central.
+            case requestLink
+            case closeConnection, discoverServices
+        }
+
         public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case disconnected, connecting, connected, discovering, ready, disconnecting
             public static var defaultValue: Self { .disconnected }
@@ -222,7 +222,7 @@ public struct BluetoothLink {
 
     /// A device's request reaches the central inside the device's step: the central opens the connection or refuses.
     @Outputs(of: \Self.central)
-    private mutating func centralSaid(_ output: CentralEffect) throws {
+    private mutating func centralSaid(_ output: Central.Output) throws {
         switch output {
         case .startScanning: outputs.startScanning()
         case .stopScanning: outputs.stopScanning()
@@ -233,7 +233,7 @@ public struct BluetoothLink {
     }
 
     @Outputs(of: \Self.device)
-    private mutating func deviceSaid(_ output: DeviceEffect) {
+    private mutating func deviceSaid(_ output: Device.Output) {
         switch output {
         case .requestLink: central.linkRequested()
         case .closeConnection: outputs.closeConnection()

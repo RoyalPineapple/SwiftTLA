@@ -127,14 +127,14 @@ struct NestedWiredModelTests {
                 }
 
                 @Outputs(of: \\Self.handset)
-                private mutating func handsetSaid(_ output: HandsetOut) throws {
+                private mutating func handsetSaid(_ output: Handset.Output) throws {
                     switch output {
                     case .request: try $device.send(.pairRequested)
                     }
                 }
 
                 @Outputs(of: \\Self.$device)
-                private mutating func deviceSaid(_ output: DeviceOut) throws {
+                private mutating func deviceSaid(_ output: Device.Output) throws {
                     switch output {
                     case .accepted: try handset.paired()
                     }
@@ -227,15 +227,13 @@ struct NestedWiredModelTests {
         import SwiftTLA
         import SwiftTLAMacros
 
-        @Outputs enum PhoneOut: Hashable, Sendable { case pairRequest }
-        @Outputs enum DeviceOut: Hashable, Sendable { case accepted }
-        @Outputs enum HandsetOut: Hashable, Sendable { case request }
-
         \(WiredSystemSourceFixture.phone)
 
         /// Takes every request: a refused one would fail `NoUnacceptedMessage`.
-        @TLAModel(outputs: DeviceOut.self)
+        @TLAModel
         struct Device {
+            @Outputs enum Output: Hashable, Sendable { case accepted }
+
             fileprivate(set) var checking = false
             @Action mutating func pairRequested() {
                 if !checking {
@@ -245,8 +243,10 @@ struct NestedWiredModelTests {
             }
         }
 
-        @TLAModel(outputs: HandsetOut.self)
+        @TLAModel
         struct Handset {
+            @Outputs enum Output: Hashable, Sendable { case request }
+
             @Owned private(set) var phone = Phone()
 
             @Action mutating func tapPair() throws {
@@ -258,7 +258,7 @@ struct NestedWiredModelTests {
             }
 
             @Outputs(of: \\Self.phone)
-            private mutating func phoneSaid(_ output: PhoneOut) {
+            private mutating func phoneSaid(_ output: Phone.Output) {
                 switch output {
                 case .pairRequest: outputs.request()
                 }
@@ -281,7 +281,7 @@ struct NestedWiredModelTests {
                 }
 
                 @Outputs(of: \\Self.handset)
-                private mutating func handsetSaid(_ output: HandsetOut) {
+                private mutating func handsetSaid(_ output: Handset.Output) {
                     switch output {
                     }
                 }

@@ -6,7 +6,7 @@ import Testing
 struct OutputHandlerHeaderTests {
     private static let linked = #"@Outputs(of: \Self.$chime)"#
     private static let owned = #"@Outputs(of: \Self.bell)"#
-    private static let signature = "private mutating func chimeSaid(_ output: LinkedChimeOut)"
+    private static let signature = "private mutating func chimeSaid(_ output: LinkedChime.Output)"
     private static let signatureDiagnostic = #"Write a handler as @Outputs(of: \.member) mutating func name(_ output: Member.Output): one parameter, the member's output, no result, not async."#
 
     private static func check(replacing replacements: [(String, String)]) throws -> Gate.Result {
@@ -59,7 +59,7 @@ struct OutputHandlerHeaderTests {
     @Test func rejectsTwoHandlersForOneMember() throws {
         let extra = #"""
             @Outputs(of: \Self.$chime)
-            private mutating func chimeAlsoSaid(_ output: LinkedChimeOut) {
+            private mutating func chimeAlsoSaid(_ output: LinkedChime.Output) {
                 switch output { case .chimed(let count): confirmed = count }
             }
 
@@ -76,21 +76,21 @@ struct OutputHandlerHeaderTests {
     func rejectsInvalidCopyDeclarationBeforeHandlerArity(member: String, handlerFirst: Bool) throws {
         let handler = """
             @Outputs(of: \\Self.lights)
-            private mutating func lightSaid(_ output: Out, from id: MemberID<Light>) {
+            private mutating func lightSaid(_ output: Light.Output, from id: MemberID<Light>) {
                 switch output { case .switched: lit += 1 }
             }
             """
         let declarations = handlerFirst ? [handler, member] : [member, handler]
         let source = """
-            @TLAModel(outputs: Out.self) struct Light {
+            @TLAModel struct Light {
+                @Outputs enum Output { case switched }
+
                 private(set) var on = false
                 @Action mutating func toggle() {
                     on = !on
                     outputs.switched()
                 }
             }
-
-            @Outputs enum Out { case switched }
 
             @TLAModel struct CopyHandlerOwner {
                 private(set) var lit = 0

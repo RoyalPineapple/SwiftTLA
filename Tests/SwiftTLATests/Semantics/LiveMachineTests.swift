@@ -34,7 +34,7 @@ struct LiveMachineTests {
         #expect(try machine.send(.switchOn) == [.started, .boiled])
         #expect(machine.state.boiling)
 
-        var received: [(output: KettleOut, boiling: Bool)] = []
+        var received: [(output: Kettle.Output, boiling: Bool)] = []
         let session = try Kettle.Machine.makeMachine().connect { output, state in
             received.append((output: output, boiling: state.boiling))
         }

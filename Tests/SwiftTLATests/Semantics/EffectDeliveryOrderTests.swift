@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct EffectDeliveryOrderTests {
-    private let begun: [DeliveryCommand] = [.open(channel: 0), .label(name: "ready", urgent: true), .close]
+    private let begun: [EnumEffectDelivery.Output] = [.open(channel: 0), .label(name: "ready", urgent: true), .close]
     private let initial = DeliveryState(stage: 0)
 
     @Test("a rejected step leaves the machine unchanged and delivers no request")
@@ -43,7 +43,7 @@ struct EffectDeliveryOrderTests {
             #expect(try start.successor(for: .split, matching: alternative.snapshot)?.snapshot == alternative.snapshot)
         }
 
-        var commands: [DeliveryCommand] = []
+        var commands: [EnumEffectDelivery.Output] = []
         let session = start.connect { command, _ in commands.append(command) }
         #expect(try start.successors(for: .reply).isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try session.send(.reply) }
@@ -73,7 +73,7 @@ struct EffectDeliveryOrderTests {
         let destination = duplicate[0].snapshot
         #expect(duplicate[0].state.count == 7)
 
-        var commands: [DeliveryCommand] = []
+        var commands: [Model.Output] = []
         let session = start.connect { command, _ in commands.append(command) }
         try session.send(.duplicate)
         #expect(session.machine.snapshot == destination)

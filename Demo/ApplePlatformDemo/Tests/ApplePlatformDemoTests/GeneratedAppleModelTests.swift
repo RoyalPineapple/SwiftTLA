@@ -58,7 +58,7 @@ final class GeneratedAppleModelTests: XCTestCase {
 
     @MainActor
     func testBluetoothGeneratedLifecycleExposesScanActions() async throws {
-        var requests: [CentralEffect] = []
+        var requests: [Central.Output] = []
         let session = try BluetoothLink.Central.Machine.makeMachine().connect { effect, _ in requests.append(effect) }
         try session.send(.unauthorized)
         // A step into a phase without a radio tells the device, also when the radio was not on before.

@@ -3,7 +3,7 @@ import Testing
 
 /// A session connected inside an actor steps and delivers on that actor.
 struct EffectSessionOnActorTests {
-    private let begun: [DeliveryCommand] = [.open(channel: 0), .label(name: "ready", urgent: true), .close]
+    private let begun: [EnumEffectDelivery.Output] = [.open(channel: 0), .label(name: "ready", urgent: true), .close]
 
     @Test("one step's requests arrive on the session's actor in issue order, after the commit")
     func requestsArriveOnTheActorInIssueOrder() async throws {
