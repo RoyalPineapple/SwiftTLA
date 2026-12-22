@@ -36,6 +36,24 @@ struct DomainGateTests {
         }
     }
 
+    @Test func aKeyPathDomainNamesTheModelPropertyEvenWhenAParameterSharesItsName() throws {
+        let model = try checked(#"""
+            @TLAModel struct Picker {
+                private(set) var picked = 0
+                let choices: Set<Set<Int>>
+                let limits: Set<Int>
+                @Action mutating func pick(@In(\Self.choices) limits: Set<Int>, @In(\Self.limits) x: Int) { picked = x }
+            }
+            """#)
+        let parameters = try #require(model.actions.first { $0.name.swift == "pick" }?.parameters)
+        try #require(parameters.count == 2)
+        guard case .members(let values) = parameters[1].domain, case .setting(let member) = values.kind else {
+            Issue.record("Expected the model's limits, found \(parameters[1].domain)")
+            return
+        }
+        #expect(model.settings[member.index].name.swift == "limits")
+    }
+
     @Test(arguments: [
         ("@In(0...1) @In(3...4) value: Int", "A parameter takes one attribute"),
         ("@In(0...1) value: Int = 0", "Name each parameter"),
