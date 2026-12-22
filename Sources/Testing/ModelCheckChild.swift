@@ -84,16 +84,17 @@ private func linkedReport<Machine: StateMachine>(
         report.reductionUnavailable = report.reduction == nil ? "incomplete local evidence or unavailable storage" : nil
         return report
     }
-    func recover(spent: Int) throws -> CheckReport {
+    func recover(spent: Int, because reason: CheckReport.Recovery.Reason) throws -> CheckReport {
         let remaining = maximumStates - spent - plan.discoveryStates
         guard remaining > 0 else { throw ExplorationError.stateLimitExceeded(maximumStates) }
-        return try run(request.linkedSearch(initial: initial, maximumStates: remaining, recovery: true), limit: remaining)
+        let report = try run(request.linkedSearch(initial: initial, maximumStates: remaining, recovery: true), limit: remaining)
+        return report.recovered(within: maximumStates, budget: remaining, because: reason)
     }
     var report: CheckReport
     do {
         report = try run(plan, limit: maximumStates, recording: capture)
     } catch let failure as LinkedProjectionFailure {
-        return try recover(spent: failure.admitted)
+        return try recover(spent: failure.admitted, because: .projectionFailed)
     }
     guard plan.reduced else { return try publish(report) }
     report.exploredKeys = report.distinctStates
@@ -115,14 +116,22 @@ private func linkedReport<Machine: StateMachine>(
                 throw CheckReportUnavailable(model: request.name)
             }
             replayed += turns.count
-            try request.verifyLinkedWitness(on: first, property: property, turns: turns)
+            do {
+                try request.verifyLinkedWitness(on: first, property: property, turns: turns)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // The classes that led here are wrong for this code. No later check may use them.
+                try? ReductionStorage.local.evict(Set(plan.roles.compactMap { $0.reduction?.handle }))
+                throw error
+            }
         }
         if !witnesses.isEmpty { report.replayedLinkedWitnesses = true }
         return try publish(report)
     } catch is CancellationError {
         throw CancellationError()
     } catch {
-        return try recover(spent: (report.exploredKeys ?? maximumStates) + replayed)
+        return try recover(spent: (report.exploredKeys ?? maximumStates) + replayed, because: .replayFailed)
     }
 }
 

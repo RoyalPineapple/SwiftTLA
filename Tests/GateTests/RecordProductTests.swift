@@ -34,4 +34,10 @@ struct RecordProductTests {
         #expect(diagonal.contains("UNION"))
         #expect(diagonal.contains("[x |-> x, y |-> x]"))
     }
+
+    @Test func anArrayDimensionIsAProductOfItsElements() throws {
+        let listed = try module(inner: "[1, size]")
+        #expect(listed.contains("{1, size}"))
+        #expect(!listed.contains("<<1, size>>"))
+    }
 }

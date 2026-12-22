@@ -84,7 +84,8 @@ extension Scope {
         _ plan: Model.Process.Plan, actions: [Model.Action], position: FieldID, in state: inout [Model.Field]
     ) -> (Swift.Result<[Model.Action], Refusal>, Model.Process.Plan) {
         guard !plan.locals.isEmpty, position.index + 1 + plan.locals.count == state.count,
-              plan.locals.allSatisfy({ $0.start == nil }), plan.turns.allSatisfy({ $0.frame == nil && !$0.isImplicit && $0.call == nil }) else {
+              plan.locals.allSatisfy({ $0.start == nil }),
+              plan.turns.allSatisfy({ $0.frame == nil && !$0.isImplicit && $0.call == nil && $0.captures.isEmpty }) else {
             return (.success(actions), plan)
         }
         let storage = ProcessStorage(plan: plan, actions: actions, position: position)

@@ -50,8 +50,11 @@ struct LinkedCalls {
         var path: [Int] = []
         var copyDepth: Int?
 
-        func carried(by held: Held) -> Storage {
-            Storage(field: held.field, path: [held.member.positions[field.index]!] + path,
+        func carried(by held: Held, at span: SourceSpan) throws(Refusal) -> Storage {
+            guard let property = held.member.positions[field.index] else {
+                throw Refusal(message: "A process call keeps its state in the member's outputs.", span: span)
+            }
+            return Storage(field: held.field, path: [property] + path,
                 copyDepth: held.copies != nil ? 0 : copyDepth.map { $0 + 1 })
         }
 
@@ -114,9 +117,9 @@ struct LinkedCalls {
             call.path.insert(held.role, at: 0)
             if let binding = held.bindings[service] { call.service = String(binding.drop(while: { $0 == "$" })) }
             call.copyType = held.copies?.type ?? copyType
-            call.position = position.carried(by: held)
-            call.waiting = waiting.carried(by: held)
-            call.result = result.carried(by: held)
+            call.position = try position.carried(by: held, at: span)
+            call.waiting = try waiting.carried(by: held, at: span)
+            call.result = try result.carried(by: held, at: span)
             call.arguments = arguments
             call.completed = try move(completed)
             call.otherwise = try otherwise.map(move)

@@ -1,19 +1,19 @@
 import SwiftTLAIntegerEncoding
 
 extension ConfiguredInteger {
-    private var quotientAndRemainder: TLAName { TLAName(prefix + "QuotientAndRemainder")! }
+    private var quotientAndRemainder: TLAName { TLAName(known: prefix + "QuotientAndRemainder") }
 
     /// Divide the magnitudes, then restore Swift's signs. The high limb is
     /// signed and unsliced: it can hold 32768 for abs(Int.min) and 65536
     /// when the last doubling passes the dividend. No TLC integer overflows.
     func divisionDeclarations() -> [TLADeclaration] {
-        let a = TLAName(prefix + "Dividend")!, b = TLAName(prefix + "Divisor")!, pair = TLAName(prefix + "Pair")!
-        let step = TLAName(prefix + "DivideStep")!, divide = TLAName(prefix + "DivideMagnitudes")!
+        let a = TLAName(known: prefix + "Dividend"), b = TLAName(known: prefix + "Divisor"), pair = TLAName(known: prefix + "Pair")
+        let step = TLAName(known: prefix + "DivideStep"), divide = TLAName(known: prefix + "DivideMagnitudes")
         let left = TLA.name(a), right = TLA.name(b), zero = Self.word(0)
         let quotient = TLA.apply(.name(pair), [.int(1)]), remainder = TLA.apply(.name(pair), [.int(2)])
-        func plus(_ x: TLA, _ y: TLA) -> TLA { .call(TLAName(add)!, [x, y]) }
-        func minus(_ x: TLA, _ y: TLA) -> TLA { .call(TLAName(subtract)!, [x, y]) }
-        func below(_ x: TLA, _ y: TLA) -> TLA { .call(TLAName(less)!, [x, y]) }
+        func plus(_ x: TLA, _ y: TLA) -> TLA { .call(TLAName(known: add), [x, y]) }
+        func minus(_ x: TLA, _ y: TLA) -> TLA { .call(TLAName(known: subtract), [x, y]) }
+        func below(_ x: TLA, _ y: TLA) -> TLA { .call(TLAName(known: less), [x, y]) }
 
         // If a = q * (2b) + r, the next quotient bit is one iff r >= b.
         // Pass the recursive pair once, so both results share one division.

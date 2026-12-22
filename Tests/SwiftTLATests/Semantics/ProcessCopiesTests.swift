@@ -71,9 +71,11 @@ extension ProcessCopiesTests {
                 #expect(!matching.isEmpty)
                 for condition in matching {
                     obligations.insert(condition.name)
-                    // The last turn removes its worker. That also counts as progress.
-                    let changed = try #require(condition.changes)
-                    #expect(try changed(machine.snapshot, turn.machine.snapshot))
+                    // The last turn removes its worker. That also counts as progress. A turn with no projection of
+                    // its own makes progress when the system's snapshot changes, as WF_vars in the export says.
+                    let changed = try condition.changes?(machine.snapshot, turn.machine.snapshot)
+                        ?? (machine.snapshot != turn.machine.snapshot)
+                    #expect(changed)
                 }
                 machine = turn.machine
             }

@@ -91,6 +91,20 @@ struct ReductionStorage: LinkedReductionStore {
         return results
     }
 
+    /// Remove the entries named by `handles`. A check whose witness did not replay on the concrete model removes the
+    /// entries it used, so the next check builds them again. Each removal holds its key's lock.
+    func evict(_ handles: Set<String>) throws {
+        let directory = openDirectory()
+        guard directory >= 0 else { return }
+        defer { close(directory) }
+        for handle in handles.sorted() where handle.hasSuffix(".reduction") && !handle.contains("/") {
+            let lock = try acquire(handle + ".lock", in: directory)
+            guard lock >= 0 else { continue }
+            unlinkat(directory, handle, 0)
+            close(lock)
+        }
+    }
+
     /// Pin each directory while opening its child. A symlink in a build directory must never redirect a write.
     private func openDirectory() -> Int32 {
         guard root.isFileURL, root.path.hasPrefix("/"), !root.path.utf8.contains(0) else { return -1 }

@@ -321,7 +321,7 @@ func visitMember<M: SystemMemberMachine>(
         names[call] = action
         let outcomes = try machine._systemSteps(for: action)
         work += 1 + outcomes.count
-        guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
+        guard work <= LinkedBudget.work(limit) else { throw LinkedPlanError.incomplete }
         if outcomes.isEmpty { refused.insert(call) }
         for outcome in outcomes {
             let label = LinkedInteraction(role: "", copy: nil, move: .input(call), outputs: outcome.requests)
@@ -331,7 +331,7 @@ func visitMember<M: SystemMemberMachine>(
     for number in 1..<(M._systemInsideStepCount + 1) where inside(number) {
         let outcomes = try machine._systemInsideSteps(number)
         work += 1 + outcomes.count
-        guard work <= 16 * limit else { throw LinkedPlanError.incomplete }
+        guard work <= LinkedBudget.work(limit) else { throw LinkedPlanError.incomplete }
         for outcome in outcomes {
             let call = try machine.formalCall(for: outcome.action)
             let label = LinkedInteraction(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests)
@@ -340,7 +340,31 @@ func visitMember<M: SystemMemberMachine>(
     }
 }
 
+/// The bounds on one linked member's local search. Past them the member stays concrete.
+enum LinkedBudget {
+    /// The local states a member may reach.
+    static let states = 64
+
+    /// The transitions a search of `states` local states may try.
+    static func work(_ states: Int) -> Int { 16 * states }
+}
+
+/// The state limit `#check` uses when none is given. Linked classes stand in for concrete states only under it.
+package let defaultCheckStateLimit = 1_000_000
+
 extension CheckRequest {
+    /// Why this check searches concrete states instead of linked classes, or nil when classes may stand in for
+    /// them. Discovery and capture both read it here.
+    package func concreteReason(maximumStates: Int) -> String? {
+        if maximumStates != defaultCheckStateLimit { return "concrete state limit" }
+        let safety = Set(Machine.invariantProperties + Machine.reachabilityProperties)
+        if usesView || selectedSymmetry != nil || fairnessGroup != nil || globalFreeze != nil
+            || !Set(expectations.keys).isSubset(of: safety) {
+            return "selected evidence requires concrete states"
+        }
+        return nil
+    }
+
     package func verifyLinkedWitness(on machine: Machine, property: Machine.Property, turns: [RecordedTurn]) throws {
         guard let provider = machine as? any LinkedProvider,
               let position = Array(Machine.Property.allCases).firstIndex(of: property) else { throw LinkedPlanError.replay }
@@ -351,25 +375,15 @@ extension CheckRequest {
                               storage: (any LinkedReductionStore)? = nil, workers: Int = LinkedPreparation.defaultWorkers,
                               observe: (@Sendable (LinkedPreparation.Event) -> Void)? = nil) throws -> LinkedSearch {
         guard let provider = initial.first as? any LinkedProvider else { return try LinkedSearch() }
-        let safety = Set(Machine.invariantProperties + Machine.reachabilityProperties)
-        let reason: String?
-        if recovery {
-            reason = "concrete recovery"
-        } else if maximumStates != 1_000_000 {
-            reason = "concrete state limit"
-        } else if usesView || selectedSymmetry != nil || fairnessGroup != nil || globalFreeze != nil ||
-                    !Set(expectations.keys).isSubset(of: safety) {
-            reason = "selected evidence requires concrete states"
-        } else {
-            reason = nil
-        }
+        let reason = recovery ? "concrete recovery" : concreteReason(maximumStates: maximumStates)
         let selection = Set(Machine.Property.allCases.enumerated().compactMap { expectations[$0.element] == nil ? nil : $0.offset })
         let snapshots = initial.compactMap { $0.snapshot as? SystemSnapshot }
         guard snapshots.count == initial.count else { throw LinkedPlanError.invalid }
         guard let first = snapshots.first else { return try LinkedSearch() }
         return try MemberIDPools.$current.withValue(first.configuration.pools) {
             let nodes = try provider.topology(snapshots, selection: selection, prefix: "", discovering: reason == nil)
-            return try LinkedSearch(nodes, reason: reason, limit: min(64, maximumStates), storage: storage, workers: workers, observe: observe)
+            return try LinkedSearch(nodes, reason: reason, limit: min(LinkedBudget.states, maximumStates), storage: storage,
+                                    workers: workers, observe: observe)
         }
     }
 }
