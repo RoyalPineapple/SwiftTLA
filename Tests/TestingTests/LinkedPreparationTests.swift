@@ -424,17 +424,16 @@ struct LinkedPreparationTests {
             }
         }
         while started.value < 4 { try await Task.sleep(for: .milliseconds(1)) }
-        let beforeCancellation = started.value
         task.cancel()
-        // The caller looks for its cancellation every few milliseconds. Release the held jobs after it has.
-        try await Task.sleep(for: .milliseconds(200))
+        // The lanes ask the caller's task itself, so nothing here waits for anyone to notice the cancellation.
+        let atCancellation = started.value
         for _ in 0..<3 { release.signal() }
         do {
             _ = try await task.value
             Issue.record("A cancelled preparation returned its results")
         } catch is CancellationError {}
         // Each lane may start the job it was taking when the caller was cancelled, and no other.
-        #expect(started.value - beforeCancellation <= 3, "\(started.value - beforeCancellation) jobs started after cancellation")
+        #expect(started.value - atCancellation <= 3, "\(started.value - atCancellation) jobs started after cancellation")
     }
 
     @Test("Every lane runs its jobs with the caller's enclosing links")
