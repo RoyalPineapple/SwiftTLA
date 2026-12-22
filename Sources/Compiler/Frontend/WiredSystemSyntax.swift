@@ -66,6 +66,8 @@ package enum WiredSystemSyntax {
 
         package enum ClaimKind {
             case invariant, reachable, temporal
+            /// A temporal word on a Bool property: the property is the formula's leaf, and `@LeadsTo` names its start.
+            case marked(word: String, source: String?)
             case refinement(target: String, behavior: ModelBehavior, roles: [String: String], formalName: String)
         }
 
@@ -279,7 +281,9 @@ package enum WiredSystemSyntax {
         case .invariant: kind = .invariant
         case .reachable: kind = .reachable
         case .temporal: kind = .temporal
-        default: return nil
+        default:
+            guard let word = check.role.temporalWord else { return nil }
+            kind = .marked(word: word, source: check.source?.text)
         }
         guard let binding = variable.bindings.first, let body = singleExpression(binding) else {
             throw SourceParseDiagnostic(message: "Write the claim as one expression over the model's state.", source: variable)

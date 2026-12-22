@@ -136,6 +136,14 @@ package struct StructModelSyntax {
         facts.claimSwiftNames = facts.invariants.mapValues(\.getter)
         facts.claimSwiftNames.merge(facts.reachable.mapValues(\.getter)) { first, _ in first }
         facts.claimSwiftNames.merge(claimProperties(.temporal)) { first, _ in first }
+        for role in [CheckingProperty.Role.eventually, .alwaysEventually, .eventuallyAlways, .leadsTo] {
+            facts.claimSwiftNames.merge(claimProperties(role)) { first, _ in first }
+            guard let word = role.temporalWord else { continue }
+            for (formal, swift) in claimNames(role) {
+                let source = properties.first { $0.check.name.unescapedSwift == swift }?.check.source?.text
+                facts.temporalMarks[formal] = .init(word: word, source: source)
+            }
+        }
         // A `@Temporal` method takes its parameters by the labels the machine calls it with.
         facts.temporalLabels = Dictionary(properties.filter { $0.role == .temporal }.compactMap { property -> (String, [String?])? in
             guard property.declaration.is(FunctionDeclSyntax.self) else { return nil }
@@ -162,7 +170,10 @@ package struct StructModelSyntax {
                 // Fairness methods are called with their population, not as zero-argument getters.
                 let getters = Set(properties.filter { $0.declaration.is(VariableDeclSyntax.self) }.map(\.name))
                 return checkedModel.fairnessGroups.map { names($0.name) }.filter { getters.contains($0.0) }
-            case .temporal: return checkedModel.temporals.map { names($0.name) }
+            case .temporal, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo:
+                // The checked model holds both kinds as temporal claims; the mark on the property tells them apart.
+                let marked = Set(properties.filter { $0.role == role }.map(\.check.name.unescapedSwift))
+                return checkedModel.temporals.map { names($0.name) }.filter { marked.contains($0.1) }
             case .symmetry: return []
             default:
                 guard let kind = role.claimRole else { return [] }

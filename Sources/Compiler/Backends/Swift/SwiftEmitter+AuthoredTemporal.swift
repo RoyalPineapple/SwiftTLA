@@ -27,6 +27,11 @@ extension SwiftEmitter {
             read += "(" + zip(labels, bound).map { label, value in label.map { "\($0): \(value)" } ?? value }
                 .joined(separator: ", ") + ")"
         }
+        // A property marked with a temporal word is the formula's Bool leaf.
+        if let mark = declared.flatMap({ authored.temporalMarks[$0] }) ?? authored.temporalMarks[property.name] {
+            let source = mark.source.map { "_model.`\($0)`, " } ?? ""
+            read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read))"
+        }
         let enabled = Set(property.expression.predicates.flatMap(\.enabledActions))
         let declaration = """
         private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)\(boundParameters)) \

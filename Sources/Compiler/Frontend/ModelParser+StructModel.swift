@@ -332,6 +332,34 @@ extension ParserSession {
             case .conditions(let conditions):
                 components.fairness.append(contentsOf: conditions)
             }
+        case .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo:
+            // A temporal mark on a Bool property is the formula with that property as its one leaf.
+            if let word = property.body.tokens(viewMode: .sourceAccurate).first(where: { $0.text == "wasOnlyRequest" }) {
+                throw SourceParseDiagnostic(message: "An @\(property.role.rawValue) property is checked on whole behaviors, "
+                    + "so it cannot read `wasOnlyRequest`: read it in an @Invariant instead.", source: word)
+            }
+            func leaf(_ expression: ExprSyntax?, at node: some SyntaxProtocol) throws(SourceParseDiagnostic) -> StateExpr {
+                guard let expression, let value = decodeTypedFacadeValue(expression, scope: sourceScope) else {
+                    throw SourceParseDiagnostic(message: algorithmParseFailure ?? "Write the condition as one Bool expression "
+                        + "over the model's state.", source: Syntax(node))
+                }
+                return value
+            }
+            let condition = try leaf(Self.singleExpression(in: property.body), at: property.body)
+            let formula: TemporalCondition<StateExpr>
+            switch property.role {
+            case .alwaysEventually: formula = .alwaysEventually(condition)
+            case .eventuallyAlways: formula = .eventuallyAlways(condition)
+            case .leadsTo:
+                guard let source = property.check.source else {
+                    throw SourceParseDiagnostic(message: property.role.propertyForm, source: property.declaration)
+                }
+                formula = .leadsTo(try leaf(ExprSyntax(DeclReferenceExprSyntax(baseName: source.trimmed)), at: source), condition)
+            default: formula = .eventually(condition)
+            }
+            let reference = property.displayLabel.map { PropertyReference(name: name, displayLabel: $0) }
+            components.temporalProperties.append(.init(name: name, expr: formula, bindings: [], reference: reference))
+            declarationLocations.properties["temporalProperties.\(name)", default: []].append(offset)
         case .temporal:
             var scope = sourceScope
             var bindings: [ActionBinding] = []

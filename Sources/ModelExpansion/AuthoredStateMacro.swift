@@ -130,7 +130,7 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @StateView on a computed property of a @TLAModel struct.", source: node)
             }
             return []
-        case "Invariant", "Reachable", "Assumption", "Constraint":
+        case "Invariant", "Reachable", "Eventually", "AlwaysEventually", "EventuallyAlways", "LeadsTo", "Assumption", "Constraint":
             guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 let name = node.attributeName.trimmedDescription
                 throw SourceParseDiagnostic(message: "Put @\(name) on a Bool property of a @TLAModel struct.", source: node.trimmedDescription)

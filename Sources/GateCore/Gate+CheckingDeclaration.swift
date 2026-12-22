@@ -11,6 +11,13 @@ extension Gate {
         case symmetry = "Symmetry"
         case invariant = "Invariant"
         case reachable = "Reachable"
+        /// Claims about whole runs, each written as the plain Bool it is about: `@Eventually var finishes: Bool { ... }`
+        /// is `<>finishes`, `@AlwaysEventually` is `[]<>`, `@EventuallyAlways` is `<>[]`, and
+        /// `@LeadsTo(from: \Self.waiting) var served: Bool` is `waiting ~> served`.
+        case eventually = "Eventually"
+        case alwaysEventually = "AlwaysEventually"
+        case eventuallyAlways = "EventuallyAlways"
+        case leadsTo = "LeadsTo"
         case temporal = "Temporal"
         case fairness = "Fairness"
 
@@ -21,7 +28,20 @@ extension Gate {
             case .assumption: .assumption
             case .constraint: .constraint
             case .actionConstraint: .actionConstraint
-            case .temporal, .stateView, .symmetry, .fairness: nil
+            case .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .temporal, .stateView, .symmetry, .fairness: nil
+            }
+        }
+
+        /// A claim about whole runs that is written as a Bool property: the mark is its temporal word.
+        /// The temporal word of a claim written as a Bool property, as `TemporalCondition` spells it: `eventually`,
+        /// `alwaysEventually`, `eventuallyAlways` or `leadsTo`. `nil` for every other role.
+        package var temporalWord: String? {
+            switch self {
+            case .eventually: "eventually"
+            case .alwaysEventually: "alwaysEventually"
+            case .eventuallyAlways: "eventuallyAlways"
+            case .leadsTo: "leadsTo"
+            default: nil
             }
         }
 
@@ -35,7 +55,12 @@ extension Gate {
             }
         }
 
-        package var propertyForm: String { "@\(rawValue) requires an instance `var name: \(result) { ... }` with only a getter." }
+        package var propertyForm: String {
+            self == .leadsTo
+                ? "@LeadsTo requires the Bool it starts from and an instance `var name: Bool { ... }` with only a getter: "
+                    + "`@LeadsTo(from: \\Self.waiting) var served: Bool { ... }`."
+                : "@\(rawValue) requires an instance `var name: \(result) { ... }` with only a getter."
+        }
         package var methodForm: String {
             switch self {
             case .actionConstraint:
@@ -61,6 +86,8 @@ extension Gate {
         package let role: CheckingRole
         package let name: Name
         package let fairness: FairnessSelection?
+        /// `@LeadsTo(from: \Self.name)`: the Bool property of the same model the claim starts from.
+        package var source: TokenSyntax?
     }
 
     static func checks(in model: StructDeclSyntax, inputs: Inputs) throws(HeaderError) -> (
@@ -85,6 +112,7 @@ extension Gate {
                 pending.append((index, method, mark))
             }
             var role: CheckingRole?
+            var source: TokenSyntax?
             var refinement: AttributeSyntax?
             for entry in attributes {
                 guard let mark = entry.as(AttributeSyntax.self), let kind = attributeName(mark) else { continue }
@@ -96,6 +124,16 @@ extension Gate {
                 }
                 guard let checking = CheckingRole(rawValue: kind) else { continue }
                 guard role == nil else { throw HeaderError(message: "Give each checking property only one role.", source: mark) }
+                if checking == .leadsTo {
+                    guard role == nil else { throw HeaderError(message: "Give each checking property only one role.", source: mark) }
+                    guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first,
+                          only.label?.text == "from", let name = modelPropertyName(in: only.expression, model: model.name.text) else {
+                        throw HeaderError(message: checking.propertyForm, source: mark)
+                    }
+                    source = name
+                    role = checking
+                    continue
+                }
                 if let argument = mark.argumentList?.first {
                     if checking == .actionConstraint { throw HeaderError(message: checking.methodForm, source: mark) }
                     if checking != .assumption, checking != .constraint, argument.label == nil,
@@ -118,7 +156,7 @@ extension Gate {
             let names = try spellings(attributes, acceptsLabel: member.decl.is(VariableDeclSyntax.self) || role == .temporal)
             result[index] = CheckingDeclaration(member: index, role: role,
                 name: Name(identifier.text, tla: names.formal, displayLabel: names.label),
-                fairness: role == .fairness ? try FairnessSelection(member.decl, in: model, inputs: inputs) : nil)
+                fairness: role == .fairness ? try FairnessSelection(member.decl, in: model, inputs: inputs) : nil, source: source)
         }
         let initializer = try ModelInitializer(model, wiring: members)
         var handled: Set<String> = []

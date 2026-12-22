@@ -1025,6 +1025,26 @@ struct ModelReader {
             case .temporal:
                 temporals.append(.init(name: label, parameters: [], shape: try shape(body, variable), span: expressions.span(variable)))
                 return
+            case .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo:
+                // The same Bool a leaf of `@Temporal` reads: no arrival, since a run has no single step into a state.
+                var reader = expressions
+                reader.selectedActions = steps
+                scope.pendingDeliveryQueues = pendingFields
+                defer { scope.pendingDeliveryQueues = nil }
+                let condition = try LocalFunctions.value(of: body, at: variable, name: label, result: .bool, reader: reader, scope: &scope)
+                let shape: Model.Temporal.Shape
+                switch check.role {
+                case .alwaysEventually: shape = .alwaysEventually(condition)
+                case .eventuallyAlways: shape = .eventuallyAlways(condition)
+                case .leadsTo:
+                    guard let source = check.source else { throw expressions.refuse(variable, check.role.propertyForm) }
+                    let start = try reader.read(ExprSyntax(DeclReferenceExprSyntax(baseName: source)), &scope, expecting: .bool)
+                    guard start.type == .bool else { throw expressions.refuse(source, "`\(source.text)` is \(start.type), not a Bool.") }
+                    shape = .leadsTo(start, condition)
+                default: shape = .eventually(condition)
+                }
+                temporals.append(.init(name: label, parameters: [], shape: shape, span: expressions.span(variable)))
+                return
             default: break
             }
             guard let role = check.role.claimRole else { throw expressions.refuse(variable, check.role.propertyForm) }

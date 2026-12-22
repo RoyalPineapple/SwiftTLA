@@ -54,7 +54,8 @@ package enum ModelWord: String, CaseIterable, Sendable {
 
     /// The claim marks. A claim is read, never run as a step.
     static let claimMarks: Set<String> = [
-        "Invariant", "Reachable", "Temporal", "Constraint", "ActionConstraint", "Assumption", "StateView", "Symmetry",
+        "Invariant", "Reachable", "Eventually", "AlwaysEventually", "EventuallyAlways", "LeadsTo", "Temporal", "Constraint",
+        "ActionConstraint", "Assumption", "StateView", "Symmetry",
         "Refinement"
     ]
 
