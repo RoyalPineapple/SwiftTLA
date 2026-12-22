@@ -145,19 +145,23 @@ struct ProcessReader {
         try captureLocals(in: &flow.sites, order: order, state: state)
         var renumbered: [Int: Int] = [:]
         for (new, old) in order.enumerated() { renumbered[old] = new }
-        func moved(_ next: Next) -> Next {
+        func moved(_ next: Next) throws(Refusal) -> Next {
             switch flow.resolve(next) {
-            case .test(let name, let yes, let no): .test(name, moved(yes), moved(no))
-            case .site(let index): .site(renumbered[index]!)
-            case .enter(let range, let body): .enter(range, moved(body))
-            case .advance(let range): .advance(range)
-            case .finished, .loop: .finished
+            case .test(let name, let yes, let no): return .test(name, try moved(yes), try moved(no))
+            case .site(let index):
+                guard let new = renumbered[index] else {
+                    throw expressions.refuse(process.name, "SwiftTLA lost a step of this process while reading it. Please report it.")
+                }
+                return .site(new)
+            case .enter(let range, let body): return .enter(range, try moved(body))
+            case .advance(let range): return .advance(range)
+            case .finished, .loop: return .finished
             }
         }
         var sites: [Site] = []
-        let ranges = flow.ranges.map { range in
+        let ranges = try flow.ranges.map { range throws(Refusal) in
             Iteration(name: range.name, lower: range.lower, last: range.last, span: range.span, visible: range.visible,
-                body: moved(range.body), after: moved(range.after))
+                body: try moved(range.body), after: try moved(range.after))
         }
         var occupied = storageReservations(in: state)
         func allocateStorage(_ name: String) -> String {
@@ -215,10 +219,10 @@ struct ProcessReader {
                 let capture = site.captures[index]
                 site.captures[index].local = try allocate(capture.kept, type: capture.type, syntax: capture.syntax, allowsPropertyShadow: true)
             }
-            if let frame = site.frame { site.frame = (frame.procedure, moved(frame.next)) }
+            if let frame = site.frame { site.frame = (frame.procedure, try moved(frame.next)) }
             switch site.exit {
-            case .plain(let next): site.exit = .plain(moved(next))
-            case .decision(let yes, let no): site.exit = .decision(onTrue: moved(yes), onFalse: moved(no))
+            case .plain(let next): site.exit = .plain(try moved(next))
+            case .decision(let yes, let no): site.exit = .decision(onTrue: try moved(yes), onFalse: try moved(no))
             }
             sites.append(site)
         }
@@ -227,7 +231,7 @@ struct ProcessReader {
         }
         consumeImmediateDecisions(&sites, locals: &locals, ranges: ranges)
         let first: Int?
-        switch moved(entry).first {
+        switch try moved(entry).first {
         case .site(let index): first = index
         case .finished where !ranges.isEmpty && !sites.isEmpty: first = nil
         default: throw expressions.refuse(process.name, "A process performs at least one turn.")
@@ -1105,6 +1109,8 @@ struct ProcessControl {
             switch next {
             case .site(let index):
                 reachable.insert(index)
+                // A procedure returns to the caller's continuation, even one whose own loop never ends.
+                if let frame = sites[index].frame { visit(frame.next) }
                 switch sites[index].exit {
                 case .plain(let following): visit(following)
                 case .decision(let yes, let no): visit(yes); visit(no)
