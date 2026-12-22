@@ -112,6 +112,26 @@ struct StmtReader {
         return nil
     }
 
+    static let earlyBreak =
+        "`break` here skips the rest of its case. Write the rest under `if`/`else`; `break` ends a case only where nothing follows it."
+
+    /// Whether nothing follows `item` in its `switch` case on its path, so `break` there does nothing. Each block from
+    /// the `break` up to the case is the last statement of the block around it, through `if` and `else` arms only.
+    static func breakEndsCase(_ item: CodeBlockItemSyntax) -> Bool {
+        var statement = Syntax(item)
+        while let list = statement.parent?.as(CodeBlockItemListSyntax.self), list.last?.id == statement.id {
+            if list.parent?.is(SwitchCaseSyntax.self) == true { return true }
+            guard let block = list.parent?.as(CodeBlockSyntax.self), var branch = block.parent?.as(IfExprSyntax.self) else { return false }
+            // An `else if` is the else arm of the `if` before it.
+            while let outer = branch.parent?.as(IfExprSyntax.self) { branch = outer }
+            var enclosing = Syntax(branch)
+            if let wrapped = enclosing.parent?.as(ExpressionStmtSyntax.self) { enclosing = Syntax(wrapped) }
+            guard let next = enclosing.parent?.as(CodeBlockItemSyntax.self) else { return false }
+            statement = Syntax(next)
+        }
+        return false
+    }
+
     static let whenAfterAssignment =
         "`try #when` comes before the first assignment: an action that says no must leave the model unchanged."
 
@@ -129,8 +149,10 @@ struct StmtReader {
         }
         var expression = item.item.as(ExprSyntax.self)
         if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
-        // Only a `switch` case can hold a `break` in the subset: the case does nothing.
-        if item.item.is(BreakStmtSyntax.self) { return [] }
+        if item.item.is(BreakStmtSyntax.self) {
+            guard Self.breakEndsCase(item) else { throw expressions.refuse(item, Self.earlyBreak) }
+            return []
+        }
         if item.item.is(ThrowStmtSyntax.self) {
             throw expressions.refuse(item, "An action says no with `try #when(condition)`; `throw` is not in the subset.")
         }

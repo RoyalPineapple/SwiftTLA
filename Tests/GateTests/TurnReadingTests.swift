@@ -62,6 +62,27 @@ struct TurnReadingTests {
         #expect(found.contains("A helper says no with `try #when`: write `throws` without an error type."), "\(found)")
     }
 
+    @Test("`break` with statements after it on its path is refused where it is written")
+    func earlyBreak() throws {
+        let source = """
+            @Process private static func run() async throws { try await a() }
+            @Step private mutating func a() {
+                switch phase {
+                case .idle:
+                    if flag { break }
+                    count += 1
+                default:
+                    break
+                }
+            }
+            """
+        let diagnostics = check(source).diagnostics
+        let refusal = try #require(diagnostics.first { $0.message.contains("`break`") }, "\(diagnostics)")
+        #expect(refusal.message
+            == "`break` here skips the rest of its case. Write the rest under `if`/`else`; `break` ends a case only where nothing follows it.")
+        #expect(refusal.span.utf8.count == "break".utf8.count)
+    }
+
     #if os(macOS) || os(Linux)
     @Test("A procedure that never returns still has its continuation read")
     func continuationAfterAnEndlessProcedure() async {
