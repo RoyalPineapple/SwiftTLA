@@ -121,9 +121,14 @@ package struct StructModelSyntax {
         facts.turnIdentity = turnIdentity
         facts.linkedReturns = process?.linkedReturns ?? [:]
         facts.linkedOperations = process?.linkedOperations ?? [:]
-        // The gate gives every field a preferred value when the struct declares `static var initial`. Without a
-        // checked model the declaration is read as written.
-        facts.hasPreferredStart = checkedModel.map { $0.fields.contains { $0.preferred != nil } } ?? !preferredStart.isEmpty
+        // The gate gives every field a preferred value when the struct declares `static var initial`. A model without
+        // fields has nowhere to record it, and a declaration without a checked model has no fields at all: both read
+        // the declaration as written.
+        if let fields = checkedModel?.fields, !fields.isEmpty {
+            facts.hasPreferredStart = fields.contains { $0.preferred != nil }
+        } else {
+            facts.hasPreferredStart = !preferredStart.isEmpty
+        }
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
         facts.needsReplyContext = checkedModel == nil && actions.contains { $0.input?.result != nil }

@@ -3,6 +3,7 @@ import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
+import SwiftTLAGateCore
 
 struct StructInitialSelectionTests {
     @Test("Preferred values follow same-type fields across formal renaming")
@@ -36,6 +37,23 @@ struct StructInitialSelectionTests {
             .first { $0.name.text == "makeMachine" && $0.signature.parameterClause.parameters.isEmpty })
         let selected = start.body?.statements.first?.item.as(ReturnStmtSyntax.self)?.expression
         #expect(selected?.trimmedDescription == "try Self.makeMachine(PreferredSelectionFields.initial)")
+    }
+
+    @Test("A model without state fields still starts from its declared preferred start")
+    func preferredStartWithoutFields() throws {
+        let declaration = try #require(Parser.parse(source: """
+            @TLAModel struct Stateless {
+                static var initial: State { State() }
+                @Action mutating func tick() {}
+            }
+            """).statements.first?.item.as(StructDeclSyntax.self))
+        // The checked model has no field to carry the preference.
+        #expect(Gate.check(declaration: declaration).model?.fields.isEmpty == true)
+        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseForExpansion(declaration).model)
+        let start = try #require(try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self) }
+            .first { $0.name.text == "makeMachine" && $0.signature.parameterClause.parameters.isEmpty })
+        let selected = start.body?.statements.first?.item.as(ReturnStmtSyntax.self)?.expression
+        #expect(selected?.trimmedDescription == "try Self.makeMachine(Stateless.initial)")
     }
 
     @Test("The compiler rejects preferred starts with missing, foreign, or duplicate fields", arguments: [
