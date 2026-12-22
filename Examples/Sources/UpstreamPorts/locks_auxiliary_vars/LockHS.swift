@@ -5,17 +5,22 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Lock acquisition takes two extra steps so observers can also see Peterson's intermediate states.
 @TLAName("LockHS") @TLAModel
 package struct LockHSModel {
-    /// The stuttering history: idle, or an acquisition by process `ctxt` with `val` stutter steps left.
+    package enum Location: String, CaseIterable {
+        case outside = "l0"
+        case acquiring = "l1"
+        case criticalSection = "cs"
+        case releasing = "l2"
+    }
+
     @TLATag("id")
     package enum Stutter: Hashable, Sendable {
         @TLAName("top") case idle
         @TLAName("l1") case acquire(ctxt: Int, val: Int)
     }
 
-    @TLAName("pc") private(set) package var locations: TotalMap<Int, String> = TotalMap(keys: 1...2, repeating: "l0")
+    @TLAName("pc") private(set) package var locations: TotalMap<Int, Location> = TotalMap(keys: 1...2, repeating: Location.outside)
     private(set) package var lock = 1
     @TLAName("h_turn") private(set) package var turnHistory = 1
     @TLAName("s") private(set) package var acquisition: Stutter = .idle
@@ -26,23 +31,23 @@ package struct LockHSModel {
         try #when(idle)
         let process = try #oneOf(1...2)
         let location = locations[process]
-        try #when(location == "l0" || location == "cs" || location == "l2")
-        if location == "l0" {
-            locations[process] = "l1"
-        } else if location == "cs" {
-            locations[process] = "l2"
+        try #when(location != .acquiring)
+        if location == .outside {
+            locations[process] = .acquiring
+        } else if location == .criticalSection {
+            locations[process] = .releasing
         } else {
             lock = 1
-            locations[process] = "l0"
+            locations[process] = .outside
         }
     }
 
     @TLAName("l1HS") @Action mutating func acquireLockOrAdvanceHistory(@In(1...2) process: Int) throws {
         switch acquisition {
         case .idle:
-            try #when(locations[process] == "l1" && lock == 1)
+            try #when(locations[process] == .acquiring && lock == 1)
             lock = 0
-            locations[process] = "cs"
+            locations[process] = .criticalSection
             acquisition = .acquire(ctxt: process, val: 2)
         case .acquire(let owner, let remaining):
             try #when(owner == process)
@@ -55,7 +60,7 @@ package struct LockHSModel {
         }
     }
 
-    var holders: Set<Int> { Set(1...2).filter { process in locations[process] == "cs" || locations[process] == "l2" } }
+    var holders: Set<Int> { Set(1...2).filter { process in locations[process] == .criticalSection || locations[process] == .releasing } }
 
     @TLAName("LockInv") @Invariant var lockInvariant: Bool {
         holders.count <= 1 && (holders.isEmpty || lock == 0)
@@ -63,7 +68,7 @@ package struct LockHSModel {
 
     @TLAName("TypeOKHS") @Invariant var typeOK: Bool {
         (0...1).contains(lock) && (1...2).contains(turnHistory)
-            && Set(locations.keys) == Set(1...2) && (1...2).allSatisfy { process in Set(["l0", "l1", "cs", "l2"]).contains(locations[process]) }
+            && Set(locations.keys) == Set(1...2)
             && Self.wellTypedHistory(acquisition)
     }
 
@@ -88,11 +93,11 @@ package struct LockHSModel {
         if case .acquire(process, 1) = history { true } else { false }
     }
 
-    static func validHistory(_ history: Stutter, location: String, turn: Int, process: Int) -> Bool {
+    static func validHistory(_ history: Stutter, location: Location, turn: Int, process: Int) -> Bool {
         let idle = Self.isIdle(history)
         let waiting = Self.isWaiting(history, process: process)
-        let mustYield = location == "l2" || (location == "cs" && idle) || Self.isLastStutter(history, process: process)
-        return (!waiting || location == "cs") && (!mustYield || turn == 3 - process)
+        let mustYield = location == .releasing || (location == .criticalSection && idle) || Self.isLastStutter(history, process: process)
+        return (!waiting || location == .criticalSection) && (!mustYield || turn == 3 - process)
     }
 
     @TLAName("InvHS") @Invariant var invariant: Bool {
@@ -101,13 +106,19 @@ package struct LockHSModel {
         }
     }
 
-    @TLAName("Spec") @Refinement var lockRefinement: LockModel {
-        LockModel(lock: lock, position: SwiftTLA.formalProjection(locations))
+    var lockPC: TotalMap<Int, String> {
+        locations.mapValues { location in
+            location == .outside ? "l0" : (location == .acquiring ? "l1" : (location == .criticalSection ? "cs" : "l2"))
+        }
     }
 
-    static func petersonLocation(_ label: String, history: Stutter, process: Int) -> String {
-        label == "l0" ? "a0" : (label == "l1" ? "a1" : (label == "l2" ? "a4"
-            : (label == "cs" ? Self.petersonInside(history, process: process) : "error")))
+    @TLAName("Spec") @Refinement var lockRefinement: LockModel {
+        LockModel(lock: lock, position: SwiftTLA.formalProjection(lockPC))
+    }
+
+    static func petersonLocation(_ label: Location, history: Stutter, process: Int) -> String {
+        label == .outside ? "a0" : (label == .acquiring ? "a1" : (label == .releasing ? "a4"
+            : Self.petersonInside(history, process: process)))
     }
 
     static func petersonInside(_ history: Stutter, process: Int) -> String {
@@ -124,11 +135,8 @@ package struct LockHSModel {
         }
     }
 
-    var flags: [Int: Bool] {
-        Dictionary(uniqueKeysWithValues: (1...2).map { process in
-            (process, Set(["a2", "a3", "cs", "a4"])
-                .contains(Self.petersonLocation(locations[process], history: acquisition, process: process)))
-        })
+    var flags: TotalMap<Int, Bool> {
+        locations.mapValues { $0 == .criticalSection || $0 == .releasing }
     }
 
     @TLAName("PSpec") @Refinement var petersonRefinement: PetersonModel {

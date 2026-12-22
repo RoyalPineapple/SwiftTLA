@@ -26,10 +26,10 @@ struct LockHSCorpusStutteringTests {
     @Test("only the acquiring process can advance the two stutters, and only the first changes turn")
     func acquisitionHistory() throws {
         let initial = try LockHSModel.Machine.makeMachine()
-        var machine = try #require(initial.successors(for: .advanceOutsideAcquisition).first { $0.state.locations[1] == "l1" })
+        var machine = try #require(initial.successors(for: .advanceOutsideAcquisition).first { $0.state.locations[1] == .acquiring })
         try machine.send(.acquireLockOrAdvanceHistory(process: 1))
         let acquired = machine.state
-        #expect(acquired.lock == 0 && acquired.locations[1] == "cs")
+        #expect(acquired.lock == 0 && acquired.locations[1] == .criticalSection)
         #expect(acquired.acquisition == .acquire(ctxt: 1, val: 2))
         #expect(acquired.turnHistory == 1)
         #expect(try !machine.isEnabled(.advanceOutsideAcquisition))
