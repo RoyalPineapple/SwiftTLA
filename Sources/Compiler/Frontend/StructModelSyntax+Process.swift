@@ -13,13 +13,11 @@ extension StructModelSyntax {
         let ordinal: Int
         /// Where the author's struct stores this process's position, and its enum.
         let position: Gate.NativeStorage.Position
-        let procedures: Set<String>
         /// The steps and procedures this process awaits. A procedure no process awaits stays with the first.
         let owned: Set<String>
         let turnsByName: [String: SwiftTLACheckedModel.Model.Process.Plan.Turn]
         let stepResults: [String: Gate.StepResult]
         let implicitSteps: [String: FunctionDeclSyntax]
-        let assertionMethods: [FunctionDeclSyntax]
         let linkedCalls: [String: Gate.LinkedAwaitSyntax]
         let checked: SwiftTLACheckedModel.Model.Process
         let plan: SwiftTLACheckedModel.Model.Process.Plan
@@ -173,7 +171,6 @@ extension StructModelSyntax {
         _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked declaration: Gate.DeclarationResult
     ) throws -> [ProcessMethod] {
         let several = header.processes.count > 1
-        let awaitedAnywhere = header.processes.reduce(into: Set<String>()) { $0.formUnion($1.awaited) }
         return try header.processes.enumerated().map { ordinal, signature in
             let method = signature.function
             guard let process = declaration.processes.first(where: { $0.name.swift == method.name.text }),
@@ -183,20 +180,14 @@ extension StructModelSyntax {
                 }
                 throw SourceParseDiagnostic(message: "The gate could not resolve this process.", source: method)
             }
-            if several, plan.storesFrames || plan.waitingStorageName != nil {
-                throw SourceParseDiagnostic(message: "With several @Process methods, a process cannot yet await a linked "
-                    + "member or call a procedure that keeps its own frame. Give the model one @Process for this.",
-                    source: method.name)
-            }
-            let procedures = declaration.procedureNames
-            // A procedure that no process awaits stays with the first process, as the gate reads it.
-            let owned = signature.awaited.union(ordinal == 0 ? procedures.subtracting(awaitedAnywhere) : [])
+            // The gate refuses a step or procedure that no process awaits.
+            let owned = signature.awaited
             return ProcessMethod(function: method, parameter: header.parameters(of: method, in: model).first,
                 ordinal: ordinal, position: .init(method, several: several),
-                procedures: procedures, owned: owned,
+                owned: owned,
                 turnsByName: Dictionary(uniqueKeysWithValues: plan.turns.map { ($0.method.swift, $0) }),
                 stepResults: declaration.stepResults,
-                implicitSteps: declaration.implicitSteps, assertionMethods: declaration.assertionMethods,
+                implicitSteps: declaration.implicitSteps,
                 linkedCalls: declaration.linkedCalls,
                 checked: process, plan: plan)
         }

@@ -21,7 +21,10 @@ extension SwiftEmitter {
     /// Where process `process` stands, when the machine keeps it: one counter for each process, in reading order.
     func counter(of process: Int) -> CompiledVariableLayout? {
         let counters = program.layout.variables.filter { $0.declaration.origin == .programCounter }
-        return counters.indices.contains(process) ? counters[process] : nil
+        guard authoredProcesses.count > 1 else { return counters.first }
+        // With several processes each counter is named after its process's position field.
+        let name = AlgorithmLowerer.counterName(ofProcess: authoredProcesses[process].formalName)
+        return counters.first { $0.declaration.name == name }
     }
 
     /// The ordinary machine and the in-place loop select the same physical label.

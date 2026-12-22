@@ -23,7 +23,7 @@ prepare_defined == \A id \in participants : id \in DOMAIN position_participant
 
 learn(id) ==
     /\ position_participant[id] = "learn"
-    /\ LET id3 == id IN decided /\ position_participant' = id :> "finished" @@ position_participant /\ UNCHANGED <<prepared, decided, position_coordinator>>
+    /\ LET id3 == id IN decided /\ position_participant' = id :> "Done" @@ position_participant /\ UNCHANGED <<prepared, decided, position_coordinator>>
 
 learn_defined == \A id \in participants : id \in DOMAIN position_participant
 
@@ -31,12 +31,12 @@ decide ==
     /\ position_coordinator = "decide"
     /\ prepared = participants
     /\ decided' = TRUE
-    /\ position_coordinator' = "finished"
+    /\ position_coordinator' = "Done"
     /\ UNCHANGED <<prepared, position_participant>>
 
 Terminating ==
-    /\ \A id4 \in participants : position_participant[id4] = "finished"
-    /\ position_coordinator = "finished"
+    /\ \A id4 \in participants : position_participant[id4] = "Done"
+    /\ position_coordinator = "Done"
     /\ UNCHANGED vars
 
 Next ==
@@ -47,15 +47,15 @@ Next ==
 
 Spec == Init /\ [][Next]_vars /\ (\A id \in participants : WF_vars(prepare(id) \/ learn(id))) /\ WF_vars(decide)
 
-decidesAfterEveryonePrepared == position_coordinator /= "finished" \/ prepared = participants
+decidesAfterEveryonePrepared == position_coordinator /= "Done" \/ prepared = participants
 
-learnsOnlyADecision == \A each \in participants : (IF each \in DOMAIN position_participant THEN position_participant[each] ELSE None) /= "finished" \/ decided
+learnsOnlyADecision == \A each \in participants : (IF each \in DOMAIN position_participant THEN position_participant[each] ELSE None) /= "Done" \/ decided
 
-everyoneLearns == <>(\A each2 \in participants : (IF each2 \in DOMAIN position_participant THEN position_participant[each2] ELSE None) = "finished")
+everyoneLearns == <>(\A each2 \in participants : (IF each2 \in DOMAIN position_participant THEN position_participant[each2] ELSE None) = "Done")
 
 TypeOK ==
     /\ prepared \in SUBSET Int
     /\ decided \in BOOLEAN
-    /\ \A key \in DOMAIN position_participant : key \in Int /\ position_participant[key] \in {"prepare", "learn", "finished"}
-    /\ position_coordinator \in {"decide", "finished"}
+    /\ \A key \in DOMAIN position_participant : key \in Int /\ position_participant[key] \in {"prepare", "learn", "Done"}
+    /\ position_coordinator \in {"decide", "Done"}
 ====

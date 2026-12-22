@@ -29,6 +29,8 @@ struct ProcessReader {
     let declaration: StructDeclSyntax
     let holding: Holding
     let declarationOnly: Bool
+    /// The model has more than one process. Each then keeps its position, so none can leave it out.
+    var several = false
 
     typealias Next = Gate.ProcessNext
     typealias Exit = Gate.ProcessExit
@@ -128,6 +130,7 @@ struct ProcessReader {
         let fairness: Model.Fairness = family == nil ? (strong ? .strong : .weak) : (strong ? .strongEach : .weakEach)
 
         var flow = ProcessControl(reader: self, steps: steps, procedures: procedures, state: state)
+        flow.taken = reserved
         let entry = try flow.sequence(Array(body.statements), then: .finished, breakTo: nil)
         try flow.closeRegions()
         let idle = (Array(steps.values) + Array(procedures.values)).filter { !flow.awaited.contains($0.name.text) }
@@ -260,6 +263,21 @@ struct ProcessReader {
         return Shape(process: process, name: name, family: family, population: population, fairness: fairness,
             sites: sites, labels: labels, entry: first,
             positions: .init(name: positionType, cases: cases), locals: locals, ranges: ranges, waitingStorageName: waitingStorageName)
+    }
+
+    /// What a process cannot do yet beside other processes: await a linked member, or call a procedure that
+    /// returns into its caller.
+    func refuseWithOthers(_ shape: Shape) throws(Refusal) {
+        if let linked = shape.sites.first(where: { $0.linked != nil })?.linked {
+            let call = linked.source.invocation
+            throw expressions.refuse(call.call, "A model with several processes can't await a linked member yet. Keep one "
+                + "@Process in this model, or move `\(shape.process.name.text)` into a member model of its own.")
+        }
+        if let frame = shape.sites.first(where: { $0.frame != nil })?.frame {
+            throw expressions.refuse(shape.process.name, "A model with several processes can't call the procedure "
+                + "`\(frame.procedure.swift)` yet, because it returns to its caller from more than one place. Write its steps "
+                + "in the process, or keep one @Process.")
+        }
     }
 
     /// With several processes each has its own position enum, named after the process: `coordinator` waits at a
@@ -580,7 +598,7 @@ struct ProcessReader {
     /// The attached macro may not know a sibling used in a claim. Even in
     /// that case a reference to .finished needs a real terminal location.
     private func canOmitPosition(_ shape: Shape, turns: [Model.Process.Plan.Turn]) -> Bool {
-        guard shape.family == nil, shape.entry == 0, shape.sites.count == 1,
+        guard !several, shape.family == nil, shape.entry == 0, shape.sites.count == 1,
               shape.sites[0].exit == .plain(.site(0)), turns[0].call == nil, turns[0].bindings.isEmpty else { return false }
         return !declaration.tokens(viewMode: .sourceAccurate).contains { token in
             guard token.text == "finished", let member = token.parent?.parent?.as(MemberAccessExprSyntax.self),
@@ -1030,6 +1048,8 @@ struct ProcessControl {
     /// Each active procedure introduces a fresh set of parameters.
     var calls: [[ProcessReader.Argument]] = []
     var frame: (procedure: Name, next: ProcessReader.Next)?
+    /// Names an earlier process of the same model already gave its regions.
+    var taken: Set<String> = []
 
     init(reader: ProcessReader, steps: [String: FunctionDeclSyntax], procedures: [String: FunctionDeclSyntax], state: Scope) {
         self.reader = reader
@@ -1071,6 +1091,7 @@ struct ProcessControl {
                 occupied.insert(formal)
             }
         }
+        occupied.formUnion(taken)
         while occupied.contains(name) { name += "_" }
         return name
     }

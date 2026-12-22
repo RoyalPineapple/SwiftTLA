@@ -86,6 +86,11 @@ extension TLASpec {
           lowered.variables[index] = NamedVar(name: name, initialization: lowered.variables[index].initialization,
             origin: .programCounter)
           lowered.actions.removeAll(where: \.isTermination)
+          // The lowered steps read "the program counter"; here that is this process's own.
+          lowered.actions = lowered.actions.map { action in
+            NamedAction(name: action.name, body: action.body.namingProgramCounter(name), bindings: action.bindings,
+              isTermination: action.isTermination)
+          }
           let finished = AlgorithmLowerer.finished(resolved, counter: .variable(name))
           allFinished = allFinished.map { .and($0, finished) } ?? finished
         }
