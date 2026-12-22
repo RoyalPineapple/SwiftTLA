@@ -345,6 +345,8 @@ extension SwiftEmitter {
             }
             guard let process = authored.process, let checked = process.plan, checked.turns.indices.contains(turn.index)
             else { throw unsupported("an in-place process turn without a checked plan") }
+            // A turn that asserts has its call written by `authoredTurnCall`, which asks the copy first.
+            guard !turnAsserts(turn.index) else { throw unsupported("an in-place process turn that asserts") }
             let paths = checked.turns[turn.index]
             func destination(_ statements: [Stmt]?) throws -> String {
                 guard let statements, statements.count == 1, case .assign(let field, let value, _) = statements[0],
