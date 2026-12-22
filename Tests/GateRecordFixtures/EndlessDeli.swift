@@ -4,7 +4,7 @@ import SwiftTLAMacros
 // Kept apart from Deli.swift: its tickets climb forever, so it has no finite set of states to compare with TLC.
 
 /// The sandwiches are so good that new customers keep coming.
-@TLAModel
+@TLAModel(outputs: Counter.self)
 package struct EndlessDeli {
     private(set) package var nextTicket = 0
     private(set) package var nowServing = 0
@@ -15,14 +15,18 @@ package struct EndlessDeli {
         nextTicket += 1
     }
 
-    @Fair @Action package mutating func serve() throws {
-        try #when(waiting > 0)
-        nowServing += 1
+    @Process private static func counter() async throws {
+        while try await serve() {}
     }
 
-    @Invariant package var nobodyIsServedBeforePaying: Bool { nowServing <= nextTicket }
+    @Step private mutating func serve() throws -> Bool {
+        try #when(waiting > 0)
+        outputs.sandwich(ticket: nowServing)
+        nowServing += 1
+        return true
+    }
 
     @Invariant package var servesInOrder: Bool { nowServing >= previous.nowServing }
 
-    @AlwaysEventually package var staffGetABreak: Bool { waiting == 0 }
+    @AlwaysEventually package var nobodyWaitsForever: Bool { waiting == 0 }
 }

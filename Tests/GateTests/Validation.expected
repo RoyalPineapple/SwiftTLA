@@ -29,13 +29,16 @@ Lock ok 12
 # combinations, 42 are reachable after respecting the wait at a3.
 Peterson ok 42
 # The deli of "What's true over time". States counted by hand: nextTicket 0 to 5, nowServing 0 to nextTicket.
-Deli ok 21
-# After 2 the counter calls 4, before anyone has paid for 4.
-SkippingDeli violates nobodyIsServedBeforePaying
+# Nothing makes the counter call anyone: a customer pays and the deli sits there.
+Deli violates nobodyWaitsForever
+# The counter is the deli's own process. 21 ticket pairs; the sandwich just handed over is part of the state
+# (10 more), and the counter's last turn, from "no more customers" to finished, is one more.
+CounterDeli ok 32
 # 150 sandwiches, and the customers keep coming: the 151st pays for nothing.
 SoldOutDeli violates nobodyPaysForNothing
-# Closing time: waiting from 0 to sandwiches for each stock level, 151 * 152 / 2 states.
-ClosingDeli ok 11476
+# Closing time: waiting from 0 to sandwiches for each stock level, 151 * 152 / 2 = 11,476 states, times whether a
+# sandwich was just handed over (11,175 more), plus the counter's last turn to finished: 22,652.
+ClosingDeli ok 22652
 # Whoever walks in eats; a regular who stays home owes nothing. Each is home, inside and hungry, or fed: 3^3 states.
 WalkInDeli ok 27
 # A hungry customer may walk out: one who walked in and walked out was never fed inside.

@@ -1,74 +1,75 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// The deli of "What's true over time" and the README, one model for each step of the walk, written as the chapter
+// The Infinite Deli of the docs and the README, one model for each step of the walk, written as the chapter
 // shows it. We don't take names: the ticket is the customer, and the line is the gap between the two numbers.
 // `DeliTests` prints the reports the chapter quotes and checks that they match.
 
-/// Five customers pay, wait and get a sandwich.
-@TLAModel
+/// What the counter hands over: a sandwich, for the ticket it calls.
+@Outputs
+package enum Counter: Hashable, Sendable {
+    case sandwich(ticket: Int)
+}
+
+/// Five customers pay, wait and get a sandwich. Nothing says the counter has to call anyone.
+@TLAModel(outputs: Counter.self)
 package struct Deli {
     private(set) package var nextTicket = 0
     private(set) package var nowServing = 0
 
     package var waiting: Int { nextTicket - nowServing }
 
-    @Fair @Action package mutating func pay() throws {
+    @Action package mutating func pay() throws {
         try #when(nextTicket < 5)
         nextTicket += 1
     }
 
-    @Fair @Action package mutating func serve() throws {
+    @Action package mutating func serve() throws {
         try #when(waiting > 0)
+        outputs.sandwich(ticket: nowServing)
         nowServing += 1
     }
-
-    @Invariant package var nobodyIsServedBeforePaying: Bool { nowServing <= nextTicket }
 
     @Invariant package var servesInOrder: Bool { nowServing >= previous.nowServing }
 
     @Reachable package var everyoneCanGetASandwich: Bool { nowServing == 5 }
 
-    @Eventually package var everyoneGetsASandwich: Bool { nowServing == 5 }
-
-    @AlwaysEventually package var staffGetABreak: Bool { waiting == 0 }
+    @AlwaysEventually package var nobodyWaitsForever: Bool { waiting == 0 }
 }
 
-/// The deli with one planted bug: after 2 the counter calls 4.
-@TLAModel
-package struct SkippingDeli {
+/// The same deli, where the counter is the deli's own process, so the runtime keeps it going.
+@TLAModel(outputs: Counter.self)
+package struct CounterDeli {
     private(set) package var nextTicket = 0
     private(set) package var nowServing = 0
 
     package var waiting: Int { nextTicket - nowServing }
 
-    @Fair @Action package mutating func pay() throws {
+    @Action package mutating func pay() throws {
         try #when(nextTicket < 5)
         nextTicket += 1
     }
 
-    @Fair @Action package mutating func serve() throws {
-        try #when(waiting > 0)
-        if nowServing == 2 {
-            nowServing = 4
-        } else {
-            nowServing += 1
-        }
+    @Process private static func counter() async throws {
+        while try await serve() {}
     }
 
-    @Invariant package var nobodyIsServedBeforePaying: Bool { nowServing <= nextTicket }
+    @Step private mutating func serve() throws -> Bool {
+        try #when(waiting > 0)
+        outputs.sandwich(ticket: nowServing)
+        nowServing += 1
+        return nowServing < 5
+    }
 
     @Invariant package var servesInOrder: Bool { nowServing >= previous.nowServing }
 
     @Reachable package var everyoneCanGetASandwich: Bool { nowServing == 5 }
 
-    @Eventually package var everyoneGetsASandwich: Bool { nowServing == 5 }
-
-    @AlwaysEventually package var staffGetABreak: Bool { waiting == 0 }
+    @AlwaysEventually package var nobodyWaitsForever: Bool { waiting == 0 }
 }
 
 /// There are 150 sandwiches, and the customers keep coming.
-@TLAModel
+@TLAModel(outputs: Counter.self)
 package struct SoldOutDeli {
     private(set) package var nextTicket = 0
     private(set) package var nowServing = 0
@@ -80,10 +81,16 @@ package struct SoldOutDeli {
         nextTicket += 1
     }
 
-    @Fair @Action package mutating func serve() throws {
+    @Process private static func counter() async throws {
+        while try await serve() {}
+    }
+
+    @Step private mutating func serve() throws -> Bool {
         try #when(waiting > 0 && sandwiches > 0)
+        outputs.sandwich(ticket: nowServing)
         nowServing += 1
         sandwiches -= 1
+        return true
     }
 
     @Invariant package var servesInOrder: Bool { nowServing >= previous.nowServing }
@@ -92,7 +99,7 @@ package struct SoldOutDeli {
 }
 
 /// Closing time: when every sandwich left is spoken for, the deli declines the payment.
-@TLAModel
+@TLAModel(outputs: Counter.self)
 package struct ClosingDeli {
     private(set) package var nextTicket = 0
     private(set) package var nowServing = 0
@@ -105,19 +112,25 @@ package struct ClosingDeli {
         nextTicket += 1
     }
 
-    @Fair @Action package mutating func serve() throws {
+    @Process private static func counter() async throws {
+        while try await serve() {}
+    }
+
+    @Step private mutating func serve() throws -> Bool {
         try #when(waiting > 0 && sandwiches > 0)
+        outputs.sandwich(ticket: nowServing)
         nowServing += 1
         sandwiches -= 1
+        return sandwiches > 0
     }
 
     @Invariant package var servesInOrder: Bool { nowServing >= previous.nowServing }
 
     @Invariant package var nobodyPaysForNothing: Bool { waiting <= sandwiches }
 
-    @Reachable package var everySandwichIsSold: Bool { sandwiches == 0 }
+    @Reachable package var everySandwichCanBeSold: Bool { sandwiches == 0 }
 
-    @AlwaysEventually package var staffGetABreak: Bool { waiting == 0 }
+    @AlwaysEventually package var nobodyWaitsForever: Bool { waiting == 0 }
 
     @EventuallyAlways package var staffGoHome: Bool { waiting == 0 && sandwiches == 0 }
 }

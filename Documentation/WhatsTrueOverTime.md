@@ -1,250 +1,245 @@
-# What’s true over time
+# The Infinite Deli
 
-A deli that never closes. There’s a line out the door. Does everyone eat?
+There’s a line out the door. Does everyone who pays get a sandwich?
 
-No test can answer that: a test stops, and the question is about forever. A model checker can. This chapter builds the deli in three steps: the deli at closing time, the same deli with one bug, and the deli that never closes.
+No test can answer that: a test stops, and the question is about forever. This chapter builds a deli one step at a time and asks the checker at each step. Every model is in [Deli.swift](../Tests/GateRecordFixtures/Deli.swift) and [EndlessDeli.swift](../Tests/GateRecordFixtures/EndlessDeli.swift), and every report below is checked against what [DeliTests.swift](../Tests/TestingTests/DeliTests.swift) prints.
 
-Every model here is in [InfiniteDeli.swift](../Tests/GateRecordFixtures/InfiniteDeli.swift) and every report comes from [InfiniteDeliTests.swift](../Tests/TestingTests/InfiniteDeliTests.swift).
+## 1. Five customers
 
-## Closing time
-
-Three customers take a number. The counter calls the numbers in order.
+You pay and get a number. You wait. When your number comes up, you get your sandwich and leave.
 
 ```swift
-@TLAModel
+@Outputs
+enum Counter: Hashable, Sendable {
+    case sandwich(ticket: Int)
+}
+
+@TLAModel(outputs: Counter.self)
 struct Deli {
-    enum Customer: CaseIterable, Hashable, Sendable { case ann, bo, cy }
+    private(set) var nextTicket = 0
+    private(set) var nowServing = 0
 
-    private(set) var tickets: [Customer: Int] = [:]
-    private(set) var fed: Set<Customer> = []
-    private(set) var nextTicket = 7
-    private(set) var nowServing = 7
+    var waiting: Int { nextTicket - nowServing }
 
-    @Fair(.each) @Action mutating func takeANumber(_ customer: Customer) throws {
-        try #when(!tickets.keys.contains(customer) && !fed.contains(customer))
-        tickets[customer] = nextTicket
+    @Action mutating func pay() throws {
+        try #when(nextTicket < 5)
         nextTicket += 1
     }
 
-    @Fair(.each) @Action mutating func serve(_ customer: Customer) throws {
-        try #when(tickets[customer] == nowServing)
-        tickets.removeValue(forKey: customer)
-        fed.insert(customer)
+    @Action mutating func serve() throws {
+        try #when(waiting > 0)
+        outputs.sandwich(ticket: nowServing)
         nowServing += 1
     }
 }
 ```
 
-Now say what should be true.
+We don’t take names. Your ticket says who you are, and the line is everyone between the two numbers. Money goes in through `pay()`, and a sandwich comes out.
 
-The counter never goes back. `previous` is the deli one move ago:
+Let’s ask the checker some questions about our deli, one at a time.
 
-```swift
-@Invariant var servesCustomersInOrder: Bool { nowServing >= previous.nowServing }
-```
+### What must always hold
 
-Everyone eats. One promise for each customer:
+An invariant is something that must hold in every state the deli can reach. The checker visits every state and tests each one.
 
-```swift
-@Eventually var everyoneEats: [Customer: Bool] {
-    Dictionary(uniqueKeysWithValues: Customer.allCases.map { customer in (customer, fed.contains(customer)) })
-}
-```
-
-The staff get a break:
+**Customers are served in order.** The “now serving” sign only goes up. `previous` is the deli as it was before the last move:
 
 ```swift
-@AlwaysEventually var staffGetABreak: Bool { nowServing == nextTicket }
-```
-
-```swift
-let report = try await #check(Deli.self)
+@Invariant var servesInOrder: Bool { nowServing >= previous.nowServing }
 ```
 
 ```text
 Deli held: every checked claim holds.
-
-Checked
-  Claims: everyoneEats held, servesCustomersInOrder held, staffGetABreak held
-  Fairness: weak serve(ann), weak serve(bo), weak serve(cy), weak takeANumber(ann), weak takeANumber(bo), weak takeANumber(cy)
-
-Reached
-  Distinct states: 38
+...
+  Claims: servesInOrder held
+...
+  Distinct states: 31
 ```
 
-## The skipped number
+That is what makes the line fair: nobody is served before someone who paid earlier.
 
-After 7, the counter calls 9.
+### What can happen
 
-```diff
- fed.insert(customer)
--nowServing += 1
-+if nowServing == 7 {
-+    nowServing = 9
-+} else {
-+    nowServing += 1
-+}
-```
+An invariant can hold in a deli that never serves anyone. A reachable check asks for one run where something good comes true.
 
-The order check still holds: 9 comes after 7.
-
-```text
-Claims: servesCustomersInOrder held
-```
-
-Ann holds 8.
-
-```text
-SkippingDeli violated everyoneEats[ann].
-
-Trace
-  0. start: fed: [], nextTicket: 7, nowServing: 7, tickets: [:]
-  1. takeANumber(customer: bo): nextTicket: 7 → 8, tickets: [:] → [bo: 7]
-  2. takeANumber(customer: ann): nextTicket: 8 → 9, tickets: [bo: 7] → [ann: 8, bo: 7]
-  3. takeANumber(customer: cy): nextTicket: 9 → 10, tickets: [ann: 8, bo: 7] → [ann: 8, bo: 7, cy: 9]
-  4. serve(customer: bo): fed: [] → [bo], nowServing: 7 → 9, tickets: [ann: 8, bo: 7, cy: 9] → [ann: 8, cy: 9]
-  5. serve(customer: cy): fed: [bo] → [bo, cy], nowServing: 9 → 10, tickets: [ann: 8, cy: 9] → [ann: 8]  ← the cycle starts here
-  6. the state stays: no field changed
-  From state 5 on, nothing happens: the state stays as it is forever.
-```
-
-## The deli that never closes
-
-Whoever eats gets hungry again and gets back in line. The numbers would go on forever, so the model keeps what they stand for: a place in line.
-
-The counter shouts “who’s next?” and serves whoever answers:
+**Everyone can get a sandwich:**
 
 ```swift
-@TLAModel
-struct ShoutingInfiniteDeli {
-    enum Customer: CaseIterable, Hashable, Sendable { case ann, bo, cy }
-
-    private(set) var line: [Customer] = []
-
-    @Fair(.each) @Action mutating func getInLine(_ customer: Customer) throws {
-        try #when(!line.contains(customer))
-        line.append(customer)
-    }
-
-    @Fair @Action mutating func serve(_ customer: Customer) throws {
-        try #when(line.contains(customer))
-        line = line.filter { $0 != customer }
-    }
-
-    @AlwaysEventually var everyoneEats: [Customer: Bool] {
-        Dictionary(uniqueKeysWithValues: Customer.allCases.map { customer in (customer, !line.contains(customer)) })
-    }
-}
+@Reachable var everyoneCanGetASandwich: Bool { nowServing == 5 }
 ```
 
 ```text
-ShoutingInfiniteDeli violated everyoneEats[ann].
-
-Trace
-  0. start: line: []
-  1. getInLine(customer: ann): line: [] → [ann]  ← the cycle starts here
-  2. getInLine(customer: bo): line: [ann] → [ann, bo]
-  3. serve(customer: bo): line: [ann, bo] → [ann]
-  4. getInLine(customer: cy): line: [ann] → [ann, cy]
-  5. serve(customer: cy): line: [ann, cy] → [ann]
-  The last step returns to state 1; steps 2 to 5 repeat forever.
+Claims: everyoneCanGetASandwich reached, servesInOrder held
+...
+Witness: everyoneCanGetASandwich is reached
+  0. start: nextTicket: 0, nowServing: 0
+  1. pay: nextTicket: 0 → 1
+  2. pay: nextTicket: 1 → 2
+  3. pay: nextTicket: 2 → 3
+  4. pay: nextTicket: 3 → 4
+  5. pay: nextTicket: 4 → 5
+  6. serve: nowServing: 0 → 1
+  7. serve: nowServing: 1 → 2
+  8. serve: nowServing: 2 → 3
+  9. serve: nowServing: 3 → 4
+  10. serve: nowServing: 4 → 5
 ```
 
-Ann waits forever. Bo and Cy take turns.
+### What must happen
 
-Serve the front of the line instead:
+“Can” isn’t much of a promise to someone who has paid. Temporal checks are about the whole run: they must come true along the way, whichever way the run goes.
 
-```diff
--@Fair @Action mutating func serve(_ customer: Customer) throws {
--    try #when(line.contains(customer))
--    line = line.filter { $0 != customer }
--}
-+@Fair @Action mutating func serveNext() throws {
-+    try #when(!line.isEmpty)
-+    line = Array(line.dropFirst())
-+}
-```
-
-```text
-Claims: everyoneEats held
-```
-
-Everyone eats, forever. The staff never get a break:
+**Nobody who pays waits forever.** However busy it gets, the line empties again:
 
 ```swift
-@AlwaysEventually var staffGetABreak: Bool { line.isEmpty }
+@AlwaysEventually var nobodyWaitsForever: Bool { waiting == 0 }
 ```
 
 ```text
-InfiniteDeli violated staffGetABreak.
-
+Deli violated nobodyWaitsForever.
+...
 Trace
-  0. start: line: []
-  1. getInLine(customer: ann): line: [] → [ann]  ← the cycle starts here
-  2. getInLine(customer: bo): line: [ann] → [ann, bo]
-  3. serveNext: line: [ann, bo] → [bo]
-  4. getInLine(customer: cy): line: [bo] → [bo, cy]
-  5. serveNext: line: [bo, cy] → [cy]
-  6. getInLine(customer: ann): line: [cy] → [cy, ann]
-  7. serveNext: line: [cy, ann] → [ann]
-  The last step returns to state 1; steps 2 to 7 repeat forever.
+  0. start: nextTicket: 0, nowServing: 0
+  1. pay: nextTicket: 0 → 1  ← the cycle starts here
+  2. the state stays: no field changed
+  From state 1 on, nothing happens: the state stays as it is forever.
 ```
 
-## The regulars who walk in
+One customer pays, and the deli just sits there. A customer is waiting and there’s a sandwich to give, but nothing makes anyone call `serve()`. An action is an input: it runs when the outside world sends it, and nobody has promised to.
 
-Not every regular comes in today. The promise reads its ids from who is inside:
+### The deli runs its own counter
 
-```swift
-@TLAModel
-struct WalkInDeli {
-    enum Customer: CaseIterable, Hashable, Sendable { case ann, bo, cy }
-
-    private(set) var inside: Set<Customer> = []
-    private(set) var fed: Set<Customer> = []
-
-    @Action mutating func walkIn(_ customer: Customer) throws {
-        try #when(!inside.contains(customer) && !fed.contains(customer))
-        inside.insert(customer)
-    }
-
-    @Fair(.each) @Action mutating func serve(_ customer: Customer) throws {
-        try #when(inside.contains(customer) && !fed.contains(customer))
-        fed.insert(customer)
-    }
-
-    @Eventually var everyoneWhoWalksInEats: [Customer: Bool] {
-        Dictionary(uniqueKeysWithValues: inside.map { customer in (customer, fed.contains(customer)) })
-    }
-}
-```
-
-```text
-Claims: everyoneWhoWalksInEats held
-```
-
-Bo may stay home all day. He owes nothing.
-
-Let a hungry customer give up:
+So the deli stops waiting to be told. The counter becomes the deli’s own process:
 
 ```diff
-+@Action mutating func walkOut(_ customer: Customer) throws {
-+    try #when(inside.contains(customer) && !fed.contains(customer))
-+    inside.remove(customer)
+-@Action mutating func serve() throws {
++@Process private static func counter() async throws {
++    while try await serve() {}
 +}
++
++@Step private mutating func serve() throws -> Bool {
+     try #when(waiting > 0)
+     outputs.sandwich(ticket: nowServing)
+     nowServing += 1
++    return nowServing < 5
+ }
+```
+
+A process is fair: while someone is waiting, the counter will get to them. The model doesn’t prove that. It’s a promise about how the deli is run, and the runtime that runs the process keeps it. `serve` says whether anyone is left to serve, and the counter closes after the fifth sandwich.
+
+Now `pay()` is the only way in, and a sandwich is the only way out.
+
+```text
+CounterDeli held: every checked claim holds.
+...
+  Claims: everyoneCanGetASandwich reached, nobodyWaitsForever held, servesInOrder held
+...
+  Fairness: weak serve
+```
+
+## 2. The sandwiches are too good
+
+Oh no, the customers love our sandwiches. They tell their friends, and people never stop coming.
+
+```diff
+-@Action mutating func pay() throws {
+-    try #when(nextTicket < 5)
++@Fair @Action mutating func pay() throws {
+     nextTicket += 1
+ }
+```
+
+```diff
+-    return nowServing < 5
++    return true
+```
+
+`@Fair` is the same kind of promise, made about the world outside: whenever someone can pay, someone eventually does. The model can’t make customers come. It takes your word for it. The counter never closes, and “everyone” no longer has a number, so the check that counts to five goes.
+
+This goes on forever, and the staff never get a break. It goes on forever for the checker too: every new ticket is a state it has never seen.
+
+```text
+EndlessDeli did not finish: the search reached its limit of 10000 states.
+...
+  Claims: nobodyWaitsForever undetermined, servesInOrder undetermined
+```
+
+The checker says it doesn’t know. It never says “held” about a search it didn’t finish.
+
+## 3. We run out
+
+We can only make 150 sandwiches a day.
+
+```diff
++private(set) var sandwiches = 150
+
+ @Step private mutating func serve() throws -> Bool {
+-    try #when(waiting > 0)
++    try #when(waiting > 0 && sandwiches > 0)
+     outputs.sandwich(ticket: nowServing)
+     nowServing += 1
++    sandwiches -= 1
+     return true
+ }
+```
+
+The tickets climb and the sandwiches run down. Nobody should pay for a sandwich we don’t have:
+
+```swift
+@Invariant var nobodyPaysForNothing: Bool { waiting <= sandwiches }
 ```
 
 ```text
-WalkOutDeli violated everyoneWhoWalksInEats[ann].
-
+SoldOutDeli violated nobodyPaysForNothing.
+...
 Trace
-  0. start: fed: [], inside: []
-  1. walkIn(customer: ann): inside: [] → [ann]  ← the cycle starts here
-  2. walkOut(customer: ann): inside: [ann] → []
-  3. walkIn(customer: ann): inside: [] → [ann]
-  The last step returns to state 1; steps 2 to 3 repeat forever.
+  0. start: nextTicket: 0, nowServing: 0, sandwiches: 150
+  1. pay: nextTicket: 0 → 1
+  2. pay: nextTicket: 1 → 2
+...
+  150. pay: nextTicket: 149 → 150
+  151. pay: nextTicket: 150 → 151
 ```
 
-Ann walked in and was never fed inside.
+Every sandwich is spoken for, and the deli takes the 151st customer’s money anyway.
+
+## 4. Closing time
+
+When every sandwich left is spoken for, we stop taking payments, and the counter closes after the last sandwich:
+
+```diff
+ @Fair @Action mutating func pay() throws {
++    try #when(waiting < sandwiches)
+     nextTicket += 1
+ }
+```
+
+```diff
+-    return true
++    return sandwiches > 0
+```
+
+Now the line drains, and the day has an end:
+
+```swift
+@Reachable var everySandwichCanBeSold: Bool { sandwiches == 0 }
+
+@EventuallyAlways var staffGoHome: Bool { waiting == 0 && sandwiches == 0 }
+```
+
+```text
+ClosingDeli held: every checked claim holds.
+...
+  Claims: everySandwichCanBeSold reached, nobodyPaysForNothing held, nobodyWaitsForever held, servesInOrder held, staffGoHome held
+...
+  Distinct states: 22652
+```
+
+Every sandwich gets sold, everyone who paid gets one, and the staff go home.
+
+## One more question
+
+**How would this work without the ticket machine?** Leslie Lamport worked it out in 1974. [Visit the bakery →](https://github.com/RoyalPineapple/SwiftTLA/blob/main/Examples/Sources/UpstreamPorts/Bakery/Bakery.swift)
 
 ## The words
 
@@ -260,4 +255,4 @@ Ann walked in and was never fed inside.
 
 Each mark sits on a computed `Bool`. A move check is not asked about the start, which has no move before it.
 
-A temporal mark on `[Id: Bool]` makes one promise for each id: each customer eats at some point, not all at once. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may also read them from state, as the walk-in deli does: an id that shows up is later there with its Bool true, and one that never shows up owes nothing. The key is `Bool` or a `CaseIterable` enum. When a promise fails, the report names the id: `everyoneEats[ann]`.
+A temporal mark on `[Id: Bool]` makes one promise for each id: each customer eats at some point, not all at once. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may also read them from state, such as the customers inside: an id that shows up is later there with its Bool true, and one that never shows up owes nothing. The key is `Bool` or a `CaseIterable` enum. When a promise fails, the report names the id: `everyoneEats[ann]`.

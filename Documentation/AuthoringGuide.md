@@ -548,7 +548,7 @@ Rules
 - The checker tests reachability and invariants on a rejected successor, then stops there. For each `@Reachable` claim, Export writes a separate `.reach.<claim>.cfg` file. A violation of the negated claim gives a witness.
 - A claim only asks. Writing an invariant doesn’t stop your app from breaking it. The check tells you that it can.
 - Invariants, reachables, initials, assumptions, constraints and views run your own Swift property.
-- `@Eventually`, `@AlwaysEventually`, `@EventuallyAlways` and `@LeadsTo` talk about a whole run instead of a single state. [What’s true over time](WhatsTrueOverTime.md) shows each one on a deli.
+- `@Eventually`, `@AlwaysEventually`, `@EventuallyAlways` and `@LeadsTo` talk about a whole run instead of a single state. [The Infinite Deli](WhatsTrueOverTime.md) shows them on a deli.
 - An `@Invariant` that reads `previous`, the model one move ago, is true on every move: `nowServing >= previous.nowServing`. Only a check reads `previous`.
 - A time mark on `[Id: Bool]` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may also read its ids from state, with a `Bool` or `CaseIterable` key: an id that ever shows up is later there with its Bool true, and an id that never shows up owes nothing.
 - An `@Eventually` claim almost always needs actions to be annotated with an associated fairness (next section). Without it, a run where the machine just stops and nothing ever happens again is a legal run, so the claim fails on it. Fairness tells the checker which steps can’t be put off forever.

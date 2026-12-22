@@ -8,50 +8,48 @@ The checker explores the same generated machine your app runs, and that machine 
 
 **Start here: the [authoring guide](Documentation/AuthoringGuide.md)** walks through every SwiftTLA word, its rules and a small example.
 
-[Authoring guide](Documentation/AuthoringGuide.md) · [What’s true over time](Documentation/WhatsTrueOverTime.md) · [Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Philosophy](AGENTS.md#philosophy)
+[Authoring guide](Documentation/AuthoringGuide.md) · [The Infinite Deli](Documentation/WhatsTrueOverTime.md) · [Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Philosophy](AGENTS.md#philosophy)
 
 ## The Infinite Deli
 
-A deli that never closes, with a line out the door. Does everyone eat?
+There’s a line out the door. Does everyone who pays get a sandwich?
 
-No test can answer that: a test stops, and the question is about forever. Start at closing time, with three customers and a roll of tickets. Say what should happen as a computed `Bool`, one per customer:
+No test can answer that: a test stops, and the question is about forever. Say it as a computed `Bool`: however busy it gets, the line empties again.
 
 ```swift
-@Eventually var everyoneEats: [Customer: Bool] {
-    Dictionary(uniqueKeysWithValues: Customer.allCases.map { customer in (customer, fed.contains(customer)) })
+@TLAModel(outputs: Counter.self)
+struct Deli {
+    private(set) var nextTicket = 0
+    private(set) var nowServing = 0
+
+    var waiting: Int { nextTicket - nowServing }
+
+    @Action mutating func pay() throws {
+        try #when(nextTicket < 5)
+        nextTicket += 1
+    }
+
+    @Action mutating func serve() throws {
+        try #when(waiting > 0)
+        outputs.sandwich(ticket: nowServing)
+        nowServing += 1
+    }
+
+    @AlwaysEventually var nobodyWaitsForever: Bool { waiting == 0 }
 }
-
-@Invariant var servesCustomersInOrder: Bool { nowServing >= previous.nowServing }
 ```
-
-Plant a bug: after 7, the counter calls 9.
-
-```diff
--nowServing += 1
-+if nowServing == 7 {
-+    nowServing = 9
-+} else {
-+    nowServing += 1
-+}
-```
-
-The order check still holds: 9 comes after 7. Ann holds 8.
 
 ```text
-SkippingDeli violated everyoneEats[ann].
+Deli violated nobodyWaitsForever.
 
 Trace
-  0. start: fed: [], nextTicket: 7, nowServing: 7, tickets: [:]
-  1. takeANumber(customer: bo): nextTicket: 7 → 8, tickets: [:] → [bo: 7]
-  2. takeANumber(customer: ann): nextTicket: 8 → 9, tickets: [bo: 7] → [ann: 8, bo: 7]
-  3. takeANumber(customer: cy): nextTicket: 9 → 10, tickets: [ann: 8, bo: 7] → [ann: 8, bo: 7, cy: 9]
-  4. serve(customer: bo): fed: [] → [bo], nowServing: 7 → 9, tickets: [ann: 8, bo: 7, cy: 9] → [ann: 8, cy: 9]
-  5. serve(customer: cy): fed: [bo] → [bo, cy], nowServing: 9 → 10, tickets: [ann: 8, cy: 9] → [ann: 8]  ← the cycle starts here
-  6. the state stays: no field changed
-  From state 5 on, nothing happens: the state stays as it is forever.
+  0. start: nextTicket: 0, nowServing: 0
+  1. pay: nextTicket: 0 → 1  ← the cycle starts here
+  2. the state stays: no field changed
+  From state 1 on, nothing happens: the state stays as it is forever.
 ```
 
-Then keep the deli open forever. [What’s true over time](Documentation/WhatsTrueOverTime.md) has the whole deli, the one that never closes, and every word for time.
+One customer pays, and the deli just sits there: nothing makes anyone call `serve()`. Make the counter the deli’s own process and the promise holds. [The Infinite Deli](Documentation/WhatsTrueOverTime.md) builds the whole deli one check at a time, then lets the customers keep coming.
 
 ## Two buyers, one seat
 

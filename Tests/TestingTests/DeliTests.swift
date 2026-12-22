@@ -3,7 +3,7 @@ import GateRecordFixtures
 import SwiftTLATesting
 import Testing
 
-/// The deli of "What's true over time" and the README, one report for each step of the walk. Each expectation is
+/// The Infinite Deli of the docs and the README, one report for each step of the walk. Each expectation is
 /// worked out by hand from the model. The last test checks that every report the docs quote is what the checker prints.
 @Suite("The deli, step by step", .serialized)
 struct DeliTests {
@@ -15,7 +15,7 @@ struct DeliTests {
         func report(_ step: String, _ run: () async throws -> CheckReport) async throws -> CheckReport {
             if let report = done[step] { return report }
             var report: CheckReport?
-            try await withKnownIssue(isIntermittent: true) { report = try await run() }
+            await withKnownIssue(isIntermittent: true) { report = try await run() }
             let found = try #require(report)
             done[step] = found
             print("=== \(step)\n\(found.description)\n=== end")
@@ -26,18 +26,12 @@ struct DeliTests {
     private static func steps() async throws -> [CheckReport] {
         let reports = Reports.shared
         return [
-            try await reports.report("invariants") {
-                try await #check(Deli.self, claims: \.nobodyIsServedBeforePaying, \.servesInOrder)
-            },
+            try await reports.report("invariant") { try await #check(Deli.self, claims: \.servesInOrder) },
             try await reports.report("reachable") {
-                try await #check(Deli.self, claims: \.nobodyIsServedBeforePaying, \.servesInOrder, \.everyoneCanGetASandwich)
-            },
-            try await reports.report("eventually") {
-                try await #check(Deli.self, claims: \.nobodyIsServedBeforePaying, \.servesInOrder,
-                    \.everyoneCanGetASandwich, \.everyoneGetsASandwich)
+                try await #check(Deli.self, claims: \.servesInOrder, \.everyoneCanGetASandwich)
             },
             try await reports.report("deli") { try await #check(Deli.self) },
-            try await reports.report("skipping") { try await #check(SkippingDeli.self) },
+            try await reports.report("fair") { try await #check(CounterDeli.self) },
             try await reports.report("endless") { try await #check(EndlessDeli.self, maximumStates: 10_000) },
             try await reports.report("soldOut") { try await #check(SoldOutDeli.self) },
             try await reports.report("closing") { try await #check(ClosingDeli.self) },
@@ -46,33 +40,42 @@ struct DeliTests {
         ]
     }
 
-    @Test("five customers pay, wait and get a sandwich: every check holds")
+    @Test("five customers: served in order, and everyone can get a sandwich")
     func fiveCustomers() async throws {
         let steps = try await Self.steps()
-        for report in steps[0...3] { #expect(report.outcome == .held) }
-        // nextTicket from 0 to 5 and nowServing from 0 to nextTicket: 1 + 2 + ... + 6 = 21 states.
-        #expect(steps[3].distinctStates == 21)
+        #expect(steps[0].outcome == .held)
+        #expect(steps[1].outcome == .held)
+        // nextTicket from 0 to 5 and nowServing from 0 to nextTicket: 1 + 2 + ... + 6 = 21. The sandwich just handed
+        // over is part of the state too: 10 of those pairs can be reached both by a payment and by a sandwich.
+        #expect(steps[1].distinctStates == 31)
     }
 
-    @Test("a counter that skips a number serves a ticket nobody has paid for yet")
-    func skippedNumber() async throws {
-        let report = try await Self.steps()[4]
-        #expect(report.outcome == .violated("nobodyIsServedBeforePaying"))
+    @Test("with nothing to make the counter call anyone, a customer pays and the deli sits there")
+    func ignored() async throws {
+        let report = try await Self.steps()[2]
+        #expect(report.outcome == .violated("nobodyWaitsForever"))
         let last = try #require(report.trace?.steps.last?.state)
-        #expect(last["nowServing"] == "4")
-        #expect(last["nextTicket"] == "3")
+        #expect(last["nextTicket"] != last["nowServing"])
+    }
+
+    @Test("when the counter never ignores a waiting customer, nobody waits forever")
+    func fair() async throws {
+        let report = try await Self.steps()[3]
+        #expect(report.outcome == .held)
+        // The 31 of the deli, plus the counter's last turn: from "no more customers" to finished.
+        #expect(report.distinctStates == 32)
     }
 
     @Test("when new customers keep coming, the tickets climb forever and the check cannot finish")
     func endless() async throws {
-        let report = try await Self.steps()[5]
+        let report = try await Self.steps()[4]
         #expect(report.outcome == .stateLimitReached)
         #expect(report.distinctStates == 10_000)
     }
 
     @Test("150 sandwiches: the 151st customer pays for nothing")
     func soldOut() async throws {
-        let report = try await Self.steps()[6]
+        let report = try await Self.steps()[5]
         #expect(report.outcome == .violated("nobodyPaysForNothing"))
         let last = try #require(report.trace?.steps.last?.state)
         #expect(last["nextTicket"] == "151")
@@ -81,18 +84,20 @@ struct DeliTests {
 
     @Test("closing time: declining the payment keeps every promise, and the staff go home")
     func closingTime() async throws {
-        let report = try await Self.steps()[7]
+        let report = try await Self.steps()[6]
         #expect(report.outcome == .held)
-        // waiting from 0 to sandwiches, for each of the 151 stock levels: 151 * 152 / 2 = 11,476 states.
-        #expect(report.distinctStates == 11_476)
+        // waiting from 0 to sandwiches, for each of the 151 stock levels: 151 * 152 / 2 = 11,476. Times whether a
+        // sandwich was just handed over (every pair but the 301 with nothing served or nobody waiting: 11,175 more),
+        // plus the counter's last turn to finished.
+        #expect(report.distinctStates == 22_652)
     }
 
     @Test("whoever walks in eats, and whoever stays home owes nothing; walking out hungry breaks the promise")
     func walkIns() async throws {
         let steps = try await Self.steps()
-        #expect(steps[8].outcome == .held)
-        #expect(steps[8].distinctStates == 27)
-        let report = steps[9]
+        #expect(steps[7].outcome == .held)
+        #expect(steps[7].distinctStates == 27)
+        let report = steps[8]
         #expect(report.outcome == .violated("everyoneWhoWalksInEats"))
         #expect(report.distinctStates == 27)
         let id = try #require(report.violatedId)
