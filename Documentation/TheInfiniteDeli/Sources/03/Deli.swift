@@ -2,7 +2,7 @@ import DeliMenu
 import SwiftTLA
 import SwiftTLAMacros
 
-/// The van. Only the kitchen calls it. It has other customers on its route, and it gets to us after one to five of them.
+/// The van. Only the kitchen calls it. It has other customers on its route, and it gets to us after one or two of them.
 @TLAModel
 struct Van {
     @Outputs
@@ -27,7 +27,7 @@ struct Van {
     }
 
     @Step private mutating func serveAnother() throws {
-        try #when(called && stopsMade < 5)
+        try #when(called && stopsMade < 2)
         stopsMade += 1
     }
 
@@ -70,7 +70,7 @@ struct Kitchen {
     private(set) var rail: [Slip] = []
     private(set) var grill: Grill = .empty
     /// Portions in the walk-in, less the ones promised to slips. Only the kitchen knows these.
-    private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: 5)
+    private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: 2)
     /// The kitchen has phoned the van and is waiting for it.
     private(set) var vanCalled = false
 
@@ -112,12 +112,12 @@ struct Kitchen {
         }
     }
 
-    /// The van fills every bin back to five portions.
+    /// The van fills every bin back to two portions.
     @Outputs(of: \Self.$van)
     private mutating func unload(_ arrival: Van.Output) {
         switch arrival {
         case .arrived:
-            onHand = TotalMap(repeating: 5)
+            onHand = TotalMap(repeating: 2)
             vanCalled = false
         }
     }

@@ -12,9 +12,9 @@ import Testing
         let deli = try await Deli.Machine.Actor(configuration: .init(menu: [.reuben])) {
             output, _, _ in events.withLock { $0.append(output) }
         }
-        for _ in Buzzer.allCases { try await deli.send(.order(item: .reuben)) }
+        for _ in 1...2 { try await deli.send(.order(item: .reuben)) }
         try await deli.settle()
-        for number in Buzzer.allCases { try await deli.send(.pickup(number: number)) }
+        for number in [Buzzer.one, .two] { try await deli.send(.pickup(number: number)) }
         try await deli.send(.order(item: .reuben))
         try await deli.settle()
         let last = events.withLock { $0.last }
@@ -26,6 +26,6 @@ import Testing
     }
     #expect(eightySixed + restocked == 100)
     print("BEGIN service")
-    print("Sixth Reuben: sorry \(eightySixed) times, van got there first \(restocked) times")
+    print("Third Reuben: 86ed \(eightySixed) times, van got there first \(restocked) times")
     print("END service")
 }
