@@ -1072,9 +1072,23 @@ package struct FairComponentVerdict {
             let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
-        /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
-        /// application sends an input with `send(_:)`, which takes the inside steps after it too.
+        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
         public mutating func step(_ action: Action) throws {
+            try SwiftTLA._pickingChoices {
+                try _step(action)
+            }
+        }
+        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+            throws {
+            try SwiftTLA._pickingChoices(using: &generator) {
+                try _step(action)
+            }
+        }
+        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
+        /// is part of, and throws `ambiguousAction` in a check.
+        public mutating func _step(_ action: Action) throws {
             try _applySelected(action)
         }
         /// Takes the algorithm's one possible step again and again until the algorithm terminates, and
@@ -1158,7 +1172,7 @@ package struct FairComponentVerdict {
                 throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             var next = self
-            try next.step(action)
+            try next._step(action)
             return [(machine: next, requests: [])]
         }
         @_documentation(visibility: internal)
@@ -1756,7 +1770,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b2bedd7c7b4bb3d9b3d50592c12e231ec1b74cd95ab2980410c60d4ed3a17f9d", _build, [])
+        return ("f7e56fd34931da3ef8619435d6875a65162f095e7ff3a89ee4e7e5241303b059", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

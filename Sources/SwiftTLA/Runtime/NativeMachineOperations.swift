@@ -346,6 +346,13 @@ public func _singleNativeOutcome<Outcome: Sendable>(
     }
 }
 
+/// The standard library's generator protocol and system generator, named in library scope: a model's own `Swift` type
+/// would hide them in generated code.
+@_documentation(visibility: internal)
+public typealias _NativeRandomNumberGenerator = RandomNumberGenerator
+@_documentation(visibility: internal)
+public typealias _NativeSystemGenerator = SystemRandomNumberGenerator
+
 /// Bind formal integer construction in library scope, away from caller extensions.
 @_documentation(visibility: internal)
 public func _nativeFormalInt(_ value: Int) -> TLAValue { .int(value) }
@@ -720,7 +727,7 @@ public enum _NativeMachineOperations: Sendable {
         let operands = values.sorted()
         var fold = try NumericFold.Machine.makeMachine(configuration: .init(
             operands: operands, minimum: Int.min, maximum: Int.max))
-        try fold.runToCompletion(maximumSteps: NumericFold.steps(for: operands.count, cap: Int.max))
+        try withoutPicking { try fold.runToCompletion(maximumSteps: NumericFold.steps(for: operands.count, cap: Int.max)) }
         guard !fold.state.overflow else {
             throw NativeMachineEvaluationError.integerOverflow(.summation, operands: operands)
         }

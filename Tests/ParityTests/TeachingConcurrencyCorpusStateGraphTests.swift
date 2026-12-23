@@ -76,7 +76,7 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         try writing.step(.finishWrite(process: 0))
         try writing.step(.beginWrite(process: 1))
         let beforeRead = writing.snapshot
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try writing.step(readFirst) }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try writing._step(readFirst) }
         #expect(writing.snapshot == beforeRead)
         let alternatives = try writing.successors(for: readFirst)
         #expect(alternatives.count == 2)

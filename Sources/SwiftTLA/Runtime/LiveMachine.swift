@@ -100,7 +100,7 @@ struct MachineRun<Machine: LiveMachine> {
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
     func input(_ action: Machine.Action, to machine: Machine) throws -> Outcome {
         let (outcomes, reason) = try RefusalReasons.collecting {
-            try ChoicePicker.$current.withValue(picker) { try machine._liveInputOutcomes(action) }
+            try ChoicePicker.$current.withValue(picker ?? ChoicePicker.never) { try machine._liveInputOutcomes(action) }
         }
         return try pick(outcomes, missing: .noMatchingSuccessor(reason: reason))
     }
@@ -141,7 +141,7 @@ struct MachineRun<Machine: LiveMachine> {
                 }
             }
             if asked[number] == nil {
-                asked[number] = try ChoicePicker.$current.withValue(picker) { try machine._liveMemberOutcomes(number + 1) }
+                asked[number] = try ChoicePicker.$current.withValue(picker ?? ChoicePicker.never) { try machine._liveMemberOutcomes(number + 1) }
             }
             let outcomes = asked[number]?[member] ?? []
             guard !outcomes.isEmpty else { continue }
@@ -164,7 +164,7 @@ struct MachineRun<Machine: LiveMachine> {
         let count = system?.layout.count ?? Machine._liveInsideStepCount
         var asked: [Int: [[Outcome]]] = [:]
         for number in 0..<count {
-            asked[number] = try ChoicePicker.$current.withValue(picker) { try machine._liveMemberOutcomes(number + 1) }
+            asked[number] = try ChoicePicker.$current.withValue(picker ?? ChoicePicker.never) { try machine._liveMemberOutcomes(number + 1) }
         }
         let counts = (0..<count).map { asked[$0]?.count ?? 0 }
         if fixed { populationCounts = counts }

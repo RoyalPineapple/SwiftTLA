@@ -67,30 +67,37 @@ struct SequentialRunToCompletionTests {
         #expect(run.snapshot == stepped.snapshot)
     }
 
-    @Test("two arms that can both run stop the run at their step and keep the state before it")
-    func stopsAtTwoArms() throws {
-        var machine = try SequentialTwoArmStep.Machine.makeMachine()
-        var stepped = machine
+    @Test("two arms that can both run: the run picks one and finishes")
+    func picksBetweenTwoArms() throws {
+        let start = try SequentialTwoArmStep.Machine.makeMachine()
+        var stepped = start
         try stepped.step(.prepare)
-        #expect(throws: RunToCompletionError.ambiguousStep(location: "fork", enabledActions: ["fork"])) {
+        let arms = Set(try stepped.successors(for: .fork).map(\.state.value))
+        #expect(arms.count == 2)
+        var ends: Set<Int> = []
+        for _ in 0..<64 {
+            var machine = start
             _ = try machine.runToCompletion(maximumSteps: 10)
+            ends.insert(machine.state.value)
         }
-        #expect(machine.state.value == 1)
-        #expect(machine.snapshot == stepped.snapshot)
-        #expect(try stepped.successors(for: .fork).count == 2)
+        #expect(ends == arms)
     }
 
-    @Test("a choice over two members stops the run at its step and keeps the state before it")
-    func stopsAtTwoMembers() throws {
-        var machine = try SequentialTwoMemberChoice.Machine.makeMachine()
-        var stepped = machine
+    @Test("a choice over two members: the run picks one and finishes")
+    func picksBetweenTwoMembers() throws {
+        let start = try SequentialTwoMemberChoice.Machine.makeMachine()
+        var stepped = start
         try stepped.step(.prepare)
-        #expect(throws: RunToCompletionError.ambiguousStep(location: "pick", enabledActions: ["pick"])) {
+        let members = Set(try stepped.successors(for: .pick).map(\.state.value))
+        #expect(members.count == 2)
+        var ends: Set<Int> = []
+        for _ in 0..<64 {
+            var machine = start
             _ = try machine.runToCompletion(maximumSteps: 10)
+            #expect(members.contains(machine.state.value))
+            ends.insert(machine.state.value)
         }
-        #expect(machine.state.value == 1)
-        #expect(machine.snapshot == stepped.snapshot)
-        #expect(try stepped.successors(for: .pick).count == 2)
+        #expect(ends == members)
     }
 
     @Test("a step that cannot run before the end stops the run and keeps the state before it")

@@ -10,7 +10,7 @@
 func forEachSuccessor<Model>(
     of state: Model, _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
 ) throws {
-    let picker = ChoicePicker.current
+    let picker = ChoicePicker.picking
     let script = ChoiceScript(picker: picker)
     try ChoiceScript.$current.withValue(script) {
         // A new script starts at the first run: no choices yet.
@@ -22,7 +22,7 @@ func forEachSuccessor<Model>(
                     try body(&copy)
                 } else {
                     // A step the author's method takes inside this one, such as a member's, is not the application's.
-                    try ChoicePicker.$current.withValue(nil) { try body(&copy) }
+                    try ChoicePicker.$current.withValue(ChoicePicker.never) { try body(&copy) }
                 }
             } catch let refusal as Refused {
                 RefusalReasons.note(refusal.reason)
