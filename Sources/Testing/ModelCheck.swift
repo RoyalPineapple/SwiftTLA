@@ -49,7 +49,9 @@ public macro check<Model: CheckableModel>(
 /// Checks a model that holds copies of a member, `@Owned private(set) var devices: [MemberID<Device>: Device]`.
 /// `copies:` bounds each such property: `[\.devices: 3]` lets every `MemberID<Device>` an action takes range over three
 /// ids. Ids only compare equal or not, so the check covers every run that holds at most three devices at once, and the
-/// report says so. The other arguments are those of `#check(_:)`.
+/// report says so. Copies held by a member are named by a key path through it: `[\.kitchen.cooks: 2]` for an owned
+/// `kitchen`, `[\.$kitchen.cooks: 2]` for a linked one. Every copies property at any depth needs a bound, and copies of
+/// one model need the same bound. The other arguments are those of `#check(_:)`.
 @discardableResult @freestanding(expression)
 public macro check<Model: CheckableModel>(
     _ model: Model.Type, copies: [PartialKeyPath<Model>: Int], claims: (Model) -> Any..., failing: (Model) -> Any...,

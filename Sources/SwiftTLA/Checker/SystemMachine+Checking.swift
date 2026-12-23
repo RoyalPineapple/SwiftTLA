@@ -18,21 +18,29 @@ extension SystemMachine {
         return try initialMachines(configuration: configuration, copies: [:])
     }
 
-    /// The check's bound on each of the model's dictionary members, by name.
-    public var copyBounds: [String: Int] { snapshot.configuration.pools.bounds }
+    /// The check's bound on each of the model's dictionary members, by its path from the model, as `#check` gave it.
+    public var copyBounds: [String: Int] { snapshot.configuration.pools.paths }
 
-    /// The starts of a check that bounds each dictionary member, by its name: `["devices": 3]` takes every id
-    /// parameter of the copies in `devices` over a pool of three ids. Every dictionary member at any depth needs one.
+    /// The starts of a check that bounds each dictionary member, by its path from the model: `["devices": 3]` takes
+    /// every id parameter of the copies in `devices` over a pool of three ids, and `["kitchen.cooks": 2]` bounds the
+    /// copies `cooks` held by the member `kitchen`. Every dictionary member at any depth needs one. Copies of one model
+    /// share one pool of ids, so their bounds must be equal.
     public static func initialMachines(configuration: Spec.Configuration, copies bounds: [String: Int]) throws -> [Self] {
         try refuseOwnedOutputLoops()
         var pools = MemberIDPools()
         let roles = _systemCopyRoles
-        for (name, count) in bounds {
-            let models = roles.filter { $0.role == name }.map(\.model)
-            guard !models.isEmpty else { throw SystemMachineError.copiesBound(name, roles.map(\.role)) }
-            guard count >= 0 else { throw SystemMachineError.copiesBound(name, roles.map(\.role)) }
-            for model in models { pools.sizes[model] = count }
-            pools.bounds[name] = count
+        for (path, count) in bounds.sorted(by: { $0.key < $1.key }) {
+            let models = roles.filter { $0.role == path }.map(\.model)
+            guard !models.isEmpty, count >= 0 else { throw SystemMachineError.copiesBound(path, roles.map(\.role)) }
+            for model in models {
+                if let other = pools.sizes[model], other != count {
+                    throw SystemMachineError.copiesBoundsDiffer(path, roles.filter { $0.model == model }.map(\.role))
+                }
+                pools.sizes[model] = count
+            }
+            // A member reads its own copies by their name in it, the last part of the path.
+            pools.bounds[String(path.split(separator: ".").last ?? Substring(path))] = count
+            pools.paths[path] = count
         }
         if let unbounded = roles.first(where: { bounds[$0.role] == nil }) {
             throw SystemMachineError.copiesUnbounded(unbounded.role)
@@ -362,7 +370,7 @@ extension SystemMachine {
         let members = Spec.members
         let all = Spec.wires.flatMap { wire -> [SystemWire<Spec>] in
             guard let bind = wire.bind else { return [wire] }
-            let count = copyBounds[members[wire.linkedMember].role] ?? 0
+            let count = snapshot.configuration.pools.bounds[members[wire.linkedMember].role] ?? 0
             return (0..<count).map { bind($0 + 1) }
         }
         var conditions: [MachineFairnessCondition<SystemSnapshot, Action>] = all.map { wire in
@@ -530,7 +538,8 @@ extension SystemMachine: SystemMemberMachine {
         try turnOutcomes(action, inputOnly: true, quiet: false).map { (member: $0.machine, requests: $0.requests) }
     }
 
-    /// The dictionary members at every depth, each by its name and the model of its copies, which `#check` bounds.
+    /// The dictionary members at every depth, each by its path from this model (`kitchen.cooks`) and the model of its
+    /// copies, which `#check` bounds.
     public static var _systemCopyRoles: [(role: String, model: ObjectIdentifier)] {
         Spec.members.flatMap(\.copyRoles)
     }

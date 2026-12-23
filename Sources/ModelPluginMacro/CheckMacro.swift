@@ -104,18 +104,30 @@ public struct CheckMacro: ExpressionMacro {
         throw CheckMacroError("Name a claim as `\\.property`, or a `@Temporal func` as `\(model).method`.")
     }
 
-    /// `[\.devices: 3]` as `["devices": 3]`: the child process names the property by its Swift name.
+    /// `[\.devices: 3]` as `["devices": 3]`: the child process names the property by its path from the model, without
+    /// the `$` of a linked member's door, so `[\.$kitchen.cooks: 2]` is `["kitchen.cooks": 2]`. Swift has already
+    /// checked the key path, so a wrong one is a compile error; the child reports a property that holds no copies.
     private static func copyBounds(_ expression: ExprSyntax) throws -> String {
         guard let dictionary = expression.as(DictionaryExprSyntax.self),
               let elements = dictionary.content.as(DictionaryElementListSyntax.self) else {
             throw CheckMacroError("Bound each copies property by a key path, as in `copies: [\\.devices: 3]`.")
         }
         let bounds = try elements.map { element in
-            let name = try propertyName(element.key, of: "copies")
-            let role = name.hasPrefix("$") ? String(name.dropFirst()) : name
-            return StringLiteralExprSyntax(content: role).description + ": " + element.value.trimmedDescription
+            let path = try propertyPath(element.key).map { $0.hasPrefix("$") ? String($0.dropFirst()) : $0 }
+            return StringLiteralExprSyntax(content: path.joined(separator: ".")).description + ": " + element.value.trimmedDescription
         }
         return "[" + bounds.joined(separator: ", ") + "]"
+    }
+
+    /// The property names of a key path through members, `\.kitchen.cooks` as `["kitchen", "cooks"]`.
+    private static func propertyPath(_ expression: ExprSyntax) throws -> [String] {
+        let names = expression.as(KeyPathExprSyntax.self)?.components.map {
+            $0.component.as(KeyPathPropertyComponentSyntax.self)?.declName
+        } ?? []
+        guard !names.isEmpty, names.allSatisfy({ $0 != nil && $0?.argumentNames == nil }) else {
+            throw CheckMacroError("Name the copies by a key path through the members, as in `\\.devices` or `\\.kitchen.cooks`.")
+        }
+        return names.compactMap { $0?.baseName.text }
     }
 
     /// The Swift name of the `@StateView` or `@Fairness` property `expression` names: `\.byParity` is `byParity`.
