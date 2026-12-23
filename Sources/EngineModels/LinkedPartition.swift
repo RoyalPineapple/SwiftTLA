@@ -10,14 +10,15 @@ import SwiftTLAMacros
 /// bisimulation keeps them apart, because one has a step the other lacks. Branching bisimulation lets a silent step
 /// stay inside its class, so they can share one.
 ///
-/// A silent step is inert when its source and target are in the same class. Each state's signature is every step
+/// A silent step is inert when it moves to another state of the same class. A silent step to the same state is not:
+/// it can repeat forever, and a state that can do that must stay apart from one that stops. Each state's signature is every step
 /// that leaves it or any state it reaches by inert steps: the label and the class reached. An inert step adds
 /// nothing of its own. A silent step that leaves its class keeps its own label, so a run can take the same step from
 /// any state of the class. Two states in one class with equal signatures stay together. Each round reads only the last completed partition, so the classes
 /// only split, and the first round in which none splits is stable.
 ///
 /// The caller orders the states so that every silent step's target comes before its source: `order`. A silent step
-/// that stays where it is needs no place in the order, since it adds nothing. A longer silent cycle has no such order:
+/// that stays where it is needs no place in the order, since it is never inert. A longer silent cycle has no such order:
 /// the caller then marks no step silent, which is strong bisimulation.
 /// `saturate` visits the states in that order and collects each one's signature from those it reaches by inert
 /// steps, already collected. `classify` then names each state's new class by the first state with the same old class
@@ -85,8 +86,10 @@ package struct LinkedPartition {
             }
     }
 
+    /// A silent step that stays where it is can repeat forever: it is a step of its own, so a state that can spin
+    /// silently is never joined with one that stops.
     func inert(_ edge: Int, from state: Int) -> Bool {
-        silent[edge] && blocks[targets[edge]] == blocks[state]
+        silent[edge] && targets[edge] != state && blocks[targets[edge]] == blocks[state]
     }
 
     /// The steps that leave `state` itself, apart from its inert ones.

@@ -45,7 +45,8 @@ struct SilentStepPartitionTests {
         func settling(_ left: Int, _ partition: [Int]) -> Set<Int> {
             var seen: Set<Int> = [left], frontier = [left]
             while let state = frontier.popLast() {
-                for edge in edges[state] where edge.silent && partition[edge.target] == partition[left] {
+                for edge in edges[state] where edge.silent && edge.target != state
+                    && partition[edge.target] == partition[left] {
                     if seen.insert(edge.target).inserted { frontier.append(edge.target) }
                 }
             }
@@ -58,11 +59,14 @@ struct SilentStepPartitionTests {
         func isBranchingBisimulation(_ partition: [Int]) -> Bool {
             func follows(_ left: Int, _ right: Int) -> Bool {
                 edges[left].allSatisfy { edge in
-                    if edge.silent && partition[edge.target] == partition[left] { return true }
+                    // A silent step to the same state can repeat forever: the other state must be able to as well.
+                    if edge.silent && edge.target != left && partition[edge.target] == partition[left] { return true }
                     return settling(right, partition).contains { middle in
                         edges[middle].contains { other in
                             other.label == edge.label && other.silent == edge.silent
                                 && partition[other.target] == partition[edge.target]
+                                // Spinning in place is matched only by spinning in place.
+                                && (edge.target != left || !edge.silent || other.target == middle)
                         }
                     }
                 }
@@ -136,6 +140,13 @@ struct SilentStepPartitionTests {
     @Test("A silent step to a state with a different observation is a step of its own")
     func silentStepSeen() throws {
         let graph = Graph(observations: [1, 0], edges: [[], [Edge(label: 2, target: 0, silent: true)]])
+        try check(graph, expected: [0, 1])
+    }
+
+    @Test("A state that can spin silently in place stays apart from one that stops")
+    func silentSpin() throws {
+        // 0 can retry silently forever, 1 stops: equal observations, but joining them would hide a stop.
+        let graph = Graph(observations: [0, 0], edges: [[Edge(label: 2, target: 0, silent: true)], []])
         try check(graph, expected: [0, 1])
     }
 

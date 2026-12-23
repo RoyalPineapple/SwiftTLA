@@ -9,14 +9,15 @@
 /// bisimulation keeps them apart, because one has a step the other lacks. Branching bisimulation lets a silent step
 /// stay inside its class, so they can share one.
 ///
-/// A silent step is inert when its source and target are in the same class. Each state's signature is every step
+/// A silent step is inert when it moves to another state of the same class. A silent step to the same state is not:
+/// it can repeat forever, and a state that can do that must stay apart from one that stops. Each state's signature is every step
 /// that leaves it or any state it reaches by inert steps: the label and the class reached. An inert step adds
 /// nothing of its own. A silent step that leaves its class keeps its own label, so a run can take the same step from
 /// any state of the class. Two states in one class with equal signatures stay together. Each round reads only the last completed partition, so the classes
 /// only split, and the first round in which none splits is stable.
 ///
 /// The caller orders the states so that every silent step's target comes before its source: `order`. A silent step
-/// that stays where it is needs no place in the order, since it adds nothing. A longer silent cycle has no such order:
+/// that stays where it is needs no place in the order, since it is never inert. A longer silent cycle has no such order:
 /// the caller then marks no step silent, which is strong bisimulation.
 /// `saturate` visits the states in that order and collects each one's signature from those it reaches by inert
 /// steps, already collected. `classify` then names each state's new class by the first state with the same old class
@@ -134,8 +135,10 @@ package struct LinkedPartition {
             }
     }
 
+    /// A silent step that stays where it is can repeat forever: it is a step of its own, so a state that can spin
+    /// silently is never joined with one that stops.
     func inert(_ edge: Int, from state: Int) -> Bool {
-        silent[edge] && blocks[targets[edge]] == blocks[state]
+        silent[edge] && targets[edge] != state && blocks[targets[edge]] == blocks[state]
     }
 
     /// The steps that leave `state` itself, apart from its inert ones.
@@ -321,7 +324,7 @@ package struct LinkedPartition {
         public typealias Action = LinkedPartition.Action
         public typealias Configuration = LinkedPartition.Configuration
         fileprivate static var _configurationIdentity: String {
-            "2f8da61c47df476ad06c4c1a3efd335f6d17552644ae1282e4f033c6e55ff44d"
+            "7b178e6bf1d3aed6fd6be002f432d4c136e1436d648e22f828abee8caf210d8c"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`observations`: .init(swiftName: "observations", formalName: "observations"),
@@ -378,15 +381,15 @@ package struct LinkedPartition {
             settings: [])], texts: ["Terminating", "classify", "done", "finishRound", "saturate"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.phaseMatchesRows: .init(file: "LinkedPartition.swift", line: 145, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
-                .stable: .init(file: "LinkedPartition.swift", line: 154, column: 5, endLine: 159, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
-                .collected: .init(file: "LinkedPartition.swift", line: 162, column: 5, endLine: 166, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
+            [.phaseMatchesRows: .init(file: "LinkedPartition.swift", line: 148, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
+                .stable: .init(file: "LinkedPartition.swift", line: 157, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
+                .collected: .init(file: "LinkedPartition.swift", line: 165, column: 5, endLine: 169, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "LinkedPartition"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "2f8da61c47df476ad06c4c1a3efd335f6d17552644ae1282e4f033c6e55ff44d"
+            "7b178e6bf1d3aed6fd6be002f432d4c136e1436d648e22f828abee8caf210d8c"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -507,10 +510,10 @@ package struct LinkedPartition {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["Terminating": .init(file: "LinkedPartition.swift", line: 141, column: 5, endLine: 143, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
-                "classify": .init(file: "LinkedPartition.swift", line: 113, column: 5, endLine: 123, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
-                "finishRound": .init(file: "LinkedPartition.swift", line: 125, column: 5, endLine: 138, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
-                "saturate": .init(file: "LinkedPartition.swift", line: 105, column: 5, endLine: 111, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
+            ["Terminating": .init(file: "LinkedPartition.swift", line: 144, column: 5, endLine: 146, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
+                "classify": .init(file: "LinkedPartition.swift", line: 116, column: 5, endLine: 126, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
+                "finishRound": .init(file: "LinkedPartition.swift", line: 128, column: 5, endLine: 141, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
+                "saturate": .init(file: "LinkedPartition.swift", line: 108, column: 5, endLine: 114, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -1537,7 +1540,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("1ebce330c4939de09d2899c4e83463d4bf8a4111ba9192844afd239ecabd8f99", _build, [])
+        return ("52ea91d2d24d3c4830d6d3ea5fdc3cb11f2250399d35baf97c9b97e09bf2b1b7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1554,18 +1557,18 @@ package struct LinkedPartition {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("LinkedPartition.swift:LinkedPartition:a32133a53b4e8f70")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("LinkedPartition.swift:LinkedPartition:473d03c9877e6a9e")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["LinkedPartition.swift:LinkedPartition:a32133a53b4e8f70"]
+        return records["LinkedPartition.swift:LinkedPartition:473d03c9877e6a9e"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("LinkedPartition", "a32133a53b4e8f70")
+        ("LinkedPartition", "473d03c9877e6a9e")
     }
 
     func _swiftTLAChecks_saturate() throws {

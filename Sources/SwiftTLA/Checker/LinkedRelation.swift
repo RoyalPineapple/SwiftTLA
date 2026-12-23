@@ -233,8 +233,12 @@ struct LinkedRelation: Sendable {
               mapping.allSatisfy(rows.indices.contains), witnesses.count == rows.count,
               witnesses.enumerated().allSatisfy({ graph.rows.indices.contains($1) && mapping[$1] == $0 }),
               starts == Set(graph.starts.map({ mapping[$0] })) else { return .scope }
+        // Silent steps that move and form a cycle could repeat forever: then no step is skipped (strong
+        // bisimulation). Otherwise a silent step to another state of its class may be skipped; one that stays where
+        // it is can repeat forever, so it is a step of its own.
+        let branching = !Self.silentCycle(in: graph)
         func inert(_ edge: LinkedGraph.Edge, from source: Int) -> Bool {
-            edge.label.isSilent && mapping[edge.target] == mapping[source]
+            branching && edge.label.isSilent && edge.target != source && mapping[edge.target] == mapping[source]
         }
         for (source, original) in graph.rows.enumerated() {
             let candidate = rows[mapping[source]]
@@ -258,13 +262,36 @@ struct LinkedRelation: Sendable {
                     }
                 }
             }
-            for edge in candidate.edges where !reached.contains(edge) {
-                // A silent step that stays in the class is a step every state of the class may skip.
-                if edge.label.isSilent && edge.target == mapping[source] { continue }
-                return .invented(source, edge)
-            }
+            if let edge = candidate.edges.first(where: { !reached.contains($0) }) { return .invented(source, edge) }
         }
         return nil
+    }
+
+    /// Whether silent steps between different states form a cycle, found without the partition's own ordering.
+    static func silentCycle(in graph: LinkedGraph) -> Bool {
+        // 0 unvisited, 1 on the current path, 2 done.
+        var color = [Int](repeating: 0, count: graph.rows.count)
+        for root in graph.rows.indices where color[root] == 0 {
+            var stack: [(state: Int, next: Int)] = [(root, 0)]
+            color[root] = 1
+            while let (state, next) = stack.last {
+                let edges = graph.rows[state].edges
+                guard next < edges.count else {
+                    color[state] = 2
+                    stack.removeLast()
+                    continue
+                }
+                stack[stack.count - 1].next += 1
+                let edge = edges[next]
+                guard edge.label.isSilent, edge.target != state, graph.rows.indices.contains(edge.target) else { continue }
+                if color[edge.target] == 1 { return true }
+                if color[edge.target] == 0 {
+                    color[edge.target] = 1
+                    stack.append((edge.target, 0))
+                }
+            }
+        }
+        return false
     }
 }
 
