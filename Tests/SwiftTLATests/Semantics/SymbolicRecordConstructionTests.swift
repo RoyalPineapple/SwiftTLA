@@ -85,16 +85,17 @@ struct SymbolicRecordConstructionTests {
             }
         }
 
-        for action in [
-            RecordActionParameterModel.Action.construct(input: .init(count: 3, ready: false)),
-            .update(input: .init(count: 3, ready: false)),
-            .conflicting
-        ] {
+        let refusals: [(action: RecordActionParameterModel.Action, reason: String)] = [
+            (.construct(input: .init(count: 3, ready: false)), "input is not one of its @In values"),
+            (.update(input: .init(count: 3, ready: false)), "input is not one of its @In values"),
+            (.conflicting, "first == second does not hold")
+        ]
+        for (action, reason) in refusals {
             var selected = machine
             let before = selected.snapshot
             #expect(try !selected.isEnabled(action))
             #expect(try selected.successors(for: action).isEmpty)
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "input is not one of its @In values")) { try selected.send(action) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: reason)) { try selected.send(action) }
             #expect(selected.snapshot == before)
         }
     }

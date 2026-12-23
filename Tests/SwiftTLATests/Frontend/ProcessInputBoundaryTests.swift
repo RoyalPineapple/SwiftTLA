@@ -14,7 +14,7 @@ struct ProcessInputBoundaryTests {
 
         let internalActions: [Machine.Action] = [.finish, .Terminating]
         for action in internalActions {
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "finish is a step inside the model, not an input")) {
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")) {
                 _ = try Machine._systemFormalCall(for: action)
             }
         }

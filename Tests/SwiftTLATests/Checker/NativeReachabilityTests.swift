@@ -39,7 +39,8 @@ import SwiftTLA
                 var dispatched = machine
                 switch successors.count {
                 case 0:
-                    #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "The process is not at this step")) { try dispatched.step(action) }
+                    let reason = action == .Terminating ? "The process has not finished" : "The process is not at this step"
+                    #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: reason)) { try dispatched.step(action) }
                     #expect(dispatched.snapshot == machine.snapshot)
                 case 1:
                     let transitionBefore = dispatched.state
