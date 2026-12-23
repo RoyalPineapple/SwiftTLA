@@ -61,6 +61,9 @@ private struct SafetyBudget {
 }
 
 private let safetySearches: [String: SafetyBudget] = [
+    // The full graph with its labeled edges does not fit a 16 GB CI runner.
+    "checkpoint-coordination": .init(maximumStates: 6_000_000, starts: 1,
+        properties: ["TypeInvariant", "SafetyInvariant"], expected: nil),
     "nano-small": .init(maximumStates: 10_000, starts: 1,
         properties: ["TypeInvariant", "SafetyInvariant"], expected: (3_003, 6_082), view: "ledgerAndMessages"),
     "nano-medium": .init(maximumStates: 1_000_000, starts: 1,
