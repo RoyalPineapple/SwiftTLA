@@ -1,0 +1,13 @@
+SkippingDeli held: every checked claim holds.
+
+Checked
+  Claims: signNeverGoesBack held
+  Left out: neverSkipsATicket, oneTicketAtATime
+  Constraints: none
+  Fairness: none
+  State limit: 1000000
+
+Reached
+  Distinct states: 21
+  Transitions: 28
+  Depth: 9
