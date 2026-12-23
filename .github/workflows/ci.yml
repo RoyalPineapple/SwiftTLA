@@ -101,6 +101,8 @@ jobs:
       - run: python3 scripts/check-documentation.py
       - name: Check ledger schema, named tests and generated status page
         run: python3 scripts/check-construct-ledger.py --check-status
+      - name: Check every seeded bug still matches its code once
+        run: python3 scripts/seeds.py check
 
   swiftlint:
     name: SwiftLint (new violations in Sources)
