@@ -528,6 +528,19 @@ struct ExplorationControl {
                 .completedSearchHasFinishedLayer: "completedSearchHasFinishedLayer",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admitting"), SwiftTLA.TLAValue.string("expanding"), SwiftTLA.TLAValue.string("done")],
+            fixed: [0, 1, 2],
+            claims: [.admissionHasNoActiveLayer: [0], .completedSearchHasFinishedLayer: [2], .doneHasOutcome: [2], .everyLayerIsNonempty: [], .exhaustedMeansNoRecordedFailure: [], .exhaustedMeansNothingPending: [], .initialAbsenceHasNoAdmissions: [], .ordered: [], .startedLayerContainsASource: [], .stateLimitRequiresFullBudget: [], .terminates: [2], .visitingOnlyWhileExpanding: [1]],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("exhausted"), SwiftTLA.TLAValue.string("violation"), SwiftTLA.TLAValue.string("reachability"), SwiftTLA.TLAValue.string("evaluationFailure"), SwiftTLA.TLAValue.string("stateLimit"), SwiftTLA.TLAValue.string("noInitialStates")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["admitInitial", "admitting", "discoverSuccessor", "done", "evaluationFailure", "exhaust", "exhaustAfterFailure", "exhausted", "expanding", "finishAdmission", "finishSource", "initialEvaluationFailure", "initialOverBudget", "initialReachability", "initialViolation", "noInitialStates", "reachability", "recordEvaluationFailure", "running", "startLayer", "stateLimit", "successorEvaluationFailure", "successorOverBudget", "successorReachability", "successorViolation", "takeSource", "violation"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.ordered: .init(file: "ExplorationControl.swift", line: 186, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
                 .doneHasOutcome: .init(file: "ExplorationControl.swift", line: 191, column: 5, endLine: 193, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
@@ -2241,7 +2254,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("5939b115b90a76d56049e81caa50191639904527c2db2ce02927b476d1eafe4c", _build, [])
+        return ("d900accf9b124c16626c44ac21089f858f7e5d0d213d0cc203fd1595d47455d1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

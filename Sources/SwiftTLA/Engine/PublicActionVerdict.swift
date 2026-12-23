@@ -264,6 +264,19 @@ package struct PublicActionVerdict {
                 .passedRequiresCorrectResultAndRollback: "passedRequiresCorrectResultAndRollback",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("state"), SwiftTLA.TLAValue.string("noSuccessor"), SwiftTLA.TLAValue.string("ambiguous"), SwiftTLA.TLAValue.string("evaluationFailure"), SwiftTLA.TLAValue.string("unsupported"), SwiftTLA.TLAValue.string("invalidStart")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("passed"), SwiftTLA.TLAValue.string("failed"), SwiftTLA.TLAValue.string("invalidStart")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["Terminating", "ambiguous", "evaluationFailure", "failed", "inspect", "invalidStart", "noSuccessor", "passed", "pending", "state", "unsupported"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.evaluatedInteractionHasAVerdict: .init(file: "PublicActionVerdict.swift", line: 70, column: 5, endLine: 72, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
                 .invalidStartIsSeparate: .init(file: "PublicActionVerdict.swift", line: 73, column: 5, endLine: 75, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
@@ -1170,7 +1183,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("cab9d50e2cbe1a835a4724148d321add7f18beb0574f70f9283d194d80357f9c", _build, [])
+        return ("2d385bc28e01667fb6693a0d037ac9f1423c68d43e070c2c469ac9015bfcbd0a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

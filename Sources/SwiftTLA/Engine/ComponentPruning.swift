@@ -402,6 +402,19 @@ package struct ComponentPruning {
                 .finishedHasNoPendingComponents: "finishedHasNoPendingComponents",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("partition"), SwiftTLA.TLAValue.string("advance"), SwiftTLA.TLAValue.string("component"), SwiftTLA.TLAValue.string("done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("fair"), SwiftTLA.TLAValue.string("unfair"), SwiftTLA.TLAValue.string("reducible")],
+                        fixed: [0, 1, 2],
+                        claims: [.classificationMatchesObservation: [0, 2], .classificationsConsumeNodes: [], .finishedHasNoPendingComponents: [], .framesAreConsistent: [], .terminates: []],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: [])], texts: ["Terminating", "advance", "classify", "component", "done", "fair", "partition", "partitioned", "reducible", "unfair"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.framesAreConsistent: .init(file: "ComponentPruning.swift", line: 136, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/ComponentPruning.swift"),
                 .classificationMatchesObservation: .init(file: "ComponentPruning.swift", line: 149, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/ComponentPruning.swift"),
@@ -1561,7 +1574,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("84793e63d292cd102badd828b178de7cacce151270474d533b49fc5c662b7369", _build, [])
+        return ("b1e062e6dfb4604fb56e43dbb8428f6f577fc3b09c3c3cf1b105de81ee0f5337", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -40,6 +40,7 @@ extension SwiftEmitter {
             [\(swiftNameProjections.isEmpty ? ":" : swiftNameProjections.joined(separator: ",\n"))]
         }
         """)
+        declarations += try valueSymmetryDeclarations()
         if !locations.isEmpty {
             declarations += try nativeDeclarations("""
             public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
@@ -48,6 +49,47 @@ extension SwiftEmitter {
             """)
         }
         return declarations
+    }
+
+    /// The machine's `_valueSymmetryFacts()`: what the compiler proved about swapping the cases of the model's plain
+    /// enums, with the configured sets of cases read from the machine's configuration.
+    private func valueSymmetryDeclarations() throws -> [DeclSyntax] {
+        guard let symmetry = model.surface.authoredStruct?.valueSymmetry else { return [] }
+        let properties = program.layout.properties
+        func property(_ name: String) -> String? {
+            properties.first { $0.formalName == name || $0.declaration.name == name }.map { "." + propertyCases[$0.id]! }
+        }
+        var readsConfiguration = false
+        let enums = try symmetry.enums.map { facts -> String in
+            let cases = facts.cases.map { text, modelValue in
+                "SwiftTLA.TLAValue.\(modelValue ? "constant" : "string")(\(String(reflecting: text)))"
+            }
+            let claims = facts.claims.sorted { $0.key < $1.key }.compactMap { name, cases in
+                property(name).map { "\($0): [\(cases.map(String.init).joined(separator: ", "))]" }
+            }
+            let settings = try facts.settings.map { swiftName -> String in
+                guard let parameter = program.layout.parameters.first(where: { $0.reference.name == swiftName }),
+                      let formalName = program.binderNames[parameter.binder] else {
+                    throw unsupported("unresolved configuration parameter: \(swiftName)")
+                }
+                readsConfiguration = true
+                return "_settings.value(for: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: formalName)))!) ?? .set([])"
+            }
+            return """
+            SwiftTLA.ValueSymmetryFacts<Property>(cases: [\(cases.joined(separator: ", "))],
+                fixed: [\(facts.fixed.map(String.init).joined(separator: ", "))],
+                claims: [\(claims.isEmpty ? ":" : claims.joined(separator: ", "))],
+                choosesAmong: \(facts.choosesAmong), isSymmetric: \(facts.isSymmetric),
+                settings: [\(settings.joined(separator: ", "))])
+            """
+        }
+        let texts = symmetry.texts.map { "[\($0.sorted().map { String(reflecting: $0) }.joined(separator: ", "))]" } ?? "nil"
+        return try nativeDeclarations("""
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            \(readsConfiguration ? "let _settings = try configuration.formalParameters()" : "")
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [\(enums.joined(separator: ",\n"))], texts: \(texts))
+        }
+        """)
     }
 
     private func viewAdmissionSource() -> String {

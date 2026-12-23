@@ -617,6 +617,19 @@ public enum MachineValidator {
         }
     }
 
+    /// A search that visits one state of each family of states a swap of `group` turns into each other. The state it
+    /// keeps for a family is the first one it reached, so every path it reports is a run of the model.
+    package static func symmetricSearch<Machine: StateMachine>(
+        _ group: ValueSymmetryGroup, initial: [Machine], maximumStates: Int
+    ) -> ReachabilityGraph<Machine>.Search {
+        { checking, stopOnViolation, stopOnReachability, fairness, emit in
+            try runWithIdentity(initialMachines: initial, maximumStates: maximumStates, checking: checking,
+                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
+                identity: { machine, _ in group.canonical(try machine.formalProjection(of: machine.snapshot)) },
+                usesView: true, searchIdentity: .symmetry, emit: { event, _, _ in try emit(event) })
+        }
+    }
+
     private static func runWithIdentity<Machine: StateMachine, Identity: Hashable & Sendable>(
         initialMachines: [Machine],
         initialFailure: NativeMachineEvaluationError? = nil,
@@ -627,6 +640,7 @@ public enum MachineValidator {
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         identity: (Machine, Int) throws -> Identity,
         usesView: Bool,
+        searchIdentity identityKind: NativeSearchIdentity? = nil,
         capture: LinkedCapture<Machine>? = nil,
         emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
@@ -642,7 +656,7 @@ public enum MachineValidator {
 
         var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates, usesView: usesView,
             stateComparison: checking.stateComparison)
-        let searchIdentity: NativeSearchIdentity = usesView ? .view : .fullSnapshot
+        let searchIdentity: NativeSearchIdentity = identityKind ?? (usesView ? .view : .fullSnapshot)
         let stateComparison = frontier.stateComparison
         if initialFailure != nil { try frontier.send(.recordEvaluationFailure) }
         var initialCount = 0

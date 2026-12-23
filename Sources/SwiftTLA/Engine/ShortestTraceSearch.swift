@@ -631,6 +631,14 @@ package struct ShortestTraceSearch {
                 .finishedTraceReachesAnInitialState: "finishedTraceReachesAnInitialState",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admit"), SwiftTLA.TLAValue.string("take"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("startTrace"), SwiftTLA.TLAValue.string("extendTrace"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "admit", "extendTrace", "scan", "startTrace", "take"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "ShortestTraceSearch.swift", line: 206, column: 5, endLine: 223, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
                 .queueHoldsEachVisitedStateOnce: .init(file: "ShortestTraceSearch.swift", line: 226, column: 5, endLine: 234, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
@@ -2308,7 +2316,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("385bc838ae564652d72a4b994db6e724ba59397c4e06aa0c6fcc914191c40ff5", _build, [])
+        return ("2983fb48246aa56d6fbeac8a16c4449b18097629d3df4d10570b7bcd5c159234", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

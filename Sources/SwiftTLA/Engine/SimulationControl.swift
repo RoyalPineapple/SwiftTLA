@@ -910,6 +910,29 @@ struct SimulationControl {
                 .temporalCheckRequiresEvidence: "temporalCheckRequiresEvidence",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admitting"), SwiftTLA.TLAValue.string("ready"), SwiftTLA.TLAValue.string("walking"), SwiftTLA.TLAValue.string("finishing"), SwiftTLA.TLAValue.string("reporting"), SwiftTLA.TLAValue.string("done")],
+            fixed: [0, 1, 2, 3, 4, 5],
+            claims: [.admissionPrecedesAllWalks: [0], .bounded: [], .deadlockHasNoRawSuccessor: [], .decidingInspectionHasPriority: [], .doneHasOutcome: [5], .finishingHasStopReason: [3], .inconclusiveReturnCompletedEveryTrace: [], .maximumDepthResultIsAtTheLimit: [], .nextWalkFollowsOnlyAnInconclusiveOne: [1], .noInitialStatesMeansNoneEligible: [], .rawObservationPersistsUntilStep: [], .reportContinuationIsInconclusive: [], .reportFollowsAWalkOrAnInitialViolation: [4], .returnWithoutWalkIsInitialViolation: [], .returnedHasResult: [], .sampledRanksNameOfferedValues: [], .selectedActionHasRawSuccessor: [], .stopAndEnablednessUseObservedEvidence: [], .stopBeforeTheLimitIsBelowTheLimit: [], .successorFindingCameFromInspection: [], .temporalCheckRequiresEvidence: [], .terminates: [5], .walkHasBudget: [1, 2, 3], .walkingHasNoResult: [2]],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("returned"), SwiftTLA.TLAValue.string("failed"), SwiftTLA.TLAValue.string("noInitialStates")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("none"), SwiftTLA.TLAValue.string("maximumDepth"), SwiftTLA.TLAValue.string("deadEnd"), SwiftTLA.TLAValue.string("violation"), SwiftTLA.TLAValue.string("deadlock"), SwiftTLA.TLAValue.string("temporalViolation")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("searching"), SwiftTLA.TLAValue.string("selected"), SwiftTLA.TLAValue.string("violation")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["admitInitial", "admitting", "continueRun", "deadEnd", "deadlock", "done", "failed", "finishAdmission", "finishFailure", "finishInconclusive", "finishing", "initialFailure", "initialViolation", "inspectAction", "maximumDepth", "noInitialStates", "none", "reachMaximumDepth", "ready", "reportFailure", "reporting", "returnResult", "returned", "running", "searching", "selected", "startTrace", "step", "successorViolation", "temporalViolation", "violation", "walkFailure", "walking"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.bounded: .init(file: "SimulationControl.swift", line: 249, column: 5, endLine: 251, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
                 .doneHasOutcome: .init(file: "SimulationControl.swift", line: 253, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
@@ -3054,7 +3077,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("ea39dc16196daf0923c70fd956be954b80640da6057b13cfde8deabea7e8b898", _build, [])
+        return ("b5911d06cfc795d9b58734208b75e40e92a7e06fd0d8d58f82a6e7f17e4a3530", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -368,6 +368,14 @@ package struct ChoiceEnumeration {
                 .everyCombinationRuns: "everyCombinationRuns",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("done")],
+            fixed: [0, 1],
+            claims: [.cachedOrdersFollowTheScript: [], .everyCombinationRuns: [1], .noCombinationRunsTwice: [], .scriptNamesOfferedValues: [], .terminates: [1]],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["Terminating", "ask", "done", "endRun", "running"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.scriptNamesOfferedValues: .init(file: "ChoiceEnumeration.swift", line: 163, column: 5, endLine: 166, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
                 .cachedOrdersFollowTheScript: .init(file: "ChoiceEnumeration.swift", line: 175, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
@@ -1285,7 +1293,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("264cdcbeec241a610a9589bdd731ed73d7868777cf7dfab8e69b4be576137f25", _build, [])
+        return ("f862f83b4a4c0d8dc890d056c1f5ccde8c3ae2066003c16a4909cd6df98ff388", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

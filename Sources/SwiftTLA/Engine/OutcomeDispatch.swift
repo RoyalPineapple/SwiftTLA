@@ -395,6 +395,19 @@ package struct OutcomeDispatch {
                 .emptyOrAmbiguousAreDistinguished: "emptyOrAmbiguousAreDistinguished",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("missing"), SwiftTLA.TLAValue.string("one"), SwiftTLA.TLAValue.string("ambiguous"), SwiftTLA.TLAValue.string("failed")],
+            fixed: [0, 1, 2, 3],
+            claims: [.emptyOrAmbiguousAreDistinguished: [0, 2], .failuresPrecedeAllSuccesses: [3], .firstFailureWasVisited: [], .onlyOneSuccessIsSelected: [1], .saturatedCountIsCorrect: [], .terminates: [], .visitsEveryAlternativeBeforeFinishing: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("visiting"), SwiftTLA.TLAValue.string("done")],
+                        fixed: [0, 1],
+                        claims: [.emptyOrAmbiguousAreDistinguished: [1], .failuresPrecedeAllSuccesses: [1], .firstFailureWasVisited: [], .onlyOneSuccessIsSelected: [1], .saturatedCountIsCorrect: [], .terminates: [1], .visitsEveryAlternativeBeforeFinishing: [1]],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: [])], texts: ["Terminating", "ambiguous", "done", "failed", "finish", "missing", "one", "visit", "visiting"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.saturatedCountIsCorrect: .init(file: "OutcomeDispatch.swift", line: 93, column: 5, endLine: 97, endColumn: 6, fileID: "SwiftTLA/OutcomeDispatch.swift"),
                 .firstFailureWasVisited: .init(file: "OutcomeDispatch.swift", line: 98, column: 5, endLine: 102, endColumn: 6, fileID: "SwiftTLA/OutcomeDispatch.swift"),
@@ -1394,7 +1407,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("e1117313fad9365d653655075d6356a2462c59d01bc2799edba454a5296894ec", _build, [])
+        return ("9e78ba737e4d66e00f8d51165005337fdb49f21f51c7653c27f039f6fc50974f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -554,6 +554,14 @@ package struct VisibleSymbols {
                 .finishedRunHasTheSymbolsOrTheFirstClash: "finishedRunHasTheSymbolsOrTheFirstClash",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextModule"), SwiftTLA.TLAValue.string("nextSymbol"), SwiftTLA.TLAValue.string("qualify"), SwiftTLA.TLAValue.string("insert"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "insert", "nextModule", "nextSymbol", "qualify"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 243, column: 5, endLine: 258, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
                 .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 261, column: 5, endLine: 270, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
@@ -1915,7 +1923,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("de3fd559880f80b08dc97f69b10103374809ed8cb9375cadae39a000f56b74a1", _build, [])
+        return ("02913305d4cd7c50913020945bcc43ce4cd6f1a1c3e33497b6e6001b937b2a02", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

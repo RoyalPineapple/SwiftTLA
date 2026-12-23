@@ -455,6 +455,14 @@ package struct LassoCandidateControl {
                 .finishedAnsweredEveryRoot: "finishedAnsweredEveryRoot",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("advanceRoot"), SwiftTLA.TLAValue.string("cycle"), SwiftTLA.TLAValue.string("directPrefix"), SwiftTLA.TLAValue.string("prefixToRequired"), SwiftTLA.TLAValue.string("continuation"), SwiftTLA.TLAValue.string("advancePrefix"), SwiftTLA.TLAValue.string("done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Terminating", "advancePrefix", "advanceRoot", "answerContinuation", "answerCycle", "answerPrefix", "continuation", "cycle", "directPrefix", "done", "prefixToRequired"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.rootRequestsAreInOrder: .init(file: "LassoCandidateControl.swift", line: 169, column: 5, endLine: 173, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
                 .prefixRequestsAreInOrder: .init(file: "LassoCandidateControl.swift", line: 175, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
@@ -1702,7 +1710,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("31c96287befce603229f3830cb1536dde8f4e9cfe421477ef30c30587bd970f0", _build, [])
+        return ("6e8a7c324aafd905c921556cd86904a70ae80b05e7fa3b8d5f7876937c3dca85", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

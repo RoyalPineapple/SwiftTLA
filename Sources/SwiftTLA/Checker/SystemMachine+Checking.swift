@@ -379,6 +379,24 @@ extension SystemMachine {
 
     public func hasSameConfiguration(as other: Self) -> Bool { configuration == other.configuration }
 
+    // MARK: Swaps
+
+    /// Every member's facts together. A claim of the system's own has no facts, so a check never swaps values for it,
+    /// except the queue claims, which count messages and so are unchanged by any swap.
+    public func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property> {
+        let members = Spec.members
+        let parts = try members.indices.map { try members[$0].valueSymmetry(snapshot.members[$0]) }
+        // A caller's address on a queue names a member's role as text.
+        let combined = ValueSymmetryModelFacts.combining(parts, texts: Set(members.map(\.role)))
+        let queueClaims = [Spec.queueOverfill, Spec.unacceptedMessage].compactMap { $0 }
+        return .init(enums: combined.enums.map { facts in
+            var claims = facts.claims
+            for claim in queueClaims { claims[claim] = [] }
+            return .init(cases: facts.cases, fixed: facts.fixed, claims: claims, choosesAmong: facts.choosesAmong,
+                         isSymmetric: facts.isSymmetric, settings: facts.settings)
+        }, texts: combined.texts)
+    }
+
     // MARK: Reports
 
     /// Each box's fields under its role, and each queue as `_queue_role_effect`.

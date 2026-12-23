@@ -315,6 +315,14 @@ package struct WitnessSelection {
                 .finishedConsidersEveryKey: "finishedConsidersEveryKey",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("lengths"), SwiftTLA.TLAValue.string("states"), SwiftTLA.TLAValue.string("actions")],
+            fixed: [],
+            claims: [.finishedConsidersEveryKey: [], .firstMinimumOfConsidered: [], .lengthAndTieHonorWitnessOrder: [], .rankingHonorsWitnessOrder: [0, 1, 2], .terminates: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["Terminating", "actions", "consider", "finish", "lengths", "states"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.lengthAndTieHonorWitnessOrder: .init(file: "WitnessSelection.swift", line: 83, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/WitnessSelection.swift"),
                 .rankingHonorsWitnessOrder: .init(file: "WitnessSelection.swift", line: 95, column: 5, endLine: 106, endColumn: 6, fileID: "SwiftTLA/WitnessSelection.swift"),
@@ -1105,7 +1113,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("0f1c33f61959db2e8f7d32bd1de27652fe9d432bcd2fc69d9e61bcf276adc4f2", _build, [])
+        return ("ddbdcf14fabeb2e51c880e02dd4339394ee666e5cb833cb45d3c371f1fbbe552", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

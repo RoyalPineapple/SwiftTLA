@@ -788,6 +788,14 @@ package struct FairCycleSearch {
                 .finishedCycleIsFairByDefinition: "finishedCycleIsFairByDefinition",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("start"), SwiftTLA.TLAValue.string("take"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("startCycle"), SwiftTLA.TLAValue.string("extendCycle"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "extendCycle", "scan", "start", "startCycle", "take"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.configurationsAreNumberedOnce: .init(file: "FairCycleSearch.swift", line: 310, column: 5, endLine: 319, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
                 .startsWithTheRootConfiguration: .init(file: "FairCycleSearch.swift", line: 322, column: 5, endLine: 328, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
@@ -2465,7 +2473,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("8258ba125944b16dde86fcb2ad6bdcec371e0b72ebfb7a3af865d663da33f116", _build, [])
+        return ("3982e33a4c6f244bab5ab72bcbdaa6193974602c96a50b72f39727f149924232", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

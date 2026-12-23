@@ -442,6 +442,19 @@ package struct FairComponentVerdict {
                 .reductionShrinksTheComponent: "reductionShrinksTheComponent",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("undecided"), SwiftTLA.TLAValue.string("fair"), SwiftTLA.TLAValue.string("reducible"), SwiftTLA.TLAValue.string("unfair")],
+            fixed: [0, 1, 2, 3],
+            claims: [.checkedConditionsHold: [], .failingConditionKeepsInputOrder: [2, 3], .fairHasEveryConditionWitness: [1], .reductionShrinksTheComponent: [2], .terminates: [], .unfairHasBlockingWeakCondition: [3], .verdictMatchesTheConditions: [1, 2, 3]],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("findFailingStrong"), SwiftTLA.TLAValue.string("reduce"), SwiftTLA.TLAValue.string("judge"), SwiftTLA.TLAValue.string("Done")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["Done", "fair", "findFailingStrong", "judge", "reduce", "reducible", "undecided", "unfair"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.checkedConditionsHold: .init(file: "FairComponentVerdict.swift", line: 155, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
                 .failingConditionKeepsInputOrder: .init(file: "FairComponentVerdict.swift", line: 174, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
@@ -1620,7 +1633,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("14d3617aaf647b7d2ca9a0d629f1af766b446fb69ce23913722311565069fd8d", _build, [])
+        return ("87c1638c944a55e0da6d435f51adaf754d4f4c58b814588e8f4b4f472805650f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

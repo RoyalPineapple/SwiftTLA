@@ -511,6 +511,14 @@ package struct PostOrderClosure {
                 .cycleIsClosingEdgeAndStackSuffix: "cycleIsClosingEdgeAndStackSuffix",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("stoppedAtCycle"), SwiftTLA.TLAValue.string("copy"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "copy", "stoppedAtCycle", "walk"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "PostOrderClosure.swift", line: 184, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
                 .stackIsAPathFromTheRoot: .init(file: "PostOrderClosure.swift", line: 200, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
@@ -1871,7 +1879,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("83cca18fbd657817b3ff0926c5d1cbc1599ce9ff695583c60820022a6af4c16e", _build, [])
+        return ("72c10e6db2f9cd8b94312eed6c28330e72e43a799984d88add3810c05a64bd97", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

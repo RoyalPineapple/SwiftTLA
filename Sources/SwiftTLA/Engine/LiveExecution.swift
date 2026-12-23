@@ -456,6 +456,24 @@ package struct LiveExecution {
                 .cancellationPrecedesBudget: "cancellationPrecedesBudget",
                 .admittedRunEventuallyEnds: "admittedRunEventuallyEnds"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("idle"), SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("stopped")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admit"), SwiftTLA.TLAValue.string("stopped"), SwiftTLA.TLAValue.string("outOfDomain")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admit"), SwiftTLA.TLAValue.string("closed"), SwiftTLA.TLAValue.string("reentrant")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["admit", "begin", "closed", "commit", "fail", "finish", "idle", "outOfDomain", "reentrant", "running", "stopped"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.commitWithinBudget: .init(file: "LiveExecution.swift", line: 102, column: 5, endLine: 102, endColumn: 89, fileID: "SwiftTLA/LiveExecution.swift"),
                 .failureBeforeCommitIsRecoverable: .init(file: "LiveExecution.swift", line: 103, column: 5, endLine: 103, endColumn: 105, fileID: "SwiftTLA/LiveExecution.swift"),
@@ -1425,7 +1443,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("4de6368d846b095747b4d9182fd9cb3e9bf237d3cccb4518c7a78e6cc86b3176", _build, [])
+        return ("7fda129b3ce0186acd72d45b789d2e86a73a90214dae7b4d7aa1450adb8d716b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

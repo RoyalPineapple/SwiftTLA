@@ -494,6 +494,14 @@ struct BipartiteMatching {
                 .finishedRunMatchesEveryLeftVertex: "finishedRunMatchesEveryLeftVertex",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextLeft"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("foundPath"), SwiftTLA.TLAValue.string("augment"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "augment", "foundPath", "nextLeft", "scan"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 187, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
                 .matchingIsAPartialInjectionOfCandidates: .init(file: "BipartiteMatching.swift", line: 216, column: 5, endLine: 228, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
@@ -1921,7 +1929,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("17a5a7c667dd193b295fb9cadf924170322b3f29e0c7e50c1c1b5717f83fa720", _build, [])
+        return ("7b433172491f82f4356c7cca0e724c85a47b2bdbc62c37f2ec226263ff37c273", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

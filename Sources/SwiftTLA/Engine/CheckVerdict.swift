@@ -627,6 +627,34 @@ package struct CheckVerdict {
                 .completedReportHasPriority: "completedReportHasPriority",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("satisfied"), SwiftTLA.TLAValue.string("violated"), SwiftTLA.TLAValue.string("undetermined")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("held"), SwiftTLA.TLAValue.string("violated"), SwiftTLA.TLAValue.string("reached"), SwiftTLA.TLAValue.string("notReached"), SwiftTLA.TLAValue.string("undetermined")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("noRequirements"), SwiftTLA.TLAValue.string("metWithinScope"), SwiftTLA.TLAValue.string("failed"), SwiftTLA.TLAValue.string("undetermined")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("held"), SwiftTLA.TLAValue.string("violated"), SwiftTLA.TLAValue.string("deadlock"), SwiftTLA.TLAValue.string("stateLimit"), SwiftTLA.TLAValue.string("undeterminedClaim"), SwiftTLA.TLAValue.string("undeterminedDeadlock")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("notSelected"), SwiftTLA.TLAValue.string("absent"), SwiftTLA.TLAValue.string("present"), SwiftTLA.TLAValue.string("undetermined")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["Terminating", "absent", "deadlock", "failed", "finish", "held", "metWithinScope", "noRequirements", "notReached", "notSelected", "pending", "present", "reached", "record", "satisfied", "stateLimit", "undetermined", "undeterminedClaim", "undeterminedDeadlock", "violated"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.failedRequirementDecidesSummary: .init(file: "CheckVerdict.swift", line: 150, column: 5, endLine: 152, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift"),
                 .missingObservationDecidesUnfailedSummary: .init(file: "CheckVerdict.swift", line: 153, column: 5, endLine: 155, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift"),
@@ -1898,7 +1926,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("af58edeb161a0558116ac727923c033e6afa16d64dad797af9f7d6635c7a55d1", _build, [])
+        return ("aedd34dbba0f8079b0bc714548d9cf56211d520bd2bf6fccfb664b942e2254b8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

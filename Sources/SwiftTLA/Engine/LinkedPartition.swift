@@ -270,6 +270,14 @@ package struct LinkedPartition {
                 .stable: "stable",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("classify"), SwiftTLA.TLAValue.string("finishRound"), SwiftTLA.TLAValue.string("done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Terminating", "classify", "done", "finishRound"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.phaseMatchesRows: .init(file: "LinkedPartition.swift", line: 83, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
                 .stable: .init(file: "LinkedPartition.swift", line: 89, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
@@ -1267,7 +1275,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("001091de0bd595bb44033addf0307fcb6a668d06401433afbbb84da2873d0178", _build, [])
+        return ("5a2ff865452cc00c45a5b6ce66a09fa5cc4b8a47b834d1b32131f3207045c8c2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

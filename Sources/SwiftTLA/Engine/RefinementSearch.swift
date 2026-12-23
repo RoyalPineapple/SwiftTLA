@@ -767,6 +767,29 @@ package struct RefinementSearch {
                 .fairBehaviorRequiresAllConditions: "fairBehaviorRequiresAllConditions",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("initials"), SwiftTLA.TLAValue.string("edges"), SwiftTLA.TLAValue.string("probing"), SwiftTLA.TLAValue.string("fairness"), SwiftTLA.TLAValue.string("fairBehavior"), SwiftTLA.TLAValue.string("done")],
+            fixed: [0, 1, 2, 3, 4, 5],
+            claims: [.concreteRefinementEvidenceIsDecisive: [], .cursorsInRange: [], .doneHasVerdict: [5], .everyNonstutterWasProbed: [], .everyPreviousConditionWasApproved: [], .everyPreviousEdgeWasApproved: [], .failedObservationsAreDecisive: [], .fairBehaviorRequiresAllConditions: [4], .fairnessFollowsTransitionChecks: [3, 4], .fairnessUnavailableHasPrecedence: [], .initialFailureIsFirstRejected: [], .initialsPrecedeTransitionChecks: [0], .onlyNonstutteringEdgesRequireProbe: [2], .previousInitialsAreAllowed: [], .satisfiedExhaustsEveryCheck: [], .scopeLimitKeepsFirstOmission: [], .scopeVerdictFollowsChecks: [], .terminates: [5]],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("satisfied"), SwiftTLA.TLAValue.string("initialFailure"), SwiftTLA.TLAValue.string("transitionFailure"), SwiftTLA.TLAValue.string("fairnessFailure"), SwiftTLA.TLAValue.string("traversalContext"), SwiftTLA.TLAValue.string("viewOmitted"), SwiftTLA.TLAValue.string("fingerprintOmitted"), SwiftTLA.TLAValue.string("fairnessUnavailable"), SwiftTLA.TLAValue.string("noFairBehavior")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("full"), SwiftTLA.TLAValue.string("traversal"), SwiftTLA.TLAValue.string("view"), SwiftTLA.TLAValue.string("fingerprint")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("concreteFailure"), SwiftTLA.TLAValue.string("specificUnavailable"), SwiftTLA.TLAValue.string("scopeUnavailable"), SwiftTLA.TLAValue.string("satisfied")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["Terminating", "answerFairBehavior", "answerFairness", "answerTransition", "concreteFailure", "done", "edges", "fairBehavior", "fairness", "fairnessFailure", "fairnessUnavailable", "fingerprint", "fingerprintOmitted", "full", "initialFailure", "initials", "noFairBehavior", "pending", "probing", "satisfied", "scanEdge", "scanInitial", "scopeUnavailable", "specificUnavailable", "transitionFailure", "traversal", "traversalContext", "view", "viewOmitted"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.concreteRefinementEvidenceIsDecisive: .init(file: "RefinementSearch.swift", line: 71, column: 5, endLine: 83, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift"),
                 .cursorsInRange: .init(file: "RefinementSearch.swift", line: 216, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift"),
@@ -2322,7 +2345,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("608d18d85ba6c6ba6f29935a191f49e96f17632c865d65da9d8cd0c55d1e1f8f", _build, [])
+        return ("8566bb24932659f782b72ca9a4c279aea8701853f3d70a65896136454a5e20cb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

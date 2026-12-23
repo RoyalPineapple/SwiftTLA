@@ -322,6 +322,14 @@ package struct ExactExplorationVerdict {
             [.limitsDescribeEvidence: "limitsDescribeEvidence",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("projected"), SwiftTLA.TLAValue.string("fingerprints"), SwiftTLA.TLAValue.string("starts"), SwiftTLA.TLAValue.string("stopped"), SwiftTLA.TLAValue.string("excluded"), SwiftTLA.TLAValue.string("traversalDependent"), SwiftTLA.TLAValue.string("unavailable"), SwiftTLA.TLAValue.string("propertiesNotSelected"), SwiftTLA.TLAValue.string("propertiesUndetermined"), SwiftTLA.TLAValue.string("deadlockNotSelected"), SwiftTLA.TLAValue.string("deadlockUndetermined")],
+            fixed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            claims: [.limitsDescribeEvidence: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], .terminates: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["Terminating", "assess", "deadlockNotSelected", "deadlockUndetermined", "excluded", "fingerprints", "projected", "propertiesNotSelected", "propertiesUndetermined", "starts", "stopped", "traversalDependent", "unavailable"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.limitsDescribeEvidence: .init(file: "ExactExplorationVerdict.swift", line: 92, column: 5, endLine: 103, endColumn: 6, fileID: "SwiftTLA/ExactExplorationVerdict.swift")]
         }
@@ -1106,7 +1114,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("7ce6510a01d299f1d1a72c394dca42dd6021db181ee9b00b45e3974003fa17a1", _build, [])
+        return ("9f7637c03c095206d2f463f0e28984a98eb1e41fdcc5e6977a67ce2b81515a6a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

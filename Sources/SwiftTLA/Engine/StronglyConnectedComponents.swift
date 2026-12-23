@@ -581,6 +581,14 @@ package struct StronglyConnectedComponents {
                 .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextRoot"), SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "nextRoot", "walk"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "StronglyConnectedComponents.swift", line: 194, column: 5, endLine: 208, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
                 .indicesNumberTheDiscoveredStates: .init(file: "StronglyConnectedComponents.swift", line: 211, column: 5, endLine: 221, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
@@ -1977,7 +1985,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("4bc2c3573fe55d3bdc5bd1b7c72e1ce5d07599a185f8f7efac4f0e0ec651d631", _build, [])
+        return ("8b8b5b152177f6ddea30b9b058fbd023d6a0ae78f77a1ba916b631511d8b4338", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

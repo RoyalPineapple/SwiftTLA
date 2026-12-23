@@ -176,6 +176,10 @@ struct LevelCompletion {
                 .laterSourceReservedFirst: "laterSourceReservedFirst",
                 .eventuallyPublished: "eventuallyPublished"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["complete", "publish", "reserve"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.noEarlyPublication: .init(file: "LevelCompletion.swift", line: 45, column: 5, endLine: 47, endColumn: 6, fileID: "SwiftTLA/LevelCompletion.swift"),
                 .earliestFailureWins: .init(file: "LevelCompletion.swift", line: 49, column: 5, endLine: 51, endColumn: 6, fileID: "SwiftTLA/LevelCompletion.swift"),
@@ -1165,7 +1169,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("ef85c2e0d6aaef26e1358086ab507f109af57c704c29c01a7c3784a1b00f54dc", _build, [])
+        return ("80ba9947c5218b7b42a7259c54376d17253e8b7304ba0656ab225df774bfbeee", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

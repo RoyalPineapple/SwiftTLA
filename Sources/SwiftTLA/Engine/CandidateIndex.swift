@@ -446,6 +446,14 @@ package struct CandidateIndex {
                 .keptCandidatesHaveReachableSlots: "keptCandidatesHaveReachableSlots",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("start"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("probe"), SwiftTLA.TLAValue.string("append"), SwiftTLA.TLAValue.string("rebuild"), SwiftTLA.TLAValue.string("place"), SwiftTLA.TLAValue.string("done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Terminating", "append", "begin", "done", "place", "probe", "rebuild", "scan", "start"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.representativesAreUnique: .init(file: "CandidateIndex.swift", line: 191, column: 5, endLine: 198, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
                 .representativesBelongToConsideredPrefix: .init(file: "CandidateIndex.swift", line: 199, column: 5, endLine: 203, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
@@ -1564,7 +1572,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("d23973bd7631559c1f18663794184608c2ee248ef798e1562f70238be03fa7fd", _build, [])
+        return ("03de11bf93407f71098fac90a2df75af78e1c18fad481f2118f1237041b120d9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

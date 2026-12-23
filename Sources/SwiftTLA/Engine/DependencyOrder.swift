@@ -452,6 +452,14 @@ package struct DependencyOrder {
                 .cycleIsFirstRepeatedPathSuffix: "cycleIsFirstRepeatedPathSuffix",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("placeFirstReady"), SwiftTLA.TLAValue.string("startCycle"), SwiftTLA.TLAValue.string("extendPath"), SwiftTLA.TLAValue.string("copy"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "copy", "extendPath", "placeFirstReady", "startCycle"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "DependencyOrder.swift", line: 163, column: 5, endLine: 169, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
                 .orderHoldsEachPlacedDeclarationOnce: .init(file: "DependencyOrder.swift", line: 172, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
@@ -1808,7 +1816,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("267c0757cfa623b944b681aa8cf9691446324e2b4f26d22175de1ce5e44e58da", _build, [])
+        return ("4723c1fd73d6241fa6eee3009059caee049f6141bb6c99ea5ed2303bcd6f14e2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

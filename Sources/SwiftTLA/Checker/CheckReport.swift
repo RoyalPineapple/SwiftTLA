@@ -102,6 +102,9 @@ public enum NativeSearchIdentity: String, Codable, Sendable {
     /// Different complete snapshots can share a VIEW identity. A verdict applies to the
     /// retained representatives and any constraint boundaries evaluated by the check.
     case view
+    /// States that a swap of values the compiler proved interchangeable turns into each other share an identity. Every
+    /// checked claim is unchanged by those swaps, so a verdict covers every state, as with `fullSnapshot`.
+    case symmetry
 }
 
 /// How the visited-state table resolves a hash match.
@@ -661,7 +664,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             if scopes.isEmpty { return "none" }
             return scopes.map(\.reportDescription).joined(separator: ", ")
         }
-        var lines = ["Search identity · \(searchIdentity == .view ? "VIEW" : "full snapshot")",
+        var lines = ["Search identity · \(searchIdentity == .view ? "VIEW" : searchIdentity == .symmetry ? "swapped values" : "full snapshot")",
                      "State comparison · \(stateComparison?.description ?? "unavailable")"]
         if let freeze = checking.globalFreeze {
             let names = freeze.fields.map(\.swiftName).joined(separator: ", ")

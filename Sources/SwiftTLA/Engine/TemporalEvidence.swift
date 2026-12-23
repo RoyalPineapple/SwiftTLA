@@ -431,6 +431,24 @@ package struct TemporalEvidence {
                 .requiredIdentityMustBePresent: "requiredIdentityMustBePresent",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("unreachable"), SwiftTLA.TLAValue.string("view"), SwiftTLA.TLAValue.string("traversal")],
+            fixed: [0, 1, 2],
+            claims: [.missingGoalRespectsSearchScope: [0, 1, 2], .omittedSnapshotsWithholdProof: [], .requiredIdentityMustBePresent: [], .shortestConcreteBoundaryIsRetained: [], .terminates: [], .traversalPrecludesGraphAnalysis: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("evaluate"), SwiftTLA.TLAValue.string("safetyOnly"), SwiftTLA.TLAValue.string("preserveBoundary"), SwiftTLA.TLAValue.string("unavailable")],
+                        fixed: [0, 1, 2, 3],
+                        claims: [.missingGoalRespectsSearchScope: [], .omittedSnapshotsWithholdProof: [], .requiredIdentityMustBePresent: [], .shortestConcreteBoundaryIsRetained: [], .terminates: [], .traversalPrecludesGraphAnalysis: [0, 1, 2, 3]],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("retainBoundary"), SwiftTLA.TLAValue.string("retainResult"), SwiftTLA.TLAValue.string("viewOmitted"), SwiftTLA.TLAValue.string("fingerprintOmitted")],
+                        fixed: [0, 1, 2, 3],
+                        claims: [.missingGoalRespectsSearchScope: [], .omittedSnapshotsWithholdProof: [1, 2, 3], .requiredIdentityMustBePresent: [], .shortestConcreteBoundaryIsRetained: [0], .terminates: [], .traversalPrecludesGraphAnalysis: []],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: [])], texts: ["Terminating", "decide", "evaluate", "fingerprintOmitted", "preserveBoundary", "retainBoundary", "retainResult", "safetyOnly", "traversal", "unavailable", "unreachable", "view", "viewOmitted"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.missingGoalRespectsSearchScope: .init(file: "TemporalEvidence.swift", line: 102, column: 5, endLine: 106, endColumn: 6, fileID: "SwiftTLA/TemporalEvidence.swift"),
                 .traversalPrecludesGraphAnalysis: .init(file: "TemporalEvidence.swift", line: 108, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/TemporalEvidence.swift"),
@@ -1345,7 +1363,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("bab7f536a762b849b868b0f5d67a64e6fff052bc1d3781866cfe12223ddee7bb", _build, [])
+        return ("d59c5a9471c0694855fba2fcd1661663e6a80f7a0f9aa7d1a2205887b4054a69", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

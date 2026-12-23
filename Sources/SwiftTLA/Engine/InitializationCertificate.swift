@@ -444,6 +444,14 @@ package struct InitializationCertificate {
                 .finishedRunCertifiesOrNamesTheFirstOffender: "finishedRunCertifiesOrNamesOffender",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextToAdmit"), SwiftTLA.TLAValue.string("admit"), SwiftTLA.TLAValue.string("cover"), SwiftTLA.TLAValue.string("certify"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "admit", "certify", "cover", "nextToAdmit"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "InitializationCertificate.swift", line: 183, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
                 .initializedByRecordsTheAdmittedEntries: .init(file: "InitializationCertificate.swift", line: 193, column: 5, endLine: 201, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
@@ -1690,7 +1698,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("79237b4bfa9d07032a4c44fbfe76183fd4244c53ddbd278d2774118f4e0245f7", _build, [])
+        return ("d1fbb52dcfdd569a6ed04e4ef18066bb0fda4bade5dc738112f6495c42a3cf1f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

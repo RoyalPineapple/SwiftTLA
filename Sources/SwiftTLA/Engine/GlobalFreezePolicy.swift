@@ -247,6 +247,10 @@ package struct GlobalFreezePolicy {
                 .admittedMoveRecordsExactlyNewHits: "admittedMoveRecordsExactlyNewHits",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["decide"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.admissibleExactlyWhenFrozenFieldsMatch: .init(file: "GlobalFreezePolicy.swift", line: 79, column: 5, endLine: 83, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
                 .eachFieldRetainsOneHitLevel: .init(file: "GlobalFreezePolicy.swift", line: 85, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
@@ -984,7 +988,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("110263b1feb79126082c081e58ff78387cbdebad147f175d1bb34a4cd073285c", _build, [])
+        return ("b4d9aeae1caffbf1f4fd53b9a4a8c2482e5be9dba1e0f64bf0d857361ce467b2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -614,6 +614,14 @@ package struct ValueNumbering {
                 .finishedVisitsExactlyTheRootClosure: "finishedVisitsExactlyTheRootClosure",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextRoot"), SwiftTLA.TLAValue.string("startWalk"), SwiftTLA.TLAValue.string("descend"), SwiftTLA.TLAValue.string("leave"), SwiftTLA.TLAValue.string("number"), SwiftTLA.TLAValue.string("price"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "descend", "leave", "nextRoot", "number", "price", "startWalk"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 232, column: 5, endLine: 242, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
                 .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 246, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
@@ -2248,7 +2256,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("8be7e3688f1b4ead5b9a9f353a0167eec17338260cf788b50cd48c0804639952", _build, [])
+        return ("e1b004fdd59c268af320267d2cfed98b5e08db87909b2e14f6685638557fb229", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -218,6 +218,14 @@ package struct OrderedSelection {
                 .selectedIsFirstMatch: "selectedIsFirstMatch",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("advance"), SwiftTLA.TLAValue.string("selected"), SwiftTLA.TLAValue.string("exhausted")],
+            fixed: [0, 1, 2],
+            claims: [.earlierMembersDidNotMatch: [], .selectedIsFirstMatch: [], .terminates: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["Terminating", "advance", "exhausted", "scan", "selected"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.earlierMembersDidNotMatch: .init(file: "OrderedSelection.swift", line: 59, column: 5, endLine: 61, endColumn: 6, fileID: "SwiftTLA/OrderedSelection.swift"),
                 .selectedIsFirstMatch: .init(file: "OrderedSelection.swift", line: 62, column: 5, endLine: 65, endColumn: 6, fileID: "SwiftTLA/OrderedSelection.swift")]
@@ -916,7 +924,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("7b30332422dbd0557c7f33d6fecff79df73426fbf6e082193c534253152c120e", _build, [])
+        return ("23351fd237ef2c0afb544c0a3ac5d05c075544e330af5fdc0b25a974ef777892", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

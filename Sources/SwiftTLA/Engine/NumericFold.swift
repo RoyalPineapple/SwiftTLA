@@ -324,6 +324,14 @@ package struct NumericFold {
                 .resultMatchesMathematicalSum: "resultMatchesMathematicalSum",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("cancel"), SwiftTLA.TLAValue.string("accumulate"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "accumulate", "cancel"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cancelledOperandsKeepTheirSign: .init(file: "NumericFold.swift", line: 109, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
                 .accumulationStaysRepresentable: .init(file: "NumericFold.swift", line: 114, column: 5, endLine: 116, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
@@ -1380,7 +1388,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("221bd6b22503fe01367ba42e8b1ac87477f2a5c7bc2ff6172aa15ecf35d286e2", _build, [])
+        return ("f3f38e3b2a0a5eb1d9e2c1288781de85601eca6b2327d419f2105bd53a7a36dd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
