@@ -100,10 +100,10 @@ import Testing
     @Test func refusedTurnsDoNotWakeEachOtherForever() async throws {
         let system = LinkSystem()
         let filler = LinkedActor(Filler(), name: "fill", system: system)
-        let first = LinkedActor(Spinner(), name: "a", system: system)
-        let second = LinkedActor(Spinner(), name: "b", system: system)
-        let firstBox = Mailbox<Spinner.Input>(capacity: 2)
-        let secondBox = Mailbox<Spinner.Input>(capacity: 2)
+        let first = LinkedActor(RefusingSpinner(), name: "a", system: system)
+        let second = LinkedActor(RefusingSpinner(), name: "b", system: system)
+        let firstBox = Mailbox<RefusingSpinner.Input>(capacity: 2)
+        let secondBox = Mailbox<RefusingSpinner.Input>(capacity: 2)
         await filler.connect(inboxes: [], ports: [LinkPort(firstBox) { _ in .m }, LinkPort(secondBox) { _ in .m }])
         await first.connect(inboxes: [firstBox], ports: [LinkPort(firstBox) { _ in .m }, LinkPort(secondBox) { _ in .m }])
         await second.connect(inboxes: [secondBox], ports: [LinkPort(secondBox) { _ in .m }, LinkPort(firstBox) { _ in .m }])
@@ -176,7 +176,7 @@ import Testing
     /// A model that takes 150,000 steps before going quiet is stopped at exactly the budget.
     @Test func theBudgetStopsOneActorAtExactlyTheLimit() async throws {
         let system = LinkSystem()
-        let actor = LinkedActor(Counter(), name: "counter", system: system)
+        let actor = LinkedActor(QuietingCounter(), name: "counter", system: system)
         await actor.connect(inboxes: [], ports: [])
         actor.start()
         var stop: LinkStop?
@@ -189,11 +189,11 @@ import Testing
     /// not stopped.
     @Test func theBudgetStartsAgainWhenTheSystemGoesQuiet() async throws {
         let system = LinkSystem()
-        let first = LinkedActor(Counter(limit: 90_000), name: "first", system: system)
+        let first = LinkedActor(QuietingCounter(limit: 90_000), name: "first", system: system)
         await first.connect(inboxes: [], ports: [])
         first.start()
         try await system.settle()
-        let second = LinkedActor(Counter(limit: 90_000), name: "second", system: system)
+        let second = LinkedActor(QuietingCounter(limit: 90_000), name: "second", system: system)
         await second.connect(inboxes: [], ports: [])
         second.start()
         try await system.settle()

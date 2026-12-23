@@ -166,7 +166,7 @@ struct Burst: _LinkedRunnable, Hashable {
 
 /// Takes on its own mailbox and sends two messages to the other's. Its one turn reserves a slot and is always refused,
 /// as every process turn at the wrong position is: giving that slot back must not wake anyone in a loop.
-struct Spinner: _LinkedRunnable, Hashable {
+struct RefusingSpinner: _LinkedRunnable, Hashable {
     enum Input: Hashable, Sendable { case m }
     enum Turn: Hashable, Sendable { case idle }
     enum Send: Hashable, Sendable { case own, other }
@@ -273,7 +273,7 @@ struct Bouncer: _LinkedRunnable, Hashable {
 }
 
 /// Counts to `limit` by its own turns, then goes quiet.
-struct Counter: _LinkedRunnable, Hashable {
+struct QuietingCounter: _LinkedRunnable, Hashable {
     enum Turn: Hashable, Sendable { case tick }
     typealias _LinkInput = Never
     typealias _LinkTurn = Turn
