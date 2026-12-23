@@ -1251,7 +1251,9 @@
           "path": "specifications/byzpaxos/PConProof.tla",
           "role": "configured root",
           "reason": "The configuration binds two values, three acceptors, all four majority quorums, ballots 0 through 2, and None. It selects Spec, TypeOK, PAccInv, P1bInv, P1cInv, and P2aInv. Deadlock checking remains enabled by default.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/byzpaxos/PConProof.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -1295,10 +1297,16 @@
           "module": "specifications/byzpaxos/PConProof.tla",
           "configuration": "specifications/byzpaxos/PConProof.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/byzpaxos/PConProof.swift",
+              "scenario": "published",
+              "caseID": "byzpaxos-pconproof"
+            }
+          ],
           "evidence": []
         },
         {
