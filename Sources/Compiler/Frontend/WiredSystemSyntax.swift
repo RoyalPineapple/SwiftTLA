@@ -666,6 +666,16 @@ package enum WiredSystemSyntax {
         let doors = Set(members.filter(\.isLinked).map { "$" + $0.handle })
         let handles = Set(members.map(\.handle)).union(observedNames).union(doors)
         let users = try memberUsers(in: kept, handles: handles, receivers: receivers)
+        // The own part's process runs on the own part's machine, which holds no member and no door. A step that uses
+        // one would be left out of that machine, so refuse it here rather than generate a process without it.
+        func uses(_ mark: String) -> FunctionDeclSyntax? {
+            functions.first { users.helpers.contains($0.id) && StructModelSyntax.attribute(named: mark, in: $0.attributes) != nil }
+        }
+        if let step = uses("Step") ?? uses("Process") {
+            throw SourceParseDiagnostic(message: "The process step '\(step.name.text)' uses a member of '\(system.name.text)'. "
+                + "A process of a model with members cannot reach them yet: send from an @Action or an @Outputs method.",
+                source: step.name)
+        }
         let requests = EffectRequests()
         for item in kept where item.decl.is(FunctionDeclSyntax.self) || item.decl.is(VariableDeclSyntax.self)
             || item.decl.is(InitializerDeclSyntax.self) {
