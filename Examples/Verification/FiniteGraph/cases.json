@@ -6203,6 +6203,33 @@
       "moduleSHA256": "49de502bf9652f56c241c3194c602e1afa36de74594db78b77af290fbda43688",
       "cfgSHA256": "177f00ef1a6a043e17cef72d3412dfdd9db707b40ad023e50622cbddd8d6fb27",
       "timeoutSeconds": 3600
+    },
+    {
+      "id": "simplifiedfastpaxos-fastpaxos",
+      "sourceModel": "simplifiedfastpaxos-fastpaxos",
+      "scenario": "FastPaxos",
+      "module": "simplified-fast-paxos/FastPaxos.tla",
+      "configuration": "simplified-fast-paxos/FastPaxos.cfg",
+      "imports": [
+        "simplified-fast-paxos/Paxos.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "FastPaxos",
+          "importedModule": "Paxos"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SimplifiedFastPaxos/FastPaxos.tla",
+        "sha256": "a02b8b22a53640ad5184b0c6cc7484f2aeb5ce5f91c1b05c4753bf4909446687"
+      },
+      "exploration": {
+        "maximumStateLimit": 4000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "a02b8b22a53640ad5184b0c6cc7484f2aeb5ce5f91c1b05c4753bf4909446687",
+      "cfgSHA256": "23b65559fc120ae9bda1ee97148677505d293ec77016083852b9006e0f0c6c16",
+      "timeoutSeconds": 3600
     }
   ]
 }

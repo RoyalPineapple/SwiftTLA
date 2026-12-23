@@ -6701,7 +6701,9 @@
           "path": "specifications/SimplifiedFastPaxos/FastPaxos.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/SimplifiedFastPaxos/FastPaxos.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -6719,10 +6721,16 @@
           "module": "specifications/SimplifiedFastPaxos/FastPaxos.tla",
           "configuration": "specifications/SimplifiedFastPaxos/FastPaxos.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SimplifiedFastPaxos/FastPaxos.swift",
+              "scenario": "FastPaxos",
+              "caseID": "simplifiedfastpaxos-fastpaxos"
+            }
+          ],
           "evidence": []
         },
         {
