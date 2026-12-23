@@ -1,4 +1,5 @@
 import Dispatch
+import Foundation
 
 /// Generated snapshots may use 64-bit fingerprints. Caller-defined identities
 /// also compare values because Hashable permits unequal values to share a hash.
@@ -102,10 +103,9 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
     private var control: ExplorationControl.Machine
     private var seen: SeenIdentities<Identity>
     let stateComparison: NativeStateComparison
-    // Admission and identity insertion share one order. The frontier index plus
-    // `released` is therefore the state ID assigned by `seen`.
-    private var pending: [Machine?] = []
-    private var released = 0
+    // Admission and identity insertion share one order, and sources leave in that order, so the
+    // next source is the state ID `state.head` assigned by `seen`.
+    private var pending = QueuedStates<Machine>()
 
     var state: ExplorationControl.State { control.state }
 
@@ -136,6 +136,8 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
         pending.append(machine)
     }
 
+    var queue: QueuedStates<Machine> { pending }
+
     mutating func stopAtSuccessorBudget() throws -> Never {
         try send(.successorOverBudget)
         throw ExplorationError.stateLimitExceeded(maximumStates)
@@ -150,20 +152,11 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
 
     mutating func takeSource() throws -> (id: Int, machine: Machine) {
         let id = state.head
-        let index = id - released
-        let machine = pending[index]!
-        pending[index] = nil
+        let machine = try pending.removeFirst()
         try send(.takeSource)
         return (id, machine)
     }
 
-    mutating func releaseExpanded() {
-        let expanded = state.head - released
-        if expanded >= 65_536 && expanded * 2 >= pending.count {
-            pending.removeFirst(expanded)
-            released += expanded
-        }
-    }
 }
 
 /// On-demand exploration for a concrete counterexample. Successor rows can be
@@ -215,7 +208,6 @@ package struct ExplorationPrefix<Machine: StateMachine> {
             }
             guard frontier.state.head < frontier.state.discovered else { throw ExplorationError.traceTargetNotReachable }
             if frontier.state.head == frontier.state.layerEnd {
-                frontier.releaseExpanded()
                 try frontier.startLayer(checking: &context, needsSuccessorLevel: freeze != nil)
             }
             let source = try frontier.takeSource().machine
@@ -656,6 +648,13 @@ public enum MachineValidator {
 
         var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates, usesView: usesView,
             stateComparison: checking.stateComparison)
+        defer {
+            let queue = frontier.queue
+            queue.removeSpillDirectory()
+            if ProcessInfo.processInfo.environment["SWIFTTLA_QUEUE_STATS"] == "1" {
+                FileHandle.standardError.write(Data(queue.statistics.utf8))
+            }
+        }
         let searchIdentity: NativeSearchIdentity = identityKind ?? (usesView ? .view : .fullSnapshot)
         let stateComparison = frontier.stateComparison
         if initialFailure != nil { try frontier.send(.recordEvaluationFailure) }
@@ -1292,7 +1291,6 @@ public enum MachineValidator {
                     }
                     try frontier.send(.finishSource)
                 }
-                frontier.releaseExpanded()
             }
         } catch {
             // A check that stops with an error, cancellation included, still reports the failures it found.
