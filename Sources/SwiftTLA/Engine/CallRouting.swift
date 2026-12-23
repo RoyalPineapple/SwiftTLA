@@ -802,6 +802,12 @@ struct CallRouting {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(inbox: [], reply: _execution.state.reply, winner: _execution.state.winner, replaced: _execution.state.replaced)))
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> CallRouting {
             try Self._authoredModel(_execution)
@@ -1347,6 +1353,8 @@ struct CallRouting {
                 try _models.stored(1, as: CallSlot.Machine.self, _model.`_first`),
                 try _models.stored(2, as: CallSlot.Machine.self, _model.`_second`)]
         }
+
+
     }
 
     init() {
@@ -1369,7 +1377,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("afbf76b8900f83ce1a74e1e7975e5815b5fba7a31b6a7a9bccfd9b01fb3fe9c6", _build, [CallSlot.self, CallSlot.self])
+        return ("18a7cb89d28891c6f258cc7f6ed87766edfd72adb06245d083428fd8c01c08ed", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

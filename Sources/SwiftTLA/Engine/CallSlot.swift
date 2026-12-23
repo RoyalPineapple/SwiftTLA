@@ -775,6 +775,12 @@ struct CallSlot {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> CallSlot {
             try Self._authoredModel(_execution)
@@ -850,7 +856,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("57459d1db4063dd45628367be6509bc6907dcaa8dd65d9dad43991398711d348", _build, [])
+        return ("cf89f116f5ee6d84a2ad11abcc223437ffe13db9ec6e3e765745f7cd4f1dbd5a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

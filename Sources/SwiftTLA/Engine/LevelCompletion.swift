@@ -1034,6 +1034,12 @@ struct LevelCompletion {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(targets: [], firstWriter: [], returned: [], failed: [], published: _execution.state.published, winner: _execution.state.winner, parent: _execution.state.parent, edges: _execution.state.edges, limited: _execution.state.limited)))
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> LevelCompletion {
             try Self._authoredModel(_execution)
@@ -1173,7 +1179,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("eec81a4be9bd6fbcf88382369f21ed0d00fb080fdb20c6fb96b7e7d0a2ee768e", _build, [])
+        return ("0601acef9a3c76aa1676fb194369f5136596e87ba4931755ea6e551a67b1e874", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
