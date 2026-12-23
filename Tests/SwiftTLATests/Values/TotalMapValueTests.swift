@@ -74,4 +74,20 @@ struct TotalMapValueTests {
         #expect(TotalMap<Int, Bool>.all(from: [Int](), to: [true]).count == 1)
         #expect(TotalMap<Int, Bool>.all(from: [1], to: [Bool]()).isEmpty)
     }
+
+    /// The generated machine computes with a Swift dictionary where the author stores a total map, and converts
+    /// between the two on every step. The conversion must hand over the same storage, not rebuild it through the
+    /// formal value: a rebuilt dictionary has new storage.
+    @Test("Converting between a total map and the machine's dictionary keeps the same storage")
+    func projectionKeepsStorage() throws {
+        func storage(_ dictionary: [Int: Int]) -> [UInt8] { withUnsafeBytes(of: dictionary) { Array($0) } }
+        let entries = [1: 10, 2: 20, 3: 30]
+        let map = TotalMap(entries)
+        let dictionary = try SwiftTLA._nativeCheckedProjection(map) as [Int: Int]
+        #expect(dictionary == entries)
+        #expect(storage(dictionary) == storage(entries))
+        let back = try SwiftTLA._nativeCheckedProjection(dictionary) as TotalMap<Int, Int>
+        #expect(back == map)
+        #expect(storage(try SwiftTLA._nativeCheckedProjection(back) as [Int: Int]) == storage(entries))
+    }
 }
