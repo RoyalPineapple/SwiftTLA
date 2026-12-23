@@ -1,0 +1,61 @@
+Deli held: every checked claim holds.
+
+Checked
+  Claims: NoQueueOverfill held, NoUnacceptedMessage held, allBusy reached, bothReady reached, everyBuzzerComesBack held, kitchen.everySlipIsCalled held, kitchen.firstInFirstOut held, noBuzzerTwice held, rightSandwich held
+  Left out: none
+  Constraints: none
+  Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak kitchen.prepare or call
+  State limit: 1000000
+
+Linked members
+  kitchen · 0 local states · 0 interactions · from counter.kitchen · to kitchenSaid · capacity 5 · concrete (selected evidence requires concrete states)
+
+Reached
+  Distinct states: 1694
+  Transitions: 4248
+  Depth: 26
+
+Witness: allBusy is reached
+  0. start: counter.self.rack: [one, two, three], counter.self.toGoWindow: [], kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.rail: []
+     in flight: none
+  1. self.order(item: blt) (Chapter02/Deli.swift:129:5) → handle self.counterSaid (Chapter02/Deli.swift:145:5) for counter.buzzer(number: one) → self: counter.self.rack: [one, two, three] → [two, three], kitchen.inputs waiting: [] → [accept(number: one, item: blt)]
+     queued self.accept(number: one, item: blt) → kitchen
+     in flight: self.accept(number: one, item: blt) → kitchen
+  2. self.order(item: blt) (Chapter02/Deli.swift:129:5) → handle self.counterSaid (Chapter02/Deli.swift:145:5) for counter.buzzer(number: two) → self: counter.self.rack: [two, three] → [three], kitchen.inputs waiting: [accept(number: one, item: blt)] → [accept(number: one, item: blt), accept(number: two, item: blt)]
+     queued self.accept(number: two, item: blt) → kitchen
+     in flight: self.accept(number: one, item: blt) → kitchen, self.accept(number: two, item: blt) → kitchen
+  3. self.order(item: blt) (Chapter02/Deli.swift:129:5) → handle self.counterSaid (Chapter02/Deli.swift:145:5) for counter.buzzer(number: three) → self: counter.self.rack: [three] → [], kitchen.inputs waiting: [accept(number: one, item: blt), accept(number: two, item: blt)] → [accept(number: one, item: blt), accept(number: two, item: blt), accept(number: three, item: blt)]
+     queued self.accept(number: three, item: blt) → kitchen
+     in flight: self.accept(number: one, item: blt) → kitchen, self.accept(number: two, item: blt) → kitchen, self.accept(number: three, item: blt) → kitchen
+
+Witness: bothReady is reached
+  0. start: counter.self.rack: [one, two, three], counter.self.toGoWindow: [], kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.rail: []
+     in flight: none
+  1. self.order(item: blt) (Chapter02/Deli.swift:129:5) → handle self.counterSaid (Chapter02/Deli.swift:145:5) for counter.buzzer(number: one) → self: counter.self.rack: [one, two, three] → [two, three], kitchen.inputs waiting: [] → [accept(number: one, item: blt)]
+     queued self.accept(number: one, item: blt) → kitchen
+     in flight: self.accept(number: one, item: blt) → kitchen
+  2. self.order(item: grilledCheese) (Chapter02/Deli.swift:129:5) → handle self.counterSaid (Chapter02/Deli.swift:145:5) for counter.buzzer(number: two) → self: counter.self.rack: [two, three] → [three], kitchen.inputs waiting: [accept(number: one, item: blt)] → [accept(number: one, item: blt), accept(number: two, item: grilledCheese)]
+     queued self.accept(number: two, item: grilledCheese) → kitchen
+     in flight: self.accept(number: one, item: blt) → kitchen, self.accept(number: two, item: grilledCheese) → kitchen
+  3. deliver to kitchen.accept (Chapter02/Deli.swift:28:5): kitchen.inputs waiting: [accept(number: one, item: blt), accept(number: two, item: grilledCheese)] → [accept(number: two, item: grilledCheese)], kitchen.rail: [] → [Slip(number: one, item: blt)]
+     delivered self.accept(number: one, item: blt) → kitchen
+     in flight: self.accept(number: two, item: grilledCheese) → kitchen
+  4. deliver to kitchen.accept (Chapter02/Deli.swift:28:5): kitchen.inputs waiting: [accept(number: two, item: grilledCheese)] → [], kitchen.rail: [Slip(number: one, item: blt)] → [Slip(number: one, item: blt), Slip(number: two, item: grilledCheese)]
+     delivered self.accept(number: two, item: grilledCheese) → kitchen
+     in flight: none
+  5. kitchen.prepare (Chapter02/Deli.swift:40:5): kitchen.grill: empty → cooking(slip: Slip(number: one, item: blt))
+     in flight: none
+  6. kitchen.call (Chapter02/Deli.swift:45:5): kitchen.grill: cooking(slip: Slip(number: one, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(number: one, ordered: blt, made: blt)], kitchen.rail: [Slip(number: one, item: blt), Slip(number: two, item: grilledCheese)] → [Slip(number: two, item: grilledCheese)]
+     queued kitchen.ready(number: one, ordered: blt, made: blt) → self
+     in flight: kitchen.ready(number: one, ordered: blt, made: blt) → self
+  7. handle self.kitchenSaid (Chapter02/Deli.swift:137:5) for kitchen.ready(number: one, ordered: blt, made: blt) → self → handle self.counterSaid (Chapter02/Deli.swift:145:5) for counter.ready(number: one) → self: counter.self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: blt)], kitchen.outputs waiting: [ready(number: one, ordered: blt, made: blt)] → []
+     delivered kitchen.ready(number: one, ordered: blt, made: blt) → self
+     in flight: none
+  8. kitchen.prepare (Chapter02/Deli.swift:40:5): kitchen.grill: empty → cooking(slip: Slip(number: two, item: grilledCheese))
+     in flight: none
+  9. kitchen.call (Chapter02/Deli.swift:45:5): kitchen.grill: cooking(slip: Slip(number: two, item: grilledCheese)) → empty, kitchen.outputs waiting: [] → [ready(number: two, ordered: grilledCheese, made: grilledCheese)], kitchen.rail: [Slip(number: two, item: grilledCheese)] → []
+     queued kitchen.ready(number: two, ordered: grilledCheese, made: grilledCheese) → self
+     in flight: kitchen.ready(number: two, ordered: grilledCheese, made: grilledCheese) → self
+  10. handle self.kitchenSaid (Chapter02/Deli.swift:137:5) for kitchen.ready(number: two, ordered: grilledCheese, made: grilledCheese) → self → handle self.counterSaid (Chapter02/Deli.swift:145:5) for counter.ready(number: two) → self: counter.self.toGoWindow: [Bag(number: one, ordered: blt, contents: blt)] → [Bag(number: one, ordered: blt, contents: blt), Bag(number: two, ordered: grilledCheese, contents: grilledCheese)], kitchen.outputs waiting: [ready(number: two, ordered: grilledCheese, made: grilledCheese)] → []
+     delivered kitchen.ready(number: two, ordered: grilledCheese, made: grilledCheese) → self
+     in flight: none

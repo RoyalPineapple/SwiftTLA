@@ -2,86 +2,124 @@
 
 Your buzzer goes off. You trade it for a Reuben and step outside.
 
-I walk up to the till. “Any Reubens left?”
+I walk up to the counter and ask for a Reuben. The cashier looks at the board behind the counter. Nothing on it says we’re out. I get the buzzer you just handed back.
 
-The cashier looks at the board behind the counter. “One.”
+The person still waiting ordered a Reuben too. There were two portions of corned beef.
 
-The man beside me hears that too. We both order a Reuben. We both get a buzzer.
+## The walk-in
 
-There was one portion of corned beef.
+Only the kitchen knows what is in the walk-in. The cashier never goes back there. When the kitchen runs out of something, it calls “86 the Reuben,” and the cashier writes it on the board. Then the kitchen phones the van.
 
-## The stockroom
-
-Yesterday the deli had two actors, the till and the kitchen. Today it has three. The [inventory](Sources/03/StaleTill.swift) keeps count of the fillings. The van that restocks it is a process, like the cook. Nobody calls the van. When something runs out, it comes.
+Here is the [kitchen](Sources/03/StaleDeli.swift) from yesterday, with a stock count and a phone.
 
 ```swift
+/// Portions in the walk-in, less the ones promised to slips. Only the kitchen knows these.
+private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: 2)
+/// The kitchen has phoned the van and is waiting for it.
+private(set) var vanCalled = false
+
+@Linked var van = Van()
+
+@Action mutating func accept(number: Buzzer, item: MenuItem) throws {
+    try #when(!rail.contains { slip in slip.number == number })
+    onHand[item] -= 1
+    rail.append(Slip(number: number, item: item))
+    if onHand[item] == 0 && !vanCalled {
+        vanCalled = true
+        try $van.send(.call)
+    }
+    if onHand[item] == 0 {
+        outputs.offMenu(item: item)
+    }
+}
+```
+
+The van is an actor of its own, and only the kitchen holds it. Nobody tells the van how many stops it has before ours. It serves its other customers, one or two of them, and then it comes to us.
+
+```swift
+/// The van. Only the kitchen calls it. It has other customers on its route, and it gets to us after one or two of them.
 @TLAModel
-struct StaleInventory {
-    private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: 1)
-
-    @Action mutating func take(number: Buzzer, item: MenuItem) {
-        onHand[item] -= 1
-        outputs.taken(number: number, item: item)
-        if onHand[item] == 0 {
-            outputs.ranOut(item: item)
-        }
+struct Van {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case arrived
     }
 
-    @Process private static func van() async throws {
+    private(set) var called = false
+    /// Customers the van has served since the kitchen called.
+    private(set) var stopsMade = 0
+
+    @Action mutating func call() throws {
+        try #when(!called)
+        called = true
+        stopsMade = 0
+    }
+
+    @Process private static func route() async throws {
         while true {
-            try await restock()
+            try await serveAnother()
         }
     }
 
-    @Step private mutating func restock() throws {
-        try #when(MenuItem.allCases.contains { item in onHand[item] == 0 })
-        onHand = TotalMap(repeating: 1)
-        outputs.restocked()
+    @Step private mutating func serveAnother() throws {
+        try #when(called && stopsMade < 2)
+        stopsMade += 1
+    }
+
+    @Process private static func drive() async throws {
+        while true {
+            try await arrive()
+        }
+    }
+
+    @Step private mutating func arrive() throws {
+        try #when(called && stopsMade >= 1)
+        called = false
+        outputs.arrived()
     }
 }
 ```
 
-The van brings one portion of each filling. When the last portion of something is used, the inventory tells the till. The till writes it on the board.
+When the van unloads, every bin goes back to two, and the kitchen tells the counter the whole menu is back.
+
+The counter hears three things from the kitchen: an order is ready, something is off the menu, or everything is back on. The deli passes each one to the counter. That is all the counter knows about stock.
 
 ```swift
-/// What the inventory last told us has run out.
-private(set) var soldOut: Set<MenuItem> = []
-
-@Outputs(of: \Self.$inventory)
-private mutating func hear(_ notice: StaleInventory.Notice) throws {
-    switch notice {
-    case .taken(let number, let item):
-        try $kitchen.send(.accept(number: number, item: item))
-    case .ranOut(let item):
-        soldOut.insert(item)
-    case .restocked:
-        soldOut = []
+// The deli
+@Outputs(of: \Self.$kitchen)
+private mutating func kitchenSaid(_ call: StaleKitchen.Call) throws {
+    switch call {
+    case .ready(let number, let ordered, let made):
+        try counter.bag(number: number, ordered: ordered, made: made)
+    case .offMenu(let item):
+        counter.offTheMenu(item)
+    case .fullMenu:
+        counter.backOnTheMenu()
     }
 }
-```
 
-The cashier reads the board before taking an order.
+// The counter
+/// The board: what the kitchen last said is off the menu.
+private(set) var offMenu: Set<MenuItem> = []
 
-```swift
-@Action mutating func order(@In(\Self.menu) _ item: MenuItem) throws {
+@Action mutating func order(_ item: MenuItem) throws {
     try #when(!rack.isEmpty)
-    if soldOut.contains(item) {
-        outputs.soldOut(item: item)
+    if offMenu.contains(item) {
+        outputs.eightySixed(item: item)
     } else {
         let number = rack[0]
         rack.remove(at: 0)
-        buzzers[number] = .out(ordered: item)
-        try $inventory.send(.take(number: number, item: item))
+        try $kitchen.send(.accept(number: number, item: item))
         outputs.buzzer(number: number)
     }
 }
 ```
 
-That is the [whole till](Sources/03/StaleTill.swift). It looks careful. It checks before it sells.
+That is the [whole deli](Sources/03/StaleDeli.swift). It looks careful. The counter checks the board before it sells.
 
 ## Check, then act
 
-The rule for the stockroom is simple. We never sell a portion we don’t have.
+The kitchen’s rule is simple. Never promise a portion that is not in the walk-in.
 
 ```swift
 @Invariant var neverOversold: Bool {
@@ -92,139 +130,134 @@ The rule for the stockroom is simple. We never sell a portion we don’t have.
 [Check it](Sources/03/VerifyCounterexamples.swift) with Reubens on the menu.
 
 ```swift
-failure = try await #check(StaleTill.self, configuration: .init(menu: [.reuben]))
+failure = try await #check(StaleDeli.self, configuration: .init(menu: [.reuben]))
 ```
 
 ```text
-StaleTill violated inventory.neverOversold.
+StaleDeli violated kitchen.neverOversold.
 ...
 Reached
-  Distinct states: 11
-  Transitions: 12
-  Depth: 5
+  Distinct states: 78
+  Transitions: 129
+  Depth: 11
 ```
 
-[Four steps](Reports/03/stale.txt). Here are the messages, without the state.
+Here is [the trace](Reports/03/stale.txt), told as a lunch. The walk-in holds two Reubens.
+
+1. You order a Reuben and get buzzer 1. The board is empty.
+2. The next person orders a Reuben and gets buzzer 2.
+3. I order a Reuben and get buzzer 3. The board is still empty.
+4. The kitchen takes slip 1. One Reuben is left.
+5. and 6. The cook makes your Reuben and calls your number.
+7. The kitchen takes slip 2. That was the last Reuben. The kitchen calls “86 the Reuben” and phones the van. The call to the counter waits behind your sandwich.
+8. and 9. The cook makes the second Reuben.
+10. The kitchen takes my slip. There is nothing left to make it with.
 
 ```text
-  1. self.order(item: reuben) (Chapter03/StaleTill.swift:69:5)
-     queued self.take(number: one, item: reuben) → inventory
-  2. self.order(item: reuben) (Chapter03/StaleTill.swift:69:5)
-     queued self.take(number: two, item: reuben) → inventory
-  3. deliver to inventory.take (Chapter03/StaleTill.swift:16:5)
-     delivered self.take(number: one, item: reuben) → inventory
-     queued inventory.taken(number: one, item: reuben) → self
-     queued inventory.ranOut(item: reuben) → self
-  4. deliver to inventory.take (Chapter03/StaleTill.swift:16:5)
-     delivered self.take(number: two, item: reuben) → inventory
-     queued inventory.taken(number: two, item: reuben) → self
+  10. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [] → [Slip(number: three, item: reuben)]
 ```
-
-After step 4 the inventory has −1 Reubens.
-
-I order. The man beside me orders. The board still says nothing about Reubens, because the inventory hasn’t heard about either order yet. By the time the inventory says “out”, the till has sold the same portion twice.
 
 The board was right when the cashier read it. It was wrong by the time it mattered.
 
 You have written this bug. In Swift it looks like this.
 
 ```swift
-if await inventory.isAvailable(.reuben) {
-    await inventory.take(.reuben)
+if await kitchen.isAvailable(.reuben) {
+    await kitchen.take(.reuben)
 }
 ```
 
-Each line is safe on its own. The actor protects `inventory` from data races. But every `await` is a point where other work can run. Between the check and the act, another call can come in and take the last portion. Swift’s documentation calls this *actor reentrancy*. Actors stop data races, not race conditions.
+Each line is safe on its own. The actor protects the kitchen from data races. But every `await` is a point where other work can run. Between the check and the act, another call can come in and take the last portion. Swift’s documentation calls this *actor reentrancy*. Actors stop data races, not race conditions.
 
 ## Ask first
 
-The fix is to stop guessing. The till asks the inventory and waits for the answer before it gives you a buzzer.
+The fix is to stop guessing. The counter asks the kitchen and waits for the answer before it hands you a buzzer. The [kitchen](Sources/03/Deli.swift) checks the walk-in against the slips already on the rail, and takes the portion or 86es it, in one action inside one actor. Nothing can come in between.
 
 ```swift
-@TLAModel
-struct Inventory {
-    private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: 1)
-
-    @Action mutating func reserve(number: Buzzer, item: MenuItem) {
-        if onHand[item] > 0 {
-            onHand[item] -= 1
-            outputs.reserved(number: number, item: item)
-        } else {
-            outputs.soldOut(number: number, item: item)
+@Action mutating func accept(number: Buzzer, item: MenuItem) throws {
+    try #when(!rail.contains { slip in slip.number == number })
+    if onHand[item] > 0 {
+        onHand[item] -= 1
+        rail.append(Slip(number: number, item: item))
+        if onHand[item] == 0 && !vanCalled {
+            vanCalled = true
+            try $van.send(.call)
         }
+        outputs.taken(number: number)
+    } else {
+        outputs.eightySixed(number: number, item: item)
     }
 }
 ```
 
-The check and the change now happen in one action, inside one actor. Nothing can come in between.
-
-The till takes a buzzer off the rack while it waits, so two orders can’t be promised the same buzzer. The buzzer stays behind the counter until the inventory answers.
+The counter takes a buzzer off the rack while it waits, so two orders can’t be promised the same buzzer. The buzzer stays behind the counter until the kitchen answers.
 
 ```swift
-enum BuzzerState: Hashable, Sendable {
-    case onRack
-    case asking(item: MenuItem)
-    case out(ordered: MenuItem)
-}
-
-@Action mutating func order(@In(\Self.menu) _ item: MenuItem) throws {
+/// The buzzer stays behind the counter until the kitchen answers.
+@Action mutating func order(_ item: MenuItem) throws {
     try #when(!rack.isEmpty)
     let number = rack[0]
     rack.remove(at: 0)
-    buzzers[number] = .asking(item: item)
-    try $inventory.send(.reserve(number: number, item: item))
+    try $kitchen.send(.accept(number: number, item: item))
 }
 
-@Outputs(of: \Self.$inventory)
-private mutating func answer(_ stock: Inventory.Stock) throws {
-    switch stock {
-    case .reserved(let number, let item):
-        buzzers[number] = .out(ordered: item)
-        try $kitchen.send(.accept(number: number, item: item))
-        outputs.buzzer(number: number)
-    case .soldOut(let number, let item):
-        buzzers[number] = .onRack
-        rack.insert(number, at: 0)
-        outputs.soldOut(item: item)
+@Action mutating func kitchenTook(_ number: Buzzer) {
+    outputs.buzzer(number: number)
+}
+
+/// The buzzer goes back on top of the rack. You never held it.
+@Action mutating func kitchenRefused(_ number: Buzzer, item: MenuItem) {
+    rack.insert(number, at: 0)
+    outputs.eightySixed(item: item)
+}
+```
+
+The deli passes each answer from the kitchen to the counter.
+
+```swift
+@Outputs(of: \Self.$kitchen)
+private mutating func kitchenSaid(_ call: Kitchen.Call) throws {
+    switch call {
+    case .taken(let number):
+        counter.kitchenTook(number)
+    case .eightySixed(let number, let item):
+        counter.kitchenRefused(number, item: item)
+    case .ready(let number, let ordered, let made):
+        try counter.bag(number: number, ordered: ordered, made: made)
     }
 }
 ```
 
-If the answer is no, the buzzer goes back on top of the rack and you hear “sorry”. You never held it.
+There is no board any more. The counter has nothing to read that could go stale, and it still knows nothing about the walk-in or the van.
 
-There is no board any more. The till has nothing to read that could go stale.
-
-[Two of us order the last Reuben](Sources/03/Service.swift) from the real actors, a hundred times. Here is [the tally](Reports/03/service.txt).
+Now [run the lunch on the real actors](Sources/03/Service.swift), a hundred times. Two people order Reubens and pick them up, and then I ask for a third. Here is [the tally](Reports/03/service.txt).
 
 ```text
-Second Reuben: sorry 46 times, van got there first 54 times
+Third Reuben: 86ed 0 times, van got there first 100 times
 ```
 
-Sometimes the van pulls up between my order and his, and we both eat. Sometimes he hears “sorry”. In none of the hundred runs did two people get a buzzer for one portion. A hundred runs is still only a hundred runs.
+The van got there first every time. In a hundred runs the “86” branch never ran once. You could ship this deli with every test green and never see that line of code execute. The checker ran it.
 
 ## Every order of events
 
-[Check the whole deli](Sources/03/VerifyInventory.swift): the till, the kitchen, the inventory and the van, with five buzzers and nothing but Reubens on the menu.
+[Check the whole deli](Sources/03/VerifyDeli.swift): the counter, the kitchen, the cook and the van, with three buzzers, two portions in each bin, a van that comes after one or two stops, and nothing but Reubens on the menu. That is what this check covers. With a second filling there are too many states for it to finish today, so the wrong sandwich stays a Chapter 2 check, where two fillings find it in seven steps.
 
 ```swift
-let report = try await #check(Till.self, configuration: .init(menu: [.reuben]))
+let report = try await #check(Deli.self, configuration: .init(menu: [.reuben]))
 ```
 
 ```text
-Till held: every checked claim holds.
+Deli held: every checked claim holds.
 
 Checked
-  Claims: NoQueueOverfill held, NoUnacceptedMessage held, everyBuzzerComesBack held, inventory.neverOversold held, kitchen.firstInFirstOut held, rackIsTheFreeBuzzers held, rightSandwich held
+  Claims: NoQueueOverfill held, NoUnacceptedMessage held, everyBuzzerComesBack held, kitchen.NoQueueOverfill held, kitchen.NoUnacceptedMessage held, kitchen.everySlipIsCalled held, kitchen.firstInFirstOut held, kitchen.neverOversold held, noBuzzerTwice held, rightSandwich held
+  Left out: none
 ...
 Reached
-  Distinct states: 314482
-  Transitions: 1156131
-  Depth: 58
+  Distinct states: 5881
+  Transitions: 17727
+  Depth: 50
 ```
-
-In [every order of events](Reports/03/combined.txt) the inventory never goes below zero. Every sandwich in the window is what its buzzer ordered. Every buzzer comes back, including the ones that went back on the rack after a “sorry”.
-
-That is three actors and a van, checked together. Put BLTs back on the menu and the check passes a million states before it finishes. We haven’t checked that one.
 
 “Sorry, we’re out of Reubens” is a perfectly good answer to “Can I have a Reuben?”
 

@@ -11,7 +11,7 @@ import Testing
     }
     let menu = MenuItem.allCases
     let size = Buzzer.allCases.count
-    let pickups: [Buzzer] = [.two, .five, .three, .one, .four]
+    let pickups: [Buzzer] = [.two, .three, .one]
     var handedOut = Buzzer.allCases
     for start in stride(from: 0, to: 150, by: size) {
         let orders = Buzzer.allCases.indices.map { menu[(start + $0) % menu.count] }

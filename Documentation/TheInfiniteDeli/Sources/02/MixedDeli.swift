@@ -82,7 +82,7 @@ struct MixedCounter {
     }
 
     /// The buzzers on the rack, a stack: the last one handed back goes out first.
-    private(set) var rack: [Buzzer] = [.one, .two, .three, .four, .five]
+    private(set) var rack: [Buzzer] = [.one, .two, .three]
     private(set) var toGoWindow: Set<Bag> = []
 
     @Action mutating func order(_ item: MenuItem) throws {

@@ -37,7 +37,7 @@ import Testing
     try await deli.send(.pickup(number: .two))
     let counter = try await deli.model.counter
     #expect(counter.toGoWindow == [Counter.Bag(number: .one, ordered: .blt, contents: .blt)])
-    #expect(counter.rack == [.two, .three, .four, .five])
+    #expect(counter.rack == [.two, .three])
     try await deli.send(.pickup(number: .one))
     try await deli.settle()
     let trace = events.withLock { $0 }
@@ -62,8 +62,8 @@ import Testing
     var deli = try Deli.Machine.makeMachine(configuration: .init(menu: [.blt]))
     for _ in Buzzer.allCases { _ = try deli.send(.order(item: .blt)) }
     _ = try deli.send(.pickup(number: .two))
-    _ = try deli.send(.pickup(number: .five))
-    #expect(try deli.send(.order(item: .blt)).first == .buzzer(number: .five))
+    _ = try deli.send(.pickup(number: .three))
+    #expect(try deli.send(.order(item: .blt)).first == .buzzer(number: .three))
     #expect(try deli.send(.order(item: .blt)).first == .buzzer(number: .two))
-    print("BEGIN stack\nBack: 2, then 5\nOut: 5, then 2\nEND stack")
+    print("BEGIN stack\nBack: 2, then 3\nOut: 3, then 2\nEND stack")
 }

@@ -1,16 +1,16 @@
-PatientTill held: every checked claim holds.
+PatientDeli held: every checked claim holds.
 
 Checked
   Claims: lunchReady held
-  Left out: NoQueueOverfill, NoUnacceptedMessage, buzzerOneReturns, kitchen.everySlipIsCalled, kitchen.firstInFirstOut, noBuzzerTwice, rightSandwich
+  Left out: NoQueueOverfill, NoUnacceptedMessage, buzzerOneReturns, kitchen.everySlipIsCalled, kitchen.firstInFirstOut
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak kitchen.prepare or call
   State limit: 1000000
 
 Linked members
-  kitchen · 0 local states · 0 interactions · from self.order · to receive · capacity 5 · concrete (selected evidence requires concrete states)
+  kitchen · 0 local states · 0 interactions · from counter.kitchen · to kitchenSaid · capacity 5 · concrete (selected evidence requires concrete states)
 
 Reached
-  Distinct states: 19626
-  Transitions: 59150
-  Depth: 46
+  Distinct states: 280
+  Transitions: 642
+  Depth: 26

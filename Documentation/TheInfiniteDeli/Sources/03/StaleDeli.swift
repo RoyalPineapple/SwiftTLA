@@ -114,7 +114,7 @@ struct StaleCounter {
     }
 
     /// The buzzers on the rack, a stack: the last one handed back goes out first.
-    private(set) var rack: [Buzzer] = [.one, .two, .three, .four, .five]
+    private(set) var rack: [Buzzer] = [.one, .two, .three]
     private(set) var toGoWindow: Set<Bag> = []
     /// The board: what the kitchen last said is off the menu.
     private(set) var offMenu: Set<MenuItem> = []
