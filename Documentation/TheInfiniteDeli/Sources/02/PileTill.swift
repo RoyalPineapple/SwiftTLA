@@ -4,23 +4,25 @@ import SwiftTLAMacros
 
 @TLAModel(outputs: Call.self)
 struct PileKitchen {
-    struct Ticket: Hashable, Sendable, FormalCollectionElement {
+    /// An order slip: the buzzer number and what to make.
+    struct Slip: Hashable, Sendable, FormalCollectionElement {
         let number: Buzzer
         let item: MenuItem
     }
 
     enum Grill: Hashable, Sendable {
         case empty
-        case cooking(ticket: Ticket)
+        case cooking(slip: Slip)
     }
 
-    private(set) var tickets: [Ticket] = []
+    /// The rail of slips, oldest first. The order lives here, not in the numbers.
+    private(set) var rail: [Slip] = []
     private(set) var grill: Grill = .empty
 
-    /// The kitchen's one rule for the till: never send a number that is still in the queue.
+    /// The kitchen's one rule for the till: never send a number that is still on the rail.
     @Action mutating func accept(number: Buzzer, item: MenuItem) throws {
-        try #when(!tickets.contains { ticket in ticket.number == number })
-        tickets.append(Ticket(number: number, item: item))
+        try #when(!rail.contains { slip in slip.number == number })
+        rail.append(Slip(number: number, item: item))
     }
 
     @Process private static func cook() async throws {
@@ -31,22 +33,26 @@ struct PileKitchen {
     }
 
     @Step private mutating func prepare() throws {
-        try #when(!tickets.isEmpty)
-        grill = .cooking(ticket: tickets[tickets.count - 1])
+        try #when(!rail.isEmpty)
+        grill = .cooking(slip: rail[rail.count - 1])
     }
 
     @Step private mutating func call() {
         switch grill {
-        case .cooking(let ticket):
-            tickets = tickets.filter { order in order.number != ticket.number }
-            outputs.ready(number: ticket.number, item: ticket.item)
+        case .cooking(let slip):
+            rail = rail.filter { other in other.number != slip.number }
+            outputs.ready(number: slip.number, ordered: slip.item, made: slip.item)
             grill = .empty
         case .empty: break
         }
     }
 
     @Invariant var firstInFirstOut: Bool {
-        grill == .empty || grill == .cooking(ticket: tickets[0])
+        grill == .empty || grill == .cooking(slip: rail[0])
+    }
+
+    @AlwaysEventually var everySlipIsCalled: TotalMap<Buzzer, Bool> {
+        TotalMap { number in !rail.contains { slip in slip.number == number } }
     }
 }
 
@@ -56,22 +62,16 @@ struct PileTill {
 
     let menu: Set<MenuItem>
 
-    /// Where a buzzer is: on the rack, or out with a customer waiting for what they ordered.
-    enum BuzzerState: Hashable, Sendable {
-        case onRack
-        case out(ordered: MenuItem)
-    }
-
-    /// A wrapped sandwich on the to-go window, with a buzzer number written on it.
-    struct Sandwich: Hashable, Sendable, FormalCollectionElement {
+    /// A bag in the to-go window: the slip stapled on, and what is inside.
+    struct Bag: Hashable, Sendable, FormalCollectionElement {
         let number: Buzzer
-        let item: MenuItem
+        let ordered: MenuItem
+        let contents: MenuItem
     }
 
-    /// The rack is a stack: the buzzer handed back last goes out first.
+    /// The buzzers on the rack, a stack: the last one handed back goes out first.
     private(set) var rack: [Buzzer] = [.one, .two, .three, .four, .five]
-    private(set) var buzzers: TotalMap<Buzzer, BuzzerState> = TotalMap(repeating: .onRack)
-    private(set) var toGoWindow: Set<Sandwich> = []
+    private(set) var toGoWindow: Set<Bag> = []
 
     init(menu: Set<MenuItem>) {
         self.menu = menu
@@ -81,7 +81,6 @@ struct PileTill {
         try #when(!rack.isEmpty)
         let number = rack[0]
         rack.remove(at: 0)
-        buzzers[number] = .out(ordered: item)
         try $kitchen.send(.accept(number: number, item: item))
         outputs.buzzer(number: number)
     }
@@ -89,40 +88,38 @@ struct PileTill {
     @Outputs(of: \Self.$kitchen)
     private mutating func receive(_ call: Call) {
         switch call {
-        case .ready(let number, let item):
-            toGoWindow.insert(Sandwich(number: number, item: item))
+        case .ready(let number, let ordered, let made):
+            toGoWindow.insert(Bag(number: number, ordered: ordered, contents: made))
             outputs.ready(number: number)
         }
     }
 
     @Fair(.each) @Action mutating func pickup(_ number: Buzzer) throws {
-        try #when(toGoWindow.contains { sandwich in sandwich.number == number })
-        let sandwich = #choose(from: toGoWindow) { sandwich in sandwich.number == number }
-        toGoWindow.remove(sandwich)
-        buzzers[number] = .onRack
+        try #when(toGoWindow.contains { bag in bag.number == number })
+        let bag = #choose(from: toGoWindow) { bag in bag.number == number }
+        toGoWindow.remove(bag)
         rack.insert(number, at: 0)
-        outputs.sandwich(item: sandwich.item)
+        outputs.sandwich(item: bag.contents)
     }
 
-    /// Every sandwich on the window is what the holder of that buzzer ordered.
+    /// Every bag holds what its slip says.
     @Invariant var rightSandwich: Bool {
-        toGoWindow.allSatisfy { sandwich in buzzers[sandwich.number] == .out(ordered: sandwich.item) }
+        toGoWindow.allSatisfy { bag in bag.contents == bag.ordered }
     }
 
-    /// A buzzer is on the rack exactly when nobody holds it.
-    @Invariant var rackIsTheFreeBuzzers: Bool {
-        Buzzer.allCases.allSatisfy { number in rack.contains(number) == (buzzers[number] == .onRack) }
-            && rack.count == Buzzer.allCases.filter { number in buzzers[number] == .onRack }.count
+    /// No buzzer is on the rack twice.
+    @Invariant var noBuzzerTwice: Bool {
+        Buzzer.allCases.allSatisfy { number in rack.filter { other in other == number }.count <= 1 }
     }
 
     @Reachable var allBusy: Bool { rack.isEmpty }
 
     @Reachable var bothReady: Bool {
-        toGoWindow.contains(Sandwich(number: .one, item: .blt))
-            && toGoWindow.contains(Sandwich(number: .two, item: .grilledCheese))
+        toGoWindow.contains(Bag(number: .one, ordered: .blt, contents: .blt))
+            && toGoWindow.contains(Bag(number: .two, ordered: .grilledCheese, contents: .grilledCheese))
     }
 
     @AlwaysEventually var everyBuzzerComesBack: TotalMap<Buzzer, Bool> {
-        TotalMap { number in buzzers[number] == .onRack }
+        TotalMap { number in rack.contains(number) }
     }
 }

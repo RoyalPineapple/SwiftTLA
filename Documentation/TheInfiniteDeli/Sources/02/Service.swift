@@ -13,7 +13,10 @@ import Testing
         try till.send(.pickup(number: .one))
         Issue.record("Picked up a sandwich before it was ready")
     } catch let error as GeneratedMachineError {
-        #expect(error == .noMatchingSuccessor)
+        guard case .noMatchingSuccessor = error else {
+            Issue.record("Expected the till to refuse the pickup, got \(error)")
+            return
+        }
         print("BEGIN refusal\n\(error)\nEND refusal")
     }
     #expect(till.snapshot == before)
@@ -33,7 +36,7 @@ import Testing
     try await till.settle()
     try await till.send(.pickup(number: .two))
     let counter = try await till.model
-    #expect(counter.toGoWindow == [Till.Sandwich(number: .one, item: .blt)])
+    #expect(counter.toGoWindow == [Till.Bag(number: .one, ordered: .blt, contents: .blt)])
     #expect(counter.rack == [.two, .three, .four, .five])
     try await till.send(.pickup(number: .one))
     try await till.settle()

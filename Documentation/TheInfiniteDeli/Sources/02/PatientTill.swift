@@ -8,22 +8,16 @@ struct PatientTill {
 
     let menu: Set<MenuItem>
 
-    /// Where a buzzer is: on the rack, or out with a customer waiting for what they ordered.
-    enum BuzzerState: Hashable, Sendable {
-        case onRack
-        case out(ordered: MenuItem)
-    }
-
-    /// A wrapped sandwich on the to-go window, with a buzzer number written on it.
-    struct Sandwich: Hashable, Sendable, FormalCollectionElement {
+    /// A bag in the to-go window: the slip stapled on, and what is inside.
+    struct Bag: Hashable, Sendable, FormalCollectionElement {
         let number: Buzzer
-        let item: MenuItem
+        let ordered: MenuItem
+        let contents: MenuItem
     }
 
-    /// The rack is a stack: the buzzer handed back last goes out first.
+    /// The buzzers on the rack, a stack: the last one handed back goes out first.
     private(set) var rack: [Buzzer] = [.one, .two, .three, .four, .five]
-    private(set) var buzzers: TotalMap<Buzzer, BuzzerState> = TotalMap(repeating: .onRack)
-    private(set) var toGoWindow: Set<Sandwich> = []
+    private(set) var toGoWindow: Set<Bag> = []
 
     init(menu: Set<MenuItem>) {
         self.menu = menu
@@ -33,7 +27,6 @@ struct PatientTill {
         try #when(!rack.isEmpty)
         let number = rack[0]
         rack.remove(at: 0)
-        buzzers[number] = .out(ordered: item)
         try $kitchen.send(.accept(number: number, item: item))
         outputs.buzzer(number: number)
     }
@@ -41,43 +34,34 @@ struct PatientTill {
     @Outputs(of: \Self.$kitchen)
     private mutating func receive(_ call: Call) {
         switch call {
-        case .ready(let number, let item):
-            toGoWindow.insert(Sandwich(number: number, item: item))
+        case .ready(let number, let ordered, let made):
+            toGoWindow.insert(Bag(number: number, ordered: ordered, contents: made))
             outputs.ready(number: number)
         }
     }
 
     @Action mutating func pickup(_ number: Buzzer) throws {
-        try #when(toGoWindow.contains { sandwich in sandwich.number == number })
-        let sandwich = #choose(from: toGoWindow) { sandwich in sandwich.number == number }
-        toGoWindow.remove(sandwich)
-        buzzers[number] = .onRack
+        try #when(toGoWindow.contains { bag in bag.number == number })
+        let bag = #choose(from: toGoWindow) { bag in bag.number == number }
+        toGoWindow.remove(bag)
         rack.insert(number, at: 0)
-        outputs.sandwich(item: sandwich.item)
+        outputs.sandwich(item: bag.contents)
     }
 
-    /// Every sandwich on the window is what the holder of that buzzer ordered.
+    /// Every bag holds what its slip says.
     @Invariant var rightSandwich: Bool {
-        toGoWindow.allSatisfy { sandwich in buzzers[sandwich.number] == .out(ordered: sandwich.item) }
+        toGoWindow.allSatisfy { bag in bag.contents == bag.ordered }
     }
 
-    /// A buzzer is on the rack exactly when nobody holds it.
-    @Invariant var rackIsTheFreeBuzzers: Bool {
-        Buzzer.allCases.allSatisfy { number in rack.contains(number) == (buzzers[number] == .onRack) }
-            && rack.count == Buzzer.allCases.filter { number in buzzers[number] == .onRack }.count
+    /// No buzzer is on the rack twice.
+    @Invariant var noBuzzerTwice: Bool {
+        Buzzer.allCases.allSatisfy { number in rack.filter { other in other == number }.count <= 1 }
     }
 
-    @Reachable var allBusy: Bool { rack.isEmpty }
-
-    @Reachable var bothReady: Bool {
-        toGoWindow.contains(Sandwich(number: .one, item: .blt))
-            && toGoWindow.contains(Sandwich(number: .two, item: .grilledCheese))
-    }
-
-    var holdingOne: Bool { buzzers[.one] != .onRack }
+    var holdingOne: Bool { !rack.contains(.one) }
 
     @LeadsTo(from: \Self.holdingOne) var lunchReady: Bool {
-        toGoWindow.contains { sandwich in sandwich.number == .one }
+        toGoWindow.contains { bag in bag.number == .one }
     }
-    @AlwaysEventually var buzzerOneReturns: Bool { buzzers[.one] == .onRack }
+    @AlwaysEventually var buzzerOneReturns: Bool { rack.contains(.one) }
 }

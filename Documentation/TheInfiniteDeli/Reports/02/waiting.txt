@@ -2,7 +2,7 @@ PatientTill violated buzzerOneReturns.
 
 Checked
   Claims: buzzerOneReturns violated
-  Left out: NoQueueOverfill, NoUnacceptedMessage, allBusy, bothReady, kitchen.firstInFirstOut, lunchReady, rackIsTheFreeBuzzers, rightSandwich
+  Left out: NoQueueOverfill, NoUnacceptedMessage, kitchen.everySlipIsCalled, kitchen.firstInFirstOut, lunchReady, noBuzzerTwice, rightSandwich
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak kitchen.prepare or call
   State limit: 1000000
@@ -16,21 +16,21 @@ Reached
   Depth: 46
 
 Trace
-  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.buzzers: [one: onRack, two: onRack, three: onRack, four: onRack, five: onRack], self.rack: [one, two, three, four, five], self.toGoWindow: []
+  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.rail: [], self.rack: [one, two, three, four, five], self.toGoWindow: []
      in flight: none
-  1. self.order(item: blt) (Chapter02/PatientTill.swift:32:5): kitchen.inputs waiting: [] → [accept(number: one, item: blt)], self.buzzers: [one: onRack, two: onRack, three: onRack, four: onRack, five: onRack] → [one: out(ordered: blt), two: onRack, three: onRack, four: onRack, five: onRack], self.rack: [one, two, three, four, five] → [two, three, four, five]
+  1. self.order(item: blt) (Chapter02/PatientTill.swift:26:5): kitchen.inputs waiting: [] → [accept(number: one, item: blt)], self.rack: [one, two, three, four, five] → [two, three, four, five]
      queued self.accept(number: one, item: blt) → kitchen
      in flight: self.accept(number: one, item: blt) → kitchen
-  2. deliver to kitchen.accept (Chapter02/Till.swift:33:5): kitchen.inputs waiting: [accept(number: one, item: blt)] → [], kitchen.tickets: [] → [Ticket(number: one, item: blt)]
+  2. deliver to kitchen.accept (Chapter02/Till.swift:35:5): kitchen.inputs waiting: [accept(number: one, item: blt)] → [], kitchen.rail: [] → [Slip(number: one, item: blt)]
      delivered self.accept(number: one, item: blt) → kitchen
      in flight: none
-  3. kitchen.prepare (Chapter02/Till.swift:45:5): kitchen.grill: empty → cooking(ticket: Ticket(number: one, item: blt))
+  3. kitchen.prepare (Chapter02/Till.swift:47:5): kitchen.grill: empty → cooking(slip: Slip(number: one, item: blt))
      in flight: none
-  4. kitchen.call (Chapter02/Till.swift:50:5): kitchen.grill: cooking(ticket: Ticket(number: one, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(number: one, item: blt)], kitchen.tickets: [Ticket(number: one, item: blt)] → []
-     queued kitchen.ready(number: one, item: blt) → self
-     in flight: kitchen.ready(number: one, item: blt) → self
-  5. handle self.receive (Chapter02/PatientTill.swift:41:5) for kitchen.ready(number: one, item: blt) → self: kitchen.outputs waiting: [ready(number: one, item: blt)] → [], self.toGoWindow: [] → [Sandwich(number: one, item: blt)]  ← the cycle starts here
-     delivered kitchen.ready(number: one, item: blt) → self
+  4. kitchen.call (Chapter02/Till.swift:52:5): kitchen.grill: cooking(slip: Slip(number: one, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(number: one, ordered: blt, made: blt)], kitchen.rail: [Slip(number: one, item: blt)] → []
+     queued kitchen.ready(number: one, ordered: blt, made: blt) → self
+     in flight: kitchen.ready(number: one, ordered: blt, made: blt) → self
+  5. handle self.receive (Chapter02/PatientTill.swift:34:5) for kitchen.ready(number: one, ordered: blt, made: blt) → self: kitchen.outputs waiting: [ready(number: one, ordered: blt, made: blt)] → [], self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: blt)]  ← the cycle starts here
+     delivered kitchen.ready(number: one, ordered: blt, made: blt) → self
      in flight: none
   6. the state stays: no field changed
      in flight: none

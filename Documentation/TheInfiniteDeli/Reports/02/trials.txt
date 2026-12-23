@@ -4,6 +4,6 @@ ready(number: DeliMenu.Buzzer.one)
 ready(number: DeliMenu.Buzzer.two)
 sandwich(item: DeliMenu.MenuItem.grilledCheese)
 sandwich(item: DeliMenu.MenuItem.blt)
-Both buzzers before the first call: 50 of 100
-Called out of order: 1 of 100
+Both buzzers before the first call: 59 of 100
+Called out of order: 3 of 100
 Wrong sandwich at pickup: 0 of 100

@@ -2,7 +2,7 @@ PatientTill held: every checked claim holds.
 
 Checked
   Claims: lunchReady held
-  Left out: NoQueueOverfill, NoUnacceptedMessage, allBusy, bothReady, buzzerOneReturns, kitchen.firstInFirstOut, rackIsTheFreeBuzzers, rightSandwich
+  Left out: NoQueueOverfill, NoUnacceptedMessage, buzzerOneReturns, kitchen.everySlipIsCalled, kitchen.firstInFirstOut, noBuzzerTwice, rightSandwich
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak kitchen.prepare or call
   State limit: 1000000
