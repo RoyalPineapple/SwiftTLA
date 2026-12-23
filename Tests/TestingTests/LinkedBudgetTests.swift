@@ -170,7 +170,9 @@ struct LinkedBudgetTests {
     }
 
     private static func plantedReplyReport() async throws -> SwiftTLATesting.CheckReport {
-        try await #check(WideBudgetOwner.self,
+        // The system's specification is named: in this target Swift does not always infer it from the model, and
+        // which other files the target holds changes whether it does (it stopped when #584's fixtures arrived).
+        try await #check<WideBudgetOwner, WideBudgetOwner._SwiftTLASystem>(WideBudgetOwner.self,
                          configuration: WideBudgetOwner.Configuration(alternatives: 80, wrongReplyAt: 80),
                          failing: \WideBudgetOwner.successfulIfFinished)
     }
