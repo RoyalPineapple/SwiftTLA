@@ -993,7 +993,7 @@ package struct TypeChecker: Sendable {
             return try checkWorklist(startingWith: .check(expression, expected: expected))
         case .operatorReference:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
-        case .tupleReplacing, .tupleSwapping:
+        case .tupleInserting, .tupleReplacing, .tupleSwapping:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
         default: break
         }
@@ -1305,7 +1305,7 @@ package struct TypeChecker: Sendable {
                             .finishSequenceOperation(expected: expected), .discard, .retainOperand(1), .check(index, expected: .int),
                             .discard, .retainOperand(0), .sequenceContext(element: hint, source: source), .check(source, expected: .unknown)
                         ])
-                    case .tupleReplacing, .tupleSwapping:
+                    case .tupleInserting, .tupleReplacing, .tupleSwapping:
                         let source = expression.children[0]
                         let index = expression.children[1]
                         let last = expression.children[2]
@@ -1314,11 +1314,11 @@ package struct TypeChecker: Sendable {
                         operandFrames.append([:])
                         let hint = if case .array(let element) = expected { element } else { CompiledValueType.unknown }
                         pending.append(.finishSequenceOperation(expected: expected))
-                        // A replacement has the element type of the checked sequence. A second swap index is an integer.
-                        if case .tupleReplacing = expression.operation {
-                            pending.append(.sequenceReplacement(last))
-                        } else {
+                        // A new element has the element type of the checked sequence. A second swap index is an integer.
+                        if case .tupleSwapping = expression.operation {
                             pending.append(contentsOf: [.discard, .retainOperand(2), .check(last, expected: .int)])
+                        } else {
+                            pending.append(.sequenceReplacement(last))
                         }
                         pending.append(contentsOf: [
                             .discard, .retainOperand(1), .check(index, expected: .int),
@@ -2481,7 +2481,7 @@ package struct TypeChecker: Sendable {
                     switch expression.operation {
                     case .tupleLength: result = .int
                     case .tupleHead, .tupleDynamicAccess: result = try sequenceElementType(source.resultType)
-                    case .tupleTail, .tupleRemoving, .tuplePrefix, .tupleReplacing, .tupleSwapping:
+                    case .tupleTail, .tupleRemoving, .tuplePrefix, .tupleInserting, .tupleReplacing, .tupleSwapping:
                         result = try .array(sequenceElementType(source.resultType))
                     default: throw CompiledValueType.diagnostic("sequence", "unexpected sequence operation")
                     }

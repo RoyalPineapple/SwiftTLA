@@ -132,8 +132,8 @@ struct ShoutingDeli {
         hungry.insert(customer)
     }
 
-    @AlwaysEventually var everyoneEats: [Regular: Bool] {
-        Dictionary(uniqueKeysWithValues: Regular.allCases.map { customer in (customer, !hungry.contains(customer)) })
+    @AlwaysEventually var everyoneEats: TotalMap<Regular, Bool> {
+        TotalMap { customer in !hungry.contains(customer) }
     }
 }
 
@@ -154,8 +154,24 @@ struct FairDeli {
         hungry.insert(customer)
     }
 
-    @AlwaysEventually var everyoneEats: [Regular: Bool] {
-        Dictionary(uniqueKeysWithValues: Regular.allCases.map { customer in (customer, !hungry.contains(customer)) })
+    @AlwaysEventually var everyoneEats: TotalMap<Regular, Bool> {
+        TotalMap { customer in !hungry.contains(customer) }
+    }
+}
+
+/// Guests are numbered, so the claim names its ids: `TotalMap(keys:)` over a constant. Guest 3 is never served.
+@TLAModel
+struct NumberedDeli {
+    static let guests: Set<Int> = [1, 2, 3]
+    private(set) var fed: Set<Int> = []
+
+    @Fair(.each) @Action mutating func serve(@In(1...3) guest: Int) throws {
+        try #when(guest != 3 && !fed.contains(guest))
+        fed.insert(guest)
+    }
+
+    @Eventually var everyoneEats: TotalMap<Int, Bool> {
+        TotalMap(keys: Self.guests) { fed.contains($0) }
     }
 }
 

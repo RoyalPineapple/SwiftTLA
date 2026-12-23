@@ -85,3 +85,22 @@ let request = machine.state.requestQueue.first
 The generated TLA action is `TryRead(2)`. It appends the record
 `[kind |-> "read", actor |-> 2]`. The application and the generated TLA+ both
 use the named fields.
+
+An action changes an array or a set in place, as any Swift method does.
+
+| Swift | TLA+ |
+|---|---|
+| `a.append(x)`, `a.append(contentsOf: b)` | `Append(a, x)`, `a \o b` |
+| `a.insert(x, at: i)` | `SubSeq(a, 1, i) \o <<x>> \o SubSeq(a, i + 1, Len(a))` |
+| `a.removeFirst()` | `Tail(a)` |
+| `a.removeLast()` | `SubSeq(a, 1, Len(a) - 1)` |
+| `a.remove(at: i)` | `SubSeq(a, 1, i) \o SubSeq(a, i + 2, Len(a))` |
+| `s.insert(x)`, `s.formUnion(t)` | `s \union {x}`, `s \union t` |
+| `s.remove(x)`, `s.subtract(t)` | `s \ {x}`, `s \ t` |
+| `s.formIntersection(t)` | `s \intersect t` |
+
+A set change takes a set: write `s.formUnion(Set(a))` for an array `a`.
+
+These calls are statements. To use the value that `removeFirst()`, `removeLast()`
+or `remove(at:)` takes out, read it first, such as `let next = a[0]`. An index outside the
+array, or a removal from an empty one, crashes as it does in Swift.

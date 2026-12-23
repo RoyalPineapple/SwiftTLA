@@ -590,7 +590,7 @@ Rules
 - Invariants, reachables, initials, assumptions, constraints and views run your own Swift property.
 - `@Eventually`, `@AlwaysEventually`, `@EventuallyAlways` and `@LeadsTo` talk about a whole run instead of a single state. [The Infinite Deli](WhatsTrueOverTime.md) shows them on a deli.
 - An `@Invariant` that reads `previous`, the model one move ago, is true on every move: `nowServing >= previous.nowServing`. Only a check reads `previous`.
-- A time mark on `[Id: Bool]` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may also read its ids from state, with a `Bool` or `CaseIterable` key: an id that ever shows up is later there with its Bool true, and an id that never shows up owes nothing.
+- A time mark on `TotalMap<Id, Bool>` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may instead read its ids from state and return `[Id: Bool]`, with a `Bool` or `CaseIterable` key: an id that ever shows up is later there with its Bool true, and an id that never shows up owes nothing.
 - An `@Eventually` claim almost always needs actions to be annotated with an associated fairness (next section). Without it, a run where the machine just stops and nothing ever happens again is a legal run, so the claim fails on it. Fairness tells the checker which steps can’t be put off forever.
 - An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. An `@Action` that forwards to a member takes its own mark. Deliveries to and from linked members, and processes, are fair with no mark (see Fairness).
 - A claim reads state. It never changes it.
@@ -607,11 +607,11 @@ var isWaiting: Bool { phone.state == .waiting }
 @LeadsTo(from: \Self.isWaiting) var requestIsAnswered: Bool { phone.state != .waiting }
 ```
 
-Give different promises separate names. When the same promise applies to many values, return one `Bool` for each. This claim checks every customer:
+Give different promises separate names. When the same promise applies to many values, return a `TotalMap` with one `Bool` for each. This claim checks every customer:
 
 ```swift
-@Eventually var everyoneEats: [Customer: Bool] {
-    Dictionary(uniqueKeysWithValues: Customer.allCases.map { customer in (customer, fed.contains(customer)) })
+@Eventually var everyoneEats: TotalMap<Customer, Bool> {
+    TotalMap { customer in fed.contains(customer) }
 }
 ```
 

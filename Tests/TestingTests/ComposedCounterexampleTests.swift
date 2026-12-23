@@ -28,7 +28,7 @@ struct ComposedCounterexampleTests {
         #expect(locations.allSatisfy { $0.fileID.hasSuffix("/ComposedCounterexampleFixtures.swift") })
         #expect(report.description.contains("handle self.bellSaid"))
         #expect(report.description.contains("queued self.hear → chime"))
-        #expect(report.description.contains("delivered chime.heard(2) → self"))
+        #expect(report.description.contains("delivered chime.heard(count: 2) → self"))
     }
 
     @Test("An array keeps its order through a linked action and its reply")
