@@ -851,7 +851,7 @@ package struct LiveExecution {
                 case .begin(inDomain: let _inDomain_2):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_begin_0(contains: _inDomain_2) else {
-                SwiftTLA._noteRefusal("_inDomain_2 is not one of its @In values")
+                SwiftTLA._noteRefusal("inDomain is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _inDomain_2: _inDomain_2, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1426,7 +1426,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("5c5e8271d75e8324645988d112d78fc7ce4971899fa150d54cdb06bc0eb15620", _build, [])
+        return ("232a1d7fd944199631fc044f03e5d72aabc81d323a352117fb506f770acf1ce5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

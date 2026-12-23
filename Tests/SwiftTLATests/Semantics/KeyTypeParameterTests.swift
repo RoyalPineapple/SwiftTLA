@@ -111,8 +111,8 @@ struct KeyTypeParameterTests {
         try names.send(.insert(key: "Leaf"))
         try names.send(.insert(key: "Root"))
         #expect(names.state.last == ["Leaf", "Root"] && names.state.seen == ["Root", "Leaf"])
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try names.send(.insert(key: "Root")) }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try names.send(.insert(key: "Other")) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "!seen.contains(key) does not hold")) { try names.send(.insert(key: "Root")) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "key is not one of its @In values")) { try names.send(.insert(key: "Other")) }
 
         var numbers = try KeyedVisit<Int>.Machine.makeMachine(configuration: .init(keys: [7, 9]))
         try numbers.send(.insert(key: 9))

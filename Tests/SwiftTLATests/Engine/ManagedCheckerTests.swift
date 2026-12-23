@@ -19,7 +19,7 @@ struct ManagedCheckerTests {
         #expect(waiting.resolution.pending && waiting.resolution.stopOnViolation && !waiting.resolution.stopOnReachability)
         #expect(try engine.formalProjection(of: engine.snapshot) == macro.formalProjection(of: macro.snapshot))
         let previous = macro.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try macro.send(.probed) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "phase == .temporal does not hold")) { try macro.send(.probed) }
         #expect(macro.snapshot == previous)
     }
 
@@ -43,8 +43,8 @@ struct ManagedCheckerTests {
                 violations: stopViolation, goals: stopGoal)
             #expect(try send(begin) == [.reachability])
             let waiting = worker.snapshot
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try worker.step(.safety(violation: failed)) }
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try worker.step(begin) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "No step of this action can be taken in this state")) { try worker.step(.safety(violation: failed)) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "No step of this action can be taken in this state")) { try worker.step(begin) }
             #expect(worker.snapshot == waiting)
             #expect(try send(.observedGoal(found: reached)) == [.invariants])
             var result = try send(.safety(violation: failed))
@@ -70,7 +70,7 @@ struct ManagedCheckerTests {
                             try level.step(.reserve(source: source, target: source == 1 ? 1 : other))
                         }
                         for source in [earlier, 3 - earlier] {
-                            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try level.step(.publish) }
+                            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "!published && returned[0] && returned[1] does not hold")) { try level.step(.publish) }
                             try level.step(.complete(source: source, violation: failures & source != 0))
                         }
                         try level.step(.publish)

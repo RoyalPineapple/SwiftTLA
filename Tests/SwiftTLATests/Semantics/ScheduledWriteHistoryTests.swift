@@ -18,7 +18,7 @@ import UpstreamParity
         let disabled: [Model.Action] = [.parameterUnique(delta: 8), .parameterRepeated(delta: 8)]
         for action in disabled {
             var live = entry
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try live.send(action) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "false does not hold")) { try live.send(action) }
             #expect(live.snapshot == snapshot)
         }
         #expect(entry.snapshot == snapshot)

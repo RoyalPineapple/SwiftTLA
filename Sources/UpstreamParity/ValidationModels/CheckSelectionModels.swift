@@ -26,7 +26,8 @@ extension SelectedChecksModel {
             .init("All", checking: Set(Machine.Property.allCases), expectingViolations: [.InitiallyZero, .StaysZero], deadlock: .violated),
             .init("Selected", checking: [.Safe, .Reached], deadlock: nil, interactions: .init([
                 .init("advancesFromZero", sending: .advance, from: .init(value: 0), toProduce: .init(value: 1)),
-                .init("rejectsAfterAdvance", sending: .advance, from: .init(value: 1), toFailWith: .noMatchingSuccessor(reason: "TODO-REASON"))
+                .init("rejectsAfterAdvance", sending: .advance, from: .init(value: 1),
+                      toFailWith: .noMatchingSuccessor(reason: "advance is a step inside the model, not an input"))
             ])),
             .init("graphOnly", label: "Graph only", checking: [], deadlock: nil)
         ]

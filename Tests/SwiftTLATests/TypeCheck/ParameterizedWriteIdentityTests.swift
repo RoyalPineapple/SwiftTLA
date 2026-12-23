@@ -29,7 +29,7 @@ import Testing
             #expect(successors.map(\.snapshot) == [trial.snapshot])
         }
         var trial = entry
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try trial.step(.disabled(delta: Int.max - 1)) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "false does not hold")) { try trial.step(.disabled(delta: Int.max - 1)) }
         #expect(trial.snapshot == before && entry.snapshot == before)
     }
 

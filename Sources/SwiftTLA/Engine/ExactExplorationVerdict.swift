@@ -624,7 +624,7 @@ package struct ExactExplorationVerdict {
             switch action {
                 case .assess(reason: let _reason_14):
             guard SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit]).contains(_reason_14) else {
-            SwiftTLA._noteRefusal("_reason_14 is not one of its @In values")
+            SwiftTLA._noteRefusal("reason is not one of its @In values")
             return []
             }
             return try Self._visitSuccessors0(from: _execution, _reason_14: _reason_14, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1107,7 +1107,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("70e3581cc32319270f55302b01fb6a30c9c822cfbe76b3b23ecade45333d28d3", _build, [])
+        return ("8e3028e07f82f94014c93e92e0beccfbd7d725769fb20dcf7cf30845f23a6c90", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -14,7 +14,7 @@ struct ActionDomainTests {
         #expect(try !machine.isEnabled(.write(packet: outside)))
         #expect(try !machine.isEnabled(.probe))
         let before = machine.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.send(.probe) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "packet is not one of its @In values")) { try machine.send(.probe) }
         #expect(machine.snapshot == before)
         try machine.send(.write(packet: allowed))
         try machine.send(.probe)
@@ -25,7 +25,7 @@ struct ActionDomainTests {
     func dispatchesNestedSetDomain() throws {
         var machine = try NestedSetActionDomain.Machine.makeMachine(configuration: .init(limit: 3))
         #expect(try machine.actionCandidates() == [.select(item: 2), .select(item: 3), .reset])
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.send(.select(item: 1)) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "item is not one of its @In values")) { try machine.send(.select(item: 1)) }
         try machine.send(.select(item: 2))
         #expect(machine.state.value == 2)
         try machine.send(.reset)

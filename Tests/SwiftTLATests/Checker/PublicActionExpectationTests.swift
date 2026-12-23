@@ -49,7 +49,7 @@ struct PublicActionExpectationTests {
         try #require(start.snapshot != advanced.snapshot)
         let laterAction = try #require(advanced.successors().first).action
         let expectation = PublicActionExpectation("outOfOrder", sending: laterAction,
-                                                  from: start.state, toFailWith: .noMatchingSuccessor(reason: "TODO-REASON"))
+                                                  from: start.state, toFailWith: .noMatchingSuccessor(reason: "The process is not at this step"))
         let observed = expectation._check(make: { try Model.Machine.makeMachine($0) }, send: { machine, action in
             do { try machine.step(action) } catch {
                 machine = advanced
@@ -57,7 +57,7 @@ struct PublicActionExpectationTests {
             }
         }, state: { $0.state })
         #expect(observed.verdict == .failed)
-        #expect(observed.detail.contains("observed \(GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON"))"))
+        #expect(observed.detail.contains("observed \(GeneratedMachineError.noMatchingSuccessor(reason: "The process is not at this step"))"))
         #expect(observed.detail.hasSuffix("(snapshot changed)"))
     }
 
@@ -332,12 +332,12 @@ struct PublicActionExpectationTests {
         let client = try runExternalGeneratedConsumer(camera + "\n" + #"""
         @main struct Client {
             static func main() throws {
-                let recordBeforeReady = CameraWorkflow.Machine.Expect("recordBeforeReady", sending: .record, from: .init(), toFailWith: .noMatchingSuccessor(reason: "TODO-REASON"))
+                let recordBeforeReady = CameraWorkflow.Machine.Expect("recordBeforeReady", sending: .record, from: .init(), toFailWith: .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
                 let results = CameraWorkflow.Machine.Expect._checkAll([recordBeforeReady]) {
                     try CameraWorkflow.Machine.makeMachine($0, configuration: .init(attemptLimit: 2, mediaLimit: 2))
                 }
                 precondition(results.map(\.verdict) == [.passed])
-                let valid = CameraWorkflow.Machine.Expect("record", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .noMatchingSuccessor(reason: "TODO-REASON"))
+                let valid = CameraWorkflow.Machine.Expect("record", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
                 let wrong = CameraWorkflow.Machine.Expect("wrong", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .ambiguousAction)
                 var live = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
                 try live.step(.start)

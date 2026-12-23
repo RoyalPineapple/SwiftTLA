@@ -1037,35 +1037,35 @@ package struct ReplayControl {
             switch action {
                 case .answerShape(hasAction: let _hasAction_1):
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasAction_1) else {
-            SwiftTLA._noteRefusal("_hasAction_1 is not one of its @In values")
+            SwiftTLA._noteRefusal("hasAction is not one of its @In values")
             return []
             }
             return try Self._visitSuccessors0(from: _execution, _hasAction_1: _hasAction_1, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasEvidence_7) else {
-                SwiftTLA._noteRefusal("_hasEvidence_7 is not one of its @In values")
+                SwiftTLA._noteRefusal("hasEvidence is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matchesArm_8) else {
-                SwiftTLA._noteRefusal("_matchesArm_8 is not one of its @In values")
+                SwiftTLA._noteRefusal("matchesArm is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _hasEvidence_7: _hasEvidence_7, _matchesArm_8: _matchesArm_8, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerDispatch(succeeded: let _succeeded_15):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_succeeded_15) else {
-                SwiftTLA._noteRefusal("_succeeded_15 is not one of its @In values")
+                SwiftTLA._noteRefusal("succeeded is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _succeeded_15: _succeeded_15, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerConfiguration(matches: let _matches_21):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_21) else {
-                SwiftTLA._noteRefusal("_matches_21 is not one of its @In values")
+                SwiftTLA._noteRefusal("matches is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors3(from: _execution, _matches_21: _matches_21, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerSnapshot(matches: let _matches_27):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_27) else {
-                SwiftTLA._noteRefusal("_matches_27 is not one of its @In values")
+                SwiftTLA._noteRefusal("matches is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors4(from: _execution, _matches_27: _matches_27, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1871,7 +1871,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("5f9369f75f708b7875ebc904d693982fcf96c14eae773032c9b267eead5faaa2", _build, [])
+        return ("bac61ec5e52aba7b1d8681fe904143c54aa784a0259df31ac29f778da10a7e83", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -896,7 +896,7 @@ package struct ComponentPruning {
                 case .partitioned(count: let _count_1):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_partitioned_0(contains: _count_1) else {
-                SwiftTLA._noteRefusal("_count_1 is not one of its @In values")
+                SwiftTLA._noteRefusal("count is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _count_1: _count_1, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -906,15 +906,15 @@ package struct ComponentPruning {
             case .classify(size: let _size_18, verdict: let _verdict_19, remaining: let _remaining_20):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_classify_0(contains: _size_18) else {
-                SwiftTLA._noteRefusal("_size_18 is not one of its @In values")
+                SwiftTLA._noteRefusal("size is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([Verdict.`fair`, Verdict.`reducible`, Verdict.`unfair`] as [Verdict]).contains(_verdict_19) else {
-                SwiftTLA._noteRefusal("_verdict_19 is not one of its @In values")
+                SwiftTLA._noteRefusal("verdict is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_classify_2(contains: _remaining_20) else {
-                SwiftTLA._noteRefusal("_remaining_20 is not one of its @In values")
+                SwiftTLA._noteRefusal("remaining is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _size_18: _size_18, _verdict_19: _verdict_19, _remaining_20: _remaining_20, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1565,7 +1565,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("363d8ec328f635fd1722f23e8101a71499ef39505f8764916105f12203c28823", _build, [])
+        return ("5f0911be0bbfd962cb2c948796d2518a6788c0840484ff079bd02d4d80f0ae57", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

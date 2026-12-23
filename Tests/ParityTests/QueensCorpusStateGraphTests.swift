@@ -47,7 +47,7 @@ struct QueensCorpusStateGraphTests {
             if successors.isEmpty {
                 #expect(machine.state.pending.isEmpty)
                 #expect(try machine.enabledActions().isEmpty)
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try sent.send(.placeQueen) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "A #oneOf has no value to choose")) { try sent.send(.placeQueen) }
                 #expect(sent.snapshot == machine.snapshot)
             } else if successors.count == 1 {
                 let transitionBefore = sent.state

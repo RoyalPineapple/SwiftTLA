@@ -11,14 +11,14 @@ struct EffectDeliveryOrderTests {
     func rejectedStepCommitsNothing() throws {
         let session = try EffectDeliverySession.connect()
 
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try session.send(.reply) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "stage == 1 does not hold")) { try session.send(.reply) }
         #expect(throws: GeneratedMachineError.ambiguousAction) { try session.send(.split) }
         #expect(try session.state() == initial)
         #expect(session.log.records.isEmpty)
 
         try session.send(.begin)
         let committed = try session.state()
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try session.send(.begin) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "stage == 0 does not hold")) { try session.send(.begin) }
         #expect(throws: GeneratedMachineError.ambiguousAction) { try session.send(.split) }
         #expect(try session.state() == committed)
         #expect(session.log.commands == begun)
@@ -46,7 +46,7 @@ struct EffectDeliveryOrderTests {
         var commands: [DeliveryCommand] = []
         let session = start.connect { command, _ in commands.append(command) }
         #expect(try start.successors(for: .reply).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try session.send(.reply) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "stage == 1 does not hold")) { try session.send(.reply) }
         #expect(throws: GeneratedMachineError.ambiguousAction) { try session.send(.split) }
         #expect(session.machine.snapshot == start.snapshot)
         #expect(commands.isEmpty)

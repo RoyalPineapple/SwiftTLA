@@ -549,25 +549,25 @@ struct ClaimInspection {
                 case .begin(excluded: let _excluded_1, redirected: let _redirected_3):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_begin_0(contains: _excluded_1) else {
-                SwiftTLA._noteRefusal("_excluded_1 is not one of its @In values")
+                SwiftTLA._noteRefusal("excluded is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_begin_1(contains: _redirected_3) else {
-                SwiftTLA._noteRefusal("_redirected_3 is not one of its @In values")
+                SwiftTLA._noteRefusal("redirected is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _excluded_1: _excluded_1, _redirected_3: _redirected_3, model: _loaded, checking: &context, visit)
             case .goal(found: let _found_11):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_goal_0(contains: _found_11) else {
-                SwiftTLA._noteRefusal("_found_11 is not one of its @In values")
+                SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _found_11: _found_11, model: _loaded, checking: &context, visit)
             case .safety(violation: let _violation_17):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_safety_0(contains: _violation_17) else {
-                SwiftTLA._noteRefusal("_violation_17 is not one of its @In values")
+                SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _violation_17: _violation_17, model: _loaded, checking: &context, visit)
@@ -1178,7 +1178,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("37e5dc6ab5345c5459c7daf4611dbdb59e9d264422e13b806780dd8d67fb0469", _build + ":" + InspectionOutputRequests._swiftTLAOutputDigest, [])
+        return ("eb3e342a1ebfc63f85c2ae8577a49d50fccdd27cccd3b75b79bf209b83751e67", _build + ":" + InspectionOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

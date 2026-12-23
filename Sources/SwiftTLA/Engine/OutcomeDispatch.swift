@@ -797,7 +797,7 @@ package struct OutcomeDispatch {
                 case .visit(succeeds: let _succeeds_2):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_visit_0(contains: _succeeds_2) else {
-                SwiftTLA._noteRefusal("_succeeds_2 is not one of its @In values")
+                SwiftTLA._noteRefusal("succeeds is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _succeeds_2: _succeeds_2, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1395,7 +1395,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("af5b8e69e2f971a613a4e89dd86f276b7d2183747229c73c1327606b2f9ffd71", _build, [])
+        return ("4af1ae0327592b748dd8b4584104c0967417368e698bd6f93002456e35ce407a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

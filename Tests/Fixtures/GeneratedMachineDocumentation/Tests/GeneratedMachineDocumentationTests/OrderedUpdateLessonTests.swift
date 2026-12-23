@@ -24,7 +24,7 @@ struct OrderedUpdateLessonTests {
         #expect(choices.map(\.state.left).sorted() == [3, 4])
         #expect(throws: GeneratedMachineError.ambiguousAction) { try machine.send(.alternatives) }
         #expect(machine.snapshot == before)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.send(.refused) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "left < right does not hold")) { try machine.send(.refused) }
         #expect(machine.snapshot == before)
         try machine.send(.priority)
         #expect(machine.state.left == 3 && machine.state.right == 2)

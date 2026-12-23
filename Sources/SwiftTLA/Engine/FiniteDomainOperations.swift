@@ -934,7 +934,7 @@ package struct FiniteDomainOperations {
             case .draw(choice: let _choice_13):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_draw_0(contains: _choice_13) else {
-                SwiftTLA._noteRefusal("_choice_13 is not one of its @In values")
+                SwiftTLA._noteRefusal("choice is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors3(from: _execution, _choice_13: _choice_13, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1532,7 +1532,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("dad64fd453dea45da11e19451a7149371f581b32ca102e95ef65d1f2b3416ff0", _build, [])
+        return ("0ca2502f41df74b8e7cbcfbe6eccfc13aa7e071b0df48ad991333d35476a6ad6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -20,7 +20,7 @@ struct BoundedBTreeCorpusReadFailureTests {
     ])
     func absentArguments(_ request: BoundedBTree.Argument) throws {
         var machine = try machineAtGetValue(request: request)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.send(.getValue) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "GetValue needs a key to read")) { try machine.send(.getValue) }
     }
 
     @Test("Every reachable GetValue state carries a key request")

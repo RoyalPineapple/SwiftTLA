@@ -590,22 +590,22 @@ struct LevelCompletion {
                 case .reserve(source: let _source_1, target: let _target_3):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_reserve_0(contains: _source_1) else {
-                SwiftTLA._noteRefusal("_source_1 is not one of its @In values")
+                SwiftTLA._noteRefusal("source is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_reserve_1(contains: _target_3) else {
-                SwiftTLA._noteRefusal("_target_3 is not one of its @In values")
+                SwiftTLA._noteRefusal("target is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _source_1: _source_1, _target_3: _target_3, model: _loaded, checking: &context, visit)
             case .complete(source: let _source_7, violation: let _violation_9):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_complete_0(contains: _source_7) else {
-                SwiftTLA._noteRefusal("_source_7 is not one of its @In values")
+                SwiftTLA._noteRefusal("source is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_complete_1(contains: _violation_9) else {
-                SwiftTLA._noteRefusal("_violation_9 is not one of its @In values")
+                SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _source_7: _source_7, _violation_9: _violation_9, model: _loaded, checking: &context, visit)
@@ -1169,7 +1169,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("04fb2a278caebf6a719928c116878fad424ab16e2e5bb0c5adb78028e2ee4b2e", _build, [])
+        return ("48f9b28079896cb8ce7aaf1df1f6000a8685d5aa9c25cf4082dd7a5150fd5981", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -46,7 +46,7 @@ struct ParameterizedAtomicStepTests {
         #expect(try empty.actionCandidates().isEmpty)
         #expect(try !empty.isEnabled(action))
         #expect(try empty.successors(for: action).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try empty.send(action) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "member is not one of its @In values")) { try empty.send(action) }
         #expect(empty.snapshot == before)
 
         let admitsOne = try Model.Machine.makeMachine(configuration: .init(members: [0, 1]))
@@ -126,7 +126,7 @@ struct ParameterizedAtomicStepTests {
         let unavailable = Model.Action.blocked(source: 2, admitted: true)
         #expect(try !machine.isEnabled(unavailable))
         #expect(try machine.successors(for: unavailable).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try machine.send(unavailable) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "admitted is not one of its @In values")) { try machine.send(unavailable) }
         #expect(machine.snapshot == before)
         #expect(try machine.isEnabled(.transfer(source: 2, destination: 20, amount: 200)))
         try machine.send(.transfer(source: 2, destination: 20, amount: 200))

@@ -1024,19 +1024,19 @@ package struct LassoCandidateControl {
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerCycle(found: let _found_8):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_8) else {
-                SwiftTLA._noteRefusal("_found_8 is not one of its @In values")
+                SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _found_8: _found_8, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerPrefix(found: let _found_21):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_21) else {
-                SwiftTLA._noteRefusal("_found_21 is not one of its @In values")
+                SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _found_21: _found_21, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerContinuation(found: let _found_39):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_39) else {
-                SwiftTLA._noteRefusal("_found_39 is not one of its @In values")
+                SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors3(from: _execution, _found_39: _found_39, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1705,7 +1705,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("b45e13d71caf2a1cbbb1c47aaefcfc2efc7c43b9aa0e10629e266ae28eb4bfc7", _build, [])
+        return ("732afc4c8d7c821e722021822f98d82b920a54ff804167a75abcc8735262ff04", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

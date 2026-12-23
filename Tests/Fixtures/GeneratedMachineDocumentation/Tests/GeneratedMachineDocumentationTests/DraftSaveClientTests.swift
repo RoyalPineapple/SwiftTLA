@@ -15,7 +15,7 @@ struct DraftSaveClientTests {
         try editor.handle(.save)
 
         let retry = editor.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "firstRequest == request || secondRequest == request does not hold")) {
             try editor.handle(.completed(request: 1))
         }
         #expect(editor.snapshot == retry)
@@ -23,7 +23,7 @@ struct DraftSaveClientTests {
         try editor.handle(.save)
 
         let latestRetry = editor.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "firstRequest == request || secondRequest == request does not hold")) {
             try editor.handle(.completed(request: 2))
         }
         #expect(editor.snapshot == latestRetry)
@@ -97,7 +97,7 @@ struct DraftSaveClientTests {
         let finished = editor.snapshot
         #expect(editor.state.savedRevision == 2)
         #expect(editor.state.looksSaved)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "firstRequest == request || secondRequest == request does not hold")) {
             try editor.handle(.completed(request: 1))
         }
         #expect(editor.snapshot == finished)

@@ -1875,15 +1875,15 @@ struct SimulationControl {
                 return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_raw_16) else {
-                SwiftTLA._noteRefusal("_raw_16 is not one of its @In values")
+                SwiftTLA._noteRefusal("raw is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_violation_17) else {
-                SwiftTLA._noteRefusal("_violation_17 is not one of its @In values")
+                SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasEligible_18) else {
-                SwiftTLA._noteRefusal("_hasEligible_18 is not one of its @In values")
+                SwiftTLA._noteRefusal("hasEligible is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors6(from: _execution, _raw_16: _raw_16, _violation_17: _violation_17, _hasEligible_18: _hasEligible_18, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -3057,7 +3057,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("19982a0e4018e511dc215f93b3d32312f1ed55ffbaaae2773a6824b1f1a92bf6", _build, [])
+        return ("b021cc61e51c39d95c6422c9f8c306f8b1476c91229d44a0b3479304d005f41d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

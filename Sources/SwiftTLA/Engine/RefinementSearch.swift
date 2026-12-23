@@ -1362,19 +1362,19 @@ package struct RefinementSearch {
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerTransition(allowed: let _allowed_22):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_allowed_22) else {
-                SwiftTLA._noteRefusal("_allowed_22 is not one of its @In values")
+                SwiftTLA._noteRefusal("allowed is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _allowed_22: _allowed_22, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerFairness(holds: let _holds_30):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_holds_30) else {
-                SwiftTLA._noteRefusal("_holds_30 is not one of its @In values")
+                SwiftTLA._noteRefusal("holds is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors3(from: _execution, _holds_30: _holds_30, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerFairBehavior(exists: let _exists_39):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_exists_39) else {
-                SwiftTLA._noteRefusal("_exists_39 is not one of its @In values")
+                SwiftTLA._noteRefusal("exists is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors4(from: _execution, _exists_39: _exists_39, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -2325,7 +2325,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("cdfcb717b49dd3d739d335772621d0320e3f253c3d32e449671a200051c787e3", _build, [])
+        return ("9baf1aa47f1b621f0e65e93a498967ff9ba3be8232ed741e7f93afe235645698", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

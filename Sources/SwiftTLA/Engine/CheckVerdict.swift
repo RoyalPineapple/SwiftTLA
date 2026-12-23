@@ -1120,15 +1120,15 @@ package struct CheckVerdict {
             switch action {
                 case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6):
             guard SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation]).contains(_observed_4) else {
-            SwiftTLA._noteRefusal("_observed_4 is not one of its @In values")
+            SwiftTLA._noteRefusal("observed is not one of its @In values")
             return []
             }
             guard SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation]).contains(_explicit_5) else {
-                SwiftTLA._noteRefusal("_explicit_5 is not one of its @In values")
+                SwiftTLA._noteRefusal("explicit is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_goal_6) else {
-                SwiftTLA._noteRefusal("_goal_6 is not one of its @In values")
+                SwiftTLA._noteRefusal("goal is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _observed_4: _observed_4, _explicit_5: _explicit_5, _goal_6: _goal_6, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1901,7 +1901,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("31b22ea482a996b1840e6b09672654f3d9106d76f6f1c493618081c8612d3956", _build, [])
+        return ("ba4192384a916afcca7d6a26cce4d00ad1d7b491ff6972c6c7e638fa960c09d0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

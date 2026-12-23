@@ -49,7 +49,7 @@ struct MajorityCorpusStateGraphTests {
             var next = machine
             if terminalStates.contains(machine.snapshot) {
                 #expect(try machine.enabledActions().isEmpty)
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "TODO-REASON")) { try next.send(.next) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "nextVote <= votes.count does not hold")) { try next.send(.next) }
                 #expect(next.snapshot == machine.snapshot)
             } else {
                 #expect(try machine.enabledActions() == [.next])

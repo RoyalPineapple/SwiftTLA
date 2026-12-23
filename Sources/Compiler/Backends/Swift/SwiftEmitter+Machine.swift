@@ -1823,7 +1823,7 @@ extension SwiftEmitter {
                     loadsModel = loadsModel || authored.readsModel
                     visitorValidations.append("""
                         guard \(authored.membership(name)) else {
-                            SwiftTLA._noteRefusal("\(name) is not one of its @In values")
+                            SwiftTLA._noteRefusal("\(program.binderNames[binding.binder]!) is not one of its @In values")
                             return []
                         }
                         """)

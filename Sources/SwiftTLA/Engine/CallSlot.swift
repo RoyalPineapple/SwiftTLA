@@ -405,22 +405,22 @@ struct CallSlot {
                 case .begin(at: let _at_1):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_begin_0(contains: _at_1) else {
-                SwiftTLA._noteRefusal("_at_1 is not one of its @In values")
+                SwiftTLA._noteRefusal("at is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _at_1: _at_1, model: _loaded, checking: &context, visit)
             case .receive(from: let _from_4, recipient: let _recipient_6, value: let _value_7):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_receive_0(contains: _from_4) else {
-                SwiftTLA._noteRefusal("_from_4 is not one of its @In values")
+                SwiftTLA._noteRefusal("from is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_receive_1(contains: _recipient_6) else {
-                SwiftTLA._noteRefusal("_recipient_6 is not one of its @In values")
+                SwiftTLA._noteRefusal("recipient is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_value_7) else {
-                SwiftTLA._noteRefusal("_value_7 is not one of its @In values")
+                SwiftTLA._noteRefusal("value is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _from_4: _from_4, _recipient_6: _recipient_6, _value_7: _value_7, model: _loaded, checking: &context, visit)
@@ -844,7 +844,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("4a966a221623691ce294caf8dfae7ed20df286c15bb84ce3dce368f0d73b31f8", _build, [])
+        return ("a253b3648322e313255bf8aabb80f4f0fcf220301a295a1f6895b0724007225e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
