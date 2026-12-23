@@ -5,8 +5,8 @@ import Synchronization
 import Testing
 
 @Test func lunchRush() async throws {
-    let events = Mutex([Till.Counter]())
-    let till = try await Till.Machine.Actor(configuration: .init(menu: Set(MenuItem.allCases))) {
+    let events = Mutex([Deli.Output]())
+    let till = try await Deli.Machine.Actor(configuration: .init(menu: Set(MenuItem.allCases))) {
         output, _, _ in events.withLock { $0.append(output) }
     }
     let menu = MenuItem.allCases
@@ -17,7 +17,7 @@ import Testing
         let orders = Buzzer.allCases.indices.map { menu[(start + $0) % menu.count] }
         for item in orders { try await till.send(.order(item: item)) }
         try await till.settle()
-        let rack = try await till.model.rack
+        let rack = try await till.model.counter.rack
         #expect(rack.isEmpty)
         for number in pickups { try await till.send(.pickup(number: number)) }
         try await till.settle()
@@ -33,7 +33,7 @@ import Testing
     }
     let outputs = events.withLock { $0 }
     #expect(outputs.count == 450)
-    let rack = try await till.model.rack
+    let rack = try await till.model.counter.rack
     #expect(rack == Array(pickups.reversed()))
     print("BEGIN rush")
     for event in outputs.prefix(15) { print(event) }

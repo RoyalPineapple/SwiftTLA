@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 
 @Test func earlyPickup() throws {
-    var till = try Till.Machine.makeMachine(configuration: .init(menu: Set(MenuItem.allCases)))
+    var till = try Deli.Machine.makeMachine(configuration: .init(menu: Set(MenuItem.allCases)))
     try till.step(.order(item: .blt))
     let before = till.snapshot
     #expect(try !till.isEnabled(.pickup(number: .one)))
@@ -27,16 +27,16 @@ import Testing
 }
 
 @Test func reversePickup() async throws {
-    let events = Mutex([Till.Counter]())
-    let till = try await Till.Machine.Actor(configuration: .init(menu: Set(MenuItem.allCases))) {
+    let events = Mutex([Deli.Output]())
+    let till = try await Deli.Machine.Actor(configuration: .init(menu: Set(MenuItem.allCases))) {
         output, _, _ in events.withLock { $0.append(output) }
     }
     try await till.send(.order(item: .blt))
     try await till.send(.order(item: .grilledCheese))
     try await till.settle()
     try await till.send(.pickup(number: .two))
-    let counter = try await till.model
-    #expect(counter.toGoWindow == [Till.Bag(number: .one, ordered: .blt, contents: .blt)])
+    let counter = try await till.model.counter
+    #expect(counter.toGoWindow == [Counter.Bag(number: .one, ordered: .blt, contents: .blt)])
     #expect(counter.rack == [.two, .three, .four, .five])
     try await till.send(.pickup(number: .one))
     try await till.settle()
@@ -59,7 +59,7 @@ import Testing
 }
 
 @Test func lastBackFirstOut() throws {
-    var till = try Till.Machine.makeMachine(configuration: .init(menu: [.blt]))
+    var till = try Deli.Machine.makeMachine(configuration: .init(menu: [.blt]))
     for _ in Buzzer.allCases { _ = try till.send(.order(item: .blt)) }
     _ = try till.send(.pickup(number: .two))
     _ = try till.send(.pickup(number: .five))

@@ -4,7 +4,7 @@ import SwiftTLATesting
 import Testing
 
 @Test func checkAllBuzzers() async throws {
-    let report = try await #check(Till.self, configuration: .init(menu: [.blt, .grilledCheese]))
+    let report = try await #check(Deli.self, configuration: .init(menu: [.blt, .grilledCheese]))
     #expect(report.outcome == .held)
     #expect(!report.claims.values.contains(.notReached))
     print("BEGIN five\n\(report)\nEND five")
@@ -17,7 +17,7 @@ import Testing
         lunches = lunches.flatMap { orders in menu.map { orders + [$0] } }
     }
     for orders in lunches {
-        var till = try Till.Machine.makeMachine(configuration: .init(menu: Set(menu)))
+        var till = try Deli.Machine.makeMachine(configuration: .init(menu: Set(menu)))
         for item in orders.dropLast() { try till.step(.order(item: item)) }
         let last = try #require(orders.last)
         let calls = try till.send(.order(item: last))
