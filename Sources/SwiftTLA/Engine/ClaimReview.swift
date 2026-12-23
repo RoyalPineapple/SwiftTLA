@@ -260,6 +260,14 @@ struct ClaimReview {
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [:]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("reachability"), SwiftTLA.TLAValue.string("invariants"), SwiftTLA.TLAValue.string("temporal"), SwiftTLA.TLAValue.string("violation"), SwiftTLA.TLAValue.string("goal"), SwiftTLA.TLAValue.string("keepGoing")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["begin", "goal", "invariants", "keepGoing", "observedGoal", "probed", "reachability", "safety", "temporal", "violation"])
+        }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "ClaimReview"
         }
@@ -571,27 +579,33 @@ struct ClaimReview {
                 case .begin(excluded: let _excluded_1, redirected: let _redirected_3, violations: let _violations_5, goals: let _goals_7):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_begin_0(contains: _excluded_1) else {
+                SwiftTLA._noteRefusal("excluded is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_begin_1(contains: _redirected_3) else {
+                SwiftTLA._noteRefusal("redirected is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_begin_2(contains: _violations_5) else {
+                SwiftTLA._noteRefusal("violations is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_begin_3(contains: _goals_7) else {
+                SwiftTLA._noteRefusal("goals is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _excluded_1: _excluded_1, _redirected_3: _redirected_3, _violations_5: _violations_5, _goals_7: _goals_7, model: _loaded, checking: &context, visit)
             case .observedGoal(found: let _found_10):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_observedGoal_0(contains: _found_10) else {
+                SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _found_10: _found_10, model: _loaded, checking: &context, visit)
             case .safety(violation: let _violation_13):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_safety_0(contains: _violation_13) else {
+                SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _violation_13: _violation_13, model: _loaded, checking: &context, visit)
@@ -730,7 +744,7 @@ struct ClaimReview {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1416,6 +1430,9 @@ struct ClaimReview {
         public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
             ClaimReview._swiftTLAOutputGraph
         }
+        public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+            ClaimReview._swiftTLAValueSymmetry
+        }
 
         public static let passthroughs: [SwiftTLA.SystemPassthrough<_SwiftTLASystem>] = [
             SwiftTLA.SystemPassthrough(member: 0, ClaimReview.OwnMachine.self, ClaimReview.OwnMachine.SystemActions().`begin`,
@@ -1714,7 +1731,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("4ce2189ffb42f0c8f9d574c5ff4e6f1058396c4ca11101c1d893763cc4cb90be", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("8b55849a9cca2a075ac1acc8f7eb246bd48336a6d3c150c22d0297188c35c04b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1736,6 +1753,12 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimReview.swift:ClaimReview:fa967fa4b903b092")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ClaimReview.swift:ClaimReview:fa967fa4b903b092"]
     }
 
     @_documentation(visibility: internal)

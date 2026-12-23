@@ -81,7 +81,7 @@ package struct OrderedSelection {
     }
 
     mutating func scan() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         let answer = Self.decision(position: position, count: matches.count,
             matches: position < matches.count && matches[position])
         if answer == Decision.advance {
@@ -93,7 +93,7 @@ package struct OrderedSelection {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(finished) }
+    mutating func Terminating() throws { try SwiftTLA._when(finished, "finished does not hold") }
 
     var earlierMembersDidNotMatch: Bool {
         position >= 0 && position <= matches.count && (0..<position).allSatisfy { earlier in !matches[earlier] }
@@ -217,6 +217,14 @@ package struct OrderedSelection {
             [.earlierMembersDidNotMatch: "earlierMembersDidNotMatch",
                 .selectedIsFirstMatch: "selectedIsFirstMatch",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("advance"), SwiftTLA.TLAValue.string("selected"), SwiftTLA.TLAValue.string("exhausted")],
+            fixed: [0, 1, 2],
+            claims: [.earlierMembersDidNotMatch: [], .selectedIsFirstMatch: [], .terminates: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["Terminating", "advance", "exhausted", "scan", "selected"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.earlierMembersDidNotMatch: .init(file: "OrderedSelection.swift", line: 59, column: 5, endLine: 61, endColumn: 6, fileID: "SwiftTLA/OrderedSelection.swift"),
@@ -639,7 +647,7 @@ package struct OrderedSelection {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -922,7 +930,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("b41f6e5ca1040a2c1f9484a685b1b279fe021b62ce5842d17174cc7bb310167e", _build, [])
+        return ("2eae139c18fc40cae367859afe72b568f7b93ae62904ebe35fa4679b0994b1bc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -943,16 +951,22 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["OrderedSelection.swift:OrderedSelection:70864e2844912178"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("OrderedSelection", "70864e2844912178")
     }
 
     func _swiftTLAChecks_scan() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

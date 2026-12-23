@@ -181,7 +181,7 @@ package struct BoundedBTree {
         case .key(let k):
             let leaf = findLeaf(k)
             ret = .atom(keysOf[leaf].contains(k) ? valOf[Index(node: leaf, key: k)] : .missing)
-        default: try #when(false)
+        default: try #when(false, "GetValue needs a key to read")
         }
         phase = .ready
     }

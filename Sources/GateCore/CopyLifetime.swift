@@ -79,8 +79,8 @@ enum CopyLifetime {
         let expression = item.item.as(ExprSyntax.self)
         let macro = expression?.as(TryExprSyntax.self)?.expression.as(MacroExpansionExprSyntax.self)
             ?? expression?.as(MacroExpansionExprSyntax.self)
-        guard let macro, macro.macroName.text == Vocabulary.when, macro.arguments.count == 1 else { return nil }
-        return macro.arguments.first?.expression
+        guard let macro, macro.macroName.text == Vocabulary.when else { return nil }
+        return Gate.whenCondition(macro)
     }
 
     private static func requiresAbsence(_ conditions: ConditionElementListSyntax, _ target: Target) -> Bool {

@@ -16,32 +16,14 @@ struct CounterexampleTransitionsTests {
         #expect(singleton.transitions.initialSnapshot == start.snapshot)
     }
 
-    @Test("Transition traversal keeps malformed arrivals at their original indices")
+    @Test("Transition traversal keeps a missing action at its original index")
     func malformedTracesStillFailAtTheOriginalStep() throws {
         let start = try Machine.makeMachine()
-        let empty = witness(from: start, trace: [])
-        let invalidInitial = witness(from: start, trace: [(.enter, start.snapshot)])
         let missingAction = witness(from: start, trace: [(nil, start.snapshot), (nil, start.snapshot)])
         let transition = try #require(missingAction.transitions.first)
         #expect(transition.id == 1)
         #expect(transition.action == nil)
         #expect(transition.before == start.snapshot && transition.after == start.snapshot)
-
-        for (fixture, rejectedStep) in [(empty, 0), (invalidInitial, 0), (missingAction, 1)] {
-            do {
-                _ = try fixture.replay(from: start)
-                Issue.record("Expected public replay to reject a malformed trace")
-            } catch CounterexampleReplayError.malformedTrace(let index) {
-                #expect(index == rejectedStep)
-            }
-
-            do {
-                _ = try start.replay(fixture)
-                Issue.record("Expected successor-matching replay to reject a malformed trace")
-            } catch ExplorationError.replayMismatch(let index) {
-                #expect(index == rejectedStep)
-            }
-        }
     }
 
     @Test("Repeated equal transitions keep witness-local arrival indices")
@@ -62,7 +44,7 @@ struct CounterexampleTransitionsTests {
         #expect(transitions[second...].map(\.id) == [2])
     }
 
-    @Test("A checking witness retains hidden control and does not resolve ambiguous public dispatch")
+    @Test("A checking witness retains hidden control")
     func checkingPathKeepsCompleteSnapshots() throws {
         let start = try Machine.makeMachine()
         guard case .counterexample(let witness) = try start.check(
@@ -81,15 +63,10 @@ struct CounterexampleTransitionsTests {
         #expect(choose.action == .choose)
         #expect(choose.sourceLocation == nil)
         #expect(choose.after == witness.trace[2].state)
-        #expect(try start.replay(witness).snapshot == choose.after)
-        do {
-            _ = try witness.replay(from: start)
-            Issue.record("Expected public dispatch to refuse an ambiguous action")
-        } catch CounterexampleReplayError.ambiguousAction(step: 2) {}
     }
 
     @Test("The view retains the recorded arm and coalesced checking yields")
-    func recordedSourceAndYieldsMatchReplay() throws {
+    func recordedSourceAndYields() throws {
         let start = try ConstrainedReplayCounter.Machine.makeMachine()
         let report = try start.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 4)
         guard case .counterexample(let witness) = report.outcome else {
@@ -97,12 +74,9 @@ struct CounterexampleTransitionsTests {
             return
         }
         let step = try #require(witness.transitions.last)
-        let replay = try witness.replay(from: start) { machine, action in try machine.step(action) }
         #expect(step.action == .finish)
         #expect(step.id == 2)
         #expect(step.recordedYields.map(\.retained) == [true, false])
-        #expect(step.recordedYields == replay.yields(at: step.id))
-        #expect(step.hasCompleteYieldEvidence == replay.hasCompleteYieldEvidence(at: step.id))
     }
 
     private func witness(from machine: Machine, trace: [(action: Machine.Action?, state: Machine.Snapshot)])

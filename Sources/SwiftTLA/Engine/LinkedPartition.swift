@@ -103,7 +103,7 @@ package struct LinkedPartition {
     }
 
     mutating func classify() throws {
-        try SwiftTLA._when(pc == .classify)
+        try SwiftTLA._when(pc == .classify, "pc == .classify does not hold")
         let state = next.count
         let signature = Signature(block: blocks[state], successors: continuations(state))
         let first = representatives[signature, default: state]
@@ -115,7 +115,7 @@ package struct LinkedPartition {
     }
 
     mutating func finishRound() throws {
-        try SwiftTLA._when(pc == .finishRound)
+        try SwiftTLA._when(pc == .finishRound, "pc == .finishRound does not hold")
         if blocks == next { pc = .done } else { pc = .classify }
         blocks = next
         next = []
@@ -124,7 +124,7 @@ package struct LinkedPartition {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        try SwiftTLA._when(pc == .done, "pc == .done does not hold")
     }
 
     var phaseMatchesRows: Bool {
@@ -269,6 +269,14 @@ package struct LinkedPartition {
             [.phaseMatchesRows: "phaseMatchesRows",
                 .stable: "stable",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("classify"), SwiftTLA.TLAValue.string("finishRound"), SwiftTLA.TLAValue.string("done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Terminating", "classify", "done", "finishRound"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.phaseMatchesRows: .init(file: "LinkedPartition.swift", line: 83, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
@@ -742,7 +750,7 @@ package struct LinkedPartition {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1273,7 +1281,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("49fafde5ec6fcd6c0bc8b563090507bf29bd84b5e7c4c997cf0547c7b6d02874", _build, [])
+        return ("46ecf483535bfe0a9973f130008002566e3063ba17274d99d22295c4348a70e1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1294,20 +1302,26 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["LinkedPartition.swift:LinkedPartition:b148b142d4d4f58c"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LinkedPartition", "b148b142d4d4f58c")
     }
 
     func _swiftTLAChecks_classify() throws {
-        try SwiftTLA._when(pc == .classify)
+        try SwiftTLA._when(pc == .classify, "pc == .classify does not hold")
     }
 
     func _swiftTLAChecks_finishRound() throws {
-        try SwiftTLA._when(pc == .finishRound)
+        try SwiftTLA._when(pc == .finishRound, "pc == .finishRound does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        try SwiftTLA._when(pc == .done, "pc == .done does not hold")
     }
 }
 

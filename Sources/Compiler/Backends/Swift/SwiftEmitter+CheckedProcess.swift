@@ -333,7 +333,13 @@ extension SwiftEmitter {
         if let invocation = call.call, !receiving, let waiting = slots[invocation.waiting] {
             let value = try stateValue(waiting)
             let pending = try processKey(binding, for: waiting).map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(value)))" } ?? value
-            opening = "guard !\(pending) else { return [] }\n" + opening
+            opening = """
+                guard !\(pending) else {
+                    SwiftTLA._noteRefusal("The process is waiting for an answer")
+                    return []
+                }
+
+                """ + opening
         }
         return CheckedTurn(entry: opening, call: method, destination: destination + body)
     }

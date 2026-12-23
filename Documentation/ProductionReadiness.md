@@ -34,7 +34,7 @@ Ubuntu and a clean external app on iOS.
 | --- | --- |
 | Authoring | Documented `@TLAModel` structs, typed state and actions, and process authoring in the [generated-machine guide](GeneratedMachines.md). |
 | Application | Generated machine construction, typed `send`, committed state and snapshots, and documented effect and delivery APIs. The application owns the external work, including cancellation, persistence and recovery. |
-| Checking and replay | Documented native checking and typed reports with the selected starts, properties, scope and stopping reason. Public replay checks whether the witness can be reproduced through dispatch and can report refusal. |
+| Checking | Documented native checking and typed reports with the selected starts, properties, scope and stopping reason, and a trace for each finding. |
 | Formal export | The documented compiler entry for a model source file, its resolved configuration and selected checks. The output is a TLA+ module bundle and TLC configuration for separate verification. |
 | Outside the beta compatibility scope | Compiler internals and IR, plugin implementation and generation hooks, private generated members, port and validation tooling, and evidence file formats. |
 

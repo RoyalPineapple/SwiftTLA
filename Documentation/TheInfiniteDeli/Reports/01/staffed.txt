@@ -1,0 +1,26 @@
+StaffedDeli held: every checked claim holds.
+
+Checked
+  Claims: everyoneCanGetASandwich reached, lineEmpties held, oneTicketAtATime held, staffGoHome held
+  Left out: none
+  Constraints: none
+  Fairness: weak serve
+  State limit: 1000000
+
+Reached
+  Distinct states: 31
+  Transitions: 47
+  Depth: 11
+
+Witness: everyoneCanGetASandwich is reached
+  0. start: lastTicket: 0, nowServing: 0
+  1. order: lastTicket: 0 → 1
+  2. order: lastTicket: 1 → 2
+  3. order: lastTicket: 2 → 3
+  4. order: lastTicket: 3 → 4
+  5. order: lastTicket: 4 → 5
+  6. serve: nowServing: 0 → 1
+  7. serve: nowServing: 1 → 2
+  8. serve: nowServing: 2 → 3
+  9. serve: nowServing: 3 → 4
+  10. serve: nowServing: 4 → 5

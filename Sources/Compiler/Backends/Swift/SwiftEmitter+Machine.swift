@@ -240,6 +240,14 @@ extension SwiftEmitter {
             released = "self"
         }
         let effects = model.effectsType ?? "SwiftTLA.NoWiredEffects"
+        // A member whose turns run on its struct stores where its process stands from the struct's `position`, which
+        // those turns move; every other step leaves it as the machine has it.
+        let authoredTurn = try authoredTurnSource()
+        let moved = authoredTurn.isEmpty ? nil : counter(of: 0)?.id
+        let stored = hidden.map { field in
+            ", \(variable(field.id)): " + (field.id == slot?.id ? "[]"
+                : field.id == moved ? "Self._authoredLocation(_model._swiftTLAPosition)" : "_execution.\(variable(field.id))")
+        }.joined()
         // A step of an own action of a model holding this one runs on this model's struct and stores it back. A model
         // with effects marks its requests with `_swiftTLARequester`, which its `effects` member passes on.
         let fields = model.api.variables.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }.joined(separator: ", ")
@@ -300,7 +308,7 @@ extension SwiftEmitter {
         }
         \(inside)
         \(try systemTakeInPlaceSource(hidden: hidden, slot: slot?.id, configured: configured))
-        \(try authoredTurnSource())
+        \(authoredTurn)
         @_documentation(visibility: internal)
         public func _systemReleased() -> Self {
             \(released)
@@ -311,7 +319,7 @@ extension SwiftEmitter {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: \(model.typeName)) throws -> Self {
-            Self(execution: Snapshot(state: State(\(fields))\(noRequests))\(configured))
+            Self(execution: Snapshot(state: State(\(fields))\(stored))\(configured))
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: \(model.typeName), as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> \(model.typeName) {
@@ -389,7 +397,8 @@ extension SwiftEmitter {
 
     private var inputGuard: String {
         model.inputActions.count == model.api.actions.count ? ""
-            : "guard Self._isInput(action) else { throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor }\n"
+            : "guard Self._isInput(action) else { throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "
+                + "\"\\(action) is a step inside the model, not an input\") }\n"
     }
 
     /// The checker can step every action. Only an authored input can cross an application or linked boundary.
@@ -1526,13 +1535,27 @@ extension SwiftEmitter {
             if Set(positions.map(\.0)).count < program.layout.controlLocations.count {
                 arms.append(#"default: Swift.preconditionFailure("The process stands at a location that is no step of its function.")"#)
             }
+            // A member whose turns run on its struct (`_authoredTurn`) stores where its process stands from the struct.
+            let turnsOnStruct = try !authoredTurnSource().isEmpty
+            let back = ordinal == 0 && process.family == nil && Set(positions.map(\.1)).count == positions.count
+                && turnsOnStruct ? """
+
+                    private static func _authoredLocation(_ position: \(model.surface.typeName).\(process.positions.name))
+                        -> _ControlLocation {
+                        switch position {
+                        \(positions.map { "case \($0.1): return .location\($0.0.ordinal)" }.joined(separator: "\n"))
+                        \(positions.count < process.positions.cases.count
+                            ? #"default: Swift.preconditionFailure("The process stands at a step it never reaches.")"# : "")
+                        }
+                    }
+                    """ : ""
             return """
             private static func _authoredPosition\(positionSuffix(of: ordinal))(_ location: _ControlLocation) -> \
             \(model.surface.typeName).\(process.positions.name) {
                 switch location {
                 \(arms.joined(separator: "\n"))
                 }
-            }
+            }\(back)
             """
         }.joined(separator: "\n")
     }
@@ -1706,7 +1729,12 @@ extension SwiftEmitter {
                     let binding = action.bindings.first?.binder
                     let key = try processKey(binding, for: counter.id)
                     let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
-                    entry = "guard SwiftTLA._nativeEqual(\(standing), \(here)) else { return [] }"
+                    entry = """
+                        guard SwiftTLA._nativeEqual(\(standing), \(here)) else {
+                            SwiftTLA._noteRefusal("The process is not at this step")
+                            return []
+                        }
+                        """
                     let step = try checkedTurn(turn, process: ordinal, binding: binding, here: here, kept: &kept)
                     entry += "\n" + step.entry
                     call = step.call
@@ -1787,7 +1815,8 @@ extension SwiftEmitter {
         let modeledCases = Set(model.api.actions.map(\.swiftIdentifier))
         let hasUnmodeledCases = model.surface.actionCases.values.contains { !modeledCases.contains($0.identifier) }
         guard !model.api.actions.isEmpty else {
-            let formalBody = hasUnmodeledCases ? " throw GeneratedMachineError.noMatchingSuccessor " : ""
+            let unmodeled = #" throw GeneratedMachineError.noMatchingSuccessor(reason: "\(action) has no step in this model") "#
+            let formalBody = hasUnmodeledCases ? unmodeled : ""
             return try nativeDeclarations("""
             public func actionCandidates() throws -> [Action] { [] }
             public func enabledActions() throws -> [Action] { [] }
@@ -1832,7 +1861,12 @@ extension SwiftEmitter {
                     // order the machine offers values, and a sent argument is a member when the values contain it.
                     let authored = try authoredDomain(binding, of: action, loaded: "_model")
                     loadsModel = loadsModel || authored.readsModel
-                    visitorValidations.append("guard \(authored.membership(name)) else { return [] }")
+                    visitorValidations.append("""
+                        guard \(authored.membership(name)) else {
+                            SwiftTLA._noteRefusal("\(program.binderNames[binding.binder]!) is not one of its @In values")
+                            return []
+                        }
+                        """)
                     invocation.append("\(name): \(name)")
                     loops += "for \(name) in \(authored.values) {\n"
                     closing += "}\n"
@@ -1884,7 +1918,7 @@ extension SwiftEmitter {
         }
         """ : ""
         if hasUnmodeledCases {
-            formalCases.append("default: throw GeneratedMachineError.noMatchingSuccessor")
+            formalCases.append(#"default: throw GeneratedMachineError.noMatchingSuccessor(reason: "\(action) has no step in this model")"#)
             visitorCases.append("default: return []")
         }
         let formalForwarder = model.supportsPublicActions ? """
@@ -2070,7 +2104,7 @@ extension SwiftEmitter {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         """)

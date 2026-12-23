@@ -384,7 +384,7 @@ package struct DependencyOrder {
 
     /// The step the machine takes once the process has finished: it changes nothing.
     mutating func _swiftTLATerminating() throws {
-        try SwiftTLA._when(_swiftTLAPosition == .finished)
+        try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
@@ -451,6 +451,14 @@ package struct DependencyOrder {
                 .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
                 .cycleIsFirstRepeatedPathSuffix: "cycleIsFirstRepeatedPathSuffix",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("placeFirstReady"), SwiftTLA.TLAValue.string("startCycle"), SwiftTLA.TLAValue.string("extendPath"), SwiftTLA.TLAValue.string("copy"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "copy", "extendPath", "placeFirstReady", "startCycle"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "DependencyOrder.swift", line: 163, column: 5, endLine: 169, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
@@ -828,7 +836,8 @@ package struct DependencyOrder {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location0) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -861,7 +870,8 @@ package struct DependencyOrder {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location1) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -894,7 +904,8 @@ package struct DependencyOrder {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location2) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -927,7 +938,8 @@ package struct DependencyOrder {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location3) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -996,6 +1008,22 @@ package struct DependencyOrder {
                 return .`copy`
             case .location4:
                 return .finished
+            }
+        }
+        private static func _authoredLocation(_ position: DependencyOrder.Position)
+            -> _ControlLocation {
+            switch position {
+            case .`placeFirstReady`:
+                return .location0
+            case .`startCycle`:
+                return .location1
+            case .`extendPath`:
+                return .location2
+            case .`copy`:
+                return .location3
+            case .finished:
+                return .location4
+
             }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
@@ -1199,7 +1227,7 @@ package struct DependencyOrder {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1295,7 +1323,7 @@ package struct DependencyOrder {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             var next = self
             try next.step(action)
@@ -1597,7 +1625,7 @@ package struct DependencyOrder {
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             return try _formalCall(for: action)
         }
@@ -1783,7 +1811,7 @@ package struct DependencyOrder {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: DependencyOrder) throws -> Self {
-            Self(execution: Snapshot(state: State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle), _value_pc_9: _execution._value_pc_9), configuration: configuration)
+            Self(execution: Snapshot(state: State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle), _value_pc_9: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: DependencyOrder, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> DependencyOrder {
@@ -1948,7 +1976,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("0bddbd8842ff9534ee0f813387b22a538c06c684d2f3a1d082c6e6ff9c1d9d78", _build, [])
+        return ("a4f6cbefc837c2ff1acebaa44f93e5c841a427e9d0c375508d38771225665cda", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1966,6 +1994,12 @@ package struct DependencyOrder {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("DependencyOrder.swift:DependencyOrder:58175c6d7df489ec")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["DependencyOrder.swift:DependencyOrder:58175c6d7df489ec"]
     }
 
     @_documentation(visibility: internal)

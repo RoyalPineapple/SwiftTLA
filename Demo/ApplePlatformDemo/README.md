@@ -56,16 +56,12 @@ executables, not as app bundles.
 
 Alice and Bob want seat A1. No payment service or hardware is involved.
 
-[Try the same model in a standalone Swift package](../../Documentation/TicketOfficeWalkthrough.md) to check and replay it with `swift test`.
+[Try the same model in a standalone Swift package](../../Documentation/TicketOfficeWalkthrough.md) to check it with `swift test`.
 
 1. Select **No reservation**. Choose **Start purchase** for Alice and then for Bob before approving either payment.
 2. **Approve** both payments. A1 shows **Double booked** and both names.
 3. Switch to **Reserve before payment**. Start Alice’s purchase again. Bob’s **Start purchase** button is now disabled.
 4. **Decline** Alice’s payment to let Bob start, or **Approve** it to sell the seat to Alice.
-
-To follow the checker’s own path, choose **No reservation** and **Start over**. Press **Replay counterexample**,
-then **Next step** for each subsequent action. The arrow marks the last state matched by the live actor.
-Try a different action at any point. **Restart replay** returns you to the start of the trace.
 
 The switch starts a new [purchase session](Sources/TicketBooking/TicketPurchaseSession.swift). The
 [demo](Sources/TicketBooking/TicketOfficeDemo.swift) reruns the bounded check synchronously from the empty
@@ -83,8 +79,8 @@ while a payment is pending. Both policies still require an unsold seat and preve
 
 The Swift model splits a purchase at the payment suspension point. The session keeps each authorization
 bound to its own hold, and both the app buttons and asynchronous purchases use the same generated machine.
-The tests replay the counterexample, start Bob’s purchase during Alice’s authorization, and reject stale
-replies after a hold is replaced. [Model](Sources/TicketBooking/TicketOffice.swift) · [Replay and purchase tests](Tests/ApplePlatformDemoTests/TicketOfficeTests.swift) · [Authorization tests](Tests/ApplePlatformDemoTests/TicketOfficeAuthorizationTests.swift)
+The tests start Bob’s purchase during Alice’s authorization, and reject stale
+replies after a hold is replaced. [Model](Sources/TicketBooking/TicketOffice.swift) · [Purchase tests](Tests/ApplePlatformDemoTests/TicketOfficeTests.swift) · [Authorization tests](Tests/ApplePlatformDemoTests/TicketOfficeAuthorizationTests.swift)
 The check covers two buyers, one seat and approval or decline. It asks whether two buyers can both be booked.
 A sale is an expected terminal state, so this check leaves deadlock detection off.
 

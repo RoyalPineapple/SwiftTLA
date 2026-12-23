@@ -214,7 +214,7 @@ package struct TemporalEvidence {
     }
 
     mutating func decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         missing = Self.missingGoal(traversal: traversal, view: viewOmitted, fingerprint: fingerprintOmitted)
         request = Self.request(traversal: traversal, hasBoundary: hasBoundary)
         decision = Self.decision(hasBoundary: hasBoundary, boundaryLength: boundaryLength, hasRetainedSafety: hasRetainedSafety,
@@ -224,7 +224,7 @@ package struct TemporalEvidence {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(finished) }
+    mutating func Terminating() throws { try SwiftTLA._when(finished, "finished does not hold") }
 
     var missingGoalRespectsSearchScope: Bool {
         !finished || ((missing == .unreachable) == (!viewOmitted && !fingerprintOmitted && !traversal)
@@ -430,6 +430,24 @@ package struct TemporalEvidence {
                 .omittedSnapshotsWithholdProof: "omittedSnapshotsWithholdProof",
                 .requiredIdentityMustBePresent: "requiredIdentityMustBePresent",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("unreachable"), SwiftTLA.TLAValue.string("view"), SwiftTLA.TLAValue.string("traversal")],
+            fixed: [0, 1, 2],
+            claims: [.missingGoalRespectsSearchScope: [0, 1, 2], .omittedSnapshotsWithholdProof: [], .requiredIdentityMustBePresent: [], .shortestConcreteBoundaryIsRetained: [], .terminates: [], .traversalPrecludesGraphAnalysis: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("evaluate"), SwiftTLA.TLAValue.string("safetyOnly"), SwiftTLA.TLAValue.string("preserveBoundary"), SwiftTLA.TLAValue.string("unavailable")],
+                        fixed: [0, 1, 2, 3],
+                        claims: [.missingGoalRespectsSearchScope: [], .omittedSnapshotsWithholdProof: [], .requiredIdentityMustBePresent: [], .shortestConcreteBoundaryIsRetained: [], .terminates: [], .traversalPrecludesGraphAnalysis: [0, 1, 2, 3]],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("retainBoundary"), SwiftTLA.TLAValue.string("retainResult"), SwiftTLA.TLAValue.string("viewOmitted"), SwiftTLA.TLAValue.string("fingerprintOmitted")],
+                        fixed: [0, 1, 2, 3],
+                        claims: [.missingGoalRespectsSearchScope: [], .omittedSnapshotsWithholdProof: [1, 2, 3], .requiredIdentityMustBePresent: [], .shortestConcreteBoundaryIsRetained: [0], .terminates: [], .traversalPrecludesGraphAnalysis: []],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: [])], texts: ["Terminating", "decide", "evaluate", "fingerprintOmitted", "preserveBoundary", "retainBoundary", "retainResult", "safetyOnly", "traversal", "unavailable", "unreachable", "view", "viewOmitted"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.missingGoalRespectsSearchScope: .init(file: "TemporalEvidence.swift", line: 102, column: 5, endLine: 106, endColumn: 6, fileID: "SwiftTLA/TemporalEvidence.swift"),
@@ -897,7 +915,7 @@ package struct TemporalEvidence {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1351,7 +1369,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("b2cd0ed645bf53a409a2d78f75ebbd1fc61604674cac3520699bfce7379d9c02", _build, [])
+        return ("e62b473c8cf985224917ea7ace8c2d2628f324bc99dfdb8d06f187bdcf18f4ea", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1372,16 +1390,22 @@ package struct TemporalEvidence {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["TemporalEvidence.swift:TemporalEvidence:db77aab29b1cb83f"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("TemporalEvidence", "db77aab29b1cb83f")
     }
 
     func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

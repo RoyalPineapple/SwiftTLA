@@ -163,6 +163,16 @@ struct ArrayValueTests {
         #expect(try _NativeMachineOperations.sequenceReplacing(values, at: 3, with: 9) == [4, 5, 9])
         #expect(try _NativeMachineOperations.sequenceSwapping(values, at: 1, and: 3) == [6, 5, 4])
         #expect(try _NativeMachineOperations.sequenceSwapping(values, at: 2, and: 2) == values)
+        for index in 1...4 {
+            var expected = values
+            expected.insert(9, at: index - 1)
+            #expect(try _NativeMachineOperations.sequenceInserting(values, at: index, value: 9) == expected)
+        }
+        for index in [0, 5] {
+            #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: index, count: 4)) {
+                try _NativeMachineOperations.sequenceInserting(values, at: index, value: 9)
+            }
+        }
         for index in [0, 4, -1] {
             #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: index, count: 3)) {
                 try _NativeMachineOperations.sequenceReplacing(values, at: index, with: 9)
@@ -179,6 +189,9 @@ struct ArrayValueTests {
         // The reference evaluator gives the same values and the same failure.
         let row = StateExpr.tupleLiteral(values.map { .int($0) })
         #expect(try compiledValue(.tupleReplacing(row, .int(2), .int(9))) == .tuple([.int(4), .int(9), .int(6)]))
+        #expect(try compiledValue(.tupleInserting(row, .int(1), .int(9))) == .tuple([.int(9), .int(4), .int(5), .int(6)]))
+        #expect(try compiledValue(.tupleInserting(row, .int(4), .int(9))) == .tuple([.int(4), .int(5), .int(6), .int(9)]))
+        #expect(throws: EvalError.indexOutOfBounds(5, 4)) { try compiledValue(.tupleInserting(row, .int(5), .int(9))) }
         #expect(try compiledValue(.tupleSwapping(row, .int(1), .int(3))) == .tuple([.int(6), .int(5), .int(4)]))
         #expect(throws: EvalError.indexOutOfBounds(4, 3)) { try compiledValue(.tupleReplacing(row, .int(4), .int(9))) }
         #expect(throws: EvalError.indexOutOfBounds(0, 3)) { try compiledValue(.tupleSwapping(row, .int(2), .int(0))) }

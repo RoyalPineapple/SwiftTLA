@@ -87,21 +87,29 @@ extension PositionProjection {
     /// process at the id that `counter` gives it.
     func splitting(_ counter: PortCatalog.ProcessCounter) throws -> CanonicalBinaryState.CounterSplit {
         var ids = counter.ids
+        var relabeled = counter.labels
         let targets = try processes.map { process -> CanonicalBinaryState.CounterSplit.Target in
             func failure(_ detail: String) -> EvidenceFormatError { .invalidField(record: process.name, field: detail) }
             guard let native = process.native else { throw failure("upstream program counter without a stored position") }
             let id = ids.removeValue(forKey: process.name)
+            let labels = relabeled.removeValue(forKey: process.name) ?? [:]
+            let steps = Set(process.positions.values)
+            guard Set(labels.values).count == labels.count, Set(labels.values).isSubset(of: steps) else {
+                throw failure("upstream labels must name distinct positions of the process")
+            }
+            let relabeling = Dictionary(uniqueKeysWithValues: labels.map { (TLAValue.string($0.key), TLAValue.string($0.value)) })
             if process.family {
                 guard id == nil else { throw failure("a family's upstream ids are its members") }
                 guard let members = process.members else { throw failure("family members") }
-                return .init(process: process.name, native: native, members: .family(members))
+                return .init(process: process.name, native: native, members: .family(members), labels: relabeling)
             }
             guard let id else { throw failure("no upstream program counter id") }
-            return .init(process: process.name, native: native, members: .single(id))
+            return .init(process: process.name, native: native, members: .single(id), labels: relabeling)
         }
-        guard ids.isEmpty else {
+        guard ids.isEmpty, relabeled.isEmpty else {
             throw EvidenceFormatError.invalidField(record: counter.field,
-                field: "upstream program counter id for unknown processes " + ids.keys.sorted().joined(separator: ", "))
+                field: "upstream program counter entry for unknown processes "
+                    + Set(ids.keys).union(relabeled.keys).sorted().joined(separator: ", "))
         }
         return .init(field: counter.field, targets: targets)
     }

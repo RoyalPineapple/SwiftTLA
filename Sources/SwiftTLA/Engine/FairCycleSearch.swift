@@ -678,7 +678,7 @@ package struct FairCycleSearch {
 
     /// The step the machine takes once the process has finished: it changes nothing.
     mutating func _swiftTLATerminating() throws {
-        try SwiftTLA._when(_swiftTLAPosition == .finished)
+        try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
@@ -787,6 +787,14 @@ package struct FairCycleSearch {
                 .completionsMatchFairnessDefinition: "completionsMatchFairnessDefinition",
                 .finishedCycleIsFairByDefinition: "finishedCycleIsFairByDefinition",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("start"), SwiftTLA.TLAValue.string("take"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("startCycle"), SwiftTLA.TLAValue.string("extendCycle"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "extendCycle", "scan", "start", "startCycle", "take"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.configurationsAreNumberedOnce: .init(file: "FairCycleSearch.swift", line: 310, column: 5, endLine: 319, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
@@ -1257,7 +1265,8 @@ package struct FairCycleSearch {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location0) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
 
             let _model = try _loaded.get()
@@ -1286,7 +1295,8 @@ package struct FairCycleSearch {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location1) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -1319,7 +1329,8 @@ package struct FairCycleSearch {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location2) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -1352,7 +1363,8 @@ package struct FairCycleSearch {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location3) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -1385,7 +1397,8 @@ package struct FairCycleSearch {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location4) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -1456,6 +1469,24 @@ package struct FairCycleSearch {
                 return .`extendCycle`
             case .location5:
                 return .finished
+            }
+        }
+        private static func _authoredLocation(_ position: FairCycleSearch.Position)
+            -> _ControlLocation {
+            switch position {
+            case .`start`:
+                return .location0
+            case .`take`:
+                return .location1
+            case .`scan`:
+                return .location2
+            case .`startCycle`:
+                return .location3
+            case .`extendCycle`:
+                return .location4
+            case .finished:
+                return .location5
+
             }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
@@ -1668,7 +1699,7 @@ package struct FairCycleSearch {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1771,7 +1802,7 @@ package struct FairCycleSearch {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             var next = self
             try next.step(action)
@@ -2167,7 +2198,7 @@ package struct FairCycleSearch {
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             return try _formalCall(for: action)
         }
@@ -2383,7 +2414,7 @@ package struct FairCycleSearch {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: FairCycleSearch) throws -> Self {
-            Self(execution: Snapshot(state: State(node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value_pc_16: _execution._value_pc_16), configuration: configuration)
+            Self(execution: Snapshot(state: State(node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: FairCycleSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairCycleSearch {
@@ -2633,7 +2664,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("d985f933f1335af5d19c83514ad1f6b52c492a00af4f71117f95a4a870168115", _build, [])
+        return ("09cff6fba1739f456ce01b516076d154ee0b7bd1f360d6b79ec2691447010afa", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2651,6 +2682,12 @@ package struct FairCycleSearch {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("FairCycleSearch.swift:FairCycleSearch:a8b1ff6190a898bd")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["FairCycleSearch.swift:FairCycleSearch:a8b1ff6190a898bd"]
     }
 
     @_documentation(visibility: internal)

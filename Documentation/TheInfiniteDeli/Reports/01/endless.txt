@@ -1,0 +1,13 @@
+EndlessDeli did not finish: the search reached its limit of 1000000 states.
+
+Checked
+  Claims: lineEmpties undetermined, oneTicketAtATime undetermined, staffGoHome undetermined
+  Left out: none
+  Constraints: none
+  Fairness: weak order, weak serve
+  State limit: 1000000
+
+Reached
+  Distinct states: 1000000
+  Transitions: 1996465
+  Depth: 1415

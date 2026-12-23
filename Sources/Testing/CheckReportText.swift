@@ -30,7 +30,22 @@ enum CheckReportText {
             }
             sections.append(lines("Linked members", descriptions))
         }
-        if let keys = report.exploredKeys, let transitions = report.transitions, let depth = report.depth {
+        if let searches = report.swappedSearches {
+            var reached = searches.map { search in
+                let kept = search.fixed.isEmpty ? "" : ", keeping " + list(search.fixed)
+                let counts = search.states.map { states in
+                    "\(states) states, one for each family of swapped states · \(search.transitions ?? 0) transitions"
+                        + " · depth \(search.depth ?? 0)"
+                } ?? "not counted"
+                let limit = search.reachedLimit ? " · reached the state limit" : ""
+                return "Swapping " + list(search.swapped) + kept + ": " + counts + limit + " · for " + list(search.claims)
+            }
+            reached.append("Every claim above is unchanged by these swaps, so each result covers every state.")
+            sections.append(lines("Reached with swaps", reached))
+        }
+        if report.swappedSearches != nil, report.distinctStates == nil, report.exploredKeys == nil {
+            // Every claim was searched with swaps.
+        } else if let keys = report.exploredKeys, let transitions = report.transitions, let depth = report.depth {
             var reached = ["Explored keys: \(keys), each a class of equivalent linked states, not a count of reached states",
                            "Transitions: \(transitions)", "Depth: \(depth)"]
             if report.replayedLinkedWitnesses == true { reached.append("Witnesses replayed on the concrete model") }
@@ -42,6 +57,7 @@ enum CheckReportText {
         } else {
             sections.append(lines("Reached", ["Not counted: the check crashed before the search finished"]))
         }
+        if let reason = report.swapsUnavailable { sections.append(lines("Searched without swaps", [reason])) }
         if case .crashed(let crash) = report.outcome {
             var crashLines = ["While running: " + (crash.during ?? "not known: the traced rerun did not crash")]
             if let message = crash.message { crashLines.append("Swift said: " + message) }
@@ -51,13 +67,6 @@ enum CheckReportText {
         }
         if let trace = report.trace {
             sections.append(lines("Trace", steps(trace, verbose: verbose)))
-            if case .violated = report.outcome, let parameters = trace.steps.first?.turn?.configuration {
-                let configuration = parameters.isEmpty ? "" : ", configuration: configuration"
-                sections.append(lines("Replay in Swift", [
-                    "let value = try report.replay(on: \(report.model).Machine.self\(configuration))",
-                    "let actorValue = try await report.replay(on: \(report.model).Machine.Actor.self\(configuration))"
-                ]))
-            }
         }
         for name in report.witnesses.keys.sorted() {
             if let witness = report.witnesses[name] {
@@ -130,7 +139,7 @@ enum CheckReportText {
     }
 
     private static func message(_ item: RecordedTurn.Message) -> String {
-        "\(item.sender).\(item.label) → \(item.receiver)"
+        "\(item.sender).\(item.text) → \(item.receiver)"
     }
 
     static func whole(_ state: [String: String]) -> String {

@@ -100,7 +100,7 @@ package enum MovedChecksSyntax {
             return read.contains(name) ? "let \(name) = \(name)()" : nil
         }
         // `#when` stands only in a step; this method is the step's first lines, so it calls what the word expands to.
-        let lines = leading.map { item in when(item).map { "try SwiftTLA._when(\($0.trimmedDescription))" } ?? item.trimmedDescription }
+        let lines = leading.map { item in when(item).map { "try SwiftTLA._when(\(WhenReason.arguments($0)))" } ?? item.trimmedDescription }
         return """
             func _swiftTLAChecks_\(action.name.sourceIdentifierName)(\(parameters.joined(separator: ", "))) throws {
                 \((taken + lines).joined(separator: "\n"))

@@ -11,7 +11,7 @@ struct LastSaleCounter {
     private(set) var nowServing = 0
 
     @Action mutating func pay() throws {
-        try #when(nextTicket < 1)
+        try #when(nextTicket < 1, "The one ticket is already sold")
         nextTicket += 1
     }
 
@@ -44,7 +44,7 @@ struct FinishedProcessOutputTests {
         #expect(machine.state.nowServing == 1)
     }
 
-    @Test("A refused input says that the machine cannot take the action now")
+    @Test("A refused input carries the reason its #when gives")
     func refusalText() throws {
         var machine = try LastSaleCounter.Machine.makeMachine()
         try machine.send(.pay)
@@ -52,8 +52,8 @@ struct FinishedProcessOutputTests {
             try machine.send(.pay)
             Issue.record("a second payment was accepted")
         } catch let error as GeneratedMachineError {
-            #expect(error == .noMatchingSuccessor)
-            #expect("\(error)".contains("cannot take this action now"))
+            #expect(error == .noMatchingSuccessor(reason: "The one ticket is already sold"))
+            #expect("\(error)" == "noMatchingSuccessor: The one ticket is already sold")
         }
     }
 }

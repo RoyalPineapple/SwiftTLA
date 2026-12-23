@@ -156,7 +156,7 @@ package struct ComponentPruning {
     var validNodes: Bool { nodeCount >= 0 }
 
     mutating func partitioned(@In(\Self.nodeBounds) count: Int) throws {
-        try SwiftTLA._when(phase == .partition && count <= requested && (count == 0) == (requested == 0))
+        try SwiftTLA._when(phase == .partition && count <= requested && (count == 0) == (requested == 0), "phase == .partition && count <= requested && (count == 0) == (requested == 0) does not hold")
         if count > 0 {
             budget.append(requested)
             pending.append(count)
@@ -169,7 +169,7 @@ package struct ComponentPruning {
     }
 
     mutating func advance() throws {
-        try SwiftTLA._when(phase == .advance)
+        try SwiftTLA._when(phase == .advance, "phase == .advance does not hold")
         if pending.isEmpty {
             phase = .done
         } else if pending[pending.count - 1] == 0 {
@@ -183,11 +183,11 @@ package struct ComponentPruning {
     }
 
     mutating func classify(@In(\Self.nodeBounds) size: Int, verdict: Verdict, @In(\Self.nodeBounds) remaining: Int) throws {
-        try SwiftTLA._when(phase == .component)
+        try SwiftTLA._when(phase == .component, "phase == .component does not hold")
         let last = pending.count - 1
         try SwiftTLA._when(size > 0 && size <= budget[last] - pending[last] + 1
-                    && (pending[last] != 1 || size == budget[last]))
-        try SwiftTLA._when(verdict == .reducible ? remaining < size : remaining == 0)
+                    && (pending[last] != 1 || size == budget[last]), "size > 0 && size <= budget[last] - pending[last] + 1 && (pending[last] != 1 || size == budget[last]) does not hold")
+        try SwiftTLA._when(verdict == .reducible ? remaining < size : remaining == 0, "verdict == .reducible ? remaining < size : remaining == 0 does not hold")
         budget[last] -= size
         pending[last] -= 1
         position[last] += 1
@@ -210,7 +210,7 @@ package struct ComponentPruning {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(phase == .done) }
+    mutating func Terminating() throws { try SwiftTLA._when(phase == .done, "phase == .done does not hold") }
 
     func mass(from depth: Int) -> Int {
         depth == budget.count ? 0 : budget[depth] + mass(from: depth + 1)
@@ -401,6 +401,19 @@ package struct ComponentPruning {
                 .classificationsConsumeNodes: "classificationsConsumeNodes",
                 .finishedHasNoPendingComponents: "finishedHasNoPendingComponents",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("partition"), SwiftTLA.TLAValue.string("advance"), SwiftTLA.TLAValue.string("component"), SwiftTLA.TLAValue.string("done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("fair"), SwiftTLA.TLAValue.string("unfair"), SwiftTLA.TLAValue.string("reducible")],
+                        fixed: [0, 1, 2],
+                        claims: [.classificationMatchesObservation: [0, 2], .classificationsConsumeNodes: [], .finishedHasNoPendingComponents: [], .framesAreConsistent: [], .terminates: []],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: [])], texts: ["Terminating", "advance", "classify", "component", "done", "fair", "partition", "partitioned", "reducible", "unfair"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.framesAreConsistent: .init(file: "ComponentPruning.swift", line: 136, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/ComponentPruning.swift"),
@@ -896,6 +909,7 @@ package struct ComponentPruning {
                 case .partitioned(count: let _count_1):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_partitioned_0(contains: _count_1) else {
+                SwiftTLA._noteRefusal("count is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _count_1: _count_1, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -905,12 +919,15 @@ package struct ComponentPruning {
             case .classify(size: let _size_18, verdict: let _verdict_19, remaining: let _remaining_20):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_classify_0(contains: _size_18) else {
+                SwiftTLA._noteRefusal("size is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([Verdict.`fair`, Verdict.`reducible`, Verdict.`unfair`] as [Verdict]).contains(_verdict_19) else {
+                SwiftTLA._noteRefusal("verdict is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_classify_2(contains: _remaining_20) else {
+                SwiftTLA._noteRefusal("remaining is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _size_18: _size_18, _verdict_19: _verdict_19, _remaining_20: _remaining_20, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1047,7 +1064,7 @@ package struct ComponentPruning {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1567,7 +1584,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("fbb50aad9b8088f6d8d9a1dc3a97106cccde67fca51f4d1bb063dd9977fb6c24", _build, [])
+        return ("16cf1095842b1d8dfddd9a95864dcbf3bf28ba843065edf9bf0cb9d55c23cbb9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1588,32 +1605,38 @@ package struct ComponentPruning {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ComponentPruning.swift:ComponentPruning:8f2e486ca73f7f24"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ComponentPruning", "8f2e486ca73f7f24")
     }
 
     func _swiftTLAChecks_partitioned(count: @autoclosure () -> Int) throws {
         let count = count()
-        try SwiftTLA._when(phase == .partition && count <= requested && (count == 0) == (requested == 0))
+        try SwiftTLA._when(phase == .partition && count <= requested && (count == 0) == (requested == 0), "phase == .partition && count <= requested && (count == 0) == (requested == 0) does not hold")
     }
 
     func _swiftTLAChecks_advance() throws {
-        try SwiftTLA._when(phase == .advance)
+        try SwiftTLA._when(phase == .advance, "phase == .advance does not hold")
     }
 
     func _swiftTLAChecks_classify(size: @autoclosure () -> Int, verdict: @autoclosure () -> Verdict, remaining: @autoclosure () -> Int) throws {
         let size = size()
         let verdict = verdict()
         let remaining = remaining()
-        try SwiftTLA._when(phase == .component)
+        try SwiftTLA._when(phase == .component, "phase == .component does not hold")
         let last = pending.count - 1
         try SwiftTLA._when(size > 0 && size <= budget[last] - pending[last] + 1
-                    && (pending[last] != 1 || size == budget[last]))
-        try SwiftTLA._when(verdict == .reducible ? remaining < size : remaining == 0)
+                    && (pending[last] != 1 || size == budget[last]), "size > 0 && size <= budget[last] - pending[last] + 1 && (pending[last] != 1 || size == budget[last]) does not hold")
+        try SwiftTLA._when(verdict == .reducible ? remaining < size : remaining == 0, "verdict == .reducible ? remaining < size : remaining == 0 does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done)
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

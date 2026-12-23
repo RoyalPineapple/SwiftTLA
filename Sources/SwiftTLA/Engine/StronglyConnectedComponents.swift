@@ -493,7 +493,7 @@ package struct StronglyConnectedComponents {
 
     /// The step the machine takes once the process has finished: it changes nothing.
     mutating func _swiftTLATerminating() throws {
-        try SwiftTLA._when(_swiftTLAPosition == .finished)
+        try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
@@ -580,6 +580,14 @@ package struct StronglyConnectedComponents {
                 .finishedComponentsAreStronglyConnected: "finishedComponentsAreStronglyConnected",
                 .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextRoot"), SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "nextRoot", "walk"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "StronglyConnectedComponents.swift", line: 194, column: 5, endLine: 208, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
@@ -1051,7 +1059,8 @@ package struct StronglyConnectedComponents {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location0) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -1084,7 +1093,8 @@ package struct StronglyConnectedComponents {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location1) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -1149,6 +1159,18 @@ package struct StronglyConnectedComponents {
                 return .`walk`
             case .location2:
                 return .finished
+            }
+        }
+        private static func _authoredLocation(_ position: StronglyConnectedComponents.Position)
+            -> _ControlLocation {
+            switch position {
+            case .`nextRoot`:
+                return .location0
+            case .`walk`:
+                return .location1
+            case .finished:
+                return .location2
+
             }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
@@ -1334,7 +1356,7 @@ package struct StronglyConnectedComponents {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1414,7 +1436,7 @@ package struct StronglyConnectedComponents {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             var next = self
             try next.step(action)
@@ -1718,7 +1740,7 @@ package struct StronglyConnectedComponents {
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             return try _formalCall(for: action)
         }
@@ -1840,7 +1862,7 @@ package struct StronglyConnectedComponents {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: StronglyConnectedComponents) throws -> Self {
-            Self(execution: Snapshot(state: State(index: _model.index, lowlink: _model.lowlink, component: _model.component, parent: _model.parent, cursor: _model.cursor, stack: _model.stack, top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate), _value_pc_12: _execution._value_pc_12), configuration: configuration)
+            Self(execution: Snapshot(state: State(index: _model.index, lowlink: _model.lowlink, component: _model.component, parent: _model.parent, cursor: _model.cursor, stack: _model.stack, top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: StronglyConnectedComponents, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> StronglyConnectedComponents {
@@ -2057,7 +2079,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("5b06d86631fc72782db4e4b9356387acb62a5a1bd6a5de30ad17b0342dccdc14", _build, [])
+        return ("0591f96e354703c06dc605759a58c6af9cb03cbd00c20f2fe0b2cbbb08d518a1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2075,6 +2097,12 @@ package struct StronglyConnectedComponents {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("StronglyConnectedComponents.swift:StronglyConnectedComponents:bec74d42b245bfa9")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["StronglyConnectedComponents.swift:StronglyConnectedComponents:bec74d42b245bfa9"]
     }
 
     @_documentation(visibility: internal)

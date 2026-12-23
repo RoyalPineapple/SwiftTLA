@@ -145,7 +145,7 @@ package struct WitnessSelection {
     }
 
     mutating func consider() throws {
-        try SwiftTLA._when(!finished && considered < keys.count)
+        try SwiftTLA._when(!finished && considered < keys.count, "!finished && considered < keys.count does not hold")
         let next = considered + 1
         let incumbent = selected == 0 ? [] : keys[selected - 1]
         if Self.prefers(keys[next - 1], over: incumbent) {
@@ -155,13 +155,13 @@ package struct WitnessSelection {
     }
 
     mutating func finish() throws {
-        try SwiftTLA._when(!finished && considered == keys.count)
+        try SwiftTLA._when(!finished && considered == keys.count, "!finished && considered == keys.count does not hold")
         finished = true
     }
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 
     /// Independently specifies the order: either an identical prefix with fewer elements (or the same key), or a
@@ -314,6 +314,14 @@ package struct WitnessSelection {
                 .firstMinimumOfConsidered: "firstMinimumOfConsidered",
                 .finishedConsidersEveryKey: "finishedConsidersEveryKey",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("lengths"), SwiftTLA.TLAValue.string("states"), SwiftTLA.TLAValue.string("actions")],
+            fixed: [],
+            claims: [.finishedConsidersEveryKey: [], .firstMinimumOfConsidered: [], .lengthAndTieHonorWitnessOrder: [], .rankingHonorsWitnessOrder: [0, 1, 2], .terminates: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["Terminating", "actions", "consider", "finish", "lengths", "states"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.lengthAndTieHonorWitnessOrder: .init(file: "WitnessSelection.swift", line: 83, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/WitnessSelection.swift"),
@@ -779,7 +787,7 @@ package struct WitnessSelection {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1111,7 +1119,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("0073de1049a8f8187097cc3148df5271efe534dbe21720bd83a82218976f392e", _build, [])
+        return ("6b10f5b6c2385567fe6af88d3c0488986a742b7d0ba8004af7b26785acf73161", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1132,20 +1140,26 @@ package struct WitnessSelection {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["WitnessSelection.swift:WitnessSelection:bc19f0c6b450c677"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("WitnessSelection", "bc19f0c6b450c677")
     }
 
     func _swiftTLAChecks_consider() throws {
-        try SwiftTLA._when(!finished && considered < keys.count)
+        try SwiftTLA._when(!finished && considered < keys.count, "!finished && considered < keys.count does not hold")
     }
 
     func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(!finished && considered == keys.count)
+        try SwiftTLA._when(!finished && considered == keys.count, "!finished && considered == keys.count does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

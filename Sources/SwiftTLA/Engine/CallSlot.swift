@@ -7,20 +7,20 @@ struct CallSlot {
     private(set) var won = false
 
     mutating func begin(@In([1, 2]) at: Int) throws {
-        try SwiftTLA._when(!answered)
-        try SwiftTLA._when(!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true))
+        try SwiftTLA._when(!answered, "!answered does not hold")
+        try SwiftTLA._when(!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true), "!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true) does not hold")
         site = at
     }
 
     mutating func receive(@In([1, 2]) from: Int, @In([1, 2]) recipient: Int, value: Bool) throws {
-        try SwiftTLA._when(AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient))
+        try SwiftTLA._when(AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient), "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")
         site = 0
         answered = true
         won = value
     }
 
     mutating func remove() throws {
-        try SwiftTLA._when(site != 0)
+        try SwiftTLA._when(site != 0, "site != 0 does not hold")
         site = 0
         answered = false
         won = false
@@ -87,6 +87,12 @@ struct CallSlot {
         }
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.completion: "completion"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = CallSlot._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.completion: .init(file: "CallSlot.swift", line: 31, column: 5, endLine: 31, endColumn: 87, fileID: "SwiftTLA/CallSlot.swift")]
@@ -405,18 +411,22 @@ struct CallSlot {
                 case .begin(at: let _at_1):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_begin_0(contains: _at_1) else {
+                SwiftTLA._noteRefusal("at is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _at_1: _at_1, model: _loaded, checking: &context, visit)
             case .receive(from: let _from_4, recipient: let _recipient_6, value: let _value_7):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_receive_0(contains: _from_4) else {
+                SwiftTLA._noteRefusal("from is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_receive_1(contains: _recipient_6) else {
+                SwiftTLA._noteRefusal("recipient is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_value_7) else {
+                SwiftTLA._noteRefusal("value is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _from_4: _from_4, _recipient_6: _recipient_6, _value_7: _value_7, model: _loaded, checking: &context, visit)
@@ -549,7 +559,7 @@ struct CallSlot {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -846,7 +856,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("23c8d09e81dc75163506a4b16fac93fe3ce039d8277dd23bd489469691f74569", _build, [])
+        return ("cf89f116f5ee6d84a2ad11abcc223437ffe13db9ec6e3e765745f7cd4f1dbd5a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -867,23 +877,29 @@ struct CallSlot {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["CallSlot.swift:CallSlot:57c430572b56d99c"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CallSlot", "57c430572b56d99c")
     }
 
     func _swiftTLAChecks_begin(at: @autoclosure () -> Int) throws {
-        try SwiftTLA._when(!answered)
-        try SwiftTLA._when(!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true))
+        try SwiftTLA._when(!answered, "!answered does not hold")
+        try SwiftTLA._when(!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true), "!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true) does not hold")
     }
 
     func _swiftTLAChecks_receive(from: @autoclosure () -> Int, recipient: @autoclosure () -> Int, value: @autoclosure () -> Bool) throws {
         let from = from()
         let recipient = recipient()
-        try SwiftTLA._when(AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient))
+        try SwiftTLA._when(AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient), "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")
     }
 
     func _swiftTLAChecks_remove() throws {
-        try SwiftTLA._when(site != 0)
+        try SwiftTLA._when(site != 0, "site != 0 does not hold")
     }
 }
 

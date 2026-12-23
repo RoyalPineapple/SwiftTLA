@@ -130,7 +130,7 @@ package struct LassoCandidateControl {
     }
 
     mutating func advanceRoot() throws {
-        try SwiftTLA._when(phase == .advanceRoot)
+        try SwiftTLA._when(phase == .advanceRoot, "phase == .advanceRoot does not hold")
         if component == componentSizes.count {
             phase = .done
         } else if root == componentSizes[component] {
@@ -142,7 +142,7 @@ package struct LassoCandidateControl {
     }
 
     mutating func answerCycle(found: Bool) throws {
-        try SwiftTLA._when(phase == .cycle)
+        try SwiftTLA._when(phase == .cycle, "phase == .cycle does not hold")
         cyclesAnswered += 1
         cycleFound = found
         prefixFound = false
@@ -161,7 +161,7 @@ package struct LassoCandidateControl {
     }
 
     mutating func answerPrefix(found: Bool) throws {
-        try SwiftTLA._when(phase == .directPrefix || phase == .prefixToRequired)
+        try SwiftTLA._when(phase == .directPrefix || phase == .prefixToRequired, "phase == .directPrefix || phase == .prefixToRequired does not hold")
         prefixesAnswered += 1
         prefixFound = found
         continuationFound = false
@@ -177,7 +177,7 @@ package struct LassoCandidateControl {
     }
 
     mutating func answerContinuation(found: Bool) throws {
-        try SwiftTLA._when(phase == .continuation)
+        try SwiftTLA._when(phase == .continuation, "phase == .continuation does not hold")
         continuationFound = found
         continuationAnswered = true
         if found { successfulAnswers += 1 }
@@ -187,7 +187,7 @@ package struct LassoCandidateControl {
     }
 
     mutating func advancePrefix() throws {
-        try SwiftTLA._when(phase == .advancePrefix)
+        try SwiftTLA._when(phase == .advancePrefix, "phase == .advancePrefix does not hold")
         producedCandidate = false
         if requiresPrefix && required + 1 < requiredPrefixCount {
             required += 1
@@ -203,7 +203,7 @@ package struct LassoCandidateControl {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(phase == .done) }
+    mutating func Terminating() throws { try SwiftTLA._when(phase == .done, "phase == .done does not hold") }
 
     func earlierRoots(_ count: Int) -> Int {
         count == 0 ? 0 : componentSizes[count - 1] + earlierRoots(count - 1)
@@ -454,6 +454,14 @@ package struct LassoCandidateControl {
                 .eligibilityHonorsRequirements: "eligibilityHonorsRequirements",
                 .finishedAnsweredEveryRoot: "finishedAnsweredEveryRoot",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("advanceRoot"), SwiftTLA.TLAValue.string("cycle"), SwiftTLA.TLAValue.string("directPrefix"), SwiftTLA.TLAValue.string("prefixToRequired"), SwiftTLA.TLAValue.string("continuation"), SwiftTLA.TLAValue.string("advancePrefix"), SwiftTLA.TLAValue.string("done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Terminating", "advancePrefix", "advanceRoot", "answerContinuation", "answerCycle", "answerPrefix", "continuation", "cycle", "directPrefix", "done", "prefixToRequired"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.rootRequestsAreInOrder: .init(file: "LassoCandidateControl.swift", line: 169, column: 5, endLine: 173, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
@@ -1024,16 +1032,19 @@ package struct LassoCandidateControl {
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerCycle(found: let _found_8):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_8) else {
+                SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _found_8: _found_8, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerPrefix(found: let _found_21):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_21) else {
+                SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _found_21: _found_21, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerContinuation(found: let _found_39):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_39) else {
+                SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors3(from: _execution, _found_39: _found_39, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1179,7 +1190,7 @@ package struct LassoCandidateControl {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1708,7 +1719,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("3913f039ce9a5bd241cebd01f05e50aace52c6f84aa26edb58a0848e04daa3b4", _build, [])
+        return ("628c3e7e5996203f73b7ea319dc1756380d11dfe6f081845d0de11ca76a89b89", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1729,32 +1740,38 @@ package struct LassoCandidateControl {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["LassoCandidateControl.swift:LassoCandidateControl:4e3b872ebf616bca"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LassoCandidateControl", "4e3b872ebf616bca")
     }
 
     func _swiftTLAChecks_advanceRoot() throws {
-        try SwiftTLA._when(phase == .advanceRoot)
+        try SwiftTLA._when(phase == .advanceRoot, "phase == .advanceRoot does not hold")
     }
 
     func _swiftTLAChecks_answerCycle(found: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .cycle)
+        try SwiftTLA._when(phase == .cycle, "phase == .cycle does not hold")
     }
 
     func _swiftTLAChecks_answerPrefix(found: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .directPrefix || phase == .prefixToRequired)
+        try SwiftTLA._when(phase == .directPrefix || phase == .prefixToRequired, "phase == .directPrefix || phase == .prefixToRequired does not hold")
     }
 
     func _swiftTLAChecks_answerContinuation(found: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .continuation)
+        try SwiftTLA._when(phase == .continuation, "phase == .continuation does not hold")
     }
 
     func _swiftTLAChecks_advancePrefix() throws {
-        try SwiftTLA._when(phase == .advancePrefix)
+        try SwiftTLA._when(phase == .advancePrefix, "phase == .advancePrefix does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done)
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

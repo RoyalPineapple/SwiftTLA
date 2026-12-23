@@ -163,7 +163,7 @@ package struct ReplayControl {
     var validTraceCount: Bool { traceCount >= 0 }
 
     mutating func answerShape(hasAction: Bool) throws {
-        try SwiftTLA._when(phase == .shape)
+        try SwiftTLA._when(phase == .shape, "phase == .shape does not hold")
         observedAction = hasAction
         if step >= traceCount || ((step == 0) == hasAction) {
             verdict = .malformed
@@ -175,7 +175,7 @@ package struct ReplayControl {
     }
 
     mutating func answerBranch(hasEvidence: Bool, matchesArm: Bool) throws {
-        try SwiftTLA._when(phase == .branch)
+        try SwiftTLA._when(phase == .branch, "phase == .branch does not hold")
         observedBranchEvidence = hasEvidence
         observedBranchMatch = matchesArm
         if hasEvidence && !matchesArm {
@@ -188,7 +188,7 @@ package struct ReplayControl {
     }
 
     mutating func answerDispatch(succeeded: Bool) throws {
-        try SwiftTLA._when(phase == .dispatch)
+        try SwiftTLA._when(phase == .dispatch, "phase == .dispatch does not hold")
         observedDispatch = succeeded
         if succeeded {
             dispatched += 1
@@ -200,7 +200,7 @@ package struct ReplayControl {
     }
 
     mutating func answerConfiguration(matches: Bool) throws {
-        try SwiftTLA._when(phase == .configuration)
+        try SwiftTLA._when(phase == .configuration, "phase == .configuration does not hold")
         observedConfiguration = matches
         if matches {
             configurationsAccepted += 1
@@ -212,7 +212,7 @@ package struct ReplayControl {
     }
 
     mutating func answerSnapshot(matches: Bool) throws {
-        try SwiftTLA._when(phase == .snapshot)
+        try SwiftTLA._when(phase == .snapshot, "phase == .snapshot does not hold")
         observedSnapshot = matches
         if matches {
             matched += 1
@@ -483,6 +483,19 @@ package struct ReplayControl {
                 .branchFailurePrecedesDispatch: "branchFailurePrecedesDispatch",
                 .doneHasVerdict: "doneHasVerdict",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("shape"), SwiftTLA.TLAValue.string("branch"), SwiftTLA.TLAValue.string("dispatch"), SwiftTLA.TLAValue.string("configuration"), SwiftTLA.TLAValue.string("snapshot"), SwiftTLA.TLAValue.string("done")],
+            fixed: [0, 1, 2, 3, 4, 5],
+            claims: [.acceptedChecksFollowTraceOrder: [0, 2, 3, 4, 5], .approvalsRequireMatchingObservations: [0], .arrivalChecksFollowDispatch: [3, 4], .branchFailurePrecedesDispatch: [], .cursorCountsMatchedPrefix: [], .dispatchFollowsPrecedingMatches: [2], .doneHasVerdict: [5], .failureReasonsMatchObservations: [], .successMatchesWholeTrace: [], .terminates: [5]],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("succeeded"), SwiftTLA.TLAValue.string("malformed"), SwiftTLA.TLAValue.string("branchMismatch"), SwiftTLA.TLAValue.string("dispatchFailure"), SwiftTLA.TLAValue.string("configurationMismatch"), SwiftTLA.TLAValue.string("snapshotMismatch")],
+                        fixed: [0, 1, 2, 3, 4, 5, 6],
+                        claims: [.acceptedChecksFollowTraceOrder: [1, 2, 3, 5, 6], .approvalsRequireMatchingObservations: [1, 2], .arrivalChecksFollowDispatch: [], .branchFailurePrecedesDispatch: [3, 4], .cursorCountsMatchedPrefix: [1], .dispatchFollowsPrecedingMatches: [], .doneHasVerdict: [0], .failureReasonsMatchObservations: [2, 3, 4, 5, 6], .successMatchesWholeTrace: [1], .terminates: []],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: [])], texts: ["answerBranch", "answerConfiguration", "answerDispatch", "answerShape", "answerSnapshot", "branch", "branchMismatch", "configuration", "configurationMismatch", "dispatch", "dispatchFailure", "done", "malformed", "pending", "shape", "snapshot", "snapshotMismatch", "succeeded"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorCountsMatchedPrefix: .init(file: "ReplayControl.swift", line: 137, column: 5, endLine: 140, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
@@ -1037,29 +1050,35 @@ package struct ReplayControl {
             switch action {
                 case .answerShape(hasAction: let _hasAction_1):
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasAction_1) else {
-                return []
+            SwiftTLA._noteRefusal("hasAction is not one of its @In values")
+            return []
             }
             return try Self._visitSuccessors0(from: _execution, _hasAction_1: _hasAction_1, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasEvidence_7) else {
+                SwiftTLA._noteRefusal("hasEvidence is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matchesArm_8) else {
+                SwiftTLA._noteRefusal("matchesArm is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _hasEvidence_7: _hasEvidence_7, _matchesArm_8: _matchesArm_8, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerDispatch(succeeded: let _succeeded_15):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_succeeded_15) else {
+                SwiftTLA._noteRefusal("succeeded is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _succeeded_15: _succeeded_15, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerConfiguration(matches: let _matches_21):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_21) else {
+                SwiftTLA._noteRefusal("matches is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors3(from: _execution, _matches_21: _matches_21, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerSnapshot(matches: let _matches_27):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_27) else {
+                SwiftTLA._noteRefusal("matches is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors4(from: _execution, _matches_27: _matches_27, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1201,7 +1220,7 @@ package struct ReplayControl {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1871,7 +1890,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("9f7881648434424bdb1eb0ed67ee2d0b4d978d5b64c3156e38356b04c575c00a", _build, [])
+        return ("0f11acfb904155c45a37c5893256be5f4551af73bd760eedab342fd9ff268827", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1892,28 +1911,34 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ReplayControl.swift:ReplayControl:5333d3cbd4735a79"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ReplayControl", "5333d3cbd4735a79")
     }
 
     func _swiftTLAChecks_answerShape(hasAction: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .shape)
+        try SwiftTLA._when(phase == .shape, "phase == .shape does not hold")
     }
 
     func _swiftTLAChecks_answerBranch(hasEvidence: @autoclosure () -> Bool, matchesArm: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .branch)
+        try SwiftTLA._when(phase == .branch, "phase == .branch does not hold")
     }
 
     func _swiftTLAChecks_answerDispatch(succeeded: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .dispatch)
+        try SwiftTLA._when(phase == .dispatch, "phase == .dispatch does not hold")
     }
 
     func _swiftTLAChecks_answerConfiguration(matches: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .configuration)
+        try SwiftTLA._when(phase == .configuration, "phase == .configuration does not hold")
     }
 
     func _swiftTLAChecks_answerSnapshot(matches: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .snapshot)
+        try SwiftTLA._when(phase == .snapshot, "phase == .snapshot does not hold")
     }
 }
 

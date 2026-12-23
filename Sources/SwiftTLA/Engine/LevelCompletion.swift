@@ -16,19 +16,19 @@ struct LevelCompletion {
     private(set) var limited = false
 
     mutating func reserve(@In([1, 2]) source: Int, @In([1, 2]) target: Int) throws {
-        try SwiftTLA._when(targets[source - 1] == 0)
+        try SwiftTLA._when(targets[source - 1] == 0, "targets[source - 1] == 0 does not hold")
         targets[source - 1] = target
         if firstWriter[target - 1] == 0 { firstWriter[target - 1] = source }
     }
 
     mutating func complete(@In([1, 2]) source: Int, @In([false, true]) violation: Bool) throws {
-        try SwiftTLA._when(targets[source - 1] != 0 && !returned[source - 1])
+        try SwiftTLA._when(targets[source - 1] != 0 && !returned[source - 1], "targets[source - 1] != 0 && !returned[source - 1] does not hold")
         failed[source - 1] = violation
         returned[source - 1] = true
     }
 
     mutating func publish() throws {
-        try SwiftTLA._when(!published && returned[0] && returned[1])
+        try SwiftTLA._when(!published && returned[0] && returned[1], "!published && returned[0] && returned[1] does not hold")
         published = true
         if failed[0] || failed[1] {
             winner = failed[0] ? 1 : 2
@@ -175,6 +175,10 @@ struct LevelCompletion {
                 .distinctTargetsExhaustOneSlot: "distinctTargetsExhaustOneSlot",
                 .laterSourceReservedFirst: "laterSourceReservedFirst",
                 .eventuallyPublished: "eventuallyPublished"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["complete", "publish", "reserve"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.noEarlyPublication: .init(file: "LevelCompletion.swift", line: 45, column: 5, endLine: 47, endColumn: 6, fileID: "SwiftTLA/LevelCompletion.swift"),
@@ -590,18 +594,22 @@ struct LevelCompletion {
                 case .reserve(source: let _source_1, target: let _target_3):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_reserve_0(contains: _source_1) else {
+                SwiftTLA._noteRefusal("source is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_reserve_1(contains: _target_3) else {
+                SwiftTLA._noteRefusal("target is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _source_1: _source_1, _target_3: _target_3, model: _loaded, checking: &context, visit)
             case .complete(source: let _source_7, violation: let _violation_9):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_complete_0(contains: _source_7) else {
+                SwiftTLA._noteRefusal("source is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_complete_1(contains: _violation_9) else {
+                SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _source_7: _source_7, _violation_9: _violation_9, model: _loaded, checking: &context, visit)
@@ -734,7 +742,7 @@ struct LevelCompletion {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1171,7 +1179,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("0284830d06ad174b3af89f1b0f1f689e5f2294c6be2699c471c60682fbc810bd", _build, [])
+        return ("0601acef9a3c76aa1676fb194369f5136596e87ba4931755ea6e551a67b1e874", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1192,22 +1200,28 @@ struct LevelCompletion {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["LevelCompletion.swift:LevelCompletion:2515557be6a156ff"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LevelCompletion", "2515557be6a156ff")
     }
 
     func _swiftTLAChecks_reserve(source: @autoclosure () -> Int, target: @autoclosure () -> Int) throws {
         let source = source()
-        try SwiftTLA._when(targets[source - 1] == 0)
+        try SwiftTLA._when(targets[source - 1] == 0, "targets[source - 1] == 0 does not hold")
     }
 
     func _swiftTLAChecks_complete(source: @autoclosure () -> Int, violation: @autoclosure () -> Bool) throws {
         let source = source()
-        try SwiftTLA._when(targets[source - 1] != 0 && !returned[source - 1])
+        try SwiftTLA._when(targets[source - 1] != 0 && !returned[source - 1], "targets[source - 1] != 0 && !returned[source - 1] does not hold")
     }
 
     func _swiftTLAChecks_publish() throws {
-        try SwiftTLA._when(!published && returned[0] && returned[1])
+        try SwiftTLA._when(!published && returned[0] && returned[1], "!published && returned[0] && returned[1] does not hold")
     }
 }
 

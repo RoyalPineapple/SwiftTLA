@@ -48,6 +48,23 @@ package struct GeneratedSurface: Sendable {
     /// The author's struct, when the model is one: what the generated machine needs to build it and call its methods.
     package var authoredStruct: AuthoredStruct?
 
+    /// What the compiler proved about swapping the cases of a model's plain enums.
+    package struct ValueSymmetry: Sendable {
+        package struct Enumeration: Sendable {
+            /// Each case's formal text, and whether it is a model value rather than text.
+            let cases: [(text: String, modelValue: Bool)]
+            let fixed: [Int]
+            /// The cases each claim names, by the claim's formal name.
+            let claims: [String: [Int]]
+            let choosesAmong: Bool
+            let isSymmetric: Bool
+            /// The Swift names of the settings that are sets of the cases.
+            let settings: [String]
+        }
+        let enums: [Enumeration]
+        let texts: Set<String>?
+    }
+
     package struct AuthoredStruct: Sendable {
         package struct Method: Sendable {
             /// The argument label of each parameter, `nil` for `_`.
@@ -111,12 +128,15 @@ package struct GeneratedSurface: Sendable {
         package var temporalMarks: [String: TemporalMark] = [:]
         /// The `@Invariant` properties that read `previous`, by formal name: claims about moves.
         package var moveClaims: Set<String> = []
+        /// What the compiler proved about swapping the cases of the model's plain enums. Nil when the model was not
+        /// read into a checked model: then a check swaps nothing.
+        package var valueSymmetry: GeneratedSurface.ValueSymmetry?
         package struct TemporalMark {
             /// The `TemporalCondition` case that wraps the leaf.
             let word: String
             /// The Swift name of the `@LeadsTo` start property.
             let source: String?
-            /// Whether the property gives one Bool per id, which the machine reads for each id: `[Customer: Bool]`.
+            /// Whether the property gives one Bool per id, which the machine reads for each id: `TotalMap<Customer, Bool>`.
             let perId: Bool
         }
         var constraintInputs: Set<String> = []

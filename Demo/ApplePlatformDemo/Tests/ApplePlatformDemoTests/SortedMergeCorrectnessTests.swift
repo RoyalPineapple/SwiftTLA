@@ -114,7 +114,7 @@ final class SortedMergeCorrectnessTests: XCTestCase {
     func testMergeThatDropsTheRestOfTheLongerInputStopsShortOfTheEnd() throws {
         typealias Machine = TailDroppingMerge.Machine
         // 1 is merged, the left input is used up, and the defective loop stops before 2. The check of this defect is
-        // in `SortedMergeChecks`; this replays the steps it finds.
+        // in `SortedMergeChecks`; this takes the same steps by hand.
         let configuration = TailDroppingMerge.Configuration(left: [1], right: [2])
         var machine = try Machine.makeMachine(configuration: configuration)
         for action: Machine.Action in [.pick, .append, .pick, .finish] { try machine.step(action) }

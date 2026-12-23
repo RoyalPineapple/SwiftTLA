@@ -25,11 +25,6 @@ struct GroundedLassoTests {
         #expect((witness.prefix + witness.cycle).allSatisfy { $0.state.phase != 3 })
 
         let start = try Machine.makeMachine()
-        let publicReplay = try #require(try graph.replayFairCycle(for: .Escapes, from: start))
-        #expect(publicReplay.witness == witness)
-        #expect(publicReplay.machine.snapshot == witness.cycle.first)
-        #expect(publicReplay.fairness.map(\.isStrong) == [false])
-
         var replay = start
         let scope = try #require(try replay.fairnessConditions().first)
         #expect(!scope.isStrong)
@@ -41,14 +36,6 @@ struct GroundedLassoTests {
         let loopEntry = replay.snapshot
         let wrong: GroundedLasso.Action = .move(from: 1)
         let closing: GroundedLasso.Action = .move(from: 2)
-        let wrongClosing = FairLassoWitness(prefix: witness.prefix, cycle: witness.cycle,
-            prefixActions: witness.prefixActions, cycleActions: [.move(from: 1), wrong])
-        // A consumer using only snapshot pairs or the action name would accept the substitution.
-        #expect(wrongClosing.cycle == witness.cycle)
-        do {
-            _ = try graph.replayConcreteLasso(wrongClosing, from: start)
-            Issue.record("Public replay accepted the wrong argument at the closing edge")
-        } catch CounterexampleReplayError.disabledAction(step: 3) {}
         for (action, state) in zip(witness.cycleActions, witness.cycle.dropFirst()) {
             let action = try #require(action)
             let before = replay.snapshot

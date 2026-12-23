@@ -264,7 +264,7 @@ package struct NumericFold {
 
     /// The step the machine takes once the process has finished: it changes nothing.
     mutating func _swiftTLATerminating() throws {
-        try SwiftTLA._when(_swiftTLAPosition == .finished)
+        try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
@@ -323,6 +323,14 @@ package struct NumericFold {
                 .accumulationMatchesExactPrefix: "accumulationMatchesExactPrefix",
                 .resultMatchesMathematicalSum: "resultMatchesMathematicalSum",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("cancel"), SwiftTLA.TLAValue.string("accumulate"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "accumulate", "cancel"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cancelledOperandsKeepTheirSign: .init(file: "NumericFold.swift", line: 109, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
@@ -608,7 +616,8 @@ package struct NumericFold {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_5, _ControlLocation.location0) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -641,7 +650,8 @@ package struct NumericFold {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_5, _ControlLocation.location1) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -706,6 +716,18 @@ package struct NumericFold {
                 return .`accumulate`
             case .location2:
                 return .finished
+            }
+        }
+        private static func _authoredLocation(_ position: NumericFold.Position)
+            -> _ControlLocation {
+            switch position {
+            case .`cancel`:
+                return .location0
+            case .`accumulate`:
+                return .location1
+            case .finished:
+                return .location2
+
             }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
@@ -891,7 +913,7 @@ package struct NumericFold {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -971,7 +993,7 @@ package struct NumericFold {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             var next = self
             try next.step(action)
@@ -1205,7 +1227,7 @@ package struct NumericFold {
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             return try _formalCall(for: action)
         }
@@ -1327,7 +1349,7 @@ package struct NumericFold {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: NumericFold) throws -> Self {
-            Self(execution: Snapshot(state: State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow), _value_pc_5: _execution._value_pc_5), configuration: configuration)
+            Self(execution: Snapshot(state: State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow), _value_pc_5: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: NumericFold, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> NumericFold {
@@ -1460,7 +1482,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("4488c89d2ff3a3edc3703e2114f128d9e4555fa5a27cb621f88ed106127a05dc", _build, [])
+        return ("c157b0c634371b306c6cd7fda27f388f0d88f4739e8e89ebc4f32a0f19bccdb0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1478,6 +1500,12 @@ package struct NumericFold {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("NumericFold.swift:NumericFold:45e039247990b4f1")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["NumericFold.swift:NumericFold:45e039247990b4f1"]
     }
 
     @_documentation(visibility: internal)

@@ -342,7 +342,7 @@ package struct CheckVerdict {
     }
 
     mutating func record(observed: Observation, explicit: Observation, goal: Bool) throws {
-        try SwiftTLA._when(report == .pending && recorded < maximumRequirements)
+        try SwiftTLA._when(report == .pending && recorded < maximumRequirements, "report == .pending && recorded < maximumRequirements does not hold")
         lastObservation = observed
         lastExplicit = explicit
         lastWasGoal = goal
@@ -358,7 +358,7 @@ package struct CheckVerdict {
     }
 
     mutating func finish() throws {
-        try SwiftTLA._when(report == .pending && recorded == maximumRequirements)
+        try SwiftTLA._when(report == .pending && recorded == maximumRequirements, "report == .pending && recorded == maximumRequirements does not hold")
         firstViolation = Self.firstRank(Claim.violated, in: claims)
         firstUndetermined = Self.firstRank(Claim.undetermined, in: claims)
         report = Self.chooseReport(firstViolation: firstViolation, firstUndetermined: firstUndetermined,
@@ -367,7 +367,7 @@ package struct CheckVerdict {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(report != .pending)
+        try SwiftTLA._when(report != .pending, "report != .pending does not hold")
     }
 
     var failedRequirementDecidesSummary: Bool {
@@ -626,6 +626,34 @@ package struct CheckVerdict {
                 .missingReachabilityWithholdsProof: "missingReachabilityWithholdsProof",
                 .completedReportHasPriority: "completedReportHasPriority",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("satisfied"), SwiftTLA.TLAValue.string("violated"), SwiftTLA.TLAValue.string("undetermined")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("held"), SwiftTLA.TLAValue.string("violated"), SwiftTLA.TLAValue.string("reached"), SwiftTLA.TLAValue.string("notReached"), SwiftTLA.TLAValue.string("undetermined")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("noRequirements"), SwiftTLA.TLAValue.string("metWithinScope"), SwiftTLA.TLAValue.string("failed"), SwiftTLA.TLAValue.string("undetermined")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("held"), SwiftTLA.TLAValue.string("violated"), SwiftTLA.TLAValue.string("deadlock"), SwiftTLA.TLAValue.string("stateLimit"), SwiftTLA.TLAValue.string("undeterminedClaim"), SwiftTLA.TLAValue.string("undeterminedDeadlock")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("notSelected"), SwiftTLA.TLAValue.string("absent"), SwiftTLA.TLAValue.string("present"), SwiftTLA.TLAValue.string("undetermined")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["Terminating", "absent", "deadlock", "failed", "finish", "held", "metWithinScope", "noRequirements", "notReached", "notSelected", "pending", "present", "reached", "record", "satisfied", "stateLimit", "undetermined", "undeterminedClaim", "undeterminedDeadlock", "violated"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.failedRequirementDecidesSummary: .init(file: "CheckVerdict.swift", line: 150, column: 5, endLine: 152, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift"),
@@ -1120,12 +1148,15 @@ package struct CheckVerdict {
             switch action {
                 case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6):
             guard SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation]).contains(_observed_4) else {
-                return []
+            SwiftTLA._noteRefusal("observed is not one of its @In values")
+            return []
             }
             guard SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation]).contains(_explicit_5) else {
+                SwiftTLA._noteRefusal("explicit is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_goal_6) else {
+                SwiftTLA._noteRefusal("goal is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _observed_4: _observed_4, _explicit_5: _explicit_5, _goal_6: _goal_6, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1259,7 +1290,7 @@ package struct CheckVerdict {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1904,7 +1935,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("a34b00773bff88c1ebe6383cdcccee9dae9ab29544ddeb6219ba1e554f5fa6ad", _build, [])
+        return ("38d411645ce0f892cfeec1a960cf11c3a9b8976c2225ed8ac4e232644fe08018", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1925,20 +1956,26 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["CheckVerdict.swift:CheckVerdict:cfa5001b8a352521"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CheckVerdict", "cfa5001b8a352521")
     }
 
     func _swiftTLAChecks_record(observed: @autoclosure () -> Observation, explicit: @autoclosure () -> Observation, goal: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(report == .pending && recorded < maximumRequirements)
+        try SwiftTLA._when(report == .pending && recorded < maximumRequirements, "report == .pending && recorded < maximumRequirements does not hold")
     }
 
     func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(report == .pending && recorded == maximumRequirements)
+        try SwiftTLA._when(report == .pending && recorded == maximumRequirements, "report == .pending && recorded == maximumRequirements does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(report != .pending)
+        try SwiftTLA._when(report != .pending, "report != .pending does not hold")
     }
 }
 

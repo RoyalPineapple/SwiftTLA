@@ -273,6 +273,10 @@ struct GroupJudge {
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [:]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["fair", "judge", "retry", "unfair"])
+        }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "GroupJudge"
         }
@@ -509,6 +513,7 @@ struct GroupJudge {
                 case .judge(group: let _group_7):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_judge_0(contains: _group_7) else {
+                SwiftTLA._noteRefusal("group is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _group_7: _group_7, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -622,7 +627,7 @@ struct GroupJudge {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -888,7 +893,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("15f4a168e03ec392cb2ed5c148063393c688f0801a9903d850b0008edd0180ef", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6053f1f1d8c8af7fe8d40222b8074126c3905f2debd56e293b2975b7e31ba302", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -906,6 +911,12 @@ struct GroupJudge {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("GroupJudge.swift:GroupJudge:d99c68fcb6bd4058")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["GroupJudge.swift:GroupJudge:d99c68fcb6bd4058"]
     }
 
     @_documentation(visibility: internal)

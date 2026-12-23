@@ -46,7 +46,8 @@ extension SystemMachine {
         guard let direct = Spec._direct, let own = direct.ownAction(action) else { return .declined }
         let members = Spec.members
         let counts = layout.memberCounts
-        guard snapshot.queues.isEmpty, counts.count == members.count else { return .declined }
+        // A `@Linked` model at any depth runs on its own actor, through the system machine.
+        guard snapshot.queues.isEmpty, layout.runners.isEmpty, counts.count == members.count else { return .declined }
         let configuration = snapshot.configuration
         var model = Spec.requesting(try Spec.load(SystemModels(members: snapshot.members, configuration: configuration)),
                                     base: 0)

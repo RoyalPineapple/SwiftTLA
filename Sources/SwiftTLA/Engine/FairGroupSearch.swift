@@ -187,7 +187,7 @@ struct FairGroupSearch {
     }
 
     mutating func findFairGroups() throws {
-        try SwiftTLA._when(phase == .ready)
+        try SwiftTLA._when(phase == .ready, "phase == .ready does not hold")
         try splitter.split(Set(1..<nodeCount + 1))
         phase = .searching
     }
@@ -197,7 +197,7 @@ struct FairGroupSearch {
     /// This wants to be `@Process run() { while try await judgeNext() {} }`, but a model that holds members
     /// cannot have a process of its own yet, so the caller drives it, and promises to (`@Fair`).
     mutating func judgeNext() throws {
-        try SwiftTLA._when(phase == .searching && !splitter.asked)
+        try SwiftTLA._when(phase == .searching && !splitter.asked, "phase == .searching && !splitter.asked does not hold")
         if !retry.isEmpty {
             try splitter.split(retry)
             retry = []
@@ -381,6 +381,14 @@ struct FairGroupSearch {
         }
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [:]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("ready"), SwiftTLA.TLAValue.string("searching"), SwiftTLA.TLAValue.string("done")],
+            fixed: [0],
+            claims: [:],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["done", "findFairGroups", "found", "judgeNext", "ready", "searching"])
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "FairGroupSearch"
@@ -809,7 +817,7 @@ struct FairGroupSearch {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1411,6 +1419,9 @@ struct FairGroupSearch {
         public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
             FairGroupSearch._swiftTLAOutputGraph
         }
+        public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+            FairGroupSearch._swiftTLAValueSymmetry
+        }
 
         public static let passthroughs: [SwiftTLA.SystemPassthrough<_SwiftTLASystem>] = [
             SwiftTLA.SystemPassthrough(member: 0, FairGroupSearch.OwnMachine.self, FairGroupSearch.OwnMachine.SystemActions().`findFairGroups`,
@@ -1581,7 +1592,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("60b0abf871f58c30d1ebb07823d4f6b0271c6f05424d0af24fd97267f1bf0f36", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("f9939b7c4d78523174fda0ed2e96ce3711d9d227cca2c7832fe909d46c818127", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1606,16 +1617,22 @@ struct FairGroupSearch {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["FairGroupSearch.swift:FairGroupSearch:5191a92d07ad9465"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("FairGroupSearch", "5191a92d07ad9465")
     }
 
     func _swiftTLAChecks_findFairGroups() throws {
-        try SwiftTLA._when(phase == .ready)
+        try SwiftTLA._when(phase == .ready, "phase == .ready does not hold")
     }
 
     func _swiftTLAChecks_judgeNext() throws {
-        try SwiftTLA._when(phase == .searching && !splitter.asked)
+        try SwiftTLA._when(phase == .searching && !splitter.asked, "phase == .searching && !splitter.asked does not hold")
     }
 
     func _swiftTLAMovedChecks_findFairGroups(_ _swiftTLAMoving: Int) throws {

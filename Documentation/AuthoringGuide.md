@@ -119,7 +119,7 @@ Use `TotalMap` when you know all the keys at the start and every key always has 
 private(set) var scores: TotalMap<Int, Int> = TotalMap(keys: 1...2, repeating: 0)
 
 @Action mutating func score(@In(1...2) player: Int) throws {
-    try #when(scores[player] < 5)
+    try #when(scores[player] < 5, "This player has won")
     scores[player] = scores[player] + 1
 }
 ```
@@ -154,6 +154,7 @@ Rules
 - An action is a `mutating` method that `throws`, marked `@Action`. It’s synchronous: one call is one atomic step, all or nothing (more in “Where sync and async go”).
 - Actions are the only methods that are public and mutating. Everything else that mutates is private.
 - `try #when(condition)` says when the action can run. A failed `#when` anywhere in the body aborts the action: it throws, changes no state and sends no effects, even if it comes after some writes, because actions only commit on completion. Think of `#when` as `guard condition else { throw }`, not `else { return }`: a `return` would keep the earlier writes and count as a step that happened.
+- `try #when(condition, "reason")` gives the reason a person reads when the action is refused. Your app gets it in the error: `send` throws `GeneratedMachineError.noMatchingSuccessor(reason: "reason")`. The reason is optional and encouraged. Without one, the error gives the condition: `count < limit does not hold`. The reason is a plain string literal, and it isn’t part of the model: the check and the TLA+ are the same with or without it.
 - Parameters need a finite domain so the checker can try them all: `@In(1...3)`, `@In(Self.buyers)` or `@In(\Self.attempts)`. An enum that lists its cases needs no `@In`.
 - Actions don’t call other actions. Share code through a private helper.
 - An action reads only its state, its parameters and its `#oneOf` choices, because those are the inputs the checker tries every value of. So no `Date()`, random numbers, UUIDs, globals, `static var`, files or network, and a process awaits only its own steps and procedures.
@@ -163,12 +164,12 @@ Example
 
 ```swift
 @Action mutating func increment() throws {
-    try #when(count < limit)
+    try #when(count < limit, "The counter is full")
     count += 1
 }
 
 @Action mutating func book(@In(Self.seats) seat: Int) throws {
-    try #when(!taken.contains(seat))
+    try #when(!taken.contains(seat), "That seat is taken")
     taken.insert(seat)
 }
 ```
@@ -322,7 +323,7 @@ struct Device {
 
     // Input: the world asks to pair.
     @Action mutating func pairRequested() throws {
-        try #when(!requested && !bound)
+        try #when(!requested && !bound, "Already pairing or paired")
         requested = true
     }
 
@@ -377,7 +378,7 @@ Rules
 - Your app handles every output in one place: `connect { output, state in switch output { … } }`. You get each output as a value with its arguments, and the state right after the step that made it.
 - Inside a step, call `outputs.startCapture()`. The arguments are captured right at that line.
 - Requests go out only after the step commits, in the order the step made them. A step that fails its `#when` sends nothing.
-- The checker writes down every request but never calls your receiver. Checking, replaying or refusing an action never touches the real world.
+- The checker writes down every request but never calls your receiver. Checking or refusing an action never touches the real world.
 - The answer comes back as an ordinary action: the camera’s callback sends `.writerFinished(attempt:)`. Outputs go out, and everything comes back in through actions.
 - Outputs carry only what the machine needs to decide. File URLs, buffers and handles stay in your app.
 
@@ -396,14 +397,14 @@ struct Camera {
     private(set) var recording = false
 
     @Action mutating func record() throws {
-        try #when(!recording && attempt < 2)
+        try #when(!recording && attempt < 2, "Already recording, or out of attempts")
         attempt += 1
         recording = true
         outputs.startWriter(attempt: attempt)
     }
 
     @Action mutating func writerFinished(@In(1...2) attempt: Int) throws {
-        try #when(recording && attempt == self.attempt)
+        try #when(recording && attempt == self.attempt, "Not this recording")
         recording = false
     }
 }
@@ -538,7 +539,7 @@ A handful of small words say where the machine could go more than one way. Every
 
 | Word | Where | Means |
 | --- | --- | --- |
-| `try #when(x)` | in a step | The step can run only when `x` is true |
+| `try #when(x)` | in a step | The step can run only when `x` is true. `try #when(x, "reason")` also says why not, for the app |
 | `let v = try #oneOf(s)` | in a step | Try each member, with one successor (next state) for each. If `s` is empty, there is no successor |
 | `#anyOf(s)` | in a starting value of a  state`var` | The checker starts a run from each member. The app picks one when it makes the machine: `makeMachine(hr: 7)` |
 | `#choose(from: s) { test }` | anywhere | One fixed member that passes the test, the same in each run (TLA+ `CHOOSE`) |
@@ -557,7 +558,7 @@ Example
 
 ```swift
 @Action mutating func serve() throws {
-    try #when(!waiting.isEmpty)
+    try #when(!waiting.isEmpty, "Nobody is waiting")
     let customer = try #oneOf(waiting)   // the checker tries each
     waiting.remove(customer)
     served.insert(customer)
@@ -595,7 +596,7 @@ Rules
 - Invariants, reachables, initials, assumptions, constraints and views run your own Swift property.
 - `@Eventually`, `@AlwaysEventually`, `@EventuallyAlways` and `@LeadsTo` talk about a whole run instead of a single state. [The Infinite Deli](WhatsTrueOverTime.md) shows them on a deli.
 - An `@Invariant` that reads `previous`, the model one move ago, is true on every move: `nowServing >= previous.nowServing`. Only a check reads `previous`.
-- A time mark on `[Id: Bool]` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may also read its ids from state, with a `Bool` or `CaseIterable` key: an id that ever shows up is later there with its Bool true, and an id that never shows up owes nothing.
+- A time mark on `TotalMap<Id, Bool>` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may instead read its ids from state and return `[Id: Bool]`, with a `Bool` or `CaseIterable` key: an id that ever shows up is later there with its Bool true, and an id that never shows up owes nothing.
 - An `@Eventually` claim almost always needs actions to be annotated with an associated fairness (next section). Without it, a run where the machine just stops and nothing ever happens again is a legal run, so the claim fails on it. Fairness tells the checker which steps can’t be put off forever.
 - An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. An `@Action` that forwards to a member takes its own mark. Deliveries to and from linked members, and processes, are fair with no mark (see Fairness).
 - A claim reads state. It never changes it.
@@ -612,11 +613,11 @@ var isWaiting: Bool { phone.state == .waiting }
 @LeadsTo(from: \Self.isWaiting) var requestIsAnswered: Bool { phone.state != .waiting }
 ```
 
-Give different promises separate names. When the same promise applies to many values, return one `Bool` for each. This claim checks every customer:
+Give different promises separate names. When the same promise applies to many values, return a `TotalMap` with one `Bool` for each. This claim checks every customer:
 
 ```swift
-@Eventually var everyoneEats: [Customer: Bool] {
-    Dictionary(uniqueKeysWithValues: Customer.allCases.map { customer in (customer, fed.contains(customer)) })
+@Eventually var everyoneEats: TotalMap<Customer, Bool> {
+    TotalMap { customer in fed.contains(customer) }
 }
 ```
 

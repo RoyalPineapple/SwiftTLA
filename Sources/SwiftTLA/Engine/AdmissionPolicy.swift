@@ -354,7 +354,7 @@ package struct AdmissionPolicy {
     }
 
     mutating func decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         viewFirst = Self.identityBeforeInitialClaims(view: usesView)
         checkInitial = Self.initialClaimsRequired(view: usesView, admitted: stateAdmitted, known: knownIdentity)
         beforeIdentity = Self.successorBeforeIdentity(permitted: actionPermitted, view: usesView)
@@ -592,6 +592,12 @@ package struct AdmissionPolicy {
                 .fingerprintRequiresCompatibleIdentity: "fingerprintRequiresCompatibleIdentity",
                 .probesAndAdmissionsAreIndependent: "probesAndAdmissionsAreIndependent",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = AdmissionPolicy._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.initialOrderAndChecksAreComplete: .init(file: "AdmissionPolicy.swift", line: 163, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
@@ -1056,7 +1062,7 @@ package struct AdmissionPolicy {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1575,7 +1581,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("2cb3ef1e3eb51b6a7c92fbd775da1d8372d6c4968c83faf97413b86d6f2c829c", _build, [])
+        return ("20abfbdb9cc5567ab02a9b38d8d2c08c6b471f641403d868d5d1a075af6cc7fd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1596,12 +1602,18 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["AdmissionPolicy.swift:AdmissionPolicy:81f1db2f0af8c67e"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("AdmissionPolicy", "81f1db2f0af8c67e")
     }
 
     func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 }
 

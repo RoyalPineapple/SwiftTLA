@@ -32,12 +32,27 @@ public func _runCheckInChild<Machine: StateMachine>(
         try PropertySelectionError.check(fairness, of: model, kind: "@Fairness group", among: Machine._fairnessGroupNames)
         // A stop is a finding only for a model with a process: a state where a process has not finished and no step is
         // possible. A state where every process has finished steps to itself, so it is never a stop.
-        let request = CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
-            deadlock: Machine._checksStopping ? .satisfied : nil, view: view, fairness: fairness,
-            starts: { _ in .init(states: try initialMachines(), failures: []) })
-        let initial = try request.initialMachines()
-        let report = try linkedReport(request, initial: initial, claims: claims, maximumStates: maximumStates,
+        func request(_ claims: ClaimSelection<Machine>, stopping: Bool) -> CheckRequest<Machine> {
+            CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
+                deadlock: stopping && Machine._checksStopping ? .satisfied : nil, view: view, fairness: fairness,
+                starts: { _ in .init(states: try initialMachines(), failures: []) })
+        }
+        let whole = request(claims, stopping: true)
+        let initial = try whole.initialMachines()
+        var report: CheckReport
+        // A view already decides which states are the same, so a check with one swaps nothing.
+        if !recovering, view == nil,
+           var swapped = try SwappedCheck(initial: initial, claims: claims, maximumStates: maximumStates,
+                                          request: request) {
+            report = try swapped.report { rest, stopping in
+                try linkedReport(request(rest, stopping: stopping), initial: initial, claims: rest,
+                                 maximumStates: maximumStates, recovering: false)
+            } ?? linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates, recovering: false)
+            report.swapsUnavailable = swapped.unavailable
+        } else {
+            report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,
                                       recovering: recovering)
+        }
         try writeUnbuffered(ReportOutput.text(report), to: 1)
         finishChild(.reported)
     } catch let error as ClaimSelectionError {
@@ -191,6 +206,17 @@ struct ClaimSelection<Machine: StateMachine> {
     /// check the model did not write, such as a wire's capacity.
     static func name(_ property: Machine.Property) -> String {
         Machine.claimSwiftNames[property] ?? Machine.propertyDisplayNames[property] ?? String(describing: property)
+    }
+
+    init(checked: Set<Machine.Property>, failing: Set<Machine.Property>, leftOut: [String]) {
+        self.checked = checked
+        self.failing = failing
+        self.leftOut = leftOut
+    }
+
+    /// The same check of only `subset`: the claims it leaves out were still selected, so they are not left out.
+    func only(_ subset: Set<Machine.Property>) -> Self {
+        .init(checked: checked.intersection(subset), failing: failing.intersection(subset), leftOut: leftOut)
     }
 
     init(model: String, selection: [String], failing: [String] = []) throws(ClaimSelectionError) {
@@ -460,7 +486,7 @@ private func tracedSearch<Machine: StateMachine>(
         _ = try machine.matchedReachabilityProperties(checking: goals)
         guard try machine.satisfiesStateConstraint() else { continue }
         for action in try machine.actionCandidates() {
-            TraceEvent.step(id: id, action: String(describing: action)).write()
+            TraceEvent.step(id: id, action: _reportValue(action)).write()
             var context = CheckingContext(registers: registers, observations: nil, level: level)
             var successors: [Machine] = []
             _ = try machine.visitSuccessors(for: action, checking: &context) { successor in
@@ -469,7 +495,7 @@ private func tracedSearch<Machine: StateMachine>(
             }
             for successor in successors {
                 if Machine.hasActionConstraint {
-                    TraceEvent.actionConstraint(id: id, action: String(describing: action)).write()
+                    TraceEvent.actionConstraint(id: id, action: _reportValue(action)).write()
                 }
                 guard try machine.satisfiesActionConstraint(to: successor, checking: &context) else { continue }
                 try admit(successor, parent: id, action: action, level: level + 1)

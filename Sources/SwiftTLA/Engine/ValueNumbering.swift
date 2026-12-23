@@ -534,7 +534,7 @@ package struct ValueNumbering {
 
     /// The step the machine takes once the process has finished: it changes nothing.
     mutating func _swiftTLATerminating() throws {
-        try SwiftTLA._when(_swiftTLAPosition == .finished)
+        try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
@@ -613,6 +613,14 @@ package struct ValueNumbering {
                 .finishedRunCountsEveryUse: "finishedRunCountsEveryUse",
                 .finishedVisitsExactlyTheRootClosure: "finishedVisitsExactlyTheRootClosure",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextRoot"), SwiftTLA.TLAValue.string("startWalk"), SwiftTLA.TLAValue.string("descend"), SwiftTLA.TLAValue.string("leave"), SwiftTLA.TLAValue.string("number"), SwiftTLA.TLAValue.string("price"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "descend", "leave", "nextRoot", "number", "price", "startWalk"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 232, column: 5, endLine: 242, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
@@ -1048,7 +1056,8 @@ package struct ValueNumbering {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location0) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -1081,7 +1090,8 @@ package struct ValueNumbering {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location1) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -1114,7 +1124,8 @@ package struct ValueNumbering {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location2) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -1147,7 +1158,8 @@ package struct ValueNumbering {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location3) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -1180,7 +1192,8 @@ package struct ValueNumbering {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location4) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -1213,7 +1226,8 @@ package struct ValueNumbering {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location5) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -1286,6 +1300,26 @@ package struct ValueNumbering {
                 return .`price`
             case .location6:
                 return .finished
+            }
+        }
+        private static func _authoredLocation(_ position: ValueNumbering.Position)
+            -> _ControlLocation {
+            switch position {
+            case .`nextRoot`:
+                return .location0
+            case .`startWalk`:
+                return .location1
+            case .`descend`:
+                return .location2
+            case .`leave`:
+                return .location3
+            case .`numberNode`:
+                return .location4
+            case .`price`:
+                return .location5
+            case .finished:
+                return .location6
+
             }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
@@ -1507,7 +1541,7 @@ package struct ValueNumbering {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1619,7 +1653,7 @@ package struct ValueNumbering {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             var next = self
             try next.step(action)
@@ -1989,7 +2023,7 @@ package struct ValueNumbering {
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             return try _formalCall(for: action)
         }
@@ -2239,7 +2273,7 @@ package struct ValueNumbering {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: ValueNumbering) throws -> Self {
-            Self(execution: Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _execution._value_pc_12), configuration: configuration)
+            Self(execution: Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ValueNumbering, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ValueNumbering {
@@ -2448,7 +2482,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("94fe42bcb1bf59600b1487b9d1c84e8b77d2ce35148b43ff4e267c0d8ab7f094", _build, [])
+        return ("1c294b9ae9993c44108027f0919cefcfdd53019fc4c2ff5440cd0c4be9d6dae0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2466,6 +2500,12 @@ package struct ValueNumbering {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ValueNumbering.swift:ValueNumbering:457eae2104a82082")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ValueNumbering.swift:ValueNumbering:457eae2104a82082"]
     }
 
     @_documentation(visibility: internal)

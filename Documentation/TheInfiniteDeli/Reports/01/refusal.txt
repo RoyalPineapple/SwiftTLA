@@ -1,0 +1,1 @@
+noMatchingSuccessor: the machine cannot take this action now. A #when does not hold, an argument is outside its values, or a queue that the action writes to is full.

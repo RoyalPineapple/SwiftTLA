@@ -70,7 +70,7 @@ struct ElementWriteBeforeBranchTests {
                 plain = next
             case nil:
                 #expect(try stepped.successors(for: .tally).isEmpty)
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.step(.tally) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "counts[input[cursor - 1] - 1] <= limit does not hold")) { try stepped.step(.tally) }
                 finished = false
             }
             #expect(PlainTally(stepped.state) == plain)
@@ -101,7 +101,7 @@ struct ElementWriteBeforeBranchTests {
         #expect(bufferAddress(machine.state.counts) == bufferAddress(alias))
         // The third step writes 3 and then fails the late guard at limit 2.
         #expect(try machine.successors(for: .tally).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.tally) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "counts[input[cursor - 1] - 1] <= limit does not hold")) { try machine.step(.tally) }
         #expect(machine.snapshot == before)
         #expect(machine.state.counts == [2, 0])
         #expect(alias == [2, 0])

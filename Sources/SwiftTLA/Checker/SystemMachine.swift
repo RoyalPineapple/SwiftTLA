@@ -232,7 +232,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let queue = snapshot.queues[index]
         let front = SystemScheduling.frontIndex(queued: queue.count)
         let message = front == 0 ? nil : queue[front - 1]
-        let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
+        let taken: [SystemBoxStep]
+        do {
+            taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
+        } catch is ReceiverBusy {
+            // A linked member with members of its own takes a message only between its runs: it waits.
+            return []
+        }
         // A refused message waits, and `NoUnacceptedMessage` fails in this state.
         switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty) {
         case .deliver:
@@ -271,7 +277,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let before = aligned(queues, to: wires)
         let routed = try Spec.route(settled.requests, onto: before, wires: wires)
         guard SystemScheduling.admits(before: before.map(\.count), after: routed.queues.map(\.count),
-                                      capacities: wires.map(\.capacity)) else { return nil }
+                                      capacities: wires.map(\.capacity)) else {
+            RefusalReasons.note("A wire this step sends on is full")
+            return nil
+        }
         return (Self(members: members, queues: routed.queues, configuration: snapshot.configuration), routed.outputs)
     }
 
@@ -305,8 +314,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return try wires.indices.contains { index in
             let queue = snapshot.queues[index]
             let front = SystemScheduling.frontIndex(queued: queue.count)
-            let taken = try wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration,
-                                                            front: front == 0 ? nil : queue[front - 1])
+            let taken: [SystemBoxStep]
+            do {
+                taken = try wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration,
+                                                       front: front == 0 ? nil : queue[front - 1])
+            } catch is ReceiverBusy {
+                // A receiver in the middle of a run has not refused the message: it takes it once the run ends.
+                return false
+            }
             return SystemScheduling.isUnaccepted(queued: queue.count, accepted: !taken.isEmpty)
         }
     }
@@ -383,3 +398,26 @@ private let fixedSystemShapes = Locked<[ObjectIdentifier: any Sendable]>([:])
 private struct Changing: Sendable {}
 
 extension SystemMachine: ScheduledSystem {}
+
+/// A linked member that holds members of its own takes a message only when it is quiet, between two of its runs, as its
+/// actor does. Asked for a message while one of its own inside steps can run, it has not refused the message: the
+/// message waits. `delivery(on:)` waits, and `NoUnacceptedMessage` does not fail.
+struct ReceiverBusy: Error {
+    static func check(_ machine: some StateMachine) throws {
+        if let system = machine as? any QuietReceiver, try !system._takesInputNow { throw ReceiverBusy() }
+    }
+}
+
+/// A system as a linked member: whether it takes an input now.
+protocol QuietReceiver {
+    var _takesInputNow: Bool { get throws }
+}
+
+extension SystemMachine: QuietReceiver {
+    var _takesInputNow: Bool {
+        get throws {
+            var context = CheckingContext(registers: CheckingRegisters())
+            return try !insideSteps(checking: &context).busy
+        }
+    }
+}

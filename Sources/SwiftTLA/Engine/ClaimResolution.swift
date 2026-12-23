@@ -92,14 +92,14 @@ struct ClaimResolution {
     private(set) var pending = false
 
     mutating func start(@In([false, true]) violations: Bool, @In([false, true]) goals: Bool) throws {
-        try SwiftTLA._when(!pending)
+        try SwiftTLA._when(!pending, "!pending does not hold")
         stopOnViolation = violations
         stopOnReachability = goals
         pending = true
     }
 
     mutating func resolve(@In([false, true]) reached: Bool, @In([false, true]) failed: Bool) throws {
-        try SwiftTLA._when(pending)
+        try SwiftTLA._when(pending, "pending does not hold")
         pending = false
         if AdmissionRules.violation(failed: failed, stopping: stopOnViolation) {
             outputs.violation()
@@ -177,6 +177,12 @@ struct ClaimResolution {
         }
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [:]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = ClaimResolution._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "ClaimResolution"
@@ -474,18 +480,22 @@ struct ClaimResolution {
                 case .start(violations: let _violations_1, goals: let _goals_3):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_start_0(contains: _violations_1) else {
+                SwiftTLA._noteRefusal("violations is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_start_1(contains: _goals_3) else {
+                SwiftTLA._noteRefusal("goals is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _violations_1: _violations_1, _goals_3: _goals_3, model: _loaded, checking: &context, visit)
             case .resolve(reached: let _reached_9, failed: let _failed_11):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_resolve_0(contains: _reached_9) else {
+                SwiftTLA._noteRefusal("reached is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_resolve_1(contains: _failed_11) else {
+                SwiftTLA._noteRefusal("failed is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _reached_9: _reached_9, _failed_11: _failed_11, model: _loaded, checking: &context, visit)
@@ -609,7 +619,7 @@ struct ClaimResolution {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -914,7 +924,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("9468dbbf098fcf2c265feea9dc379ddc96ab5e6e98bca4b948da1cc5b60faac0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2a48ea659245c9891254cb621ec275f51dd7c597784ab917f221a4ca2ff551ee", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -935,16 +945,22 @@ struct ClaimResolution {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ClaimResolution.swift:ClaimResolution:cf2bfdeb56b5d49a"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ClaimResolution", "cf2bfdeb56b5d49a")
     }
 
     func _swiftTLAChecks_start(violations: @autoclosure () -> Bool, goals: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(!pending)
+        try SwiftTLA._when(!pending, "!pending does not hold")
     }
 
     func _swiftTLAChecks_resolve(reached: @autoclosure () -> Bool, failed: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(pending)
+        try SwiftTLA._when(pending, "pending does not hold")
     }
 }
 

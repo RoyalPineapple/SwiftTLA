@@ -193,7 +193,7 @@ extension SystemMachine {
         for (index, member) in members.enumerated() {
             if let call = try member.formalCall(snapshot.members[index], action) { return call }
         }
-        throw GeneratedMachineError.noMatchingSuccessor
+        throw GeneratedMachineError.noMatchingSuccessor(reason: "No part of the model takes \(action)")
     }
 
     // MARK: Claims
@@ -323,14 +323,35 @@ extension SystemMachine {
         throws -> [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] {
         var result: [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] = [:]
         for claim in Spec.claims where checking.contains(claim.property) {
-            guard case .temporal(let formula) = claim.kind else { continue }
-            let read: @Sendable (SystemSnapshot, SystemSnapshot) throws -> TemporalCondition<Bool> = { state, nextState in
-                try _authoredTemporal(in: state, nextState: nextState) { try formula(Self.model(at: $0)) }
+            switch claim.kind {
+            case .temporal(let formula): result[claim.property] = try condition(formula)
+            case .temporalPerId(let ids):
+                result[claim.property] = .all(try ids(Self.model(at: snapshot)).map { try condition($0.formula) })
+            case .invariant, .reachable, .refinement: continue
             }
-            result[claim.property] = _authoredTemporalCondition(try read(snapshot, snapshot), read)
         }
         for (index, member) in Spec.members.enumerated() {
             try result.merge(member.temporal(snapshot.members[index], checking, index)) { first, _ in first }
+        }
+        return result
+    }
+
+    private func condition(_ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty)
+        throws -> TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool> {
+        let read: @Sendable (SystemSnapshot, SystemSnapshot) throws -> TemporalCondition<Bool> = { state, nextState in
+            try _authoredTemporal(in: state, nextState: nextState) { try formula(Self.model(at: $0)) }
+        }
+        return _authoredTemporalCondition(try read(snapshot, snapshot), read)
+    }
+
+    public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] {
+        var result: [Property: [String]] = [:]
+        for claim in Spec.claims where checking.contains(claim.property) {
+            guard case .temporalPerId(let ids) = claim.kind else { continue }
+            result[claim.property] = try ids(Self.model(at: snapshot)).map(\.id)
+        }
+        for (index, member) in Spec.members.enumerated() {
+            try result.merge(member.temporalIds(snapshot.members[index], checking)) { first, _ in first }
         }
         return result
     }
@@ -379,6 +400,31 @@ extension SystemMachine {
 
     public func hasSameConfiguration(as other: Self) -> Bool { configuration == other.configuration }
 
+    // MARK: Swaps
+
+    /// The plugin's facts for the whole model when it recorded them: it read the model with its members, wires and
+    /// claims together. Otherwise every member's facts together: a claim of the system's own then has no facts, so a
+    /// check never swaps values for it, except the queue claims, which count messages and so are unchanged by any swap.
+    public func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property> {
+        let members = Spec.members
+        // A caller's address on a queue names a member's role as text.
+        let roles = Set(members.map(\.role))
+        if let record = Spec._valueSymmetry {
+            let facts = record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames,
+                                     settings: try configuration.formalParameters())
+            return .init(enums: facts.enums, texts: facts.texts?.union(roles))
+        }
+        let parts = try members.indices.map { try members[$0].valueSymmetry(snapshot.members[$0]) }
+        let combined = ValueSymmetryModelFacts.combining(parts, texts: roles)
+        let queueClaims = [Spec.queueOverfill, Spec.unacceptedMessage].compactMap { $0 }
+        return .init(enums: combined.enums.map { facts in
+            var claims = facts.claims
+            for claim in queueClaims { claims[claim] = [] }
+            return .init(cases: facts.cases, fixed: facts.fixed, claims: claims, choosesAmong: facts.choosesAmong,
+                         isSymmetric: facts.isSymmetric, settings: facts.settings)
+        }, texts: combined.texts)
+    }
+
     // MARK: Reports
 
     /// Each box's fields under its role, and each queue as `_queue_role_effect`.
@@ -416,7 +462,7 @@ extension SystemMachine {
         var fields = try members.indices.flatMap { try members[$0].fields(snapshot.members[$0]) }
         for (position, wire) in Self.wires(for: snapshot.members).enumerated() {
             let name = wire.path(in: members) + (wire.carried == nil ? ".outputs" : ".inputs")
-            let waiting = try snapshot.queues[position].map { try wire.message($0, in: members).label }
+            let waiting = try snapshot.queues[position].map { try wire.message($0, in: members).text }
             fields.append((name: name + " waiting", value: "[" + waiting.joined(separator: ", ") + "]"))
         }
         return fields
@@ -428,8 +474,8 @@ extension SystemMachine {
         let members = Spec.members
         var parts = try members.indices.flatMap { try members[$0].describe(snapshot.members[$0], prefix) }
         for (position, wire) in wires(for: snapshot.members).enumerated() where !snapshot.queues[position].isEmpty {
-            parts.append(prefix + wire.senderRole(in: members) + "." + wire.effect + " waits: "
-                + snapshot.queues[position].map(\.signature).joined(separator: ", "))
+            let messages = try snapshot.queues[position].map { try wire.message($0, in: members).text }
+            parts.append(prefix + wire.path(in: members) + " waits: " + messages.joined(separator: ", "))
         }
         return parts
     }

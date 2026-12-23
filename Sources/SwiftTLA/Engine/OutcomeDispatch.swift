@@ -193,7 +193,7 @@ package struct OutcomeDispatch {
     }
 
     mutating func visit(@In([false, true]) succeeds: Bool) throws {
-        try SwiftTLA._when(phase == .visiting && visited < alternatives)
+        try SwiftTLA._when(phase == .visiting && visited < alternatives, "phase == .visiting && visited < alternatives does not hold")
         visited += 1
         observations.append(succeeds)
         if succeeds {
@@ -205,13 +205,13 @@ package struct OutcomeDispatch {
     }
 
     mutating func finish() throws {
-        try SwiftTLA._when(phase == .visiting && visited == alternatives)
+        try SwiftTLA._when(phase == .visiting && visited == alternatives, "phase == .visiting && visited == alternatives does not hold")
         phase = .done
         outcome = Self.classify(successes: successes, failures: failures)
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(phase == .done) }
+    mutating func Terminating() throws { try SwiftTLA._when(phase == .done, "phase == .done does not hold") }
 
     var saturatedCountIsCorrect: Bool {
         let successful = observations.filter { succeeds in succeeds }.count
@@ -394,6 +394,19 @@ package struct OutcomeDispatch {
                 .onlyOneSuccessIsSelected: "onlyOneSuccessIsSelected",
                 .emptyOrAmbiguousAreDistinguished: "emptyOrAmbiguousAreDistinguished",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("missing"), SwiftTLA.TLAValue.string("one"), SwiftTLA.TLAValue.string("ambiguous"), SwiftTLA.TLAValue.string("failed")],
+            fixed: [0, 1, 2, 3],
+            claims: [.emptyOrAmbiguousAreDistinguished: [0, 2], .failuresPrecedeAllSuccesses: [3], .firstFailureWasVisited: [], .onlyOneSuccessIsSelected: [1], .saturatedCountIsCorrect: [], .terminates: [], .visitsEveryAlternativeBeforeFinishing: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("visiting"), SwiftTLA.TLAValue.string("done")],
+                        fixed: [0, 1],
+                        claims: [.emptyOrAmbiguousAreDistinguished: [1], .failuresPrecedeAllSuccesses: [1], .firstFailureWasVisited: [], .onlyOneSuccessIsSelected: [1], .saturatedCountIsCorrect: [], .terminates: [1], .visitsEveryAlternativeBeforeFinishing: [1]],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: [])], texts: ["Terminating", "ambiguous", "done", "failed", "finish", "missing", "one", "visit", "visiting"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.saturatedCountIsCorrect: .init(file: "OutcomeDispatch.swift", line: 93, column: 5, endLine: 97, endColumn: 6, fileID: "SwiftTLA/OutcomeDispatch.swift"),
@@ -797,6 +810,7 @@ package struct OutcomeDispatch {
                 case .visit(succeeds: let _succeeds_2):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_visit_0(contains: _succeeds_2) else {
+                SwiftTLA._noteRefusal("succeeds is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _succeeds_2: _succeeds_2, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -926,7 +940,7 @@ package struct OutcomeDispatch {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1400,7 +1414,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("0eb3cc9114a2263473ea7fe03c898ddc8e9580384f6892b0417326b538bec1ca", _build, [])
+        return ("4a62c30f876b1a829209740edc048950728dfad5f73b067ae1dd7b76fc460b5f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1421,20 +1435,26 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["OutcomeDispatch.swift:OutcomeDispatch:72b682f426b833b8"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("OutcomeDispatch", "72b682f426b833b8")
     }
 
     func _swiftTLAChecks_visit(succeeds: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .visiting && visited < alternatives)
+        try SwiftTLA._when(phase == .visiting && visited < alternatives, "phase == .visiting && visited < alternatives does not hold")
     }
 
     func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(phase == .visiting && visited == alternatives)
+        try SwiftTLA._when(phase == .visiting && visited == alternatives, "phase == .visiting && visited == alternatives does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done)
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

@@ -172,15 +172,9 @@ struct RootShortestStopTests {
         try #require(steps.count == 2)
         let turn = try #require(steps[1].turn)
 
-        // The recorded choice identifies one live outcome of the same process action.
-        let replay = try witness.replay(from: root) { machine, action in
-            let outcomes = try machine.turnOutcomes(action, inputOnly: false)
-            let matching = try outcomes.filter {
-                try $0.machine._recordedTurn(action, from: machine.snapshot, to: $0.machine.snapshot) == turn
-            }
-            machine = try MachineRun<Machine>.only(matching).machine
-        }
-        let stopped = replay.machine
+        // The recorded turn is the second choice's turn, and that choice leaves the process stopped.
+        let stopped = choices[1].machine
+        #expect(try stopped._recordedTurn(choices[1].action, from: root.snapshot, to: stopped.snapshot) == turn)
         let unfinished = try stopped._hasUnfinishedProcess
         let moves = try stopped.successors()
         let isStopped = try stopped._isStopped(hasSuccessor: !moves.isEmpty)
@@ -192,7 +186,14 @@ struct RootShortestStopTests {
         let violation = try SwiftTLATesting.CheckReport(model: safety.name, search: longer, describedBy: root, claims: selection)
         #expect(violation.outcome == .violated("neverFinished"))
         #expect(violation.trace?.steps.count == 3)
-        let finished = try violation.replay(on: Machine.self)
+        guard case .counterexample(let longerWitness) = longer.outcome else {
+            Issue.record("Expected the invariant to fail")
+            return
+        }
+        var finished = root
+        for step in longerWitness.trace.dropFirst() {
+            finished = try #require(finished.successors().first { $0.machine.snapshot == step.state }?.machine)
+        }
         let model = try finished._systemModel()
         let stillRunning = try finished._hasUnfinishedProcess
         let remaining = try finished.successors()

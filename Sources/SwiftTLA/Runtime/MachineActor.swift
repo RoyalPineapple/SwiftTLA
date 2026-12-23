@@ -95,23 +95,6 @@ public actor MachineActor<Machine: ActorMachine> {
 
     private let shared: SharedMachine<Machine>
     private let handler: Handler?
-    /// Replay takes the recorded startup turns itself, members' steps included: no member actor or external inbox can
-    /// race it.
-    private init(replaying machine: Machine) {
-        shared = SharedMachine(machine)
-        handler = nil
-    }
-
-    package static func replay<Spec>(_ plan: SystemReplay<Spec>) async throws -> Machine where Machine == SystemMachine<Spec> {
-        try await Self(replaying: plan.start).runReplay(plan)
-    }
-
-    private func runReplay<Spec>(_ plan: SystemReplay<Spec>) throws -> Machine where Machine == SystemMachine<Spec> {
-        var machine = shared.machine
-        try plan.run(&machine)
-        return machine
-    }
-
     /// Makes the actor and runs the model's inside steps until none can run, so a process is at its first wait when
     /// the actor is returned. The initializer is `async` so that it runs on the actor: a reply sent through the inbox
     /// during startup waits until the whole startup run has ended. If the startup run stops after a committed step,

@@ -135,9 +135,17 @@ public protocol StateMachine: Sendable {
     /// The view's value at `snapshot`, as the TLA+ export writes it.
     @_documentation(visibility: internal)
     func _viewProjection(_ view: Int, of snapshot: Snapshot, atLevel level: Int) throws -> TLAStateProjection
+    /// What the compiler proved about swapping the cases of the model's plain enums, read with this machine's
+    /// configuration.
+    @_documentation(visibility: internal)
+    func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property>
 }
 
 extension StateMachine {
+    /// A machine the compiler wrote no facts for swaps nothing.
+    @_documentation(visibility: internal)
+    public func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property> { .unknown }
+
     /// A machine whose claims are each made once.
     public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] { [:] }
 
@@ -255,12 +263,17 @@ public protocol CheckableModel {
     static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { get }
     @_documentation(visibility: internal)
     static var _swiftTLADeclaration: (name: String, digest: String)? { get }
+    /// What the SwiftTLAGate plugin's reading of the whole module proved about swapping the model's values. The macro
+    /// sees one declaration, so a model that names a type declared elsewhere gets its facts from here.
+    @_documentation(visibility: internal)
+    static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { get }
 }
 
 extension CheckableModel {
     public static var _swiftTLAGateRecorded: Bool { false }
     public static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { nil }
     public static var _swiftTLADeclaration: (name: String, digest: String)? { nil }
+    public static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { nil }
 }
 
 /// The plugin extends this type with a property named for the model's module. An
@@ -270,6 +283,7 @@ extension CheckableModel {
 public struct SwiftTLAGateRecord: Sendable {
     public init() {}
     public subscript(dynamicMember module: String) -> [String] { [] }
+    public subscript(dynamicMember module: String) -> [String: ValueSymmetryRecord] { [:] }
 }
 
 /// The public types chosen by an executable model declaration.
@@ -352,24 +366,6 @@ extension ParameterlessGeneratedModel {
 extension StateMachine {
     public func successor(for action: Action, matching target: Snapshot) throws -> Self? {
         try successors().first { $0.action == action && $0.machine.snapshot == target }?.machine
-    }
-
-    /// Follows the recorded action and complete snapshot through the matching successors.
-    /// A matching successor can be selected even when a public send would be ambiguous.
-    public func replay(_ witness: SafetyCounterexample<Self>) throws -> Self {
-        guard let start = witness.trace.first, start.action == nil, start.state == snapshot,
-              hasSameConfiguration(as: witness.configurationSource) else {
-            throw ExplorationError.replayMismatch(step: 0)
-        }
-        var current = self
-        for step in witness.transitions {
-            guard let action = step.action,
-                  let next = try current.successor(for: action, matching: step.after) else {
-                throw ExplorationError.replayMismatch(step: step.id)
-            }
-            current = next
-        }
-        return current
     }
 
     /// Checks the selected properties and optional deadlocks from this machine's current snapshot.
@@ -1031,7 +1027,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         identityEvidence: ValidationIdentityEvidence? = nil, checkingContextAccess: NativeCheckingContextAccess? = nil,
         stateComparison: NativeStateComparison, searchIdentity: NativeSearchIdentity) throws {
         guard !capture.initialIDs.isEmpty else { throw ExplorationError.noInitialStates }
-        guard TemporalEvidence.identityIsValid(required: stateComparison == .fingerprint64 || searchIdentity == .view,
+        guard TemporalEvidence.identityIsValid(required: stateComparison == .fingerprint64 || searchIdentity != .fullSnapshot,
             available: identityEvidence != nil) else { throw ExplorationError.configurationMismatch }
         if let enabledness {
             guard enabledness.count == fairness.count,
@@ -1161,57 +1157,6 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     private func isReported(_ snapshot: Machine.Snapshot) -> Bool {
         ids.index(forKey: snapshot) != nil || safetyViolations.index(forKey: snapshot) != nil
             || reachabilityResults.values.contains(.reached(snapshot))
-    }
-}
-
-/// A checked fair lasso whose prefix and one closed traversal matched public execution.
-/// Fairness is relative to the original check's selected scopes. Nil actions in the witness are formal stutters.
-public struct PublicFairCycleReplayEvidence<Machine: PublicDispatchMachine>: Sendable {
-    public let machine: Machine
-    public let witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>
-    public let fairness: [CheckReport<Machine>.FairnessScope]
-
-    fileprivate init(machine: Machine, witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>,
-                     fairness: [CheckReport<Machine>.FairnessScope]) {
-        self.machine = machine
-        self.witness = witness
-        self.fairness = fairness
-    }
-}
-
-extension ReachabilityGraph where Machine: PublicDispatchMachine {
-    /// Replays the checked fair prefix and one cycle on the supplied machine, including the closing edge.
-    /// Returns nil when a fair cycle or its enabledness evidence is unavailable. Explicit actions call public `step`.
-    public func replayFairCycle(for property: Machine.Property, from start: Machine) throws -> PublicFairCycleReplayEvidence<Machine>? {
-        guard let analysis = temporalResults[property], analysis.status == .violated,
-              analysis.reason == .violatingFairLasso, let witness = analysis.witness, fairnessFailure == nil,
-              selectedFairness.isEmpty || fairnessEnabledness != nil else { return nil }
-        let current = try replayConcreteLasso(witness, from: start)
-        return .init(machine: current, witness: witness, fairness: selectedFairness.map(CheckReport<Machine>.FairnessScope.init))
-    }
-
-    /// Validates complete snapshots and action labels for a prefix and one closed traversal.
-    package func replayConcreteLasso(
-        _ witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>, from start: Machine
-    ) throws -> Machine {
-        // A0 → B1 → terminal A2 looks cyclic under VIEW. Require the complete closing snapshot and replay the closing edge.
-        // [Compiler invariants](../../SwiftTLACompiler/README.md#concrete-replay)
-        guard !witness.prefix.isEmpty, let cycleStart = witness.cycle.first,
-              witness.prefixActions.count == witness.prefix.count - 1,
-              !witness.cycleActions.isEmpty, witness.cycleActions.count == witness.cycle.count - 1,
-              witness.prefix.last == cycleStart, witness.cycle.last == cycleStart else {
-            throw CounterexampleReplayError.malformedTrace(step: 0)
-        }
-        var current = start
-        let prefix = witness.prefixActions.count
-        try current.replaySteps(configuration: machine, count: 1 + prefix + witness.cycleActions.count,
-                                hasCommand: { $0 > 0 }, action: { _, index in
-            index <= prefix ? witness.prefixActions[index - 1] : witness.cycleActions[index - prefix - 1]
-        }, applying: { machine, action, _ in try machine.step(action) }) { machine, _, _, index in
-            let expected = index <= prefix ? witness.prefix[index] : witness.cycle[index - prefix]
-            return machine.snapshot == expected
-        }
-        return current
     }
 }
 

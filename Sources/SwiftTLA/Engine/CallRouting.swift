@@ -46,21 +46,21 @@ struct CallRouting {
     private(set) var replaced = false
 
     mutating func askFirst() throws {
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2))
+        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2), "AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2) does not hold")
         try first.begin(at: 1)
         inbox.append(1)
     }
 
     mutating func askSecond() throws {
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2))
+        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2), "AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2) does not hold")
         try second.begin(at: 2)
         inbox.append(2)
     }
 
     mutating func serve() throws {
-        try SwiftTLA._when(!inbox.isEmpty)
+        try SwiftTLA._when(!inbox.isEmpty, "!inbox.isEmpty does not hold")
         let depth = reply == 0 ? 0 : 1
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1))
+        try SwiftTLA._when(AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1), "AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1) does not hold")
         let caller = inbox[0]
         if winner == 0 { winner = caller }
         reply = caller
@@ -68,7 +68,7 @@ struct CallRouting {
     }
 
     mutating func replace() throws {
-        try SwiftTLA._when(!replaced)
+        try SwiftTLA._when(!replaced, "!replaced does not hold")
         try first.remove()
         replaced = true
         inbox = inbox.map { caller in AdmissionRules.retiresCaller(sameRole: caller == 1, sameCopy: true) ? -1 : caller }
@@ -77,7 +77,7 @@ struct CallRouting {
     }
 
     mutating func deliver() throws {
-        try SwiftTLA._when(reply != 0)
+        try SwiftTLA._when(reply != 0, "reply != 0 does not hold")
         if reply == 1 {
             try first.receive(from: 1, recipient: 1, value: winner == 1)
         } else if reply == 2 {
@@ -151,6 +151,12 @@ struct CallRouting {
         }
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [:]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = CallRouting._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "CallRouting"
@@ -662,7 +668,7 @@ struct CallRouting {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1185,6 +1191,9 @@ struct CallRouting {
         public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
             CallRouting._swiftTLAOutputGraph
         }
+        public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+            CallRouting._swiftTLAValueSymmetry
+        }
 
         public static let passthroughs: [SwiftTLA.SystemPassthrough<_SwiftTLASystem>] = [
             SwiftTLA.SystemPassthrough(member: 0, CallRouting.OwnMachine.self, CallRouting.OwnMachine.SystemActions().`askFirst`,
@@ -1368,7 +1377,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("ccedbe067ae5d04996334c34d3731f567b649685abc050518d92769613d99ee8", _build, [CallSlot.self, CallSlot.self])
+        return ("18a7cb89d28891c6f258cc7f6ed87766edfd72adb06245d083428fd8c01c08ed", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1393,30 +1402,36 @@ struct CallRouting {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["CallRouting.swift:CallRouting:8fdb1e6062f9e80e"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CallRouting", "8fdb1e6062f9e80e")
     }
 
     func _swiftTLAChecks_askFirst() throws {
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2))
+        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2), "AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2) does not hold")
     }
 
     func _swiftTLAChecks_askSecond() throws {
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2))
+        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2), "AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2) does not hold")
     }
 
     func _swiftTLAChecks_serve() throws {
-        try SwiftTLA._when(!inbox.isEmpty)
+        try SwiftTLA._when(!inbox.isEmpty, "!inbox.isEmpty does not hold")
         let depth = reply == 0 ? 0 : 1
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1))
+        try SwiftTLA._when(AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1), "AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1) does not hold")
     }
 
     func _swiftTLAChecks_replace() throws {
-        try SwiftTLA._when(!replaced)
+        try SwiftTLA._when(!replaced, "!replaced does not hold")
     }
 
     func _swiftTLAChecks_deliver() throws {
-        try SwiftTLA._when(reply != 0)
+        try SwiftTLA._when(reply != 0, "reply != 0 does not hold")
     }
 
     func _swiftTLAMovedChecks_askFirst(_ _swiftTLAMoving: Int) throws {

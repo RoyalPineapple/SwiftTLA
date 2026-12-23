@@ -67,7 +67,7 @@ package struct GlobalFreezePolicy {
     }
 
     mutating func decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         admitted = Self.permits(firstHits: firstHits, changed: changed, level: successorLevel)
         result = admitted ? Self.recordedHits(firstHits: firstHits, containsGoal: containsGoal, level: successorLevel) : firstHits
         finished = true
@@ -246,6 +246,10 @@ package struct GlobalFreezePolicy {
                 .existingHitsNeverChange: "existingHitsNeverChange",
                 .admittedMoveRecordsExactlyNewHits: "admittedMoveRecordsExactlyNewHits",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["decide"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.admissibleExactlyWhenFrozenFieldsMatch: .init(file: "GlobalFreezePolicy.swift", line: 79, column: 5, endLine: 83, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
@@ -645,7 +649,7 @@ package struct GlobalFreezePolicy {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -990,7 +994,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("6beaa56f1ba1689f4e302b4e36b8d9ed0cf65a4ee3aa42fa23438f95fca84e89", _build, [])
+        return ("490b0121c14884cb55d75b215f6b88aed338165b6d5f7f9facb4765f039d3c91", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1011,12 +1015,18 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["GlobalFreezePolicy.swift:GlobalFreezePolicy:105dd87993d21386"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("GlobalFreezePolicy", "105dd87993d21386")
     }
 
     func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 }
 

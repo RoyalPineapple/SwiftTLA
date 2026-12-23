@@ -204,4 +204,41 @@ struct ProcessMemberModelTests {
                     "\(error)")
         }
     }
+
+    /// The own part's process runs on a machine without the members or their doors, so a step that sends through a
+    /// linked member's door used to be left out of it, and the generated code did not compile. It is refused at the step.
+    @Test("A holder's process step that sends to a linked member is refused at the step")
+    func linkedDoorInStepIsRefused() {
+        let source = """
+            @TLAModel
+            struct Truck {
+                @Outputs enum Output: Hashable, Sendable { case arrived }
+                private(set) var called = false
+                @Action mutating func call() { called = true }
+            }
+
+            @TLAModel
+            struct Dispatcher {
+                @Linked var truck = Truck()
+                private(set) var orders = 0
+                @Action mutating func order() { orders += 1 }
+                @Process private static func run() async throws {
+                    while true { try await dispatch() }
+                }
+                @Step private mutating func dispatch() throws {
+                    try #when(orders > 0)
+                    orders -= 1
+                    try $truck.send(.call)
+                }
+                @Outputs(of: \\Self.$truck)
+                private mutating func truckSaid(_ output: Truck.Output) {}
+            }
+            """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: "Dispatcher")
+            Issue.record("Dispatcher compiled")
+        } catch {
+            #expect(String(describing: error).contains("The process step 'dispatch' uses a member of 'Dispatcher'"), "\(error)")
+        }
+    }
 }

@@ -91,7 +91,7 @@ invocation: one transition, nothing more. It returns `Void`. Read
 `machine.state` after success and save any fields you need before stepping.
 `try machine.send(action)` accepts a public `@Action` input and then runs the
 machine until it is idle. Use `step(_:)` to commit a particular internal turn
-when inspecting or replaying execution. Sending an internal turn throws
+when inspecting execution. Sending an internal turn throws
 `GeneratedMachineError.noMatchingSuccessor`. See [Use the machine in an app](#use-the-machine-in-an-app).
 Use `try await actor.send(action)` for an actor-owned machine.
 
@@ -103,7 +103,7 @@ order. The checker can retain both authored occurrences.
 
 | Result of evaluating the invocation | `step` |
 | --- | --- |
-| Zero successors | Throws `GeneratedMachineError.noMatchingSuccessor`. |
+| Zero successors | Throws `GeneratedMachineError.noMatchingSuccessor(reason:)`, with the reason of the first `#when` that said no (its condition, `count < 2 does not hold`, when it has no reason of its own), or what else stopped the step. |
 | One distinct successor | Commits that complete snapshot. |
 | Several distinct successors | Throws `GeneratedMachineError.ambiguousAction`. |
 | An overflow, a missing dictionary key or a failed `precondition` | Stops the program with the ordinary Swift trap. |

@@ -131,7 +131,7 @@ package struct ExactExplorationVerdict {
     }
 
     mutating func assess(reason: Limit) throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         limit = reason
         applies = Self.scopeLimitApplies(reason, projected: projected, fingerprints: fingerprints, exhaustiveStarts: exhaustiveStarts,
             configuredStarts: configuredStarts, startsMatch: startsMatch, exhausted: exhausted, excluded: excluded)
@@ -142,7 +142,7 @@ package struct ExactExplorationVerdict {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(finished) }
+    mutating func Terminating() throws { try SwiftTLA._when(finished, "finished does not hold") }
 
     var limitsDescribeEvidence: Bool {
         !finished || ((limit == .projected ? applies == projected : true)
@@ -321,6 +321,14 @@ package struct ExactExplorationVerdict {
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.limitsDescribeEvidence: "limitsDescribeEvidence",
                 .terminates: "terminates"]
+        }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("projected"), SwiftTLA.TLAValue.string("fingerprints"), SwiftTLA.TLAValue.string("starts"), SwiftTLA.TLAValue.string("stopped"), SwiftTLA.TLAValue.string("excluded"), SwiftTLA.TLAValue.string("traversalDependent"), SwiftTLA.TLAValue.string("unavailable"), SwiftTLA.TLAValue.string("propertiesNotSelected"), SwiftTLA.TLAValue.string("propertiesUndetermined"), SwiftTLA.TLAValue.string("deadlockNotSelected"), SwiftTLA.TLAValue.string("deadlockUndetermined")],
+            fixed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            claims: [.limitsDescribeEvidence: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], .terminates: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["Terminating", "assess", "deadlockNotSelected", "deadlockUndetermined", "excluded", "fingerprints", "projected", "propertiesNotSelected", "propertiesUndetermined", "starts", "stopped", "traversalDependent", "unavailable"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.limitsDescribeEvidence: .init(file: "ExactExplorationVerdict.swift", line: 92, column: 5, endLine: 103, endColumn: 6, fileID: "SwiftTLA/ExactExplorationVerdict.swift")]
@@ -624,7 +632,8 @@ package struct ExactExplorationVerdict {
             switch action {
                 case .assess(reason: let _reason_14):
             guard SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit]).contains(_reason_14) else {
-                return []
+            SwiftTLA._noteRefusal("reason is not one of its @In values")
+            return []
             }
             return try Self._visitSuccessors0(from: _execution, _reason_14: _reason_14, configuration: configuration, model: _loaded, checking: &context, visit)
             case .Terminating:
@@ -746,7 +755,7 @@ package struct ExactExplorationVerdict {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1112,7 +1121,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("690e1d4c46d5cd0cf74d8385d52c9167446e76baeb69d3180dac89da486d8647", _build, [])
+        return ("60b70e8d058a185a042fb635a71733be52d038e4898422f2229848ac4289a454", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1133,16 +1142,22 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ExactExplorationVerdict.swift:ExactExplorationVerdict:f203f25be8a8bdee"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ExactExplorationVerdict", "f203f25be8a8bdee")
     }
 
     func _swiftTLAChecks_assess(reason: @autoclosure () -> Limit) throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

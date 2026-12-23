@@ -523,6 +523,7 @@ struct ModelReader {
         // Each member: its helpers and claims carried in, and its starting state.
         var holding = Holding()
         holding.requiredLinks = requirements.compactMapValues { members[$0] }
+        var refusedMember = false
         for declared in owned {
             let (name, field, member, node, queues) = (declared.name, declared.field, declared.member, declared.node, declared.queues)
             do throws(Refusal) {
@@ -566,9 +567,6 @@ struct ModelReader {
                         let label = Name("\(name).\(setting.name.swift).domain", tla: "\(name)_\(setting.name.tla ?? setting.name.swift)_domain")
                         claims.append(.init(name: label, role: .assumption, condition: condition, span: at))
                     }
-                }
-                guard member.model.temporals.isEmpty else {
-                    throw expressions.refuse(node, "A member with temporal claims is not exported to TLA+ yet.")
                 }
                 guard !member.model.actions.contains(where: { !$0.queriedActions.isEmpty }),
                     !member.model.helpers.contains(where: { !$0.value.queriedActions.isEmpty }),
@@ -628,9 +626,47 @@ struct ModelReader {
                         displayLabel: claim.name.displayLabel), role: claim.role, condition: condition, span: claim.span,
                         origin: .member(field: field, owner: member.model.name, claim: id, origin: claim.origin)))
                 }
+                // A member's claim about runs is a claim about the holder's runs, which take the member's steps with the holder's.
+                for temporal in member.model.temporals {
+                    guard !declared.copies else {
+                        throw expressions.refuse(node, "`\(temporal.name.swift)` of `\(name)` is a temporal claim; "
+                            + "a temporal claim of copies is not exported to TLA+ yet.")
+                    }
+                    guard outputs.map({ output in !temporal.shape.conditions.contains { $0.readFields.contains(output) } }) ?? true else {
+                        throw expressions.refuse(node, "`\(temporal.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
+                    }
+                    let parameters = temporal.parameters.map { Model.Helper.Parameter(name: $0.name, type: $0.type) }
+                    func carried(_ shape: Model.Temporal.Shape) throws(Refusal) -> Model.Temporal.Shape {
+                        func moved(_ value: Expr) -> Expr { held.carried(value, parameters: parameters, &scope) }
+                        switch shape {
+                        case .always(let one): return .always(moved(one))
+                        case .eventually(let one): return .eventually(moved(one))
+                        case .alwaysEventually(let one): return .alwaysEventually(moved(one))
+                        case .eventuallyAlways(let one): return .eventuallyAlways(moved(one))
+                        case .leadsTo(let from, let to): return .leadsTo(moved(from), moved(to))
+                        case .eventuallyIfEver(let from, let to): return .eventuallyIfEver(moved(from), moved(to))
+                        case .conditional(let test, let yes, let no): return .conditional(moved(test), then: try carried(yes), else: try carried(no))
+                        case .alwaysStep:
+                            throw expressions.refuse(node, "`\(temporal.name.swift)` of `\(name)` looks at steps; "
+                                + "a member's claim about steps is not exported to TLA+ yet.")
+                        }
+                    }
+                    let domains = temporal.parameters.map { parameter -> Model.Parameter in
+                        guard case .members(let ids) = parameter.domain else { return parameter }
+                        return .init(name: parameter.name, type: parameter.type, domain: .members(held.carried(ids, &scope)), span: parameter.span)
+                    }
+                    temporals.append(.init(name: Name("\(name).\(temporal.name.swift)", tla: "\(name)_\(temporal.name.tla ?? temporal.name.swift)",
+                        displayLabel: temporal.name.displayLabel), parameters: domains, shape: try carried(temporal.shape), span: temporal.span))
+                }
                 holding.owned[held.name] = held
-            } catch { refusals.append(error) }
+            } catch {
+                refusals.append(error)
+                refusedMember = true
+            }
         }
+        // Without the member the holder's start, sends and output handler cannot be read; each would only repeat the
+        // member's refusal.
+        guard !refusedMember else { return nil }
 
         for (role, method) in handlers {
             guard let held = holding.owned[role] else {
@@ -1085,23 +1121,30 @@ struct ModelReader {
             claimIndices[checks[variable.id]!.member] = claims.count
             return .init(name: label, role: .step, condition: swapped, span: expressions.span(variable))
         }
-        /// A claim made once for each of a fixed set of ids: the set is the claim's one parameter, and the Bool the
-        /// dictionary gives each id is the condition about it.
         /// A claim per id: one parameter for the ids, the Bool for one id, and, when the ids are read from state,
         /// whether that id is present.
         func perId(
-            _ body: CodeBlockItemListSyntax, _ variable: VariableDeclSyntax, _ label: Name, key: TypeSyntax,
-            reader: ExprReader, comesAndGoes: Bool
+            _ body: CodeBlockItemListSyntax, _ variable: VariableDeclSyntax, _ label: Name,
+            result: Gate.PerIdClaim.Result, reader: ExprReader, role: Gate.CheckingRole
         ) throws(Refusal) -> (parameters: [Model.Parameter], condition: Expr, present: Expr?) {
+            let isFixed: Bool, key: TypeSyntax
+            switch result {
+            case .fixed(let type): (isFixed, key) = (true, type)
+            case .fromState(let type):
+                guard role == .eventually else { throw expressions.refuse(body, Gate.PerIdClaim.fixedForm) }
+                (isFixed, key) = (false, type)
+            }
             let keyType = try types.read(key)
-            let read = try LocalFunctions.value(
-                of: body, at: variable, name: label, result: .dictionary(keyType, .bool), reader: reader, scope: &scope)
+            var read = try LocalFunctions.value(
+                of: body, at: variable, name: label, result: isFixed ? .totalMap(keyType, .bool) : .dictionary(keyType, .bool),
+                reader: reader, scope: &scope)
+            // A `TotalMap` is a dictionary whose keys are closed.
+            if isFixed, case .apply(.fixedDomain, let inputs) = read.kind, let entries = inputs.first { read = entries }
             guard case .dictionaryFrom(let id, let ids, let value) = read.kind else {
                 throw expressions.refuse(body, Gate.PerIdClaim.form)
             }
             let span = expressions.span(variable)
-            let isFixed = fixed(ids)
-            guard isFixed || comesAndGoes else { throw expressions.refuse(body, Gate.PerIdClaim.fixedForm) }
+            guard fixed(ids) == isFixed else { throw expressions.refuse(body, Gate.PerIdClaim.fixedForm) }
             let domain: Model.Domain
             if isFixed {
                 domain = .members(ids)
@@ -1166,9 +1209,9 @@ struct ModelReader {
                 var parameters: [Model.Parameter] = []
                 var condition: Expr
                 var present: Expr?
-                if let type = variable.bindings.first?.typeAnnotation?.type, let key = Gate.PerIdClaim.key(of: type) {
+                if let type = variable.bindings.first?.typeAnnotation?.type, let result = Gate.PerIdClaim.Result(type) {
                     (parameters, condition, present) = try perId(
-                        body, variable, label, key: key, reader: reader, comesAndGoes: check.role == .eventually)
+                        body, variable, label, result: result, reader: reader, role: check.role)
                 } else {
                     condition = try LocalFunctions.value(of: body, at: variable, name: label, result: .bool, reader: reader, scope: &scope)
                 }
