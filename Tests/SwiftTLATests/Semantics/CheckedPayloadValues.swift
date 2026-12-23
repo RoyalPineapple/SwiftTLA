@@ -42,7 +42,7 @@ struct ArrayQueue {
 
 @TLAModel
 struct ReplySender {
-    @Outputs enum Output: Sendable {
+    @Outputs enum Output: Hashable, Sendable {
         case bytes(value: [Int])
         case note(value: String)
     }

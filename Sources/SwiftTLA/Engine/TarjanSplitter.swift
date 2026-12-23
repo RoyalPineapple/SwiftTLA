@@ -39,22 +39,25 @@ struct TarjanSplitter {
             }
         }
         typealias Declaration = Output
-        /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
-        /// action of the model holding it calls requests as itself.
-        struct _ModelBinding {
-            private let _requester: SwiftTLA.TLAValue.IntegerLiteralType
-            private let _arriving: [SwiftTLA.TransitionEffectObservation]?
-            init(_requester: SwiftTLA.TLAValue.IntegerLiteralType, arriving: [SwiftTLA.TransitionEffectObservation]?) {
-                self._requester = _requester
-                self._arriving = arriving
+        /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
+        /// one takes them right after each call into it returns; the machine takes a top model's after each step.
+        struct _ModelBinding: Sendable, SwiftTLA._OutputBinding {
+            var _said: [Output] = []
+            init() {
             }
-            struct _Request {
-                let wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType
+            mutating func `split`(`into` _arg0: [Set<Int>]) {
+        _said.append(Output.`split`(into: _arg0))
             }
-            @discardableResult func `split`(`into` _arg0: [Set<Int>]) -> _Request {
-        let request = SwiftTLA.TransitionEffectObservation(Output.`split`(into: _arg0), named: "split",
+            static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
+                OutputRequests._observation(output)
+            }
+        }
+        /// One output as the checker and the wires carry it.
+        static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
+            switch output {
+            case .`split`(into: let _arg0):
+        return SwiftTLA.TransitionEffectObservation(Output.`split`(into: _arg0), named: "split",
             fields: [.init("into", _arg0)])
-        return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
             }
         }
         static func _output(_ request: SwiftTLA.TransitionEffectObservation) throws -> Output {
@@ -64,7 +67,7 @@ struct TarjanSplitter {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "90b2b6128858e8bd1dad247a111d5a5052248eab90d36a8c7df499cdbeabff9d"
+            "113195264f6e3ac88f993e2ed05183874ac60df24406e4d588b426ca84900e87"
         }
     }
     let nodeCount: Int
@@ -361,12 +364,30 @@ struct TarjanSplitter {
     }
 
     private var outputs: OutputRequests._ModelBinding {
-        let _: OutputRequests.Declaration.Type = Output.self
-        return .init(_requester: _swiftTLARequester, arriving: _swiftTLAArriving)
+        get {
+            _swiftTLAOutputs
+        }
+        _modify {
+            yield &_swiftTLAOutputs
+        }
+    }
+
+    var _swiftTLAOutputs = OutputRequests._ModelBinding()
+
+    /// What the move into this state said, in order. Only the checker knows it: read it in an @Invariant.
+    var lastOutputs: [Output] {
+        guard let _arriving = _swiftTLAArriving else {
+            preconditionFailure("`lastOutputs` is what the move into this state said. Read it only in an @Invariant.")
+        }
+        return _arriving.map {
+            try! OutputRequests._output($0)
+        }
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
+    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
+    /// actions (`_systemRequesting`). A trace names the `@Outputs` method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
     private static func takeRequest() async throws {
@@ -856,6 +877,8 @@ struct TarjanSplitter {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`split`(___binder_4_1_20_0_4_0_1_0_s0_3))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
                 let candidate = Snapshot(state: State(asked: _next.asked, nodes: _next.nodes, index: _next.index, lowlink: _next.lowlink, next: _next.next, slot: _next.slot, reached: _next.reached, base: _next.base, order: _next.order, tried: _next.tried, stack: _next.stack, height: _next.height, path: _next.path, groups: _next.groups), _value__swiftTLA_effects_14: _effects, _value_pc_15: state._value_pc_15)
@@ -885,6 +908,8 @@ struct TarjanSplitter {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`takeRequest`())
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
                 let _to: _ControlLocation
                     _to = _ControlLocation.location1
@@ -915,6 +940,8 @@ struct TarjanSplitter {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`startWalk`()))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
                 let _to: _ControlLocation
                     if SwiftTLA._handedValue(_turn) {
@@ -949,6 +976,8 @@ struct TarjanSplitter {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`walk`()))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
                 let _to: _ControlLocation
                     if SwiftTLA._handedValue(_turn) {
@@ -983,6 +1012,8 @@ struct TarjanSplitter {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`answer`())
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
                 let _to: _ControlLocation
                     _to = _ControlLocation.location0
@@ -1009,6 +1040,8 @@ struct TarjanSplitter {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
                 let candidate = Snapshot(state: State(asked: _next.asked, nodes: _next.nodes, index: _next.index, lowlink: _next.lowlink, next: _next.next, slot: _next.slot, reached: _next.reached, base: _next.base, order: _next.order, tried: _next.tried, stack: _next.stack, height: _next.height, path: _next.path, groups: _next.groups), _value__swiftTLA_effects_14: state._value__swiftTLA_effects_14, _value_pc_15: state._value_pc_15)
@@ -1921,7 +1954,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("b1ada240af560026e92039d8001b3446a9111d01eefd22400a4f8b628041b151", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ba850f12541bb16aaf3e553ebd386825bf6fcf7f9590d3051596f196f7bf017d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1989,4 +2022,7 @@ extension TarjanSplitter {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }
     }
+}
+
+extension TarjanSplitter: SwiftTLA._SaysOutputs {
 }

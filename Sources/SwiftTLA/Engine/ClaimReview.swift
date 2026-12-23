@@ -66,47 +66,55 @@ struct ClaimReview {
             }
         }
         typealias Declaration = Output
-        /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
-        /// action of the model holding it calls requests as itself.
-        struct _ModelBinding {
-            private let _requester: SwiftTLA.TLAValue.IntegerLiteralType
-            private let _arriving: [SwiftTLA.TransitionEffectObservation]?
-            init(_requester: SwiftTLA.TLAValue.IntegerLiteralType, arriving: [SwiftTLA.TransitionEffectObservation]?) {
-                self._requester = _requester
-                self._arriving = arriving
+        /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
+        /// one takes them right after each call into it returns; the machine takes a top model's after each step.
+        struct _ModelBinding: Sendable, SwiftTLA._OutputBinding {
+            var _said: [Output] = []
+            init() {
             }
-            struct _Request {
-                let wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType
+            mutating func `reachability`() {
+        _said.append(Output.`reachability`)
             }
-            @discardableResult func `reachability`() -> _Request {
-        let request = SwiftTLA.TransitionEffectObservation(Output.`reachability`, named: "reachability",
+            mutating func `invariants`() {
+                _said.append(Output.`invariants`)
+            }
+            mutating func `temporal`() {
+                _said.append(Output.`temporal`)
+            }
+            mutating func `violation`() {
+                _said.append(Output.`violation`)
+            }
+            mutating func `goal`() {
+                _said.append(Output.`goal`)
+            }
+            mutating func `keepGoing`() {
+                _said.append(Output.`keepGoing`)
+            }
+            static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
+                OutputRequests._observation(output)
+            }
+        }
+        /// One output as the checker and the wires carry it.
+        static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
+            switch output {
+            case .`reachability`:
+        return SwiftTLA.TransitionEffectObservation(Output.`reachability`, named: "reachability",
             fields: [])
-        return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
-            }
-            @discardableResult func `invariants`() -> _Request {
-                let request = SwiftTLA.TransitionEffectObservation(Output.`invariants`, named: "invariants",
+            case .`invariants`:
+                return SwiftTLA.TransitionEffectObservation(Output.`invariants`, named: "invariants",
                     fields: [])
-                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
-            }
-            @discardableResult func `temporal`() -> _Request {
-                let request = SwiftTLA.TransitionEffectObservation(Output.`temporal`, named: "temporal",
+            case .`temporal`:
+                return SwiftTLA.TransitionEffectObservation(Output.`temporal`, named: "temporal",
                     fields: [])
-                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
-            }
-            @discardableResult func `violation`() -> _Request {
-                let request = SwiftTLA.TransitionEffectObservation(Output.`violation`, named: "violation",
+            case .`violation`:
+                return SwiftTLA.TransitionEffectObservation(Output.`violation`, named: "violation",
                     fields: [])
-                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
-            }
-            @discardableResult func `goal`() -> _Request {
-                let request = SwiftTLA.TransitionEffectObservation(Output.`goal`, named: "goal",
+            case .`goal`:
+                return SwiftTLA.TransitionEffectObservation(Output.`goal`, named: "goal",
                     fields: [])
-                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
-            }
-            @discardableResult func `keepGoing`() -> _Request {
-                let request = SwiftTLA.TransitionEffectObservation(Output.`keepGoing`, named: "keepGoing",
+            case .`keepGoing`:
+                return SwiftTLA.TransitionEffectObservation(Output.`keepGoing`, named: "keepGoing",
                     fields: [])
-                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
             }
         }
         static func _output(_ request: SwiftTLA.TransitionEffectObservation) throws -> Output {
@@ -116,7 +124,7 @@ struct ClaimReview {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "0afb722f0802e9755ac08b8bb4033684216e1b0100bc637f6273084f35bbbadf"
+            "3ff14343d66b9f314b49ce093b8c90ae58b67ad53cc0c5d17b6103b469c58eaf"
         }
     }
 
@@ -131,9 +139,8 @@ struct ClaimReview {
             _inspection = newValue
         }
         _modify {
-            let _start = SwiftTLA._ownedOutputsStart()
             yield &_inspection
-            _swiftTLATakeOutputs_inspection(since: _start)
+            _swiftTLATakeOutputs_inspection()
         }
     }
 
@@ -149,9 +156,8 @@ struct ClaimReview {
             _resolution = newValue
         }
         _modify {
-            let _start = SwiftTLA._ownedOutputsStart()
             yield &_resolution
-            _swiftTLATakeOutputs_resolution(since: _start)
+            _swiftTLATakeOutputs_resolution()
         }
     }
 
@@ -236,12 +242,30 @@ struct ClaimReview {
     }
 
     private var outputs: OutputRequests._ModelBinding {
-        let _: OutputRequests.Declaration.Type = Output.self
-        return .init(_requester: _swiftTLARequester, arriving: _swiftTLAArriving)
+        get {
+            _swiftTLAOutputs
+        }
+        _modify {
+            yield &_swiftTLAOutputs
+        }
+    }
+
+    var _swiftTLAOutputs = OutputRequests._ModelBinding()
+
+    /// What the move into this state said, in order. Only the checker knows it: read it in an @Invariant.
+    var lastOutputs: [Output] {
+        guard let _arriving = _swiftTLAArriving else {
+            preconditionFailure("`lastOutputs` is what the move into this state said. Read it only in an @Invariant.")
+        }
+        return _arriving.map {
+            try! OutputRequests._output($0)
+        }
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
+    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
+    /// actions (`_systemRequesting`). A trace names the `@Outputs` method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
     public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
@@ -426,6 +450,8 @@ struct ClaimReview {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`begin`(excluded: _excluded_1, redirected: _redirected_3, violations: _violations_5, goals: _goals_7))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
                 let candidate = Snapshot(state: State(), _value__swiftTLA_effects_0: _effects)
@@ -451,6 +477,8 @@ struct ClaimReview {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`observedGoal`(found: _found_10))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
                 let candidate = Snapshot(state: State(), _value__swiftTLA_effects_0: _effects)
@@ -476,6 +504,8 @@ struct ClaimReview {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`safety`(violation: _violation_13))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
                 let candidate = Snapshot(state: State(), _value__swiftTLA_effects_0: _effects)
@@ -501,6 +531,8 @@ struct ClaimReview {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`probed`())
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
                 let candidate = Snapshot(state: State(), _value__swiftTLA_effects_0: _effects)
@@ -976,20 +1008,32 @@ struct ClaimReview {
 
     private var _swiftTLAIsIdle = false
 
-    private mutating func _swiftTLATakeOutputs_inspection(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
-        for _output in SwiftTLA._takeOwnedOutputs(since: _start, requester: _inspection._swiftTLARequester) {
+    private mutating func _swiftTLATakeOutputs_inspection() {
+        guard !_inspection._swiftTLAOutputs._said.isEmpty else {
+            return
+        }
+        let _said = _inspection._swiftTLAOutputs._said
+        _inspection._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
+        for _output in _said {
+            SwiftTLA._observeTakenOutput(_output, of: _inspection._swiftTLAOutputs, requester: _inspection._swiftTLARequester)
             do {
-                try SwiftTLA._authoredStep(`inspected`(try ClaimInspection.Machine._liveOutput(_output)))
+                try SwiftTLA._authoredStep(`inspected`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error)
             }
         }
     }
 
-    private mutating func _swiftTLATakeOutputs_resolution(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
-        for _output in SwiftTLA._takeOwnedOutputs(since: _start, requester: _resolution._swiftTLARequester) {
+    private mutating func _swiftTLATakeOutputs_resolution() {
+        guard !_resolution._swiftTLAOutputs._said.isEmpty else {
+            return
+        }
+        let _said = _resolution._swiftTLAOutputs._said
+        _resolution._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
+        for _output in _said {
+            SwiftTLA._observeTakenOutput(_output, of: _resolution._swiftTLAOutputs, requester: _resolution._swiftTLARequester)
             do {
-                try SwiftTLA._authoredStep(`resolved`(try ClaimResolution.Machine._liveOutput(_output)))
+                try SwiftTLA._authoredStep(`resolved`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error)
             }
@@ -1574,6 +1618,14 @@ struct ClaimReview {
             return _system
         }
 
+        public static func _said(_ _model: inout ClaimReview) -> (requester: Int, said: [SwiftTLA.TransitionEffectObservation]) {
+        defer {
+            _model._swiftTLAOutputs._said.removeAll()
+        }
+        return (_model._swiftTLARequester,
+                _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation))
+        }
+
         public static func perform(_ _action: OwnAction, moving _moving: Int, on _model: inout ClaimReview) throws {
             switch _action {
             case .`begin`(let _0, let _1, let _2, let _3):
@@ -1731,7 +1783,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("8b55849a9cca2a075ac1acc8f7eb246bd48336a6d3c150c22d0297188c35c04b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("62641f891b007e935ba631bd36250ffe48e0912af17b2a450fdd36aa37f8ac9f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1821,4 +1873,7 @@ extension ClaimReview {
     init(_swiftTLALoading _swiftTLAState: State) {
 
     }
+}
+
+extension ClaimReview: SwiftTLA._SaysOutputs {
 }

@@ -147,9 +147,9 @@ public protocol _SaysOutputs {
 @_documentation(visibility: internal)
 @inlinable
 public func _takeSaid<Model: _SaysOutputs>(_ model: inout Model) -> [TransitionEffectObservation] {
-    guard !model._swiftTLAOutputs.said.isEmpty else { return [] }
-    defer { model._swiftTLAOutputs.said.removeAll(keepingCapacity: true) }
-    return model._swiftTLAOutputs.said.map(Model._Outputs._observation)
+    guard !model._swiftTLAOutputs._said.isEmpty else { return [] }
+    defer { model._swiftTLAOutputs._said.removeAll(keepingCapacity: true) }
+    return model._swiftTLAOutputs._said.map(Model._Outputs._observation)
 }
 
 /// A model without an `@Outputs` enum says nothing. The generated code names the concrete model, so Swift picks
@@ -165,7 +165,7 @@ public func _dropOwnedOutputs<Member>(_ member: inout Member) {}
 
 @_documentation(visibility: internal)
 @inlinable
-public func _dropOwnedOutputs<Member: _SaysOutputs>(_ member: inout Member) { member._swiftTLAOutputs.said.removeAll() }
+public func _dropOwnedOutputs<Member: _SaysOutputs>(_ member: inout Member) { member._swiftTLAOutputs._said.removeAll() }
 
 /// A false `assert` in the machine's copy of an author's step, which stops before the program would.
 struct AssertionFailure: Error {
@@ -327,7 +327,7 @@ public func _authoredResult<Result>(_ result: Result) throws -> Result { result 
 @_documentation(visibility: internal)
 public protocol _OutputBinding {
     associatedtype Output
-    var said: [Output] { get set }
+    var _said: [Output] { get set }
     static func _observation(_ output: Output) -> TransitionEffectObservation
 }
 

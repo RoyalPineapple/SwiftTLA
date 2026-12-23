@@ -15,9 +15,8 @@ struct CallRouting {
             _first = newValue
         }
         _modify {
-            let _start = SwiftTLA._ownedOutputsStart()
             yield &_first
-            _swiftTLATakeOutputs_first(since: _start)
+            _swiftTLATakeOutputs_first()
         }
     }
 
@@ -33,9 +32,8 @@ struct CallRouting {
             _second = newValue
         }
         _modify {
-            let _start = SwiftTLA._ownedOutputsStart()
             yield &_second
-            _swiftTLATakeOutputs_second(since: _start)
+            _swiftTLATakeOutputs_second()
         }
     }
 
@@ -845,10 +843,12 @@ struct CallRouting {
 
     private var _swiftTLAIsIdle = false
 
-    private mutating func _swiftTLATakeOutputs_first(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
+    private mutating func _swiftTLATakeOutputs_first() {
+        SwiftTLA._dropOwnedOutputs(&_first)
     }
 
-    private mutating func _swiftTLATakeOutputs_second(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
+    private mutating func _swiftTLATakeOutputs_second() {
+        SwiftTLA._dropOwnedOutputs(&_second)
     }
 
     /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
@@ -1313,6 +1313,8 @@ struct CallRouting {
             return _system
         }
 
+
+
         public static func perform(_ _action: OwnAction, moving _moving: Int, on _model: inout CallRouting) throws {
             switch _action {
             case .`askFirst`:
@@ -1377,7 +1379,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("18a7cb89d28891c6f258cc7f6ed87766edfd72adb06245d083428fd8c01c08ed", _build, [CallSlot.self, CallSlot.self])
+        return ("c2eb097bc7f366fbb36c46ca6e6252e3bed67bccfe766ba0cfc852dba63611b6", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

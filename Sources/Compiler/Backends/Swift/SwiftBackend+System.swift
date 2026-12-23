@@ -547,9 +547,9 @@ extension SwiftBackend {
             // What the member said is on the member, typed: each goes to the author's method as it is.
             return """
             private mutating func _swiftTLATakeOutputs_\(member.handle)() {
-                guard !_\(member.handle)._swiftTLAOutputs.said.isEmpty else { return }
-                let _said = _\(member.handle)._swiftTLAOutputs.said
-                _\(member.handle)._swiftTLAOutputs.said.removeAll(keepingCapacity: true)
+                guard !_\(member.handle)._swiftTLAOutputs._said.isEmpty else { return }
+                let _said = _\(member.handle)._swiftTLAOutputs._said
+                _\(member.handle)._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
                 for _output in _said {
                     SwiftTLA._observeTakenOutput(_output, of: _\(member.handle)._swiftTLAOutputs, requester: _\(member.handle)._swiftTLARequester)
                     do {
@@ -692,9 +692,9 @@ extension SwiftBackend {
 
             \(saysOwnOutputs(system) ? """
             public static func _said(_ _model: inout \(typeName)) -> (requester: Int, said: [SwiftTLA.TransitionEffectObservation]) {
-                defer { _model._swiftTLAOutputs.said.removeAll() }
+                defer { _model._swiftTLAOutputs._said.removeAll() }
                 return (_model._swiftTLARequester,
-                        _model._swiftTLAOutputs.said.map(type(of: _model._swiftTLAOutputs)._observation))
+                        _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation))
             }
             """ : "")
 
@@ -749,9 +749,9 @@ extension SwiftBackend {
 
             private mutating func _swiftTLATakeOutputs_\(member.handle)() {
                 for _id in SwiftTLA._sortedCopyIDs(\(storage).keys) {
-                    guard !\(storage)[_id]!._swiftTLAOutputs.said.isEmpty else { continue }
-                    let _said = \(storage)[_id]!._swiftTLAOutputs.said
-                    \(storage)[_id]!._swiftTLAOutputs.said.removeAll(keepingCapacity: true)
+                    guard !\(storage)[_id]!._swiftTLAOutputs._said.isEmpty else { continue }
+                    let _said = \(storage)[_id]!._swiftTLAOutputs._said
+                    \(storage)[_id]!._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
                     let _requester = \(storage)[_id]!._swiftTLARequester
                     for _output in _said {
                         SwiftTLA._observeTakenOutput(_output, of: \(storage)[_id]!._swiftTLAOutputs, requester: _requester)

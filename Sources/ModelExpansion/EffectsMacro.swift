@@ -62,7 +62,7 @@ extension EffectsExpansion {
             let constructor = "\(name).`\(methodName)`" + (values.isEmpty ? "" : "(\(values.joined(separator: ", ")))")
             modelMethods.append("""
             \(access)mutating func `\(methodName)`(\(inputs.joined(separator: ", "))) {
-                said.append(\(constructor))
+                _said.append(\(constructor))
             }
             """)
             observations.append("""
@@ -106,7 +106,7 @@ extension EffectsExpansion {
             /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
             /// one takes them right after each call into it returns; the machine takes a top model's after each step.
             \(access)struct _ModelBinding: Sendable, SwiftTLA._OutputBinding {
-                \(access)var said: [\(name)] = []
+                \(access)var _said: [\(name)] = []
                 \(access)init() {}
                 \(modelMethods.joined(separator: "\n"))
                 \(access)static func _observation(_ output: \(name)) -> SwiftTLA.TransitionEffectObservation {
