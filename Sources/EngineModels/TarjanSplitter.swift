@@ -25,14 +25,24 @@ struct TarjanSplitter {
 
     private(set) var asked = false
     private(set) var nodes: Set<Int> = []
-    /// Per state, 0 until the walk reaches it, then the order it was reached in.
+    /// Per state, the order the walk reached it in, counted over every request; reached in this request when above
+    /// `base`. A request never clears the tables, so it costs the states it asks about, not every state.
     private(set) var index: [Int] = []
     private(set) var lowlink: [Int] = []
     /// Per state, the next edge it will read.
     private(set) var next: [Int] = []
+    /// Per state, its slot on the stack when the walk reached it.
+    private(set) var slot: [Int] = []
     private(set) var reached = 0
-    /// The states of groups not yet done, in the order they were reached.
+    /// `reached` when the request came.
+    private(set) var base = 0
+    /// The request's states in state order, and how many of them a walk has been tried from.
+    private(set) var order: [Int] = []
+    private(set) var tried = 0
+    /// The states of groups not yet done, in the order they were reached, are the first `height` of `stack`; the
+    /// slots above are left over and get written again.
     private(set) var stack: [Int] = []
+    private(set) var height = 0
     /// The walk from its start to the state it is at.
     private(set) var path: [Int] = []
     private(set) var groups: [Set<Int>] = []
@@ -42,11 +52,16 @@ struct TarjanSplitter {
         try #when(!asked)
         asked = true
         self.nodes = nodes
-        index = (0..<nodeCount).map { _ in 0 }
-        lowlink = (0..<nodeCount).map { _ in 0 }
-        next = (0..<nodeCount).map { state in offsets[state] }
-        reached = 0
-        stack = []
+        if index.count != nodeCount {
+            index = (0..<nodeCount).map { _ in 0 }
+            lowlink = (0..<nodeCount).map { _ in 0 }
+            next = (0..<nodeCount).map { _ in 0 }
+            slot = (0..<nodeCount).map { _ in 0 }
+        }
+        base = reached
+        order = (1..<nodeCount + 1).filter { state in nodes.contains(state) }
+        tried = 0
+        height = 0
         path = []
         groups = []
     }
@@ -65,32 +80,35 @@ struct TarjanSplitter {
         try #when(asked)
     }
 
-    /// Starts a walk at the first state not yet reached, if any.
+    /// Tries the next state of the request, in state order: a walk starts there unless an earlier walk reached it.
+    /// Returns false when every state has been tried.
     @Step private mutating func startWalk() -> Bool {
-        let fresh = (1..<nodeCount + 1).filter { state in nodes.contains(state) && index[state - 1] == 0 }
-        if fresh.isEmpty { return false }
-        reach(fresh[0])
+        if tried == order.count { return false }
+        let state = order[tried]
+        tried += 1
+        if index[state - 1] <= base { reach(state) }
         return true
     }
 
     /// One move of the walk. Returns whether the walk goes on.
     @Step private mutating func walk() -> Bool {
+        if path.isEmpty { return false }
         let state = path[path.count - 1]
         if next[state - 1] < offsets[state] {
             let target = targets[next[state - 1]]
             next[state - 1] += 1
-            if nodes.contains(target) && index[target - 1] == 0 {
+            if nodes.contains(target) && index[target - 1] <= base {
                 reach(target)
-            } else if stack.contains(target) && index[target - 1] < lowlink[state - 1] {
+            } else if isOnStack(target) && index[target - 1] < lowlink[state - 1] {
                 lowlink[state - 1] = index[target - 1]
             }
         } else {
             if lowlink[state - 1] == index[state - 1] {
-                let at = (0..<stack.count).filter { slot in stack[slot] == state }[0]
-                groups.append(Set((at..<stack.count).map { slot in stack[slot] }))
-                stack = (0..<at).map { slot in stack[slot] }
+                let at = slot[state - 1]
+                groups.append(Set((at..<height).map { place in stack[place] }))
+                height = at
             }
-            path = Array(path.dropLast())
+            path.removeLast()
             if !path.isEmpty && lowlink[state - 1] < lowlink[path[path.count - 1] - 1] {
                 lowlink[path[path.count - 1] - 1] = lowlink[state - 1]
             }
@@ -107,8 +125,20 @@ struct TarjanSplitter {
         reached += 1
         index[state - 1] = reached
         lowlink[state - 1] = reached
-        stack.append(state)
+        next[state - 1] = offsets[state - 1]
+        slot[state - 1] = height
+        if height == stack.count {
+            stack.append(state)
+        } else {
+            stack[height] = state
+        }
+        height += 1
         path.append(state)
+    }
+
+    /// Whether `state` is on the stack: reached in this request, and its slot still holds it.
+    func isOnStack(_ state: Int) -> Bool {
+        index[state - 1] > base && slot[state - 1] < height && stack[slot[state - 1]] == state
     }
 
     /// The states of the request that `seen` reaches, by at most `rounds` edges.
@@ -129,7 +159,9 @@ struct TarjanSplitter {
 
     /// Every state on the stack has been reached and is in no finished group.
     @Invariant var stackHoldsOpenStates: Bool {
-        stack.allSatisfy { state in index[state - 1] > 0 && !groups.contains { group in group.contains(state) } }
+        (0..<height).allSatisfy { place in
+            index[stack[place] - 1] > base && !groups.contains { group in group.contains(stack[place]) }
+        }
     }
 
     /// Each finished group is exactly the strongly connected component of each of its states. This is the

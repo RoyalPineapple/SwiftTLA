@@ -1215,6 +1215,12 @@ package struct OutcomeDispatch {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(visited: _execution.state.visited, observations: [], successes: _execution.state.successes, failures: _execution.state.failures, firstFailure: _execution.state.firstFailure, outcome: _execution.state.outcome, phase: _execution.state.phase)), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> OutcomeDispatch {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1408,7 +1414,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("0ccca3308b32f1e3d41b38acd22fd4e0609f4b3cf9b46371c274f6fbf6e82be9", _build, [])
+        return ("4a62c30f876b1a829209740edc048950728dfad5f73b067ae1dd7b76fc460b5f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

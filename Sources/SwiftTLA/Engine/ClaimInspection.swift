@@ -1151,6 +1151,12 @@ struct ClaimInspection {
             (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_4: [])), Self._effectObservations(in: _execution))
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ClaimInspection {
             try Self._authoredModel(_execution)
@@ -1280,7 +1286,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("61b3ba5c6ede6e987b538288d13a46626705cf11dd0b0a5ba3ceb03590e4fd98", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7ada034cf1a757c9a1b85b9a2d0b2a57e2d3b81b8654d44aa4c21b1a5b29ef5d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
