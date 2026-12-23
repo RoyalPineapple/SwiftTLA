@@ -27,7 +27,7 @@ struct SwiftActionSpellingTests {
         #expect(initial.state.value == 0)
     }
 
-    @Test func eachSpellingReplaysItsOwnCounterexample() throws {
+    @Test func eachSpellingFindsItsOwnCounterexample() throws {
         typealias Machine = SwiftActionSpellingModel.Machine
         let initial = try Machine.makeMachine()
         let cases: [(Machine.Property, Machine.Action, Int)] = [
@@ -42,9 +42,6 @@ struct SwiftActionSpellingTests {
             #expect(witness.violations == [.invariant(property)])
             #expect(witness.trace.map(\.action) == [nil, action])
             #expect(witness.trace.map(\.state.state.value) == [0, value])
-            let arrival = try #require(witness.trace.last?.state)
-            #expect(try initial.replay(witness).snapshot == arrival)
-            #expect(try witness.replay(from: initial).machine.snapshot == arrival)
         }
     }
 }

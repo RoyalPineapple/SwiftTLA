@@ -34,17 +34,6 @@ struct ViewWitnessReplayTests {
         #expect(temporal.status == .unavailable)
         #expect(temporal.reason == .viewOmittedSnapshots)
         #expect(temporal.witness == nil)
-        let start = try ViewLassoCounter.Machine.makeMachine()
-        #expect(try graph.replayFairCycle(for: .reachesEnd, from: start) == nil)
-        typealias Machine = ViewLassoCounter.Machine
-        let projectedCycle = FairLassoWitness<Machine.Snapshot, Machine.Action?>(
-            prefix: [first], cycle: [first, middle, projectedClosingEdge.target], prefixActions: [],
-            cycleActions: [.advance, projectedClosingEdge.action])
-        #expect(projectedCycle.cycle.first == projectedCycle.cycle.last)
-        do {
-            _ = try graph.replayConcreteLasso(projectedCycle, from: start)
-            Issue.record("Public replay accepted a redirected closing edge")
-        } catch CounterexampleReplayError.snapshotMismatch(step: 2) {}
         #expect(report.searchIdentity == .view)
         #expect(report.propertyResults[.reachesEnd]?.observed == nil)
         #expect(report.propertyResults[.reachesEnd]?.expected == .satisfied)
@@ -231,13 +220,9 @@ struct ViewWitnessReplayTests {
         #expect(witness.prefix == [initial])
         #expect(witness.cycle == [initial, initial])
         #expect(witness.cycleActions == [nil])
-        let replay = try #require(try graph.replayFairCycle(for: .reachesEnd, from: start))
-        #expect(replay.machine.snapshot == initial)
-        #expect(replay.witness == witness)
-        #expect(replay.fairness.isEmpty)
     }
 
-    @Test("a fair concrete cycle remains replayable alongside a VIEW redirect", arguments: [false, true])
+    @Test("a fair concrete cycle survives a VIEW redirect", arguments: [false, true])
     func fairCycleReplaysAcrossClosingEdge(usesView: Bool) throws {
         typealias Machine = RepeatableViewedCycle.Machine
         let run = CheckRequest<Machine>("repeat", checking: [.reachesEnd], deadlock: nil,
@@ -280,15 +265,6 @@ struct ViewWitnessReplayTests {
         #expect(witness.prefixActions.isEmpty)
         #expect(witness.cycle == [initial.snapshot, middle, initial.snapshot])
         #expect(witness.cycleActions == [.advance, .advance])
-
-        let replayEvidence = try #require(try graph.replayFairCycle(for: .reachesEnd, from: initial))
-        #expect(replayEvidence.machine.snapshot == initial.snapshot)
-        #expect(replayEvidence.witness == witness)
-        #expect(replayEvidence.fairness.map(\.isStrong) == [false])
-        do {
-            _ = try graph.replayFairCycle(for: .reachesEnd, from: terminal)
-            Issue.record("A terminal concrete arrival cannot substitute for the lasso start")
-        } catch CounterexampleReplayError.snapshotMismatch(step: 0) {}
 
         var replay = initial
         for _ in 0..<2 {

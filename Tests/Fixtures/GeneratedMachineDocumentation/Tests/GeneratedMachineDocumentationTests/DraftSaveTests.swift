@@ -90,14 +90,14 @@ struct DraftSaveTests {
         }
         #expect(broken[0].hasPrefix("Property violated"))
         #expect(broken[0].contains("stopped on counterexample"))
-        #expect(broken[2] == "Public replay reached revision 2 with saved revision 1.")
+        #expect(broken[2] == "The trace ends at revision 2 with saved revision 1.")
         #expect(repaired[0].hasPrefix("Selected checks held"))
         #expect(repaired[0].contains("search exhausted"))
         #expect(repaired[2] == "The old acknowledgment leaves the newer edit unsaved.")
     }
 
-    @Test("The checker finds an acknowledgment arriving after the next edit, and public send replays it")
-    func discoversAndReplaysAStaleAcknowledgment() throws {
+    @Test("The checker finds an acknowledgment arriving after the next edit")
+    func discoversAStaleAcknowledgment() throws {
         let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
         let report = try start.checkReport(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 2_048)
         guard case .counterexample(let witness) = report.outcome else {
@@ -112,13 +112,10 @@ struct DraftSaveTests {
         let transitions = witness.transitions
         #expect(transitions.map(\.action) == [.edit, .save, .edit, .acknowledged(request: 1)])
         #expect(witness.invariantLocation(for: .truthfulBadge) != nil)
-        let replay = try witness.replay(from: start)
-        let publicReplay = try #require(replay.publicSendEvidence)
-        #expect(publicReplay.stepCount == 4)
-        #expect(publicReplay.machine.snapshot == transitions.last?.after)
-        #expect(publicReplay.machine.state.revision == 2)
-        #expect(publicReplay.machine.state.savedRevision == 1)
-        #expect(publicReplay.machine.state.looksSaved)
+        let arrival = try #require(transitions.last?.after.state)
+        #expect(arrival.revision == 2)
+        #expect(arrival.savedRevision == 1)
+        #expect(arrival.looksSaved)
     }
 
     @Test("The repaired check exhausts the same scope and the stale acknowledgment leaves the badge dirty")

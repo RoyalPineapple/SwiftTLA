@@ -26,9 +26,7 @@ public struct TicketOfficeView: View {
                         buyerPanel(1, state: state)
                         buyerPanel(2, state: state)
                     }
-                    if case .counterexample(let witness) = demo.report?.outcome {
-                        replayControls(steps: witness.transitions.count)
-                    } else if let action = demo.lastAction {
+                    if let action = demo.lastAction {
                         Label(title(action), systemImage: "clock.arrow.circlepath")
                             .foregroundStyle(.secondary)
                     }
@@ -143,27 +141,6 @@ public struct TicketOfficeView: View {
         }
     }
 
-    private func replayControls(steps: Int) -> some View {
-        HStack(spacing: 12) {
-            if let action = demo.nextReplayAction {
-                Button(demo.traceIndex == 0 ? "Replay counterexample" : "Next step",
-                       systemImage: "forward.end.fill") { submit(action) }
-                    .buttonStyle(.borderedProminent)
-                Text("Next · \(title(action))")
-            } else {
-                Button("Restart replay", systemImage: "arrow.counterclockwise") {
-                    Task { await reset(demo.reserveFirst) }
-                }
-                Text(demo.traceIndex == nil ? "You took a different path." : "Replay complete")
-            }
-            Spacer()
-            if let index = demo.traceIndex {
-                Text("Step \(index) of \(steps)").monospacedDigit()
-            }
-        }
-        .disabled(demo.busy)
-    }
-
     private func checkResult(_ report: CheckReport<TicketOffice.Machine>) -> some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 12) {
@@ -180,10 +157,10 @@ public struct TicketOfficeView: View {
                             Text("Booked")
                         }.font(.headline)
                         if let start = transitions.initialSnapshot {
-                            traceRow(index: 0, label: "Start", snapshot: start)
+                            traceRow(label: "Start", snapshot: start)
                         }
                         ForEach(transitions) { step in
-                            traceRow(index: step.id, label: step.action.map(title) ?? "—", snapshot: step.after)
+                            traceRow(label: step.action.map(title) ?? "—", snapshot: step.after)
                         }
                     }
                 case .exhausted(let graph):
@@ -208,21 +185,12 @@ public struct TicketOfficeView: View {
         }
     }
 
-    private func traceRow(index: Int, label: String, snapshot: TicketOffice.Machine.Snapshot) -> some View {
-        let isSelected = demo.traceIndex == index
-        return GridRow {
-            HStack {
-                Image(systemName: "arrow.right")
-                    .opacity(isSelected ? 1 : 0)
-                    .accessibilityHidden(true)
-                Text(label)
-            }
+    private func traceRow(label: String, snapshot: TicketOffice.Machine.Snapshot) -> some View {
+        GridRow {
+            Text(label)
             Text(names(snapshot.state.pending))
             Text(names(snapshot.state.booked))
         }
-        .fontWeight(isSelected ? .bold : .regular)
-        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func title(_ action: TicketOffice.Action) -> String {
