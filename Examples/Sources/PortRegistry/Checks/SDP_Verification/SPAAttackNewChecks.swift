@@ -1,0 +1,16 @@
+import SwiftTLA
+import UpstreamParity
+import UpstreamPorts
+
+package enum SPAAttackNewChecks {
+    package typealias Run = PortCheck<SPAAttackNewModel.Machine>
+
+    /// The published MC.cfg: one user and one attacker behind a shared NAT address, under FairSpec. Upstream: success.
+    package static let mc = Run("MC", configuration: .init(
+        client: .init(LoginID: 1, Key: 44, SrcIp: 11), controller: .init(IP: 12, Port: 8000), server: .init(IP: 22, Port: 80),
+        attacker: .init(SrcIp: 11), matchAny: 65536, userBasePort: 1024, attackerBasePort: 2024, sharesNAT: true,
+        unknownAuthID: 65535),
+        checking: [.SPASafeLaw, .DataAccessSafeLaw, .SPA_AvailableProperty, .SPA_AntiDosProperty, .UserAccessAvailProperty,
+                   .SvrHidenProperty, .FwRuleConsistentProperty, .FwCorrectProperty],
+        deadlock: nil)
+}

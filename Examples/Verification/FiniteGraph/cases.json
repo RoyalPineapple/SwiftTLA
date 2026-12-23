@@ -6203,6 +6203,82 @@
       "moduleSHA256": "49de502bf9652f56c241c3194c602e1afa36de74594db78b77af290fbda43688",
       "cfgSHA256": "177f00ef1a6a043e17cef72d3412dfdd9db707b40ad023e50622cbddd8d6fb27",
       "timeoutSeconds": 3600
+    },
+    {
+      "id": "spa-attack-new-mc",
+      "referenceCommunityModules": true,
+      "sourceModel": "spa-attack-new",
+      "scenario": "MC",
+      "module": "sdp-attack-new-solution/MC.tla",
+      "configuration": "sdp-attack-new-solution/MC.cfg",
+      "imports": [
+        "sdp-attack-new-solution/SPA_Attack_New.tla",
+        "kvsnap/Functions.tla",
+        "kvsnap/Folds.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "MC",
+          "importedModule": "SPA_Attack_New"
+        },
+        {
+          "importingModule": "SPA_Attack_New",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.tla",
+        "sha256": "298d32e25f4a63bd1d631ae531dfd58638a44df69c3cfcb0b9601973022efe79"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "298d32e25f4a63bd1d631ae531dfd58638a44df69c3cfcb0b9601973022efe79",
+      "cfgSHA256": "6ed0c71c0bd9442d2e91c78f65a112a08d90aa8d729ef89f2619a07ee2f2218c",
+      "timeoutSeconds": 600
+    },
+    {
+      "id": "spa-attack-mc",
+      "referenceCommunityModules": true,
+      "sourceModel": "spa-attack",
+      "scenario": "MC",
+      "module": "sdp-attack/MC.tla",
+      "configuration": "sdp-attack/MC.cfg",
+      "imports": [
+        "sdp-attack/SPA_Attack.tla",
+        "kvsnap/Functions.tla",
+        "kvsnap/Folds.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "MC",
+          "importedModule": "SPA_Attack"
+        },
+        {
+          "importingModule": "SPA_Attack",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SDP_Verification/SDP_Attack_Spec/MC.tla",
+        "sha256": "b3ea700f3d1b906d725b2d1f33f583d7e2d4a54053710cb77ddbefdf2815105b"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "b3ea700f3d1b906d725b2d1f33f583d7e2d4a54053710cb77ddbefdf2815105b",
+      "cfgSHA256": "93f9490b4a8b384ceedbeec451280d4f963b80f8e1273adc8241382106c02bdb",
+      "timeoutSeconds": 600
     }
   ]
 }

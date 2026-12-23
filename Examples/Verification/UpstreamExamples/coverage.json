@@ -6634,35 +6634,43 @@
       "path": "specifications/SDP_Verification",
       "name": "Software-Defined Perimeter",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "Both published configurations have typed ports, SPAAttackNew.swift and SPAAttack.swift; hosted parity evidence is not yet retained. The ports keep upstream's records, including AttackerProbeSvr refilling DataKnowledge from AuthKnowledge, so DataKnowledge holds packets or SPA messages (OneOf). The model language reads a OneOf payload only with a force unwrap and refuses a switch over one, so the ports find the chosen item in the attacker's never-shrinking capture logs to read its dIP and dPort. Bitwise XOR (Encrypt) is a doubling recursion over naturals. The two modules share no Swift types: the language shares a type between models only through a separate linked module, and the SPA message and user link records differ.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/SDP_Verification/SPAAttackNew.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/SPA_Attack_New.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "configured dependency and behavioral source",
+          "reason": "MC.tla extends SPA_Attack_New and binds its nine constants; MC.cfg selects FairSpec, SPASafeLaw, DataAccessSafeLaw and six eventually-always properties with deadlock checking off.",
+          "implementations": [
+            "Sources/UpstreamPorts/SDP_Verification/SPAAttackNew.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/SDP_Verification/SDP_Attack_Spec/MC.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/SDP_Verification/SPAAttack.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/SDP_Verification/SDP_Attack_Spec/SPA_Attack.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "configured dependency and behavioral source",
+          "reason": "MC.tla extends SPA_Attack and binds its nine constants; MC.cfg selects FairSpec, SPASafeLaw, DataAccessSafeLaw and six eventually-always properties with deadlock checking off.",
+          "implementations": [
+            "Sources/UpstreamPorts/SDP_Verification/SPAAttack.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -6671,20 +6679,32 @@
           "module": "specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.tla",
           "configuration": "specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SDP_Verification/SPAAttackNew.swift",
+              "scenario": "MC",
+              "caseID": "spa-attack-new-mc"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/SDP_Verification/SDP_Attack_Spec/MC.tla",
           "configuration": "specifications/SDP_Verification/SDP_Attack_Spec/MC.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SDP_Verification/SPAAttack.swift",
+              "scenario": "MC",
+              "caseID": "spa-attack-mc"
+            }
+          ],
           "evidence": []
         }
       ],

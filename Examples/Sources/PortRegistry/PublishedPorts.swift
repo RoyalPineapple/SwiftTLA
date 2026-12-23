@@ -176,6 +176,8 @@ private let models: [PortModel] = [
     .init(id: "barrier", file: "barriers/Barrier.swift", checks: { [BarrierChecks.safety, BarrierChecks.twoProcessSafety, BarrierChecks.twoProcessRelease, BarrierChecks.release] }),
     .init(id: "readers-writers", file: "ReadersWriters/ReadersWriters.swift", checks: { ReadersWritersChecks.scenarios }),
     .init(id: "single-lane-bridge", file: "SingleLaneBridge/SingleLaneBridge.swift", checks: { [SingleLaneBridgeChecks.mc, SingleLaneBridgeChecks.adjacentLanes, SingleLaneBridgeChecks.swappedLanes, SingleLaneBridgeChecks.rightApproach, SingleLaneBridgeChecks.gappedPositions] }),
+    .init(id: "spa-attack-new", file: "SDP_Verification/SPAAttackNew.swift", checks: { [SPAAttackNewChecks.mc] }),
+    .init(id: "spa-attack", file: "SDP_Verification/SPAAttack.swift", checks: { [SPAAttackChecks.mc] }),
     .init(id: "game-of-life", file: "GameOfLife/GameOfLife.swift", checks: { [GameOfLifeChecks.gameOfLife] }),
     .init(id: "two-phase", file: "TwoPhase/TwoPhase.swift", checks: { TwoPhaseChecks.scenarios }),
     .init(id: "teaching-simple", file: "TeachingConcurrency/TeachingConcurrency_Simple.swift", checks: { [TeachingSimpleChecks.published, TeachingSimpleChecks.threeProcesses] }),
