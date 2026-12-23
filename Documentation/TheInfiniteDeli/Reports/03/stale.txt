@@ -12,9 +12,9 @@ Linked members
   kitchen · 0 local states · 0 interactions · from counter.kitchen · to kitchenSaid · capacity 5 · concrete (selected evidence requires concrete states)
 
 Reached
-  Distinct states: 78
-  Transitions: 129
-  Depth: 11
+  Distinct states: 19
+  Transitions: 25
+  Depth: 7
 
 Trace
   0. start: counter.self.offMenu: [], counter.self.rack: [one, two, three], counter.self.toGoWindow: [], kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.self.grill: empty, kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 2, hotDog: 2], kitchen.self.rail: [], kitchen.self.vanCalled: false, kitchen.van.called: false, kitchen.van.inputs waiting: [], kitchen.van.outputs waiting: [], kitchen.van.stopsMade: 0
@@ -31,21 +31,11 @@ Trace
   4. deliver to kitchen.accept(number: one, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: one, item: reuben), accept(number: two, item: reuben), accept(number: three, item: reuben)] → [accept(number: two, item: reuben), accept(number: three, item: reuben)], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 2, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: 1, hotDog: 2], kitchen.self.rail: [] → [Slip(number: one, item: reuben)]
      delivered self.accept(number: one, item: reuben) → kitchen
      in flight: self.accept(number: two, item: reuben) → kitchen, self.accept(number: three, item: reuben) → kitchen
-  5. kitchen.prepare (Chapter03/StaleDeli.swift:56:5): kitchen.self.grill: empty → cooking(slip: Slip(number: one, item: reuben))
-     in flight: self.accept(number: two, item: reuben) → kitchen, self.accept(number: three, item: reuben) → kitchen
-  6. kitchen.call (Chapter03/StaleDeli.swift:61:5): kitchen.outputs waiting: [] → [ready(number: one, ordered: reuben, made: reuben)], kitchen.self.grill: cooking(slip: Slip(number: one, item: reuben)) → empty, kitchen.self.rail: [Slip(number: one, item: reuben)] → []
-     queued kitchen.ready(number: one, ordered: reuben, made: reuben) → self
-     in flight: kitchen.ready(number: one, ordered: reuben, made: reuben) → self, self.accept(number: two, item: reuben) → kitchen, self.accept(number: three, item: reuben) → kitchen
-  7. deliver to kitchen.accept(number: two, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: two, item: reuben), accept(number: three, item: reuben)] → [accept(number: three, item: reuben)], kitchen.outputs waiting: [ready(number: one, ordered: reuben, made: reuben)] → [ready(number: one, ordered: reuben, made: reuben), offMenu(item: reuben)], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 1, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2], kitchen.self.rail: [] → [Slip(number: two, item: reuben)], kitchen.self.vanCalled: false → true, kitchen.van.inputs waiting: [] → [call]
+  5. deliver to kitchen.accept(number: two, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: two, item: reuben), accept(number: three, item: reuben)] → [accept(number: three, item: reuben)], kitchen.outputs waiting: [] → [offMenu(item: reuben)], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 1, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2], kitchen.self.rail: [Slip(number: one, item: reuben)] → [Slip(number: one, item: reuben), Slip(number: two, item: reuben)], kitchen.self.vanCalled: false → true, kitchen.van.inputs waiting: [] → [call]
      delivered self.accept(number: two, item: reuben) → kitchen
      queued kitchen.call → kitchen.van
      queued kitchen.offMenu(item: reuben) → self
-     in flight: kitchen.call → kitchen.van, kitchen.ready(number: one, ordered: reuben, made: reuben) → self, kitchen.offMenu(item: reuben) → self, self.accept(number: three, item: reuben) → kitchen
-  8. kitchen.prepare (Chapter03/StaleDeli.swift:56:5): kitchen.self.grill: empty → cooking(slip: Slip(number: two, item: reuben))
-     in flight: kitchen.call → kitchen.van, kitchen.ready(number: one, ordered: reuben, made: reuben) → self, kitchen.offMenu(item: reuben) → self, self.accept(number: three, item: reuben) → kitchen
-  9. kitchen.call (Chapter03/StaleDeli.swift:61:5): kitchen.outputs waiting: [ready(number: one, ordered: reuben, made: reuben), offMenu(item: reuben)] → [ready(number: one, ordered: reuben, made: reuben), offMenu(item: reuben), ready(number: two, ordered: reuben, made: reuben)], kitchen.self.grill: cooking(slip: Slip(number: two, item: reuben)) → empty, kitchen.self.rail: [Slip(number: two, item: reuben)] → []
-     queued kitchen.ready(number: two, ordered: reuben, made: reuben) → self
-     in flight: kitchen.call → kitchen.van, kitchen.ready(number: one, ordered: reuben, made: reuben) → self, kitchen.offMenu(item: reuben) → self, kitchen.ready(number: two, ordered: reuben, made: reuben) → self, self.accept(number: three, item: reuben) → kitchen
-  10. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [] → [Slip(number: three, item: reuben)]
+     in flight: kitchen.call → kitchen.van, kitchen.offMenu(item: reuben) → self, self.accept(number: three, item: reuben) → kitchen
+  6. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [Slip(number: one, item: reuben), Slip(number: two, item: reuben)] → [Slip(number: one, item: reuben), Slip(number: two, item: reuben), Slip(number: three, item: reuben)]
      delivered self.accept(number: three, item: reuben) → kitchen
-     in flight: kitchen.call → kitchen.van, kitchen.ready(number: one, ordered: reuben, made: reuben) → self, kitchen.offMenu(item: reuben) → self, kitchen.ready(number: two, ordered: reuben, made: reuben) → self
+     in flight: kitchen.call → kitchen.van, kitchen.offMenu(item: reuben) → self

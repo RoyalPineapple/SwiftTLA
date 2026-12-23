@@ -1,6 +1,6 @@
 buzzer(number: DeliMenu.Buzzer.one)
-ready(number: DeliMenu.Buzzer.one)
 buzzer(number: DeliMenu.Buzzer.two)
+ready(number: DeliMenu.Buzzer.one)
 ready(number: DeliMenu.Buzzer.two)
 sandwich(item: DeliMenu.MenuItem.grilledCheese)
 sandwich(item: DeliMenu.MenuItem.blt)

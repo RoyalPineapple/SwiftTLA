@@ -137,9 +137,9 @@ failure = try await #check(StaleDeli.self, configuration: .init(menu: [.reuben])
 StaleDeli violated kitchen.neverOversold.
 ...
 Reached
-  Distinct states: 78
-  Transitions: 129
-  Depth: 11
+  Distinct states: 19
+  Transitions: 25
+  Depth: 7
 ```
 
 Here is [the trace](Reports/03/stale.txt), told as a lunch. The walk-in holds two Reubens.
@@ -148,13 +148,11 @@ Here is [the trace](Reports/03/stale.txt), told as a lunch. The walk-in holds tw
 2. The next person orders a Reuben and gets buzzer 2.
 3. I order a Reuben and get buzzer 3. The board is still empty.
 4. The kitchen takes slip 1. One Reuben is left.
-5. and 6. The cook makes your Reuben and calls your number.
-7. The kitchen takes slip 2. That was the last Reuben. The kitchen calls “86 the Reuben” and phones the van. The call to the counter waits behind your sandwich.
-8. and 9. The cook makes the second Reuben.
-10. The kitchen takes my slip. There is nothing left to make it with.
+5. The kitchen takes slip 2. That was the last Reuben. The kitchen calls “86 the Reuben” and phones the van. The call has not reached the counter yet, and it doesn’t matter: I already have my buzzer.
+6. The kitchen takes my slip. There is nothing left to make it with.
 
 ```text
-  10. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [] → [Slip(number: three, item: reuben)]
+  6. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [Slip(number: one, item: reuben), Slip(number: two, item: reuben)] → [Slip(number: one, item: reuben), Slip(number: two, item: reuben), Slip(number: three, item: reuben)]
 ```
 
 The board was right when the cashier read it. It was wrong by the time it mattered.
@@ -254,9 +252,9 @@ Checked
   Left out: none
 ...
 Reached
-  Distinct states: 5881
-  Transitions: 17727
-  Depth: 50
+  Distinct states: 16481
+  Transitions: 49038
+  Depth: 51
 ```
 
 “Sorry, we’re out of Reubens” is a perfectly good answer to “Can I have a Reuben?”
