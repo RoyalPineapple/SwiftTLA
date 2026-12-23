@@ -26,9 +26,8 @@ import UpstreamParity
     #expect(rendered.tlaBundle.cfg.contains("Faded = Faded"))
     #expect(rendered.tlaBundle.cfg.contains("MeetingPlaceEmpty = MeetingPlaceEmpty"))
     #expect(try scenario.initialMachines().count == 81)
-    #expect(throws: GeneratedMachineError.ambiguousInitialState) {
-      try ChameneosModel.Machine.makeMachine(configuration: configuration)
-    }
+    let started = try ChameneosModel.Machine.makeMachine(configuration: configuration).snapshot
+    #expect(try scenario.initialMachines().contains { $0.snapshot == started })
     // A creature state is built only inside the ports module, so take the blue, red, yellow, blue colors from a starting state.
     let colors: [ChameneosModel.Color] = [.colored(.blue), .colored(.red), .colored(.yellow), .colored(.blue)]
     let start = try #require(try scenario.initialMachines().first { machine in
