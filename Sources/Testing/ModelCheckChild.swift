@@ -51,6 +51,9 @@ public func _runCheckInChild<Machine: StateMachine>(
             report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,
                                       recovering: recovering)
         }
+        if report.outcome == .held, let running = Machine.self as? any ActorMachine.Type {
+            report = try settling(report, running, starts: initial, maximumStates: maximumStates)
+        }
         try writeUnbuffered(ReportOutput.text(report), to: 1)
         finishChild(.reported)
     } catch let error as ClaimSelectionError {
@@ -60,6 +63,38 @@ public func _runCheckInChild<Machine: StateMachine>(
     } catch {
         finishChild(.failed, message: "\(model) could not be checked: \(error)")
     }
+}
+
+/// The built-in claim's name, as a report gives it when the check could not decide it.
+let settleClaimName = "every input leads to idle"
+
+/// The built-in claim "every input leads to idle", for a model with an input whose claims hold: the running model's
+/// inside steps stop after every input and at the start, and no run takes more steps than a running model allows.
+/// A model with no input has no actor and no `send` to hang, so it is not checked.
+private func settling<Running: ActorMachine>(_ report: CheckReport, _: Running.Type, starts: [some StateMachine],
+                                             maximumStates: Int) throws -> CheckReport {
+    let machines = starts.compactMap { $0 as? Running }
+    guard let first = machines.first, machines.count == starts.count else { return report }
+    func trace(_ path: [(action: Running.Action?, machine: Running)], cycleStart: Int? = nil) throws -> CheckReport.Trace {
+        CheckReport.Trace(steps: try path.map { try SearchTraces<Running>.step($0.action, $0.machine.snapshot, describedBy: first) },
+                          cycleStart: cycleStart)
+    }
+    var report = report
+    switch try Running._checkSettling(from: machines, maximumStates: maximumStates) {
+    case .settles(let longest):
+        report.longestRun = longest
+    case .runsForever(let path, let cycleStart):
+        report.outcome = .neverIdle
+        report.trace = try trace(path, cycleStart: cycleStart)
+    case .runsPastGuard(let path, let steps, let limit):
+        report.outcome = .runsPastGuard(steps: steps, guard: limit)
+        report.trace = try trace(path)
+    case .stateLimitReached:
+        // The claims held, so this is only the built-in claim's own search, over every state the running model
+        // reaches: it is not decided.
+        report.outcome = .undetermined(settleClaimName)
+    }
+    return report
 }
 
 /// Speculative execution can visit inputs no reachable parent ever sends. A Swift trap

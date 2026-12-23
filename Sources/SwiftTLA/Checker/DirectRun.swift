@@ -41,7 +41,7 @@ extension SystemMachine {
     /// Runs the input `action` and the inside steps after it on the author's struct (`DirectRun`), as `MachineRun.run`
     /// runs them on the system machine: the same steps in the same order, round robin. `deliver` gets each step's
     /// outputs with the machine after it.
-    mutating func runDirectly(_ action: Action, committed: inout Int,
+    mutating func runDirectly(_ action: Action, guarded: Bool = true, committed: inout Int,
                               deliver: ([Spec.Output], Self) throws -> Void) throws -> DirectRunOutcome {
         guard let direct = Spec._direct, let own = direct.ownAction(action) else { return .declined }
         let members = Spec.members
@@ -121,7 +121,9 @@ extension SystemMachine {
                 let taking = try step { try direct.turn(box, turn, &model) }
                 switch taking.ran {
                 case true?:
-                    guard SystemScheduling.continuesRun(taken: taken) else { throw MachineRunError.stillRunning(steps: taken) }
+                    guard SystemScheduling.continuesRun(taken: taken, guarded: guarded) else {
+                        throw MachineRunError.stillRunning(steps: taken)
+                    }
                     order = SystemScheduling.afterRunning(position, in: order)
                     taken += 1
                     committed += 1
@@ -142,8 +144,8 @@ extension SystemMachine {
 }
 
 extension SystemMachine {
-    public mutating func _liveRunDirectly(_ action: Action, committed: inout Int,
+    public mutating func _liveRunDirectly(_ action: Action, guarded: Bool, committed: inout Int,
                                           deliver: ([Spec.Output], Self) throws -> Void) throws -> _LiveDirectOutcome {
-        _LiveDirectOutcome(try runDirectly(action, committed: &committed, deliver: deliver))
+        _LiveDirectOutcome(try runDirectly(action, guarded: guarded, committed: &committed, deliver: deliver))
     }
 }

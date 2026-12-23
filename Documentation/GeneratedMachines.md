@@ -315,7 +315,17 @@ inside step throws.
 | --- | --- |
 | The input has no successor, for example because the wire it writes to is full | Throws `GeneratedMachineError.noMatchingSuccessor`; nothing changes. |
 | The input or an inside step has a `#oneOf` with several values | Takes one at random, as `values.randomElement()` does; a value a later `#when` refuses is skipped. |
-| Inside steps are still enabled after the bound in the `SystemScheduling` model | Throws `MachineRunError.stillRunning`. |
+| Inside steps are still enabled after 100,000 of them, the guard in the `SystemScheduling` model | Throws `MachineRunError.stillRunning`; a `MachineActor` stops. |
+
+`#check` makes sure the guard is never reached in a state it reached. For a
+model with an input it checks the built-in claim "every input leads to idle":
+after each input, and at the start, the inside steps stop, with every turn that
+can run taking its turn, as the runtime's round robin does. A cycle of inside
+steps fails it (`.neverIdle`, with the cycle in the trace), and so does a run
+longer than the guard (`.runsPastGuard`). When it holds, the report gives the
+longest run (`longestRun`). A model with no input has no `send` to hang, so a
+process of it may run for ever. The guard stays for states the check did not
+reach, so an app stops with a named error instead of hanging.
 
 The check tried every value of each `#oneOf`, so the random pick is always a
 step the check took. `#oneOf` is for choices nobody makes, such as which of

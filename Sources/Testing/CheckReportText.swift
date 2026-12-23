@@ -53,7 +53,7 @@ enum CheckReportText {
         } else if let states = report.distinctStates, let transitions = report.transitions, let depth = report.depth {
             sections.append(lines("Reached", [
                 "Distinct states: \(states)", "Transitions: \(transitions)", "Depth: \(depth)"
-            ]))
+            ] + (report.longestRun.map { ["Longest run after an input: \($0) inside steps"] } ?? [])))
         } else {
             sections.append(lines("Reached", ["Not counted: the check crashed before the search finished"]))
         }
@@ -88,6 +88,12 @@ enum CheckReportText {
             return "\(model) violated \(claim)" + (report.violatedId.map { "[\($0)]" } ?? "") + "."
         case .stopped:
             return "\(model) stopped: the search reached a state where a process has not finished and no step is possible."
+        case .neverIdle:
+            return "\(model) never goes idle: after the steps below, its inside steps can repeat for ever, so a send "
+                + "there would never return."
+        case .runsPastGuard(let steps, let limit):
+            return "\(model) runs too long: after the steps below, one run takes \(steps) inside steps, and a running "
+                + "model stops after \(limit)."
         case .crashed(let crash):
             let place = crash.during.map { " in " + $0 } ?? ""
             return "\(model) crashed\(place)" + (crash.message.map { ": " + $0 } ?? "") + "."

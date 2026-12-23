@@ -55,7 +55,7 @@ public protocol LiveMachine: StateMachine {
     /// Runs the input `action` and the inside steps after it on the author's struct, when the model runs so
     /// (`DirectRun`), handing each step's outputs to `deliver` with the machine after it.
     @_documentation(visibility: internal)
-    mutating func _liveRunDirectly(_ action: Action, committed: inout Int,
+    mutating func _liveRunDirectly(_ action: Action, guarded: Bool, committed: inout Int,
                                    deliver: ([Output], Self) throws -> Void) throws -> _LiveDirectOutcome
     /// One request that left the model, as the application receives it.
     @_documentation(visibility: internal)
@@ -93,12 +93,22 @@ struct MachineRun<Machine: LiveMachine> {
     /// The requests the model's processes send to services, and the replies. A service call's step waits until its
     /// reply is here; a machine with no gateway never gets one.
     let services: ServiceCalls
+    /// Whether the run stops at the step guard (`SystemScheduling.continuesRun`): every run of an application's model
+    /// does. The library's own runs of its engine models do not.
+    let guarded: Bool
 
-    init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls = ServiceCalls()) {
+    init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls = ServiceCalls(),
+         guarded: Bool = true) {
         order = SystemScheduling.firstOrder(count: Machine._liveInsideStepCount)
         self.held = held
         self.picker = picker
         self.services = services
+        self.guarded = guarded
+    }
+
+    /// How many inside steps `machine` has now: a system with copies numbers its steps in each state.
+    static func insideStepCount(of machine: Machine) -> Int {
+        (machine as? any ScheduledSystem)?.layout.count ?? Machine._liveInsideStepCount
     }
 
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
@@ -137,7 +147,7 @@ struct MachineRun<Machine: LiveMachine> {
                 number += 1
             }
             guard !held.contains(number + 1) else { continue }
-            if populations[number] == 1, SystemScheduling.continuesRun(taken: taken) {
+            if populations[number] == 1, SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
                 services.reading(number + 1)
                 switch try machine._liveTakeInPlace(number + 1) {
                 case true?:
@@ -157,7 +167,9 @@ struct MachineRun<Machine: LiveMachine> {
             }
             let outcomes = asked[number]?[member] ?? []
             guard !outcomes.isEmpty else { continue }
-            guard SystemScheduling.continuesRun(taken: taken) else { throw MachineRunError.stillRunning(steps: taken) }
+            guard SystemScheduling.continuesRun(taken: taken, guarded: guarded) else {
+                throw MachineRunError.stillRunning(steps: taken)
+            }
             let outcome = try pick(outcomes, missing: .noMatchingSuccessor(reason: RefusalReasons.unexplained))
             services.taken(number + 1)
             order = SystemScheduling.afterRunning(position, in: order)
@@ -174,7 +186,7 @@ struct MachineRun<Machine: LiveMachine> {
         if let known = populationCounts { return (known, [:]) }
         let system = machine as? any ScheduledSystem
         let fixed = system.map { type(of: $0).hasFixedShape } ?? true
-        let count = system?.layout.count ?? Machine._liveInsideStepCount
+        let count = Self.insideStepCount(of: machine)
         var asked: [Int: [[Outcome]]] = [:]
         for number in 0..<count {
             services.reading(number + 1)
@@ -192,14 +204,15 @@ struct MachineRun<Machine: LiveMachine> {
     /// before any step (nothing changed) from one after (the steps taken stand). After an error `machine` holds the
     /// state after its last step.
     static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int, holding held: Set<Int> = [],
-                    picking picker: ChoicePicker? = nil, deliver: ([Machine.Output], Machine) throws -> Void) throws {
-        var run = MachineRun<Machine>(holding: held, picking: picker)
+                    picking picker: ChoicePicker? = nil, guarded: Bool = true,
+                    deliver: ([Machine.Output], Machine) throws -> Void) throws {
+        var run = MachineRun<Machine>(holding: held, picking: picker, guarded: guarded)
         var step: Taken?
         // A model whose members are all `@Owned` runs on its own struct (`DirectRun`), and hands the run back when a
         // step it cannot take in place could be next.
         var direct: DirectRunOutcome?
         if let input, held.isEmpty {
-            direct = try machine._liveRunDirectly(input, committed: &committed, deliver: deliver).outcome
+            direct = try machine._liveRunDirectly(input, guarded: guarded, committed: &committed, deliver: deliver).outcome
         }
         switch (input, direct) {
         case (_, .finished?):
@@ -256,7 +269,7 @@ extension LiveMachine {
 
     /// A machine that runs every step on the system machine or its own.
     @_documentation(visibility: internal)
-    public mutating func _liveRunDirectly(_: Action, committed _: inout Int,
+    public mutating func _liveRunDirectly(_: Action, guarded _: Bool, committed _: inout Int,
                                           deliver _: ([Output], Self) throws -> Void) throws -> _LiveDirectOutcome {
         _LiveDirectOutcome(.declined)
     }
@@ -284,16 +297,20 @@ extension LiveMachine {
     }
 
     /// Takes the input `action` as `send(_:)` does, but a step with several outcomes throws
-    /// `GeneratedMachineError.ambiguousAction`: the checker runs its own engine models this way.
+    /// `GeneratedMachineError.ambiguousAction`, and the run has no step guard: the checker runs its own engine models
+    /// this way. Each engine model's check proves that its runs end, and a run's length grows with the graph it is
+    /// given, so no fixed guard fits it.
     @discardableResult
-    mutating func sendTakingOnlyOutcome(_ action: Action) throws -> [Output] {
-        try send(action, picking: nil)
+    package mutating func sendTakingOnlyOutcome(_ action: Action) throws -> [Output] {
+        try send(action, picking: nil, guarded: false)
     }
 
-    private mutating func send(_ action: Action, picking picker: ChoicePicker?) throws -> [Output] {
+    private mutating func send(_ action: Action, picking picker: ChoicePicker?, guarded: Bool = true) throws -> [Output] {
         var outputs: [Output] = []
         var committed = 0
-        try MachineRun.run(&self, input: action, committed: &committed, picking: picker) { made, _ in outputs += made }
+        try MachineRun.run(&self, input: action, committed: &committed, picking: picker, guarded: guarded) { made, _ in
+            outputs += made
+        }
         return outputs
     }
 
