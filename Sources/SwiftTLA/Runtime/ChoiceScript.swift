@@ -2,6 +2,9 @@
 ///
 /// A run follows the script and takes index zero once the script ends. `advance` then moves the script to the next
 /// run in odometer order, so repeated runs take every combination of choices exactly once.
+///
+/// A script with a `picker` is an application's run of a step: each choice point takes its values in an order the
+/// picker shuffles, so the first run that is not refused takes each value with the chance `randomElement()` gives it.
 @usableFromInline
 final class ChoiceScript: Sendable {
     @usableFromInline
@@ -11,6 +14,8 @@ final class ChoiceScript: Sendable {
         @usableFromInline var sizes: [Int] = []
         /// For each choice among values without an order of their own, the order this step gave them.
         @usableFromInline var orders: [(any _AnyChoiceOrder)?] = []
+        /// With a picker: for each choice point, the shuffled order in which it takes its values.
+        @usableFromInline var shuffles: [[Int]] = []
 
         @usableFromInline
         init() {}
@@ -21,17 +26,23 @@ final class ChoiceScript: Sendable {
             // An order holds for as long as the choices before it stay the same: the same run then asks the same question.
             let retained = ChoiceScript.retainedOrders(orders: orders.count, scriptLength: script.count)
             orders.removeSubrange(retained...)
+            // A shuffle, too, holds while the choices before it stay the same; the script's last choice moved on.
+            shuffles.removeSubrange(min(script.count, shuffles.count)...)
             taken.removeAll(keepingCapacity: true)
             sizes.removeAll(keepingCapacity: true)
         }
     }
 
     @usableFromInline let run = Locked(Run())
+    /// The shuffles of an application's run; nil for a check, which takes every combination.
+    @usableFromInline let picker: ChoicePicker?
 
     /// The script of the action that the current task is running, if a check or a machine is running one.
     @TaskLocal @usableFromInline static var current: ChoiceScript?
 
-    @usableFromInline init() {}
+    @usableFromInline init(picker: ChoicePicker? = nil) {
+        self.picker = picker
+    }
 
     @inlinable
     func start(_ script: [Int]) {
@@ -45,13 +56,17 @@ final class ChoiceScript: Sendable {
     @inlinable
     func choose(among count: Int) throws -> Int {
         guard Self.offersChoice(count: count) else { throw Refused(reason: "A #oneOf has no value to choose") }
+        let picker = picker
         return run.withLock {
             let position = $0.taken.count
             let index = Self.choiceIndex(script: $0.script, position: position)
             precondition(index < count, "A scripted choice names a value that this run of the action does not offer.")
             $0.taken.append(index)
             $0.sizes.append(count)
-            return index
+            guard let picker else { return index }
+            if position == $0.shuffles.count { $0.shuffles.append(picker.shuffled(count)) }
+            precondition($0.shuffles[position].count == count, "A choice point offers another number of values.")
+            return $0.shuffles[position][index]
         }
     }
 
@@ -139,6 +154,43 @@ final class ChoiceScript: Sendable {
         ChoiceEnumeration.hasCachedOrder(orders: orders, position: position)
     }
 
+}
+
+/// Where an application's run of a step gets its random choices: a SplitMix64 generator seeded from the generator the
+/// application gave `send(_:using:)` or the actor, so the same seed takes the same steps.
+@usableFromInline
+final class ChoicePicker: Sendable {
+    private struct SplitMix64: RandomNumberGenerator {
+        var state: UInt64
+
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var mixed = state
+            mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+            return mixed ^ (mixed >> 31)
+        }
+    }
+
+    private let generator: Locked<SplitMix64>
+
+    /// The picker of the run an application is taking in the current task, if any.
+    @TaskLocal @usableFromInline static var current: ChoicePicker?
+
+    init(using source: inout some RandomNumberGenerator) {
+        generator = Locked(SplitMix64(state: source.next()))
+    }
+
+    /// The indices `0..<count` in a random order.
+    @usableFromInline
+    func shuffled(_ count: Int) -> [Int] {
+        generator.withLock { Array(0..<count).shuffled(using: &$0) }
+    }
+
+    /// A random index below `count`.
+    func index(below count: Int) -> Int {
+        generator.withLock { .random(in: 0..<count, using: &$0) }
+    }
 }
 
 /// Materializes a product by applying the odometer's decisions. The consumer supplies the actual typed values.

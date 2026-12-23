@@ -30,12 +30,13 @@ struct SetChoiceTests {
             }
             var machine = try #require(scenario.initialMachines().first)
             let before = machine.snapshot
-            if members.count == 1 {
-                try machine.send(.pick)
-                #expect(machine.state.selected == 1)
-            } else {
+            if members.isEmpty {
                 #expect(throws: GeneratedMachineError.self) { try machine.send(.pick) }
                 #expect(machine.snapshot == before)
+            } else {
+                // An application's run takes one of the members the check tried.
+                try machine.send(.pick)
+                #expect(members.contains(machine.state.selected))
             }
             let rendered = try checkedScenario(scenario, in: "SetChoiceFixtures.swift")
             #expect(rendered.tlaBundle.tla.contains("\\in members"))
