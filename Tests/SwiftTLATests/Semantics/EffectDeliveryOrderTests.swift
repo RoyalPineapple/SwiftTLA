@@ -12,14 +12,12 @@ struct EffectDeliveryOrderTests {
         let session = try EffectDeliverySession.connect()
 
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "stage == 1 does not hold")) { try session.send(.reply) }
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try session.send(.split) }
         #expect(try session.state() == initial)
         #expect(session.log.records.isEmpty)
 
         try session.send(.begin)
         let committed = try session.state()
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "stage == 0 does not hold")) { try session.send(.begin) }
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try session.send(.split) }
         #expect(try session.state() == committed)
         #expect(session.log.commands == begun)
     }
@@ -47,9 +45,20 @@ struct EffectDeliveryOrderTests {
         let session = start.connect { command, _ in commands.append(command) }
         #expect(try start.successors(for: .reply).isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "stage == 1 does not hold")) { try session.send(.reply) }
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try session.send(.split) }
         #expect(session.machine.snapshot == start.snapshot)
         #expect(commands.isEmpty)
+
+        // The two outcomes leave the same state and differ only in their output: a run takes one of them, never both.
+        var picked: Set<EnumEffectDelivery.Output> = []
+        for seed in UInt64(0)..<16 {
+            var generator = SeededGenerator(state: seed)
+            var machine = start
+            let outputs = try machine.send(.split, using: &generator)
+            #expect(outputs.count == 1)
+            #expect(alternatives.contains { $0.snapshot == machine.snapshot })
+            picked.formUnion(outputs)
+        }
+        #expect(picked == [.close, .open(channel: 0)])
 
         let startingSuccessors = try start.successors(for: .begin)
         try #require(startingSuccessors.count == 1)

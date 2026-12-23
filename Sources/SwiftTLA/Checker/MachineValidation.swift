@@ -254,7 +254,7 @@ final class ClaimReviewPrefix {
     func sending(_ input: Action) throws -> (ClaimReview.Machine.Output, ClaimReviewPrefix) {
         if let reply = replies[input] { return reply }
         var next = machine
-        let outputs = try next.send(input)
+        let outputs = try next.sendTakingOnlyOutcome(input)
         guard outputs.count == 1, let request = outputs.first else { throw ProtocolError.unexpectedOutputCount(outputs.count) }
         let reply = (request, ClaimReviewPrefix(next))
         replies[input] = reply

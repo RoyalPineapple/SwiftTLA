@@ -149,8 +149,8 @@ struct UpstreamParityTests {
                         #expect(sent.state == candidates[0].state)
                         #expect(sent.snapshot == candidates[0].snapshot)
                     default:
-                        #expect(throws: GeneratedMachineError.ambiguousAction) { try sent.send(action) }
-                        #expect(sent.snapshot == machine.snapshot)
+                        try sent.send(action)
+                        #expect(candidates.contains { $0.snapshot == sent.snapshot })
                     }
                     for candidate in candidates {
                         edges.insert(Edge(source: machine.snapshot, action: action, target: candidate.snapshot))
