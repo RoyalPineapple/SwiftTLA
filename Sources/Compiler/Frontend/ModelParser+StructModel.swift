@@ -325,28 +325,36 @@ extension ParserSession {
             var bindings: [ActionBinding] = []
             var leafScope = sourceScope
             var body = Self.singleExpression(in: property.body)
-            // `@Eventually` over a key type with finitely many values asks each value: if the id ever shows up, it is
-            // later present with its Bool true. For ids that never change this is `<>P` for each of them, and the
-            // ids may also come and go.
+            // Ids read from state may come and go. The machine asks about each value of the key type: if it ever shows
+            // up, it is later present with its Bool true.
             var comesAndGoes = false
-            if property.role == .eventually, let key = Gate.PerIdClaim.key(of: property.resultType),
-               let expression = body, let claim = Gate.PerIdClaim(expression),
-               let element = try? sourceTypeResolver.resolve(key), let domain = wholeTypeDomain(element) {
-                let binder = structuralBinderName(.statement, of: claim.id)
-                leafScope = leafScope.extending(binding: claim.id.text, to: .variable(binder), shape: element)
-                bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
-                body = claim.condition
-                comesAndGoes = true
-            } else if Gate.PerIdClaim.key(of: property.resultType) != nil {
-                guard let expression = body, let claim = Gate.PerIdClaim(expression),
-                      let (domain, element) = choiceDomain(claim.ids, scope: sourceScope) else {
-                    throw SourceParseDiagnostic(message: algorithmParseFailure ?? "Write one Bool for each id of a fixed set: "
-                        + "`Dictionary(uniqueKeysWithValues: customers.map { customer in (customer, condition) })`.",
-                        source: property.body)
+            if let result = Gate.PerIdClaim.Result(property.resultType) {
+                var refusal = Gate.PerIdClaim.form
+                let claim: Gate.PerIdClaim?, ids: (domain: StateExpr, element: CompiledValueType)?
+                switch result {
+                case .fixed(let key):
+                    claim = body.flatMap(Gate.PerIdClaim.init(totalMap:))
+                    if let written = claim?.ids {
+                        ids = choiceDomain(written, scope: sourceScope)
+                    } else {
+                        ids = everyValue(of: key)
+                    }
+                case .fromState(let key):
+                    claim = property.role == .eventually ? body.flatMap(Gate.PerIdClaim.init(dictionary:)) : nil
+                    ids = everyValue(of: key)
+                    comesAndGoes = true
+                    if property.role != .eventually {
+                        refusal = Gate.PerIdClaim.fixedForm
+                    } else if ids == nil {
+                        refusal = Gate.PerIdClaim.finiteKeys
+                    }
                 }
-                let binder = structuralBinderName(.statement, of: claim.id)
-                leafScope = leafScope.extending(binding: claim.id.text, to: .variable(binder), shape: element)
-                bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
+                guard let claim, let ids else {
+                    throw SourceParseDiagnostic(message: algorithmParseFailure ?? refusal, source: property.body)
+                }
+                let binder = structuralBinderName(.statement, of: claim.closure)
+                leafScope = leafScope.extending(binding: claim.id, to: .variable(binder), shape: ids.element)
+                bindings.append(.init(name: binder, domain: ids.domain, generatedSwiftType: ids.element.swiftType))
                 body = claim.condition
             }
             func leaf(_ expression: ExprSyntax?, at node: some SyntaxProtocol) throws(SourceParseDiagnostic) -> StateExpr {
@@ -436,6 +444,11 @@ extension ParserSession {
         return nil
     }
 
+    private func everyValue(of type: TypeSyntax) -> (domain: StateExpr, element: CompiledValueType)? {
+        guard let element = try? sourceTypeResolver.resolve(type), let domain = wholeTypeDomain(element) else { return nil }
+        return (domain, element)
+    }
+
     func parameterDomain(_ parameter: StructModelSyntax.Parameter, model: String)
         throws(SourceParseDiagnostic) -> (domain: StateExpr, element: CompiledValueType) {
         let type = try? sourceTypeResolver.resolve(parameter.type)
@@ -461,6 +474,7 @@ extension ParserSession {
     private func parseActionMethod(_ action: StructModelSyntax.ActionMethod, model: String, helpers: StructActionHelpers,
                                    into components: inout TLASpec) -> AtomicStep? {
         algorithmParseFailure = nil
+        algorithmFailureSite = nil
         algorithmSourceDiagnostic = nil
         var bindings: [ActionBinding] = []
         var bodyScope = sourceScope
@@ -482,8 +496,10 @@ extension ParserSession {
         }
         guard let statements = parseAlgorithmStatements(action.updates, scope: bodyScope,
             helpers: helpers) else {
-            components.diagnostics.append(algorithmSourceDiagnostic ?? .init(
-                message: algorithmParseFailure ?? "The action's body is not a supported atomic step.", source: action.function))
+            let message = algorithmParseFailure ?? "The action's body is not a supported atomic step."
+            components.diagnostics.append(algorithmSourceDiagnostic
+                ?? algorithmFailureSite.map { .init(message: message, source: $0) }
+                ?? .init(message: message, source: action.function))
             return nil
         }
         let step = AtomicStep(model: .init(label: .init(name: action.formalName), statements: statements), bindings: bindings)

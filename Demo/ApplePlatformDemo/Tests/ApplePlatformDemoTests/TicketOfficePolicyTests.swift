@@ -22,11 +22,8 @@ struct TicketOfficePolicyTests {
             #expect(transitions.count == 4)
             #expect(transitions.initialSnapshot == start.snapshot)
             let final = try #require(transitions.last?.after)
-            let replay = try witness.replay(from: start)
-            #expect(replay.dispatch == .publicSend)
-            #expect(replay.machine.snapshot == final)
-            #expect(replay.machine.state.booked == [1, 2])
-            #expect(replay.machine.state.pending.isEmpty)
+            #expect(final.state.booked == [1, 2])
+            #expect(final.state.pending.isEmpty)
 
             let office = try await TicketOffice.Machine.Actor(configuration: configuration)
             for step in transitions {
@@ -51,7 +48,7 @@ struct TicketOfficePolicyTests {
             var live = start
             try live.send(.begin(buyer: 1))
             let held = live.snapshot
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try live.send(.begin(buyer: 2)) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Another buyer holds the reservation")) { try live.send(.begin(buyer: 2)) }
             #expect(live.snapshot == held)
             try live.send(.approve(buyer: 1))
             #expect(live.state.booked == [1])

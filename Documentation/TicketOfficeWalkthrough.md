@@ -58,7 +58,7 @@ swift test
 
 The example uses Swift 5 language mode on the Swift 6.2 toolchain, like the app.
 The first two products supply the model and generated machine. `SwiftTLATesting`
-gives the test `#check`. The check and the replay need no Java installation or
+gives the test `#check`. The check needs no Java installation or
 payment service.
 
 ## Follow the checker into the actor
@@ -80,7 +80,7 @@ awaits a reply. Both end with two owners of the same seat.
 Find the guard in `begin`:
 
 ```swift
-try #when(!reserveFirst || pending.isEmpty)
+try #when(!reserveFirst || pending.isEmpty, "Another buyer holds the reservation")
 ```
 
 With `reserveFirst: true`, checking for a hold and creating it happen in the

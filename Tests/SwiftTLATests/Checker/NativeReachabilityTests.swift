@@ -39,7 +39,8 @@ import SwiftTLA
                 var dispatched = machine
                 switch successors.count {
                 case 0:
-                    #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try dispatched.step(action) }
+                    let reason = action == .Terminating ? "The process has not finished" : "The process is not at this step"
+                    #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: reason)) { try dispatched.step(action) }
                     #expect(dispatched.snapshot == machine.snapshot)
                 case 1:
                     let transitionBefore = dispatched.state
@@ -77,42 +78,12 @@ import SwiftTLA
         #expect(!graph.safetyViolations.values.joined().contains(.deadlock))
     }
 
-    @Test("Replay follows the recorded choice and checks the starting control location")
-    func replaysBranchingWitness() throws {
-        let start = try BranchingControl.Machine.makeMachine()
-        let before = start.snapshot
-        guard case .counterexample(let witness) = try start.check(
-            properties: [.AtMostOne], checkDeadlock: false, maximumStates: 10
-        ) else {
-            Issue.record("Expected the choice of two to violate AtMostOne")
-            return
-        }
-        let failed = try start.replay(witness)
-        #expect(failed.state.value == 2)
-        #expect(failed.snapshot == witness.trace.last?.state)
-        #expect(start.snapshot == before)
-
-        var entered = start
-        try entered.step(.enter)
-        #expect(entered.state == start.state)
-        #expect(throws: ExplorationError.replayMismatch(step: 0)) { try entered.replay(witness) }
-
-        guard case .counterexample(let initialViolation) = try failed.check(
-            properties: [.AtMostOne], checkDeadlock: false, maximumStates: 1
-        ) else {
-            Issue.record("Expected an initial violation at the failing snapshot")
-            return
-        }
-        #expect(initialViolation.trace.count == 1)
-        #expect(try failed.replay(initialViolation).snapshot == failed.snapshot)
-    }
-
     @Test("An unfinished blocked machine is a deadlock with an initial-state trace")
     func blockedControlIsDeadlocked() throws {
         var initial = try BlockedControl.Machine.makeMachine()
         let snapshot = initial.snapshot
         #expect(try initial.successors(for: .wait).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try initial.step(.wait) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value == 1 does not hold")) { try initial.step(.wait) }
         #expect(initial.snapshot == snapshot)
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 10)
         #expect(graph.safetyViolations[initial.snapshot] == [.deadlock])

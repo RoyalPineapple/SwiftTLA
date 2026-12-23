@@ -22,12 +22,12 @@ struct Deli {
     var waiting: Int { nextTicket - nowServing }
 
     @Action mutating func pay() throws {
-        try #when(nextTicket < 5)
+        try #when(nextTicket < 5, "Sold out for today")
         nextTicket += 1
     }
 
     @Action mutating func serve() throws {
-        try #when(waiting > 0)
+        try #when(waiting > 0, "Nobody is waiting")
         outputs.sandwich(ticket: nowServing)
         nowServing += 1
     }
@@ -138,7 +138,7 @@ So the deli stops waiting to be told. The counter becomes the deli’s own proce
 +}
 +
 +@Step private mutating func serve() throws -> Bool {
-     try #when(waiting > 0)
+     try #when(waiting > 0, "Nobody is waiting")
      outputs.sandwich(ticket: nowServing)
      nowServing += 1
 +    return nowServing < 5
@@ -169,7 +169,7 @@ Oh no, the customers love our sandwiches. They tell their friends, and people ne
 
 ```diff
 -@Action mutating func pay() throws {
--    try #when(nextTicket < 5)
+-    try #when(nextTicket < 5, "Sold out for today")
 +@Fair @Action mutating func pay() throws {
      nextTicket += 1
  }
@@ -204,8 +204,8 @@ We can only make 150 sandwiches a day.
 +private(set) var sandwiches = 150
 
  @Step private mutating func serve() throws -> Bool {
--    try #when(waiting > 0)
-+    try #when(waiting > 0 && sandwiches > 0)
+-    try #when(waiting > 0, "Nobody is waiting")
++    try #when(waiting > 0 && sandwiches > 0, "Nobody is waiting, or no sandwich is made")
      outputs.sandwich(ticket: nowServing)
      nowServing += 1
 +    sandwiches -= 1
@@ -239,7 +239,7 @@ When every sandwich left is spoken for, we stop taking payments, and the counter
 
 ```diff
  @Fair @Action mutating func pay() throws {
-+    try #when(waiting < sandwiches)
++    try #when(waiting < sandwiches, "Enough sandwiches are made")
      nextTicket += 1
  }
 ```
@@ -280,7 +280,7 @@ Every sandwich gets sold, everyone who paid gets one, and the staff go home.
 
 Each mark sits on a computed `Bool`. A move check is not asked about the start, which has no move before it.
 
-A temporal mark on `[Id: Bool]` makes one promise for each id: each customer eats at some point, not all at once. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may also read them from state, such as the customers inside: an id that shows up is later there with its Bool true, and one that never shows up owes nothing. The key is `Bool` or a `CaseIterable` enum. When a promise fails, the report names the id: `everyoneEats[ann]`.
+A temporal mark on `TotalMap<Id, Bool>` makes one promise for each id: each customer eats at some point, not all at once. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may instead read them from state, such as the customers inside, and return `[Id: Bool]`: an id that shows up is later there with its Bool true, and one that never shows up owes nothing. The key of ids read from state is `Bool` or a `CaseIterable` enum. When a promise fails, the report names the id: `everyoneEats[ann]`.
 
 ## One more question
 

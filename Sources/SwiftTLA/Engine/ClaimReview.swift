@@ -571,27 +571,33 @@ struct ClaimReview {
                 case .begin(excluded: let _excluded_1, redirected: let _redirected_3, violations: let _violations_5, goals: let _goals_7):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_begin_0(contains: _excluded_1) else {
+                SwiftTLA._noteRefusal("excluded is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_begin_1(contains: _redirected_3) else {
+                SwiftTLA._noteRefusal("redirected is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_begin_2(contains: _violations_5) else {
+                SwiftTLA._noteRefusal("violations is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_begin_3(contains: _goals_7) else {
+                SwiftTLA._noteRefusal("goals is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _excluded_1: _excluded_1, _redirected_3: _redirected_3, _violations_5: _violations_5, _goals_7: _goals_7, model: _loaded, checking: &context, visit)
             case .observedGoal(found: let _found_10):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_observedGoal_0(contains: _found_10) else {
+                SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _found_10: _found_10, model: _loaded, checking: &context, visit)
             case .safety(violation: let _violation_13):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_safety_0(contains: _violation_13) else {
+                SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _violation_13: _violation_13, model: _loaded, checking: &context, visit)
@@ -730,7 +736,7 @@ struct ClaimReview {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1652,7 +1658,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("7c31c14082ce772dc956d4ad3853852a6b379d51804fb37727adee1dd0fb6684", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("543394b62528f518e71d9cf440afa39c6cb06a4fc2ac204a299647d391ee9690", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

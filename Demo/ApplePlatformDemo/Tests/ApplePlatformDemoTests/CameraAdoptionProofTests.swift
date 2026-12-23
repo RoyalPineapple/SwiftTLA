@@ -24,7 +24,7 @@ final class CameraAdoptionProofTests: XCTestCase {
         var machine = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 2, mediaLimit: 2))
         let before = machine.state
         XCTAssertThrowsError(try machine.send(.record)) { error in
-            XCTAssertEqual(error as? GeneratedMachineError, .noMatchingSuccessor)
+            XCTAssertEqual(error as? GeneratedMachineError, .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
         }
         XCTAssertEqual(machine.state, before)
     }

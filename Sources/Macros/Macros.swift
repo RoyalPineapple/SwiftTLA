@@ -201,9 +201,21 @@ public macro TLAName(label: StaticString) = #externalMacro(module: "SwiftTLAMode
 /// Enables the step only when `condition` holds: PlusCal's `when`. Write it with `try`: `try #when(seats > 0)`.
 ///
 /// A false condition stops the step, and none of its writes lands. Use it in an `@Action`, a `@Step`, or a helper func
-/// they call; not in a claim, an `init`, or the `@Process` function.
+/// they call; not in a claim, an `init`, or the `@Process` function. An application that sends the step gets
+/// `GeneratedMachineError.noMatchingSuccessor(reason: "seats > 0 does not hold")`; write `#when(seats > 0, "Sold out")`
+/// to say it in your own words.
 @freestanding(expression)
 public macro when(_ condition: Bool) = #externalMacro(module: "SwiftTLAModelPlugin", type: "WhenMacro")
+
+/// `#when` with the reason an application sees when the step is refused:
+/// `try #when(ready[number] != .empty, "Sandwich isn’t ready")`.
+///
+/// `send` throws `GeneratedMachineError.noMatchingSuccessor(reason: "Sandwich isn’t ready")` when this `#when` says
+/// no. The reason is optional and encouraged. It is a string literal with no interpolation, so it never reads the
+/// state. It is not part of the model: a check and the TLA+ are the same with it or without it.
+@freestanding(expression)
+public macro when(_ condition: Bool, _ reason: StaticString) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "WhenMacro")
 
 /// Any one element of `elements`: `let buyer = try #oneOf(buyers)`. A check runs the step once for each element, so
 /// the order of `elements` does not change its result. Use it where `#when` may stand.

@@ -150,6 +150,13 @@ where Values.Element: Equatable {
 }
 
 @_documentation(visibility: internal)
+@inlinable public func _nativeSequenceInserting<Element: Sendable>(
+    _ sequence: [Element], at index: Int, value: Element
+) throws -> [Element] {
+    try _NativeMachineOperations.sequenceInserting(sequence, at: index, value: value)
+}
+
+@_documentation(visibility: internal)
 @inlinable public func _nativeSequenceReplacing<Element: Sendable>(
     _ sequence: [Element], at index: Int, with value: Element
 ) throws -> [Element] {

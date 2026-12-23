@@ -72,7 +72,7 @@ struct GeneratedSwiftRecordTests {
         var unchanged = machine
         #expect(throws: GeneratedMachineError.ambiguousAction) { try unchanged.step(.advance(process: 0)) }
         #expect(unchanged.snapshot == machine.snapshot)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try unchanged.send(.advance(process: 0)) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "advance(process: 0) is a step inside the model, not an input")) { try unchanged.send(.advance(process: 0)) }
         #expect(unchanged.snapshot == machine.snapshot)
         #expect(unchanged.state.packet.count == 0 && !unchanged.state.packet.ready)
         #expect(unchanged.state.previousCount == -1)

@@ -1,0 +1,19 @@
+Deli violated lineEmpties.
+
+Checked
+  Claims: lineEmpties violated
+  Left out: everyoneCanGetASandwich, oneTicketAtATime, signNeverGoesBack
+  Constraints: none
+  Fairness: none
+  State limit: 1000000
+
+Reached
+  Distinct states: 31
+  Transitions: 46
+  Depth: 11
+
+Trace
+  0. start: lastTicket: 0, nowServing: 0
+  1. order: lastTicket: 0 → 1  ← the cycle starts here
+  2. the state stays: no field changed
+  From state 1 on, nothing happens: the state stays as it is forever.

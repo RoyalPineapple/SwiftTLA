@@ -55,7 +55,7 @@ struct GeneratedAlgorithmMachineTests {
         var run = machine
         let start = machine.snapshot
         #expect(try machine.enabledActions() == [.advance])
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.Terminating) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "The process has not finished")) { try machine.step(.Terminating) }
         #expect(machine.snapshot == start)
 
         try machine.step(.advance)

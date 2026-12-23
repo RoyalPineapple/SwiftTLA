@@ -92,7 +92,7 @@ extension SystemMachine: RecordedSystem {
             return events
         }
         guard let input else { return .init() }
-        let name = String(describing: input)
+        let name = _reportValue(input)
         let method = String(name.prefix { $0 != "(" })
         let kind: RecordedTurn.Move.Kind = delivered != nil ? .delivery : role == "self" ? .parent : .member
         let move = RecordedTurn.Move(kind: kind, path: role, action: delivered == nil ? name : method,

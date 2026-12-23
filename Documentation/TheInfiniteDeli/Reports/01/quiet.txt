@@ -1,0 +1,19 @@
+QuietDeli violated staffGoHome.
+
+Checked
+  Claims: lineEmpties held, staffGoHome violated
+  Left out: none
+  Constraints: none
+  Fairness: weak order, weak serve
+  State limit: 1000000
+
+Reached
+  Distinct states: 2
+  Transitions: 2
+  Depth: 2
+
+Trace
+  0. start: waiting: 0  ← the cycle starts here
+  1. order: waiting: 0 → 1
+  2. serve: waiting: 1 → 0
+  The last step returns to state 0; steps 1 to 2 repeat forever.

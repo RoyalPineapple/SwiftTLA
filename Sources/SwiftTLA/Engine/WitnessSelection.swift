@@ -145,7 +145,7 @@ package struct WitnessSelection {
     }
 
     mutating func consider() throws {
-        try SwiftTLA._when(!finished && considered < keys.count)
+        try SwiftTLA._when(!finished && considered < keys.count, "!finished && considered < keys.count does not hold")
         let next = considered + 1
         let incumbent = selected == 0 ? [] : keys[selected - 1]
         if Self.prefers(keys[next - 1], over: incumbent) {
@@ -155,13 +155,13 @@ package struct WitnessSelection {
     }
 
     mutating func finish() throws {
-        try SwiftTLA._when(!finished && considered == keys.count)
+        try SwiftTLA._when(!finished && considered == keys.count, "!finished && considered == keys.count does not hold")
         finished = true
     }
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 
     /// Independently specifies the order: either an identical prefix with fewer elements (or the same key), or a
@@ -779,7 +779,7 @@ package struct WitnessSelection {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1105,7 +1105,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("0f1c33f61959db2e8f7d32bd1de27652fe9d432bcd2fc69d9e61bcf276adc4f2", _build, [])
+        return ("1daf98f257fc60a2929b7799a0478cd4e7f3d3691a548d13001529771536e3a4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1131,15 +1131,15 @@ package struct WitnessSelection {
     }
 
     func _swiftTLAChecks_consider() throws {
-        try SwiftTLA._when(!finished && considered < keys.count)
+        try SwiftTLA._when(!finished && considered < keys.count, "!finished && considered < keys.count does not hold")
     }
 
     func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(!finished && considered == keys.count)
+        try SwiftTLA._when(!finished && considered == keys.count, "!finished && considered == keys.count does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

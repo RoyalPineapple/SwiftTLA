@@ -67,7 +67,7 @@ extension ImplicitTurnTests {
 }
 
 extension ImplicitTurnTests {
-    @Test func falseAndZeroSurviveSuspensionAndReplayTheFailedClaim() throws {
+    @Test func falseAndZeroSurviveSuspensionAndFailTheClaim() throws {
         let start = try ImplicitDecline.Machine.makeMachine()
         let safe = try start.checkReport(properties: [.Consistent], checkDeadlock: true, maximumStates: 6)
         guard case .exhausted = safe.outcome else {
@@ -83,9 +83,6 @@ extension ImplicitTurnTests {
         #expect(witness.trace.map(\.state.state.accepted) == [true, true, false, false, false])
         #expect(witness.trace.map(\.state.state.score) == [9, 9, 9, 9, 0])
         #expect(witness.trace.map(\.state.state.answered) == [false, false, false, false, true])
-        let arrival = try #require(witness.trace.last?.state)
-        #expect(try start.replay(witness).snapshot == arrival)
-        #expect(try witness.replay(from: start).machine.snapshot == arrival)
     }
 }
 

@@ -35,13 +35,11 @@ public enum DraftSaveWalkthrough {
         try Task.checkCancellation()
         let scope = report.coverage.oneLineSummary
         if !repaired, case .counterexample(let witness) = report.outcome {
-            let replay = try witness.replay(from: start)
-            guard let evidence = replay.publicSendEvidence else {
-                return "\(scope)\nPublic replay evidence was unavailable."
+            guard let arrival = witness.transitions.last?.after.state else {
+                return "\(scope)\nThe counterexample had no steps."
             }
             let steps = describe(witness.transitions.compactMap(\.action))
-            return "\(scope)\n\(steps)\nPublic replay reached revision \(evidence.machine.state.revision)"
-                + " with saved revision \(evidence.machine.state.savedRevision)."
+            return "\(scope)\n\(steps)\nThe trace ends at revision \(arrival.revision) with saved revision \(arrival.savedRevision)."
         }
         if repaired, case .exhausted = report.outcome,
            report.coverage.searchIdentity == .fullSnapshot,

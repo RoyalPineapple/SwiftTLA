@@ -23,9 +23,5 @@ struct SafetyCounterexampleDebugTests {
         })
         #expect(witness.violations == [.invariant(.AtZero)])
         #expect(witness.trace.map(\.state.state.value) == [0, 1])
-        let initial = try Machine.makeMachine(configuration: configuration)
-        let replay = try witness.replay(from: initial)
-        #expect(replay.dispatch == .publicSend)
-        #expect(replay.machine.snapshot == witness.trace.last?.state)
     }
 }

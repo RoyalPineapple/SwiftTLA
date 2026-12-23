@@ -1183,6 +1183,9 @@ enum AlgorithmLowerer {
                 return .tupleRemoving(rewritten(tuple, localRoots: localRoots), rewritten(index, localRoots: localRoots))
             case .tuplePrefix(let tuple, let length):
                 return .tuplePrefix(rewritten(tuple, localRoots: localRoots), rewritten(length, localRoots: localRoots))
+            case .tupleInserting(let tuple, let index, let value):
+                return .tupleInserting(rewritten(tuple, localRoots: localRoots), rewritten(index, localRoots: localRoots),
+                    rewritten(value, localRoots: localRoots))
             case .tupleReplacing(let tuple, let index, let value):
                 return .tupleReplacing(rewritten(tuple, localRoots: localRoots), rewritten(index, localRoots: localRoots),
                     rewritten(value, localRoots: localRoots))

@@ -31,75 +31,6 @@ public protocol PublicDispatchMachine: GeneratedModelMachine {
     mutating func step(_ action: Action) throws
 }
 
-/// The endpoint after checking the snapshots and configuration of a recorded counterexample.
-public struct CounterexampleReplay<Machine: StateMachine>: Sendable {
-    public enum Dispatch: Equatable, Sendable {
-        /// Replay called the machine's public `step` once per action.
-        case publicSend
-        /// The supplied callback determined how each recorded action was handled.
-        case callerSupplied
-    }
-
-    /// Endpoint evidence issued after replay through public step matched every complete snapshot and configuration.
-    public struct PublicSendEvidence: Sendable {
-        public let machine: Machine
-        public let stepCount: Int
-
-        fileprivate init(machine: Machine, stepCount: Int) {
-            self.machine = machine
-            self.stepCount = stepCount
-        }
-    }
-
-    public let machine: Machine
-    public let dispatch: Dispatch
-    fileprivate let stepCount: Int
-    fileprivate let branchEvidence: [Int: ObservedBranchEvidence]
-
-    /// Available for an invocation that used the machine's public step requirement throughout the replay.
-    public var publicSendEvidence: PublicSendEvidence? {
-        guard dispatch == .publicSend else { return nil }
-        return .init(machine: machine, stepCount: stepCount)
-    }
-
-    /// Ordered yields recorded for this transition by the original check, including coalesced occurrences where available.
-    /// Public dispatch does not report branch yields. An empty array means no evidence was retained for this step.
-    public func yields(at step: Int) -> [NativeBranchYield] {
-        branchEvidence[step]?.yields ?? []
-    }
-
-    /// Whether the original check recorded all yield occurrences for this transition.
-    /// Partial evidence can occur when checking stopped early or a coalesced yield could not be tied to a destination.
-    public func hasCompleteYieldEvidence(at step: Int) -> Bool {
-        branchEvidence[step]?.isPartial == false
-    }
-}
-
-extension SafetyCounterexample {
-    /// Applies a caller-supplied callback and compares the complete snapshots and configuration.
-    /// A matching result establishes what the callback reproduced. The original check supplies the property verdict
-    /// and authored branch evidence, including evidence from checking-only registers.
-    public func replay(from start: Machine, sending send: (inout Machine, Machine.Action) throws -> Void) throws -> CounterexampleReplay<Machine> {
-        try replay(from: start, dispatch: .callerSupplied, applying: send)
-    }
-
-    private func replay(
-        from start: Machine,
-        dispatch: CounterexampleReplay<Machine>.Dispatch,
-        applying apply: (inout Machine, Machine.Action) throws -> Void
-    ) throws -> CounterexampleReplay<Machine> {
-        var current = start
-        let dispatched = try current.replaySteps(configuration: configurationSource, count: trace.count,
-            hasCommand: { trace.indices.contains($0) && trace[$0].action != nil }, branch: { index in
-                guard let arm = branchIDs[index], let evidence = branchEvidence[index] else { return nil }
-                return evidence.yields.contains(where: { $0.retained && $0.arm == arm })
-            }, action: { _, index in trace[index].action }, applying: { machine, action, _ in
-                try apply(&machine, action)
-            }, matches: { machine, _, _, index in machine.snapshot == trace[index].state })
-        return CounterexampleReplay(machine: current, dispatch: dispatch, stepCount: dispatched, branchEvidence: branchEvidence)
-    }
-}
-
 extension StateMachine {
     /// ReplayControl checks the start and each recorded arrival. A lasso can request a stutter,
     /// which has a trace entry but leaves the machine alone during dispatch.
@@ -171,15 +102,5 @@ private func applyReplayAction<Machine: StateMachine>(
         throw cancellation
     } catch {
         throw CounterexampleReplayError.sendFailed(step: step, reason: error)
-    }
-}
-
-extension SafetyCounterexample where Machine: PublicDispatchMachine {
-    /// Takes each recorded action through the machine's public `step`.
-    /// The start and every arrival must match the recorded complete snapshot and configuration.
-    /// The original check supplies the property verdict and any authored branch evidence.
-    /// A refused or ambiguous action stops replay at that step.
-    public func replay(from start: Machine) throws -> CounterexampleReplay<Machine> {
-        try replay(from: start, dispatch: .publicSend) { try $0.step($1) }
     }
 }

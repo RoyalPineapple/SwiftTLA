@@ -435,6 +435,8 @@ package final class ParserSession {
     var reachedLibraryFunctions: [String: [String: FunctionCallExprSyntax]] = [:]
     var requiresFunctionsModule = false
     var algorithmParseFailure: String?
+    /// The innermost statement of an action that the reader could not decode.
+    var algorithmFailureSite: CodeBlockItemSyntax?
     var algorithmSourceDiagnostic: SourceParseDiagnostic?
     /// The helper functions the model calls, by name. Set before the walk starts and not changed by it.
     var helperSignatures: [String: HelperSignature] = [:]
@@ -1778,12 +1780,15 @@ package final class ParserSession {
     func decodeCollectionUpdate(_ name: String, base: StateExpr, operand: ExprSyntax,
                              type: CompiledValueType?, scope: TypedFacadeScope) -> StateExpr? {
         guard let value = decodeTypedFacadeValue(operand, scope: scope,
-            expectedType: name == "union" ? type : type?.selectedElement) else { return nil }
+            expectedType: ["union", "intersection", "subtracting"].contains(name) ? type : type?.selectedElement)
+        else { return nil }
         switch name {
         case "appending": return .tupleAppend(base, value)
         case "union": return .union(base, value)
         case "inserting": return .union(base, .setLiteral([value]))
         case "removing": return .setDifference(base, .setLiteral([value]))
+        case "intersection": return .intersection(base, value)
+        case "subtracting": return .setDifference(base, value)
         default: return nil
         }
     }

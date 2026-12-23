@@ -50,7 +50,7 @@ struct EffectSessionOnActorTests {
         let worker = DeliveryWorker()
         try await worker.connectGeneratedMachine()
 
-        await #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try await worker.send(.reply) }
+        await #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "stage == 1 does not hold")) { try await worker.send(.reply) }
 
         #expect(await worker.stage == 0)
         #expect(await worker.records.isEmpty)

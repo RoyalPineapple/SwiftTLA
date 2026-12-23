@@ -26,7 +26,7 @@ struct GeneratedMachineDocumentationTests {
         var machine = try SequentialCounter.Machine.makeMachine()
         try machine.step(.advance)
         #expect(machine.state.value == 1)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.advance) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "The process is not at this step")) { try machine.step(.advance) }
     }
 
     @Test("integer += reads preceding writes")
@@ -97,7 +97,7 @@ struct GeneratedMachineDocumentationTests {
         }
         #expect(witness.violations == [.invariant(.ValidHour)])
         #expect(witness.trace.map(\.action) == [nil, .tick])
-        #expect(try clock.replay(witness).state.hour == 24)
+        #expect(witness.trace.last?.state.state.hour == 24)
 
         let location = try #require(witness.invariantLocation(for: .ValidHour))
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("HourRangeFixture.swift")
@@ -106,12 +106,7 @@ struct GeneratedMachineDocumentationTests {
         let line = try #require(lines.firstIndex { $0.contains("@TLAName(\"ValidHour\") @Invariant") })
         #expect(location.line == line + 1)
         #expect(report.description.contains("Authored invariant (at build): \(location)"))
-
-        let replay = try witness.replay(from: clock)
-        #expect(replay.dispatch == .publicSend)
         #expect(clock.state.hour == 23)
-        #expect(replay.machine.snapshot == witness.trace.last?.state)
-        #expect(try replay.machine.violatedInvariants(checking: [.ValidHour], atLevel: 2) == [.ValidHour])
     }
 
     @Test("the README clock holds validTime from every start, and a ten-state limit decides nothing")
@@ -151,7 +146,7 @@ struct GeneratedMachineDocumentationTests {
             let before = machine.snapshot
             let successors = try machine.successors(for: .pick)
             #expect(successors.map(\.state.value).sorted() == expected)
-            let error: GeneratedMachineError = expected.isEmpty ? .noMatchingSuccessor : .ambiguousAction
+            let error: GeneratedMachineError = expected.isEmpty ? .noMatchingSuccessor(reason: "value == 0 does not hold") : .ambiguousAction
             #expect(throws: error) { try machine.step(.pick) }
             #expect(machine.snapshot == before)
         }
@@ -179,7 +174,7 @@ struct GeneratedMachineDocumentationTests {
         var independent = try IndependentCounter.Machine.makeMachine()
         var sequential = try SequentialCounter.Machine.makeMachine()
         let atStart = sequential.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sequential.send(.advance) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "advance is a step inside the model, not an input")) { try sequential.send(.advance) }
         #expect(sequential.snapshot == atStart)
         try independent.send(.advance)
         try sequential.step(.advance)
@@ -194,8 +189,8 @@ struct GeneratedMachineDocumentationTests {
         }
         let atGuard = independent.snapshot
         let atStop = sequential.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try independent.step(.advance) }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sequential.step(.advance) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value < 5 does not hold")) { try independent.step(.advance) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "The process is not at this step")) { try sequential.step(.advance) }
         try sequential.step(.Terminating)
         #expect(independent.snapshot == atGuard)
         #expect(sequential.snapshot == atStop)

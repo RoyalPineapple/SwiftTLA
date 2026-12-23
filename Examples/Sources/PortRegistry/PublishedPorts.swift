@@ -25,6 +25,12 @@ package func publishedPorts() -> PortCatalog {
     let nanoLedgers: [String: PortCatalog.UntaggedVariant] = [
         "View": .init(at: [.field("ledgers"), .values, .values], cases: [.record: "signed", .named("NoBlockVal"): "absent"])]
     let slush = PortCatalog.ProcessCounter(ids: ["ClientRequest": "ClientRequest"])
+    // Upstream's writers and readers share the labels Advance and Access; the port waits at its next step's name.
+    // Upstream leaves an unwritten slot NULL and a written one its bare sequence number.
+    let slots: [String: PortCatalog.UntaggedVariant] = [
+        "ringbuffer": .init(at: [.field("slots"), .values], cases: [.named("NULL"): "empty", .integer: "written"])]
+    let disruptor = PortCatalog.ProcessCounter(labels: ["Writer": ["Advance": "BeginWrite", "Access": "EndWrite"],
+                                                        "Reader": ["Advance": "BeginRead", "Access": "EndRead"]])
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"],
         sources: .init(module: "UpstreamPorts", digests: SwiftTLAGateRecord()._inputs_UpstreamPorts, shared: ["PortModel.swift"],
@@ -42,7 +48,8 @@ package func publishedPorts() -> PortCatalog {
                           "mc-write-through-cache": memoryQueue,
                           "nano-small": nanoView, "nano-medium": nanoView, "nano-large": nanoView],
         referenceConstants: ["ap-acp-sb": ["yes", "no", "undecided", "commit", "abort", "waiting", "notsent"]],
-        referenceVariants: ["mc-internal-memory": buffers, "mc-live-internal-memory": buffers,
+        referenceVariants: ["disruptor-spmc": slots, "disruptor-mpmc": slots, "disruptor-mpmc-liveliness": slots,
+                            "mc-internal-memory": buffers, "mc-live-internal-memory": buffers,
                             "mc-write-through-cache": buffers,
                             "nano-small": nanoLedgers, "nano-medium": nanoLedgers, "nano-large": nanoLedgers],
         // Upstream's Stuttering module defines `top == [top |-> "top"]`; the port's idle case is tagged by `id`.
@@ -51,7 +58,8 @@ package func publishedPorts() -> PortCatalog {
                           "specification-refinement-abstract": finished, "specification-refinement-bad": finished,
                           "specification-refinement-good": finished],
         referenceCounters: ["two-phase-btm": .init(ids: ["TManager": 0, "BTManager": 10]),
-                            "slush-small": slush, "slush-medium": slush, "slush-large": slush],
+                            "slush-small": slush, "slush-medium": slush, "slush-large": slush,
+                            "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }

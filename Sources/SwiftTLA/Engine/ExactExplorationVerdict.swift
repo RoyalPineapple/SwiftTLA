@@ -131,7 +131,7 @@ package struct ExactExplorationVerdict {
     }
 
     mutating func assess(reason: Limit) throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         limit = reason
         applies = Self.scopeLimitApplies(reason, projected: projected, fingerprints: fingerprints, exhaustiveStarts: exhaustiveStarts,
             configuredStarts: configuredStarts, startsMatch: startsMatch, exhausted: exhausted, excluded: excluded)
@@ -142,7 +142,7 @@ package struct ExactExplorationVerdict {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(finished) }
+    mutating func Terminating() throws { try SwiftTLA._when(finished, "finished does not hold") }
 
     var limitsDescribeEvidence: Bool {
         !finished || ((limit == .projected ? applies == projected : true)
@@ -624,7 +624,8 @@ package struct ExactExplorationVerdict {
             switch action {
                 case .assess(reason: let _reason_14):
             guard SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit]).contains(_reason_14) else {
-                return []
+            SwiftTLA._noteRefusal("reason is not one of its @In values")
+            return []
             }
             return try Self._visitSuccessors0(from: _execution, _reason_14: _reason_14, configuration: configuration, model: _loaded, checking: &context, visit)
             case .Terminating:
@@ -746,7 +747,7 @@ package struct ExactExplorationVerdict {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1106,7 +1107,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("7ce6510a01d299f1d1a72c394dca42dd6021db181ee9b00b45e3974003fa17a1", _build, [])
+        return ("8e3028e07f82f94014c93e92e0beccfbd7d725769fb20dcf7cf30845f23a6c90", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1132,11 +1133,11 @@ package struct ExactExplorationVerdict {
     }
 
     func _swiftTLAChecks_assess(reason: @autoclosure () -> Limit) throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

@@ -165,7 +165,7 @@ package struct StructModelSyntax {
             for (formal, swift) in claimNames(role) {
                 let property = properties.first { $0.check.name.unescapedSwift == swift }
                 facts.temporalMarks[formal] = .init(word: word, source: property?.check.source?.baseName.text,
-                    perId: property.map { Gate.PerIdClaim.key(of: $0.resultType) != nil } ?? false)
+                    perId: property.map { Gate.PerIdClaim.Result($0.resultType) != nil } ?? false)
             }
         }
         // A `@Temporal` method takes its parameters by the labels the machine calls it with.
@@ -575,7 +575,7 @@ package struct StructModelSyntax {
         var position: Positions { Positions(\(values)) }
         /// The step the machine takes once every process has finished: it changes nothing.
         mutating func _swiftTLATerminating() throws {
-            try SwiftTLA._when(\(finished))
+            try SwiftTLA._when(\(finished), "A process has not finished")
         }
         """
     }

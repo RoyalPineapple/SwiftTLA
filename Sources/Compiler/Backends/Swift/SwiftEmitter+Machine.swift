@@ -371,7 +371,8 @@ extension SwiftEmitter {
 
     private var inputGuard: String {
         model.inputActions.count == model.api.actions.count ? ""
-            : "guard Self._isInput(action) else { throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor }\n"
+            : "guard Self._isInput(action) else { throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "
+                + "\"\\(action) is a step inside the model, not an input\") }\n"
     }
 
     /// The checker can step every action. Only an authored input can cross an application or linked boundary.
@@ -1688,7 +1689,12 @@ extension SwiftEmitter {
                     let binding = action.bindings.first?.binder
                     let key = try processKey(binding, for: counter.id)
                     let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
-                    entry = "guard SwiftTLA._nativeEqual(\(standing), \(here)) else { return [] }"
+                    entry = """
+                        guard SwiftTLA._nativeEqual(\(standing), \(here)) else {
+                            SwiftTLA._noteRefusal("The process is not at this step")
+                            return []
+                        }
+                        """
                     let step = try checkedTurn(turn, process: ordinal, binding: binding, here: here, kept: &kept)
                     entry += "\n" + step.entry
                     call = step.call
@@ -1769,7 +1775,8 @@ extension SwiftEmitter {
         let modeledCases = Set(model.api.actions.map(\.swiftIdentifier))
         let hasUnmodeledCases = model.surface.actionCases.values.contains { !modeledCases.contains($0.identifier) }
         guard !model.api.actions.isEmpty else {
-            let formalBody = hasUnmodeledCases ? " throw GeneratedMachineError.noMatchingSuccessor " : ""
+            let unmodeled = #" throw GeneratedMachineError.noMatchingSuccessor(reason: "\(action) has no step in this model") "#
+            let formalBody = hasUnmodeledCases ? unmodeled : ""
             return try nativeDeclarations("""
             public func actionCandidates() throws -> [Action] { [] }
             public func enabledActions() throws -> [Action] { [] }
@@ -1814,7 +1821,12 @@ extension SwiftEmitter {
                     // order the machine offers values, and a sent argument is a member when the values contain it.
                     let authored = try authoredDomain(binding, of: action, loaded: "_model")
                     loadsModel = loadsModel || authored.readsModel
-                    visitorValidations.append("guard \(authored.membership(name)) else { return [] }")
+                    visitorValidations.append("""
+                        guard \(authored.membership(name)) else {
+                            SwiftTLA._noteRefusal("\(program.binderNames[binding.binder]!) is not one of its @In values")
+                            return []
+                        }
+                        """)
                     invocation.append("\(name): \(name)")
                     loops += "for \(name) in \(authored.values) {\n"
                     closing += "}\n"
@@ -1866,7 +1878,7 @@ extension SwiftEmitter {
         }
         """ : ""
         if hasUnmodeledCases {
-            formalCases.append("default: throw GeneratedMachineError.noMatchingSuccessor")
+            formalCases.append(#"default: throw GeneratedMachineError.noMatchingSuccessor(reason: "\(action) has no step in this model")"#)
             visitorCases.append("default: return []")
         }
         let formalForwarder = model.supportsPublicActions ? """
@@ -2052,7 +2064,7 @@ extension SwiftEmitter {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         """)

@@ -95,7 +95,7 @@ struct TarjanSplitter {
 
     /// Asks for the groups of `nodes`. One request at a time: the next waits for the answer.
     mutating func split(@In(\Self.everySet) _ nodes: Set<Int>) throws {
-        try SwiftTLA._when(!asked)
+        try SwiftTLA._when(!asked, "!asked does not hold")
         asked = true
         self.nodes = nodes
         index = (0..<nodeCount).map { _ in 0 }
@@ -119,7 +119,7 @@ struct TarjanSplitter {
     }
 
     private mutating func takeRequest() throws {
-        try SwiftTLA._when(asked)
+        try SwiftTLA._when(asked, "asked does not hold")
     }
 
     /// Starts a walk at the first state not yet reached, if any.
@@ -360,7 +360,7 @@ struct TarjanSplitter {
 
     /// The step the machine takes once the process has finished: it changes nothing.
     mutating func _swiftTLATerminating() throws {
-        try SwiftTLA._when(_swiftTLAPosition == .finished)
+        try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
@@ -767,7 +767,8 @@ struct TarjanSplitter {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_10, _ControlLocation.location0) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
 
             let _model = try _loaded.get()
@@ -796,7 +797,8 @@ struct TarjanSplitter {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_10, _ControlLocation.location1) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -829,7 +831,8 @@ struct TarjanSplitter {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_10, _ControlLocation.location2) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
@@ -862,7 +865,8 @@ struct TarjanSplitter {
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_10, _ControlLocation.location3) else {
-                return []
+            SwiftTLA._noteRefusal("The process is not at this step")
+            return []
             }
 
             let _model = try _loaded.get()
@@ -998,6 +1002,7 @@ struct TarjanSplitter {
                 case .split(nodes: let ___binder_4_1_15_0_4_0_1_0_s0_3):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_split_0(contains: ___binder_4_1_15_0_4_0_1_0_s0_3) else {
+                SwiftTLA._noteRefusal("__binder_4_1_15_0_4_0_1_0_s0 is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, ___binder_4_1_15_0_4_0_1_0_s0_3: ___binder_4_1_15_0_4_0_1_0_s0_3, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1148,7 +1153,7 @@ struct TarjanSplitter {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1188,7 +1193,7 @@ struct TarjanSplitter {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             var next = self
             try next.step(action)
@@ -1446,7 +1451,7 @@ struct TarjanSplitter {
         @_documentation(visibility: internal)
         public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
             guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor
+                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             return try _formalCall(for: action)
         }
@@ -1670,7 +1675,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("ce629e3bbe14b658ac71a0f203d096cdf08f72bc4caf49f6bc0107a4839e4d4b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("37eea14c04edaaef6d355e3985dee8aa7211c5f688d06d1bd179b6adc587fb09", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1696,7 +1701,7 @@ struct TarjanSplitter {
     }
 
     func _swiftTLAChecks_split(_ nodes: @autoclosure () -> Set<Int>) throws {
-        try SwiftTLA._when(!asked)
+        try SwiftTLA._when(!asked, "!asked does not hold")
     }
 }
 

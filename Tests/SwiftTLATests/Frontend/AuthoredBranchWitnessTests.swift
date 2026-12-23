@@ -130,18 +130,16 @@ struct AuthoredBranchWitnessTests {
                     let report = try machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 10)
                     guard case .counterexample(let witness) = report.outcome else { fatalError(report.description) }
                     precondition(witness.trace.map { $0.state.state.value } == Array(initial...2))
-                    let replayed = try machine.replay(witness)
-                    precondition(replayed.state.value == 2)
                 }
-                print("one yield, equal yields, distinct hidden destinations, and replay verified")
+                print("one yield, equal yields and distinct hidden destinations verified")
             }
         }
         """#)
         try #require(client.status == 0, "\(client.output)")
-        #expect(client.output.contains("one yield, equal yields, distinct hidden destinations, and replay verified"))
+        #expect(client.output.contains("one yield, equal yields and distinct hidden destinations verified"))
     }
 
-    @Test("The README midnight mutation preserves replay and attributes the failing invariant after relocation")
+    @Test("The README midnight mutation attributes the failing invariant after relocation")
     func midnightMutation() throws {
         let root = packageRoot()
         let clock = try String(contentsOf: root.appendingPathComponent(
@@ -171,8 +169,6 @@ struct AuthoredBranchWitnessTests {
                     precondition(source[location.line - 1].trimmingCharacters(in: .whitespaces).hasPrefix(#"@Invariant var validTime"#))
                     precondition(location.file == #filePath && location.fileID == #fileID)
                     precondition(report.description.contains(location.description) && !report.description.contains(#filePath))
-                    let replayed = try machine.replay(witness)
-                    precondition(replayed.snapshot == witness.trace[1].state)
                     precondition(report.description.contains(".tick → hour: 24, minute: 0, second: 0"))
                     print(report)
                     return location.line
