@@ -1086,23 +1086,30 @@ struct ModelReader {
             claimIndices[checks[variable.id]!.member] = claims.count
             return .init(name: label, role: .step, condition: swapped, span: expressions.span(variable))
         }
-        /// A claim made once for each of a fixed set of ids: the set is the claim's one parameter, and the Bool the
-        /// dictionary gives each id is the condition about it.
         /// A claim per id: one parameter for the ids, the Bool for one id, and, when the ids are read from state,
         /// whether that id is present.
         func perId(
-            _ body: CodeBlockItemListSyntax, _ variable: VariableDeclSyntax, _ label: Name, key: TypeSyntax,
-            reader: ExprReader, comesAndGoes: Bool
+            _ body: CodeBlockItemListSyntax, _ variable: VariableDeclSyntax, _ label: Name,
+            result: Gate.PerIdClaim.Result, reader: ExprReader, role: Gate.CheckingRole
         ) throws(Refusal) -> (parameters: [Model.Parameter], condition: Expr, present: Expr?) {
+            let isFixed: Bool, key: TypeSyntax
+            switch result {
+            case .fixed(let type): (isFixed, key) = (true, type)
+            case .fromState(let type):
+                guard role == .eventually else { throw expressions.refuse(body, Gate.PerIdClaim.fixedForm) }
+                (isFixed, key) = (false, type)
+            }
             let keyType = try types.read(key)
-            let read = try LocalFunctions.value(
-                of: body, at: variable, name: label, result: .dictionary(keyType, .bool), reader: reader, scope: &scope)
+            var read = try LocalFunctions.value(
+                of: body, at: variable, name: label, result: isFixed ? .totalMap(keyType, .bool) : .dictionary(keyType, .bool),
+                reader: reader, scope: &scope)
+            // A `TotalMap` is a dictionary whose keys are closed.
+            if isFixed, case .apply(.fixedDomain, let inputs) = read.kind, let entries = inputs.first { read = entries }
             guard case .dictionaryFrom(let id, let ids, let value) = read.kind else {
                 throw expressions.refuse(body, Gate.PerIdClaim.form)
             }
             let span = expressions.span(variable)
-            let isFixed = fixed(ids)
-            guard isFixed || comesAndGoes else { throw expressions.refuse(body, Gate.PerIdClaim.fixedForm) }
+            guard fixed(ids) == isFixed else { throw expressions.refuse(body, Gate.PerIdClaim.fixedForm) }
             let domain: Model.Domain
             if isFixed {
                 domain = .members(ids)
@@ -1167,9 +1174,9 @@ struct ModelReader {
                 var parameters: [Model.Parameter] = []
                 var condition: Expr
                 var present: Expr?
-                if let type = variable.bindings.first?.typeAnnotation?.type, let key = Gate.PerIdClaim.key(of: type) {
+                if let type = variable.bindings.first?.typeAnnotation?.type, let result = Gate.PerIdClaim.Result(type) {
                     (parameters, condition, present) = try perId(
-                        body, variable, label, key: key, reader: reader, comesAndGoes: check.role == .eventually)
+                        body, variable, label, result: result, reader: reader, role: check.role)
                 } else {
                     condition = try LocalFunctions.value(of: body, at: variable, name: label, result: .bool, reader: reader, scope: &scope)
                 }

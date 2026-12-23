@@ -352,7 +352,7 @@ struct Lowerer {
                     throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .binding,
                         path: "temporalProperties.\(property.name).bindings.\(binding.sourceName)",
                         expected: "a state-independent temporal domain", actual: "a domain that reads state or enabledness",
-                        nextSafeAction: "Use a constant or configured population for a temporal quantifier.")
+                        nextSafeAction: "Take the ids from a type's cases, a setting or a constant, so that every state has the same ones.")
                 }
             }
             return property.map(predicate)
