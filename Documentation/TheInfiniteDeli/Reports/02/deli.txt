@@ -1,1 +1,1 @@
-Five orders, four fillings: 1024 combinations
+Three orders, four fillings: 64 combinations

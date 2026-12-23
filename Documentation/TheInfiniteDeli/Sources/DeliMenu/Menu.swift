@@ -8,5 +8,5 @@ public enum MenuItem: String, CaseIterable, Hashable, Sendable, FormalCollection
 
 @TLAShared
 public enum Buzzer: Int, CaseIterable, Hashable, Sendable, FormalCollectionElement {
-    case one = 1, two, three, four, five
+    case one = 1, two, three
 }

@@ -23,19 +23,31 @@ struct SwappedValuesTests {
 
     @Test("a claim that names fillings keeps them in place, in a search of its own")
     func aClaimKeepsWhatItNames() async throws {
-        let report = try await #check(SwapTill.self, configuration: .init(menu: [.blt, .grilledCheese, .reuben]),
+        let report = try await #check(SwapTill.self, configuration: .init(menu: [.blt, .grilledCheese, .reuben, .hotDog]),
                                       claims: \.rightSandwich, \.bothReady)
         #expect(report.claims == ["rightSandwich": .held, "bothReady": .reached])
         let searches = try #require(report.swappedSearches)
-        #expect(searches.count == 1)
-        // Only reuben is left to swap for bothReady, which is no swap at all: it is searched without swaps.
-        #expect(searches.first?.claims == ["rightSandwich"])
-        #expect(report.distinctStates != nil)
+        #expect(searches.count == 2)
+        let named = try #require(searches.first { $0.claims == ["bothReady"] })
+        #expect(Set(named.fixed) == ["blt", "grilledCheese"])
+        #expect(Set(named.swapped) == ["reuben", "hotDog"])
+        #expect(report.distinctStates == nil)
         let witness = try #require(report.witnesses["bothReady"])
         #expect(witness.steps.count > 1)
     }
 
-    @Test("a claim over whole runs is checked on every state, beside the invariants checked with swaps")
+    @Test("a claim that leaves nothing to swap puts every claim in one search without swaps")
+    func nothingLeftToSwap() async throws {
+        let report = try await #check(SwapTill.self, configuration: .init(menu: [.blt, .grilledCheese, .reuben]),
+                                      claims: \.rightSandwich, \.bothReady)
+        #expect(report.claims == ["rightSandwich": .held, "bothReady": .reached])
+        // Only reuben is left to swap for bothReady, which is no swap at all. A search without swaps has to run, so it
+        // checks rightSandwich too, and the check does no more work than it would without swaps.
+        #expect(report.swappedSearches == nil)
+        #expect(report.distinctStates == (try Self.states(menu: [.blt, .grilledCheese, .reuben])))
+    }
+
+    @Test("a claim over whole runs puts every claim in one search without swaps")
     func temporalBeside() async throws {
         let report = try await #check(SwapTill.self, configuration: .init(menu: [.blt, .grilledCheese]),
                                       claims: \.rightSandwich, failing: \.windowClears)
@@ -43,8 +55,34 @@ struct SwappedValuesTests {
         #expect(report.outcome == .violated("windowClears"))
         #expect(report.claims == ["rightSandwich": .held, "windowClears": .violated])
         #expect(report.trace?.cycleStart != nil)
-        #expect(report.swappedSearches?.only?.claims == ["rightSandwich"])
+        #expect(report.swappedSearches == nil)
         #expect(report.distinctStates == (try Self.states(menu: [.blt, .grilledCheese])))
+    }
+
+    @Test("a check with a claim over whole runs stops at the first violation, and searches once")
+    func stopsAtTheFirstViolation() async throws {
+        let report = try await #check(SwapShortRackTill.self, configuration: .init(menu: [.blt, .grilledCheese]),
+                                      claims: \.windowClears, failing: \.rackNeverEmpty)
+        #expect(report.outcome == .violated("rackNeverEmpty"))
+        // Three orders empty the rack. Before, a search with swaps found that, and then a second search without swaps
+        // for windowClears visited every state of the till.
+        #expect(report.swappedSearches == nil)
+        let states = try #require(report.distinctStates)
+        #expect(states < 20)
+    }
+
+    @Test("a violation in a later search with swaps stops that search")
+    func stopsInALaterSearch() async throws {
+        let report = try await #check(SwapShortRackTill.self, configuration: .init(menu: [.blt, .grilledCheese, .reuben]),
+                                      claims: \.ticketsFit, \.windowFits, failing: \.noBLTCooked)
+        #expect(report.outcome == .violated("noBLTCooked"))
+        #expect(report.claims == ["ticketsFit": .held, "windowFits": .held, "noBLTCooked": .violated])
+        let searches = try #require(report.swappedSearches)
+        #expect(searches.map(\.claims) == [["ticketsFit", "windowFits"], ["noBLTCooked"]])
+        // Order a BLT, cook it: the second search stops two steps in, well before it has seen every state.
+        let second = try #require(searches.last?.states)
+        #expect(second < 20)
+        #expect(second < (try #require(searches.first?.states)))
     }
 
     @Test("a filling the model's code names stays in place")

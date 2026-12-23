@@ -1,17 +1,17 @@
-Till held: every checked claim holds.
+Deli held: every checked claim holds.
 
 Checked
-  Claims: NoQueueOverfill held, NoUnacceptedMessage held, everyBuzzerComesBack held, inventory.neverOversold held, kitchen.firstInFirstOut held, rackIsTheFreeBuzzers held, rightSandwich held
+  Claims: NoQueueOverfill held, NoUnacceptedMessage held, everyBuzzerComesBack held, kitchen.NoQueueOverfill held, kitchen.NoUnacceptedMessage held, kitchen.everySlipIsCalled held, kitchen.firstInFirstOut held, kitchen.neverOversold held, noBuzzerTwice held, rightSandwich held
   Left out: none
   Constraints: none
-  Fairness: weak deliver_inventory_outputs, weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak deliver_self__send_inventory, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak self.pickup(4), weak self.pickup(5), weak kitchen.prepare or call, weak inventory.restock
+  Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak kitchen.deliver_van_outputs, weak kitchen.deliver_self__send_van, weak kitchen.self.prepare or call, weak kitchen.van.arrive, weak kitchen.van.serveAnother
   State limit: 1000000
 
 Linked members
-  kitchen · 0 local states · 0 interactions · from inventory.answer · to receive · capacity 5 · concrete (selected evidence requires concrete states)
-  inventory · 0 local states · 0 interactions · from self.order · to answer · capacity 5 · concrete (selected evidence requires concrete states)
+  kitchen.van · 0 local states · 0 interactions · from self.accept · to unload · capacity 1 · concrete (selected evidence requires concrete states)
+  kitchen · 0 local states · 0 interactions · from counter.kitchen · to kitchenSaid · capacity 5 · concrete (selected evidence requires concrete states)
 
 Reached
-  Distinct states: 314482
-  Transitions: 1156131
-  Depth: 58
+  Distinct states: 16481
+  Transitions: 49038
+  Depth: 51

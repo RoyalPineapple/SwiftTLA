@@ -495,7 +495,7 @@ We can feed the first 150 people through the door. Everyone who pays gets a sand
 
 Starting tomorrow the bakery will bring us fresh rolls all day. We can stay open. That brings back both of our problems. The ticket numbers keep getting bigger, and the line might never empty. How will we know whether *you* got served?
 
-The clerk unplugs the sign. On the counter is a charging rack with five buzzers.
+The clerk unplugs the sign. On the counter is a charging rack with three buzzers.
 
 [Chapter 2 · The Wrong Sandwich](02%20-%20The%20Wrong%20Sandwich.md)
 
