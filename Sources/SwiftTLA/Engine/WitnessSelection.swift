@@ -1051,7 +1051,7 @@ package struct WitnessSelection {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: WitnessSelection) -> Self {
-            Self(execution: Snapshot(state: State(considered: _model.considered, selected: _model.selected, finished: _model.finished)), configuration: Configuration(`keys`: _model.`keys`))
+            Self(execution: Snapshot(state: State(considered: _model.considered, selected: _model.selected, finished: _model.finished)), configuration: Configuration(keys: _model.`keys`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout WitnessSelection)
@@ -1081,8 +1081,11 @@ package struct WitnessSelection {
             _ _model: inout WitnessSelection,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1182,7 +1185,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("9f5db75e090356b23d2cc362bb18cb0e8f361e2d4e0380c79afbb7cf4a7f8e4f", _build, [])
+        return ("376e522a527125b26cf80dfedbec14225c21bd1f62c65334f3ecea4e56595617", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

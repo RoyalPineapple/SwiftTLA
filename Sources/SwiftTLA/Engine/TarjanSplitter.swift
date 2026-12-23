@@ -1823,7 +1823,7 @@ struct TarjanSplitter {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: TarjanSplitter) -> Self {
-            Self(execution: Snapshot(state: State(asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_14: [], _value_pc_15: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`nodeCount`: _model.`nodeCount`, `offsets`: _model.`offsets`, `targets`: _model.`targets`))
+            Self(execution: Snapshot(state: State(asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_14: [], _value_pc_15: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TarjanSplitter)
@@ -1859,8 +1859,11 @@ struct TarjanSplitter {
             _ _model: inout TarjanSplitter,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
@@ -2034,7 +2037,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("863bd2ec866a93df788c12fb770fc14241c376d32e46cd5e31ac4685dae6ca6d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8aeffed533fc9a505fe91b229235e1f4a510cfcfe8183d5e52a97b6c7b555fb4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

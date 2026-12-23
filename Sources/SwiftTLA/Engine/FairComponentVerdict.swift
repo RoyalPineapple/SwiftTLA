@@ -1590,7 +1590,7 @@ package struct FairComponentVerdict {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: FairComponentVerdict) -> Self {
-            Self(execution: Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict), _value_pc_4: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`nodeCount`: _model.`nodeCount`, `offsets`: _model.`offsets`, `targets`: _model.`targets`, `conditionCount`: _model.`conditionCount`, `strong`: _model.`strong`, `takes`: _model.`takes`, `enabled`: _model.`enabled`))
+            Self(execution: Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict), _value_pc_4: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`, conditionCount: _model.`conditionCount`, strong: _model.`strong`, takes: _model.`takes`, enabled: _model.`enabled`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairComponentVerdict)
@@ -1626,8 +1626,11 @@ package struct FairComponentVerdict {
             _ _model: inout FairComponentVerdict,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1825,7 +1828,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("c38fbc84c073328d5b0cfdc0677edc7299eca6987f935adfa0125757f5420a28", _build, [])
+        return ("d8ec11e93ea41976aafef436ef623811dfdc101cd51bca41d19c4bdc86c2f506", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

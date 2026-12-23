@@ -2031,7 +2031,7 @@ package struct RefinementSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: RefinementSearch) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, verdict: _model.verdict, initial: _model.initial, source: _model.source, edge: _model.edge, condition: _model.condition, approvedEdges: _model.approvedEdges, approvedConditions: _model.approvedConditions, approvedProbes: _model.approvedProbes, rejectedEdge: _model.rejectedEdge, rejectedCondition: _model.rejectedCondition, behaviorAnswer: _model.behaviorAnswer)), configuration: Configuration(`initialAllowed`: _model.`initialAllowed`, `offsets`: _model.`offsets`, `targets`: _model.`targets`, `projections`: _model.`projections`, `fairnessCount`: _model.`fairnessCount`, `scope`: _model.`scope`, `fairnessUnavailable`: _model.`fairnessUnavailable`))
+            Self(execution: Snapshot(state: State(phase: _model.phase, verdict: _model.verdict, initial: _model.initial, source: _model.source, edge: _model.edge, condition: _model.condition, approvedEdges: _model.approvedEdges, approvedConditions: _model.approvedConditions, approvedProbes: _model.approvedProbes, rejectedEdge: _model.rejectedEdge, rejectedCondition: _model.rejectedCondition, behaviorAnswer: _model.behaviorAnswer)), configuration: Configuration(initialAllowed: _model.`initialAllowed`, offsets: _model.`offsets`, targets: _model.`targets`, projections: _model.`projections`, fairnessCount: _model.`fairnessCount`, scope: _model.`scope`, fairnessUnavailable: _model.`fairnessUnavailable`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout RefinementSearch)
@@ -2061,8 +2061,11 @@ package struct RefinementSearch {
             _ _model: inout RefinementSearch,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2417,7 +2420,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("f01a67117d6dce931d52d502dec95cf4985a11bcf6734027ae6049a11ac42e38", _build, [])
+        return ("fafd80d58c6bc0a2775a5eb10fcde651e6ce74c5921946acd02da9de4a263347", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

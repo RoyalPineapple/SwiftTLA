@@ -2294,7 +2294,7 @@ package struct ShortestTraceSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ShortestTraceSearch) -> Self {
-            Self(execution: Snapshot(state: State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`stateCount`: _model.`stateCount`, `offsets`: _model.`offsets`, `targets`: _model.`targets`, `initial`: _model.`initial`, `goal`: _model.`goal`))
+            Self(execution: Snapshot(state: State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(stateCount: _model.`stateCount`, offsets: _model.`offsets`, targets: _model.`targets`, initial: _model.`initial`, goal: _model.`goal`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ShortestTraceSearch)
@@ -2330,8 +2330,11 @@ package struct ShortestTraceSearch {
             _ _model: inout ShortestTraceSearch,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2578,7 +2581,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("424e0d956ddebba1999e4c9017074fc6419468bca7940dd06d5568fa298d9e9a", _build, [])
+        return ("3164a08f9be534d67ecc321538772c931c9842e66889dab4f036f5883b6b89fe", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

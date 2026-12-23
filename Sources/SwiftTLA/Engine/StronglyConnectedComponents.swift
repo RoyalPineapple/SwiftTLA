@@ -1889,7 +1889,7 @@ package struct StronglyConnectedComponents {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: StronglyConnectedComponents) -> Self {
-            Self(execution: Snapshot(state: State(index: _model.index, lowlink: _model.lowlink, component: _model.component, parent: _model.parent, cursor: _model.cursor, stack: _model.stack, top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`count`: _model.`count`, `offsets`: _model.`offsets`, `targets`: _model.`targets`))
+            Self(execution: Snapshot(state: State(index: _model.index, lowlink: _model.lowlink, component: _model.component, parent: _model.parent, cursor: _model.cursor, stack: _model.stack, top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, offsets: _model.`offsets`, targets: _model.`targets`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout StronglyConnectedComponents)
@@ -1925,8 +1925,11 @@ package struct StronglyConnectedComponents {
             _ _model: inout StronglyConnectedComponents,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2148,7 +2151,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("5bd00dd227f33d53c23eebbd8283f9276db9c109ffbe987a85cd4017a23ceb25", _build, [])
+        return ("5db6ebe972befd19b2f35f5cc4737cedf977eb388a1873d7af9c0df9826fa24c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

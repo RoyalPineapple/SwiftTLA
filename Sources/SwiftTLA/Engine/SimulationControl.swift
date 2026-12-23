@@ -2688,7 +2688,7 @@ struct SimulationControl {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: SimulationControl) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, result: _model.result, eligible: _model.eligible, tracesDone: _model.tracesDone, depth: _model.depth, inspection: _model.inspection, rawSuccessorSeen: _model.rawSuccessorSeen, observedRawSinceLastStep: _model.observedRawSinceLastStep)), configuration: Configuration(`traceCount`: _model.`traceCount`, `maximumDepth`: _model.`maximumDepth`))
+            Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, result: _model.result, eligible: _model.eligible, tracesDone: _model.tracesDone, depth: _model.depth, inspection: _model.inspection, rawSuccessorSeen: _model.rawSuccessorSeen, observedRawSinceLastStep: _model.observedRawSinceLastStep)), configuration: Configuration(traceCount: _model.`traceCount`, maximumDepth: _model.`maximumDepth`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout SimulationControl)
@@ -2718,8 +2718,11 @@ struct SimulationControl {
             _ _model: inout SimulationControl,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -3149,7 +3152,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("f68445146bab3795719b2f6d1d164031081cac58f160ee621fb10867a1493caf", _build, [])
+        return ("d08600b4f0849c4df31b3afe6a5f9dd2f825675cdeed63b0fa58ae0ab625ae7f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

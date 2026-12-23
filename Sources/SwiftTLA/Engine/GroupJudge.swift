@@ -896,7 +896,7 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: GroupJudge) -> Self {
-            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: []), configuration: Configuration(`nodeCount`: _model.`nodeCount`, `offsets`: _model.`offsets`, `targets`: _model.`targets`, `conditionCount`: _model.`conditionCount`, `strong`: _model.`strong`, `takes`: _model.`takes`, `enabled`: _model.`enabled`))
+            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: []), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`, conditionCount: _model.`conditionCount`, strong: _model.`strong`, takes: _model.`takes`, enabled: _model.`enabled`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout GroupJudge)
@@ -926,8 +926,11 @@ struct GroupJudge {
             _ _model: inout GroupJudge,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
@@ -992,7 +995,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("2c5d2226137deb206c3285ca28078669679fbbb19ea87cd28345c2ba3cd3846a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("bca0eb35e97759c7e2322eb459e795b7bdae3737d5d0de79eda5230f0568efba", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -999,7 +999,7 @@ package struct ExactExplorationVerdict {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ExactExplorationVerdict) -> Self {
-            Self(execution: Snapshot(state: State(limit: _model.limit, applies: _model.applies, finished: _model.finished)), configuration: Configuration(`projected`: _model.`projected`, `fingerprints`: _model.`fingerprints`, `exhaustiveStarts`: _model.`exhaustiveStarts`, `configuredStarts`: _model.`configuredStarts`, `startsMatch`: _model.`startsMatch`, `exhausted`: _model.`exhausted`, `excluded`: _model.`excluded`, `traversalDependent`: _model.`traversalDependent`, `traversalAvailable`: _model.`traversalAvailable`, `missingProperties`: _model.`missingProperties`, `unknownProperties`: _model.`unknownProperties`, `needsDeadlock`: _model.`needsDeadlock`, `deadlockSelected`: _model.`deadlockSelected`, `deadlockDefinite`: _model.`deadlockDefinite`))
+            Self(execution: Snapshot(state: State(limit: _model.limit, applies: _model.applies, finished: _model.finished)), configuration: Configuration(projected: _model.`projected`, fingerprints: _model.`fingerprints`, exhaustiveStarts: _model.`exhaustiveStarts`, configuredStarts: _model.`configuredStarts`, startsMatch: _model.`startsMatch`, exhausted: _model.`exhausted`, excluded: _model.`excluded`, traversalDependent: _model.`traversalDependent`, traversalAvailable: _model.`traversalAvailable`, missingProperties: _model.`missingProperties`, unknownProperties: _model.`unknownProperties`, needsDeadlock: _model.`needsDeadlock`, deadlockSelected: _model.`deadlockSelected`, deadlockDefinite: _model.`deadlockDefinite`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ExactExplorationVerdict)
@@ -1029,8 +1029,11 @@ package struct ExactExplorationVerdict {
             _ _model: inout ExactExplorationVerdict,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1184,7 +1187,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("c82405939dfc1b70e495afd6c29f23ca76cb0a27228bc58eb50343a714a72bd3", _build, [])
+        return ("3cdff44a43d0e678a21fa95a59efa963234d550c4de3399a2d21e72e9ccf1c3a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

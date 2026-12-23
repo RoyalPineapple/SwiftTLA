@@ -947,8 +947,11 @@ struct ClaimResolution {
             _ _model: inout ClaimResolution,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
@@ -1025,7 +1028,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("f4751bf72b9ee33659949d20e5f5b16b5e67056b3a745ccec6c60006c3f0da45", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9465ed4608af1aeb9df203da821a3ed53c0a067e98d56df218411a47b452f81b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

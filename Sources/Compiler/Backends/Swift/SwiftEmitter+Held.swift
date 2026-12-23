@@ -8,7 +8,7 @@ extension SwiftEmitter {
     func heldSource(fields: String, stored: String, turns: Int, inPlace: Bool) -> String {
         let type = model.typeName
         let configuration = program.layout.parameters.isEmpty ? "" : ", configuration: Configuration("
-            + program.layout.parameters.map { "`\($0.reference.name)`: _model.`\($0.reference.name)`" }.joined(separator: ", ") + ")"
+            + program.layout.parameters.map { "\($0.reference.name): _model.`\($0.reference.name)`" }.joined(separator: ", ") + ")"
         let numbers = turns == 0 ? "[]" : "Array(1...\(turns))"
         let fast = inPlace ? """
             do {
@@ -76,8 +76,9 @@ extension SwiftEmitter {
                 _ _model: inout \(type),
                 _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
             ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                      var _next = try? _step.member._systemModel() else { return false }
+                guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else { return false }
+                let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+                guard var _next = try? _step.member._systemModel() else { return false }
                 \(keeps)\(says)
                 _model = _next
                 return true

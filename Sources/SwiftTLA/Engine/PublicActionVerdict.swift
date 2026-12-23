@@ -1079,8 +1079,11 @@ package struct PublicActionVerdict {
             _ _model: inout PublicActionVerdict,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1256,7 +1259,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4d775782436c3da0b55c45b8db1b446612557e9c5983d5c0466f925b8428dcb9", _build, [])
+        return ("a6c23b3c8a0973cc5d1546fe8de622632caa3752cf7351ac8e24ddcdba8af634", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

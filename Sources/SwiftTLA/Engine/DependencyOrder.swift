@@ -1838,7 +1838,7 @@ package struct DependencyOrder {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: DependencyOrder) -> Self {
-            Self(execution: Snapshot(state: State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle), _value_pc_9: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`count`: _model.`count`, `offsets`: _model.`offsets`, `targets`: _model.`targets`))
+            Self(execution: Snapshot(state: State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle), _value_pc_9: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, offsets: _model.`offsets`, targets: _model.`targets`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout DependencyOrder)
@@ -1874,8 +1874,11 @@ package struct DependencyOrder {
             _ _model: inout DependencyOrder,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2045,7 +2048,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("eded0ffe0eafe1a083d2026b7b5f2d49647195c94f9a49c37667e81b849a48f9", _build, [])
+        return ("bb855b0be434604fb37f963c8048879524d860cd3f075609451c47ecde7acb25", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

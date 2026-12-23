@@ -1103,8 +1103,11 @@ struct LevelCompletion {
             _ _model: inout LevelCompletion,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1242,7 +1245,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("ee2ec5a30096d5ca56955c6abc09220fadb10d6514c85fefede882dc536840b4", _build, [])
+        return ("20a8f3c14b7c3f4626661a06a8b5b63c355260cf7ebf5919c2dd0be47df2af21", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

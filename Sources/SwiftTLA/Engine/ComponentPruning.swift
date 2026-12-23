@@ -1400,7 +1400,7 @@ package struct ComponentPruning {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ComponentPruning) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, requested: _model.requested, budget: _model.budget, pending: _model.pending, position: _model.position, partitionCounts: _model.partitionCounts, lastVerdict: _model.lastVerdict, lastRemaining: _model.lastRemaining, reductionPending: _model.reductionPending, classified: _model.classified, accepted: _model.accepted, fairCount: _model.fairCount, rejectedCount: _model.rejectedCount)), configuration: Configuration(`nodeCount`: _model.`nodeCount`))
+            Self(execution: Snapshot(state: State(phase: _model.phase, requested: _model.requested, budget: _model.budget, pending: _model.pending, position: _model.position, partitionCounts: _model.partitionCounts, lastVerdict: _model.lastVerdict, lastRemaining: _model.lastRemaining, reductionPending: _model.reductionPending, classified: _model.classified, accepted: _model.accepted, fairCount: _model.fairCount, rejectedCount: _model.rejectedCount)), configuration: Configuration(nodeCount: _model.`nodeCount`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ComponentPruning)
@@ -1430,8 +1430,11 @@ package struct ComponentPruning {
             _ _model: inout ComponentPruning,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1647,7 +1650,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("42e9b6650f44812b9e37b787526be002e1b697dcc3d148f8f310efa0e75c91c0", _build, [])
+        return ("bf0055accaf760fc8aecea25efc7e28136c521d4aeb05800641227c8d5f2120f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

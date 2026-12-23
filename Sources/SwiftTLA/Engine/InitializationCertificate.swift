@@ -1739,7 +1739,7 @@ package struct InitializationCertificate {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: InitializationCertificate) -> Self {
-            Self(execution: Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`count`: _model.`count`, `declared`: _model.`declared`, `entries`: _model.`entries`, `offsets`: _model.`offsets`, `reads`: _model.`reads`, `complete`: _model.`complete`, `independent`: _model.`independent`))
+            Self(execution: Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, declared: _model.`declared`, entries: _model.`entries`, offsets: _model.`offsets`, reads: _model.`reads`, complete: _model.`complete`, independent: _model.`independent`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout InitializationCertificate)
@@ -1775,8 +1775,11 @@ package struct InitializationCertificate {
             _ _model: inout InitializationCertificate,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1927,7 +1930,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("ad0e0fcdbd51e08630f05563d6cc9a0a98f78c92612d0d99baeb9deecfdd5001", _build, [])
+        return ("f5c82a1d547a1afc47f31afc702fad709bb95381db9e3fc472e7cd5c7c26e34b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

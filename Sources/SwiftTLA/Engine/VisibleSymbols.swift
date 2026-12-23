@@ -1952,7 +1952,7 @@ package struct VisibleSymbols {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: VisibleSymbols) -> Self {
-            Self(execution: Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`atomCount`: _model.`atomCount`, `chainOffsets`: _model.`chainOffsets`, `chainAtoms`: _model.`chainAtoms`, `moduleCount`: _model.`moduleCount`, `localOffsets`: _model.`localOffsets`, `locals`: _model.`locals`, `edgeOffsets`: _model.`edgeOffsets`, `edgeTargets`: _model.`edgeTargets`, `edgeChains`: _model.`edgeChains`))
+            Self(execution: Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(atomCount: _model.`atomCount`, chainOffsets: _model.`chainOffsets`, chainAtoms: _model.`chainAtoms`, moduleCount: _model.`moduleCount`, localOffsets: _model.`localOffsets`, locals: _model.`locals`, edgeOffsets: _model.`edgeOffsets`, edgeTargets: _model.`edgeTargets`, edgeChains: _model.`edgeChains`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout VisibleSymbols)
@@ -1988,8 +1988,11 @@ package struct VisibleSymbols {
             _ _model: inout VisibleSymbols,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2152,7 +2155,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("414700f4cfc902f9cd4b57b82da9e79e99b824cb8ff481f67d250aaf0bf4e036", _build, [])
+        return ("43b74c993a3f4af4bb19f7788579b5175962f383632693a8ef2d86eea0cc0bf1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

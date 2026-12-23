@@ -1642,7 +1642,7 @@ package struct CheckVerdict {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: CheckVerdict) -> Self {
-            Self(execution: Snapshot(state: State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)), configuration: Configuration(`maximumRequirements`: _model.`maximumRequirements`, `claims`: _model.`claims`, `deadlock`: _model.`deadlock`, `stateLimit`: _model.`stateLimit`))
+            Self(execution: Snapshot(state: State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)), configuration: Configuration(maximumRequirements: _model.`maximumRequirements`, claims: _model.`claims`, deadlock: _model.`deadlock`, stateLimit: _model.`stateLimit`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout CheckVerdict)
@@ -1672,8 +1672,11 @@ package struct CheckVerdict {
             _ _model: inout CheckVerdict,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1998,7 +2001,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("6741703e60af0151de7d35b6e5fdc76a273604ce488c6d9005ffae36a2c6801e", _build, [])
+        return ("943ba733d1ecfcde87a31c5df01a0fab2713f56e7440472b9d1b7c3432bf5108", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

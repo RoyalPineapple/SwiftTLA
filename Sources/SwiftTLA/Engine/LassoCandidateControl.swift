@@ -1577,7 +1577,7 @@ package struct LassoCandidateControl {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: LassoCandidateControl) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, component: _model.component, root: _model.root, initial: _model.initial, required: _model.required, cyclesAnswered: _model.cyclesAnswered, prefixesAnswered: _model.prefixesAnswered, producedCandidate: _model.producedCandidate, candidateCount: _model.candidateCount, cycleFound: _model.cycleFound, prefixFound: _model.prefixFound, continuationFound: _model.continuationFound, continuationAnswered: _model.continuationAnswered, successfulAnswers: _model.successfulAnswers)), configuration: Configuration(`componentSizes`: _model.`componentSizes`, `initialCount`: _model.`initialCount`, `requiresPrefix`: _model.`requiresPrefix`, `requiredPrefixCount`: _model.`requiredPrefixCount`))
+            Self(execution: Snapshot(state: State(phase: _model.phase, component: _model.component, root: _model.root, initial: _model.initial, required: _model.required, cyclesAnswered: _model.cyclesAnswered, prefixesAnswered: _model.prefixesAnswered, producedCandidate: _model.producedCandidate, candidateCount: _model.candidateCount, cycleFound: _model.cycleFound, prefixFound: _model.prefixFound, continuationFound: _model.continuationFound, continuationAnswered: _model.continuationAnswered, successfulAnswers: _model.successfulAnswers)), configuration: Configuration(componentSizes: _model.`componentSizes`, initialCount: _model.`initialCount`, requiresPrefix: _model.`requiresPrefix`, requiredPrefixCount: _model.`requiredPrefixCount`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LassoCandidateControl)
@@ -1607,8 +1607,11 @@ package struct LassoCandidateControl {
             _ _model: inout LassoCandidateControl,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1782,7 +1785,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("e672bf3f38d4d752324f9cb513585e536e6ac8b5661c894ca98f4a5b152bf7ef", _build, [])
+        return ("dde1a942c97989697f5011cfeb105b437675a45b8b4ac7a9d9b318489c23f4fa", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

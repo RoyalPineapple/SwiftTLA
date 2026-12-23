@@ -915,7 +915,7 @@ package struct GlobalFreezePolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: GlobalFreezePolicy) -> Self {
-            Self(execution: Snapshot(state: State(admitted: _model.admitted, result: _model.result, finished: _model.finished)), configuration: Configuration(`firstHits`: _model.`firstHits`, `successorLevel`: _model.`successorLevel`, `changed`: _model.`changed`, `containsGoal`: _model.`containsGoal`))
+            Self(execution: Snapshot(state: State(admitted: _model.admitted, result: _model.result, finished: _model.finished)), configuration: Configuration(firstHits: _model.`firstHits`, successorLevel: _model.`successorLevel`, changed: _model.`changed`, containsGoal: _model.`containsGoal`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout GlobalFreezePolicy)
@@ -945,8 +945,11 @@ package struct GlobalFreezePolicy {
             _ _model: inout GlobalFreezePolicy,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1057,7 +1060,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("d7a6034d39ad5690f1a60e13acf183edbce2fb4a948cb12612e21de73f217d1a", _build, [])
+        return ("4627af410a67ae86b393028a23825d6818cc1b3f571e09bfe155973a05d46799", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

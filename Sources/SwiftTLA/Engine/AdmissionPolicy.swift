@@ -1348,7 +1348,7 @@ package struct AdmissionPolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: AdmissionPolicy) -> Self {
-            Self(execution: Snapshot(state: State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)), configuration: Configuration(`usesView`: _model.`usesView`, `actionPermitted`: _model.`actionPermitted`, `stateAdmitted`: _model.`stateAdmitted`, `knownIdentity`: _model.`knownIdentity`, `redirected`: _model.`redirected`, `failed`: _model.`failed`, `reached`: _model.`reached`, `stopOnViolation`: _model.`stopOnViolation`, `stopOnReachability`: _model.`stopOnReachability`, `generated`: _model.`generated`, `word64`: _model.`word64`, `requestedExact`: _model.`requestedExact`))
+            Self(execution: Snapshot(state: State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)), configuration: Configuration(usesView: _model.`usesView`, actionPermitted: _model.`actionPermitted`, stateAdmitted: _model.`stateAdmitted`, knownIdentity: _model.`knownIdentity`, redirected: _model.`redirected`, failed: _model.`failed`, reached: _model.`reached`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`, generated: _model.`generated`, word64: _model.`word64`, requestedExact: _model.`requestedExact`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout AdmissionPolicy)
@@ -1378,8 +1378,11 @@ package struct AdmissionPolicy {
             _ _model: inout AdmissionPolicy,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1644,7 +1647,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("eec3be7ae2c9a4ed92879741e015275e8cd25b699baf1b15d853ccd98809ef9b", _build, [])
+        return ("75cbc30a7e9ef9bc3b375de4ca34f8bdbcd7493f19e606662e1288931281d187", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

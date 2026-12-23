@@ -1654,7 +1654,7 @@ package struct TemporalPolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: TemporalPolicy) -> Self {
-            Self(execution: Snapshot(state: State(plan: _model.plan, failure: _model.failure, selection: _model.selection, shape: _model.shape, nonviolating: _model.nonviolating, result: _model.result, behaviorRequest: _model.behaviorRequest, finished: _model.finished)), configuration: Configuration(`kind`: _model.`kind`, `safetyPrefixes`: _model.`safetyPrefixes`, `fairnessAvailable`: _model.`fairnessAvailable`, `complete`: _model.`complete`, `initialsValid`: _model.`initialsValid`, `topologyValid`: _model.`topologyValid`, `actionsValid`: _model.`actionsValid`, `previous`: _model.`previous`, `child`: _model.`child`, `hasBehavior`: _model.`hasBehavior`, `hasWitness`: _model.`hasWitness`, `rootsExist`: _model.`rootsExist`, `fairnessEmpty`: _model.`fairnessEmpty`))
+            Self(execution: Snapshot(state: State(plan: _model.plan, failure: _model.failure, selection: _model.selection, shape: _model.shape, nonviolating: _model.nonviolating, result: _model.result, behaviorRequest: _model.behaviorRequest, finished: _model.finished)), configuration: Configuration(kind: _model.`kind`, safetyPrefixes: _model.`safetyPrefixes`, fairnessAvailable: _model.`fairnessAvailable`, complete: _model.`complete`, initialsValid: _model.`initialsValid`, topologyValid: _model.`topologyValid`, actionsValid: _model.`actionsValid`, previous: _model.`previous`, child: _model.`child`, hasBehavior: _model.`hasBehavior`, hasWitness: _model.`hasWitness`, rootsExist: _model.`rootsExist`, fairnessEmpty: _model.`fairnessEmpty`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalPolicy)
@@ -1684,8 +1684,11 @@ package struct TemporalPolicy {
             _ _model: inout TemporalPolicy,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2111,7 +2114,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("7f1b387d7bd914c061d763635d45d5b4a74aeb4eb37a3be603201b4a26d41ed3", _build, [])
+        return ("c427b60425d918b2fe658111af2154a2cf1b76072050efb6f97d3f164cbe3afd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

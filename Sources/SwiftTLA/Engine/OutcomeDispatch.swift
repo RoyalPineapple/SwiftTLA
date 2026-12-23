@@ -1254,7 +1254,7 @@ package struct OutcomeDispatch {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: OutcomeDispatch) -> Self {
-            Self(execution: Snapshot(state: State(visited: _model.visited, observations: _model.observations, successes: _model.successes, failures: _model.failures, firstFailure: _model.firstFailure, outcome: _model.outcome, phase: _model.phase)), configuration: Configuration(`alternatives`: _model.`alternatives`))
+            Self(execution: Snapshot(state: State(visited: _model.visited, observations: _model.observations, successes: _model.successes, failures: _model.failures, firstFailure: _model.firstFailure, outcome: _model.outcome, phase: _model.phase)), configuration: Configuration(alternatives: _model.`alternatives`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout OutcomeDispatch)
@@ -1284,8 +1284,11 @@ package struct OutcomeDispatch {
             _ _model: inout OutcomeDispatch,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1477,7 +1480,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("e2f1a2316024bfceaece27219d820bdf9ffe52c8ed15de35626146bfca1e2898", _build, [])
+        return ("bac2625b526a04286043e753de8b416d922e4a72cc19331104f299fa4d3ab36b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1035,7 +1035,7 @@ package struct LinkedPartition {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: LinkedPartition) -> Self {
-            Self(execution: Snapshot(state: State(blocks: _model.blocks, next: _model.next, representatives: _model.representatives, pc: _model.pc)), configuration: Configuration(`observations`: _model.`observations`, `offsets`: _model.`offsets`, `labels`: _model.`labels`, `targets`: _model.`targets`))
+            Self(execution: Snapshot(state: State(blocks: _model.blocks, next: _model.next, representatives: _model.representatives, pc: _model.pc)), configuration: Configuration(observations: _model.`observations`, offsets: _model.`offsets`, labels: _model.`labels`, targets: _model.`targets`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LinkedPartition)
@@ -1065,8 +1065,11 @@ package struct LinkedPartition {
             _ _model: inout LinkedPartition,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1344,7 +1347,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("898764fc699f584ebc0c53f5c00c3beb77fef5234de6878377f501c3c97d3913", _build, [])
+        return ("2de5ffa99fbd6dc9b2d1d36bff9cc2f54477fdbe12ede409baeb1e01b839588d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -873,8 +873,11 @@ struct CallRouting {
             _ _model: inout CallRouting,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1446,7 +1449,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("88187be46c48c5fbbd85b62741396f3d7df027affe30c91824f06534338427da", _build, [CallSlot.self, CallSlot.self])
+        return ("d22b8cf49585bebd9a0e840c51a5572960d87b910a0588dbea15de46aa44a972", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

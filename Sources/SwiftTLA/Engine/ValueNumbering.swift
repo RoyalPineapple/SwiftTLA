@@ -2300,7 +2300,7 @@ package struct ValueNumbering {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ValueNumbering) -> Self {
-            Self(execution: Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`count`: _model.`count`, `code`: _model.`code`, `offsets`: _model.`offsets`, `targets`: _model.`targets`, `roots`: _model.`roots`))
+            Self(execution: Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, code: _model.`code`, offsets: _model.`offsets`, targets: _model.`targets`, roots: _model.`roots`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ValueNumbering)
@@ -2336,8 +2336,11 @@ package struct ValueNumbering {
             _ _model: inout ValueNumbering,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2551,7 +2554,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("2f6a2db7901cdea1b8db583d9dbbd144e1730d2278cbbed58d6827dd856e9ca7", _build, [])
+        return ("84306330d76872f169c9178b55f49a345776836eb02b7fdbbce3ac851ce7b838", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

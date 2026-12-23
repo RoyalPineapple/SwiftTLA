@@ -203,7 +203,12 @@ struct MachineRun<Machine: LiveMachine> {
         // A model whose members are all `@Owned` runs on its own struct (`DirectRun`), and hands the run back when a
         // step it cannot take in place could be next.
         // A model that runs on its own struct (`_runHeld`) takes the whole run there.
-        if let input, held.isEmpty, try machine._liveRunHeld(input, committed: &committed, deliver: deliver) { return }
+        // A run without a picker, as the checker runs its engine models, must see an ambiguous step, so it goes the
+        // other way.
+        if let input, held.isEmpty, picker != nil,
+           try ChoicePicker.$current.withValue(picker, operation: {
+               try machine._liveRunHeld(input, committed: &committed, deliver: deliver)
+           }) { return }
         var direct: DirectRunOutcome?
         if let input, held.isEmpty {
             direct = try machine._liveRunDirectly(input, committed: &committed, deliver: deliver).outcome

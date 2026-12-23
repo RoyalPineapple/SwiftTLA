@@ -77,3 +77,10 @@ public func _runHeld<Machine: _HeldRunning>(
     machine = Machine._heldMachine(model)
     return true
 }
+
+/// Which of `count` outcomes a step that runs on a machine takes: the run's random pick (`ChoicePicker`). A run without
+/// a picker never takes such a step on the author's struct (`MachineRun.run`), so the first is a stand-in.
+@_documentation(visibility: internal)
+public func _heldPick(below count: Int) -> Int {
+    ChoicePicker.current?.index(below: count) ?? 0
+}

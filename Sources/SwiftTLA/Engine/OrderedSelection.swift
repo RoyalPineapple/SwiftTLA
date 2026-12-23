@@ -883,7 +883,7 @@ package struct OrderedSelection {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: OrderedSelection) -> Self {
-            Self(execution: Snapshot(state: State(position: _model.position, selected: _model.selected, finished: _model.finished)), configuration: Configuration(`matches`: _model.`matches`))
+            Self(execution: Snapshot(state: State(position: _model.position, selected: _model.selected, finished: _model.finished)), configuration: Configuration(matches: _model.`matches`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout OrderedSelection)
@@ -913,8 +913,11 @@ package struct OrderedSelection {
             _ _model: inout OrderedSelection,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -993,7 +996,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("1bc47ec11c6f251bc43268319f9b7cf6fb9db9237814da0a4e001cf8b8a063fe", _build, [])
+        return ("277a5c4c8e67573b8e8d96b4c8d044d4462390fcee59e500c287c716fc2e008d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

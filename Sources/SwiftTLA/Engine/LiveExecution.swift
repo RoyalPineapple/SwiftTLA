@@ -1325,7 +1325,7 @@ package struct LiveExecution {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: LiveExecution) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, committed: _model.committed, failed: _model.failed, everStopped: _model.everStopped)), configuration: Configuration(`stepLimit`: _model.`stepLimit`))
+            Self(execution: Snapshot(state: State(phase: _model.phase, committed: _model.committed, failed: _model.failed, everStopped: _model.everStopped)), configuration: Configuration(stepLimit: _model.`stepLimit`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LiveExecution)
@@ -1355,8 +1355,11 @@ package struct LiveExecution {
             _ _model: inout LiveExecution,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1513,7 +1516,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("1e17ed2d96925df1f4d8203764fb31a47648c5c2c969f6c4469ed92c3ab47cda", _build, [])
+        return ("25ff8fed931c5ecb73e0cf65050b85185bd6ae10adad95989eec748f1e3a4f69", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

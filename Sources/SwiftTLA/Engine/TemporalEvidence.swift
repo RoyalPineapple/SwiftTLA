@@ -1187,7 +1187,7 @@ package struct TemporalEvidence {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: TemporalEvidence) -> Self {
-            Self(execution: Snapshot(state: State(missing: _model.missing, request: _model.request, decision: _model.decision, validIdentity: _model.validIdentity, finished: _model.finished)), configuration: Configuration(`traversal`: _model.`traversal`, `viewOmitted`: _model.`viewOmitted`, `fingerprintOmitted`: _model.`fingerprintOmitted`, `hasBoundary`: _model.`hasBoundary`, `boundaryLength`: _model.`boundaryLength`, `hasRetainedSafety`: _model.`hasRetainedSafety`, `retainedLength`: _model.`retainedLength`, `satisfiedOrVacuous`: _model.`satisfiedOrVacuous`, `requiresIdentity`: _model.`requiresIdentity`, `identityAvailable`: _model.`identityAvailable`))
+            Self(execution: Snapshot(state: State(missing: _model.missing, request: _model.request, decision: _model.decision, validIdentity: _model.validIdentity, finished: _model.finished)), configuration: Configuration(traversal: _model.`traversal`, viewOmitted: _model.`viewOmitted`, fingerprintOmitted: _model.`fingerprintOmitted`, hasBoundary: _model.`hasBoundary`, boundaryLength: _model.`boundaryLength`, hasRetainedSafety: _model.`hasRetainedSafety`, retainedLength: _model.`retainedLength`, satisfiedOrVacuous: _model.`satisfiedOrVacuous`, requiresIdentity: _model.`requiresIdentity`, identityAvailable: _model.`identityAvailable`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalEvidence)
@@ -1217,8 +1217,11 @@ package struct TemporalEvidence {
             _ _model: inout TemporalEvidence,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1432,7 +1435,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("a9fb31a0ee3cae6d1643913e7d9080bbb8967e0d244b7169303c6606fdecbe93", _build, [])
+        return ("e4c33be3d99c46495d651884df6a4c9eac7b0c976b1e09f43ef5a0cc25bd3268", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

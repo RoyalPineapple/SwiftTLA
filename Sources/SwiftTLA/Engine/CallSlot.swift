@@ -844,8 +844,11 @@ struct CallSlot {
             _ _model: inout CallSlot,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -919,7 +922,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("a6905752e4fe0de6b89b676d66ba7e6939922bc31d51a8309118a382706b5cb5", _build, [])
+        return ("c4ff66ea00149b8c689f160a0b060e1b90bb5a6ba6b3a23de94ef62a2d24aa0f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

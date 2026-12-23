@@ -1257,8 +1257,11 @@ struct ClaimInspection {
             _ _model: inout ClaimInspection,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
@@ -1392,7 +1395,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("fd9864c850c11cf3215adfef13d1e737c49af299dc9db032b1fa598145b5538e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("30e04846baa6ff1361f4b6c95d6b286e71cd36df0d55f945eeeadd6f1d75657f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

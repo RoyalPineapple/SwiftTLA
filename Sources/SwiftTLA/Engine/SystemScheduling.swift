@@ -2714,7 +2714,7 @@ struct SystemScheduling {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: SystemScheduling) -> Self {
-            Self(execution: Snapshot(state: State(length: _model.length, sent: _model.sent, removed: _model.removed, queueIDs: _model.queueIDs, lastRemoved: _model.lastRemoved, accepting: _model.accepting, replies: _model.replies, ready: _model.ready, order: _model.order, ran: _model.ran, outcome: _model.outcome, ranAccepted: _model.ranAccepted, ranSent: _model.ranSent, ranAdmitted: _model.ranAdmitted, progress: _model.progress, overtaken: _model.overtaken)), configuration: Configuration(`boxes`: _model.`boxes`, `senders`: _model.`senders`, `receivers`: _model.`receivers`, `processes`: _model.`processes`, `capacities`: _model.`capacities`, `oldestFirst`: _model.`oldestFirst`))
+            Self(execution: Snapshot(state: State(length: _model.length, sent: _model.sent, removed: _model.removed, queueIDs: _model.queueIDs, lastRemoved: _model.lastRemoved, accepting: _model.accepting, replies: _model.replies, ready: _model.ready, order: _model.order, ran: _model.ran, outcome: _model.outcome, ranAccepted: _model.ranAccepted, ranSent: _model.ranSent, ranAdmitted: _model.ranAdmitted, progress: _model.progress, overtaken: _model.overtaken)), configuration: Configuration(boxes: _model.`boxes`, senders: _model.`senders`, receivers: _model.`receivers`, processes: _model.`processes`, capacities: _model.`capacities`, oldestFirst: _model.`oldestFirst`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout SystemScheduling)
@@ -2744,8 +2744,11 @@ struct SystemScheduling {
             _ _model: inout SystemScheduling,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
-                  var _next = try? _step.member._systemModel() else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -3193,7 +3196,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("88ec83b683a0defbffe21f5db6cac86ba6041055602d072b86edf5be07bd5493", _build, [])
+        return ("b968ff914d3f14f5ef9427a1529fd2ce9e6a3193b1f29054969ee0642eb8b969", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
