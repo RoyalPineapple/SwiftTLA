@@ -1632,7 +1632,8 @@ package struct CheckVerdict {
             Self(execution: Snapshot(state: State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)), configuration: Configuration(`maximumRequirements`: _model.`maximumRequirements`, `claims`: _model.`claims`, `deadlock`: _model.`deadlock`, `stateLimit`: _model.`stateLimit`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout CheckVerdict)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

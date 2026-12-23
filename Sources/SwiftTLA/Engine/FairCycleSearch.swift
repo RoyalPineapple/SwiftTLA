@@ -2431,7 +2431,8 @@ package struct FairCycleSearch {
             Self(execution: Snapshot(state: State(node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`nodeCount`: _model.`nodeCount`, `offsets`: _model.`offsets`, `targets`: _model.`targets`, `ranks`: _model.`ranks`, `conditionCount`: _model.`conditionCount`, `strong`: _model.`strong`, `takes`: _model.`takes`, `enabled`: _model.`enabled`, `required`: _model.`required`, `root`: _model.`root`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairCycleSearch)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
             do {
             if let _ran = try _authoredTurn(_turn, on: &_model) {
                 return _ran

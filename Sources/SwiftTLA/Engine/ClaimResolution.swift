@@ -902,7 +902,8 @@ struct ClaimResolution {
             Self(execution: Snapshot(state: State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability, pending: _model.pending), _value__swiftTLA_effects_3: []))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ClaimResolution) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ClaimResolution)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

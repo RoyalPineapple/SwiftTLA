@@ -905,7 +905,8 @@ package struct GlobalFreezePolicy {
             Self(execution: Snapshot(state: State(admitted: _model.admitted, result: _model.result, finished: _model.finished)), configuration: Configuration(`firstHits`: _model.`firstHits`, `successorLevel`: _model.`successorLevel`, `changed`: _model.`changed`, `containsGoal`: _model.`containsGoal`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout GlobalFreezePolicy)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

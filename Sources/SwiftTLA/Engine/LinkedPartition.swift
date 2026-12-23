@@ -1025,7 +1025,8 @@ package struct LinkedPartition {
             Self(execution: Snapshot(state: State(blocks: _model.blocks, next: _model.next, representatives: _model.representatives, pc: _model.pc)), configuration: Configuration(`observations`: _model.`observations`, `offsets`: _model.`offsets`, `labels`: _model.`labels`, `targets`: _model.`targets`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LinkedPartition)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

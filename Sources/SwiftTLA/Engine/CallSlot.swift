@@ -804,7 +804,8 @@ struct CallSlot {
             Self(execution: Snapshot(state: State(site: _model.site, answered: _model.answered, won: _model.won)))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout CallSlot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout CallSlot)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

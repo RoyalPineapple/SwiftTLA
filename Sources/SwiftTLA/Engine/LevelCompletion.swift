@@ -1063,7 +1063,8 @@ struct LevelCompletion {
             Self(execution: Snapshot(state: State(targets: _model.targets, firstWriter: _model.firstWriter, returned: _model.returned, failed: _model.failed, published: _model.published, winner: _model.winner, parent: _model.parent, edges: _model.edges, limited: _model.limited)))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LevelCompletion)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

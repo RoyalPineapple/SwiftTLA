@@ -2021,7 +2021,8 @@ package struct RefinementSearch {
             Self(execution: Snapshot(state: State(phase: _model.phase, verdict: _model.verdict, initial: _model.initial, source: _model.source, edge: _model.edge, condition: _model.condition, approvedEdges: _model.approvedEdges, approvedConditions: _model.approvedConditions, approvedProbes: _model.approvedProbes, rejectedEdge: _model.rejectedEdge, rejectedCondition: _model.rejectedCondition, behaviorAnswer: _model.behaviorAnswer)), configuration: Configuration(`initialAllowed`: _model.`initialAllowed`, `offsets`: _model.`offsets`, `targets`: _model.`targets`, `projections`: _model.`projections`, `fairnessCount`: _model.`fairnessCount`, `scope`: _model.`scope`, `fairnessUnavailable`: _model.`fairnessUnavailable`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout RefinementSearch)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

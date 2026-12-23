@@ -1366,7 +1366,8 @@ package struct NumericFold {
             Self(execution: Snapshot(state: State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow), _value_pc_5: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`operands`: _model.`operands`, `minimum`: _model.`minimum`, `maximum`: _model.`maximum`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
             do {
             if let _ran = try _authoredTurn(_turn, on: &_model) {
                 return _ran

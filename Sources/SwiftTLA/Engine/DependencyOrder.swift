@@ -1828,7 +1828,8 @@ package struct DependencyOrder {
             Self(execution: Snapshot(state: State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle), _value_pc_9: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`count`: _model.`count`, `offsets`: _model.`offsets`, `targets`: _model.`targets`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout DependencyOrder)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
             do {
             if let _ran = try _authoredTurn(_turn, on: &_model) {
                 return _ran

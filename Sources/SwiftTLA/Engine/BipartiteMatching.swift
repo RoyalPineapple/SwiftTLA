@@ -1944,7 +1944,8 @@ struct BipartiteMatching {
             Self(execution: Snapshot(state: State(partner: _model.partner, owner: _model.owner, seen: _model.seen, from: _model.from, via: _model.via, cursor: _model.cursor, root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`leftCount`: _model.`leftCount`, `rightCount`: _model.`rightCount`, `offsets`: _model.`offsets`, `targets`: _model.`targets`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout BipartiteMatching)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
             do {
             if let _ran = try _authoredTurn(_turn, on: &_model) {
                 return _ran

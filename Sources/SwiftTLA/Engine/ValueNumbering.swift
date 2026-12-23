@@ -2290,7 +2290,8 @@ package struct ValueNumbering {
             Self(execution: Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`count`: _model.`count`, `code`: _model.`code`, `offsets`: _model.`offsets`, `targets`: _model.`targets`, `roots`: _model.`roots`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ValueNumbering)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
             do {
             if let _ran = try _authoredTurn(_turn, on: &_model) {
                 return _ran

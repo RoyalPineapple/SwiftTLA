@@ -1185,7 +1185,8 @@ package struct ChoiceEnumeration {
             Self(execution: Snapshot(state: State(script: _model.script, taken: _model.taken, sizes: _model.sizes, orderCount: _model.orderCount, orderNodes: _model.orderNodes, node: _model.node, ended: _model.ended, phase: _model.phase)), configuration: Configuration(`offered`: _model.`offered`, `first`: _model.`first`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ChoiceEnumeration)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

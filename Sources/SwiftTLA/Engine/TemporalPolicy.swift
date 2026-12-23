@@ -1644,7 +1644,8 @@ package struct TemporalPolicy {
             Self(execution: Snapshot(state: State(plan: _model.plan, failure: _model.failure, selection: _model.selection, shape: _model.shape, nonviolating: _model.nonviolating, result: _model.result, behaviorRequest: _model.behaviorRequest, finished: _model.finished)), configuration: Configuration(`kind`: _model.`kind`, `safetyPrefixes`: _model.`safetyPrefixes`, `fairnessAvailable`: _model.`fairnessAvailable`, `complete`: _model.`complete`, `initialsValid`: _model.`initialsValid`, `topologyValid`: _model.`topologyValid`, `actionsValid`: _model.`actionsValid`, `previous`: _model.`previous`, `child`: _model.`child`, `hasBehavior`: _model.`hasBehavior`, `hasWitness`: _model.`hasWitness`, `rootsExist`: _model.`rootsExist`, `fairnessEmpty`: _model.`fairnessEmpty`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalPolicy)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

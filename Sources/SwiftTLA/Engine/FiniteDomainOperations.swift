@@ -1396,7 +1396,8 @@ package struct FiniteDomainOperations {
             Self(execution: Snapshot(state: State(phase: _model.phase, rank: _model.rank, points: _model.points, picked: _model.picked)), configuration: Configuration(`dimensions`: _model.`dimensions`, `radix`: _model.`radix`, `bound`: _model.`bound`, `requested`: _model.`requested`, `sample`: _model.`sample`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FiniteDomainOperations)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

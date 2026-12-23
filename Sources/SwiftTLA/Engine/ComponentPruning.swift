@@ -1390,7 +1390,8 @@ package struct ComponentPruning {
             Self(execution: Snapshot(state: State(phase: _model.phase, requested: _model.requested, budget: _model.budget, pending: _model.pending, position: _model.position, partitionCounts: _model.partitionCounts, lastVerdict: _model.lastVerdict, lastRemaining: _model.lastRemaining, reductionPending: _model.reductionPending, classified: _model.classified, accepted: _model.accepted, fairCount: _model.fairCount, rejectedCount: _model.rejectedCount)), configuration: Configuration(`nodeCount`: _model.`nodeCount`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ComponentPruning)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

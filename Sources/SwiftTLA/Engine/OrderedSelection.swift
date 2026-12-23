@@ -873,7 +873,8 @@ package struct OrderedSelection {
             Self(execution: Snapshot(state: State(position: _model.position, selected: _model.selected, finished: _model.finished)), configuration: Configuration(`matches`: _model.`matches`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout OrderedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout OrderedSelection)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

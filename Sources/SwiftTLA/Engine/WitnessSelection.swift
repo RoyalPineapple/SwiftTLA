@@ -1041,7 +1041,8 @@ package struct WitnessSelection {
             Self(execution: Snapshot(state: State(considered: _model.considered, selected: _model.selected, finished: _model.finished)), configuration: Configuration(`keys`: _model.`keys`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout WitnessSelection)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

@@ -1338,7 +1338,8 @@ package struct AdmissionPolicy {
             Self(execution: Snapshot(state: State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)), configuration: Configuration(`usesView`: _model.`usesView`, `actionPermitted`: _model.`actionPermitted`, `stateAdmitted`: _model.`stateAdmitted`, `knownIdentity`: _model.`knownIdentity`, `redirected`: _model.`redirected`, `failed`: _model.`failed`, `reached`: _model.`reached`, `stopOnViolation`: _model.`stopOnViolation`, `stopOnReachability`: _model.`stopOnReachability`, `generated`: _model.`generated`, `word64`: _model.`word64`, `requestedExact`: _model.`requestedExact`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout AdmissionPolicy)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

@@ -1177,7 +1177,8 @@ package struct TemporalEvidence {
             Self(execution: Snapshot(state: State(missing: _model.missing, request: _model.request, decision: _model.decision, validIdentity: _model.validIdentity, finished: _model.finished)), configuration: Configuration(`traversal`: _model.`traversal`, `viewOmitted`: _model.`viewOmitted`, `fingerprintOmitted`: _model.`fingerprintOmitted`, `hasBoundary`: _model.`hasBoundary`, `boundaryLength`: _model.`boundaryLength`, `hasRetainedSafety`: _model.`hasRetainedSafety`, `retainedLength`: _model.`retainedLength`, `satisfiedOrVacuous`: _model.`satisfiedOrVacuous`, `requiresIdentity`: _model.`requiresIdentity`, `identityAvailable`: _model.`identityAvailable`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalEvidence)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

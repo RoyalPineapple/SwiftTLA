@@ -989,7 +989,8 @@ package struct ExactExplorationVerdict {
             Self(execution: Snapshot(state: State(limit: _model.limit, applies: _model.applies, finished: _model.finished)), configuration: Configuration(`projected`: _model.`projected`, `fingerprints`: _model.`fingerprints`, `exhaustiveStarts`: _model.`exhaustiveStarts`, `configuredStarts`: _model.`configuredStarts`, `startsMatch`: _model.`startsMatch`, `exhausted`: _model.`exhausted`, `excluded`: _model.`excluded`, `traversalDependent`: _model.`traversalDependent`, `traversalAvailable`: _model.`traversalAvailable`, `missingProperties`: _model.`missingProperties`, `unknownProperties`: _model.`unknownProperties`, `needsDeadlock`: _model.`needsDeadlock`, `deadlockSelected`: _model.`deadlockSelected`, `deadlockDefinite`: _model.`deadlockDefinite`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ExactExplorationVerdict)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {

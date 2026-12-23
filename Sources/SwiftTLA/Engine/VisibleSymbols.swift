@@ -1942,7 +1942,8 @@ package struct VisibleSymbols {
             Self(execution: Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`atomCount`: _model.`atomCount`, `chainOffsets`: _model.`chainOffsets`, `chainAtoms`: _model.`chainAtoms`, `moduleCount`: _model.`moduleCount`, `localOffsets`: _model.`localOffsets`, `locals`: _model.`locals`, `edgeOffsets`: _model.`edgeOffsets`, `edgeTargets`: _model.`edgeTargets`, `edgeChains`: _model.`edgeChains`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout VisibleSymbols)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
             do {
             if let _ran = try _authoredTurn(_turn, on: &_model) {
                 return _ran
