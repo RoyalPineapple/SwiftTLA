@@ -135,7 +135,7 @@ public enum Gate {
             }
         }
         for (file, tree) in trees {
-            shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+            shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.filter { !Gate.isError($0) }
             let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             plain += structs.filter { modelAttribute(in: $0, names: macros.names) == nil }
             let start = waiting.count

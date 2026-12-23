@@ -83,4 +83,22 @@ extension Gate {
         default: return nil
         }
     }
+
+    /// How a step says no, for a refusal written any other way.
+    package static let refusalShape =
+        "A step says no with `guard condition else { throw reason }` or `try #when(condition)`, before its first change."
+
+    /// The condition of `guard condition else { throw reason }`: one Boolean condition, and an `else` that only throws.
+    package static func refusalCondition(_ check: GuardStmtSyntax) -> ExprSyntax? {
+        guard check.conditions.count == 1, case .expression(let condition) = check.conditions.first?.condition,
+              check.body.statements.count == 1, check.body.statements.first?.item.is(ThrowStmtSyntax.self) == true
+        else { return nil }
+        return condition
+    }
+
+    /// Whether `declaration` is an error a step throws: `enum OrderError: Error`. It is for the application, never a
+    /// value of the model, so the model reads no such type and its state cannot hold one.
+    package static func isError(_ declaration: EnumDeclSyntax) -> Bool {
+        declaration.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription == "Error" } == true
+    }
 }
