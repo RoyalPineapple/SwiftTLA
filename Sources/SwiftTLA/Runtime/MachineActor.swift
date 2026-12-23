@@ -61,6 +61,8 @@ public enum MachineActorError: Error, Equatable, Sendable {
 
     /// The input is not one the model's domains allow, so the check never tried it. Nothing changed.
     case outOfDomain
+    /// The model makes service calls, and the actor was started without the app's gateway: start it with `services:`.
+    case noServices
     /// A run stopped after it had committed a step. Those steps and their outputs stand. The actor takes no more
     /// input: every later `send` throws this again.
     case stopped(StopReason)
@@ -95,6 +97,8 @@ public actor MachineActor<Machine: ActorMachine> {
 
     private let shared: SharedMachine<Machine>
     private let handler: Handler?
+    /// The app's gateway: it replies to the model's service calls. Nil for a model with none.
+    private let gateway: (any Sendable)?
     /// Makes the actor and runs the model's inside steps until none can run, so a process is at its first wait when
     /// the actor is returned. The initializer is `async` so that it runs on the actor: a reply sent through the inbox
     /// during startup waits until the whole startup run has ended. If the startup run stops after a committed step,
@@ -104,10 +108,17 @@ public actor MachineActor<Machine: ActorMachine> {
     /// must repeat a run passes a seeded one.
     public init(machine: Machine, using generator: some RandomNumberGenerator = SystemRandomNumberGenerator(),
                 handler: Handler?) async throws {
+        try await self.init(machine: machine, gateway: nil, using: generator, handler: handler)
+    }
+
+    init(machine: Machine, gateway: (any Sendable)?,
+         using generator: some RandomNumberGenerator = SystemRandomNumberGenerator(), handler: Handler?) async throws {
+        if gateway == nil, Machine.self is any ServiceMachine.Type { throw MachineActorError.noServices }
         var generator = generator
         let shared = SharedMachine(machine, picker: ChoicePicker(using: &generator))
         self.shared = shared
         self.handler = handler
+        self.gateway = gateway
         shared.join(self)
         try run(nil)
         // A `@Linked` member's own steps, such as the turns of its process, are its actor's to take from the start.
@@ -157,8 +168,9 @@ public actor MachineActor<Machine: ActorMachine> {
 
     /// The run of an input (or of the startup): the input, then this actor's inside steps until none can run.
     private func run(_ input: Machine.Action?) throws {
-        var run = MachineRun<Machine>(picking: shared.picker)
+        var run = MachineRun<Machine>(picking: shared.picker, services: shared.services)
         var committed = 0
+        defer { askServices() }
         do {
             while let (outputs, after) = try shared.step(&run, input: committed == 0 ? input : nil, by: self) {
                 committed += 1
@@ -168,6 +180,24 @@ public actor MachineActor<Machine: ActorMachine> {
             guard LiveExecution.stopsAfterFailure(committed: committed) else { throw error }
             throw shared.stop(error)
         }
+    }
+
+    /// Asks the gateway each question the model's processes now wait on. Each answer comes back as a run of its own.
+    private func askServices() {
+        guard let gateway else { return }
+        for question in shared.services.takeQuestions() {
+            Task {
+                let answer = await question.ask(gateway)
+                self.answered(answer, at: question.site)
+            }
+        }
+    }
+
+    private func answered(_ answer: any Sendable, at site: String) {
+        guard shared.stopReason == nil else { return }
+        shared.services.give(answer, at: site)
+        // A step after the first that fails stops the actor; `run` records it.
+        try? run(nil)
     }
 
     private func deliver(_ outputs: [Machine.Output], after: Machine) throws {
@@ -184,8 +214,11 @@ extension MachineActor: SharedMachineDrainer {
     /// Like a `send`, it is one unbroken run of this actor: an input waits until it ends, so the model takes inputs only
     /// when quiet, as the check does. A spare call finds nothing to take.
     func drain() async {
-        defer { shared.drained() }
-        var run = MachineRun<Machine>(picking: shared.picker)
+        defer {
+            shared.drained()
+            askServices()
+        }
+        var run = MachineRun<Machine>(picking: shared.picker, services: shared.services)
         do {
             while let (outputs, after) = try shared.step(&run, input: nil, by: self) {
                 try deliver(outputs, after: after)
@@ -210,7 +243,7 @@ actor LinkedMemberActor<Machine: ActorMachine>: SharedMachineDrainer {
     func drain() async {
         guard let shared else { return }
         defer { shared.drained() }
-        var run = MachineRun<Machine>(picking: shared.picker)
+        var run = MachineRun<Machine>(picking: shared.picker, services: shared.services)
         do {
             while let (outputs, _) = try shared.step(&run, input: nil, by: self) {
                 // A member's step sends its outputs to the member's outbox; only the model's own steps make outputs
@@ -262,6 +295,8 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
     }
 
     private let state: Locked<State>
+    /// The service calls of every actor that takes this machine's steps.
+    let services = ServiceCalls()
 
     /// Where every step of the actor and its members' actors gets its random picks.
     let picker: ChoicePicker
@@ -446,5 +481,28 @@ extension MachineActor {
     public init<Spec: SystemSpecification>(configuration: Spec.Configuration, _ handler: Handler? = nil) async throws
         where Machine == SystemMachine<Spec> {
         try await self.init(machine: Machine.makeMachine(configuration: configuration), handler: handler)
+    }
+}
+
+extension MachineActor where Machine: ServiceMachine {
+    /// Makes the actor of a model that makes service calls. `services` is the app's gateway: one value that conforms to
+    /// `Model.Services`, so Swift refuses a gateway that leaves out a call. Each service call a process makes goes
+    /// to it, and the step takes its answer. A check never uses it: it tries every answer the call's type allows.
+    public init(machine: Machine, services: Machine.Gateway, handler: Handler?) async throws {
+        try await self.init(machine: machine, gateway: services, handler: handler)
+    }
+}
+
+extension MachineActor where Machine: ServiceMachine & UnconfiguredActorMachine {
+    /// Starts the model from its declared state, with the app's gateway to its services.
+    public init(services: Machine.Gateway, _ handler: Handler? = nil) async throws {
+        try await self.init(machine: Machine.makeMachine(), gateway: services, handler: handler)
+    }
+}
+
+extension MachineActor where Machine: ServiceMachine & ConfiguredActorMachine {
+    /// Starts the model with `configuration`, with the app's gateway to its services.
+    public init(configuration: Machine.Configuration, services: Machine.Gateway, _ handler: Handler? = nil) async throws {
+        try await self.init(machine: Machine.makeMachine(configuration: configuration), gateway: services, handler: handler)
     }
 }

@@ -193,6 +193,10 @@ private struct Pass {
             if marked(variable.attributes, "Linked") {
                 continue
             }
+            // `@Service` gives the property only a getter, which the model never runs.
+            if marked(variable.attributes, Vocabulary.service) {
+                continue
+            }
             // A computed property with a setter changes state just as a stored `var` does.
             let settable = variable.bindings.contains { Gate.isStored($0) || hasSetter($0) }
             guard settable, !isPrivate(variable.modifiers), !hasPrivateSetter(variable.modifiers) else { continue }

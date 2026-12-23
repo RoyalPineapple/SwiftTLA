@@ -258,7 +258,7 @@ struct StructFairnessTests {
     @Test("@Unfair marks only a step, and a step takes no @Fair", arguments: [
         ("@Fair ", "", "Only @Unfair is accepted on a step."),
         ("", "@Unfair @TLAName(\"Reset\") @Action mutating func reset() { value = 0 }", "Put @Unfair on a @Step method"),
-        ("", "@Fair var twice: Int { value * 2 }", "Put @Fair on an @Action method, the @Process function or the @TLAModel struct.")
+        ("", "@Fair var twice: Int { value * 2 }", "Put @Fair on an @Action method, the @Process function, a @Service property or the @TLAModel struct.")
     ])
     func rejectsMarkPlacement(restMark: String, extra: String, message: String) {
         let source = Self.family(mark: "", extra: extra, restMark: restMark)

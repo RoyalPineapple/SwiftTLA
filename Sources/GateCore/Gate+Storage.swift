@@ -74,7 +74,7 @@ extension Gate {
         case constant(ExprSyntax)
 
         package init?(_ variable: VariableDeclSyntax, _ binding: PatternBindingSyntax) {
-            guard binding.accessorBlock == nil else { return nil }
+            guard binding.accessorBlock == nil, !variable.attributes.has(Vocabulary.service) else { return nil }
             if variable.bindingSpecifier.tokenKind == .keyword(.let), let value = binding.initializer?.value {
                 self = .constant(value)
                 return

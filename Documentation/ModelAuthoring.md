@@ -189,6 +189,71 @@ Gate resolves the continuation from `run()`. After `.collect` commits,
 the next scheduled turn is `.finish`. Public `send(_:)` accepts `@Action`
 inputs. The generated machine schedules its internal turns.
 
+### Sending a request to a service
+
+Some things a model starts need a reply from something it does not control: a
+a payment processor, a timer, a delivery service. The model sends a request to a service and
+waits for the reply. It declares the service as a protocol of its own, holds it
+in a `@Service` property, and a process awaits the call:
+
+```swift
+@TLAModel struct Checkout {
+    protocol PaymentProcessor: Sendable { func charge(_ cents: Int) async -> Receipt }
+    enum Receipt: Hashable, Sendable, CaseIterable { case approved, declined }
+
+    @Service @Fair var payments: any PaymentProcessor
+
+    @Process private mutating func settle() async throws {
+        while true {
+            try await started()
+            let receipt = await payments.charge(500)
+            try await finish(receipt)
+        }
+    }
+}
+```
+
+Each request is a step of the process. A check tries every reply the return
+type allows: `Bool`, or a `CaseIterable` enum the model declares. A request
+that returns nothing is a step that waits for the call to return. In the TLA+
+the step is `\E answer \in {approved, declined} : ...`, named for the call
+(`payments_charge`).
+
+A running actor sends the request to the app instead. The app passes one
+gateway when it starts the actor, a value that conforms to `Model.Services`,
+the protocols of every `@Service` property the model has:
+
+```swift
+struct Backend: Checkout.Services {
+    func charge(_ cents: Int) async -> Checkout.Receipt { ... }
+}
+let checkout = try await Checkout.Machine.Actor(services: Backend()) { output, state, inbox in ... }
+```
+
+Swift refuses a gateway that leaves out a call. The step waits until the
+gateway replies and then takes the reply, which is always one the check tried.
+An actor started without a gateway throws `MachineActorError.noServices`.
+
+`@Service @Fair` promises that every request gets a reply: the request's step
+is fair with the rest of the process. Without `@Fair` nothing promises it, and
+a check of a claim that needs the reply fails.
+
+Three crossings connect a model with the world, and whoever starts an exchange
+decides which one it is:
+
+- The model starts something and needs the reply: a request to a service, such
+  as a charge, a restock or a timer.
+- The model tells the world something and waits for nothing: an output.
+- The world starts something, such as an order or a button press: an
+  `@Action` the app sends.
+
+What is not built yet is a compile error at the authored line, never a failure
+later. These are refused: a request in a process family, a model that both
+holds members and sends requests to services, a model with services held as a
+member of another model, a `@Service` property read outside a request, and a
+reply type other than `Bool`, nothing, or a `CaseIterable` enum the model
+declares (`Optional` replies come later).
+
 ## 3. Behavior and atomic step semantics
 
 ### Independent atomic steps
