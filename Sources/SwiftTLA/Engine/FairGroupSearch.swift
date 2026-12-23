@@ -339,6 +339,11 @@ struct FairGroupSearch {
 
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
+    private static func _swiftTLAMembersMakeNoServiceCalls() {
+        _ = TarjanSplitter._SwiftTLAHoldable.self
+        _ = GroupJudge._SwiftTLAHoldable.self
+    }
+
     public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = FairGroupSearch.State
         public typealias Action = FairGroupSearch.Action
@@ -1549,7 +1554,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("10c93bd32d3c03e573b5fbd84e495e4fe7e8accdf3624742b89477bcdf3ed9b9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("2e3cf1977d96c373f26a72c553cf3bbef030bac5d6015d7ed8070dd1144cdefc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

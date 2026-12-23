@@ -171,7 +171,7 @@ extension FormalNameExpansion {
         // The model reader decides which method may carry the mark; here it only has to sit in or on a model.
         case "Fair":
             let service = declaration.as(VariableDeclSyntax.self)?.attributes.contains {
-                $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == Vocabulary.service
+                $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Service"
             } == true
             guard isModelStruct(Syntax(declaration))
                     || (declaration.is(FunctionDeclSyntax.self) || service) && isModelStruct(context.lexicalContext.first) else {

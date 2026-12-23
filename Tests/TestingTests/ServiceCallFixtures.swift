@@ -1,19 +1,19 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// A checkout that charges a bank it does not control. The bank is a protocol the model declares; the app's gateway
+/// A checkout that charges a payment processor it does not control. The processor is a protocol the model declares; the app's gateway
 /// answers it, and a check tries both answers.
 @TLAModel
 struct ServicePayment {
-    protocol Bank: Sendable {
-        func charge(_ cents: Int) async -> Charge
+    protocol PaymentProcessor: Sendable {
+        func charge(_ cents: Int) async -> Receipt
     }
 
-    enum Charge: Hashable, Sendable, CaseIterable { case approved, declined }
+    enum Receipt: Hashable, Sendable, CaseIterable { case approved, declined }
 
     @Outputs enum Said: Hashable, Sendable { case paid, declined }
 
-    @Service @Fair var bank: any Bank
+    @Service @Fair var payments: any PaymentProcessor
     private(set) var paying = false
     private(set) var paid = false
     private(set) var declined = false
@@ -28,8 +28,8 @@ struct ServicePayment {
     @Process private mutating func settle() async throws {
         while true {
             try await started()
-            let charge = await bank.charge(500)
-            try await finish(charge)
+            let receipt = await payments.charge(500)
+            try await finish(receipt)
         }
     }
 
@@ -37,9 +37,9 @@ struct ServicePayment {
         try #when(paying)
     }
 
-    @Step private mutating func finish(_ charge: Charge) {
+    @Step private mutating func finish(_ receipt: Receipt) {
         paying = false
-        if charge == .approved {
+        if receipt == .approved {
             paid = true
             outputs.paid()
         } else {

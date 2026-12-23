@@ -2,7 +2,7 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-/// `@Service var bank: any Bank`: the property has only a getter, which the model never runs. Swift type-checks the
+/// `@Service var payments: any PaymentProcessor`: the property has only a getter, which the model never runs. Swift type-checks the
 /// process's service calls against it; the machine runs each call as a step that asks the app's gateway.
 public protocol ServiceExpansion: AccessorMacro {}
 

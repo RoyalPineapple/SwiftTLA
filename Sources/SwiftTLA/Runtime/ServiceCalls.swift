@@ -1,10 +1,10 @@
 // A service call: a process of the model awaits a method of a protocol the model declares, on a `@Service` property.
 //
 //     @TLAModel struct Checkout {
-//         protocol Bank: Sendable { func charge(_ cents: Int) async -> Charge }
-//         @Service var bank: any Bank
+//         protocol PaymentProcessor: Sendable { func charge(_ cents: Int) async -> Receipt }
+//         @Service var payments: any PaymentProcessor
 //         @Process private mutating func pay() async throws {
-//             let charge = await bank.charge(total)
+//             let receipt = await payments.charge(total)
 //             ...
 //         }
 //     }

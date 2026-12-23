@@ -192,22 +192,22 @@ inputs. The generated machine schedules its internal turns.
 ### Sending a request to a service
 
 Some things a model starts need a reply from something it does not control: a
-bank, a timer, a delivery service. The model sends a request to a service and
+a payment processor, a timer, a delivery service. The model sends a request to a service and
 waits for the reply. It declares the service as a protocol of its own, holds it
 in a `@Service` property, and a process awaits the call:
 
 ```swift
 @TLAModel struct Checkout {
-    protocol Bank: Sendable { func charge(_ cents: Int) async -> Charge }
-    enum Charge: Hashable, Sendable, CaseIterable { case approved, declined }
+    protocol PaymentProcessor: Sendable { func charge(_ cents: Int) async -> Receipt }
+    enum Receipt: Hashable, Sendable, CaseIterable { case approved, declined }
 
-    @Service @Fair var bank: any Bank
+    @Service @Fair var payments: any PaymentProcessor
 
     @Process private mutating func settle() async throws {
         while true {
             try await started()
-            let charge = await bank.charge(500)
-            try await finish(charge)
+            let receipt = await payments.charge(500)
+            try await finish(receipt)
         }
     }
 }
@@ -217,7 +217,7 @@ Each request is a step of the process. A check tries every reply the return
 type allows: `Bool`, or a `CaseIterable` enum the model declares. A request
 that returns nothing is a step that waits for the call to return. In the TLA+
 the step is `\E answer \in {approved, declined} : ...`, named for the call
-(`bank_charge`).
+(`payments_charge`).
 
 A running actor sends the request to the app instead. The app passes one
 gateway when it starts the actor, a value that conforms to `Model.Services`,
@@ -225,7 +225,7 @@ the protocols of every `@Service` property the model has:
 
 ```swift
 struct Backend: Checkout.Services {
-    func charge(_ cents: Int) async -> Checkout.Charge { ... }
+    func charge(_ cents: Int) async -> Checkout.Receipt { ... }
 }
 let checkout = try await Checkout.Machine.Actor(services: Backend()) { output, state, inbox in ... }
 ```

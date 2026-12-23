@@ -244,6 +244,11 @@ struct ClaimReview {
 
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
+    private static func _swiftTLAMembersMakeNoServiceCalls() {
+        _ = ClaimInspection._SwiftTLAHoldable.self
+        _ = ClaimResolution._SwiftTLAHoldable.self
+    }
+
     public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
         public typealias State = ClaimReview.State
         public typealias Action = ClaimReview.Action
@@ -1669,7 +1674,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("8d5d74dd48148178929977e70822ae5d5f4151d8e2404869829e427943892685", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("53d4885d59eade15a92296117b13483b3c71fbabccaad6cf116190f4d3495359", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

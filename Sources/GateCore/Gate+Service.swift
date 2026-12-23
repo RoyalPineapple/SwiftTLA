@@ -1,11 +1,11 @@
 import SwiftSyntax
 
 extension Gate {
-    /// `@Service var bank: any Bank`, with `Bank` a protocol the model declares. Each call a process awaits on it is a
+    /// `@Service var payments: any PaymentProcessor`, with `PaymentProcessor` a protocol the model declares. Each call a process awaits on it is a
     /// service call: a step the gate writes, which gives any value of the call's return type.
     package struct ServiceProperty: Sendable {
         package let name: String
-        /// The protocol, as the model names it: `Bank`.
+        /// The protocol, as the model names it: `PaymentProcessor`.
         package let requirement: String
         /// `@Service @Fair`: every call is answered. Without it a call may never be.
         package let fair: Bool
@@ -85,7 +85,7 @@ extension Gate {
     private static func reference(in node: some SyntaxProtocol, names: Set<String>) -> DeclReferenceExprSyntax? {
         node.tokens(viewMode: .sourceAccurate).lazy.compactMap { token -> DeclReferenceExprSyntax? in
             guard names.contains(token.text), let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return nil }
-            // `x.bank` names a member of something else; `self.bank` and `bank` name the property.
+            // `x.payments` names a member of something else; `self.payments` and `payments` name the property.
             if let access = reference.parent?.as(MemberAccessExprSyntax.self), access.declName.id == reference.id,
                access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind != .keyword(.self) { return nil }
             return reference
@@ -113,7 +113,7 @@ extension Gate {
                 }
                 let name = "_service_\(property.name)_\(awaited.name)_\(count)"
                 count += 1
-                // The formal name reads as the call: `bank_charge`, then `bank_charge_2` for a second call site.
+                // The formal name reads as the call: `payments_charge`, then `payments_charge_2` for a second call site.
                 let base = "\(property.name)_\(awaited.name)"
                 formal[base, default: 0] += 1
                 let label = formal[base] == 1 ? base : "\(base)_\(formal[base] ?? 0)"
@@ -136,10 +136,17 @@ extension Gate {
                 : "`\(property.requirement)` has several requirements named `\(awaited.name)`; give each its own name.",
                 source: awaited.call)
         }
-        guard requirement.signature.effectSpecifiers?.asyncSpecifier != nil,
-              requirement.signature.effectSpecifiers?.throwsClause == nil else {
-            throw HeaderError(message: "A service call is `async` and does not throw: write `func \(awaited.name)(...) async`. "
-                + "A failure the service can report is a case of the reply's type.", source: requirement)
+        guard requirement.signature.effectSpecifiers?.asyncSpecifier != nil else {
+            throw HeaderError(message: "A request to a service waits for the reply: write `func \(awaited.name)(...) async`.",
+                source: requirement)
+        }
+        if let thrown = requirement.signature.effectSpecifiers?.throwsClause {
+            // Typed throws are the spelling for a service that fails; until they are built they are refused here.
+            throw HeaderError(message: thrown.type == nil
+                ? "`\(awaited.name)` throws any error, so a check can't try every failure. Write `throws(SomeError)` with an "
+                    + "error type a check can list, or make the failure a case of the reply's type."
+                : "A service that throws a typed error isn't built yet. Make the failure a case of the reply's type for now.",
+                source: thrown)
         }
         let parameters = requirement.signature.parameterClause.parameters
         var arguments: [String] = []

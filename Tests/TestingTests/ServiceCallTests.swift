@@ -4,11 +4,11 @@ import Testing
 
 struct ServiceCallTests {
     struct Approving: ServicePayment.Services {
-        func charge(_ cents: Int) async -> ServicePayment.Charge { .approved }
+        func charge(_ cents: Int) async -> ServicePayment.Receipt { .approved }
     }
 
     struct Declining: ServicePayment.Services {
-        func charge(_ cents: Int) async -> ServicePayment.Charge { .declined }
+        func charge(_ cents: Int) async -> ServicePayment.Receipt { .declined }
     }
 
     @Test("A check tries every answer a service call allows")
