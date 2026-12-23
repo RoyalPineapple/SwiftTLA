@@ -18,8 +18,13 @@ extension SystemMachine {
         return try initialMachines(configuration: configuration, copies: [:])
     }
 
-    /// The check's bound on each of the model's dictionary members, by its path from the model, as `#check` gave it.
-    public var copyBounds: [String: Int] { snapshot.configuration.pools.paths }
+    /// The check's bound on each of the model's dictionary members, by its path from this model: `kitchen.cooks` for
+    /// the top model of the check, `cooks` for the kitchen itself. A running app's machine has none.
+    public var copyBounds: [String: Int] {
+        let sizes = snapshot.configuration.pools.sizes
+        let bounds = Self._systemCopyRoles.compactMap { role in sizes[role.model].map { (role.role, $0) } }
+        return Dictionary(bounds, uniquingKeysWith: { first, _ in first })
+    }
 
     /// The starts of a check that bounds each dictionary member, by its path from the model: `["devices": 3]` takes
     /// every id parameter of the copies in `devices` over a pool of three ids, and `["kitchen.cooks": 2]` bounds the
@@ -40,7 +45,6 @@ extension SystemMachine {
             }
             // A member reads its own copies by their name in it, the last part of the path.
             pools.bounds[String(path.split(separator: ".").last ?? Substring(path))] = count
-            pools.paths[path] = count
         }
         if let unbounded = roles.first(where: { bounds[$0.role] == nil }) {
             throw SystemMachineError.copiesUnbounded(unbounded.role)

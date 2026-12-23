@@ -55,8 +55,6 @@ public struct MemberIDPools: Sendable {
     var sizes: [ObjectIdentifier: Int] = [:]
     /// The bound of each dictionary member, by its name in the model that holds it.
     var bounds: [String: Int] = [:]
-    /// The bound of each dictionary member, by its path from the checked model, as `#check` gave it.
-    var paths: [String: Int] = [:]
 
     /// During admission only, enumerate the actual ids supplied by the app alongside ordinary finite arguments.
     var sent: [TLAValue] = []
