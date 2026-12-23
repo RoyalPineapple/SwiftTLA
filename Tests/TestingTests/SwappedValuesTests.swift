@@ -61,7 +61,8 @@ struct SwappedValuesTests {
 
     @Test("a check with a claim over whole runs stops at the first violation, and searches once")
     func stopsAtTheFirstViolation() async throws {
-        let report = try await #check(SwapShortRackTill.self, configuration: .init(menu: [.blt, .grilledCheese]))
+        let report = try await #check(SwapShortRackTill.self, configuration: .init(menu: [.blt, .grilledCheese]),
+                                      claims: \.windowClears, failing: \.rackNeverEmpty)
         #expect(report.outcome == .violated("rackNeverEmpty"))
         // Three orders empty the rack. Before, a search with swaps found that, and then a second search without swaps
         // for windowClears visited every state of the till.
@@ -73,7 +74,7 @@ struct SwappedValuesTests {
     @Test("a violation in a later search with swaps stops that search")
     func stopsInALaterSearch() async throws {
         let report = try await #check(SwapShortRackTill.self, configuration: .init(menu: [.blt, .grilledCheese, .reuben]),
-                                      claims: \.ticketsFit, \.windowFits, \.noBLTCooked)
+                                      claims: \.ticketsFit, \.windowFits, failing: \.noBLTCooked)
         #expect(report.outcome == .violated("noBLTCooked"))
         #expect(report.claims == ["ticketsFit": .held, "windowFits": .held, "noBLTCooked": .violated])
         let searches = try #require(report.swappedSearches)
