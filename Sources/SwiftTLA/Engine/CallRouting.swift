@@ -179,14 +179,14 @@ struct CallRouting {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "winner")!, value: SwiftTLA._nativeFormalInt(state.winner)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "replaced")!, value: SwiftTLA.TLAValue.bool(state.replaced))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: SwiftTLA.EmptyModelConfiguration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+            try Self.makeMachine(state)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1381,7 +1381,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("2b559e1cec54f91b8cd47e832ba1bc61814c4f6de23cffda291d40e29dd6d2e5", _build, [CallSlot.self, CallSlot.self])
+        return ("7c7624b8302b8e0c461ce99c4d3b1e7147786fb9777a00a8145695fb49525753", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

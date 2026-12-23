@@ -492,14 +492,14 @@ struct TarjanSplitter {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "path")!, value: try TarjanSplitter.Machine._nativeFormalValue0(state.path)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, value: try TarjanSplitter.Machine._nativeFormalValue2(state.groups))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1921,7 +1921,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("b1ada240af560026e92039d8001b3446a9111d01eefd22400a4f8b628041b151", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("200821276572a1f9fc7cdac6208beb8ac8210f0c7441a7b4e475980664725237", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

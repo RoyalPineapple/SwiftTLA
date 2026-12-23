@@ -492,14 +492,14 @@ package struct DependencyOrder {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: SwiftTLA._nativeFormalInt(state.cursor)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try DependencyOrder.Machine._nativeFormalValue0(state.cycle))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1976,7 +1976,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("a4f6cbefc837c2ff1acebaa44f93e5c841a427e9d0c375508d38771225665cda", _build, [])
+        return ("bf99c32ae0627190e693875266c357ec0a39974d31ef5b8b51990fc0380eabc8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

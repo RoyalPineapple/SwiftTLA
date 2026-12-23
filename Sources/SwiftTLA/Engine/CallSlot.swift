@@ -113,14 +113,14 @@ struct CallSlot {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "answered")!, value: SwiftTLA.TLAValue.bool(state.answered)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "won")!, value: SwiftTLA.TLAValue.bool(state.won))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: SwiftTLA.EmptyModelConfiguration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+            try Self.makeMachine(state)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -856,7 +856,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("cf89f116f5ee6d84a2ad11abcc223437ffe13db9ec6e3e765745f7cd4f1dbd5a", _build, [])
+        return ("83a9aba49daed91dd58faa4622118651223ad2f4aede41880068c4a2694463ef", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

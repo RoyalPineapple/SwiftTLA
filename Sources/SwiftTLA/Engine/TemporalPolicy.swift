@@ -835,14 +835,14 @@ package struct TemporalPolicy {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "behaviorRequest")!, value: try TemporalPolicy.Machine._nativeFormalValue6(state.behaviorRequest)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -2048,7 +2048,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("a3956229876ea5bbb51a5863bc4d7079899f924beb48139fa061e72e5bd09039", _build, [])
+        return ("976cdd076c24db920f1d148d8a881acbd369e69a12d5c48bd9f3572a9470ee0d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

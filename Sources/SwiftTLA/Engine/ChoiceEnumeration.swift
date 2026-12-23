@@ -403,14 +403,14 @@ package struct ChoiceEnumeration {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "ended")!, value: try ChoiceEnumeration.Machine._nativeFormalValue0(state.ended)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try ChoiceEnumeration.Machine._nativeFormalValue1(state.phase))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1299,7 +1299,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("ff3a9a25fd82d5fa5e2e1f151a890f0b78f28ba51d038d789a657cf1d1c712e6", _build, [])
+        return ("2dbe8063e4f3ee8f788afd0abfde6dfde172c92a74ac2eb396f41f73b906c3c5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

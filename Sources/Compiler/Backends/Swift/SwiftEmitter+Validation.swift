@@ -292,17 +292,18 @@ extension SwiftEmitter {
                                             type: program.variableTypes[field.id]!)
                 return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
             }.joined(separator: ",\n")
-            let make = "try Self.makeMachine($0\(hasConfiguration ? ", configuration: configuration" : ""))"
             hooks.append("""
             private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
                 try SwiftTLA._nativeFormalProjection([\(publicFields)])
             }
-            public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-                try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+            public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+                try Self.__swifttlaInteractionProjection(state)
             }
-            public static func _checkInteractions(_ interactions: [Expect], configuration: \(configurationType))
-                throws -> [SwiftTLA.PublicActionResult] {
-                Expect._checkAll(interactions) { \(make) }
+            public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+                try Self._formalCall(for: action)
+            }
+            public static func _interactionMachine(_ state: State, configuration: \(configurationType)) throws -> Self {
+                try Self.makeMachine(state\(hasConfiguration ? ", configuration: configuration" : ""))
             }
             """)
         }

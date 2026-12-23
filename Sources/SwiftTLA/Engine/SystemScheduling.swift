@@ -959,14 +959,14 @@ struct SystemScheduling {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "progress")!, value: try SystemScheduling.Machine._nativeFormalValue4(state.progress)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "overtaken")!, value: try SystemScheduling.Machine._nativeFormalValue0(state.overtaken))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -3130,7 +3130,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("bf302b2c1360d31b3fe899cd9cf81f8651e80fa093448cf4020a8f51f6bd2ce5", _build, [])
+        return ("b9b51e56bc70b07ad039be4e0d0cf611cc0de42176e475627f0e81a195da9925", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

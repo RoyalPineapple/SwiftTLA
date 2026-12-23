@@ -596,14 +596,14 @@ package struct VisibleSymbols {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "low")!, value: SwiftTLA._nativeFormalInt(state.low)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "clash")!, value: SwiftTLA._nativeFormalInt(state.clash))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -2083,7 +2083,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("38bc173290e265572e7df44b8e794629e2aa252f0fe79e782fdc7ffb39474963", _build, [])
+        return ("c1e604bcf616edeff3786592008311e61f2e193b7fb9ef9c20ed24fecfa2c073", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

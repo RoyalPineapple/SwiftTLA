@@ -980,14 +980,14 @@ struct SimulationControl {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rawSuccessorSeen")!, value: SwiftTLA.TLAValue.bool(state.rawSuccessorSeen)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedRawSinceLastStep")!, value: SwiftTLA.TLAValue.bool(state.observedRawSinceLastStep))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -3086,7 +3086,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("e38727b13e223311049d8394c8fa816e99b0037db9de4cffdf067cc0feb93bf9", _build, [])
+        return ("a9deb3e4cfc5694763341ae9f0a7c3d7889f03184e1bb1752fc4588e1a362482", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

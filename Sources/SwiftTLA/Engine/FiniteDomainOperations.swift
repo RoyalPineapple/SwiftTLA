@@ -516,14 +516,14 @@ package struct FiniteDomainOperations {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "points")!, value: try FiniteDomainOperations.Machine._nativeFormalValue2(state.points)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "picked")!, value: try FiniteDomainOperations.Machine._nativeFormalValue3(state.picked))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1551,7 +1551,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("8f983950e647f1997dcf0bb49c84736b86873fd304ed256f3bb30c166e1b1cf9", _build, [])
+        return ("72b6260a6a54f4f2cc98c250aa2c7d960dd134f88a6bf43c852228b3f4d88d7b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

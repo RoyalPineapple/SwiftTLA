@@ -323,11 +323,13 @@ extension GeneratedModelMachine {
 
 /// A generated machine whose model declares public-action expectations (`Expect`).
 @_documentation(visibility: internal)
-public protocol _PublicActionChecking: GeneratedModelMachine where State: Sendable {
-    static func _formalInteractions(_ interactions: [PublicActionExpectation<State, Action>]) throws
-        -> [FormalPublicActionContract]
-    static func _checkInteractions(_ interactions: [PublicActionExpectation<State, Action>],
-                                   configuration: Configuration) throws -> [PublicActionResult]
+public protocol _PublicActionChecking: PublicDispatchMachine where State: Sendable & Equatable {
+    /// The model's public state as TLA+ values, for the expectation's formal contract.
+    static func _interactionProjection(_ state: State) throws -> TLAStateProjection
+    /// The action as a TLA+ call, for the expectation's formal contract.
+    static func _interactionCall(for action: Action) throws -> FormalActionCall
+    /// A machine that starts at `state`, which the checker sends the expected action to.
+    static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self
 }
 
 /// A member needs only the legal starts for its configuration. Composed

@@ -200,14 +200,14 @@ struct ClaimResolution {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stopOnReachability")!, value: SwiftTLA.TLAValue.bool(state.stopOnReachability)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pending")!, value: SwiftTLA.TLAValue.bool(state.pending))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: SwiftTLA.EmptyModelConfiguration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+            try Self.makeMachine(state)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -924,7 +924,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("2a48ea659245c9891254cb621ec275f51dd7c597784ab917f221a4ca2ff551ee", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a2699b323e538e47ee6b15268767f617200bf7e5b9e1145c5a595f8df597ed45", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

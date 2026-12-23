@@ -842,14 +842,14 @@ package struct FairCycleSearch {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try FairCycleSearch.Machine._nativeFormalValue0(state.cycle)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycleEdges")!, value: try FairCycleSearch.Machine._nativeFormalValue0(state.cycleEdges))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -2664,7 +2664,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("09cff6fba1739f456ce01b516076d154ee0b7bd1f360d6b79ec2691447010afa", _build, [])
+        return ("17491c7e46d1ed3c33a0166a3c8e5325a49212226d04510cab6a18e58acda221", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

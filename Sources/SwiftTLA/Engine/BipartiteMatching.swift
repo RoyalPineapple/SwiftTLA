@@ -536,14 +536,14 @@ struct BipartiteMatching {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "gift")!, value: SwiftTLA._nativeFormalInt(state.gift)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failed")!, value: SwiftTLA.TLAValue.bool(state.failed))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -2089,7 +2089,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("a59b433c0cdee60496beb801619c0a09e7a59c900f004f73e75c042700c24267", _build, [])
+        return ("7ff8671fdc9aad1b680fd5bfb4f893cfaa1d7359ae2f3f293acf52d049a6a752", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

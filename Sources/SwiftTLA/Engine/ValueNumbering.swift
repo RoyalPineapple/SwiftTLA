@@ -659,14 +659,14 @@ package struct ValueNumbering {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "number2")!, value: SwiftTLA._nativeFormalInt(state.number)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, value: SwiftTLA._nativeFormalInt(state.edge))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -2482,7 +2482,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("1c294b9ae9993c44108027f0919cefcfdd53019fc4c2ff5440cd0c4be9d6dae0", _build, [])
+        return ("0b4f685e2c91256e67fcb44d225acb880b9cb19402a7d6f0a3deb54e792420d0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

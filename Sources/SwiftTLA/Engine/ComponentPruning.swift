@@ -447,14 +447,14 @@ package struct ComponentPruning {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fairCount")!, value: SwiftTLA._nativeFormalInt(state.fairCount)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rejectedCount")!, value: SwiftTLA._nativeFormalInt(state.rejectedCount))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1584,7 +1584,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("16cf1095842b1d8dfddd9a95864dcbf3bf28ba843065edf9bf0cb9d55c23cbb9", _build, [])
+        return ("098426c860a98da988bf098e664d016d5cf7215f5cf7ba66354f57c4092ea1af", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

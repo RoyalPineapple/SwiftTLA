@@ -358,14 +358,14 @@ package struct NumericFold {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "accumulated")!, value: SwiftTLA._nativeFormalInt(state.accumulated)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "overflow")!, value: SwiftTLA.TLAValue.bool(state.overflow))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1482,7 +1482,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("c157b0c634371b306c6cd7fda27f388f0d88f4739e8e89ebc4f32a0f19bccdb0", _build, [])
+        return ("7bc668c71b3f0266551a1d34792825d22bd46048206381b152777d32372a7c3d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

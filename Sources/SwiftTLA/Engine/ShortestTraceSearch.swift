@@ -682,14 +682,14 @@ package struct ShortestTraceSearch {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "trace")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.trace)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "traceEdges")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.traceEdges))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -2509,7 +2509,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("54bd1363311cc08bb27e6db31c24cf0fe5df17d7957ec0760b67c3c6d8a50484", _build, [])
+        return ("3b769110f750bda29eea7c22171e2d4c1bec6355a80b797d174ef697817a491c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

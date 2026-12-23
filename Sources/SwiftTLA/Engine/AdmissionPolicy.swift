@@ -631,14 +631,14 @@ package struct AdmissionPolicy {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fingerprint")!, value: SwiftTLA.TLAValue.bool(state.fingerprint)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1581,7 +1581,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("20abfbdb9cc5567ab02a9b38d8d2c08c6b471f641403d868d5d1a075af6cc7fd", _build, [])
+        return ("647c34c99bba473cc66183e91c8cf8fc3522635022e8533bcc659cd7275298e1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

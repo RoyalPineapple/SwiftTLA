@@ -500,14 +500,14 @@ package struct LiveExecution {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failed")!, value: SwiftTLA.TLAValue.bool(state.failed)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "everStopped")!, value: SwiftTLA.TLAValue.bool(state.everStopped))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1450,7 +1450,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("56e0f57f9512705b0d0e6252e186918e67f99cb9e329ce010b8150660338b5d5", _build, [])
+        return ("ef969f73498a3e405ae7813fc6e2a798d6a2f1a633bea9e1a30af57450a4361e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

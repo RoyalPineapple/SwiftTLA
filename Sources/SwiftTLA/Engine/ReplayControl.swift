@@ -535,14 +535,14 @@ package struct ReplayControl {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedConfiguration")!, value: SwiftTLA.TLAValue.bool(state.observedConfiguration)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedSnapshot")!, value: SwiftTLA.TLAValue.bool(state.observedSnapshot))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1890,7 +1890,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("0f11acfb904155c45a37c5893256be5f4551af73bd760eedab342fd9ff268827", _build, [])
+        return ("c7e1782c4b3341630609338f8c6cd5976a2c84b9aa6fd17f6cac0fe40b795aaa", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

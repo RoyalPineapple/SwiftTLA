@@ -349,14 +349,14 @@ package struct ExactExplorationVerdict {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "applies")!, value: SwiftTLA.TLAValue.bool(state.applies)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1121,7 +1121,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("60b70e8d058a185a042fb635a71733be52d038e4898422f2229848ac4289a454", _build, [])
+        return ("f735e8396f3d19faae2268da073a578751da2d6a9822b2ecaf529b6b3f36c269", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

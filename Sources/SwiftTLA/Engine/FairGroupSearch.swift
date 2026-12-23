@@ -413,14 +413,14 @@ struct FairGroupSearch {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fair")!, value: try FairGroupSearch.OwnMachine._nativeFormalValue4(state.fair)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rejected")!, value: try FairGroupSearch.OwnMachine._nativeFormalValue4(state.rejected))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1597,7 +1597,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("40e12f76f58041adc824d393713821b9f11d682ca14db5a3e9e2a90bc9f7f282", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("d89642f4a4456468f7a52531a0dfb3bcac38e48df4bef41bc070472fa4790311", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

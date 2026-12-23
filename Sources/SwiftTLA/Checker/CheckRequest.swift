@@ -190,8 +190,12 @@ extension CheckRequest.Interactions where Machine: _PublicActionChecking {
     /// The public-action expectations of a generated machine, checked from the starts of `configuration`.
     package init(_ expectations: [PublicActionExpectation<Machine.State, Machine.Action>],
                  configuration: Machine.Configuration) {
-        self.init(formal: { try Machine._formalInteractions(expectations) },
-                  check: { try Machine._checkInteractions(expectations, configuration: configuration) })
+        self.init(formal: {
+            try PublicActionExpectation._formalContracts(expectations, project: Machine._interactionProjection,
+                                                         call: Machine._interactionCall(for:))
+        }, check: {
+            PublicActionExpectation._checkAll(expectations) { try Machine._interactionMachine($0, configuration: configuration) }
+        })
     }
 }
 

@@ -535,7 +535,7 @@ struct NativeCodeGenerationTests {
         #expect(restoration.count == 1)
         #expect(restoration.first?.description.contains("formalProjection(of: _result.snapshot) == _saved") == true)
         let exportMethods: Set<String> = ["formalProjection", "formalCall", "_formalCall", "_search", "_capture", "_viewProjection",
-                                          "_formalInteractions", "_checkInteractions", "__swifttlaInteractionProjection", "_systemFormalCall",
+                                          "_interactionProjection", "_interactionCall", "__swifttlaInteractionProjection", "_systemFormalCall",
                                           "_restoringReductionState"]
         let execution = members.filter {
             if let scenario = $0.as(StructDeclSyntax.self) { return !scenario.name.text.hasPrefix("__SwiftTLAViewKey") }
