@@ -217,8 +217,6 @@ def shapes():
 # Why a shape does not work yet. Each gap names the cause; see shapes.json.
 def gap(s):
     member = s["p"] + s["i"] + s["k"]
-    if s["p"] == "P" and s["i"] == "O":
-        return "ownProcessBesideOwnedMember"          # macro refuses: WiredSystemSyntax own part
     if s["kind"] == "AW":
         return None if member in ("NNN", "PNN") else "awaitedActionOfModelWithMembers"  # generated code fails to type-check
     if s["count"] == "C":
@@ -230,7 +228,7 @@ def gap(s):
 
 # Shapes whose Swift does not compile: kept as text for the compile-time refusal test.
 def compiles(s):
-    return gap(s) not in ("ownProcessBesideOwnedMember", "awaitedActionOfModelWithMembers")
+    return gap(s) != "awaitedActionOfModelWithMembers"
 
 def copies_key(s):
     return "ms" if s["count"] == "C" else None

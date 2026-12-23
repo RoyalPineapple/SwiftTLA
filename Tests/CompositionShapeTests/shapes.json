@@ -741,247 +741,247 @@
   "name": "T_O1_PON",
   "member": "M_PON",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "T_OC_PON",
   "member": "M_PON",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "T_L1_PON",
   "member": "M_PON",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "T_LC_PON",
   "member": "M_PON",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_O1_PON",
   "member": "M_PON",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "WO_OC_PON",
   "member": "M_PON",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
+  "gap": "copiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "WO_L1_PON",
   "member": "M_PON",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "WO_LC_PON",
   "member": "M_PON",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
+  "gap": "copiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "WL_O1_PON",
   "member": "M_PON",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "WL_OC_PON",
   "member": "M_PON",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
+  "gap": "copiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "WL_L1_PON",
   "member": "M_PON",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "WL_LC_PON",
   "member": "M_PON",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
+  "gap": "copiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "AW_PON",
   "member": "M_PON_Q",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": "awaitedActionOfModelWithMembers"
  },
  {
   "name": "T_O1_POS",
   "member": "M_POS",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "T_OC_POS",
   "member": "M_POS",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "T_L1_POS",
   "member": "M_POS",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "T_LC_POS",
   "member": "M_POS",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_O1_POS",
   "member": "M_POS",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "WO_OC_POS",
   "member": "M_POS",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
+  "gap": "copiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "WO_L1_POS",
   "member": "M_POS",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "WO_LC_POS",
   "member": "M_POS",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
+  "gap": "copiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "WL_O1_POS",
   "member": "M_POS",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "WL_OC_POS",
   "member": "M_POS",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
+  "gap": "copiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "WL_L1_POS",
   "member": "M_POS",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "WL_LC_POS",
   "member": "M_POS",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
+  "gap": "copiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "AW_POS",
   "member": "M_POS_Q",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": "awaitedActionOfModelWithMembers"
  },
  {
   "name": "T_O1_POA",
   "member": "M_POA",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "T_OC_POA",
   "member": "M_POA",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "T_L1_POA",
   "member": "M_POA",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "T_LC_POA",
   "member": "M_POA",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_O1_POA",
   "member": "M_POA",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "WO_OC_POA",
   "member": "M_POA",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
+  "gap": "copiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "WO_L1_POA",
   "member": "M_POA",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "WO_LC_POA",
   "member": "M_POA",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
+  "gap": "copiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "WL_O1_POA",
   "member": "M_POA",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "WL_OC_POA",
   "member": "M_POA",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
+  "gap": "copiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "WL_L1_POA",
   "member": "M_POA",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": null
  },
  {
   "name": "WL_LC_POA",
   "member": "M_POA",
   "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
+  "gap": "copiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "AW_POA",
   "member": "M_POA_Q",
   "copies": null,
-  "gap": "ownProcessBesideOwnedMember"
+  "gap": "awaitedActionOfModelWithMembers"
  },
  {
   "name": "T_O1_PLN",
