@@ -581,6 +581,14 @@ package struct StronglyConnectedComponents {
                 .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextRoot"), SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "nextRoot", "walk"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "StronglyConnectedComponents.swift", line: 194, column: 5, endLine: 208, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
                 .indicesNumberTheDiscoveredStates: .init(file: "StronglyConnectedComponents.swift", line: 211, column: 5, endLine: 221, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
@@ -1979,7 +1987,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("f1527e956975c13bb4e7ca4287e6af8783ea152fe1ae6c4513a5060ba4581d98", _build, [])
+        return ("02b26c076596919890bd27adda1da5eef82ccbaa8841dd7ca3dfb7782a99499b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1997,6 +2005,12 @@ package struct StronglyConnectedComponents {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("StronglyConnectedComponents.swift:StronglyConnectedComponents:bec74d42b245bfa9")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["StronglyConnectedComponents.swift:StronglyConnectedComponents:bec74d42b245bfa9"]
     }
 
     @_documentation(visibility: internal)

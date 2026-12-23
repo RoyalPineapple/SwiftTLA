@@ -910,6 +910,29 @@ struct SimulationControl {
                 .temporalCheckRequiresEvidence: "temporalCheckRequiresEvidence",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admitting"), SwiftTLA.TLAValue.string("ready"), SwiftTLA.TLAValue.string("walking"), SwiftTLA.TLAValue.string("finishing"), SwiftTLA.TLAValue.string("reporting"), SwiftTLA.TLAValue.string("done")],
+            fixed: [0, 1, 2, 3, 4, 5],
+            claims: [.admissionPrecedesAllWalks: [0], .bounded: [], .deadlockHasNoRawSuccessor: [], .decidingInspectionHasPriority: [], .doneHasOutcome: [5], .finishingHasStopReason: [3], .inconclusiveReturnCompletedEveryTrace: [], .maximumDepthResultIsAtTheLimit: [], .nextWalkFollowsOnlyAnInconclusiveOne: [1], .noInitialStatesMeansNoneEligible: [], .rawObservationPersistsUntilStep: [], .reportContinuationIsInconclusive: [], .reportFollowsAWalkOrAnInitialViolation: [4], .returnWithoutWalkIsInitialViolation: [], .returnedHasResult: [], .sampledRanksNameOfferedValues: [], .selectedActionHasRawSuccessor: [], .stopAndEnablednessUseObservedEvidence: [], .stopBeforeTheLimitIsBelowTheLimit: [], .successorFindingCameFromInspection: [], .temporalCheckRequiresEvidence: [], .terminates: [5], .walkHasBudget: [1, 2, 3], .walkingHasNoResult: [2]],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("returned"), SwiftTLA.TLAValue.string("failed"), SwiftTLA.TLAValue.string("noInitialStates")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("none"), SwiftTLA.TLAValue.string("maximumDepth"), SwiftTLA.TLAValue.string("deadEnd"), SwiftTLA.TLAValue.string("violation"), SwiftTLA.TLAValue.string("deadlock"), SwiftTLA.TLAValue.string("temporalViolation")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("searching"), SwiftTLA.TLAValue.string("selected"), SwiftTLA.TLAValue.string("violation")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["admitInitial", "admitting", "continueRun", "deadEnd", "deadlock", "done", "failed", "finishAdmission", "finishFailure", "finishInconclusive", "finishing", "initialFailure", "initialViolation", "inspectAction", "maximumDepth", "noInitialStates", "none", "reachMaximumDepth", "ready", "reportFailure", "reporting", "returnResult", "returned", "running", "searching", "selected", "startTrace", "step", "successorViolation", "temporalViolation", "violation", "walkFailure", "walking"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.bounded: .init(file: "SimulationControl.swift", line: 249, column: 5, endLine: 251, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
                 .doneHasOutcome: .init(file: "SimulationControl.swift", line: 253, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
@@ -3057,7 +3080,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("b021cc61e51c39d95c6422c9f8c306f8b1476c91229d44a0b3479304d005f41d", _build, [])
+        return ("4be97a1c4cd103e7a76fde0985adc0c52682695d25b332c9cbd1fe93c10ccdd4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3075,6 +3098,12 @@ struct SimulationControl {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("SimulationControl.swift:SimulationControl:1c7286d3534a6d04")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["SimulationControl.swift:SimulationControl:1c7286d3534a6d04"]
     }
 
     @_documentation(visibility: internal)

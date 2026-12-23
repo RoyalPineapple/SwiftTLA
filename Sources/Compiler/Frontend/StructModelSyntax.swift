@@ -154,6 +154,23 @@ package struct StructModelSyntax {
                 facts.views[property.name] = (property.check.name.unescapedSwift, !actions.isEmpty)
             }
         }
+        if let checkedModel {
+            let enums = checkedModel.valueSymmetries.map { symmetry in
+                var claims: [String: [Int]] = [:]
+                for (key, cases) in symmetry.claims {
+                    let name = switch key {
+                    case .claim(let index): checkedModel.claims[index].name
+                    case .temporal(let index): checkedModel.temporals[index].name
+                    }
+                    claims[name.tla ?? name.unescapedSwift] = cases.sorted()
+                }
+                return GeneratedSurface.ValueSymmetry.Enumeration(
+                    cases: symmetry.type.cases.map { ($0.text, $0.isModelValue) }, fixed: symmetry.fixed.sorted(),
+                    claims: claims, choosesAmong: symmetry.choosesAmong, isSymmetric: symmetry.isSymmetric,
+                    settings: symmetry.settings.map { checkedModel.settings[$0].name.unescapedSwift })
+            }
+            facts.valueSymmetry = .init(enums: enums, texts: checkedModel.valueTexts)
+        }
         facts.fairnessGroups = claimProperties(.fairness)
         facts.claimSwiftNames = facts.invariants.mapValues(\.getter)
         facts.claimSwiftNames.merge(moveNames) { first, _ in first }

@@ -264,6 +264,19 @@ package struct PublicActionVerdict {
                 .passedRequiresCorrectResultAndRollback: "passedRequiresCorrectResultAndRollback",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("state"), SwiftTLA.TLAValue.string("noSuccessor"), SwiftTLA.TLAValue.string("ambiguous"), SwiftTLA.TLAValue.string("evaluationFailure"), SwiftTLA.TLAValue.string("unsupported"), SwiftTLA.TLAValue.string("invalidStart")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("passed"), SwiftTLA.TLAValue.string("failed"), SwiftTLA.TLAValue.string("invalidStart")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["Terminating", "ambiguous", "evaluationFailure", "failed", "inspect", "invalidStart", "noSuccessor", "passed", "pending", "state", "unsupported"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.evaluatedInteractionHasAVerdict: .init(file: "PublicActionVerdict.swift", line: 70, column: 5, endLine: 72, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
                 .invalidStartIsSeparate: .init(file: "PublicActionVerdict.swift", line: 73, column: 5, endLine: 75, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
@@ -1174,7 +1187,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b6b3e3a969fd7996ac52f42622cd318f57e8b89bd0473be8bbd246fe9116f2d4", _build, [])
+        return ("1fe611d1c2e575045df106fe13ffd6e3312009a5cedc31bf43d4eabcf6594238", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1192,6 +1205,12 @@ package struct PublicActionVerdict {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("PublicActionVerdict.swift:PublicActionVerdict:b31a1c1091775a44")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["PublicActionVerdict.swift:PublicActionVerdict:b31a1c1091775a44"]
     }
 
     @_documentation(visibility: internal)

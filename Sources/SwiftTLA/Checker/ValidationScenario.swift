@@ -322,10 +322,17 @@ extension ModelValidationScenario {
 
     /// The reporting client can consume a quotient. Full graph and exact comparison clients always use concrete keys.
     package func checkReport(initial: [Machine], maximumStates: Int, stateComparison: NativeStateComparison? = nil,
-                             plan: LinkedSearch? = nil, capture: LinkedCapture<Machine>? = nil) throws -> CheckReport<Machine> {
+                             plan: LinkedSearch? = nil, capture: LinkedCapture<Machine>? = nil,
+                             swapping group: ValueSymmetryGroup? = nil) throws -> CheckReport<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let run: ReachabilityGraph<Machine>.Search
-        if let capture, !usesView, stateComparison == nil, plan?.reduced != true {
+        if let group {
+            // Only claims every swap leaves unchanged come here: a claim over whole behaviors needs every state.
+            guard !usesView, stateComparison == nil, plan == nil, capture == nil,
+                  checking.properties.isSubset(of: Set(Machine.invariantProperties + Machine.reachabilityProperties))
+            else { throw ExplorationError.configurationMismatch }
+            run = MachineValidator.symmetricSearch(group, initial: initial, maximumStates: maximumStates)
+        } else if let capture, !usesView, stateComparison == nil, plan?.reduced != true {
             run = MachineValidator.recordingSearch(capture, initial: initial, maximumStates: maximumStates)
         } else if let plan, plan.reduced, !usesView, stateComparison == nil {
             run = MachineValidator.linkedSearch(plan, initial: initial, maximumStates: maximumStates, capture: capture)
@@ -340,7 +347,8 @@ extension ModelValidationScenario {
                                      behavior: behavior, fairness: fairnessConditions(on:), scenario: scenario,
                                      requirements: .init(properties: expectations, deadlock: deadlockExpectation,
                                                          publicActions: checkPublicActions()),
-                                     search: (identity: usesView ? .view : .fullSnapshot, viewOperator: selectedViewOperator,
+                                     search: (identity: group != nil ? .symmetry : usesView ? .view : .fullSnapshot,
+                                              viewOperator: selectedViewOperator,
                                               run: run))
     }
 

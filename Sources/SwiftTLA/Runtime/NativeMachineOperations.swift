@@ -911,6 +911,9 @@ public enum _NativeMachineOperations: Sendable {
         guard let index = try firstMatchingIndex(orderedValues, satisfying: predicate) else {
             throw NativeMachineEvaluationError.noSatisfyingChoice
         }
+        if ChoiceAmbiguity.isWatching, try orderedValues[(index + 1)...].contains(where: predicate) {
+            ChoiceAmbiguity.recordAmbiguous()
+        }
         return orderedValues[index]
     }
 

@@ -324,6 +324,14 @@ package struct NumericFold {
                 .resultMatchesMathematicalSum: "resultMatchesMathematicalSum",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("cancel"), SwiftTLA.TLAValue.string("accumulate"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "accumulate", "cancel"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cancelledOperandsKeepTheirSign: .init(file: "NumericFold.swift", line: 109, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
                 .accumulationStaysRepresentable: .init(file: "NumericFold.swift", line: 114, column: 5, endLine: 116, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
@@ -1382,7 +1390,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("f7ac38549ed744a2952c074162a624127e372d0a492aaf06b5201c44b7d72e9d", _build, [])
+        return ("eaf33d59f875aea68979504c35072a9827850986ec65afb53f1cfaa4d38103eb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1400,6 +1408,12 @@ package struct NumericFold {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("NumericFold.swift:NumericFold:45e039247990b4f1")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["NumericFold.swift:NumericFold:45e039247990b4f1"]
     }
 
     @_documentation(visibility: internal)

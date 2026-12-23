@@ -452,6 +452,14 @@ package struct DependencyOrder {
                 .cycleIsFirstRepeatedPathSuffix: "cycleIsFirstRepeatedPathSuffix",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("placeFirstReady"), SwiftTLA.TLAValue.string("startCycle"), SwiftTLA.TLAValue.string("extendPath"), SwiftTLA.TLAValue.string("copy"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "copy", "extendPath", "placeFirstReady", "startCycle"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "DependencyOrder.swift", line: 163, column: 5, endLine: 169, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
                 .orderHoldsEachPlacedDeclarationOnce: .init(file: "DependencyOrder.swift", line: 172, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
@@ -1812,7 +1820,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("9052cdbfc760dbf95de598f59a2a681cc5b9817c90dc8a1d46418e8026066c1b", _build, [])
+        return ("f0bbda10d3ee61d98fe2338e95081bd4f45aa73579951e3d3c60a662b4d7a19d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1830,6 +1838,12 @@ package struct DependencyOrder {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("DependencyOrder.swift:DependencyOrder:58175c6d7df489ec")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["DependencyOrder.swift:DependencyOrder:58175c6d7df489ec"]
     }
 
     @_documentation(visibility: internal)

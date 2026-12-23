@@ -444,6 +444,14 @@ package struct InitializationCertificate {
                 .finishedRunCertifiesOrNamesTheFirstOffender: "finishedRunCertifiesOrNamesOffender",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextToAdmit"), SwiftTLA.TLAValue.string("admit"), SwiftTLA.TLAValue.string("cover"), SwiftTLA.TLAValue.string("certify"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "admit", "certify", "cover", "nextToAdmit"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "InitializationCertificate.swift", line: 183, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
                 .initializedByRecordsTheAdmittedEntries: .init(file: "InitializationCertificate.swift", line: 193, column: 5, endLine: 201, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
@@ -1694,7 +1702,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("6d3f12cfb0d61bab8b5ee438340824932187ac4f5598f966866114cad2775966", _build, [])
+        return ("812beb1d1375917a185c68052d4aead6ebf857f38e7e75852939832fd09f7107", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1712,6 +1720,12 @@ package struct InitializationCertificate {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("InitializationCertificate.swift:InitializationCertificate:9a752d5614aa76db")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["InitializationCertificate.swift:InitializationCertificate:9a752d5614aa76db"]
     }
 
     @_documentation(visibility: internal)

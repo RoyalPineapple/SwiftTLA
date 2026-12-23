@@ -368,6 +368,14 @@ package struct ChoiceEnumeration {
                 .everyCombinationRuns: "everyCombinationRuns",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("done")],
+            fixed: [0, 1],
+            claims: [.cachedOrdersFollowTheScript: [], .everyCombinationRuns: [1], .noCombinationRunsTwice: [], .scriptNamesOfferedValues: [], .terminates: [1]],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["Terminating", "ask", "done", "endRun", "running"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.scriptNamesOfferedValues: .init(file: "ChoiceEnumeration.swift", line: 163, column: 5, endLine: 166, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
                 .cachedOrdersFollowTheScript: .init(file: "ChoiceEnumeration.swift", line: 175, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
@@ -1285,7 +1293,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("f38b734ae737766b650db4911e9e294b0938e67f597a646b03181c715bf0810b", _build, [])
+        return ("e26a3d6539e8f477076dba33b690656ccd5ffe0c355fc1a87cddb6f2b2e20507", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1303,6 +1311,12 @@ package struct ChoiceEnumeration {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ChoiceEnumeration.swift:ChoiceEnumeration:13179eeb8d17a58a")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ChoiceEnumeration.swift:ChoiceEnumeration:13179eeb8d17a58a"]
     }
 
     @_documentation(visibility: internal)

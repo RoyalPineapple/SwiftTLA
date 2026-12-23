@@ -511,6 +511,14 @@ package struct PostOrderClosure {
                 .cycleIsClosingEdgeAndStackSuffix: "cycleIsClosingEdgeAndStackSuffix",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("stoppedAtCycle"), SwiftTLA.TLAValue.string("copy"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "copy", "stoppedAtCycle", "walk"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "PostOrderClosure.swift", line: 184, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
                 .stackIsAPathFromTheRoot: .init(file: "PostOrderClosure.swift", line: 200, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
@@ -1874,7 +1882,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("2b2a3343c1a9d9ca7f920f8124220f0afe665db303b7b06de526e26e87d4854f", _build, [])
+        return ("a620baa365b85f3817c0eb39dc361c2863c734c5c2218b4d1ea22f1dfd1bef5a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1892,6 +1900,12 @@ package struct PostOrderClosure {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("PostOrderClosure.swift:PostOrderClosure:5213f9ad5370f38f")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["PostOrderClosure.swift:PostOrderClosure:5213f9ad5370f38f"]
     }
 
     @_documentation(visibility: internal)

@@ -614,6 +614,14 @@ package struct ValueNumbering {
                 .finishedVisitsExactlyTheRootClosure: "finishedVisitsExactlyTheRootClosure",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextRoot"), SwiftTLA.TLAValue.string("startWalk"), SwiftTLA.TLAValue.string("descend"), SwiftTLA.TLAValue.string("leave"), SwiftTLA.TLAValue.string("number"), SwiftTLA.TLAValue.string("price"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "descend", "leave", "nextRoot", "number", "price", "startWalk"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 232, column: 5, endLine: 242, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
                 .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 246, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
@@ -2254,7 +2262,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("5893ece45244765fca13bdde742e76fe833385de254190690812102c84882b60", _build, [])
+        return ("0d84d7b915bb9ee01a0f588bea41d940368ee046e104e9e92d44091f45d8ffa7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2272,6 +2280,12 @@ package struct ValueNumbering {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ValueNumbering.swift:ValueNumbering:457eae2104a82082")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ValueNumbering.swift:ValueNumbering:457eae2104a82082"]
     }
 
     @_documentation(visibility: internal)

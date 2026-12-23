@@ -221,6 +221,9 @@ public protocol SystemSpecification: Sendable {
     static var handlers: [SystemHandler<Self>] { get }
     /// What the model's actions and `@Outputs` methods say and call: the model's `_swiftTLAOutputGraph`.
     static var ownedOutputGraph: OwnedOutputGraph { get }
+    /// What the SwiftTLAGate plugin's reading of the whole module proved about swapping the values of the model with
+    /// its members. Nil when the plugin did not run.
+    static var _valueSymmetry: ValueSymmetryRecord? { get }
     /// The `Passthrough` lines, in the order written. `Ignored` lines need no table: an effect no line carries is dropped.
     static var passthroughs: [SystemPassthrough<Self>] { get }
     static var claims: [SystemClaim<Self>] { get }
@@ -248,6 +251,7 @@ extension SystemSpecification {
     public static var _bindings: [SystemLinkReference] { [] }
     public static var _requirements: [String] { [] }
     public static var _links: [SystemLink] { [] }
+    public static var _valueSymmetry: ValueSymmetryRecord? { nil }
 
     /// A model without own actions moves no checks.
     public static func movedChecks(of _: OwnAction) -> [MovedCheck] { [] }
@@ -892,6 +896,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let temporalIds: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property: [String]]
     let fairness: @Sendable (SystemMemberState, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
     let projection: @Sendable (SystemMemberState) throws -> [TLAStateProjection.Entry]
+    /// What the compiler proved about swapping the member's values, with its claims as the system names them.
+    let valueSymmetry: @Sendable (SystemMemberState) throws -> ValueSymmetryModelFacts<Spec.Property>
     /// The member's parts of a report, under `prefix` (the path of the system from the top model, with its dot).
     let describe: @Sendable (SystemMemberState, String) throws -> [String]
     /// The member's fields for a report, each under the member's role: `phone.state`.
@@ -1046,6 +1052,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 }
             }
         }
+        // A swap would have to move whole copies with their ids: not proved, so nothing is swapped.
+        valueSymmetry = { _ in .unknown }
         projection = { state in
             let copies = try state.copies(as: Machine.self)
             let template = try copies.first?.machine ?? starts().first
@@ -1254,6 +1262,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 return (name: role + "." + condition.name, isStrong: condition.isStrong,
                     matches: { memberStep($0).map(matches) ?? false }, changes: changes)
             }
+        }
+        valueSymmetry = { state in
+            try state.machine(as: Machine.self)._valueSymmetryFacts().mapProperties(property)
         }
         projection = { state in
             let machine = try state.machine(as: Machine.self)

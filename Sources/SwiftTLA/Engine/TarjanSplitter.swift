@@ -409,6 +409,14 @@ struct TarjanSplitter {
                 .pathIsInDiscoveryOrder: "pathIsInDiscoveryOrder",
                 .answerCoversTheRequest: "answerCoversTheRequest"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("takeRequest"), SwiftTLA.TLAValue.string("startWalk"), SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("answer"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "answer", "split", "startWalk", "takeRequest", "walk"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.stackHoldsOpenStates: .init(file: "TarjanSplitter.swift", line: 131, column: 5, endLine: 133, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
                 .groupsAreComponents: .init(file: "TarjanSplitter.swift", line: 137, column: 5, endLine: 139, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
@@ -1675,7 +1683,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("37eea14c04edaaef6d355e3985dee8aa7211c5f688d06d1bd179b6adc587fb09", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("be816b92167122ec74a60a7f4a4637a831f5a251ada29c82a0b7084c44a5dff7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1693,6 +1701,12 @@ struct TarjanSplitter {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("TarjanSplitter.swift:TarjanSplitter:9f2c1458ed8842f8")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["TarjanSplitter.swift:TarjanSplitter:9f2c1458ed8842f8"]
     }
 
     @_documentation(visibility: internal)

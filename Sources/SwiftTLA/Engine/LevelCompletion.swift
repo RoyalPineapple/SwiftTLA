@@ -176,6 +176,10 @@ struct LevelCompletion {
                 .laterSourceReservedFirst: "laterSourceReservedFirst",
                 .eventuallyPublished: "eventuallyPublished"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["complete", "publish", "reserve"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.noEarlyPublication: .init(file: "LevelCompletion.swift", line: 45, column: 5, endLine: 47, endColumn: 6, fileID: "SwiftTLA/LevelCompletion.swift"),
                 .earliestFailureWins: .init(file: "LevelCompletion.swift", line: 49, column: 5, endLine: 51, endColumn: 6, fileID: "SwiftTLA/LevelCompletion.swift"),
@@ -1169,7 +1173,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("48f9b28079896cb8ce7aaf1df1f6000a8685d5aa9c25cf4082dd7a5150fd5981", _build, [])
+        return ("eec81a4be9bd6fbcf88382369f21ed0d00fb080fdb20c6fb96b7e7d0a2ee768e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1187,6 +1191,12 @@ struct LevelCompletion {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("LevelCompletion.swift:LevelCompletion:2515557be6a156ff")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["LevelCompletion.swift:LevelCompletion:2515557be6a156ff"]
     }
 
     @_documentation(visibility: internal)

@@ -455,6 +455,14 @@ package struct LassoCandidateControl {
                 .finishedAnsweredEveryRoot: "finishedAnsweredEveryRoot",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("advanceRoot"), SwiftTLA.TLAValue.string("cycle"), SwiftTLA.TLAValue.string("directPrefix"), SwiftTLA.TLAValue.string("prefixToRequired"), SwiftTLA.TLAValue.string("continuation"), SwiftTLA.TLAValue.string("advancePrefix"), SwiftTLA.TLAValue.string("done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Terminating", "advancePrefix", "advanceRoot", "answerContinuation", "answerCycle", "answerPrefix", "continuation", "cycle", "directPrefix", "done", "prefixToRequired"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.rootRequestsAreInOrder: .init(file: "LassoCandidateControl.swift", line: 169, column: 5, endLine: 173, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
                 .prefixRequestsAreInOrder: .init(file: "LassoCandidateControl.swift", line: 175, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
@@ -1705,7 +1713,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("732afc4c8d7c821e722021822f98d82b920a54ff804167a75abcc8735262ff04", _build, [])
+        return ("7dcbffaf74e921d7ca1b06fd12523c065db885e973790cd34c688736337ce969", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1723,6 +1731,12 @@ package struct LassoCandidateControl {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoCandidateControl.swift:LassoCandidateControl:4e3b872ebf616bca")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["LassoCandidateControl.swift:LassoCandidateControl:4e3b872ebf616bca"]
     }
 
     @_documentation(visibility: internal)

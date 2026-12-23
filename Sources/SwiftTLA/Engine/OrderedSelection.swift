@@ -218,6 +218,14 @@ package struct OrderedSelection {
                 .selectedIsFirstMatch: "selectedIsFirstMatch",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("advance"), SwiftTLA.TLAValue.string("selected"), SwiftTLA.TLAValue.string("exhausted")],
+            fixed: [0, 1, 2],
+            claims: [.earlierMembersDidNotMatch: [], .selectedIsFirstMatch: [], .terminates: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["Terminating", "advance", "exhausted", "scan", "selected"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.earlierMembersDidNotMatch: .init(file: "OrderedSelection.swift", line: 59, column: 5, endLine: 61, endColumn: 6, fileID: "SwiftTLA/OrderedSelection.swift"),
                 .selectedIsFirstMatch: .init(file: "OrderedSelection.swift", line: 62, column: 5, endLine: 65, endColumn: 6, fileID: "SwiftTLA/OrderedSelection.swift")]
@@ -916,7 +924,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("c21dc68168e1d0002f0256d88be05306e32ae7590258a04b22c37bb3b1b3a6d8", _build, [])
+        return ("51e2d95829a34b58081189f0c6cb5052bfd571897997201ffd931928b6089f78", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -934,6 +942,12 @@ package struct OrderedSelection {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("OrderedSelection.swift:OrderedSelection:70864e2844912178")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["OrderedSelection.swift:OrderedSelection:70864e2844912178"]
     }
 
     @_documentation(visibility: internal)
