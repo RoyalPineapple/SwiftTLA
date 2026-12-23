@@ -82,6 +82,7 @@ extension CheckReport {
         var claims: [String: ClaimResult] = Dictionary(uniqueKeysWithValues: undecided.map { ($0, .undetermined) })
         var witnesses: [String: Trace] = [:]
         for part in parts {
+            // Each claim is in one search only, so no two parts decide the same claim.
             claims.merge(part.claims) { _, found in found }
             witnesses.merge(part.witnesses) { first, _ in first }
         }

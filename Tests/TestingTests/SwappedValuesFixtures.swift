@@ -188,4 +188,11 @@ struct SwapShortRackTill {
     @Invariant var rackNeverEmpty: Bool { !rack.isEmpty }
 
     @AlwaysEventually var windowClears: Bool { window.isEmpty }
+
+    @Invariant var ticketsFit: Bool { tickets.count <= 3 }
+
+    @Invariant var windowFits: Bool { window.count <= 3 }
+
+    /// Names the BLT, so it keeps the BLT in place and gets a search of its own, after the two claims above.
+    @Invariant var noBLTCooked: Bool { !window.contains { sandwich in sandwich.item == .blt } }
 }

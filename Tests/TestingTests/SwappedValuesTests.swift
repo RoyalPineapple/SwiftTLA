@@ -70,6 +70,20 @@ struct SwappedValuesTests {
         #expect(states < 20)
     }
 
+    @Test("a violation in a later search with swaps stops that search")
+    func stopsInALaterSearch() async throws {
+        let report = try await #check(SwapShortRackTill.self, configuration: .init(menu: [.blt, .grilledCheese, .reuben]),
+                                      claims: \.ticketsFit, \.windowFits, \.noBLTCooked)
+        #expect(report.outcome == .violated("noBLTCooked"))
+        #expect(report.claims == ["ticketsFit": .held, "windowFits": .held, "noBLTCooked": .violated])
+        let searches = try #require(report.swappedSearches)
+        #expect(searches.map(\.claims) == [["ticketsFit", "windowFits"], ["noBLTCooked"]])
+        // Order a BLT, cook it: the second search stops two steps in, well before it has seen every state.
+        let second = try #require(searches.last?.states)
+        #expect(second < 20)
+        #expect(second < (try #require(searches.first?.states)))
+    }
+
     @Test("a filling the model's code names stays in place")
     func namedFillingStays() async throws {
         let report = try await #check(SwapFavouringTill.self, configuration: .init(menu: Set(SwapFavouringTill.Filling.allCases)))
