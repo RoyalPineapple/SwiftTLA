@@ -174,7 +174,7 @@ extension SystemMachine: LinkedProvider {
             let discarded = (route?.dropped ?? []).filter { effect in
                 !Spec.passthroughs.contains { $0.member == index && $0.effect == effect }
             }
-            let reason = member.hasProcess ? "process scheduling" : (initial.isEmpty ? "no compatible starts" : nil)
+            let reason = initial.isEmpty ? "no compatible starts" : nil
             nodes.append(LinkedNode(path: path, index: index, starts: initial, route: route, copies: member.isCopies,
                                     selection: selections, discarded: discarded, children: children, reason: reason) { original, positions in
                 let selected = Set(positions.map { member.properties[$0] })

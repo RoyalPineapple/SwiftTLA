@@ -44,6 +44,8 @@ extension Gate.Result {
             }
         }
         let plan = try request.linkedSearch(initial: initial, maximumStates: defaultCheckStateLimit)
+        // A class that leaves out a member's silent steps is not a renaming of the member's states TLC can follow.
+        if plan.hidesSteps { return try concrete("a member's silent steps") }
         let rows = try LinkedEncoding.comparisonRows(plan.comparisonRows(), of: model)
         if rows.isEmpty { return try concrete("no linked table") }
         guard let encoding = LinkedEncoding(model: model, rows: rows, stateChecksOnly: stateChecksOnly) else {

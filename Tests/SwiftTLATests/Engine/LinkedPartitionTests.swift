@@ -138,6 +138,11 @@ struct LinkedPartitionTests {
             case .Terminating:
                 Issue.record("The terminal stutter was enabled before stability")
                 return
+            case .saturate:
+                #expect(before.position < graph.count)
+                #expect(after.position == before.position + 1)
+                #expect(after.blocks == before.blocks && after.next.isEmpty)
+                #expect(!after.done)
             case .classify:
                 #expect(before.next.count < graph.count)
                 #expect(after.next.count == before.next.count + 1)
@@ -177,7 +182,7 @@ struct LinkedPartitionTests {
         #expect(rounds.naming <= 1)
         #expect(rounds.strict <= graph.count - 1)
         #expect(rounds.stable == 1)
-        #expect(rounds.steps == (rounds.strict + rounds.naming + rounds.stable) * (graph.count + 1))
+        #expect(rounds.steps == (rounds.strict + rounds.naming + rounds.stable) * (2 * graph.count + 1))
         #expect(rounds.steps <= configuration.stepBound)
         if let expectedRounds { #expect(rounds == expectedRounds) }
     }
@@ -188,24 +193,24 @@ struct LinkedPartitionTests {
             [.init(0, 2)], [.init(0, 3)], [.init(0, 3)], [], [.init(0, 2)]
         ])
         try check(delayed, expected: [0, 1, 1, 3, 0],
-                  expectedRounds: Rounds(strict: 2, naming: 0, stable: 1, steps: 18))
+                  expectedRounds: Rounds(strict: 2, naming: 0, stable: 1, steps: 33))
 
         let cyclic = Graph(observations: [0, 0, 0, 1], edges: [
             [.init(0, 0), .init(0, 1)], [.init(0, 0)], [.init(1, 2)], [.init(0, 3)]
         ])
         try check(cyclic, expected: [0, 0, 2, 3],
-                  expectedRounds: Rounds(strict: 1, naming: 0, stable: 1, steps: 10))
+                  expectedRounds: Rounds(strict: 1, naming: 0, stable: 1, steps: 18))
 
         let branching = Graph(observations: [0, 0, 0, 1, 0], edges: [
             [.init(0, 2), .init(0, 3)], [.init(0, 2)], [.init(1, 2)], [.init(1, 3)],
             [.init(0, 3), .init(0, 2)]
         ])
         try check(branching, expected: [0, 1, 2, 3, 0],
-                  expectedRounds: Rounds(strict: 1, naming: 0, stable: 1, steps: 12))
+                  expectedRounds: Rounds(strict: 1, naming: 0, stable: 1, steps: 22))
 
         let naming = Graph(observations: [1, 1, 0], edges: [[], [], []])
         try check(naming, expected: [0, 0, 2],
-                  expectedRounds: Rounds(strict: 0, naming: 1, stable: 1, steps: 8))
+                  expectedRounds: Rounds(strict: 0, naming: 1, stable: 1, steps: 14))
 
         // Negative controls: premature completion on one block is unsound,
         // and returning only singleton blocks fails maximality on this graph.

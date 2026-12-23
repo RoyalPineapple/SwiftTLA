@@ -79,7 +79,11 @@ private func linkedReport<Machine: StateMachine>(
     var exhausted = false
     func run(_ plan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
         let search = try request.checkReport(initial: initial, maximumStates: maximumStates, plan: plan, capture: recording)
-        var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
+        let concrete: SearchTraces<Machine>.Concrete? = plan.reduced ? { path, endsInStop in
+            try request.concreteLinkedPath(path, initial: initial, plan: plan, endsInStop: endsInStop) ?? path
+        } : nil
+        var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims,
+                                     concrete: concrete)
         if !plan.roles.isEmpty { report.linkedRoles = plan.roles }
         if case .exhausted = search.outcome, recording != nil { exhausted = true }
         report.reductionUnavailable = recording == nil ? unavailable : "search did not exhaust"
@@ -254,8 +258,10 @@ struct ClaimSelectionError: Error, CustomStringConvertible {
 extension CheckReport {
     /// The report of the checker's search: its outcome, its counts and the checker's own traces.
     /// `machine` is one of the check's machines: each describes the snapshot it is given the same way.
+    /// `concrete` turns a path of a search over linked classes into a run of the model itself.
     init<Machine: StateMachine>(model: String, search: SwiftTLA.CheckReport<Machine>, describedBy machine: Machine,
-                                claims selection: ClaimSelection<Machine>) throws {
+                                claims selection: ClaimSelection<Machine>,
+                                concrete: SearchTraces<Machine>.Concrete? = nil) throws {
         let name = ClaimSelection<Machine>.name
         let goals = Set(Machine.reachabilityProperties)
         var observations: [String: CheckVerdict.Claim] = [:]
@@ -297,7 +303,7 @@ extension CheckReport {
         case .held: .held
         case .pending: preconditionFailure("Check verdict has not been decided")
         }
-        let traces = SearchTraces(search: search, machine: machine)
+        let traces = SearchTraces(search: search, machine: machine, concrete: concrete)
         let trace: Trace? = switch outcome {
         case .violated(let claim): try named[claim].flatMap(traces.violation)
         case .stopped: try traces.stop()
@@ -324,9 +330,13 @@ extension CheckReport {
 struct SearchTraces<Machine: StateMachine> {
     typealias Path = [(action: Machine.Action?, state: Machine.Snapshot)]
 
+    /// Turns a path between linked classes into a run of the model itself, ending in a stop when the flag says so.
+    typealias Concrete = (Path, _ endsInStop: Bool) throws -> Path
+
     let search: SwiftTLA.CheckReport<Machine>
     /// A machine of the check, which describes each snapshot it is given.
     let machine: Machine
+    var concrete: Concrete?
 
     /// The steps to a state where `property` fails: the counterexample the search stopped at, or the shortest path
     /// in its graph to such a state, or the failing behavior of a temporal claim.
@@ -368,17 +378,18 @@ struct SearchTraces<Machine: StateMachine> {
     func stop() throws -> CheckReport.Trace? {
         switch search.outcome {
         case .counterexample(let witness) where witness.violations.contains(.deadlock):
-            return try trace(witness.trace)
+            return try trace(witness.trace, endsInStop: true)
         case .exhausted(let graph):
-            return try shortest(Array(graph.deadlockedStates), in: graph)
+            return try shortest(Array(graph.deadlockedStates), in: graph, endsInStop: true)
         case .counterexample, .incomplete:
             return nil
         }
     }
 
     /// The shortest of the graph's paths to `states`; of two as long, the one whose text sorts first.
-    private func shortest(_ states: [Machine.Snapshot], in graph: ReachabilityGraph<Machine>) throws -> CheckReport.Trace? {
-        let traces = try states.map { try trace(graph.trace(to: $0)) }
+    private func shortest(_ states: [Machine.Snapshot], in graph: ReachabilityGraph<Machine>,
+                          endsInStop: Bool = false) throws -> CheckReport.Trace? {
+        let traces = try states.map { try trace(graph.trace(to: $0), endsInStop: endsInStop) }
         return traces.min { first, second in
             let needsText = WitnessSelection.needsTextComparison(candidateLength: first.steps.count, incumbentLength: second.steps.count)
             let earlier = needsText && CheckReportText.steps(first, verbose: true).joined() < CheckReportText.steps(second, verbose: true).joined()
@@ -387,9 +398,10 @@ struct SearchTraces<Machine: StateMachine> {
         }
     }
 
-    func trace(_ path: Path, cycleStart: Int? = nil) throws -> CheckReport.Trace {
+    func trace(_ path: Path, cycleStart: Int? = nil, endsInStop: Bool = false) throws -> CheckReport.Trace {
         var previous: Machine.Snapshot?
-        let steps = try path.map { entry in
+        let run = try cycleStart == nil ? concrete.map { try $0(path, endsInStop) } ?? path : path
+        let steps = try run.map { entry in
             defer { previous = entry.state }
             let turn = try machine._recordedTurn(entry.action, from: previous, to: entry.state)
             return try Self.step(entry.action, entry.state, describedBy: machine, turn: turn)

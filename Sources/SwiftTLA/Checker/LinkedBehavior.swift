@@ -26,14 +26,13 @@ extension LinkedArchive {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let count = Set(mapping).count
-        var witnesses: [Int: BehaviorRow] = [:]
-        for (index, row) in rows.enumerated() where witnesses[mapping[index]] == nil {
+        let quotient = try witnesses().witnesses.map { index in
+            let row = rows[index]
             let arcs = try row.edges.map {
                 BehaviorArc(label: try encoder.encode($0.label), target: mapping[$0.target])
             }
-            witnesses[mapping[index]] = .init(observation: try encoder.encode(row.observation), arcs: arcs)
+            return BehaviorRow(observation: try encoder.encode(row.observation), arcs: arcs)
         }
-        let quotient = (0..<count).compactMap { witnesses[$0] }
         guard quotient.count == count else { throw LinkedPlanError.invalid }
         var numbering = try Self.number(quotient.map(\.observation))
         while Set(numbering).count < count {

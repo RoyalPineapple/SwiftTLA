@@ -160,7 +160,7 @@ struct RetiredCallerTests {
         #expect(checked.claims["reinserted"] == .reached)
         #expect(concrete.claims == checked.claims)
         let roles = try #require(checked.linkedRoles)
-        #expect(roles.first { $0.name == "buyers" }?.fallback == "process scheduling")
+        #expect(roles.first { $0.name == "buyers" }?.fallback == "no equivalent states")
         #expect(roles.first { $0.name == "inventory" }?.fallback == "no equivalent states")
         #expect(checked.exploredKeys == nil)
         #expect(checked.distinctStates == concrete.distinctStates)

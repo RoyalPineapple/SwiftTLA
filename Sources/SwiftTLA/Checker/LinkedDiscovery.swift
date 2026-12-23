@@ -25,6 +25,8 @@ package struct LinkedSearch: Sendable {
         var classes: Int { Set(mapping).count }
         let evidence: LinkedArchive.Validated?
         let projection: [SystemMemberState: SystemMemberState]
+        /// Some state takes a silent step inside its class: only the class's witness shows all its steps.
+        let hidesSteps: Bool
     }
 
     struct Entry: Sendable {
@@ -39,6 +41,11 @@ package struct LinkedSearch: Sendable {
     private var entries: [Entry] = []
     var boundaries: [Int: Boundary] = [:]
     package var reduced: Bool { !entries.isEmpty }
+    /// Whether some member's class leaves out a silent step, so that a search must take each state's steps from the
+    /// state its key stands for, the witnesses of its members' classes, and not from the state it reached.
+    package var hidesSteps: Bool {
+        entries.contains { $0.table?.hidesSteps == true || $0.children.hidesSteps }
+    }
     package private(set) var discoveryStates = 0
     /// Rows refinement examined in the analyses this search built.
     package private(set) var refinementStates = 0
@@ -178,7 +185,8 @@ package struct LinkedSearch: Sendable {
         do {
             guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
             let evidence = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation).validated()
-            return (try bind(keys: keys, mapping: relation.mapping, evidence: evidence), relation.examined)
+            return (try bind(keys: keys, mapping: relation.mapping, witnesses: (relation.witnesses, relation.hidesSteps),
+                             evidence: evidence), relation.examined)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -186,17 +194,18 @@ package struct LinkedSearch: Sendable {
         }
     }
 
-    static func bind(keys: [SystemMemberState], mapping: [Int], evidence: LinkedArchive.Validated?) throws -> Table {
-        guard mapping.count == keys.count else { throw LinkedPlanError.invalid }
-        var witnesses: [Int: SystemMemberState] = [:]
+    /// Each state stands for its class's witness, the state of `witnesses` for its class.
+    static func bind(keys: [SystemMemberState], mapping: [Int], witnesses chosen: (witnesses: [Int], hidesSteps: Bool),
+                     evidence: LinkedArchive.Validated?) throws -> Table {
+        let witnesses = chosen.witnesses
+        guard mapping.count == keys.count, witnesses.allSatisfy(keys.indices.contains),
+              mapping.allSatisfy(witnesses.indices.contains) else { throw LinkedPlanError.invalid }
         var projection: [SystemMemberState: SystemMemberState] = [:]
         for (state, block) in zip(keys, mapping) {
-            let witness = witnesses[block] ?? state
-            witnesses[block] = witness
-            projection[state] = witness
+            projection[state] = keys[witnesses[block]]
         }
         guard projection.count == keys.count else { throw LinkedPlanError.invalid }
-        return Table(ordered: keys, mapping: mapping, evidence: evidence, projection: projection)
+        return Table(ordered: keys, mapping: mapping, evidence: evidence, projection: projection, hidesSteps: chosen.hidesSteps)
     }
 }
 
@@ -331,6 +340,9 @@ func visitMember<M: SystemMemberMachine>(
         do { call = try M._systemFormalCall(for: action) } catch LinkedDoorError.cannotSend where machine is any LinkedProvider {
             // Scheduled deliveries are not external inputs. Enumerate them below.
             continue
+        } catch GeneratedMachineError.noMatchingSuccessor where M.hasProcess {
+            // A turn of the model's process is not an input either. It is an inside step, enumerated below.
+            continue
         }
         guard input(call) else { continue }
         if let other = names[call], other != action { throw LinkedPlanError.unsupported }
@@ -370,6 +382,86 @@ extension CheckRequest {
             return "selected evidence requires concrete states"
         }
         return nil
+    }
+
+    /// A run of the model itself along `path`, a path between linked classes. Each step of the path is taken from a
+    /// state of its class, which may first need steps of its own that the class leaves out: a member's step that
+    /// sends nothing and changes nothing its parent sees. Those steps are found by a breadth-first search that keeps
+    /// the class, so the run is the shortest such run. A path that ends in a stop also takes such steps until the run
+    /// stops. Nil when no such run is found: replay then decides, as for any other trace.
+    package func concreteLinkedPath(_ path: [(action: Machine.Action?, state: Machine.Snapshot)], initial: [Machine],
+                                    plan: LinkedSearch, endsInStop: Bool,
+                                    limit: Int = defaultCheckStateLimit) throws -> [(action: Machine.Action?, state: Machine.Snapshot)]? {
+        do {
+            return try linkedRun(path, initial: initial, plan: plan, endsInStop: endsInStop, limit: limit)
+        } catch is LinkedPlanError {
+            return nil
+        }
+    }
+
+    private func linkedRun(_ path: [(action: Machine.Action?, state: Machine.Snapshot)], initial: [Machine],
+                           plan: LinkedSearch, endsInStop: Bool,
+                           limit: Int) throws -> [(action: Machine.Action?, state: Machine.Snapshot)] {
+        func key(_ machine: Machine) throws -> SystemSnapshot {
+            guard let snapshot = machine.snapshot as? SystemSnapshot else { throw LinkedPlanError.replay }
+            return try plan.key(snapshot)
+        }
+        func target(_ snapshot: Machine.Snapshot) throws -> SystemSnapshot {
+            guard let snapshot = snapshot as? SystemSnapshot else { throw LinkedPlanError.replay }
+            return snapshot
+        }
+        /// The shortest run from `origin` through states of its class to a state `goal` accepts, with the step
+        /// `goal` gives, if any.
+        func search(from origin: Machine, goal: (Machine) throws -> (found: Bool, step: (Machine.Action, Machine)?))
+            throws -> [(Machine.Action, Machine)] {
+            let home = try key(origin)
+            var nodes: [(machine: Machine, parent: Int?, action: Machine.Action?)] = [(origin, nil, nil)]
+            var seen: Set<Machine.Snapshot> = [origin.snapshot]
+            var next = 0
+            while next < nodes.count {
+                try LaneCancellation.check()
+                let node = nodes[next]
+                let answer = try goal(node.machine)
+                if answer.found {
+                    var steps: [(Machine.Action, Machine)] = answer.step.map { [$0] } ?? []
+                    var index: Int? = next
+                    while let current = index, let action = nodes[current].action {
+                        steps.insert((action, nodes[current].machine), at: 0)
+                        index = nodes[current].parent
+                    }
+                    return steps
+                }
+                for successor in try node.machine.successors() where try key(successor.machine) == home {
+                    guard seen.insert(successor.machine.snapshot).inserted else { continue }
+                    guard nodes.count < limit else { throw LinkedPlanError.replay }
+                    nodes.append((successor.machine, next, successor.action))
+                }
+                next += 1
+            }
+            throw LinkedPlanError.replay
+        }
+        guard let first = path.first, let start = try initial.first(where: { try key($0) == target(first.state) }) else {
+            throw LinkedPlanError.replay
+        }
+        var current = start
+        var run: [(action: Machine.Action?, state: Machine.Snapshot)] = [(nil, start.snapshot)]
+        for entry in path.dropFirst() {
+            guard let action = entry.action else { throw LinkedPlanError.replay }
+            let goal = try target(entry.state)
+            let steps = try search(from: current) { machine in
+                let step = try machine.successors().first { try $0.action == action && key($0.machine) == goal }
+                return (step != nil, step.map { ($0.action, $0.machine) })
+            }
+            run += steps.map { (action: $0.0, state: $0.1.snapshot) }
+            current = steps.last?.1 ?? current
+        }
+        if endsInStop {
+            let steps = try search(from: current) { machine in
+                (try machine._isStopped(hasSuccessor: !machine.successors().isEmpty), nil)
+            }
+            run += steps.map { (action: $0.0, state: $0.1.snapshot) }
+        }
+        return run
     }
 
     /// `property` nil checks that the trace ends in a stop.

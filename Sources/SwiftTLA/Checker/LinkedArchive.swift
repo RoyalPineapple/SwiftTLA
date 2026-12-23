@@ -28,6 +28,14 @@ struct LinkedArchive: Codable, Sendable {
         }
     }
 
+    /// The state that stands for each class, chosen as `LinkedRelation` chooses it.
+    func witnesses() throws -> (witnesses: [Int], hidesSteps: Bool) {
+        guard mapping.count == rows.count else { throw LinkedPlanError.invalid }
+        return try LinkedRelation.witnesses(mapping: mapping) { index in
+            rows[index].edges.filter { $0.inside != nil && $0.outputs.isEmpty }.map(\.target)
+        }
+    }
+
     private func projectedKeys() throws -> [TLAStateProjection] {
         let result = try keys.map { fields in
             try TLAStateProjection(validating: fields.map {
@@ -64,17 +72,8 @@ struct LinkedArchive: Codable, Sendable {
         guard reachable.count == concrete.count else { throw LinkedPlanError.invalid }
         let classes = Set(mapping)
         guard classes == Set(0..<classes.count) else { throw LinkedPlanError.invalid }
-        var witnesses: [Int: LinkedGraph.Row] = [:]
-        for (index, row) in concrete.enumerated() where witnesses[mapping[index]] == nil {
-            var quotient = row
-            var seen: Set<LinkedGraph.Edge> = []
-            quotient.edges = row.edges.map { .init(label: $0.label, target: mapping[$0.target]) }
-                .filter { seen.insert($0).inserted }
-            witnesses[mapping[index]] = quotient
-        }
         let graph = LinkedGraph(starts: Set(starts), rows: concrete, complete: true)
-        let relation = LinkedRelation(mapping: mapping, starts: Set(starts.map { mapping[$0] }),
-                                      rows: (0..<classes.count).compactMap { witnesses[$0] })
+        let relation = try LinkedRelation(rows: concrete, mapping: mapping, starts: Set(starts))
         guard relation.defect(in: graph) == nil else { throw LinkedPlanError.invalid }
         return (graph, relation)
     }

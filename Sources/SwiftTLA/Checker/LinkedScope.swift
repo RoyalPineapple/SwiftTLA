@@ -112,7 +112,8 @@ struct LinkedScope: Sendable {
         let evidence = try archive.validated()
         if let captured {
             let order = try evidence.checkedOrder(graph: captured.graph, keys: captured.keys.map(children.archiveKey))
-            return try LinkedSearch.bind(keys: order.map { captured.keys[$0] }, mapping: archive.mapping, evidence: evidence)
+            return try LinkedSearch.bind(keys: order.map { captured.keys[$0] }, mapping: archive.mapping,
+                                         witnesses: try archive.witnesses(), evidence: evidence)
         }
         let projections = evidence.projections
         let keys: [SystemMemberState]
@@ -134,7 +135,8 @@ struct LinkedScope: Sendable {
             let stored = archive.rows[index]
             guard row.observation == stored.observation, Set(row.edges) == Set(stored.edges) else { throw LinkedPlanError.invalid }
         }
-        return try LinkedSearch.bind(keys: keys, mapping: archive.mapping, evidence: evidence)
+        return try LinkedSearch.bind(keys: keys, mapping: archive.mapping,
+                                         witnesses: try archive.witnesses(), evidence: evidence)
     }
 
     /// The archive row of `state` as discovery records it on the running code, with each successor named by its

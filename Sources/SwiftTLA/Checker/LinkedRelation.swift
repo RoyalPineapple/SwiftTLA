@@ -11,6 +11,15 @@ struct LinkedInteraction: Hashable, Sendable {
     let outputs: [TransitionEffectObservation]
 }
 
+extension LinkedInteraction {
+    /// A step of the member's own that sends nothing. The parent sees it only through what it changes in the
+    /// member's observation, so a silent step between two states the parent observes alike can be left out.
+    var isSilent: Bool {
+        guard case .inside = move else { return false }
+        return outputs.isEmpty
+    }
+}
+
 struct LinkedObservation: Hashable, Sendable {
     var refused: Set<FormalActionCall>
     var failed: Set<Int>
@@ -56,11 +65,12 @@ struct LinkedGraph: Sendable {
             }
             offsets.append(codes.count)
         }
-        let configuration = LinkedPartition.Configuration(observations: colors, offsets: offsets, labels: codes, targets: targets)
+        let configuration = try Self.configuration(observations: colors, offsets: offsets, labels: codes, targets: targets,
+                                                   silent: rows.flatMap { $0.edges.map(\.label.isSilent) })
         var machine = try LinkedPartition.Machine.makeMachine(configuration: configuration)
         // A round is one classify step per row and one finishRound step. The machine runs one round at a time, so a
         // failure knows how many rows were examined: every row of each finished round and `next` of the current one.
-        let round = rows.count + 1
+        let round = 2 * rows.count + 1
         precondition(configuration.stepBound % round == 0, "The partition's step bound is not a whole number of rounds.")
         let limit = min(max(budget, 0) / rows.count * round, configuration.stepBound)
         var steps = 0
@@ -84,23 +94,36 @@ struct LinkedGraph: Sendable {
             throw LinkedRefinementFailure(examined: steps / round * rows.count + machine.state.next.count, reason: error)
         }
         let result = machine.state
-        var classes: [Int: Int] = [:], witnesses: [Int] = []
-        let mapping = result.blocks.enumerated().map { index, block in
+        var classes: [Int: Int] = [:]
+        let mapping = result.blocks.map { block in
             if let number = classes[block] { return number }
-            let number = witnesses.count
+            let number = classes.count
             classes[block] = number
-            witnesses.append(index)
             return number
         }
-        let quotient = witnesses.map { witness in
-            var row = rows[witness]
-            var seen: Set<Edge> = []
-            row.edges = row.edges.map { Edge(label: $0.label, target: mapping[$0.target]) }
-                .filter { seen.insert($0).inserted }
-            return row
+        return try LinkedRelation(rows: rows, mapping: mapping, starts: starts, examined: steps / round * rows.count)
+    }
+
+    /// Order the states so that each silent step's target comes before its source. If the silent steps that move
+    /// form a cycle, a member could step silently forever, so no step is treated as silent: strong bisimulation.
+    private static func configuration(observations: [Int], offsets: [Int], labels: [Int], targets: [Int],
+                                      silent: [Bool]) throws -> LinkedPartition.Configuration {
+        let count = observations.count
+        let successors = (0..<count).map { state in
+            (offsets[state]..<offsets[state + 1]).filter { silent[$0] && targets[$0] != state }.map { targets[$0] + 1 }
         }
-        return LinkedRelation(mapping: mapping, starts: Set(starts.map { mapping[$0] }), rows: quotient,
-                              examined: steps / round * rows.count)
+        guard silent.contains(true) else {
+            return .init(observations: observations, offsets: offsets, labels: labels, targets: targets)
+        }
+        let search = try PostOrderClosure.run(.init(successors: successors, roots: Array(1...count)))
+        guard search.cycle.isEmpty, search.order.count == count else {
+            return .init(observations: observations, offsets: offsets, labels: labels, targets: targets)
+        }
+        let order = search.order.map { $0 - 1 }
+        var rank = [Int](repeating: 0, count: count)
+        for (position, state) in order.enumerated() { rank[state] = position }
+        return .init(observations: observations, offsets: offsets, labels: labels, targets: targets,
+                     silent: silent, order: order, rank: rank)
     }
 }
 
@@ -135,10 +158,53 @@ enum LinkedPlanError: Error, CustomStringConvertible {
 
 struct LinkedRelation: Sendable {
     var mapping: [Int]
+    /// The concrete state that stands for each class: one with no silent step inside its class.
+    var witnesses: [Int]
+    /// Whether some state takes a silent step inside its class, so that only its witness shows every step of the class.
+    var hidesSteps = false
     var starts: Set<Int>
     var rows: [LinkedGraph.Row]
     /// Rows refinement examined to build this relation, one unit of the check's state limit each.
     var examined = 0
+
+    /// For each class, the first state that takes no silent step to another state of its class, so it shows every step
+    /// of the class directly. A class whose states all step silently to one another came from strong bisimulation,
+    /// where every state shows every step of its class: its first state stands for it.
+    /// `hidesSteps`: some state steps silently to another state of its class, so it does not show every step of its
+    /// class itself, and a search must take the class's steps from its witness.
+    static func witnesses(mapping: [Int], silentTargets: (Int) -> [Int]) throws -> (witnesses: [Int], hidesSteps: Bool) {
+        let count = Set(mapping).count
+        guard Set(mapping) == Set(0..<count) else { throw LinkedPlanError.invalid }
+        var first = [Int?](repeating: nil, count: count), settled = [Int?](repeating: nil, count: count)
+        var hidesSteps = false
+        for (index, block) in mapping.enumerated() {
+            if first[block] == nil { first[block] = index }
+            let steps = silentTargets(index).allSatisfy({ $0 == index || mapping[$0] != block })
+            if !steps { hidesSteps = true }
+            if settled[block] == nil && steps { settled[block] = index }
+        }
+        return (zip(settled, first).compactMap { $0 ?? $1 }, hidesSteps)
+    }
+
+    /// The relation of `mapping` over `concrete`, each class standing as its witness's row: the first state of the
+    /// class that takes no silent step to another state of its class, so it shows every step of the class directly.
+    init(rows concrete: [LinkedGraph.Row], mapping: [Int], starts: Set<Int>, examined: Int = 0) throws {
+        let (chosen, hidesSteps) = try Self.witnesses(mapping: mapping) { index in
+            concrete[index].edges.filter(\.label.isSilent).map(\.target)
+        }
+        self.hidesSteps = hidesSteps
+        self.mapping = mapping
+        self.witnesses = chosen
+        self.starts = Set(starts.map { mapping[$0] })
+        self.examined = examined
+        rows = chosen.map { witness in
+            var row = concrete[witness]
+            var seen: Set<LinkedGraph.Edge> = []
+            row.edges = row.edges.map { LinkedGraph.Edge(label: $0.label, target: mapping[$0.target]) }
+                .filter { seen.insert($0).inserted }
+            return row
+        }
+    }
 
     enum Defect: Equatable {
         case scope
@@ -149,31 +215,44 @@ struct LinkedRelation: Sendable {
 
     /// Check the two simulation directions directly against every concrete row. This does
     /// not trust the splitter, its numbering, the choice of a witness, or even maximality.
+    /// A silent step that stays in its class needs no partner. Every other step of a state is a step of its class,
+    /// and the state can take every step of its class, after silent steps that stay in the class: branching
+    /// bisimulation, which is strong bisimulation when no step is silent.
     func defect(in graph: LinkedGraph) -> Defect? {
         guard graph.complete, !graph.starts.isEmpty, graph.starts.allSatisfy(graph.rows.indices.contains),
               mapping.count == graph.rows.count, Set(mapping) == Set(rows.indices),
+              mapping.allSatisfy(rows.indices.contains), witnesses.count == rows.count,
+              witnesses.enumerated().allSatisfy({ graph.rows.indices.contains($1) && mapping[$1] == $0 }),
               starts == Set(graph.starts.map({ mapping[$0] })) else { return .scope }
+        func inert(_ edge: LinkedGraph.Edge, from source: Int) -> Bool {
+            edge.label.isSilent && mapping[edge.target] == mapping[source]
+        }
         for (source, original) in graph.rows.enumerated() {
             let candidate = rows[mapping[source]]
             guard original.observation == candidate.observation else { return .observation(source) }
-            if original.edges.count == 1, candidate.edges.count == 1 {
-                let edge = original.edges[0]
+            let candidateEdges = Set(candidate.edges)
+            for edge in original.edges where !inert(edge, from: source) {
                 guard mapping.indices.contains(edge.target),
-                      candidate.edges[0] == LinkedGraph.Edge(label: edge.label, target: mapping[edge.target]) else {
+                      candidateEdges.contains(.init(label: edge.label, target: mapping[edge.target])) else {
                     return .missing(source, edge)
                 }
-                continue
             }
-            let candidateEdges = Set(candidate.edges)
-            var projected: Set<LinkedGraph.Edge> = []
-            for edge in original.edges {
-                guard mapping.indices.contains(edge.target) else { return .missing(source, edge) }
-                let projectedEdge = LinkedGraph.Edge(label: edge.label, target: mapping[edge.target])
-                guard candidateEdges.contains(projectedEdge) else { return .missing(source, edge) }
-                projected.insert(projectedEdge)
+            // Every step of the class, from this state or a state it reaches by silent steps inside the class.
+            var reached: Set<LinkedGraph.Edge> = [], seen: Set<Int> = [source], frontier = [source]
+            while let state = frontier.popLast() {
+                for edge in graph.rows[state].edges {
+                    guard mapping.indices.contains(edge.target) else { return .missing(state, edge) }
+                    if inert(edge, from: state) {
+                        if seen.insert(edge.target).inserted { frontier.append(edge.target) }
+                    } else {
+                        reached.insert(.init(label: edge.label, target: mapping[edge.target]))
+                    }
+                }
             }
-            for edge in candidate.edges {
-                guard projected.contains(edge) else { return .invented(source, edge) }
+            for edge in candidate.edges where !reached.contains(edge) {
+                // A silent step that stays in the class is a step every state of the class may skip.
+                if edge.label.isSilent && edge.target == mapping[source] { continue }
+                return .invented(source, edge)
             }
         }
         return nil

@@ -584,11 +584,20 @@ public enum MachineValidator {
     }
 
     /// Keep concrete states in the frontier. A verified strong equivalence changes only
-    /// the visited key, with the same arrival checks as an ordinary exhaustive run.
+    /// the visited key, with the same arrival checks as an ordinary exhaustive run. A class that leaves out a member's
+    /// silent steps shows all its steps only at its witness, so then the frontier keeps the state each key stands for,
+    /// and the reported paths are runs between classes, which the report turns back into runs of the model.
     static func linkedSearch<Machine: StateMachine>(
         _ plan: LinkedSearch, initial: [Machine], maximumStates: Int, capture: LinkedCapture<Machine>? = nil
     ) -> ReachabilityGraph<Machine>.Search {
-        { checking, stopOnViolation, stopOnReachability, fairness, emit in
+        let settle: ((Machine) throws -> Machine)? = plan.hidesSteps ? { machine in
+            guard let provider = machine as? any LinkedProvider,
+                  let settled = try provider.projected(by: plan).base as? Machine else { throw LinkedPlanError.invalid }
+            return settled
+        } : nil
+        // A recorded row of a state the search did not reach would not be evidence: record none.
+        let capture = settle == nil ? capture : nil
+        return { checking, stopOnViolation, stopOnReachability, fairness, emit in
             var admitted = 0
             do {
                 return try runWithIdentity(initialMachines: initial, initialFailure: nil, maximumStates: maximumStates,
@@ -596,7 +605,7 @@ public enum MachineValidator {
                     fairness: fairness, identity: { machine, _ in
                         guard let snapshot = machine.snapshot as? SystemSnapshot else { throw LinkedPlanError.invalid }
                         return try plan.key(snapshot)
-                    }, usesView: false, capture: capture, emit: { event, _, _ in
+                    }, usesView: false, capture: capture, settle: settle, emit: { event, _, _ in
                         if case .state = event { admitted += 1 }
                         try emit(event)
                     })
@@ -642,6 +651,7 @@ public enum MachineValidator {
         usesView: Bool,
         searchIdentity identityKind: NativeSearchIdentity? = nil,
         capture: LinkedCapture<Machine>? = nil,
+        settle: ((Machine) throws -> Machine)? = nil,
         emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
@@ -966,7 +976,8 @@ public enum MachineValidator {
             return id
         }
 
-        for machine in initialMachines {
+        for start in initialMachines {
+            let machine = try settle?(start) ?? start
             guard sameConfiguration(machine) else { throw ExplorationError.configurationMismatch }
             guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
             let admitted = try constraintHolds(machine, initial: true)
@@ -1065,9 +1076,10 @@ public enum MachineValidator {
                     var stoppedVisitor = false
                     var retainedMove = false
                     // `configurationChecked`: the caller already compared this successor's configuration.
-                    func inspect(_ action: Machine.Action, _ successor: Machine, permitted: Bool,
+                    func inspect(_ action: Machine.Action, _ reached: Machine, permitted: Bool,
                                  configurationChecked: Bool) throws -> Bool {
-                        capture?.record(action, successor)
+                        capture?.record(action, reached)
+                        let successor = try settle?(reached) ?? reached
                         let processingStartedAt = processingTime.start()
                         let edgePosition = edgeCount
                         defer {

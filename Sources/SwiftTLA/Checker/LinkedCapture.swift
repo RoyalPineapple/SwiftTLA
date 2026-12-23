@@ -61,7 +61,6 @@ package final class LinkedCapture<Machine: StateMachine> {
         children = plan
         names = Set(M._inputNames.values)
         guard system || !names.isEmpty else { throw Refusal(reason: nil) }
-        guard system || !M.hasProcess else { throw Refusal(reason: "the model has a process") }
         guard M._systemCopyRoles.isEmpty else { throw Refusal(reason: "the model has dictionary members") }
         guard M._compiledSwiftDigest != nil, try first._reductionConfiguration() != nil else {
             throw Refusal(reason: "the model's code has no recorded identity")
