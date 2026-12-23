@@ -107,9 +107,7 @@ public func _serviceProperty<Value>() -> Value {
 }
 
 /// A model with `@Service` properties. `Gateway` is the one value an app passes to run it: `any Model.Services`.
-public protocol ServiceMachine: ActorMachine {
-    associatedtype Gateway: Sendable
-}
+public protocol ServiceMachine: ActorMachine {}
 
 /// The service calls of one running machine: the questions its processes wait on, and the answers that came back.
 /// Each service call's step has a site, its name, which stays the same while its process waits there.

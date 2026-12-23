@@ -232,7 +232,8 @@ let checkout = try await Checkout.Machine.Actor(services: Backend()) { output, s
 
 Swift refuses a gateway that leaves out a call. The step waits until the
 gateway replies and then takes the reply, which is always one the check tried.
-An actor started without a gateway throws `MachineActorError.noServices`.
+Swift offers no actor initializer without `services:` for such a model, so it
+cannot start without a gateway.
 
 `@Service @Fair` promises that every request gets a reply: the request's step
 is fair with the rest of the process. Without `@Fair` nothing promises it, and
