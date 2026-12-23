@@ -37,21 +37,29 @@ writes three ordinary SwiftTLA files into `Systems/<Name>/Split/`:
 2. **`HWith<M>StandIn`** — a copy of `H` and of every model in `H` that names `M` (for example `Counter`), renamed with
    the suffix `With<M>StandIn`, with `M` replaced by `MStandIn` (types, `M.Call`, initialisers). Claims kept.
 3. **`MHarness`** — the real `M`, held `@Owned`, fed by any sender and drained by a fair taker:
-   - `enum Message` with one case per public `@Action` of `M` (same labels and payload types).
-   - `door: [Message]` (at most `c`), `waitingOutputs: Int` (at most `c`), `deliveredParity: Bool`,
-     `senderBrokeAGuard: Bool`.
+   - One message type per public `@Action` of `M`, a struct named after the action (`Accept`) with the action's
+     labels as fields, `FormalCollectionElement`. (Enums with payloads cannot be collection elements yet.) With
+     several actions: `struct Message` holding a `kind` enum plus one field per distinct parameter name and type,
+     filled with the first value of its domain when unused. Generator agent: pick the simplest shape that builds.
+   - `door: [Message]` (at most `c`), `deliveredParity: Bool`, `senderBrokeAGuard: Bool`.
    - One `@Action send<Action>(…)` per message, unfair, `#when(!senderBrokeAGuard && door.count < c)`. Parameter
      domains as in `M` (types that are `CaseIterable`/`Bool`, or the same `@In`).
-   - `@Fair @Action deliver()`: switch on `door[0]`; for each case, first the leading `#when` guards of the `M`
-     action with `self.` fields qualified as `m.` and parameters bound from the payload, then `door.remove(at: 0)`,
-     flip `deliveredParity`, then `try m.action(...)`.
+   - `@Fair @Action deliver()`: `#when(!senderBrokeAGuard && !door.isEmpty)`, `let message = door[0]`, then the
+     leading `#when` guards of the `M` action with `self.` fields qualified as `m.` and parameters taken from the
+     message, then `try m.action(...)`, then `door.remove(at: 0)` and flip `deliveredParity`. The member call comes
+     before the harness's own writes: the gate refuses a `#when` (inside the member) after an assignment.
    - `@Fair @Action setAsideRefused()`: true when the front message fails one of those guards; sets
      `senderBrokeAGuard` (the run stops sending and delivering).
-   - `@Outputs(of: \Self.m)`: `#when(waitingOutputs < c)`, then `waitingOutputs += 1` (every output case).
-   - `@Fair @Action takeOutput()`: `#when(waitingOutputs > 0)`, `waitingOutputs -= 1`.
+   - `@Outputs(of: \Self.m)`: an empty handler. Outputs leave the wall in the same step; the holder's side checks
+     what it does with them. (A handler with a `#when` is refused: it runs after `M`'s assignments.)
    - Claim `@AlwaysEventually var everyMessageLeavesTheDoor: TotalMap<Bool, Bool>` =
-     `senderBrokeAGuard || door.isEmpty || deliveredParity != parity` (if deliveries stop with a message waiting,
-     the parity stops changing and one of the two entries stays false).
+     `TotalMap(keys: [false, true]) { parity in senderBrokeAGuard || door.isEmpty || deliveredParity != parity }`
+     (if deliveries stop with a message waiting, the parity stops changing and one entry stays false).
+
+Build notes: model files import `SwiftTLA` and `SwiftTLAMacros`; nested structs used in arrays or sets conform to
+`FormalCollectionElement`; shared enums live in `Sources/SplitShared` with `@TLAShared` and are registered in
+`Sources/SplitPlugin/Plugin.swift`; each system declares `macro TLAModel` from `SplitPlugin` (see
+`Systems/SmallDeli/Model.swift`).
 
 `Systems/SmallDeli/Split/` holds the expected output for the small deli, written by hand. The generator must
 produce the same models (formatting may differ).
