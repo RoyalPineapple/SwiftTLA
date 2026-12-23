@@ -109,15 +109,22 @@ where Key: TLAValueType, Value: TLAValueType {
     }
 }
 
+// These two overloads carry the same `TLAValueType` requirements as the general
+// `_nativeCheckedProjection<Source, Target>`, so Swift ranks them as more specific and picks them for a total map.
+// Without the requirements neither overload is more specific than the other, Swift picks the general one, and
+// every generated step converted each total map through its formal value and back.
+
 /// The same entries as the Swift dictionary the generated machine computes with.
 @_documentation(visibility: internal)
-public func _nativeCheckedProjection<Key, Value>(_ source: TotalMap<Key, Value>) throws -> [Key: Value] {
+public func _nativeCheckedProjection<Key, Value>(_ source: TotalMap<Key, Value>) throws -> [Key: Value]
+where Key: TLAValueType, Value: TLAValueType {
     source.storage
 }
 
 /// The total map on the keys of the Swift dictionary the generated machine computes with.
 @_documentation(visibility: internal)
-public func _nativeCheckedProjection<Key, Value>(_ source: [Key: Value]) throws -> TotalMap<Key, Value> {
+public func _nativeCheckedProjection<Key, Value>(_ source: [Key: Value]) throws -> TotalMap<Key, Value>
+where Key: TLAValueType, Value: TLAValueType {
     TotalMap(storage: source)
 }
 
