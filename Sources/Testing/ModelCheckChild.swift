@@ -44,10 +44,8 @@ public func _runCheckInChild<Machine: StateMachine>(
         if !recovering, view == nil,
            var swapped = try SwappedCheck(initial: initial, claims: claims, maximumStates: maximumStates,
                                           request: request) {
-            report = try swapped.report { rest, stopping in
-                try linkedReport(request(rest, stopping: stopping), initial: initial, claims: rest,
-                                 maximumStates: maximumStates, recovering: false)
-            } ?? linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates, recovering: false)
+            report = try swapped.report()
+                ?? linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates, recovering: false)
             report.swapsUnavailable = swapped.unavailable
         } else {
             report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,

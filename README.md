@@ -1,10 +1,10 @@
 # SwiftTLA
 
-**Write your state machine in Swift. Check it. Ship it.**
+**SwiftTLA brings the Temporal Logic of Actions to Swift.** Describe what your app can do and what must stay true, in ordinary Swift. We check our answers against TLA+, the industry standard.
 
-SwiftTLA uses a [defined subset of Swift](Documentation/ModelAuthoring.md#language-design-rules) for executable, model-checkable state machines. Write a struct, give it actions, and say what must always be true.
+Write a struct in a [defined subset of Swift](Documentation/ModelAuthoring.md#language-design-rules), give it actions, and say what must always be true and what must eventually happen. The checker explores the same generated machine your app runs, and that machine runs your own compiled methods. Check a model in a Swift Testing test with one line, `let report = try await #check(Model.self)`. A check covers every state within the sizes you choose, such as how many buyers or messages. When a rule breaks, the test shows the sequence of actions that led there.
 
-The checker explores the same generated machine your app runs, and that machine runs your own compiled methods. Check a model in a Swift Testing test with one line, `let report = try await #check(Model.self)`. When a rule breaks, the test shows the sequence of actions that led there.
+The [`SwiftTLAGate` build plugin](Documentation/GettingStarted.md#try-it-in-swift) also writes each model as a TLA+ specification, so TLC, the standard TLA+ model checker, can check it independently.
 
 **Start here: the [authoring guide](Documentation/AuthoringGuide.md)** walks through every SwiftTLA word, its rules and a small example.
 

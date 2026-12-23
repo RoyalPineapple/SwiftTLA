@@ -701,6 +701,10 @@ package enum SwiftBackend {
                 ? ", SwiftTLA.UnconfiguredActorMachine" : ", SwiftTLA.ConfiguredActorMachine"
         }
         if compilation.supportsPublicActions { conformance += ", SwiftTLA._PublicActionChecking" }
+        if header?.serviceNeeds.isEmpty == false, !compilation.api.actions.isEmpty {
+            conformance += ", SwiftTLA.ServiceMachine"
+            aliases.append("public typealias Gateway = any \(raw: owner).Services")
+        }
         if compilation.isSystemMember {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"

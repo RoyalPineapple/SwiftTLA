@@ -337,9 +337,17 @@ package struct StructModelSyntax {
     var hasMachine: Bool { !processes.isEmpty || !actions.isEmpty || !state.isEmpty || effectDeclaration != nil }
 
     package var header: SpecTypeHeader {
-        SpecTypeHeader(state: hasMachine ? Self.stateTypeName : nil, actions: hasMachine ? Self.actionTypeName : nil,
+        var header = SpecTypeHeader(state: hasMachine ? Self.stateTypeName : nil, actions: hasMachine ? Self.actionTypeName : nil,
             configuration: settings.isEmpty ? nil : Self.configurationTypeName,
             effects: effectDeclaration)
+        header.serviceNeeds = serviceNeeds
+        return header
+    }
+
+    /// The protocols of the model's `@Service` properties, each once, in reading order.
+    var serviceNeeds: [String] {
+        var seen: Set<String> = []
+        return Gate.ServiceProperty.all(in: model).map(\.requirement).filter { seen.insert($0).inserted }
     }
 
     /// The driver has already normalized throwing methods and model words.
@@ -406,6 +414,8 @@ package struct StructModelSyntax {
             guard variable.bindings.count == 1, let binding = variable.bindings.first else {
                 throw SourceParseDiagnostic(message: "Declare one model property per line.", source: variable)
             }
+            // A service: each request to it is a step of the process, and it holds no state.
+            if Gate.ServiceProperty(variable) != nil { continue }
             if let accessors = binding.accessorBlock, !Gate.isStored(binding) {
                 guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
                       let body = accessors.getterBody else {
@@ -555,6 +565,21 @@ package struct StructModelSyntax {
             source += "\(access)enum \(Self.actionTypeName): Hashable, Sendable\(conformance) {\n\(cases.joined(separator: "\n"))\n\(selectors)}\n"
         }
         if !allActions.isEmpty { source += Self.enablednessDeclarations }
+        if !serviceNeeds.isEmpty {
+            source += """
+                /// The services this model sends requests to: the protocols of its `@Service` properties. The app's gateway
+                /// conforms to it, and Swift refuses a gateway that leaves out a call.
+                \(access)typealias Services = \(serviceNeeds.joined(separator: " & ")) & Sendable
+                @available(*, unavailable, message: \(String(reflecting: "\(typeName) makes service calls, so it cannot be a member yet. "
+                    + "Run it on its own actor, started with `services:`.")))
+                typealias _SwiftTLAHoldable = Void
+
+                """
+            // Swift checks each service call in the process against the model's protocol, as it checks a linked call.
+            for property in Gate.ServiceProperty.all(in: model) {
+                source += "typealias _SwiftTLAService_\(property.name) = \(property.requirement)\n"
+            }
+        }
         if let effectDeclaration {
             let requests = effectDeclaration + "Requests"
             // What the model says in a step is stored on the model itself, typed. A model holding this one takes it
