@@ -61,7 +61,8 @@ package func publishedPorts() -> PortCatalog {
                             "slush-small": slush, "slush-medium": slush, "slush-large": slush,
                             "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
-                                  "specification-refinement-abstract"])
+                                  "specification-refinement-abstract",
+                                  "detector-chan96"])
 }
 
 private let models: [PortModel] = [
@@ -187,7 +188,9 @@ private let models: [PortModel] = [
     .init(id: "find-highest", file: "LearnProofs/FindHighest.swift", checks: { FindHighestChecks.scenarios }),
     .init(id: "binary-search", file: "LoopInvariance/BinarySearch.swift", checks: { BinarySearchChecks.scenarios }),
     .init(id: "quicksort", file: "LoopInvariance/Quicksort.swift", checks: { QuicksortChecks.scenarios }),
-    .init(id: "chang-roberts", file: "chang_roberts/ChangRoberts.swift", checks: { ChangRobertsChecks.scenarios })
+    .init(id: "chang-roberts", file: "chang_roberts/ChangRoberts.swift", checks: { ChangRobertsChecks.scenarios }),
+    .init(id: "diskpaxos-hdisksynod", file: "diskpaxos/HDiskSynod.swift", checks: { HDiskSynodChecks.scenarios }),
+    .init(id: "detector-chan96", file: "detector_chan96/EnvironmentController.swift", checks: { EnvironmentControllerChecks.scenarios })
 ]
 
 

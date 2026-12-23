@@ -6203,6 +6203,75 @@
       "moduleSHA256": "49de502bf9652f56c241c3194c602e1afa36de74594db78b77af290fbda43688",
       "cfgSHA256": "177f00ef1a6a043e17cef72d3412dfdd9db707b40ad023e50622cbddd8d6fb27",
       "timeoutSeconds": 3600
+    },
+    {
+      "id": "diskpaxos-hdisksynod",
+      "sourceModel": "diskpaxos-hdisksynod",
+      "scenario": "MC_HDiskSynod",
+      "module": "diskpaxos/MC_HDiskSynod.tla",
+      "configuration": "diskpaxos/MC_HDiskSynod.cfg",
+      "imports": [
+        "diskpaxos/HDiskSynod.tla",
+        "diskpaxos/DiskSynod.tla",
+        "diskpaxos/Synod.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "MC_HDiskSynod",
+          "importedModule": "HDiskSynod"
+        },
+        {
+          "importingModule": "HDiskSynod",
+          "importedModule": "DiskSynod"
+        },
+        {
+          "importingModule": "DiskSynod",
+          "importedModule": "Synod"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/diskpaxos/MC_HDiskSynod.tla",
+        "sha256": "f70a04902aaa20b175daddeead891e2f687128b8fe43b30cee3049bbb46af041"
+      },
+      "exploration": {
+        "maximumStateLimit": 5000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "f70a04902aaa20b175daddeead891e2f687128b8fe43b30cee3049bbb46af041",
+      "cfgSHA256": "76994aae4c323b971b05cc6604f92213f7bf6f147cf40074c1b03fecf5d1005c",
+      "timeoutSeconds": 10800
+    },
+    {
+      "id": "detector-chan96",
+      "sourceModel": "detector-chan96",
+      "scenario": "EnvironmentController",
+      "module": "detector-chan96/EnvironmentController.tla",
+      "configuration": "detector-chan96/EnvironmentController.cfg",
+      "imports": [
+        "detector-chan96/Age_Channel.tla",
+        "detector-chan96/EPFailureDetector.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "EnvironmentController",
+          "importedModule": "Age_Channel"
+        },
+        {
+          "importingModule": "EnvironmentController",
+          "importedModule": "EPFailureDetector"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/detector_chan96/EnvironmentController.tla",
+        "sha256": "27d4468fd8dae883b066b2e9aba0b3bae1402260e373362ed7b79935c0480372"
+      },
+      "exploration": {
+        "maximumStateLimit": 20000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "27d4468fd8dae883b066b2e9aba0b3bae1402260e373362ed7b79935c0480372",
+      "cfgSHA256": "1cb9f21665fbe58dcc90cf0d05d99f69e8c87a01258d58c5cb952168ff2a3388",
+      "timeoutSeconds": 14400
     }
   ]
 }

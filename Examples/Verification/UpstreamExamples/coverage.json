@@ -2185,28 +2185,34 @@
       "path": "specifications/detector_chan96",
       "name": "Failure Detector",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "Ported as one Swift model of EnvironmentController with the Age_Channel and EPFailureDetector instances inlined. Upstream's single Next action is split into Crash, EnvTick and the ProcTick branches; each ends with DELTAConstraint and PHIConstraint on the new state, and the reference is compared with unnamed actions. Upstream publishes success after about 2 hours with no state count. Hosted comparison is bounded by the case's state limit and timeout and is not an exhaustive match unless a retained run says complete.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/detector_chan96/Age_Channel.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/detector_chan96/EnvironmentController.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/detector_chan96/EnvironmentController.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/detector_chan96/EnvironmentController.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/detector_chan96/EPFailureDetector.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/detector_chan96/EnvironmentController.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -2215,10 +2221,16 @@
           "module": "specifications/detector_chan96/EnvironmentController.tla",
           "configuration": "specifications/detector_chan96/EnvironmentController.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/detector_chan96/EnvironmentController.swift",
+              "scenario": "EnvironmentController",
+              "caseID": "detector-chan96"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -2900,35 +2912,43 @@
       "path": "specifications/diskpaxos",
       "name": "SWMR Shared Memory Disk Paxos",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "Ported as one Swift model of HDiskSynod (DiskSynod plus the chosen and allInput history variables) under the MC_HDiskSynod binding. Upstream publishes no result or state count for MC_HDiskSynod.cfg (result unknown). Hosted comparison is bounded by the case's state limit and timeout and is not an exhaustive match unless a retained run says complete. Synod's SynodSpec refinement (temporal existential hiding) is not selected by the configuration and is not ported.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/diskpaxos/DiskSynod.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/diskpaxos/HDiskSynod.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/diskpaxos/MC_HDiskSynod.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/diskpaxos/Synod.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -2937,10 +2957,16 @@
           "module": "specifications/diskpaxos/MC_HDiskSynod.tla",
           "configuration": "specifications/diskpaxos/MC_HDiskSynod.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "unknown",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift",
+              "scenario": "MC_HDiskSynod",
+              "caseID": "diskpaxos-hdisksynod"
+            }
+          ],
           "evidence": []
         }
       ],
