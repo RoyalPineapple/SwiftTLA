@@ -64,7 +64,7 @@ final class ObservedOutputs: Sendable {
 }
 
 private protocol RecordedSystem {
-    func handler(_ request: _AuthoredRequest) throws -> RecordedTurn.Move
+    func handler(_ request: _AuthoredRequest) throws -> RecordedTurn.Move?
 }
 
 extension SystemMachine: RecordedSystem {
@@ -100,17 +100,21 @@ extension SystemMachine: RecordedSystem {
         return .init(moves: [move])
     }
 
-    func handler(_ request: _AuthoredRequest) throws -> RecordedTurn.Move {
+    /// The `@Outputs` method that takes `request`, or nil when no method of this model takes it: the output leaves the
+    /// model, and the model holding it takes it as an output of this member.
+    func handler(_ request: _AuthoredRequest) throws -> RecordedTurn.Move? {
         let (box, rest) = SystemRequestMarks.split(request.requester)
-        if rest == 0 || Spec.members[box].isCopies && SystemRequestMarks.split(rest).rest == 0,
-           let site = Spec._outputSites.first(where: { $0.sender == box }) {
-            return try site.move(request.output)
+        let site = Spec._outputSites.first { $0.sender == box }
+        if rest == 0 || Spec.members[box].isCopies && SystemRequestMarks.split(rest).rest == 0 {
+            return try site?.move(request.output)
         }
-        guard rest != 0, let nested = snapshot.members[box].base.flatMap({ $0 as? any RecordedSystem }) else {
-            throw SystemMachineError.memberMismatch
+        // A member with members of its own, such as an owned model holding a link, marks its requests one level down.
+        // An output its own methods do not take is the member's output here.
+        if let nested = snapshot.members[box].base.flatMap({ $0 as? any RecordedSystem }),
+           let move = try nested.handler(.init(requester: rest, output: request.output)) {
+            return RecordedTurn.Events(moves: [move]).under(Spec.members[box].role).moves[0]
         }
-        let move = try nested.handler(.init(requester: rest, output: request.output))
-        return RecordedTurn.Events(moves: [move]).under(Spec.members[box].role).moves[0]
+        return try site?.move(request.output)
     }
 
     func handlers(_ action: Action, _ selected: Selected?, _ delivery: Int?, _ after: Snapshot) throws -> [RecordedTurn.Move] {
@@ -170,7 +174,10 @@ extension SystemMachine: RecordedSystem {
             var steps: [SystemBoxStep] = []
             try Spec.appendSteps(model, observed.log.takeRequests(), models, to: &steps)
             if try steps.contains(where: { try reaches(after, via: $0, action, queues) }) {
-                match = try observed.taken.withLock { $0 }.map(handler)
+                match = try observed.taken.withLock { $0 }.map { request in
+                    guard let move = try handler(request) else { throw SystemMachineError.memberMismatch }
+                    return move
+                }
             }
         })
         guard let match else { throw SystemMachineError.memberMismatch }

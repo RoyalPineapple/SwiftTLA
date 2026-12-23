@@ -269,7 +269,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             let queue = snapshot.queues[index]
             let front = SystemScheduling.frontIndex(queued: queue.count)
             let taken = try wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration,
-                                                            front: front == 0 ? nil : queue[front - 1])
+                                                       front: front == 0 ? nil : queue[front - 1])
             return SystemScheduling.isUnaccepted(queued: queue.count, accepted: !taken.isEmpty)
         }
     }
@@ -290,7 +290,7 @@ extension SystemMachine: LiveMachine {
     }
 
     /// Replay may select a scheduled turn by its action. Applications can only send a declared input.
-    func turnOutcomes(_ action: Action, inputOnly: Bool) throws
+    func turnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool = true) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
         // The app's input, as sent: its arguments need not be in any domain a check lists, such as an id the app made.
@@ -298,7 +298,7 @@ extension SystemMachine: LiveMachine {
             guard !inputOnly else { throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
             return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
         }
-        guard try !insideSteps(checking: &context).busy else { return [] }
+        guard try !quiet || !insideSteps(checking: &context).busy else { return [] }
         return try sent.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
             .map { (machine: $0.machine, requests: $0.outputs) }
     }

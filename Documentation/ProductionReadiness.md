@@ -53,7 +53,7 @@ use pinned external tools and reference inputs.
 | Workflow | Trigger | Evidence |
 | --- | --- | --- |
 | Product CI (`ci.yml`) | Automatically for pull requests into `main` and pushes to `main`. Also available on demand. | Documentation, construct ledger and lint. Ordinary product tests, portable client and Apple checks also run except on prose-only pull requests. |
-| Upstream CI (`ci.yml`) | On demand with `upstream_examples=true`. | Port compilation and parity tests, upstream tests and the slow scenario suite. The three upstream test legs take the place of the ordinary Swift test leg in this run. |
+| Upstream CI (`ci.yml`) | On demand with `upstream_examples=true`. | Port compilation and parity tests, upstream tests and the slow scenario suite in ten shards. These twelve test legs take the place of the ordinary Swift test leg in this run. |
 | Independent validation (`validation-pipeline.yml`) | On demand for an explicit full SHA. | All registered cases and temporal/symmetry conformance in an unfiltered run. A single case or family selection runs a candidate diagnostic. Release admission requires the full matrix with `admission_mode=admission`. |
 
 There is no scheduled run or automatic pull request comparison matrix. Ordinary
