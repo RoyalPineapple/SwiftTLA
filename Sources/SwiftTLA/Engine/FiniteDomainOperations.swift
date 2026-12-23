@@ -1354,6 +1354,11 @@ package struct FiniteDomainOperations {
         }
 
 
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(phase: _execution.state.phase, rank: _execution.state.rank, points: [], picked: [])), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> FiniteDomainOperations {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1532,7 +1537,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("98b624b904169c2ba5b2c27d4f2f7429ade15f3d9d3f1562896fbbe567002144", _build, [])
+        return ("259d7921ac3d968291ee33dfa6e6359e8268c5f43ec0e52f495859c4785da02d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

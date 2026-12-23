@@ -1578,6 +1578,11 @@ package struct TemporalPolicy {
         }
 
 
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> TemporalPolicy {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -2005,7 +2010,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("2129fd7884b559e49e805f031c0161e4825ad0beb21dbec593d032f002e57591", _build, [])
+        return ("21dcf502792f6d30dfcbeaa82b67211406e303b78d206b70a99ef0fa73eed8d1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

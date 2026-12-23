@@ -1615,6 +1615,70 @@ package struct InitializationCertificate {
             }
         }
         @_documentation(visibility: internal)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout InitializationCertificate)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            switch number {
+            case 1:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+                return false
+            }
+            var _at = _ControlLocation.location0
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextToAdmit`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`admit`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
+                    return false
+                }
+                var _at = _ControlLocation.location2
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cover`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 4:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
+                    return false
+                }
+                var _at = _ControlLocation.location3
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`certify`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(initializedBy: [], admitted: _execution.state.admitted, cursor: _execution.state.cursor, reason: _execution.state.reason, offendingEntry: _execution.state.offendingEntry, offender: _execution.state.offender), _value_pc_6: _execution._value_pc_6), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
         public func _systemModel() throws -> InitializationCertificate {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1766,7 +1830,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("2f4fff6c84b5e8a4b1cbb1657bb28e897e2bf459b0110775f19815165d250d6a", _build, [])
+        return ("b8901ad02cd6ed8675be08e16a75056fc491057fa6de79bee70d1523f1590d91", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

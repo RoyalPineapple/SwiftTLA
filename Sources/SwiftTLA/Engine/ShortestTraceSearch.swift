@@ -2154,6 +2154,83 @@ package struct ShortestTraceSearch {
             }
         }
         @_documentation(visibility: internal)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ShortestTraceSearch)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            switch number {
+            case 1:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+                return false
+            }
+            var _at = _ControlLocation.location0
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`admit`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`take`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
+                    return false
+                }
+                var _at = _ControlLocation.location2
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 4:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
+                    return false
+                }
+                var _at = _ControlLocation.location3
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startTrace`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 5:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location4) else {
+                    return false
+                }
+                var _at = _ControlLocation.location4
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`extendTrace`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(level: [], parent: [], parentEdge: [], queue: [], admitted: _execution.state.admitted, head: _execution.state.head, current: _execution.state.current, edge: _execution.state.edge, candidate: _execution.state.candidate, found: _execution.state.found, walker: _execution.state.walker, trace: [], traceEdges: []), _value_pc_13: _execution._value_pc_13), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
         public func _systemModel() throws -> ShortestTraceSearch {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -2401,7 +2478,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("9b86ba35092a075a865c268ab7d55a45a2de7b69d8556e76f4e2403af4b742ee", _build, [])
+        return ("31a375747e3de98fd28b17b7f050d5373ff34e829955fcb244bd1e8a13d3bcf7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

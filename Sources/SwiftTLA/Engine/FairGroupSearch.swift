@@ -948,6 +948,11 @@ struct FairGroupSearch {
         }
 
 
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(phase: _execution.state.phase, waiting: [], retry: [], fair: [], rejected: []), _value__swiftTLA_effects_5: _execution._value__swiftTLA_effects_5), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> FairGroupSearch {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1513,6 +1518,42 @@ struct FairGroupSearch {
                 try _models.stored(1, as: TarjanSplitter.Machine.self, _model.`_splitter`),
                 try _models.stored(2, as: GroupJudge.Machine.self, _model.`_judge`)]
         }
+
+        @_documentation(visibility: internal)
+        public static let _direct: SwiftTLA.DirectRun<Self>? = SwiftTLA.DirectRun(
+        ownAction: { _action in
+            switch _action {
+            case .`_input_findFairGroups`(let _own):
+                return _own
+            case .`_input_judgeNext`(let _own):
+                return _own
+            case .`_input_found`(let _own):
+                return _own
+            default:
+                return nil
+            }
+        },
+        perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            switch _action {
+            case .`findFairGroups`:
+                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                return true
+            case .`judgeNext`:
+                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                return true
+            }
+        },
+        turn: { (_box: SwiftTLA.TLAValue.IntegerLiteralType, _number: SwiftTLA.TLAValue.IntegerLiteralType, _model: inout Model)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            switch _box {
+            case 1:
+                return try TarjanSplitter.Machine._authoredTurn(_number, on: &_model.`splitter`)
+            case 2:
+                return try GroupJudge.Machine._authoredTurn(_number, on: &_model.`judge`)
+            default:
+                return nil
+            }
+        })
     }
 
     init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], splitter: TarjanSplitter, judge: GroupJudge, phase: Phase, waiting: [Set<Int>], retry: Set<Int>, fair: [Set<Int>], rejected: [Set<Int>]) {
@@ -1540,7 +1581,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("000b8cd4f2925b31f52f70bfcde2096bc452721c1e0313cc3a9030bee5480cde", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("60b0abf871f58c30d1ebb07823d4f6b0271c6f05424d0af24fd97267f1bf0f36", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

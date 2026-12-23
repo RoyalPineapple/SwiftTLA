@@ -1714,6 +1714,70 @@ package struct DependencyOrder {
             }
         }
         @_documentation(visibility: internal)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout DependencyOrder)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            switch number {
+            case 1:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+                return false
+            }
+            var _at = _ControlLocation.location0
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`placeFirstReady`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startCycle`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
+                    return false
+                }
+                var _at = _ControlLocation.location2
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`extendPath`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 4:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
+                    return false
+                }
+                var _at = _ControlLocation.location3
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`copy`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(rank: [], onPath: [], order: [], lowest: _execution.state.lowest, candidate: _execution.state.candidate, edge: _execution.state.edge, path: [], cursor: _execution.state.cursor, cycle: []), _value_pc_9: _execution._value_pc_9), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
         public func _systemModel() throws -> DependencyOrder {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1884,7 +1948,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("53f84523cb47b13aad906970ee5be9ff20cd0a679b88cb57d040e02d3aa38341", _build, [])
+        return ("0bddbd8842ff9534ee0f813387b22a538c06c684d2f3a1d082c6e6ff9c1d9d78", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

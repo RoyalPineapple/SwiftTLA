@@ -405,15 +405,22 @@ extension SwiftEmitter {
     /// or nil when the turn runs on a copy: as `inPlaceTurn` decides for a run to completion, and moreover the turn
     /// takes no argument and makes no request (`AuthoredStruct.quietSteps`), so nothing the holder routes after it can
     /// refuse the step.
-    func memberInPlaceTurn(_ action: GeneratedMachineAPI.Action, index: Int) -> InPlaceTurn? {
+    func memberInPlaceTurn(_ action: GeneratedMachineAPI.Action, index: Int, quiet: Bool = true) -> InPlaceTurn? {
         guard let authored = model.surface.authoredStruct, authored.processes.count == 1,
               let checked = authored.processes[0].plan, !checked.storesFrames, checked.turns.indices.contains(index),
               action.bindings.isEmpty, let (name, labels, place) = authoredMethod(of: action.compiledAction), labels.isEmpty,
-              place?.process == 0, place?.index == index, authored.inPlaceSteps.contains(name), authored.quietSteps.contains(name),
+              place?.process == 0, place?.index == index, authored.inPlaceSteps.contains(name),
+              !quiet || authored.quietSteps.contains(name),
               !asksEnabledness(action.compiledAction), !turnAsserts(.init(process: 0, index: index)) else { return nil }
+        // Each way out of the turn only moves the process, so its destination is resolved (`inPlaceTake`).
+        func moves(_ statements: [Stmt]?) -> Bool {
+            guard let statements, statements.count == 1, case .assign(let field, _, _) = statements[0] else { return false }
+            return field == authored.processes[0].position
+        }
+        let paths = checked.turns[index]
         switch authored.processes[0].turns[index].resultKind {
-        case .unit: return InPlaceTurn(method: name, turn: (index, false))
-        case .boolean: return InPlaceTurn(method: name, turn: (index, true))
+        case .unit where moves(paths.completed): return InPlaceTurn(method: name, turn: (index, false))
+        case .boolean where moves(paths.completed) && moves(paths.otherwise): return InPlaceTurn(method: name, turn: (index, true))
         default: return nil
         }
     }
@@ -458,6 +465,44 @@ extension SwiftEmitter {
         @_documentation(visibility: internal)
         public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             var _at = \(try stateValue(counter, prefix: "_execution."))
+            switch number {
+            \(cases.joined(separator: "\n"))
+            default: return nil
+            }
+        }
+        """
+    }
+
+    /// `_authoredTurn(_:on:)` of a system member: each turn of its process that runs in place, taken on the author's
+    /// struct `_model` that a running model holds, where the struct's own position says which turn it is at. Unlike
+    /// `_systemTakeInPlace(_:)`, a turn here may make requests: the holder's `@Owned` accessor takes them to its
+    /// `@Outputs` method inside the same step, and nothing is routed after it that could refuse the step. Nil for a turn
+    /// that runs on a copy, false when the process is not at the turn or the turn refuses.
+    func authoredTurnSource() throws -> String {
+        guard let authored = model.surface.authoredStruct, authored.processes.count == 1 else { return "" }
+        let turns = model.insideTurnActions
+        let direct = turns.enumerated().compactMap { index, action in
+            memberInPlaceTurn(action, index: index, quiet: false).map { (number: index + 1, step: $0) }
+        }
+        guard !direct.isEmpty else { return "" }
+        let cases = try direct.map { number, step in
+            let entry = try location(ofTurn: .init(process: 0, index: number - 1))
+            let take = try inPlaceTake(step) { "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }" }
+            return """
+            case \(number):
+                guard _model._swiftTLAPosition == Self._authoredPosition\(positionSuffix(of: 0))(.location\(entry.ordinal)) else {
+                    return false
+                }
+                var _at = _ControlLocation.location\(entry.ordinal)
+                \(take)
+                _model._swiftTLAPosition = Self._authoredPosition\(positionSuffix(of: 0))(_at)
+                return true
+            """
+        }
+        return """
+        @_documentation(visibility: internal)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout \(model.typeName))
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             switch number {
             \(cases.joined(separator: "\n"))
             default: return nil

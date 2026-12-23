@@ -1149,6 +1149,11 @@ package struct ChoiceEnumeration {
         }
 
 
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(script: [], taken: [], sizes: [], orderCount: _execution.state.orderCount, orderNodes: [], node: _execution.state.node, ended: [], phase: _execution.state.phase)), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ChoiceEnumeration {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1286,7 +1291,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("264cdcbeec241a610a9589bdd731ed73d7868777cf7dfab8e69b4be576137f25", _build, [])
+        return ("5b99acd2bb87b46b88e441815eec57171e67995245a08dbbfb6aaf48d8b58907", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

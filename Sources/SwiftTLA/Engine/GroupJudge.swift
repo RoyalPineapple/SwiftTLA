@@ -823,6 +823,11 @@ struct GroupJudge {
         }
 
 
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> GroupJudge {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -883,7 +888,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("61dfd28d26b183fd857c1181ba52b7c66d5f85ad11f58d4af70aa687df844ba5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("15f4a168e03ec392cb2ed5c148063393c688f0801a9903d850b0008edd0180ef", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

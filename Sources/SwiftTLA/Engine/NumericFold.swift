@@ -1284,6 +1284,44 @@ package struct NumericFold {
             }
         }
         @_documentation(visibility: internal)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            switch number {
+            case 1:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+                return false
+            }
+            var _at = _ControlLocation.location0
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cancel`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`accumulate`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(negative: [], nonnegative: [], total: _execution.state.total, accumulated: _execution.state.accumulated, overflow: _execution.state.overflow), _value_pc_5: _execution._value_pc_5), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
         public func _systemModel() throws -> NumericFold {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1422,7 +1460,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("0dfd66ed7dc66df0ce35732aaa21dcbbf04064b4648c98908994f9833e4792bb", _build, [])
+        return ("4488c89d2ff3a3edc3703e2114f128d9e4555fa5a27cb621f88ed106127a05dc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

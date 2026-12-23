@@ -1616,6 +1616,11 @@ package struct ReplayControl {
         }
 
 
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ReplayControl {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1866,7 +1871,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("b46f8b5a8941849a994bd45bc5aeae922f20b939d2e26f7c4af548628c127b66", _build, [])
+        return ("9f7881648434424bdb1eb0ed67ee2d0b4d978d5b64c3156e38356b04c575c00a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

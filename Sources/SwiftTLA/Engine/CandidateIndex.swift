@@ -1382,6 +1382,11 @@ package struct CandidateIndex {
         }
 
 
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(phase: _execution.state.phase, consumed: _execution.state.consumed, kept: [], slots: [], position: _execution.state.position, rebuilding: _execution.state.rebuilding)), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> CandidateIndex {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1565,7 +1570,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("d23973bd7631559c1f18663794184608c2ee248ef798e1562f70238be03fa7fd", _build, [])
+        return ("27194af96d9da589cd5b36cb2a3f4a7ea937d542dbba06e5a90b5278d6387f0f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

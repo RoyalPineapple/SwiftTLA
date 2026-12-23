@@ -1828,6 +1828,70 @@ package struct VisibleSymbols {
             }
         }
         @_documentation(visibility: internal)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout VisibleSymbols)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            switch number {
+            case 1:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+                return false
+            }
+            var _at = _ControlLocation.location0
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextModule`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextSymbol`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
+                    return false
+                }
+                var _at = _ControlLocation.location2
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`qualify`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 4:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
+                    return false
+                }
+                var _at = _ControlLocation.location3
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`insert`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(start: [], members: [], pairAtoms: [], pairSymbols: [], module: _execution.state.module, local: _execution.state.local, edge: _execution.state.edge, member: _execution.state.member, fromEdge: _execution.state.fromEdge, value: _execution.state.value, high: _execution.state.high, low: _execution.state.low, clash: _execution.state.clash), _value_pc_13: _execution._value_pc_13), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
         public func _systemModel() throws -> VisibleSymbols {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1991,7 +2055,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("7191d5a77a921eb0e2c7e4b76f179f1b5bab6c4ad0600efd83e9d72b04449d6e", _build, [])
+        return ("8d29f30bd302574985d1848ca432f78b6481662c17efaa07990911b4d6e02537", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

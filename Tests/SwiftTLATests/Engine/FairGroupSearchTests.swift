@@ -174,6 +174,47 @@ struct FairGroupSearchTests {
         #expect(inPlace > 1_000)
     }
 
+    @Test("A send run on the author's struct takes the steps the checked machine takes")
+    func directRunMatchesTheCheckedSteps() throws {
+        typealias Machine = SwiftTLAEngineModels.FairGroupSearch.Machine
+        typealias Delivery = (outputs: [Machine.Output], snapshot: SystemSnapshot)
+        /// Runs `action` and the inside steps after it, and lists each step's outputs with the machine after it.
+        func run(_ machine: inout Machine, _ action: Machine.Action, holding held: Set<Int>) throws -> (Int, [Delivery]) {
+            var committed = 0
+            var delivered: [Delivery] = []
+            try MachineRun.run(&machine, input: action, committed: &committed, holding: held) { outputs, after in
+                delivered.append((outputs, after.snapshot))
+            }
+            return (committed, delivered)
+        }
+        var generator = SeededGenerator(state: 0xD1_4EC7)
+        var direct = 0
+        for _ in 0..<300 {
+            let problem = GroupProblem.random(using: &generator, maximumNodes: 7)
+            var authored = try Machine.makeMachine(configuration: problem.configuration)
+            // Holding a step no member has keeps the run on the system machine, which copies or takes in place
+            // exactly what the checker explores.
+            var checked = authored
+            var input: Machine.Action? = .findFairGroups
+            while let action = input {
+                var probe = authored
+                var ignored = 0
+                if case .declined = try probe.runDirectly(action, committed: &ignored, deliver: { _, _ in }) {} else {
+                    direct += 1
+                }
+                let ran = try run(&authored, action, holding: [])
+                let expected = try run(&checked, action, holding: [Int.max])
+                #expect(ran.0 == expected.0, "\(problem)")
+                #expect(ran.1.elementsEqual(expected.1) { $0.outputs == $1.outputs && $0.snapshot == $1.snapshot },
+                        "\(problem)")
+                #expect(authored.snapshot == checked.snapshot, "\(problem)")
+                input = try authored._liveState.phase == .done ? nil : .judgeNext
+            }
+        }
+        // Every input of the search runs on the struct; a run that never did would prove nothing.
+        #expect(direct > 600)
+    }
+
     @Test("A search over 60 states finishes and returns today's groups")
     func runsOnALargerGraph() throws {
         // Each member call once listed every subset of the states, as candidate inputs and to test a sent group, so

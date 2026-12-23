@@ -50,7 +50,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// For each wire, the number of messages its queue holds: its `capacity:`, or 1.
     public static var capacities: [Int] { Spec.wires.map(\.capacity) }
 
-    public private(set) var snapshot: SystemSnapshot
+    public internal(set) var snapshot: SystemSnapshot
     var wires: [SystemWire<Spec>] { shape.wires }
     var layout: SystemStepLayout { shape.layout }
 

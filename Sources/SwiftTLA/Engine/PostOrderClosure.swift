@@ -1758,6 +1758,57 @@ package struct PostOrderClosure {
             }
         }
         @_documentation(visibility: internal)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            switch number {
+            case 1:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+                return false
+            }
+            var _at = _ControlLocation.location0
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`stoppedAtCycle`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
+                    return false
+                }
+                var _at = _ControlLocation.location2
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`copy`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(discovered: [], onStack: [], cursor: [], foundBy: [], stack: [], depth: _execution.state.depth, preorder: [], order: [], edges: [], rootsRead: _execution.state.rootsRead, candidate: _execution.state.candidate, copied: _execution.state.copied, cycle: []), _value_pc_13: _execution._value_pc_13), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
         public func _systemModel() throws -> PostOrderClosure {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1930,7 +1981,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("6a7ab7602dfb2875c0b1d456c67d6e791a1e40c775682e39a346542faf4c76d0", _build, [])
+        return ("3e93370057f869dfae6744183ffc776cf976d9e89909bde2069f853be748ea1b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

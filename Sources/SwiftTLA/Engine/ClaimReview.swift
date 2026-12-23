@@ -930,6 +930,11 @@ struct ClaimReview {
         }
 
 
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ClaimReview {
             try Self._authoredModel(_execution)
@@ -1587,6 +1592,62 @@ struct ClaimReview {
                 try _models.stored(1, as: ClaimInspection.Machine.self, _model.`_inspection`),
                 try _models.stored(2, as: ClaimResolution.Machine.self, _model.`_resolution`)]
         }
+
+        @_documentation(visibility: internal)
+        public static let _direct: SwiftTLA.DirectRun<Self>? = SwiftTLA.DirectRun(
+        ownAction: { _action in
+            switch _action {
+            case .`_input_begin`(let _own):
+                return _own
+            case .`_input_observedGoal`(let _own):
+                return _own
+            case .`_input_safety`(let _own):
+                return _own
+            case .`_input_probed`(let _own):
+                return _own
+            case .`_input_reachability`(let _own):
+                return _own
+            case .`_input_invariants`(let _own):
+                return _own
+            case .`_input_temporal`(let _own):
+                return _own
+            case .`_input_violation`(let _own):
+                return _own
+            case .`_input_goal`(let _own):
+                return _own
+            case .`_input_keepGoing`(let _own):
+                return _own
+            default:
+                return nil
+            }
+        },
+        perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            switch _action {
+            case .`begin`:
+                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                return true
+            case .`observedGoal`:
+                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                return true
+            case .`safety`:
+                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                return true
+            case .`probed`:
+                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                return true
+            }
+        },
+        turn: { (_box: SwiftTLA.TLAValue.IntegerLiteralType, _number: SwiftTLA.TLAValue.IntegerLiteralType, _model: inout Model)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            switch _box {
+            case 1:
+                return try ClaimInspection.Machine._authoredTurn(_number, on: &_model.`inspection`)
+            case 2:
+                return try ClaimResolution.Machine._authoredTurn(_number, on: &_model.`resolution`)
+            default:
+                return nil
+            }
+        })
     }
 
     init() {
@@ -1653,7 +1714,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("7c31c14082ce772dc956d4ad3853852a6b379d51804fb37727adee1dd0fb6684", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("4ce2189ffb42f0c8f9d574c5ff4e6f1058396c4ca11101c1d893763cc4cb90be", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

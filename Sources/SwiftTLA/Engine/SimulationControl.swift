@@ -2624,6 +2624,11 @@ struct SimulationControl {
         }
 
 
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> SimulationControl {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -3055,7 +3060,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("ea39dc16196daf0923c70fd956be954b80640da6057b13cfde8deabea7e8b898", _build, [])
+        return ("90e0ecce724495a9bc56a3e13bc8c2044a7611fb90f609c33534f2b584cb80ff", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

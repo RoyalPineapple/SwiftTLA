@@ -227,6 +227,18 @@ extension SwiftEmitter {
         } else {
             step = "(self, [])"
         }
+        // The machine without the buffers of its collections, while a running model's struct holds them alone.
+        let released: String
+        if let authored = model.surface.authoredStruct,
+           model.api.variables.contains(where: { authored.emptyValues[$0.argumentLabel] != nil }) {
+            let kept = model.api.variables.map { field in
+                "\(field.argumentLabel): \(authored.emptyValues[field.argumentLabel] ?? "_execution.state.\(field.swiftIdentifier)")"
+            }.joined(separator: ", ")
+            let rest = hidden.map { ", \(variable($0.id)): _execution.\(variable($0.id))" }.joined()
+            released = "Self(execution: Snapshot(state: State(\(kept))\(rest))\(configured))"
+        } else {
+            released = "self"
+        }
         let effects = model.effectsType ?? "SwiftTLA.NoWiredEffects"
         // A step of an own action of a model holding this one runs on this model's struct and stores it back. A model
         // with effects marks its requests with `_swiftTLARequester`, which its `effects` member passes on.
@@ -288,6 +300,11 @@ extension SwiftEmitter {
         }
         \(inside)
         \(try systemTakeInPlaceSource(hidden: hidden, slot: slot?.id, configured: configured))
+        \(try authoredTurnSource())
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            \(released)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> \(model.typeName) {
             try Self._authoredModel(_execution\(configured))

@@ -48,6 +48,11 @@ public protocol LiveMachine: StateMachine {
     /// runs in place makes no request.
     @_documentation(visibility: internal)
     mutating func _liveTakeInPlace(_ number: Int) throws -> Bool?
+    /// Runs the input `action` and the inside steps after it on the author's struct, when the model runs so
+    /// (`DirectRun`), handing each step's outputs to `deliver` with the machine after it.
+    @_documentation(visibility: internal)
+    mutating func _liveRunDirectly(_ action: Action, committed: inout Int,
+                                   deliver: ([Output], Self) throws -> Void) throws -> _LiveDirectOutcome
     /// One request that left the model, as the application receives it.
     @_documentation(visibility: internal)
     static func _liveOutput(_ request: TransitionEffectObservation) throws -> Output
@@ -70,9 +75,9 @@ struct MachineRun<Machine: LiveMachine> {
 
     /// The scheduler's order: every inside step once, the one that ran longest ago first. A process population has
     /// one inside step for each turn of each member, in the order of `_liveMemberOutcomes`.
-    private(set) var order: [Int]
+    fileprivate(set) var order: [Int]
     /// The inside steps the run has taken.
-    private(set) var taken = 0
+    fileprivate(set) var taken = 0
     /// The inside steps this run leaves alone: in a `MachineActor`, those another actor takes.
     var held: Set<Int>
     /// For each inside step, how many members its population has, once asked, when that cannot change in a run.
@@ -160,9 +165,22 @@ struct MachineRun<Machine: LiveMachine> {
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
         var run = MachineRun<Machine>(holding: held)
         var step: Taken?
-        if let input {
+        // A model whose members are all `@Owned` runs on its own struct (`DirectRun`), and hands the run back when a
+        // step it cannot take in place could be next.
+        var direct: DirectRunOutcome?
+        if let input, held.isEmpty {
+            direct = try machine._liveRunDirectly(input, committed: &committed, deliver: deliver).outcome
+        }
+        switch (input, direct) {
+        case (_, .finished?):
+            return
+        case (_, .handOver(let order, let taken)?):
+            run.order = order
+            run.taken = taken
+            step = try run.take(&machine)?.taken
+        case (let input?, _):
             step = .copy(try run.input(input, to: machine))
-        } else {
+        case (nil, _):
             step = try run.take(&machine)?.taken
         }
         while let taken = step {
@@ -192,6 +210,13 @@ extension LiveMachine {
     /// A machine whose every step runs on a copy.
     @_documentation(visibility: internal)
     public mutating func _liveTakeInPlace(_: Int) throws -> Bool? { nil }
+
+    /// A machine that runs every step on the system machine or its own.
+    @_documentation(visibility: internal)
+    public mutating func _liveRunDirectly(_: Action, committed _: inout Int,
+                                          deliver _: ([Output], Self) throws -> Void) throws -> _LiveDirectOutcome {
+        _LiveDirectOutcome(.declined)
+    }
 
     /// A machine with no process population: each inside step is one member's.
     @_documentation(visibility: internal)
@@ -301,3 +326,11 @@ public final class MachineSession<Machine: LiveMachine> {
 
 @available(*, unavailable)
 extension MachineSession: Sendable {}
+
+/// How far a run on the author's struct got (`LiveMachine._liveRunDirectly`).
+@_documentation(visibility: internal)
+public struct _LiveDirectOutcome {
+    let outcome: DirectRunOutcome
+
+    init(_ outcome: DirectRunOutcome) { self.outcome = outcome }
+}

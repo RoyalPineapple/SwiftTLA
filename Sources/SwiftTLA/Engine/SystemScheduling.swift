@@ -2657,6 +2657,11 @@ struct SystemScheduling {
         }
 
 
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(length: [], sent: [], removed: [], queueIDs: [], lastRemoved: _execution.state.lastRemoved, accepting: [], replies: [], ready: [], order: [], ran: _execution.state.ran, outcome: _execution.state.outcome, ranAccepted: _execution.state.ranAccepted, ranSent: _execution.state.ranSent, ranAdmitted: _execution.state.ranAdmitted, progress: [], overtaken: [])), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> SystemScheduling {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -3106,7 +3111,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("20e212fb6b26d7930a06e344dfa9493b75ac65ebe8c7e84a2b4e846fd4e5713e", _build, [])
+        return ("b9f064b592de18eb34d65c5b1b8ed5879b9459adba3a8477aefd02f24e9b71c0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

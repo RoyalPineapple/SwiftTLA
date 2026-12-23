@@ -1479,6 +1479,55 @@ package struct FairComponentVerdict {
             }
         }
         @_documentation(visibility: internal)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairComponentVerdict)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            switch number {
+            case 1:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+                return false
+            }
+            var _at = _ControlLocation.location0
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`findFailingStrong`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`reduce`())
+                }) else {
+                return false
+            }
+            _at = _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
+                    return false
+                }
+                var _at = _ControlLocation.location2
+                guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`judge`())
+                }) else {
+                return false
+            }
+            _at = _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(condition: _execution.state.condition, failing: _execution.state.failing, remaining: [], verdict: _execution.state.verdict), _value_pc_4: _execution._value_pc_4), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
         public func _systemModel() throws -> FairComponentVerdict {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1677,7 +1726,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("387dc19183c30460f3e5adef46681ccff196148df902b4be82f462181b47bbc5", _build, [])
+        return ("6cdfd7aae979884e416f27420ae8200d3fd4ca2bbe9aacbb5118de8ca2264b50", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

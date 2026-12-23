@@ -60,6 +60,15 @@ public protocol SystemMemberMachine: StateMachine {
     /// so; a check takes the step on a copy.
     @_documentation(visibility: internal)
     mutating func _systemTakeInPlace(_ number: Int) throws -> Bool?
+    /// Takes the turn `number` of the model's process on `model`, the author's struct that a running model holds, when
+    /// the turn runs in place; its requests go to the holder's `@Outputs` method. True when it ran, false when the
+    /// process is not at the turn or the turn refuses, nil when the turn runs on a copy (`DirectRun`).
+    @_documentation(visibility: internal)
+    static func _authoredTurn(_ number: Int, on model: inout SystemModel) throws -> Bool?
+    /// The machine with an empty value in place of each collection, while a running model's struct holds the
+    /// collections' buffers alone (`DirectRun`).
+    @_documentation(visibility: internal)
+    func _systemReleased() -> Self
     /// The author's struct at this state, for the claims of a system.
     @_documentation(visibility: internal)
     func _systemModel() throws -> SystemModel
@@ -150,6 +159,10 @@ extension SystemMemberMachine {
         -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] { [] }
 
     public mutating func _systemTakeInPlace(_: Int) throws -> Bool? { nil }
+
+    public static func _authoredTurn(_: Int, on _: inout SystemModel) throws -> Bool? { nil }
+
+    public func _systemReleased() -> Self { self }
 
     /// The steps of one turn of the model's process: each of the machine's candidates that `isTurn` selects, taken
     /// where the process stands at that turn. A model with a process declares its inside steps with it.
@@ -250,9 +263,13 @@ public protocol SystemSpecification: Sendable {
     static func movedChecks(of action: OwnAction) -> [MovedCheck]
     /// Each box's machine at the state that `model` holds: the own part, then each member, as `members` has the rest.
     static func store(_ model: Model, into members: SystemModels) throws -> [SystemMemberState]
+    /// How a running model takes its steps on its own struct, without the system machine; nil for a model that runs
+    /// on it (`DirectRun`).
+    static var _direct: DirectRun<Self>? { get }
 }
 
 extension SystemSpecification {
+    public static var _direct: DirectRun<Self>? { nil }
     public static var _bindings: [SystemLinkReference] { [] }
     public static var _requirements: [String] { [] }
     public static var _links: [SystemLink] { [] }
@@ -918,6 +935,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// Takes the member's inside step `number` in place (`SystemMemberMachine._systemTakeInPlace`). Nil for a member
     /// whose step does not run in place, such as a dictionary of copies.
     let takeInPlace: @Sendable (inout SystemMemberState, Int) throws -> Bool?
+    /// The member without its collections' buffers (`SystemMemberMachine._systemReleased`). Unchanged for copies.
+    let released: @Sendable (SystemMemberState) throws -> SystemMemberState
     /// The system's actions for the member's actions that may be inside steps. None for a member without inside steps.
     let candidates: @Sendable (SystemMemberState) throws -> [Spec.Action]
     /// The call of the system's action that is an inside step of the member: the member's call under its role.
@@ -1099,6 +1118,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
         }
         takeInPlace = { _, _ in nil }
+        released = { $0 }
         inside = { state, number in
             let count = Machine._systemInsideStepCount
             guard count > 0, number > 0 else { return [] }
@@ -1292,6 +1312,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         takeInPlace = { state, number in
             try state.withMachine(as: Machine.self) { try $0._systemTakeInPlace(number) }
         }
+        released = { state in SystemMemberState(try state.machine(as: Machine.self)._systemReleased()) }
         inside = { state, number in
             try state.machine(as: Machine.self)._systemInsideSteps(number).map { step in
                 (action: action(step.action),

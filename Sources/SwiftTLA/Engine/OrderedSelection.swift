@@ -837,6 +837,11 @@ package struct OrderedSelection {
         }
 
 
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> OrderedSelection {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -917,7 +922,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("7b30332422dbd0557c7f33d6fecff79df73426fbf6e082193c534253152c120e", _build, [])
+        return ("b41f6e5ca1040a2c1f9484a685b1b279fe021b62ce5842d17174cc7bb310167e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
