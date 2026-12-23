@@ -49,6 +49,68 @@ import Testing
         #expect(try Self.model(Self.counter).exported().tla == Self.golden("Counter", "Counter"))
     }
 
+    @Test func aConstantReadsTheSameThroughSelfAndTheModelName() throws {
+        func module(_ delivery: String) throws -> String {
+            try Self.model("""
+                @TLAModel struct Inventory {
+                    enum Item: CaseIterable { case reuben, blt }
+                    static let delivery = 5
+                    private(set) var onHand: TotalMap<Item, Int> = TotalMap(repeating: \(delivery))
+                    static let values: Set<Int> = [0, 1]
+                    private(set) var sold = \(delivery) - 5
+                    @Action mutating func sell(_ item: Item) throws { try #when(onHand[item] > 0); onHand[item] -= 1 }
+                    @Process private mutating func van() async throws { while true { try await restock() } }
+                    @Step private mutating func restock() throws {
+                        try #when(onHand[.blt] < \(delivery))
+                        onHand[.blt] = \(delivery)
+                    }
+                    @Invariant var neverOverfull: Bool { onHand.values.allSatisfy { $0 <= \(delivery) } }
+                    @Invariant var known: Bool { \(delivery.dropLast(".delivery".count)).values.contains(sold) }
+                }
+                """).exported().tla
+        }
+        let exported = try module("Self.delivery")
+        #expect(exported.contains("delivery == 5"), "\(exported)")
+        #expect(exported.contains("sold = delivery - 5"), "\(exported)")
+        #expect(try module("Inventory.delivery") == exported)
+    }
+
+    @Test(arguments: ["private(set) var count: Int = 0", "var count: Int { total }"])
+    func aConstantAndAPropertyNeedDifferentNames(_ property: String) {
+        let result = Gate.check(source: """
+            @TLAModel struct Shop {
+                static let count = 5
+                private(set) var total = 0
+                \(property)
+                @Action mutating func sell() throws { try #when(total < Self.count); total += 1 }
+            }
+            """, file: "Shop.swift")
+        #expect(result.diagnostics.map(\.message)
+            == ["`count` is also the name of a static property of this model. Give them different names."])
+    }
+
+    @Test func aModelFunctionIsCalledThroughSelf() {
+        let result = Gate.check(source: """
+            @TLAModel struct Counter {
+                private(set) var count = 0
+                private static func next(_ value: Int) -> Int { value + 1 }
+                @Action mutating func add() throws { try #when(count < 3); count = Counter.next(count) }
+            }
+            """, file: "Counter.swift")
+        #expect(result.diagnostics.map(\.message) == ["Call the model's own functions through `Self`, as `Self.name(...)`."])
+    }
+
+    @Test func aNestedEnumMayShareTheModelsName() throws {
+        let model = try Self.model("""
+            @TLAModel struct Light {
+                enum Light: CaseIterable { case red, green }
+                private(set) var now: Light = Light.red
+                @Action mutating func change() { now = Light.green }
+            }
+            """)
+        #expect(try model.exported().tla.contains("green"))
+    }
+
     @Test func aKnownGuardSurvivesOnlyImmutableArgumentBindings() throws {
         let source = """
             @TLAModel struct Guarded {

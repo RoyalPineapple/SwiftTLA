@@ -71,6 +71,7 @@ extension Gate {
         case mutatingAccess = "mutating-method-access"
         case settableState = "settable-state"
         case staticStoredVar = "static-stored-var"
+        case sharedPropertyName = "shared-property-name"
         case referenceState = "reference-type-state"
         case nestedReferenceType = "nested-reference-type"
         case processAccess = "process-access"
@@ -129,6 +130,7 @@ private struct Pass {
         let steps = awaited + functions.filter { isWellPlacedStep($0) && !awaitedIDs.contains($0.id) }
         checkMethods(skipping: Set(steps.map(\.id)))
         checkStoredState()
+        checkPropertyNames()
         checkReferenceTypes()
         checkProcess(steps)
         checkActionCalls(steps)
@@ -199,6 +201,21 @@ private struct Pass {
                 "`\(name)` can be set from outside the model, which changes its state without a checked step. "
                     + "Declare it `\(setter) var \(name)`.",
                 fixIt: restrictSetter(variable, to: setter))
+        }
+    }
+
+    /// Swift tells `Self.count` from `count`. The exported module has one definition for each name.
+    private mutating func checkPropertyNames() {
+        var constants: Set<String> = []
+        var names: [TokenSyntax] = []
+        for member in model.memberBlock.members {
+            guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
+            let declared = variable.bindings.compactMap { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier }
+            if has(variable.modifiers, "static") { constants.formUnion(declared.map(\.spelling)) } else { names += declared }
+        }
+        for name in names where constants.contains(name.spelling) {
+            report(.sharedPropertyName, at: name,
+                "`\(name.text)` is also the name of a static property of this model. Give them different names.")
         }
     }
 
