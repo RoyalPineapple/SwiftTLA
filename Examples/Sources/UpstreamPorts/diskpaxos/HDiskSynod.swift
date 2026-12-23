@@ -61,9 +61,8 @@ package struct HDiskSynodModel {
 
     /// The published `BallotImpl(p)`: process `p` owns `BallotCountPerProcess` ballots starting at
     /// `p * BallotCountPerProcess`.
-    func ballots(_ process: Int) -> Range<Int> {
-        let start = process * ballotCountPerProcess
-        return start..<(start + ballotCountPerProcess)
+    func ballots(_ process: Int) -> Set<Int> {
+        Set((process * ballotCountPerProcess)..<(process * ballotCountPerProcess + ballotCountPerProcess))
     }
 
     /// The published `IsMajorityImpl(s)`, which counts against `N`.
@@ -76,7 +75,7 @@ package struct HDiskSynodModel {
     @Assumption var disjointPositiveBallots: Bool {
         processes.allSatisfy { p in
             ballots(p).allSatisfy { b in b > 0 }
-                && processes.allSatisfy { q in q == p || Set(ballots(p)).isDisjoint(with: Set(ballots(q))) }
+                && processes.allSatisfy { q in q == p || ballots(p).isDisjoint(with: ballots(q)) }
         }
     }
     @Assumption var majorityOfDisks: Bool { isMajority(disks) }
