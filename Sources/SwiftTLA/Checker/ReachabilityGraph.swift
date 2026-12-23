@@ -121,18 +121,9 @@ public protocol StateMachine: Sendable {
     static var _formalFairnessGroupNames: [String] { get }
     @_documentation(visibility: internal)
     func _fairnessGroupConditions(_ group: Int) throws -> [MachineFairnessCondition<Snapshot, Action>]
-    /// The search in which the view at `view` decides when two states are the same.
+    /// Hands the view at `view` to `visitor`: what makes two states the same under it, and how to show that value.
     @_documentation(visibility: internal)
-    static func _search(
-        view: Int, initialOutcomes: InitialEvaluationOutcomes<Self>, maximumStates: Int,
-        checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Snapshot, Action>],
-        emit: (MachineValidationEvent<Self>) throws -> Void) throws -> MachineValidationSummary<Property>
-    @_documentation(visibility: internal)
-    static func _capture(
-        view: Int, initialMachines: [Self], maximumStates: Int, checking: ModelChecks<Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool, fairness: [MachineFairnessCondition<Snapshot, Action>],
-        observe: (MachineValidationObservation<Self>) throws -> Void) throws -> MachineValidationSummary<Property>
+    static func _visitView(_ view: Int, _ visitor: some _ViewVisitor<Self>) throws
     /// The view's value at `snapshot`, as the TLA+ export writes it.
     @_documentation(visibility: internal)
     func _viewProjection(_ view: Int, of snapshot: Snapshot, atLevel level: Int) throws -> TLAStateProjection
@@ -140,6 +131,15 @@ public protocol StateMachine: Sendable {
     /// configuration.
     @_documentation(visibility: internal)
     func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property>
+}
+
+/// Takes a model's `@StateView`. The model reads the view's value from a state; the checker decides what to do with it.
+public protocol _ViewVisitor<Machine>: AnyObject {
+    associatedtype Machine: StateMachine
+    /// `identity` gives the view's value of a state at a checking level; equal values are the same state. `project`
+    /// writes a value as TLA+.
+    func visit<Identity: Hashable & Sendable>(identity: (Machine, Int) throws -> Identity,
+                                              project: (Identity) throws -> ValidationCaptureIdentity) throws
 }
 
 /// Takes a model's refinement claims one at a time. The model names the abstract machine, its starts and the mapping;
@@ -207,18 +207,7 @@ extension StateMachine {
         throw ExplorationError.configurationMismatch
     }
     @_documentation(visibility: internal)
-    public static func _search(
-        view: Int, initialOutcomes: InitialEvaluationOutcomes<Self>, maximumStates: Int,
-        checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Snapshot, Action>],
-        emit: (MachineValidationEvent<Self>) throws -> Void) throws -> MachineValidationSummary<Property> {
-        throw ExplorationError.configurationMismatch
-    }
-    @_documentation(visibility: internal)
-    public static func _capture(
-        view: Int, initialMachines: [Self], maximumStates: Int, checking: ModelChecks<Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool, fairness: [MachineFairnessCondition<Snapshot, Action>],
-        observe: (MachineValidationObservation<Self>) throws -> Void) throws -> MachineValidationSummary<Property> {
+    public static func _visitView(_ view: Int, _ visitor: some _ViewVisitor<Self>) throws {
         throw ExplorationError.configurationMismatch
     }
     @_documentation(visibility: internal)
