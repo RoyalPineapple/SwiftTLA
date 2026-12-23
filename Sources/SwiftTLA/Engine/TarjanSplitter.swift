@@ -426,7 +426,7 @@ struct TarjanSplitter {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = TarjanSplitter.State
         public typealias Action = TarjanSplitter.Action
         public typealias Configuration = TarjanSplitter.Configuration
@@ -1800,6 +1800,24 @@ struct TarjanSplitter {
             Self(execution: Snapshot(state: State(asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_14: [], _value_pc_15: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> TarjanSplitter {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout TarjanSplitter) -> [Output] {
+            {
+            defer {
+                _model._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
+            }
+            return _model._swiftTLAOutputs._said
+            }()
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             Array(1 ... 4)
         }
@@ -2016,7 +2034,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("dd301377e7a50260adebbb947559b421265e45d17f4da99c4ea5adca9b7d455e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("863bd2ec866a93df788c12fb770fc14241c376d32e46cd5e31ac4685dae6ca6d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

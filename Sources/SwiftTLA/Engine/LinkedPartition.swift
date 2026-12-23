@@ -227,7 +227,7 @@ package struct LinkedPartition {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = LinkedPartition.State
         public typealias Action = LinkedPartition.Action
         public typealias Configuration = LinkedPartition.Configuration
@@ -1017,6 +1017,19 @@ package struct LinkedPartition {
             Self(execution: Snapshot(state: State(blocks: _model.blocks, next: _model.next, representatives: _model.representatives, pc: _model.pc)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> LinkedPartition {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout LinkedPartition) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             []
         }
@@ -1331,7 +1344,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("9c99c5763fe1d1281b078469caac4dc6456d6042e8835a4eb2fc37dd3d4649bf", _build, [])
+        return ("898764fc699f584ebc0c53f5c00c3beb77fef5234de6878377f501c3c97d3913", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

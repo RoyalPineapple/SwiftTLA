@@ -444,7 +444,7 @@ package struct PostOrderClosure {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = PostOrderClosure.State
         public typealias Action = PostOrderClosure.Action
         public typealias Configuration = PostOrderClosure.Configuration
@@ -1848,6 +1848,19 @@ package struct PostOrderClosure {
             Self(execution: Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> PostOrderClosure {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout PostOrderClosure) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             Array(1 ... 3)
         }
@@ -2062,7 +2075,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("f67ad5c0aa3d89d40ddf07029958bb9ed79f051fa038eb540708082d3e88e136", _build, [])
+        return ("b82149fff951c79aed5ac97d4e28a6a5d6ff7af767810b636f279829d5ef2097", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

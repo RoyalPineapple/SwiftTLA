@@ -537,7 +537,7 @@ package struct ValueNumbering {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = ValueNumbering.State
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
@@ -2282,6 +2282,19 @@ package struct ValueNumbering {
             Self(execution: Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> ValueNumbering {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout ValueNumbering) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             Array(1 ... 6)
         }
@@ -2538,7 +2551,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("054f4c9552c60748e645176dc51eacacf7d26aeaf15d4158cc48cca248cae4bd", _build, [])
+        return ("2f6a2db7901cdea1b8db583d9dbbd144e1730d2278cbbed58d6827dd856e9ca7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -28,3 +28,52 @@ public protocol _HeldMachine {
     /// True when no inside step is enabled at any depth: the model is idle and may take an input.
     static func _heldIsQuiet(_ model: HeldModel) -> Bool
 }
+
+/// The runtime's side of a model that runs on its own struct: loading the struct from the machine and storing it back,
+/// and taking what each step said.
+@_documentation(visibility: internal)
+public protocol _HeldRunning: _HeldMachine, LiveMachine {
+    /// The author's struct at the machine's state.
+    func _heldLoaded() throws -> HeldModel
+    /// The machine at the state `model` holds.
+    static func _heldMachine(_ model: HeldModel) -> Self
+    /// What `model` said since it was last asked, in order, leaving its outbox empty.
+    static func _heldTakeOutputs(_ model: inout HeldModel) -> [Output]
+}
+
+/// The run loop on the author's struct: the input as one step in place, then the inside steps round robin, as
+/// `SystemScheduling` orders them, until none can run. Each step that said something delivers it with the machine at
+/// the state after that step. False, with `machine` unchanged and nothing delivered, when the input does not run in
+/// place: the caller then runs it the other way, which explains a refusal.
+@_documentation(visibility: internal)
+public func _runHeld<Machine: _HeldRunning>(
+    _ machine: inout Machine, input: Machine.Action, committed: inout Int,
+    deliver: ([Machine.Output], Machine) throws -> Void
+) throws -> Bool {
+    var model = try machine._heldLoaded()
+    guard Machine._heldApply(input, on: &model) else { return false }
+    committed += 1
+    let turns = Machine._heldTurns
+    var outputs = Machine._heldTakeOutputs(&model)
+    if !outputs.isEmpty { try deliver(outputs, Machine._heldMachine(model)) }
+    var order = SystemScheduling.firstOrder(count: turns.count)
+    var taken = 0
+    running: while true {
+        for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false)
+        where Machine._heldTake(turns[position - 1], on: &model) {
+            guard SystemScheduling.continuesRun(taken: taken) else {
+                machine = Machine._heldMachine(model)
+                throw MachineRunError.stillRunning(steps: taken)
+            }
+            order = SystemScheduling.afterRunning(position, in: order)
+            taken += 1
+            committed += 1
+            outputs = Machine._heldTakeOutputs(&model)
+            if !outputs.isEmpty { try deliver(outputs, Machine._heldMachine(model)) }
+            continue running
+        }
+        break
+    }
+    machine = Machine._heldMachine(model)
+    return true
+}

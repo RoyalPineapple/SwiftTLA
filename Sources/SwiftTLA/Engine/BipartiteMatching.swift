@@ -431,7 +431,7 @@ struct BipartiteMatching {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = BipartiteMatching.State
         public typealias Action = BipartiteMatching.Action
         public typealias Configuration = BipartiteMatching.Configuration
@@ -1936,6 +1936,19 @@ struct BipartiteMatching {
             Self(execution: Snapshot(state: State(partner: _model.partner, owner: _model.owner, seen: _model.seen, from: _model.from, via: _model.via, cursor: _model.cursor, root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> BipartiteMatching {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout BipartiteMatching) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             Array(1 ... 4)
         }
@@ -2145,7 +2158,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("1a76a22b242d83f424a6db1e3d5b129656fb90eee77b8c6efffeb1c4c5bab648", _build, [])
+        return ("ac3ae482889183e6f72fa5bc6014847c7d7b353d1e4f6784dc91e834649fe917", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

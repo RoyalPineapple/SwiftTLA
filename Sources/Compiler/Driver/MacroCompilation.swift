@@ -708,7 +708,8 @@ package enum SwiftBackend {
         if compilation.isSystemMember {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
-            conformance += ", SwiftTLA._HeldMachine"
+            let runs = !compilation.api.actions.isEmpty && header?.serviceNeeds.isEmpty != false
+            conformance += runs ? ", SwiftTLA._HeldRunning" : ", SwiftTLA._HeldMachine"
         }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }

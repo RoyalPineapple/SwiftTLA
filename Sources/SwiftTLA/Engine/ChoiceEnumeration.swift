@@ -321,7 +321,7 @@ package struct ChoiceEnumeration {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = ChoiceEnumeration.State
         public typealias Action = ChoiceEnumeration.Action
         public typealias Configuration = ChoiceEnumeration.Configuration
@@ -1177,6 +1177,19 @@ package struct ChoiceEnumeration {
             Self(execution: Snapshot(state: State(script: _model.script, taken: _model.taken, sizes: _model.sizes, orderCount: _model.orderCount, orderNodes: _model.orderNodes, node: _model.node, ended: _model.ended, phase: _model.phase)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> ChoiceEnumeration {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout ChoiceEnumeration) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             []
         }
@@ -1349,7 +1362,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("ee33f475af111a0970f8c534ef606004cce0ba03e19efb920c706f4994649a0e", _build, [])
+        return ("5905362505d3eab5b83b42edcf42beeea746bb009c78d44774cb526acc91e648", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

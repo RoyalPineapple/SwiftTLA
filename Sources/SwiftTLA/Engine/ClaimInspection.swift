@@ -271,7 +271,7 @@ struct ClaimInspection {
     /// actions (`_systemRequesting`). A trace names the `@Outputs` method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = ClaimInspection.State
         public typealias Action = ClaimInspection.Action
         public typealias Effects = ClaimInspection.Effects
@@ -1204,6 +1204,24 @@ struct ClaimInspection {
             Self(execution: Snapshot(state: State(phase: _model.phase, probe: _model.probe, reached: _model.reached, failed: _model.failed), _value__swiftTLA_effects_4: []))
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> ClaimInspection {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout ClaimInspection) -> [Output] {
+            {
+            defer {
+                _model._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
+            }
+            return _model._swiftTLAOutputs._said
+            }()
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             []
         }
@@ -1374,7 +1392,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("7a7fcf203bbb333012112a911178d255b71a144fc37a230f0764fa8a4d11fa8d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("fd9864c850c11cf3215adfef13d1e737c49af299dc9db032b1fa598145b5538e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

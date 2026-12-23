@@ -139,7 +139,7 @@ struct CallRouting {
         _ = CallSlot._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = CallRouting.State
         public typealias Action = CallRouting.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -825,6 +825,19 @@ struct CallRouting {
             Self(execution: Snapshot(state: State(inbox: _model.inbox, reply: _model.reply, winner: _model.winner, replaced: _model.replaced)))
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> CallRouting {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout CallRouting) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             []
         }
@@ -1433,7 +1446,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("5556001107803300dcd361dda24716823395b968cd87c798c0e9ed13b9b9fc5a", _build, [CallSlot.self, CallSlot.self])
+        return ("88187be46c48c5fbbd85b62741396f3d7df027affe30c91824f06534338427da", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

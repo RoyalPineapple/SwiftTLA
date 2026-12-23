@@ -357,7 +357,7 @@ package struct ComponentPruning {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = ComponentPruning.State
         public typealias Action = ComponentPruning.Action
         public typealias Configuration = ComponentPruning.Configuration
@@ -1382,6 +1382,19 @@ package struct ComponentPruning {
             Self(execution: Snapshot(state: State(phase: _model.phase, requested: _model.requested, budget: _model.budget, pending: _model.pending, position: _model.position, partitionCounts: _model.partitionCounts, lastVerdict: _model.lastVerdict, lastRemaining: _model.lastRemaining, reductionPending: _model.reductionPending, classified: _model.classified, accepted: _model.accepted, fairCount: _model.fairCount, rejectedCount: _model.rejectedCount)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> ComponentPruning {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout ComponentPruning) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             []
         }
@@ -1634,7 +1647,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("4b7f3e2475746fd7be3f1d03cbad36b34ee5ded8a662e1f14816aece39f313bd", _build, [])
+        return ("42e9b6650f44812b9e37b787526be002e1b697dcc3d148f8f310efa0e75c91c0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

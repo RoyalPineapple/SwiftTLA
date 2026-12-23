@@ -27,7 +27,29 @@ extension SwiftEmitter {
                 """
         }
         let keeps = model.effectsType == nil ? "" : "_next._swiftTLAOutputs = _model._swiftTLAOutputs\n"
+        let outputs = model.effectsType == nil ? "[]" : """
+            {
+                defer { _model._swiftTLAOutputs._said.removeAll(keepingCapacity: true) }
+                return _model._swiftTLAOutputs._said
+            }()
+            """
+        let running = model.api.actions.isEmpty || model.authoredHeader?.serviceNeeds.isEmpty == false ? "" : """
+            @_documentation(visibility: internal)
+            public func _heldLoaded() throws -> \(type) {
+                try _systemModel()
+            }
+            @_documentation(visibility: internal)
+            public static func _heldTakeOutputs(_ _model: inout \(type)) -> [Output] {
+                \(outputs)
+            }
+            @_documentation(visibility: internal)
+            public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+            }
+            """
         return """
+            \(running)
             @_documentation(visibility: internal)
             public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] { \(numbers) }
             @_documentation(visibility: internal)

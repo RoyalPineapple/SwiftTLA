@@ -141,7 +141,7 @@ struct LevelCompletion {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = LevelCompletion.State
         public typealias Action = LevelCompletion.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -1055,6 +1055,19 @@ struct LevelCompletion {
             Self(execution: Snapshot(state: State(targets: _model.targets, firstWriter: _model.firstWriter, returned: _model.returned, failed: _model.failed, published: _model.published, winner: _model.winner, parent: _model.parent, edges: _model.edges, limited: _model.limited)))
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> LevelCompletion {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout LevelCompletion) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             []
         }
@@ -1229,7 +1242,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("805a848f5f15138f76f4e38370a5a761908b84868fb165d30bbacf67f1e2e1f6", _build, [])
+        return ("ee2ec5a30096d5ca56955c6abc09220fadb10d6514c85fefede882dc536840b4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
