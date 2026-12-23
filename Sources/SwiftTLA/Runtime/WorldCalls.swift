@@ -31,6 +31,7 @@ public func _worldReturn(site: String, _ call: @escaping @Sendable (any Sendable
 
 /// The `@World` property itself is never read: Swift type-checks the process, and the machine runs its steps.
 @_documentation(visibility: internal)
+// swiftlint:disable:next unavailable_function
 public func _worldProperty<Value>() -> Value {
     preconditionFailure("A @World property is read only by the process's world calls, which the machine runs.")
 }
@@ -103,4 +104,11 @@ final class WorldCalls: Sendable {
     func give(_ answer: any Sendable, at site: String) {
         state.withLock { $0.answers[site] = answer }
     }
+}
+
+extension ModelDefinition {
+    /// A holder names this for each member's model. A model that makes world calls declares it unavailable, with the
+    /// reason, so that Swift refuses to hold it until a member's world calls are built.
+    @_documentation(visibility: internal)
+    public typealias _SwiftTLAHoldable = Void
 }

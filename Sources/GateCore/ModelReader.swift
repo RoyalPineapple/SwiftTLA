@@ -335,6 +335,10 @@ struct ModelReader {
                     continue
                 } else if member.decl.is(EnumDeclSyntax.self) || member.decl.is(StructDeclSyntax.self) || member.decl.is(TypeAliasDeclSyntax.self) {
                     continue
+                } else if let declared = member.decl.as(ProtocolDeclSyntax.self),
+                          Gate.WorldProperty.all(in: declaration).contains(where: { $0.requirement == declared.name.text }) {
+                    // What a `@World` property can be asked: its calls become steps of the process.
+                    continue
                 } else {
                     throw expressions.refuse(member.decl, "This kind of member is not accepted by the new reader yet.")
                 }

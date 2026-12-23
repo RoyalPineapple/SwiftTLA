@@ -19,8 +19,10 @@ struct WorldPayment {
     private(set) var declined = false
 
     @Action mutating func pay() throws {
-        try #when(!paying && !paid)
+        try #when(!paying)
         paying = true
+        paid = false
+        declined = false
     }
 
     @Process private mutating func settle() async throws {
@@ -46,7 +48,7 @@ struct WorldPayment {
         }
     }
 
-    @Invariant var paidIsFinal: Bool { !(paid && paying) }
+    @Invariant var oneAnswer: Bool { !(paid && declined) }
     @Reachable var canBePaid: Bool { paid }
     @Reachable var canBeDeclined: Bool { declined }
     @Eventually var answered: Bool { !paying }

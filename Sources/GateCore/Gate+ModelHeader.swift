@@ -92,6 +92,7 @@ extension Gate {
         var inputs = Inputs()
         let processes = try processHeaders(in: model, inputs: &inputs)
         let checking = try checks(in: model, inputs: inputs)
+        try checkWorld(in: model, processes: processes, holdsMembers: !checking.members.roles.isEmpty)
         return try ModelHeader(name: name, output: output, processes: processes, initializer: checking.initializer,
             checks: checking.checks, refinements: checking.refinements, members: checking.members, inputs: inputs,
             nextFairness: modelFairness(model), keyParameters: keyParameters(model))

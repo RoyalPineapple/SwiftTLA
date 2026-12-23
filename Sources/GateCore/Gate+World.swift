@@ -36,6 +36,62 @@ extension Gate {
         package let executable: FunctionDeclSyntax
     }
 
+    /// What the first version of world calls supports, refused at the authored line: anything else that compiled would
+    /// not check, run or export.
+    static func checkWorld(in model: StructDeclSyntax, processes: [ProcessHeader], holdsMembers: Bool) throws(HeaderError) {
+        var names: Set<String> = []
+        for member in model.memberBlock.members {
+            guard let variable = member.decl.as(VariableDeclSyntax.self), let mark = variable.attributes.attribute(Vocabulary.world)
+            else { continue }
+            guard let property = WorldProperty(variable), variable.bindings.first?.initializer == nil else {
+                throw HeaderError(message: "Write a @World property as `@World var name: any Protocol`, with a protocol the "
+                    + "model declares and no value: the app's gateway answers its calls.", source: variable)
+            }
+            if holdsMembers {
+                throw HeaderError(message: "A model that holds members can't make world calls yet. Make the world call in "
+                    + "a model that holds no members and runs on its own actor.", source: mark)
+            }
+            names.insert(property.name)
+        }
+        guard !names.isEmpty else { return }
+        _ = try worldCalls(in: model)
+        let processNames = Set(processes.map { $0.function.name.text })
+        for member in model.memberBlock.members {
+            if let function = member.decl.as(FunctionDeclSyntax.self) {
+                let isProcess = processNames.contains(function.name.text)
+                if isProcess, !function.signature.parameterClause.parameters.isEmpty,
+                   let body = function.body, let call = worldCall(in: body, names: names) {
+                    throw HeaderError(message: "A process family can't make world calls yet. Make the call in a process "
+                        + "without a parameter.", source: call)
+                }
+                // A process and its async procedures make world calls; nothing else may read the property.
+                if function.signature.effectSpecifiers?.asyncSpecifier == nil, let body = function.body,
+                   let read = reference(in: body, names: names) {
+                    throw HeaderError(message: "`\(read.baseName.text)` is the outside world: only a process calls it, "
+                        + "with `await \(read.baseName.text).call(...)`.", source: read)
+                }
+            } else if let variable = member.decl.as(VariableDeclSyntax.self), !variable.attributes.has(Vocabulary.world),
+                      let read = reference(in: variable, names: names) {
+                throw HeaderError(message: "`\(read.baseName.text)` is the outside world: only a process calls it, "
+                    + "with `await \(read.baseName.text).call(...)`.", source: read)
+            }
+        }
+    }
+
+    private static func worldCall(in body: CodeBlockSyntax, names: Set<String>) -> FunctionCallExprSyntax? {
+        AwaitedCalls(in: body).linked.first { $0.receiver.map { names.contains($0.text) } ?? false }?.call
+    }
+
+    private static func reference(in node: some SyntaxProtocol, names: Set<String>) -> DeclReferenceExprSyntax? {
+        node.tokens(viewMode: .sourceAccurate).lazy.compactMap { token -> DeclReferenceExprSyntax? in
+            guard names.contains(token.text), let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return nil }
+            // `x.bank` names a member of something else; `self.bank` and `bank` name the property.
+            if let access = reference.parent?.as(MemberAccessExprSyntax.self), access.declName.id == reference.id,
+               access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind != .keyword(.self) { return nil }
+            return reference
+        }.first
+    }
+
     /// The world calls the processes of `model` await, keyed by the awaited call, with the step written for each.
     package static func worldCalls(in model: StructDeclSyntax) throws(HeaderError) -> [SyntaxIdentifier: WorldCall] {
         let properties = Dictionary(WorldProperty.all(in: model).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
@@ -45,6 +101,7 @@ extension Gate {
         }, uniquingKeysWith: { first, _ in first })
         var calls: [SyntaxIdentifier: WorldCall] = [:]
         var count = 0
+        var formal: [String: Int] = [:]
         for member in model.memberBlock.members {
             guard let function = member.decl.as(FunctionDeclSyntax.self), let body = function.body,
                   function.signature.effectSpecifiers?.asyncSpecifier != nil else { continue }
@@ -56,14 +113,20 @@ extension Gate {
                 }
                 let name = "_world_\(property.name)_\(awaited.name)_\(count)"
                 count += 1
-                calls[awaited.call.id] = try worldCall(awaited, property: property, declared: declared, step: name)
+                // The formal name reads as the call: `bank_charge`, then `bank_charge_2` for a second call site.
+                let base = "\(property.name)_\(awaited.name)"
+                formal[base, default: 0] += 1
+                let label = formal[base] == 1 ? base : "\(base)_\(formal[base] ?? 0)"
+                calls[awaited.call.id] = try worldCall(awaited, property: property, declared: declared, step: name, label: label,
+                    in: model)
             }
         }
         return calls
     }
 
     private static func worldCall(
-        _ awaited: AwaitedCall, property: WorldProperty, declared: ProtocolDeclSyntax, step name: String
+        _ awaited: AwaitedCall, property: WorldProperty, declared: ProtocolDeclSyntax, step name: String, label: String,
+        in model: StructDeclSyntax
     ) throws(HeaderError) -> WorldCall {
         let candidates = declared.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
             .filter { $0.name.text == awaited.name }
@@ -85,16 +148,26 @@ extension Gate {
             arguments.append(parameter.firstName.tokenKind == .wildcard ? inner : "\(parameter.firstName.text): \(inner)")
         }
         let returned = requirement.signature.returnClause?.type.trimmedDescription
+        if let returned, !["Void", "()", "Bool"].contains(returned) {
+            let finite = model.memberBlock.members.contains { member in
+                guard let declared = member.decl.as(EnumDeclSyntax.self), declared.name.text == returned else { return false }
+                return declared.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription == "CaseIterable" } == true
+            }
+            guard finite else {
+                throw HeaderError(message: "A world call answers `Bool`, nothing, or a `CaseIterable` enum the model declares, "
+                    + "so a check can try every answer. `\(returned)` is none of these.", source: requirement)
+            }
+        }
         let unfair = property.fair ? "" : "@Unfair "
         let signature = "private mutating func \(name)\(requirement.signature.parameterClause.trimmedDescription) throws"
-        let head = "\(unfair)@Step " + signature
+        let head = "@TLAName(\(String(reflecting: label))) \(unfair)@Step " + signature
         let call = "await (gateway as! any \(property.requirement)).\(awaited.name)(\(arguments.joined(separator: ", ")))"
         let checkedSource: String
         let executableSource: String
         let site = String(reflecting: name)
         if let returned, returned != "Void", returned != "()" {
             let domain = returned == "Bool" ? "[false, true]" : "\(returned).allCases"
-            checkedSource = "\(head) -> \(returned) {\n    return try #oneOf(\(domain))\n}"
+            checkedSource = "\(head) -> \(returned) {\n    let answer = try #oneOf(\(domain))\n    return answer\n}"
             executableSource = "\(signature) -> \(returned) {\n    return try SwiftTLA._worldAnswer(\(domain), site: \(site)) "
                 + "{ gateway in \(call) }\n}"
         } else {

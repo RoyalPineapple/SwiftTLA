@@ -14,7 +14,7 @@ struct WorldCallTests {
     @Test("A check tries every answer a world call allows")
     func checkTriesEveryAnswer() async throws {
         let report = try await #check(WorldPayment.self)
-        #expect(report.claims["paidIsFinal"] == .held, "\(report)")
+        #expect(report.claims["oneAnswer"] == .held, "\(report)")
         #expect(report.claims["canBePaid"] == .reached, "\(report)")
         #expect(report.claims["canBeDeclined"] == .reached, "\(report)")
         #expect(report.claims["answered"] == .held, "\(report)")

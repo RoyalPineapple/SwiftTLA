@@ -570,6 +570,9 @@ package struct StructModelSyntax {
                 /// What this model needs from outside: the protocols of its `@World` properties. The app's gateway conforms to
                 /// `Machine.World`, which adds what the model's members need.
                 \(access)typealias Needs = \(worldNeeds.joined(separator: " & "))
+                @available(*, unavailable, message: \(String(reflecting: "\(typeName) makes world calls, so it can't be a member yet. "
+                    + "Run it on its own actor, started with `world:`.")))
+                typealias _SwiftTLAHoldable = Void
 
                 """
             // Swift checks each world call in the process against the model's protocol, as it checks a linked call.

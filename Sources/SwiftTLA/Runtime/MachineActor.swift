@@ -182,7 +182,7 @@ public actor MachineActor<Machine: ActorMachine> {
         for question in shared.world.takeQuestions() {
             Task {
                 let answer = await question.ask(gateway)
-                await self.answered(answer, at: question.site)
+                self.answered(answer, at: question.site)
             }
         }
     }
