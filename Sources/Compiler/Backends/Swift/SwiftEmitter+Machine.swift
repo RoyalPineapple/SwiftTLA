@@ -227,7 +227,27 @@ extension SwiftEmitter {
         } else {
             step = "(self, [])"
         }
+        // The machine without the buffers of its collections, while a running model's struct holds them alone.
+        let released: String
+        if let authored = model.surface.authoredStruct,
+           model.api.variables.contains(where: { authored.emptyValues[$0.argumentLabel] != nil }) {
+            let kept = model.api.variables.map { field in
+                "\(field.argumentLabel): \(authored.emptyValues[field.argumentLabel] ?? "_execution.state.\(field.swiftIdentifier)")"
+            }.joined(separator: ", ")
+            let rest = hidden.map { ", \(variable($0.id)): _execution.\(variable($0.id))" }.joined()
+            released = "Self(execution: Snapshot(state: State(\(kept))\(rest))\(configured))"
+        } else {
+            released = "self"
+        }
         let effects = model.effectsType ?? "SwiftTLA.NoWiredEffects"
+        // A member whose turns run on its struct stores where its process stands from the struct's `position`, which
+        // those turns move; every other step leaves it as the machine has it.
+        let authoredTurn = try authoredTurnSource()
+        let moved = authoredTurn.isEmpty ? nil : counter(of: 0)?.id
+        let stored = hidden.map { field in
+            ", \(variable(field.id)): " + (field.id == slot?.id ? "[]"
+                : field.id == moved ? "Self._authoredLocation(_model._swiftTLAPosition)" : "_execution.\(variable(field.id))")
+        }.joined()
         // A step of an own action of a model holding this one runs on this model's struct and stores it back. A model
         // with effects marks its requests with `_swiftTLARequester`, which its `effects` member passes on.
         let fields = model.api.variables.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }.joined(separator: ", ")
@@ -287,13 +307,19 @@ extension SwiftEmitter {
             \(step)
         }
         \(inside)
+        \(try systemTakeInPlaceSource(hidden: hidden, slot: slot?.id, configured: configured))
+        \(authoredTurn)
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            \(released)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> \(model.typeName) {
             try Self._authoredModel(_execution\(configured))
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: \(model.typeName)) throws -> Self {
-            Self(execution: Snapshot(state: State(\(fields))\(noRequests))\(configured))
+            Self(execution: Snapshot(state: State(\(fields))\(stored))\(configured))
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: \(model.typeName), as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> \(model.typeName) {
@@ -1509,13 +1535,27 @@ extension SwiftEmitter {
             if Set(positions.map(\.0)).count < program.layout.controlLocations.count {
                 arms.append(#"default: Swift.preconditionFailure("The process stands at a location that is no step of its function.")"#)
             }
+            // A member whose turns run on its struct (`_authoredTurn`) stores where its process stands from the struct.
+            let turnsOnStruct = try !authoredTurnSource().isEmpty
+            let back = ordinal == 0 && process.family == nil && Set(positions.map(\.1)).count == positions.count
+                && turnsOnStruct ? """
+
+                    private static func _authoredLocation(_ position: \(model.surface.typeName).\(process.positions.name))
+                        -> _ControlLocation {
+                        switch position {
+                        \(positions.map { "case \($0.1): return .location\($0.0.ordinal)" }.joined(separator: "\n"))
+                        \(positions.count < process.positions.cases.count
+                            ? #"default: Swift.preconditionFailure("The process stands at a step it never reaches.")"# : "")
+                        }
+                    }
+                    """ : ""
             return """
             private static func _authoredPosition\(positionSuffix(of: ordinal))(_ location: _ControlLocation) -> \
             \(model.surface.typeName).\(process.positions.name) {
                 switch location {
                 \(arms.joined(separator: "\n"))
                 }
-            }
+            }\(back)
             """
         }.joined(separator: "\n")
     }

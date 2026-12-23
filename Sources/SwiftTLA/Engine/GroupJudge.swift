@@ -53,37 +53,32 @@ struct GroupJudge {
             }
         }
         typealias Declaration = Output
-        /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
-        /// one takes them right after each call into it returns; the machine takes a top model's after each step.
-        struct _ModelBinding: Sendable, SwiftTLA._OutputBinding {
-            var said: [Output] = []
-            init() {
+        /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
+        /// action of the model holding it calls requests as itself.
+        struct _ModelBinding {
+            private let _requester: SwiftTLA.TLAValue.IntegerLiteralType
+            private let _arriving: [SwiftTLA.TransitionEffectObservation]?
+            init(_requester: SwiftTLA.TLAValue.IntegerLiteralType, arriving: [SwiftTLA.TransitionEffectObservation]?) {
+                self._requester = _requester
+                self._arriving = arriving
             }
-            mutating func `fair`(`group` _arg0: Set<Int>) {
-        said.append(Output.`fair`(group: _arg0))
+            struct _Request {
+                let wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType
             }
-            mutating func `unfair`(`group` _arg0: Set<Int>) {
-                said.append(Output.`unfair`(group: _arg0))
-            }
-            mutating func `retry`(`group` _arg0: Set<Int>, `with` _arg1: Set<Int>) {
-                said.append(Output.`retry`(group: _arg0, with: _arg1))
-            }
-            static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
-                OutputRequests._observation(output)
-            }
-        }
-        /// One output as the checker and the wires carry it.
-        static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
-            switch output {
-            case .`fair`(group: let _arg0):
-        return SwiftTLA.TransitionEffectObservation(Output.`fair`(group: _arg0), named: "fair",
+            @discardableResult func `fair`(`group` _arg0: Set<Int>) -> _Request {
+        let request = SwiftTLA.TransitionEffectObservation(Output.`fair`(group: _arg0), named: "fair",
             fields: [.init("group", _arg0)])
-            case .`unfair`(group: let _arg0):
-                return SwiftTLA.TransitionEffectObservation(Output.`unfair`(group: _arg0), named: "unfair",
+        return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
+            }
+            @discardableResult func `unfair`(`group` _arg0: Set<Int>) -> _Request {
+                let request = SwiftTLA.TransitionEffectObservation(Output.`unfair`(group: _arg0), named: "unfair",
                     fields: [.init("group", _arg0)])
-            case .`retry`(group: let _arg0, with: let _arg1):
-                return SwiftTLA.TransitionEffectObservation(Output.`retry`(group: _arg0, with: _arg1), named: "retry",
+                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
+            }
+            @discardableResult func `retry`(`group` _arg0: Set<Int>, `with` _arg1: Set<Int>) -> _Request {
+                let request = SwiftTLA.TransitionEffectObservation(Output.`retry`(group: _arg0, with: _arg1), named: "retry",
                     fields: [.init("group", _arg0), .init("with", _arg1)])
+                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
             }
         }
         static func _output(_ request: SwiftTLA.TransitionEffectObservation) throws -> Output {
@@ -93,7 +88,7 @@ struct GroupJudge {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "6387faaa252a6e70cb2d560d3b215469276b017c07cb4484e16de0d1cd80d5f2"
+            "e2b3bd60a61d036d2bc306c3453e920e4829259af0e463071b88aa1d30578655"
         }
     }
     let nodeCount: Int
@@ -228,30 +223,12 @@ struct GroupJudge {
     }
 
     private var outputs: OutputRequests._ModelBinding {
-        get {
-            _swiftTLAOutputs
-        }
-        _modify {
-            yield &_swiftTLAOutputs
-        }
-    }
-
-    var _swiftTLAOutputs = OutputRequests._ModelBinding()
-
-    /// What the move into this state said, in order. Only the checker knows it: read it in an @Invariant.
-    var lastOutputs: [Output] {
-        guard let _arriving = _swiftTLAArriving else {
-            preconditionFailure("`lastOutputs` is what the move into this state said. Read it only in an @Invariant.")
-        }
-        return _arriving.map {
-            try! OutputRequests._output($0)
-        }
+        let _: OutputRequests.Declaration.Type = Output.self
+        return .init(_requester: _swiftTLARequester, arriving: _swiftTLAArriving)
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the `@Outputs` method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
@@ -464,8 +441,6 @@ struct GroupJudge {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`judge`(_group_7))
-                }, said: {
-                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
                 let candidate = Snapshot(state: State(), _value__swiftTLA_effects_0: _effects)
@@ -852,6 +827,12 @@ struct GroupJudge {
             (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_0: []), configuration: configuration), Self._effectObservations(in: _execution))
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> GroupJudge {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -912,7 +893,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("8536b9e70800f537cc61f8c5c7059c8c4c8e5d5ca1a9a28dcf8125270f4eae6b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6053f1f1d8c8af7fe8d40222b8074126c3905f2debd56e293b2975b7e31ba302", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -967,7 +948,4 @@ extension GroupJudge {
         self.`takes` = _swiftTLAConfiguration.`takes`
         self.`enabled` = _swiftTLAConfiguration.`enabled`
     }
-}
-
-extension GroupJudge: SwiftTLA._SaysOutputs {
 }

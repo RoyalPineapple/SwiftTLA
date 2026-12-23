@@ -33,7 +33,8 @@ extension SwiftBackend {
     ) throws -> [DeclSyntax] {
         let queries = SystemQueries(system, host: host, model: model, own: own)
         let calls = own?.calledOperations ?? [:]
-        let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls)
+        let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls,
+                                      inPlace: own?.surface.authoredStruct?.inPlaceSteps ?? [])
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember else {
             throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
@@ -81,7 +82,7 @@ extension SwiftBackend {
     }
 
     private static func systemSource(_ system: WiredSystemSyntax.System, host: TokenSyntax, sites: [String: String],
-                                     queries: SystemQueries, calls: [String: Set<String>]) throws -> String {
+                                     queries: SystemQueries, calls: [String: Set<String>], inPlace: Set<String>) throws -> String {
         let typeName = host.text
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
@@ -498,6 +499,8 @@ extension SwiftBackend {
         }
 
         let ownAction = system.own == nil ? "Never" : "OwnAction"
+        let direct = directRunSource(system, boxes: boxes, ownAction: ownAction, inPlace: inPlace, linked: linkedHandles,
+                                     copies: copies, wired: !wires.isEmpty)
         // A model without own actions keeps the protocol's answer: no check moves.
         var movedChecks = ""
         if !movedNames.isEmpty {
@@ -704,6 +707,8 @@ extension SwiftBackend {
                 -> [SwiftTLA.SystemMemberState] {
                 [\(stores.joined(separator: ",\n"))]
             }
+
+            \(direct)
         }
         """
     }
@@ -815,5 +820,52 @@ extension SwiftBackend {
         loads += "\nif let _pending = try _models._pendingDeliveries({ try \(typeName).Delivery(_member: $0, $1, $2) }) {\n"
             + "    _system._swiftTLAPendingDeliveries = _pending\n}"
         return (declarations, loads)
+    }
+}
+
+extension SwiftBackend {
+    /// How a running model with only `@Owned` members runs without the system machine (`SystemSpecification._direct`):
+    /// its own actions and its members' process turns are the author's methods, called on the author's struct the run
+    /// holds. A member turn goes through the member's property, whose accessor hands the turn's outputs to the model's
+    /// `@Outputs` method inside the same step. Only a step that runs in place qualifies: each refusal comes before the
+    /// step's first write, so a refused step leaves the struct as it was. Empty for a model with a `@Linked` member, a
+    /// dictionary of copies or a wire: those run on the system machine.
+    static func directRunSource(_ system: WiredSystemSyntax.System, boxes: [(handle: String, machine: String)], ownAction: String,
+                                inPlace: Set<String>, linked: Set<String>, copies: Set<String>, wired: Bool) -> String {
+        guard !wired, linked.isEmpty, copies.isEmpty, system.own?.hasProcess != true, !system.members.isEmpty else { return "" }
+        func name(_ identifier: String) -> String { "`" + identifier + "`" }
+        let ownRole = WiredSystemSyntax.ownRole
+        let own = system.passthroughs.filter { $0.memberHandle == ownRole }.map { passthrough in
+            "case .\(name(WiredSystemSyntax.inputCaseName(passthrough.publicName)))(let _own): return _own"
+        }
+        let actions = system.own?.actions ?? []
+        // A model none of whose own actions runs in place takes every input on the system machine.
+        guard actions.contains(where: inPlace.contains) else { return "" }
+        let performs = actions.filter(inPlace.contains).map { action in
+            "case .\(name(action)): try perform(_action, moving: movedChecks(of: _action).count, on: &_model)\nreturn true"
+        } + (actions.allSatisfy(inPlace.contains) ? [] : ["default: return false"])
+        let turns = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
+            "case \(position): return try \(member.machine)._authoredTurn(_number, on: &_model.\(name(member.handle)))"
+        }
+        return """
+            @_documentation(visibility: internal)
+            public static let _direct: SwiftTLA.DirectRun<Self>? = SwiftTLA.DirectRun(
+                ownAction: { _action in
+                    switch _action {
+                    \((own + ["default: return nil"]).joined(separator: "\n"))
+                    }
+                },
+                perform: { (_action: \(ownAction), _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    switch _action {
+                    \(performs.joined(separator: "\n"))
+                    }
+                },
+                turn: { (_box: SwiftTLA.TLAValue.IntegerLiteralType, _number: SwiftTLA.TLAValue.IntegerLiteralType, _model: inout Model)
+                    throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+                    switch _box {
+                    \((turns + ["default: return nil"]).joined(separator: "\n"))
+                    }
+                })
+            """
     }
 }

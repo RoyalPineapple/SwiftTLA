@@ -48,37 +48,32 @@ struct ClaimResolution {
             }
         }
         typealias Declaration = Output
-        /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
-        /// one takes them right after each call into it returns; the machine takes a top model's after each step.
-        struct _ModelBinding: Sendable, SwiftTLA._OutputBinding {
-            var said: [Output] = []
-            init() {
+        /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
+        /// action of the model holding it calls requests as itself.
+        struct _ModelBinding {
+            private let _requester: SwiftTLA.TLAValue.IntegerLiteralType
+            private let _arriving: [SwiftTLA.TransitionEffectObservation]?
+            init(_requester: SwiftTLA.TLAValue.IntegerLiteralType, arriving: [SwiftTLA.TransitionEffectObservation]?) {
+                self._requester = _requester
+                self._arriving = arriving
             }
-            mutating func `violation`() {
-        said.append(Output.`violation`)
+            struct _Request {
+                let wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType
             }
-            mutating func `goal`() {
-                said.append(Output.`goal`)
-            }
-            mutating func `keepGoing`() {
-                said.append(Output.`keepGoing`)
-            }
-            static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
-                OutputRequests._observation(output)
-            }
-        }
-        /// One output as the checker and the wires carry it.
-        static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
-            switch output {
-            case .`violation`:
-        return SwiftTLA.TransitionEffectObservation(Output.`violation`, named: "violation",
+            @discardableResult func `violation`() -> _Request {
+        let request = SwiftTLA.TransitionEffectObservation(Output.`violation`, named: "violation",
             fields: [])
-            case .`goal`:
-                return SwiftTLA.TransitionEffectObservation(Output.`goal`, named: "goal",
+        return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
+            }
+            @discardableResult func `goal`() -> _Request {
+                let request = SwiftTLA.TransitionEffectObservation(Output.`goal`, named: "goal",
                     fields: [])
-            case .`keepGoing`:
-                return SwiftTLA.TransitionEffectObservation(Output.`keepGoing`, named: "keepGoing",
+                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
+            }
+            @discardableResult func `keepGoing`() -> _Request {
+                let request = SwiftTLA.TransitionEffectObservation(Output.`keepGoing`, named: "keepGoing",
                     fields: [])
+                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
             }
         }
         static func _output(_ request: SwiftTLA.TransitionEffectObservation) throws -> Output {
@@ -88,7 +83,7 @@ struct ClaimResolution {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "6bc322271d8882ec387834d9188c6b6bbef23948acf8a6b7ce090581e962a6cc"
+            "e215bb08a83eb12011c2a68700dbf08cf567b0d57a70c83ceea2fc12999f0a25"
         }
     }
 
@@ -159,30 +154,12 @@ struct ClaimResolution {
     }
 
     private var outputs: OutputRequests._ModelBinding {
-        get {
-            _swiftTLAOutputs
-        }
-        _modify {
-            yield &_swiftTLAOutputs
-        }
-    }
-
-    var _swiftTLAOutputs = OutputRequests._ModelBinding()
-
-    /// What the move into this state said, in order. Only the checker knows it: read it in an @Invariant.
-    var lastOutputs: [Output] {
-        guard let _arriving = _swiftTLAArriving else {
-            preconditionFailure("`lastOutputs` is what the move into this state said. Read it only in an @Invariant.")
-        }
-        return _arriving.map {
-            try! OutputRequests._output($0)
-        }
+        let _: OutputRequests.Declaration.Type = Output.self
+        return .init(_requester: _swiftTLARequester, arriving: _swiftTLAArriving)
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the `@Outputs` method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
     public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
@@ -404,8 +381,6 @@ struct ClaimResolution {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`start`(violations: _violations_1, goals: _goals_3))
-                }, said: {
-                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
                 let candidate = Snapshot(state: State(stopOnViolation: _next.stopOnViolation, stopOnReachability: _next.stopOnReachability, pending: _next.pending), _value__swiftTLA_effects_3: _effects)
@@ -431,8 +406,6 @@ struct ClaimResolution {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`resolve`(reached: _reached_9, failed: _failed_11))
-                }, said: {
-                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
                 let candidate = Snapshot(state: State(stopOnViolation: _next.stopOnViolation, stopOnReachability: _next.stopOnReachability, pending: _next.pending), _value__swiftTLA_effects_3: _effects)
@@ -873,6 +846,12 @@ struct ClaimResolution {
             (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_3: [])), Self._effectObservations(in: _execution))
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ClaimResolution {
             try Self._authoredModel(_execution)
@@ -945,7 +924,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("914ff418a0d96a3873cb2d6f56be9fa0e283b9ca96187842026958a2d4d5d88a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2a48ea659245c9891254cb621ec275f51dd7c597784ab917f221a4ca2ff551ee", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -997,7 +976,4 @@ extension ClaimResolution {
         self.`stopOnReachability` = _swiftTLAState.`stopOnReachability`
         self.`pending` = _swiftTLAState.`pending`
     }
-}
-
-extension ClaimResolution: SwiftTLA._SaysOutputs {
 }
