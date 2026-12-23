@@ -16,21 +16,21 @@ Reached
   Depth: 46
 
 Trace
-  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.buzzers: [DeliMenu.Buzzer.five: Chapter02.PatientTill.BuzzerState.onRack, DeliMenu.Buzzer.four: Chapter02.PatientTill.BuzzerState.onRack, DeliMenu.Buzzer.two: Chapter02.PatientTill.BuzzerState.onRack, DeliMenu.Buzzer.one: Chapter02.PatientTill.BuzzerState.onRack, DeliMenu.Buzzer.three: Chapter02.PatientTill.BuzzerState.onRack], self.rack: [one, two, three, four, five], self.toGoWindow: []
+  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.buzzers: [one: onRack, two: onRack, three: onRack, four: onRack, five: onRack], self.rack: [one, two, three, four, five], self.toGoWindow: []
      in flight: none
-  1. self.order(item: DeliMenu.MenuItem.blt) (Chapter02/PatientTill.swift:32:5): kitchen.inputs waiting: [] → [accept(1, "blt")], self.buzzers: [DeliMenu.Buzzer.five: Chapter02.PatientTill.BuzzerState.onRack, DeliMenu.Buzzer.four: Chapter02.PatientTill.BuzzerState.onRack, DeliMenu.Buzzer.two: Chapter02.PatientTill.BuzzerState.onRack, DeliMenu.Buzzer.one: Chapter02.PatientTill.BuzzerState.onRack, DeliMenu.Buzzer.three: Chapter02.PatientTill.BuzzerState.onRack] → [DeliMenu.Buzzer.five: Chapter02.PatientTill.BuzzerState.onRack, DeliMenu.Buzzer.four: Chapter02.PatientTill.BuzzerState.onRack, DeliMenu.Buzzer.two: Chapter02.PatientTill.BuzzerState.onRack, DeliMenu.Buzzer.one: Chapter02.PatientTill.BuzzerState.out(ordered: DeliMenu.MenuItem.blt), DeliMenu.Buzzer.three: Chapter02.PatientTill.BuzzerState.onRack], self.rack: [one, two, three, four, five] → [two, three, four, five]
-     queued self.accept(1, "blt") → kitchen
-     in flight: self.accept(1, "blt") → kitchen
-  2. deliver to kitchen.accept (Chapter02/Till.swift:33:5): kitchen.inputs waiting: [accept(1, "blt")] → [], kitchen.tickets: [] → [Ticket(number: one, item: blt)]
-     delivered self.accept(1, "blt") → kitchen
+  1. self.order(item: blt) (Chapter02/PatientTill.swift:32:5): kitchen.inputs waiting: [] → [accept(number: one, item: blt)], self.buzzers: [one: onRack, two: onRack, three: onRack, four: onRack, five: onRack] → [one: out(ordered: blt), two: onRack, three: onRack, four: onRack, five: onRack], self.rack: [one, two, three, four, five] → [two, three, four, five]
+     queued self.accept(number: one, item: blt) → kitchen
+     in flight: self.accept(number: one, item: blt) → kitchen
+  2. deliver to kitchen.accept (Chapter02/Till.swift:33:5): kitchen.inputs waiting: [accept(number: one, item: blt)] → [], kitchen.tickets: [] → [Ticket(number: one, item: blt)]
+     delivered self.accept(number: one, item: blt) → kitchen
      in flight: none
   3. kitchen.prepare (Chapter02/Till.swift:45:5): kitchen.grill: empty → cooking(ticket: Ticket(number: one, item: blt))
      in flight: none
-  4. kitchen.call (Chapter02/Till.swift:50:5): kitchen.grill: cooking(ticket: Ticket(number: one, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(1, "blt")], kitchen.tickets: [Ticket(number: one, item: blt)] → []
-     queued kitchen.ready(1, "blt") → self
-     in flight: kitchen.ready(1, "blt") → self
-  5. handle self.receive (Chapter02/PatientTill.swift:41:5) for kitchen.ready(1, "blt") → self: kitchen.outputs waiting: [ready(1, "blt")] → [], self.toGoWindow: [] → [Sandwich(number: one, item: blt)]  ← the cycle starts here
-     delivered kitchen.ready(1, "blt") → self
+  4. kitchen.call (Chapter02/Till.swift:50:5): kitchen.grill: cooking(ticket: Ticket(number: one, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(number: one, item: blt)], kitchen.tickets: [Ticket(number: one, item: blt)] → []
+     queued kitchen.ready(number: one, item: blt) → self
+     in flight: kitchen.ready(number: one, item: blt) → self
+  5. handle self.receive (Chapter02/PatientTill.swift:41:5) for kitchen.ready(number: one, item: blt) → self: kitchen.outputs waiting: [ready(number: one, item: blt)] → [], self.toGoWindow: [] → [Sandwich(number: one, item: blt)]  ← the cycle starts here
+     delivered kitchen.ready(number: one, item: blt) → self
      in flight: none
   6. the state stays: no field changed
      in flight: none

@@ -28,12 +28,12 @@ Here is a kitchen with a [mistake](Sources/02/PileTill.swift) in it.
 The cook always takes the newest ticket. We [ordered our two sandwiches a hundred times](Sources/02/TryThePile.swift) on real actors, listened for the buzzers, and picked up my grilled cheese before your BLT. Here is [the tally](Reports/02/trials.txt).
 
 ```text
-Both buzzers before the first call: 91 of 100
+Both buzzers before the first call: 50 of 100
 Called out of order: 1 of 100
 Wrong sandwich at pickup: 0 of 100
 ```
 
-We broke the kitchen and it went wrong once. [Another hundred lunches](Reports/02/trials-repeat.txt) went wrong twice. On a different machine it may not go wrong at all. A bug like this gets into a release because it hides in exactly this way.
+We broke the kitchen and it went wrong once. [Another hundred lunches](Reports/02/trials-repeat.txt) didn’t go wrong at all. A bug like this gets into a release because it hides in exactly this way.
 
 Here is the rule we wanted to test. While the cook is making a sandwich, the ticket on the grill must be the oldest ticket in the queue.
 
@@ -61,8 +61,8 @@ Reached
 Here are the last two steps of [the trace](Reports/02/number.txt). Watch the ticket numbers.
 
 ```text
-  4. deliver to kitchen.accept ... kitchen.tickets: [Ticket(number: one, item: blt)] → [Ticket(number: one, item: blt), Ticket(number: two, item: blt)]
-  5. kitchen.prepare (Chapter02/PileTill.swift:35:5): kitchen.grill: empty → cooking(ticket: Ticket(number: two, item: blt))
+  4. deliver to kitchen.accept (Chapter02/PileTill.swift:21:5): kitchen.inputs waiting: [accept(number: two, item: blt)] → [], kitchen.tickets: [Ticket(number: one, item: blt)] → [Ticket(number: one, item: blt), Ticket(number: two, item: blt)]
+  5. kitchen.prepare (Chapter02/PileTill.swift:33:5): kitchen.grill: empty → cooking(ticket: Ticket(number: two, item: blt))
 ```
 
 We both ordered BLTs. The cook took my ticket while yours was still at the front of the queue. If we only checked the filling, we would never catch me cutting in line.
@@ -274,7 +274,7 @@ sequenceDiagram
 The trace ends with the sandwich in the window.
 
 ```text
-  7. handle self.receive ... self.toGoWindow: [] → [Sandwich(number: one, item: grilledCheese)]
+  7. handle self.receive (Chapter02/MixedTill.swift:90:5) for kitchen.ready(number: one, item: grilledCheese) → self: kitchen.outputs waiting: [ready(number: one, item: grilledCheese)] → [], self.toGoWindow: [] → [Sandwich(number: one, item: grilledCheese)]
 ```
 
 There is our opening lunch with one change. Buzzer 1 goes off, and the sandwich with a 1 on it is a grilled cheese. You ordered a BLT.
@@ -389,7 +389,7 @@ Checked
 ```text
 PatientTill violated buzzerOneReturns.
 ...
-  5. handle self.receive ... self.toGoWindow: [] → [Sandwich(number: one, item: blt)]  ← the cycle starts here
+  5. handle self.receive (Chapter02/PatientTill.swift:41:5) for kitchen.ready(number: one, item: blt) → self: kitchen.outputs waiting: [ready(number: one, item: blt)] → [], self.toGoWindow: [] → [Sandwich(number: one, item: blt)]  ← the cycle starts here
   6. the state stays: no field changed
   From state 5 on, nothing happens: the state stays as it is forever.
 ```

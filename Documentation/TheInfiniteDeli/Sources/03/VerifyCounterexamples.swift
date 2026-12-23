@@ -9,5 +9,7 @@ import Testing
     }
     let bad = try #require(failure)
     #expect(bad.claims.values.contains(.violated))
-    print("BEGIN stale\n\(bad)\nEND stale")
+    print("BEGIN stale")
+    for line in String(describing: bad).split(separator: "\n", omittingEmptySubsequences: false) { print(line) }
+    print("END stale")
 }

@@ -107,17 +107,17 @@ Reached
 [Four steps](Reports/03/stale.txt). Here are the messages, without the state.
 
 ```text
-  1. self.order(item: DeliMenu.MenuItem.reuben) (Chapter03/StaleTill.swift:69:5)
-     queued self.take(1, "reuben") → inventory
-  2. self.order(item: DeliMenu.MenuItem.reuben) (Chapter03/StaleTill.swift:69:5)
-     queued self.take(2, "reuben") → inventory
+  1. self.order(item: reuben) (Chapter03/StaleTill.swift:69:5)
+     queued self.take(number: one, item: reuben) → inventory
+  2. self.order(item: reuben) (Chapter03/StaleTill.swift:69:5)
+     queued self.take(number: two, item: reuben) → inventory
   3. deliver to inventory.take (Chapter03/StaleTill.swift:16:5)
-     delivered self.take(1, "reuben") → inventory
-     queued inventory.taken(1, "reuben") → self
-     queued inventory.ranOut("reuben") → self
+     delivered self.take(number: one, item: reuben) → inventory
+     queued inventory.taken(number: one, item: reuben) → self
+     queued inventory.ranOut(item: reuben) → self
   4. deliver to inventory.take (Chapter03/StaleTill.swift:16:5)
-     delivered self.take(2, "reuben") → inventory
-     queued inventory.taken(2, "reuben") → self
+     delivered self.take(number: two, item: reuben) → inventory
+     queued inventory.taken(number: two, item: reuben) → self
 ```
 
 After step 4 the inventory has −1 Reubens.

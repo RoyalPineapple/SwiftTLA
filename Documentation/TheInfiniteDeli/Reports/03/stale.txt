@@ -17,20 +17,20 @@ Reached
   Depth: 5
 
 Trace
-  0. start: inventory.inputs waiting: [], inventory.onHand: [DeliMenu.MenuItem.hotDog: 1, DeliMenu.MenuItem.grilledCheese: 1, DeliMenu.MenuItem.reuben: 1, DeliMenu.MenuItem.blt: 1], inventory.outputs waiting: [], kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.buzzers: [DeliMenu.Buzzer.five: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.two: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.one: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.three: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.four: Chapter03.StaleTill.BuzzerState.onRack], self.rack: [one, two, three, four, five], self.soldOut: [], self.toGoWindow: []
+  0. start: inventory.inputs waiting: [], inventory.onHand: [blt: 1, grilledCheese: 1, reuben: 1, hotDog: 1], inventory.outputs waiting: [], kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.buzzers: [one: onRack, two: onRack, three: onRack, four: onRack, five: onRack], self.rack: [one, two, three, four, five], self.soldOut: [], self.toGoWindow: []
      in flight: none
-  1. self.order(item: DeliMenu.MenuItem.reuben) (Chapter03/StaleTill.swift:69:5): inventory.inputs waiting: [] → [take(1, "reuben")], self.buzzers: [DeliMenu.Buzzer.five: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.two: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.one: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.three: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.four: Chapter03.StaleTill.BuzzerState.onRack] → [DeliMenu.Buzzer.five: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.two: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.one: Chapter03.StaleTill.BuzzerState.out(ordered: DeliMenu.MenuItem.reuben), DeliMenu.Buzzer.three: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.four: Chapter03.StaleTill.BuzzerState.onRack], self.rack: [one, two, three, four, five] → [two, three, four, five]
-     queued self.take(1, "reuben") → inventory
-     in flight: self.take(1, "reuben") → inventory
-  2. self.order(item: DeliMenu.MenuItem.reuben) (Chapter03/StaleTill.swift:69:5): inventory.inputs waiting: [take(1, "reuben")] → [take(1, "reuben"), take(2, "reuben")], self.buzzers: [DeliMenu.Buzzer.five: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.two: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.one: Chapter03.StaleTill.BuzzerState.out(ordered: DeliMenu.MenuItem.reuben), DeliMenu.Buzzer.three: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.four: Chapter03.StaleTill.BuzzerState.onRack] → [DeliMenu.Buzzer.five: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.two: Chapter03.StaleTill.BuzzerState.out(ordered: DeliMenu.MenuItem.reuben), DeliMenu.Buzzer.one: Chapter03.StaleTill.BuzzerState.out(ordered: DeliMenu.MenuItem.reuben), DeliMenu.Buzzer.three: Chapter03.StaleTill.BuzzerState.onRack, DeliMenu.Buzzer.four: Chapter03.StaleTill.BuzzerState.onRack], self.rack: [two, three, four, five] → [three, four, five]
-     queued self.take(2, "reuben") → inventory
-     in flight: self.take(1, "reuben") → inventory, self.take(2, "reuben") → inventory
-  3. deliver to inventory.take (Chapter03/StaleTill.swift:16:5): inventory.inputs waiting: [take(1, "reuben"), take(2, "reuben")] → [take(2, "reuben")], inventory.onHand: [DeliMenu.MenuItem.hotDog: 1, DeliMenu.MenuItem.grilledCheese: 1, DeliMenu.MenuItem.reuben: 1, DeliMenu.MenuItem.blt: 1] → [DeliMenu.MenuItem.hotDog: 1, DeliMenu.MenuItem.grilledCheese: 1, DeliMenu.MenuItem.reuben: 0, DeliMenu.MenuItem.blt: 1], inventory.outputs waiting: [] → [taken(1, "reuben"), ranOut("reuben")]
-     delivered self.take(1, "reuben") → inventory
-     queued inventory.taken(1, "reuben") → self
-     queued inventory.ranOut("reuben") → self
-     in flight: inventory.taken(1, "reuben") → self, inventory.ranOut("reuben") → self, self.take(2, "reuben") → inventory
-  4. deliver to inventory.take (Chapter03/StaleTill.swift:16:5): inventory.inputs waiting: [take(2, "reuben")] → [], inventory.onHand: [DeliMenu.MenuItem.hotDog: 1, DeliMenu.MenuItem.grilledCheese: 1, DeliMenu.MenuItem.reuben: 0, DeliMenu.MenuItem.blt: 1] → [DeliMenu.MenuItem.hotDog: 1, DeliMenu.MenuItem.grilledCheese: 1, DeliMenu.MenuItem.reuben: -1, DeliMenu.MenuItem.blt: 1], inventory.outputs waiting: [taken(1, "reuben"), ranOut("reuben")] → [taken(1, "reuben"), ranOut("reuben"), taken(2, "reuben")]
-     delivered self.take(2, "reuben") → inventory
-     queued inventory.taken(2, "reuben") → self
-     in flight: inventory.taken(1, "reuben") → self, inventory.ranOut("reuben") → self, inventory.taken(2, "reuben") → self
+  1. self.order(item: reuben) (Chapter03/StaleTill.swift:69:5): inventory.inputs waiting: [] → [take(number: one, item: reuben)], self.buzzers: [one: onRack, two: onRack, three: onRack, four: onRack, five: onRack] → [one: out(ordered: reuben), two: onRack, three: onRack, four: onRack, five: onRack], self.rack: [one, two, three, four, five] → [two, three, four, five]
+     queued self.take(number: one, item: reuben) → inventory
+     in flight: self.take(number: one, item: reuben) → inventory
+  2. self.order(item: reuben) (Chapter03/StaleTill.swift:69:5): inventory.inputs waiting: [take(number: one, item: reuben)] → [take(number: one, item: reuben), take(number: two, item: reuben)], self.buzzers: [one: out(ordered: reuben), two: onRack, three: onRack, four: onRack, five: onRack] → [one: out(ordered: reuben), two: out(ordered: reuben), three: onRack, four: onRack, five: onRack], self.rack: [two, three, four, five] → [three, four, five]
+     queued self.take(number: two, item: reuben) → inventory
+     in flight: self.take(number: one, item: reuben) → inventory, self.take(number: two, item: reuben) → inventory
+  3. deliver to inventory.take (Chapter03/StaleTill.swift:16:5): inventory.inputs waiting: [take(number: one, item: reuben), take(number: two, item: reuben)] → [take(number: two, item: reuben)], inventory.onHand: [blt: 1, grilledCheese: 1, reuben: 1, hotDog: 1] → [blt: 1, grilledCheese: 1, reuben: 0, hotDog: 1], inventory.outputs waiting: [] → [taken(number: one, item: reuben), ranOut(item: reuben)]
+     delivered self.take(number: one, item: reuben) → inventory
+     queued inventory.taken(number: one, item: reuben) → self
+     queued inventory.ranOut(item: reuben) → self
+     in flight: inventory.taken(number: one, item: reuben) → self, inventory.ranOut(item: reuben) → self, self.take(number: two, item: reuben) → inventory
+  4. deliver to inventory.take (Chapter03/StaleTill.swift:16:5): inventory.inputs waiting: [take(number: two, item: reuben)] → [], inventory.onHand: [blt: 1, grilledCheese: 1, reuben: 0, hotDog: 1] → [blt: 1, grilledCheese: 1, reuben: -1, hotDog: 1], inventory.outputs waiting: [taken(number: one, item: reuben), ranOut(item: reuben)] → [taken(number: one, item: reuben), ranOut(item: reuben), taken(number: two, item: reuben)]
+     delivered self.take(number: two, item: reuben) → inventory
+     queued inventory.taken(number: two, item: reuben) → self
+     in flight: inventory.taken(number: one, item: reuben) → self, inventory.ranOut(item: reuben) → self, inventory.taken(number: two, item: reuben) → self
