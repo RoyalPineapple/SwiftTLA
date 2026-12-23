@@ -838,7 +838,7 @@ struct IREvaluator: Sendable {
                      .tupleTail, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .recordLiteral, .variantLiteral, .recordAccess, .domain,
                      .sequenceFromSet, .sequenceFromFunction, .setSum, .functionSet, .randomSubset, .randomElement:
                     schedule(expression.operation, expression.children)
-                case .tupleReplacing, .tupleSwapping:
+                case .tupleInserting, .tupleReplacing, .tupleSwapping:
                     schedule(expression.operation, expression.children)
 
                 }
@@ -1048,6 +1048,13 @@ extension CompiledOperation {
             let tuple = try sequenceElements(from: popValue(from: &values))
             values.append(.tuple(try nativeOperation {
                 try _NativeMachineOperations.sequencePrefix(tuple, length: length)
+            }))
+        case .tupleInserting:
+            let inserted = try popValue(from: &values)
+            let index = try integer(popValue(from: &values))
+            let tuple = try sequenceElements(from: popValue(from: &values))
+            values.append(.tuple(try nativeOperation {
+                try _NativeMachineOperations.sequenceInserting(tuple, at: index, value: inserted)
             }))
         case .tupleReplacing:
             let replacement = try popValue(from: &values)

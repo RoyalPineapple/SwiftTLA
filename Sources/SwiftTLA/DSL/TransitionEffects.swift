@@ -82,7 +82,18 @@ public struct TransitionEffectObservation: Hashable, Sendable {
         hasher.combine(arguments)
     }
 
-    var signature: String { baseName + "(" + arguments.map { $0.label + ":" }.joined() + ")" }
+    /// The message as Swift writes it. A door message carries its action; an output has its case and labeled values.
+    /// An answer names its call as the author wrote it: `inputs` gives the formal name of each action by that name.
+    func swiftText(inputs: [String: String] = [:]) -> String {
+        if LinkedDoorSend.isDoorMessage(self) { return _reportValue(output) }
+        if baseName.hasPrefix("_return_"), let result = arguments.first {
+            let operation = String(baseName.dropFirst("_return_".count))
+            let name = inputs.first { $0.value == operation }?.key ?? operation
+            return name + " returned " + _reportValue(result.value)
+        }
+        guard !arguments.isEmpty else { return baseName }
+        return baseName + "(" + arguments.map { $0.label + ": " + _reportValue($0.value) }.joined(separator: ", ") + ")"
+    }
 
     @_documentation(visibility: internal)
     public var formalValue: TLAValue {

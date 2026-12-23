@@ -2317,13 +2317,13 @@ struct SystemScheduling {
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .enabledStepRuns) {
                 var _temporalMembers17: [TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = []
-                for ___binder_4_1_81_0_4_0_1_0_s0_251 in (try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                for ___binder_4_1_81_0_4_0_1_0_s0_251 in SwiftTLA._claimIds((try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                     let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
+                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                     return _arithmetic2
-                            }()))) {
-                    for ___binder_4_1_81_0_4_0_1_1_s0_252 in [false, true] {
+                                }())))) {
+                    for ___binder_4_1_81_0_4_0_1_1_s0_252 in SwiftTLA._claimIds([false, true]) {
                         _temporalMembers17.append(SwiftTLA._authoredTemporalCondition(.leadsTo(false, false)) { [configuration, ___binder_4_1_81_0_4_0_1_0_s0_251, ___binder_4_1_81_0_4_0_1_1_s0_252] state, nextState in
                                 try Self._temporal17(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_81_0_4_0_1_0_s0_251: ___binder_4_1_81_0_4_0_1_0_s0_251, ___binder_4_1_81_0_4_0_1_1_s0_252: ___binder_4_1_81_0_4_0_1_1_s0_252)
                             })
@@ -2338,13 +2338,13 @@ struct SystemScheduling {
             var result: [Property: [SwiftTLA.TLAValue.StringLiteralType]] = [:]
             if SwiftTLA._nativeSetContains(checking, .enabledStepRuns) {
                 var _ids: [SwiftTLA.TLAValue.StringLiteralType] = []
-                for ___binder_4_1_81_0_4_0_1_0_s0_251 in (try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                for ___binder_4_1_81_0_4_0_1_0_s0_251 in SwiftTLA._claimIds((try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                     let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
+                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                     return _arithmetic2
-                            }()))) {
-                    for ___binder_4_1_81_0_4_0_1_1_s0_252 in [false, true] {
+                                }())))) {
+                    for ___binder_4_1_81_0_4_0_1_1_s0_252 in SwiftTLA._claimIds([false, true]) {
                         _ids.append([SwiftTLA._reportValue(___binder_4_1_81_0_4_0_1_0_s0_251), SwiftTLA._reportValue(___binder_4_1_81_0_4_0_1_1_s0_252)].joined(separator: ", "))
                     }
                 }
@@ -3105,7 +3105,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("79e318120874a4f341b9493d1916d7e31031867db5dbdadd65195f04f0c033df", _build, [])
+        return ("b20b7c0860d1796882943f1f08bccae8191928ca04baa86f284a207ba4a92e52", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -78,7 +78,7 @@ struct WiredSystemTests {
         var renamed = try RenamedSplit.Interleaving.makeMachine()
         var context = CheckingContext(registers: RenamedSplit.Interleaving.CheckingRegisters())
         let start = try renamed.steps(checking: &context).filter { $0.action == .start }
-        #expect(start.map { $0.outputs.map(\.signature) } == [["done()"]])
+        #expect(start.map { $0.outputs.map { $0.swiftText() } } == [["done"]])
         #expect(try renamed.send(.start) == [.done])
     }
 

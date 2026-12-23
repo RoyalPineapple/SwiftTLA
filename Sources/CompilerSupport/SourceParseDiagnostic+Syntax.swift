@@ -11,8 +11,7 @@ extension SourceParseDiagnostic {
         nextSafeAction: String = "Rewrite this declaration or expression using supported SwiftTLA model syntax.",
         replacementExpression: String? = nil
     ) {
-        let fragment = replacementExpression == nil
-            ? source.description.trimmingCharacters(in: .whitespacesAndNewlines) : source.trimmedDescription
+        let fragment = source.trimmedDescription
         self.init(
             code: nil,
             message: message,
