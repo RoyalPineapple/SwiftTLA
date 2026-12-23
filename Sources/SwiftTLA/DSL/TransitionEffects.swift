@@ -116,10 +116,6 @@ package struct TransitionEffectCall {
     package var append: AlgorithmStatementModel {
         .set(target: .root(Self.root), value: .tupleAppend(.variable(Self.root), value))
     }
-
-    package var wasOnlyRequest: StateExpr {
-        .equal(.variable(Self.root), .tupleLiteral([value]))
-    }
 }
 
 /// The answer contributes to outcome identity only until the wire takes it.
