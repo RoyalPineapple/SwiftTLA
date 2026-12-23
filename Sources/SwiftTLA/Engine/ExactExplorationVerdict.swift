@@ -508,8 +508,14 @@ package struct ExactExplorationVerdict {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1121,7 +1127,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("60b70e8d058a185a042fb635a71733be52d038e4898422f2229848ac4289a454", _build, [])
+        return ("e28c6d478145141c0cdfd467a826e7d6a7edd1c0304a30bd2dcdd467dd997e93", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

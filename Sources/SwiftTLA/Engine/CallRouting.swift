@@ -330,8 +330,14 @@ struct CallRouting {
             }
         }
         public static func makeMachine() throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution)
         }
         public static func makeMachine(_ initial: State) throws -> Self {
@@ -1381,7 +1387,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("2b559e1cec54f91b8cd47e832ba1bc61814c4f6de23cffda291d40e29dd6d2e5", _build, [CallSlot.self, CallSlot.self])
+        return ("b7feb20d4665ef444ac398a5c368ba48ba116d87508db7a8db2e8e1de4d2bbaa", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
