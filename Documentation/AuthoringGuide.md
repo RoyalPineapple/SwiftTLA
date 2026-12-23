@@ -1,6 +1,8 @@
 # SwiftTLA authoring guide
 
-Write your state machine in Swift. Check it. Ship it. This guide walks through every SwiftTLA word: what it means, the rules, and a small example. Spoiler: it’s mostly just Swift.
+**SwiftTLA brings the Temporal Logic of Actions to Swift.** Describe what your app can do and what must stay true, in ordinary Swift. We check our answers against TLA+, the industry standard.
+
+A check covers every state within the sizes you choose. This guide walks through every SwiftTLA word: what it means, the rules, and a small example. Spoiler: it’s mostly just Swift.
 
 ## @TLAModel
 
