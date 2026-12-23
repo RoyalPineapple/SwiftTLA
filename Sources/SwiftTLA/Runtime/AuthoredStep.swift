@@ -161,7 +161,7 @@ public func _assertionHolds<Model>(_ site: Int, in model: Model, _ step: (inout 
     try _forEachAuthoredSuccessor(of: model, { model in
         do { try step(&model) } catch let failure as AssertionFailure {
             if failure.site == site { holds = false }
-            throw Refused()
+            throw Refused(reason: "An assert on this path fails")
         }
     }, requests: { _, _ in })
     return holds
@@ -176,7 +176,7 @@ public func _assertionsHold<Model>(on model: Model, _ copy: (inout Model) throws
     do {
         try _AuthoredEffectLog.$current.withValue(_AuthoredEffectLog()) { try copy(&scratch) }
     } catch is AssertionFailure {
-        throw Refused()
+        throw Refused(reason: "An assert on this path fails")
     }
     ChoiceScript.current?.replay()
 }

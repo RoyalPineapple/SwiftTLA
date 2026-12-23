@@ -48,7 +48,7 @@ struct PublicDispatchAgreementTests {
             var app = entry
             switch snapshots.count {
             case 0:
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try app.send(action) }
+                #expect { try app.send(action) } throws: { isRefusal($0) }
                 #expect(app.snapshot == before)
             case 1:
                 try app.send(action)

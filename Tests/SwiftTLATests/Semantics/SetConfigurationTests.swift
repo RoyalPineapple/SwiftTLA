@@ -23,7 +23,7 @@ struct SetConfigurationTests {
             var machine = try #require(scenario.initialMachines().first)
             let transitionBefore = machine.state
             let snapshot = machine.snapshot
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.adopt) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "adopt is a step inside the model, not an input")) { try machine.send(.adopt) }
             #expect(machine.snapshot == snapshot)
             try machine.step(.adopt)
             let selected: Set<Int> = machine.state.selected

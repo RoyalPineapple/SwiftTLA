@@ -117,3 +117,29 @@ struct Spinner {
         turn = turn == 2 ? 0 : turn + 1
     }
 }
+
+/// A deli whose `#when`s say why they refuse: an application sees the reason when a step is refused.
+@TLAModel
+struct ReasonDeli {
+    fileprivate(set) var lastTicket = 0
+    fileprivate(set) var made: Set<Int> = []
+    fileprivate(set) var collected: Set<Int> = []
+
+    @Action mutating func order() throws {
+        try #when(lastTicket < 2)
+        lastTicket += 1
+    }
+
+    @Action mutating func make(@In(1...2) number: Int) throws {
+        try #when(number <= lastTicket, "That ticket has not been bought")
+        try #when(!made.contains(number), "Sandwich is already made")
+        made.insert(number)
+    }
+
+    @Action mutating func collect(@In(1...2) number: Int) throws {
+        try #when(made.contains(number) && !collected.contains(number), "Sandwich isn’t ready")
+        collected.insert(number)
+    }
+
+    @Invariant var collectedWereMade: Bool { collected.isSubset(of: made) }
+}

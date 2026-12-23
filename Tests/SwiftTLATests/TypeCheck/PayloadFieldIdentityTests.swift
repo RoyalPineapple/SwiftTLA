@@ -14,11 +14,14 @@ extension ExecutableFieldIdentityTests {
         let registered: Counter.Action = .raise(to: 2)
         #expect(try first.enabledActions() == [registered])
         #expect(try first.formalCall(for: registered) == FormalActionCall(name: "Raise", arguments: [.int(2)]))
-        for rejected in [Counter.Action.raise(to: 1), .raise(to: 3)] {
+        let refusals: [(action: Counter.Action, reason: String)] = [
+            (.raise(to: 1), "value == 0 && target > 1 does not hold"), (.raise(to: 3), "target is not one of its @In values")
+        ]
+        for (rejected, reason) in refusals {
             #expect(try first.isEnabled(rejected) == false)
             #expect(try first.successors(for: rejected).isEmpty)
             var trial = first
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: reason)) {
                 try trial.step(rejected)
             }
             #expect(trial.snapshot == first.snapshot)

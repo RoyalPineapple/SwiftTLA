@@ -44,8 +44,8 @@ struct OutcomeDispatchModelTests {
             try _NativeSendOutcome<Int>.collect { visit in visit(1); visit(2); return [failure] }
         }
         #expect(throws: GeneratedMachineError.ambiguousAction) {
-            try _singleNativeOutcome([1, 2], missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            try _singleNativeOutcome([1, 2], missing: .noMatchingSuccessor(reason: "No outcome"), ambiguous: .ambiguousAction)
         }
-        #expect(try _singleNativeOutcome([1], missing: .noMatchingSuccessor, ambiguous: .ambiguousAction) == 1)
+        #expect(try _singleNativeOutcome([1], missing: .noMatchingSuccessor(reason: "No outcome"), ambiguous: .ambiguousAction) == 1)
     }
 }

@@ -51,7 +51,7 @@ struct TicketOfficePolicyTests {
             var live = start
             try live.send(.begin(buyer: 1))
             let held = live.snapshot
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try live.send(.begin(buyer: 2)) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Another buyer holds the reservation")) { try live.send(.begin(buyer: 2)) }
             #expect(live.snapshot == held)
             try live.send(.approve(buyer: 1))
             #expect(live.state.booked == [1])

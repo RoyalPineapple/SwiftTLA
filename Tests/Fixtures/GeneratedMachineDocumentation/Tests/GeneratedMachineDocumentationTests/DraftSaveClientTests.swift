@@ -15,7 +15,7 @@ struct DraftSaveClientTests {
         try editor.handle(.save)
 
         let retry = editor.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "firstRequest == request || secondRequest == request does not hold")) {
             try editor.handle(.completed(request: 1))
         }
         #expect(editor.snapshot == retry)
@@ -23,7 +23,7 @@ struct DraftSaveClientTests {
         try editor.handle(.save)
 
         let latestRetry = editor.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "firstRequest == request || secondRequest == request does not hold")) {
             try editor.handle(.completed(request: 2))
         }
         #expect(editor.snapshot == latestRetry)
@@ -52,7 +52,7 @@ struct DraftSaveClientTests {
         }
         #expect(editor.snapshot == before)
         // Simulate a caller reporting refusal despite a matching pending request.
-        #expect(editor.refusalSummary(for: .completed(request: 2), error: GeneratedMachineError.noMatchingSuccessor)
+        #expect(editor.refusalSummary(for: .completed(request: 2), error: GeneratedMachineError.noMatchingSuccessor(reason: "firstRequest == request || secondRequest == request does not hold"))
             == "A pending write matched the completion. Check the callback wiring.")
         try editor.handle(.completed(request: 2))
         #expect(editor.state.looksSaved)
@@ -97,7 +97,7 @@ struct DraftSaveClientTests {
         let finished = editor.snapshot
         #expect(editor.state.savedRevision == 2)
         #expect(editor.state.looksSaved)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "firstRequest == request || secondRequest == request does not hold")) {
             try editor.handle(.completed(request: 1))
         }
         #expect(editor.snapshot == finished)

@@ -240,24 +240,24 @@ package struct LiveExecution {
     }
 
     mutating func begin(@In([false, true]) inDomain: Bool) throws {
-        try SwiftTLA._when(phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit)
+        try SwiftTLA._when(phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit, "phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit does not hold")
         phase = .running
         committed = 0
         failed = false
     }
 
     mutating func commit() throws {
-        try SwiftTLA._when(phase == .running && committed < stepLimit)
+        try SwiftTLA._when(phase == .running && committed < stepLimit, "phase == .running && committed < stepLimit does not hold")
         committed += 1
     }
 
     mutating func finish() throws {
-        try SwiftTLA._when(phase == .running)
+        try SwiftTLA._when(phase == .running, "phase == .running does not hold")
         phase = .idle
     }
 
     mutating func fail() throws {
-        try SwiftTLA._when(phase == .running)
+        try SwiftTLA._when(phase == .running, "phase == .running does not hold")
         failed = true
         // The history records an irreversible failure independently of the phase transition.
         everStopped = everStopped || committed > 0
@@ -851,6 +851,7 @@ package struct LiveExecution {
                 case .begin(inDomain: let _inDomain_2):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_begin_0(contains: _inDomain_2) else {
+                SwiftTLA._noteRefusal("inDomain is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _inDomain_2: _inDomain_2, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -987,7 +988,7 @@ package struct LiveExecution {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1425,7 +1426,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("4de6368d846b095747b4d9182fd9cb3e9bf237d3cccb4518c7a78e6cc86b3176", _build, [])
+        return ("232a1d7fd944199631fc044f03e5d72aabc81d323a352117fb506f770acf1ce5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1452,19 +1453,19 @@ package struct LiveExecution {
 
     func _swiftTLAChecks_begin(inDomain: @autoclosure () -> Bool) throws {
         let inDomain = inDomain()
-        try SwiftTLA._when(phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit)
+        try SwiftTLA._when(phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit, "phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit does not hold")
     }
 
     func _swiftTLAChecks_commit() throws {
-        try SwiftTLA._when(phase == .running && committed < stepLimit)
+        try SwiftTLA._when(phase == .running && committed < stepLimit, "phase == .running && committed < stepLimit does not hold")
     }
 
     func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(phase == .running)
+        try SwiftTLA._when(phase == .running, "phase == .running does not hold")
     }
 
     func _swiftTLAChecks_fail() throws {
-        try SwiftTLA._when(phase == .running)
+        try SwiftTLA._when(phase == .running, "phase == .running does not hold")
     }
 }
 

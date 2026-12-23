@@ -126,7 +126,7 @@ struct FairGroupSearch {
     }
 
     mutating func findFairGroups() throws {
-        try SwiftTLA._when(phase == .ready)
+        try SwiftTLA._when(phase == .ready, "phase == .ready does not hold")
         try splitter.split(Set(1..<nodeCount + 1))
         phase = .searching
     }
@@ -136,7 +136,7 @@ struct FairGroupSearch {
     /// This wants to be `@Process run() { while try await judgeNext() {} }`, but a model that holds members
     /// cannot have a process of its own yet, so the caller drives it, and promises to (`@Fair`).
     mutating func judgeNext() throws {
-        try SwiftTLA._when(phase == .searching && !splitter.asked)
+        try SwiftTLA._when(phase == .searching && !splitter.asked, "phase == .searching && !splitter.asked does not hold")
         if !retry.isEmpty {
             try splitter.split(retry)
             retry = []
@@ -747,7 +747,7 @@ struct FairGroupSearch {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1477,7 +1477,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("d3a73eb4e7ee4a63633289745d2df09b7f977a58da2bff4d4403dd12d6b497d1", _build + ":" + FairGroupSearchOutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("6bc2b78f3806083ad515b9790075caf301fea6c9b43027ab396281d2a33fc328", _build + ":" + FairGroupSearchOutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1507,11 +1507,11 @@ struct FairGroupSearch {
     }
 
     func _swiftTLAChecks_findFairGroups() throws {
-        try SwiftTLA._when(phase == .ready)
+        try SwiftTLA._when(phase == .ready, "phase == .ready does not hold")
     }
 
     func _swiftTLAChecks_judgeNext() throws {
-        try SwiftTLA._when(phase == .searching && !splitter.asked)
+        try SwiftTLA._when(phase == .searching && !splitter.asked, "phase == .searching && !splitter.asked does not hold")
     }
 
     func _swiftTLAMovedChecks_findFairGroups(_ _swiftTLAMoving: Int) throws {

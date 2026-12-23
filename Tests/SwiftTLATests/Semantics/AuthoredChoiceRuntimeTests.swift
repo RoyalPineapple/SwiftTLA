@@ -10,7 +10,7 @@ struct AuthoredChoiceRuntimeTests {
         try _forEachAuthoredSuccessor(of: [Int](), { picked in
             let member = try _oneOf(Set([1, 2, 3]))
             let offset = try _oneOf([10, 20])
-            try _when(member != 2)
+            try _when(member != 2, "member is 2")
             picked = [member, offset]
         }, { reached.append($0) })
         #expect(reached.count == 4)

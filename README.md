@@ -25,12 +25,12 @@ struct Deli {
     var waiting: Int { nextTicket - nowServing }
 
     @Action mutating func pay() throws {
-        try #when(nextTicket < 5)
+        try #when(nextTicket < 5, "Sold out for today")
         nextTicket += 1
     }
 
     @Action mutating func serve() throws {
-        try #when(waiting > 0)
+        try #when(waiting > 0, "Nobody is waiting")
         outputs.sandwich(ticket: nowServing)
         nowServing += 1
     }
@@ -73,9 +73,9 @@ From booked: [], pending: [] [snapshot 0]
 The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat while she pays. [Ticket Office model](Demo/ApplePlatformDemo/Sources/TicketBooking/TicketOffice.swift#L13-L18)
 
 ```diff
- try #when(booked.isEmpty)
- try #when(!pending.contains(buyer))
-+try #when(!reserveFirst || pending.isEmpty)
+ try #when(booked.isEmpty, "The seat is already booked")
+ try #when(!pending.contains(buyer), "This buyer is already waiting for approval")
++try #when(!reserveFirst || pending.isEmpty, "Another buyer holds the reservation")
  pending.insert(buyer)
 ```
 
