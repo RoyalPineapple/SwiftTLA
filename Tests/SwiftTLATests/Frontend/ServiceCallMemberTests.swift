@@ -1,0 +1,55 @@
+import SwiftParser
+import SwiftSyntax
+import SwiftSyntaxMacroExpansion
+import Testing
+@testable import SwiftTLAModelExpansion
+
+/// A model that makes service calls can't be a member until a holder's gateway is built. Swift refuses it at the
+/// holder: the model's `_SwiftTLAHoldable` is unavailable, and the holder names it for each member's model.
+@Suite("A model that makes service calls can't be held as a member yet")
+struct ServiceCallMemberTests {
+    private static func expand(_ source: String) throws -> String {
+        let context = BasicMacroExpansionContext()
+        let expanded = try MacroExpansionHost.expandEngineSource(Parser.parse(source: source), in: context)
+        try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+        return expanded.filter { !$0.isWhitespace }
+    }
+
+    @Test("a model with a service property can't be held, with a message that says why")
+    func serviceModelIsNotHoldable() throws {
+        let expanded = try Self.expand("""
+            @TLAModel
+            struct Lock {
+                protocol Timer: Sendable { func wait(seconds: Int) async }
+                @Service var timer: any Timer
+                private(set) var open = false
+                @Action mutating func unlock() throws { try #when(!open); open = true }
+                @Process private mutating func relock() async throws {
+                    while true {
+                        try await opened()
+                        await timer.wait(seconds: 5)
+                        try await close()
+                    }
+                }
+                @Step private mutating func opened() throws { try #when(open) }
+                @Step private mutating func close() { open = false }
+            }
+            """)
+        #expect(expanded.contains("""
+            @available(*,unavailable,message:"Lockmakesservicecalls,soitcannotbeamemberyet.Runitonitsownactor,startedwith`services:`.")\
+            typealias_SwiftTLAHoldable=Void
+            """), "\(expanded)")
+    }
+
+    @Test("a holder names each member's model, so Swift refuses a member that makes service calls")
+    func holderNamesItsMembers() throws {
+        let expanded = try Self.expand("""
+            @TLAModel
+            struct Room {
+                @Owned private(set) var light = Light()
+                @Action mutating func flip() throws { try light.flip() }
+            }
+            """)
+        #expect(expanded.contains("_=Light._SwiftTLAHoldable.self"), "\(expanded)")
+    }
+}
