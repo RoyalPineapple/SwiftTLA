@@ -631,6 +631,14 @@ package struct ShortestTraceSearch {
                 .finishedTraceReachesAnInitialState: "finishedTraceReachesAnInitialState",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admit"), SwiftTLA.TLAValue.string("take"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("startTrace"), SwiftTLA.TLAValue.string("extendTrace"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "admit", "extendTrace", "scan", "startTrace", "take"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "ShortestTraceSearch.swift", line: 206, column: 5, endLine: 223, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
                 .queueHoldsEachVisitedStateOnce: .init(file: "ShortestTraceSearch.swift", line: 226, column: 5, endLine: 234, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
@@ -2313,7 +2321,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("2c98aabcc37eb3fe7d111d463d87fb69746787034c72c7b6628ac5224219fec8", _build, [])
+        return ("5d5735061640ee112dec29f94edb52799af1baf5f0d3ab4a4dbdf5ae51af6580", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2331,6 +2339,12 @@ package struct ShortestTraceSearch {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ShortestTraceSearch.swift:ShortestTraceSearch:bf6659daf6257189")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ShortestTraceSearch.swift:ShortestTraceSearch:bf6659daf6257189"]
     }
 
     @_documentation(visibility: internal)

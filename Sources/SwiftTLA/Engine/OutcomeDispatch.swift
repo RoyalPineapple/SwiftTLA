@@ -395,6 +395,19 @@ package struct OutcomeDispatch {
                 .emptyOrAmbiguousAreDistinguished: "emptyOrAmbiguousAreDistinguished",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("missing"), SwiftTLA.TLAValue.string("one"), SwiftTLA.TLAValue.string("ambiguous"), SwiftTLA.TLAValue.string("failed")],
+            fixed: [0, 1, 2, 3],
+            claims: [.emptyOrAmbiguousAreDistinguished: [0, 2], .failuresPrecedeAllSuccesses: [3], .firstFailureWasVisited: [], .onlyOneSuccessIsSelected: [1], .saturatedCountIsCorrect: [], .terminates: [], .visitsEveryAlternativeBeforeFinishing: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("visiting"), SwiftTLA.TLAValue.string("done")],
+                        fixed: [0, 1],
+                        claims: [.emptyOrAmbiguousAreDistinguished: [1], .failuresPrecedeAllSuccesses: [1], .firstFailureWasVisited: [], .onlyOneSuccessIsSelected: [1], .saturatedCountIsCorrect: [], .terminates: [1], .visitsEveryAlternativeBeforeFinishing: [1]],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: [])], texts: ["Terminating", "ambiguous", "done", "failed", "finish", "missing", "one", "visit", "visiting"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.saturatedCountIsCorrect: .init(file: "OutcomeDispatch.swift", line: 93, column: 5, endLine: 97, endColumn: 6, fileID: "SwiftTLA/OutcomeDispatch.swift"),
                 .firstFailureWasVisited: .init(file: "OutcomeDispatch.swift", line: 98, column: 5, endLine: 102, endColumn: 6, fileID: "SwiftTLA/OutcomeDispatch.swift"),
@@ -1395,7 +1408,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("4af1ae0327592b748dd8b4584104c0967417368e698bd6f93002456e35ce407a", _build, [])
+        return ("0ccca3308b32f1e3d41b38acd22fd4e0609f4b3cf9b46371c274f6fbf6e82be9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1413,6 +1426,12 @@ package struct OutcomeDispatch {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("OutcomeDispatch.swift:OutcomeDispatch:72b682f426b833b8")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["OutcomeDispatch.swift:OutcomeDispatch:72b682f426b833b8"]
     }
 
     @_documentation(visibility: internal)

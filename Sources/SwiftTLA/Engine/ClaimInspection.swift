@@ -267,6 +267,12 @@ struct ClaimInspection {
             [.probeWasRequested: "probeWasRequested",
                 .noEarlyFailure: "noEarlyFailure"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = ClaimInspection._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.probeWasRequested: .init(file: "ClaimInspection.swift", line: 56, column: 5, endLine: 56, endColumn: 75, fileID: "SwiftTLA/ClaimInspection.swift"),
                 .noEarlyFailure: .init(file: "ClaimInspection.swift", line: 57, column: 5, endLine: 57, endColumn: 92, fileID: "SwiftTLA/ClaimInspection.swift")]
@@ -1274,7 +1280,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("af5eedb6f3768de1671fa8c4e873a956a898949025492c1abd0647bdc1834cd1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("61b3ba5c6ede6e987b538288d13a46626705cf11dd0b0a5ba3ceb03590e4fd98", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1292,6 +1298,12 @@ struct ClaimInspection {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimInspection.swift:ClaimInspection:8a1598803a398411")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ClaimInspection.swift:ClaimInspection:8a1598803a398411"]
     }
 
     @_documentation(visibility: internal)

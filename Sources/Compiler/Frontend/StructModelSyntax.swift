@@ -154,6 +154,23 @@ package struct StructModelSyntax {
                 facts.views[property.name] = (property.check.name.unescapedSwift, !actions.isEmpty)
             }
         }
+        if let checkedModel {
+            let enums = checkedModel.valueSymmetries.map { symmetry in
+                var claims: [String: [Int]] = [:]
+                for (key, cases) in symmetry.claims {
+                    let name = switch key {
+                    case .claim(let index): checkedModel.claims[index].name
+                    case .temporal(let index): checkedModel.temporals[index].name
+                    }
+                    claims[name.tla ?? name.unescapedSwift] = cases.sorted()
+                }
+                return GeneratedSurface.ValueSymmetry.Enumeration(
+                    cases: symmetry.type.cases.map { ($0.text, $0.isModelValue) }, fixed: symmetry.fixed.sorted(),
+                    claims: claims, choosesAmong: symmetry.choosesAmong, isSymmetric: symmetry.isSymmetric,
+                    settings: symmetry.settings.map { checkedModel.settings[$0].name.unescapedSwift })
+            }
+            facts.valueSymmetry = .init(enums: enums, texts: checkedModel.valueTexts)
+        }
         facts.fairnessGroups = claimProperties(.fairness)
         facts.claimSwiftNames = facts.invariants.mapValues(\.getter)
         facts.claimSwiftNames.merge(moveNames) { first, _ in first }
@@ -452,6 +469,11 @@ package struct StructModelSyntax {
             initialValues: initialValues, initialDomains: initialDomains)
     }
 
+    private static func isIntegerOrBooleanLiteral(_ initial: ExprSyntax?) -> Bool {
+        guard let initial else { return false }
+        return initial.is(BooleanLiteralExprSyntax.self) || SourceIntegerLiteral.value(initial) != nil
+    }
+
     /// Swift records use the original type spellings. A chosen start is already a value
     /// when State is loaded, so its initializer must not run the choice again.
     private func recordField(_ field: Gate.StoredProperty) -> DeclSyntax {
@@ -462,14 +484,16 @@ package struct StructModelSyntax {
         }
         var binding = field.binding
         // The nested State macro sees only this declaration. Carry the checked
-        // type when its initializer is not a self-typing integer or Boolean.
+        // type when its initializer is not an integer or Boolean literal.
         if !field.setting, binding.typeAnnotation == nil,
            let checked = checkedModel?.fields.first(where: { $0.name.swift == field.identifier.text }),
-           let type = CompiledValueType.checkedStorage(checked.type), type != .int, type != .bool {
+           let type = CompiledValueType.checkedStorage(checked.type), !Self.isIntegerOrBooleanLiteral(binding.initializer?.value) {
             let spelling = TypeSyntax(stringLiteral: type.inferredSpelling).with(\.trailingTrivia, .space)
             binding.typeAnnotation = TypeAnnotationSyntax(colon: .colonToken(trailingTrivia: .space), type: spelling)
         }
         if initialDomains[field.name] != nil { binding.initializer = nil }
+        // `Self` in the author's declaration is the model. Inside the nested record it would be the record.
+        binding = SelfReferences(model: model.name.trimmed).rewrite(binding).cast(PatternBindingSyntax.self)
         variable.bindings = PatternBindingListSyntax([binding])
         return DeclSyntax(variable)
     }
@@ -637,5 +661,20 @@ extension AccessorBlockSyntax {
             guard list.count == 1, let getter = list.first, getter.accessorSpecifier.text == "get" else { return nil }
             return getter.body?.statements
         }
+    }
+}
+
+/// Writes the model's own name for `Self`, for a declaration copied into a type nested in the model.
+private final class SelfReferences: SyntaxRewriter {
+    private let model: TokenSyntax
+
+    init(model: TokenSyntax) {
+        self.model = model
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ token: TokenSyntax) -> TokenSyntax {
+        guard token.tokenKind == .keyword(.Self) else { return token }
+        return token.with(\.tokenKind, model.tokenKind)
     }
 }

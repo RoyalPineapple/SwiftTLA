@@ -456,6 +456,24 @@ package struct LiveExecution {
                 .cancellationPrecedesBudget: "cancellationPrecedesBudget",
                 .admittedRunEventuallyEnds: "admittedRunEventuallyEnds"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("idle"), SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("stopped")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admit"), SwiftTLA.TLAValue.string("stopped"), SwiftTLA.TLAValue.string("outOfDomain")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admit"), SwiftTLA.TLAValue.string("closed"), SwiftTLA.TLAValue.string("reentrant")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["admit", "begin", "closed", "commit", "fail", "finish", "idle", "outOfDomain", "reentrant", "running", "stopped"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.commitWithinBudget: .init(file: "LiveExecution.swift", line: 102, column: 5, endLine: 102, endColumn: 89, fileID: "SwiftTLA/LiveExecution.swift"),
                 .failureBeforeCommitIsRecoverable: .init(file: "LiveExecution.swift", line: 103, column: 5, endLine: 103, endColumn: 105, fileID: "SwiftTLA/LiveExecution.swift"),
@@ -1426,7 +1444,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("232a1d7fd944199631fc044f03e5d72aabc81d323a352117fb506f770acf1ce5", _build, [])
+        return ("71e936d6525cbeb6eb9f95a2eacfe6a11b17e2d8fe1f189e77b08174dd6aaa61", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1444,6 +1462,12 @@ package struct LiveExecution {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("LiveExecution.swift:LiveExecution:78398a0bf70c0352")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["LiveExecution.swift:LiveExecution:78398a0bf70c0352"]
     }
 
     @_documentation(visibility: internal)

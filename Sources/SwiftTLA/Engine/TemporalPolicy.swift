@@ -765,6 +765,44 @@ package struct TemporalPolicy {
                 .behaviorRequestHonorsRoots: "behaviorRequestHonorsRoots",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("safetyPrefix"), SwiftTLA.TLAValue.string("fairTransition"), SwiftTLA.TLAValue.string("lasso"), SwiftTLA.TLAValue.string("conjunction"), SwiftTLA.TLAValue.string("conditional"), SwiftTLA.TLAValue.string("unavailable")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("none"), SwiftTLA.TLAValue.string("incomplete"), SwiftTLA.TLAValue.string("initials"), SwiftTLA.TLAValue.string("topology"), SwiftTLA.TLAValue.string("actions")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("keep"), SwiftTLA.TLAValue.string("replace"), SwiftTLA.TLAValue.string("stop")],
+                        fixed: [0, 1, 2],
+                        claims: [.behaviorRequestHonorsRoots: [], .completionAndFairnessShapes: [], .concreteWitnessIsDecisive: [], .graphFailuresHaveFirstCause: [], .nonviolationNeedsFairBehavior: [], .replacementPreservesChildPriority: [1], .routeHonorsFormula: [], .shapeMatchesFormula: [], .terminates: [], .violativeChildStops: [2]],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("none"), SwiftTLA.TLAValue.string("negativeThroughout"), SwiftTLA.TLAValue.string("negativeCycle"), SwiftTLA.TLAValue.string("visitsNegative"), SwiftTLA.TLAValue.string("afterTrigger"), SwiftTLA.TLAValue.string("triggeredThroughout")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("none"), SwiftTLA.TLAValue.string("satisfied"), SwiftTLA.TLAValue.string("violated"), SwiftTLA.TLAValue.string("unavailable"), SwiftTLA.TLAValue.string("vacuous")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("absent"), SwiftTLA.TLAValue.string("stuttering"), SwiftTLA.TLAValue.string("components")],
+                        fixed: [0, 1, 2],
+                        claims: [.behaviorRequestHonorsRoots: [0, 1, 2], .completionAndFairnessShapes: [], .concreteWitnessIsDecisive: [], .graphFailuresHaveFirstCause: [], .nonviolationNeedsFairBehavior: [], .replacementPreservesChildPriority: [], .routeHonorsFormula: [], .shapeMatchesFormula: [], .terminates: [], .violativeChildStops: []],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("always"), SwiftTLA.TLAValue.string("eventually"), SwiftTLA.TLAValue.string("alwaysEventually"), SwiftTLA.TLAValue.string("eventuallyAlways"), SwiftTLA.TLAValue.string("leadsTo"), SwiftTLA.TLAValue.string("eventuallyIfEver"), SwiftTLA.TLAValue.string("conjunction"), SwiftTLA.TLAValue.string("conditional")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["Terminating", "absent", "actions", "afterTrigger", "always", "alwaysEventually", "components", "conditional", "conjunction", "decide", "eventually", "eventuallyAlways", "eventuallyIfEver", "fairTransition", "incomplete", "initials", "keep", "lasso", "leadsTo", "negativeCycle", "negativeThroughout", "none", "replace", "safetyPrefix", "satisfied", "stop", "stuttering", "topology", "triggeredThroughout", "unavailable", "vacuous", "violated", "visitsNegative"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.completionAndFairnessShapes: .init(file: "TemporalPolicy.swift", line: 134, column: 5, endLine: 144, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
                 .routeHonorsFormula: .init(file: "TemporalPolicy.swift", line: 173, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
@@ -2004,7 +2042,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("3e7129f9f0e96d451f40fedd3dd02c7b7a70cc250e337c44e63b4153f61a11fb", _build, [])
+        return ("a518ef7b0d8ecf18506238a307d001248ce6179462e02d8fc3ad907840678dce", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2022,6 +2060,12 @@ package struct TemporalPolicy {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalPolicy.swift:TemporalPolicy:692471881b2a95e5")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["TemporalPolicy.swift:TemporalPolicy:692471881b2a95e5"]
     }
 
     @_documentation(visibility: internal)

@@ -656,6 +656,7 @@ extension SwiftBackend {
             public static let wires: [SwiftTLA.SystemWire<\(specification)>] = \(wireArray)
             public static let handlers: [SwiftTLA.SystemHandler<\(specification)>] = [\(list(handlers))]
             public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph { \(typeName)._swiftTLAOutputGraph }
+            public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? { \(typeName)._swiftTLAValueSymmetry }
 
             public static let passthroughs: [SwiftTLA.SystemPassthrough<\(specification)>] = [\(list(passthroughs))]
 

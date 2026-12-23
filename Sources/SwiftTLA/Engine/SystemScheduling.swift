@@ -902,6 +902,12 @@ struct SystemScheduling {
                 .insideSendsAreAdmitted: "insideSendsAreAdmitted",
                 .enabledStepRuns: "enabledStepRuns"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = SystemScheduling._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.orderIsPermutation: .init(file: "SystemScheduling.swift", line: 446, column: 5, endLine: 448, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
                 .onlyAnEnabledStepIsPicked: .init(file: "SystemScheduling.swift", line: 452, column: 5, endLine: 454, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
@@ -3112,7 +3118,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("a45940b5c288da334daa430288c33547984851aeaf2b813cc10a42f92ebeb2b3", _build, [])
+        return ("d607828cf512430b74261ad9107a3a1c7c9e5dcbee1444895b69485650994029", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3130,6 +3136,12 @@ struct SystemScheduling {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("SystemScheduling.swift:SystemScheduling:3895102dbf058a03")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["SystemScheduling.swift:SystemScheduling:3895102dbf058a03"]
     }
 
     @_documentation(visibility: internal)

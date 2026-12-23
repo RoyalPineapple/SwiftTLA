@@ -247,6 +247,10 @@ package struct GlobalFreezePolicy {
                 .admittedMoveRecordsExactlyNewHits: "admittedMoveRecordsExactlyNewHits",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["decide"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.admissibleExactlyWhenFrozenFieldsMatch: .init(file: "GlobalFreezePolicy.swift", line: 79, column: 5, endLine: 83, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
                 .eachFieldRetainsOneHitLevel: .init(file: "GlobalFreezePolicy.swift", line: 85, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
@@ -984,7 +988,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("a1772b14b2d52cc1f0b3ebd2157b68b2cbc3a1feb530454413c02b1c11454958", _build, [])
+        return ("42480379733e899dc83626d131f1c063d799fb102cb7a4d65e0a438e36ab0689", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1002,6 +1006,12 @@ package struct GlobalFreezePolicy {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("GlobalFreezePolicy.swift:GlobalFreezePolicy:105dd87993d21386")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["GlobalFreezePolicy.swift:GlobalFreezePolicy:105dd87993d21386"]
     }
 
     @_documentation(visibility: internal)

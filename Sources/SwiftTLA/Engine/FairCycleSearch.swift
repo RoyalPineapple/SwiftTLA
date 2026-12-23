@@ -788,6 +788,14 @@ package struct FairCycleSearch {
                 .finishedCycleIsFairByDefinition: "finishedCycleIsFairByDefinition",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("start"), SwiftTLA.TLAValue.string("take"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("startCycle"), SwiftTLA.TLAValue.string("extendCycle"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "extendCycle", "scan", "start", "startCycle", "take"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.configurationsAreNumberedOnce: .init(file: "FairCycleSearch.swift", line: 310, column: 5, endLine: 319, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
                 .startsWithTheRootConfiguration: .init(file: "FairCycleSearch.swift", line: 322, column: 5, endLine: 328, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
@@ -2470,7 +2478,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("eeb8d90b567ff51372970f316fb6328c4553661cd0c793499205ec87429aae7b", _build, [])
+        return ("c63a17c5487487de855d1c62df5dbc5ceef3dff1efbdd8f3f76771b7491ba7fe", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2488,6 +2496,12 @@ package struct FairCycleSearch {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("FairCycleSearch.swift:FairCycleSearch:a8b1ff6190a898bd")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["FairCycleSearch.swift:FairCycleSearch:a8b1ff6190a898bd"]
     }
 
     @_documentation(visibility: internal)

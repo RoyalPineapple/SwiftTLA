@@ -322,6 +322,14 @@ package struct ExactExplorationVerdict {
             [.limitsDescribeEvidence: "limitsDescribeEvidence",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("projected"), SwiftTLA.TLAValue.string("fingerprints"), SwiftTLA.TLAValue.string("starts"), SwiftTLA.TLAValue.string("stopped"), SwiftTLA.TLAValue.string("excluded"), SwiftTLA.TLAValue.string("traversalDependent"), SwiftTLA.TLAValue.string("unavailable"), SwiftTLA.TLAValue.string("propertiesNotSelected"), SwiftTLA.TLAValue.string("propertiesUndetermined"), SwiftTLA.TLAValue.string("deadlockNotSelected"), SwiftTLA.TLAValue.string("deadlockUndetermined")],
+            fixed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            claims: [.limitsDescribeEvidence: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], .terminates: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["Terminating", "assess", "deadlockNotSelected", "deadlockUndetermined", "excluded", "fingerprints", "projected", "propertiesNotSelected", "propertiesUndetermined", "starts", "stopped", "traversalDependent", "unavailable"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.limitsDescribeEvidence: .init(file: "ExactExplorationVerdict.swift", line: 92, column: 5, endLine: 103, endColumn: 6, fileID: "SwiftTLA/ExactExplorationVerdict.swift")]
         }
@@ -1107,7 +1115,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("8e3028e07f82f94014c93e92e0beccfbd7d725769fb20dcf7cf30845f23a6c90", _build, [])
+        return ("83c7d714539debfb305e4b9f582b052d477ce7e455235b95b801545f47d88432", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1125,6 +1133,12 @@ package struct ExactExplorationVerdict {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ExactExplorationVerdict.swift:ExactExplorationVerdict:f203f25be8a8bdee")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ExactExplorationVerdict.swift:ExactExplorationVerdict:f203f25be8a8bdee"]
     }
 
     @_documentation(visibility: internal)

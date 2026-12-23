@@ -446,6 +446,14 @@ package struct CandidateIndex {
                 .keptCandidatesHaveReachableSlots: "keptCandidatesHaveReachableSlots",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("start"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("probe"), SwiftTLA.TLAValue.string("append"), SwiftTLA.TLAValue.string("rebuild"), SwiftTLA.TLAValue.string("place"), SwiftTLA.TLAValue.string("done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Terminating", "append", "begin", "done", "place", "probe", "rebuild", "scan", "start"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.representativesAreUnique: .init(file: "CandidateIndex.swift", line: 191, column: 5, endLine: 198, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
                 .representativesBelongToConsideredPrefix: .init(file: "CandidateIndex.swift", line: 199, column: 5, endLine: 203, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
@@ -1564,7 +1572,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("819d99919781f43202b934a90c1c2f2295f338191ea93ffa97210566583bdc9f", _build, [])
+        return ("898451217be0dccbd037473e579eca0a5e63ea4bacb6c3eae6a5fc81582c43e1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1582,6 +1590,12 @@ package struct CandidateIndex {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("CandidateIndex.swift:CandidateIndex:f0d6967149326fa0")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["CandidateIndex.swift:CandidateIndex:f0d6967149326fa0"]
     }
 
     @_documentation(visibility: internal)

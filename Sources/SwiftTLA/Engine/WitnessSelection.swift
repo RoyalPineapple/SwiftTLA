@@ -315,6 +315,14 @@ package struct WitnessSelection {
                 .finishedConsidersEveryKey: "finishedConsidersEveryKey",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("lengths"), SwiftTLA.TLAValue.string("states"), SwiftTLA.TLAValue.string("actions")],
+            fixed: [],
+            claims: [.finishedConsidersEveryKey: [], .firstMinimumOfConsidered: [], .lengthAndTieHonorWitnessOrder: [], .rankingHonorsWitnessOrder: [0, 1, 2], .terminates: []],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["Terminating", "actions", "consider", "finish", "lengths", "states"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.lengthAndTieHonorWitnessOrder: .init(file: "WitnessSelection.swift", line: 83, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/WitnessSelection.swift"),
                 .rankingHonorsWitnessOrder: .init(file: "WitnessSelection.swift", line: 95, column: 5, endLine: 106, endColumn: 6, fileID: "SwiftTLA/WitnessSelection.swift"),
@@ -1105,7 +1113,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("1daf98f257fc60a2929b7799a0478cd4e7f3d3691a548d13001529771536e3a4", _build, [])
+        return ("9c53c954896e13e992ca2adacfa8285994f0469480d2e94155524f67e26676af", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1123,6 +1131,12 @@ package struct WitnessSelection {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("WitnessSelection.swift:WitnessSelection:bc19f0c6b450c677")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["WitnessSelection.swift:WitnessSelection:bc19f0c6b450c677"]
     }
 
     @_documentation(visibility: internal)

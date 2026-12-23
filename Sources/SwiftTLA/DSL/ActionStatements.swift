@@ -25,6 +25,17 @@ public func _choose<Members: Sequence>(
     from members: Members, where test: (Members.Element) throws -> Bool,
     file: StaticString = #fileID, line: UInt = #line
 ) rethrows -> Members.Element where Members.Element: TLAValueType {
+    // A search that swaps values needs each pick to have had one value to pick: the order of the values decides it.
+    if _choiceAmbiguityIsWatched() {
+        var passing = 0
+        for member in members where try test(member) {
+            passing += 1
+            if passing > 1 {
+                _recordAmbiguousChoice()
+                break
+            }
+        }
+    }
     // Integers and the values of a finite type compare in TLA+'s order without building a formal value.
     if let precedes = knownFormalValueOrder(of: Members.Element.self).direct {
         var chosen: Members.Element?

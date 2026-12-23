@@ -494,6 +494,14 @@ struct BipartiteMatching {
                 .finishedRunMatchesEveryLeftVertex: "finishedRunMatchesEveryLeftVertex",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextLeft"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("foundPath"), SwiftTLA.TLAValue.string("augment"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "augment", "foundPath", "nextLeft", "scan"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 187, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
                 .matchingIsAPartialInjectionOfCandidates: .init(file: "BipartiteMatching.swift", line: 216, column: 5, endLine: 228, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
@@ -1925,7 +1933,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("5fafb3b9c8a4398d554e4a77180e093af1249b3a0648d644e69ab6ee7c0c140a", _build, [])
+        return ("9842c7b5ad8323b8d9476c563d90f0cb98ede48e7668f862e1b619a5fd072dfc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1943,6 +1951,12 @@ struct BipartiteMatching {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("BipartiteMatching.swift:BipartiteMatching:a1863574e2947363")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["BipartiteMatching.swift:BipartiteMatching:a1863574e2947363"]
     }
 
     @_documentation(visibility: internal)

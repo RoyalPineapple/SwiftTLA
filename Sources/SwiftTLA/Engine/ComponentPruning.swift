@@ -402,6 +402,19 @@ package struct ComponentPruning {
                 .finishedHasNoPendingComponents: "finishedHasNoPendingComponents",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("partition"), SwiftTLA.TLAValue.string("advance"), SwiftTLA.TLAValue.string("component"), SwiftTLA.TLAValue.string("done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("fair"), SwiftTLA.TLAValue.string("unfair"), SwiftTLA.TLAValue.string("reducible")],
+                        fixed: [0, 1, 2],
+                        claims: [.classificationMatchesObservation: [0, 2], .classificationsConsumeNodes: [], .finishedHasNoPendingComponents: [], .framesAreConsistent: [], .terminates: []],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: [])], texts: ["Terminating", "advance", "classify", "component", "done", "fair", "partition", "partitioned", "reducible", "unfair"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.framesAreConsistent: .init(file: "ComponentPruning.swift", line: 136, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/ComponentPruning.swift"),
                 .classificationMatchesObservation: .init(file: "ComponentPruning.swift", line: 149, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/ComponentPruning.swift"),
@@ -1565,7 +1578,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("5f0911be0bbfd962cb2c948796d2518a6788c0840484ff079bd02d4d80f0ae57", _build, [])
+        return ("3a3ba01b6157597f36ae1a3004d7ff70ef883c96ad0061a0bb466c2e62157d45", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1583,6 +1596,12 @@ package struct ComponentPruning {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ComponentPruning.swift:ComponentPruning:8f2e486ca73f7f24")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ComponentPruning.swift:ComponentPruning:8f2e486ca73f7f24"]
     }
 
     @_documentation(visibility: internal)

@@ -135,9 +135,17 @@ public protocol StateMachine: Sendable {
     /// The view's value at `snapshot`, as the TLA+ export writes it.
     @_documentation(visibility: internal)
     func _viewProjection(_ view: Int, of snapshot: Snapshot, atLevel level: Int) throws -> TLAStateProjection
+    /// What the compiler proved about swapping the cases of the model's plain enums, read with this machine's
+    /// configuration.
+    @_documentation(visibility: internal)
+    func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property>
 }
 
 extension StateMachine {
+    /// A machine the compiler wrote no facts for swaps nothing.
+    @_documentation(visibility: internal)
+    public func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property> { .unknown }
+
     /// A machine whose claims are each made once.
     public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] { [:] }
 
@@ -255,12 +263,17 @@ public protocol CheckableModel {
     static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { get }
     @_documentation(visibility: internal)
     static var _swiftTLADeclaration: (name: String, digest: String)? { get }
+    /// What the SwiftTLAGate plugin's reading of the whole module proved about swapping the model's values. The macro
+    /// sees one declaration, so a model that names a type declared elsewhere gets its facts from here.
+    @_documentation(visibility: internal)
+    static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { get }
 }
 
 extension CheckableModel {
     public static var _swiftTLAGateRecorded: Bool { false }
     public static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { nil }
     public static var _swiftTLADeclaration: (name: String, digest: String)? { nil }
+    public static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { nil }
 }
 
 /// The plugin extends this type with a property named for the model's module. An
@@ -270,6 +283,7 @@ extension CheckableModel {
 public struct SwiftTLAGateRecord: Sendable {
     public init() {}
     public subscript(dynamicMember module: String) -> [String] { [] }
+    public subscript(dynamicMember module: String) -> [String: ValueSymmetryRecord] { [:] }
 }
 
 /// The public types chosen by an executable model declaration.
@@ -1013,7 +1027,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         identityEvidence: ValidationIdentityEvidence? = nil, checkingContextAccess: NativeCheckingContextAccess? = nil,
         stateComparison: NativeStateComparison, searchIdentity: NativeSearchIdentity) throws {
         guard !capture.initialIDs.isEmpty else { throw ExplorationError.noInitialStates }
-        guard TemporalEvidence.identityIsValid(required: stateComparison == .fingerprint64 || searchIdentity == .view,
+        guard TemporalEvidence.identityIsValid(required: stateComparison == .fingerprint64 || searchIdentity != .fullSnapshot,
             available: identityEvidence != nil) else { throw ExplorationError.configurationMismatch }
         if let enabledness {
             guard enabledness.count == fairness.count,

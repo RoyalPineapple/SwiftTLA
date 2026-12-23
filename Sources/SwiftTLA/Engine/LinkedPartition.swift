@@ -270,6 +270,14 @@ package struct LinkedPartition {
                 .stable: "stable",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("classify"), SwiftTLA.TLAValue.string("finishRound"), SwiftTLA.TLAValue.string("done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Terminating", "classify", "done", "finishRound"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.phaseMatchesRows: .init(file: "LinkedPartition.swift", line: 83, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
                 .stable: .init(file: "LinkedPartition.swift", line: 89, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
@@ -1267,7 +1275,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("ed84aee49fb049799ebaebc7dd1bd890628b1f08b94d92053caaaaa66505ffcc", _build, [])
+        return ("02f2459de4e135fe733cdd1a84c98fa3fafa94feb79a46e46d62d372527f64e8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1285,6 +1293,12 @@ package struct LinkedPartition {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("LinkedPartition.swift:LinkedPartition:b148b142d4d4f58c")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["LinkedPartition.swift:LinkedPartition:b148b142d4d4f58c"]
     }
 
     @_documentation(visibility: internal)

@@ -152,6 +152,12 @@ struct CallRouting {
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [:]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = CallRouting._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
+        }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "CallRouting"
         }
@@ -1179,6 +1185,9 @@ struct CallRouting {
         public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
             CallRouting._swiftTLAOutputGraph
         }
+        public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+            CallRouting._swiftTLAValueSymmetry
+        }
 
         public static let passthroughs: [SwiftTLA.SystemPassthrough<_SwiftTLASystem>] = [
             SwiftTLA.SystemPassthrough(member: 0, CallRouting.OwnMachine.self, CallRouting.OwnMachine.SystemActions().`askFirst`,
@@ -1360,7 +1369,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("c50f02ab25dc69b39d8de08bb6bd61118c480db35a03d45bf07e322b8f3ca6fe", _build, [CallSlot.self, CallSlot.self])
+        return ("afbf76b8900f83ce1a74e1e7975e5815b5fba7a31b6a7a9bccfd9b01fb3fe9c6", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1382,6 +1391,12 @@ struct CallRouting {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("CallRouting.swift:CallRouting:8fdb1e6062f9e80e")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["CallRouting.swift:CallRouting:8fdb1e6062f9e80e"]
     }
 
     @_documentation(visibility: internal)

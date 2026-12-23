@@ -478,6 +478,19 @@ package struct FiniteDomainOperations {
                 .sampleHasRequestedCardinality: "sampleHasRequestedCardinality",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("start"), SwiftTLA.TLAValue.string("enumerating"), SwiftTLA.TLAValue.string("sampling"), SwiftTLA.TLAValue.string("done")],
+            fixed: [0, 1, 2, 3],
+            claims: [.completedEnumerationHasEveryPoint: [3], .enumerationHasNoDuplicates: [], .everyPointInDomain: [], .ranksAndPointsAgree: [], .sampleContainsDistinctRanks: [], .sampleHasRequestedCardinality: [3], .terminates: [3]],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("empty"), SwiftTLA.TLAValue.string("enumerate"), SwiftTLA.TLAValue.string("draw")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["Terminating", "begin", "done", "draw", "empty", "enumerate", "enumerating", "finishEnumeration", "finishSample", "sampling", "start"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.enumerationHasNoDuplicates: .init(file: "FiniteDomainOperations.swift", line: 153, column: 5, endLine: 153, endColumn: 77, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
                 .everyPointInDomain: .init(file: "FiniteDomainOperations.swift", line: 154, column: 5, endLine: 156, endColumn: 6, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
@@ -1532,7 +1545,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("0ca2502f41df74b8e7cbcfbe6eccfc13aa7e071b0df48ad991333d35476a6ad6", _build, [])
+        return ("4ec1e354b8cc30f151b47ffe31829e864ced64adbb5e425d5b59680b79c95160", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1550,6 +1563,12 @@ package struct FiniteDomainOperations {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("FiniteDomainOperations.swift:FiniteDomainOperations:f40c18b0bf3c9bca")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["FiniteDomainOperations.swift:FiniteDomainOperations:f40c18b0bf3c9bca"]
     }
 
     @_documentation(visibility: internal)

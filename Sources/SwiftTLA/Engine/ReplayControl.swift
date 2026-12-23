@@ -484,6 +484,19 @@ package struct ReplayControl {
                 .doneHasVerdict: "doneHasVerdict",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("shape"), SwiftTLA.TLAValue.string("branch"), SwiftTLA.TLAValue.string("dispatch"), SwiftTLA.TLAValue.string("configuration"), SwiftTLA.TLAValue.string("snapshot"), SwiftTLA.TLAValue.string("done")],
+            fixed: [0, 1, 2, 3, 4, 5],
+            claims: [.acceptedChecksFollowTraceOrder: [0, 2, 3, 4, 5], .approvalsRequireMatchingObservations: [0], .arrivalChecksFollowDispatch: [3, 4], .branchFailurePrecedesDispatch: [], .cursorCountsMatchedPrefix: [], .dispatchFollowsPrecedingMatches: [2], .doneHasVerdict: [5], .failureReasonsMatchObservations: [], .successMatchesWholeTrace: [], .terminates: [5]],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("pending"), SwiftTLA.TLAValue.string("succeeded"), SwiftTLA.TLAValue.string("malformed"), SwiftTLA.TLAValue.string("branchMismatch"), SwiftTLA.TLAValue.string("dispatchFailure"), SwiftTLA.TLAValue.string("configurationMismatch"), SwiftTLA.TLAValue.string("snapshotMismatch")],
+                        fixed: [0, 1, 2, 3, 4, 5, 6],
+                        claims: [.acceptedChecksFollowTraceOrder: [1, 2, 3, 5, 6], .approvalsRequireMatchingObservations: [1, 2], .arrivalChecksFollowDispatch: [], .branchFailurePrecedesDispatch: [3, 4], .cursorCountsMatchedPrefix: [1], .dispatchFollowsPrecedingMatches: [], .doneHasVerdict: [0], .failureReasonsMatchObservations: [2, 3, 4, 5, 6], .successMatchesWholeTrace: [1], .terminates: []],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: [])], texts: ["answerBranch", "answerConfiguration", "answerDispatch", "answerShape", "answerSnapshot", "branch", "branchMismatch", "configuration", "configurationMismatch", "dispatch", "dispatchFailure", "done", "malformed", "pending", "shape", "snapshot", "snapshotMismatch", "succeeded"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorCountsMatchedPrefix: .init(file: "ReplayControl.swift", line: 137, column: 5, endLine: 140, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
                 .dispatchFollowsPrecedingMatches: .init(file: "ReplayControl.swift", line: 142, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
@@ -1871,7 +1884,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("bac61ec5e52aba7b1d8681fe904143c54aa784a0259df31ac29f778da10a7e83", _build, [])
+        return ("e9532fa90eb04ef43e057f9535cfe2623aff3a0c7d011896e7e0cd2bab179727", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1889,6 +1902,12 @@ package struct ReplayControl {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ReplayControl.swift:ReplayControl:5333d3cbd4735a79")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ReplayControl.swift:ReplayControl:5333d3cbd4735a79"]
     }
 
     @_documentation(visibility: internal)

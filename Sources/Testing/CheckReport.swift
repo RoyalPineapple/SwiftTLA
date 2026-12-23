@@ -117,6 +117,23 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         }
     }
 
+    /// One search with swaps: the claims it checked, the values it swapped and what it reached.
+    public struct SwappedSearch: Sendable, Equatable, Codable {
+        /// The claims, by Swift name, sorted.
+        public let claims: [String]
+        /// The values swapped, as the model's formal values write them: `blt`.
+        public let swapped: [String]
+        /// The values of the same enums that stayed in place, because the model's code or one of these claims names
+        /// them.
+        public let fixed: [String]
+        /// The states the search kept: one for each family of states that swaps turn into each other.
+        public let states: Int?
+        public let transitions: Int?
+        public let depth: Int?
+        /// Whether the search reached `maximumStates` before it finished.
+        public let reachedLimit: Bool
+    }
+
     /// The steps from a starting state to a finding.
     public struct Trace: Sendable, Equatable, Codable {
         /// The starting state first, then one entry for each step.
@@ -167,6 +184,12 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     public internal(set) var exploredKeys: Int?
     /// True when the checker replayed all reported reduced witnesses on concrete machines.
     public internal(set) var replayedLinkedWitnesses: Bool?
+    /// The searches the check made with swaps of values the compiler proved the model treats alike, such as the
+    /// fillings of a deli's orders. Each visited one state of each family of states that swaps turn into each other.
+    /// Nil when the check swapped nothing; then `distinctStates` counts its one search.
+    public internal(set) var swappedSearches: [SwappedSearch]?
+    /// Why the check searched without swaps although the compiler proved some values interchangeable.
+    public internal(set) var swapsUnavailable: String?
     /// The transitions between them that the search kept. Nil when the check crashed.
     public let transitions: Int?
     /// The highest breadth-first level the search reached: 1 when only starting states were reached. Nil when the

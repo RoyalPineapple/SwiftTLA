@@ -442,6 +442,19 @@ package struct FairComponentVerdict {
                 .reductionShrinksTheComponent: "reductionShrinksTheComponent",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("undecided"), SwiftTLA.TLAValue.string("fair"), SwiftTLA.TLAValue.string("reducible"), SwiftTLA.TLAValue.string("unfair")],
+            fixed: [0, 1, 2, 3],
+            claims: [.checkedConditionsHold: [], .failingConditionKeepsInputOrder: [2, 3], .fairHasEveryConditionWitness: [1], .reductionShrinksTheComponent: [2], .terminates: [], .unfairHasBlockingWeakCondition: [3], .verdictMatchesTheConditions: [1, 2, 3]],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("findFailingStrong"), SwiftTLA.TLAValue.string("reduce"), SwiftTLA.TLAValue.string("judge"), SwiftTLA.TLAValue.string("Done")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["Done", "fair", "findFailingStrong", "judge", "reduce", "reducible", "undecided", "unfair"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.checkedConditionsHold: .init(file: "FairComponentVerdict.swift", line: 155, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
                 .failingConditionKeepsInputOrder: .init(file: "FairComponentVerdict.swift", line: 174, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
@@ -1623,7 +1636,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("d71ffb1d3b7972c08eed1bd108dc46ebb37fd16c339f3dc3e263a3ffccf0b82f", _build, [])
+        return ("dcde9f8c7d51e4a6fe6bfabe98550b33f3f2a243673033e8970ec4c47e42c380", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1641,6 +1654,12 @@ package struct FairComponentVerdict {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("FairComponentVerdict.swift:FairComponentVerdict:58220e4a39cea06f")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["FairComponentVerdict.swift:FairComponentVerdict:58220e4a39cea06f"]
     }
 
     @_documentation(visibility: internal)

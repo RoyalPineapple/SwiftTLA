@@ -260,6 +260,14 @@ struct ClaimReview {
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [:]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("reachability"), SwiftTLA.TLAValue.string("invariants"), SwiftTLA.TLAValue.string("temporal"), SwiftTLA.TLAValue.string("violation"), SwiftTLA.TLAValue.string("goal"), SwiftTLA.TLAValue.string("keepGoing")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["begin", "goal", "invariants", "keepGoing", "observedGoal", "probed", "reachability", "safety", "temporal", "violation"])
+        }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "ClaimReview"
         }
@@ -1416,6 +1424,9 @@ struct ClaimReview {
         public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
             ClaimReview._swiftTLAOutputGraph
         }
+        public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+            ClaimReview._swiftTLAValueSymmetry
+        }
 
         public static let passthroughs: [SwiftTLA.SystemPassthrough<_SwiftTLASystem>] = [
             SwiftTLA.SystemPassthrough(member: 0, ClaimReview.OwnMachine.self, ClaimReview.OwnMachine.SystemActions().`begin`,
@@ -1658,7 +1669,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("543394b62528f518e71d9cf440afa39c6cb06a4fc2ac204a299647d391ee9690", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("8d5d74dd48148178929977e70822ae5d5f4151d8e2404869829e427943892685", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1680,6 +1691,12 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimReview.swift:ClaimReview:fa967fa4b903b092")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ClaimReview.swift:ClaimReview:fa967fa4b903b092"]
     }
 
     @_documentation(visibility: internal)

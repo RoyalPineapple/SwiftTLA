@@ -554,6 +554,14 @@ package struct VisibleSymbols {
                 .finishedRunHasTheSymbolsOrTheFirstClash: "finishedRunHasTheSymbolsOrTheFirstClash",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("nextModule"), SwiftTLA.TLAValue.string("nextSymbol"), SwiftTLA.TLAValue.string("qualify"), SwiftTLA.TLAValue.string("insert"), SwiftTLA.TLAValue.string("Done")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["Done", "insert", "nextModule", "nextSymbol", "qualify"])
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 243, column: 5, endLine: 258, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
                 .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 261, column: 5, endLine: 270, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
@@ -1919,7 +1927,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("0f422b9a1b12c44dcbc266f6320c5a79e7af98a9a5211b173fc34f23488132d9", _build, [])
+        return ("44372f48a4b55bcc78bc5bf2b3b7b757f4f1c193db60e1c7a32df8f0e24a83a9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1937,6 +1945,12 @@ package struct VisibleSymbols {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("VisibleSymbols.swift:VisibleSymbols:97eeb1d52e7ec153")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["VisibleSymbols.swift:VisibleSymbols:97eeb1d52e7ec153"]
     }
 
     @_documentation(visibility: internal)
