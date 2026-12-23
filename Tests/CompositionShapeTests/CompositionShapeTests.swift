@@ -24,6 +24,9 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
     let gap: Gap?
     /// The Swift checker's graph, explored by `#check`'s own search with every copy bound to `copies`.
     let graph: @Sendable (Int?) throws -> ShapeGraph
+    /// Runs the shape with `runtime` from every start of the check, once per seed, and confirms every step against the
+    /// check's own graph (`RunsStayInCheckTests`).
+    let confirmRuns: @Sendable (_ seeds: [UInt64], _ runtime: Runtime) async throws -> RunVerdict
     var testDescription: String { name }
 
     init<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, copies: Int? = nil, gap: Gap? = nil)
@@ -31,13 +34,23 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
         self.name = name
         self.copies = copies
         self.gap = gap
-        graph = { copies in
+        @Sendable func explore(_ copies: Int?) throws -> (starts: [SystemMachine<Spec>], graph: ReachabilityGraph<SystemMachine<Spec>>) {
             typealias M = SystemMachine<Spec>
             let bounds = copies.map { ["ms": $0] } ?? [:]
+            let starts = try M.initialMachines(copies: bounds)
             let report = try CheckRequest<M>(name, checking: [], deadlock: nil,
-                starts: { _ in .init(states: try M.initialMachines(copies: bounds), failures: []) })
+                starts: { _ in .init(states: starts, failures: []) })
                 .checkReport(maximumStates: 100_000)
             guard case .exhausted(let graph) = report.outcome else { throw Unfinished(description: "\(report)") }
+            return (starts, graph)
+        }
+        confirmRuns = { seeds, runtime in
+            let (starts, graph) = try explore(copies)
+            return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds, runtime: runtime)
+        }
+        graph = { copies in
+            typealias M = SystemMachine<Spec>
+            let graph = try explore(copies).graph
             var index: [M.Snapshot: Int] = [:]
             var states: [[String]] = []
             func node(_ snapshot: M.Snapshot) throws -> Int {
