@@ -208,9 +208,10 @@ struct CheckedOutputTLCTests {
 extension CheckedOutputTLCTests {
     func routedBatches() throws -> (owned: Model, linked: Model) {
         let source = """
-            @Outputs enum Shipment: Sendable { case sent(batch: BatchSender.Batch), stop }
-            @TLAModel(outputs: Shipment.self)
+            @TLAModel
             struct BatchSender {
+                @Outputs enum Output: Sendable { case sent(batch: BatchSender.Batch), stop }
+
                 struct Batch: Hashable, Sendable { let items: [Int] }
                 private(set) var done = false
                 @Action mutating func send(reverse: Bool) throws {
@@ -228,7 +229,7 @@ extension CheckedOutputTLCTests {
                     try sender.send(reverse: reverse)
                 }
                 @Outputs(of: \\Self.sender)
-                private mutating func senderSaid(_ output: Shipment) {
+                private mutating func senderSaid(_ output: BatchSender.Output) {
                     switch output {
                     case .sent(let batch): received = batch.items
                     case .stop: break
@@ -245,7 +246,7 @@ extension CheckedOutputTLCTests {
                     requested = true
                 }
                 @Outputs(of: \\Self.$sender)
-                private mutating func senderSaid(_ output: Shipment) {
+                private mutating func senderSaid(_ output: BatchSender.Output) {
                     switch output {
                     case .sent(let batch): received = batch.items
                     case .stop: break
@@ -287,12 +288,13 @@ extension CheckedOutputTLCTests {
     @Test func recursiveValuesAndNullaryCases() throws {
         let source = """
         enum Packet: Hashable, Sendable { case data(items: [Int]), stop }
-        @Outputs enum Out: Sendable {
-            case share(members: Set<Int>, words: [Int: String], packet: Packet, note: String?)
-            case stop
-        }
-        @TLAModel(outputs: Out.self)
+        @TLAModel
         struct Messages {
+            @Outputs enum Output: Sendable {
+                case share(members: Set<Int>, words: [Int: String], packet: Packet, note: String?)
+                case stop
+            }
+
             private(set) var sent = false
             @Action mutating func send() throws {
                 try #when(!sent)
@@ -317,9 +319,10 @@ extension CheckedOutputTLCTests {
 extension CheckedOutputTLCTests {
     @Test func overloadedCasesAndArrivalClaims() throws {
         let source = """
-        @Outputs enum Out: Sendable { case send(items: [Int]), send(note: String) }
-        @TLAModel(outputs: Out.self)
+        @TLAModel
         struct Replies {
+            @Outputs enum Output: Sendable { case send(items: [Int]), send(note: String) }
+
             private(set) var stage = 0
             @Action mutating func begin() throws {
                 try #when(stage == 0)

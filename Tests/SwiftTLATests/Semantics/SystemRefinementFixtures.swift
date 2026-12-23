@@ -1,10 +1,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs enum LampEvent: Hashable, Sendable { case lit }
-
-@TLAModel(outputs: LampEvent.self)
+@TLAModel
 struct SimplePanel {
+    @Outputs enum Output: Hashable, Sendable { case lit }
+
     @Owned private(set) var lamp = Lamp()
 
     @Action mutating func light() throws {
@@ -13,8 +13,10 @@ struct SimplePanel {
     }
 }
 
-@TLAModel(outputs: LampEvent.self)
+@TLAModel
 struct DetailedPanel {
+    @Outputs enum Output: Hashable, Sendable { case lit }
+
     @Owned private(set) var lamp = Lamp()
     private(set) var uses = 0
 
@@ -66,7 +68,7 @@ struct ReorderedTicks {
     }
 
     @Outputs(of: \Self.ticker)
-    private mutating func tickerSaid(_ output: TickSourceOut) throws {
+    private mutating func tickerSaid(_ output: TickSource.Output) throws {
         switch output {
         case .ticked: try tally.note()
         }

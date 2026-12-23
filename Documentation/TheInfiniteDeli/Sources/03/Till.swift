@@ -2,13 +2,12 @@ import DeliMenu
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs
-enum Call: Hashable, Sendable {
-    case ready(number: Buzzer, item: MenuItem)
-}
-
-@TLAModel(outputs: Call.self)
+@TLAModel
 struct Kitchen {
+    @Outputs
+    enum Call: Hashable, Sendable {
+        case ready(number: Buzzer, item: MenuItem)
+    }
     struct Ticket: Hashable, Sendable, FormalCollectionElement {
         let number: Buzzer
         let item: MenuItem
@@ -54,14 +53,13 @@ struct Kitchen {
     }
 }
 
-@Outputs
-enum Stock: Hashable, Sendable {
-    case reserved(number: Buzzer, item: MenuItem)
-    case soldOut(number: Buzzer, item: MenuItem)
-}
-
-@TLAModel(outputs: Stock.self)
+@TLAModel
 struct Inventory {
+    @Outputs
+    enum Stock: Hashable, Sendable {
+        case reserved(number: Buzzer, item: MenuItem)
+        case soldOut(number: Buzzer, item: MenuItem)
+    }
     private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: 1)
 
     @Action mutating func reserve(number: Buzzer, item: MenuItem) {
@@ -89,16 +87,15 @@ struct Inventory {
     }
 }
 
-@Outputs
-enum Counter: Hashable, Sendable {
-    case soldOut(item: MenuItem)
-    case buzzer(number: Buzzer)
-    case ready(number: Buzzer)
-    case sandwich(item: MenuItem)
-}
-
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct Till {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case soldOut(item: MenuItem)
+        case buzzer(number: Buzzer)
+        case ready(number: Buzzer)
+        case sandwich(item: MenuItem)
+    }
     @Linked(capacity: 5) var kitchen = Kitchen()
     @Linked(capacity: 5) var inventory = Inventory()
 
@@ -132,7 +129,7 @@ struct Till {
     }
 
     @Outputs(of: \Self.$inventory)
-    private mutating func answer(_ stock: Stock) throws {
+    private mutating func answer(_ stock: Inventory.Stock) throws {
         switch stock {
         case .reserved(let number, let item):
             buzzers[number] = .out(ordered: item)
@@ -146,7 +143,7 @@ struct Till {
     }
 
     @Outputs(of: \Self.$kitchen)
-    private mutating func receive(_ call: Call) {
+    private mutating func receive(_ call: Kitchen.Call) {
         switch call {
         case .ready(let number, let item):
             toGoWindow.insert(Sandwich(number: number, item: item))

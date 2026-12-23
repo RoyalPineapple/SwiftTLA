@@ -12,7 +12,7 @@ struct HandledDoorbell {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: LinkedBellOut) {
+    private mutating func bellSaid(_ output: LinkedBell.Output) {
         switch output {
         case .ring: heard += 1
         }
@@ -36,7 +36,7 @@ struct ReadingDoorbell {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: LinkedBellOut) {
+    private mutating func bellSaid(_ output: LinkedBell.Output) {
         switch output {
         case .ring: heard += 1
         }
@@ -59,14 +59,14 @@ struct HandledLinkedDoorbell {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: LinkedBellOut) throws {
+    private mutating func bellSaid(_ output: LinkedBell.Output) throws {
         switch output {
         case .ring: try $chime.send(.hear)
         }
     }
 
     @Outputs(of: \Self.$chime)
-    private mutating func chimeSaid(_ output: LinkedChimeOut) {
+    private mutating func chimeSaid(_ output: LinkedChime.Output) {
         switch output {
         case .chimed(let count):
             confirmed = count
@@ -79,19 +79,19 @@ struct HandledLinkedDoorbell {
 }
 
 /// A repeater: each time it hears, it says so.
-@TLAModel(outputs: RepeaterOut.self)
+@TLAModel
 struct Repeater {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case said
+    }
+
     private(set) var heard = 0
 
     @Action mutating func hear() {
         heard = (heard + 1) % 2
         outputs.said()
     }
-}
-
-@Outputs
-enum RepeaterOut: Hashable, Sendable {
-    case said
 }
 
 /// Two owned repeaters, each answering the other's output by making it hear again: every step would run forever, so
@@ -106,14 +106,14 @@ struct EchoingPair {
     }
 
     @Outputs(of: \Self.left)
-    private mutating func leftSaid(_ output: RepeaterOut) {
+    private mutating func leftSaid(_ output: Repeater.Output) {
         switch output {
         case .said: right.hear()
         }
     }
 
     @Outputs(of: \Self.right)
-    private mutating func rightSaid(_ output: RepeaterOut) {
+    private mutating func rightSaid(_ output: Repeater.Output) {
         switch output {
         case .said: relay()
         }

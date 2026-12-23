@@ -6,9 +6,10 @@ import Testing
 struct CheckedOutputTests {
     static let source = """
     struct Batch: Hashable, Sendable { let items: [Int] }
-    @Outputs enum Out: Sendable { case send(batch: Batch), stop }
-    @TLAModel(outputs: Out.self)
+    @TLAModel
     struct Batches {
+        @Outputs enum Output: Sendable { case send(batch: Batch), stop }
+
         private(set) var sent = false
         @Action mutating func send(reverse: Bool) throws {
             try #when(!sent)
@@ -30,13 +31,13 @@ extension CheckedOutputTests {
     @Test func resolvesCasesAcrossFiles() throws {
         let values = """
         enum Packet: Hashable, Sendable { case data(items: [Int]), stop }
-        @Outputs enum Out: Sendable {
-            case share(members: Set<Int>, words: [Int: String], packet: Packet, note: String?)
-        }
         """
         let sender = """
-        @TLAModel(outputs: Out.self)
+        @TLAModel
         struct Sender {
+            @Outputs enum Output: Sendable {
+                case share(members: Set<Int>, words: [Int: String], packet: Packet, note: String?)
+            }
             private(set) var sent = false
             @Action mutating func send() {
                 outputs.share(members: [2, 1], words: [1: "one"], packet: .data(items: []), note: nil)
@@ -59,11 +60,17 @@ extension CheckedOutputTests {
 
     @Test func rejectsUnknownPayloadAtDeclaration() throws {
         let result = Gate.check(sources: [
-            ("Sender.swift", "@TLAModel(outputs: Out.self) struct Sender { private(set) var sent = false }"),
-            ("Values.swift", "@Outputs enum Out { case send(item: Double) }")
+            ("Values.swift", "enum Packet: Hashable, Sendable { case data(items: [Int]), stop }"),
+            ("Sender.swift", """
+            @TLAModel struct Sender {
+                @Outputs enum Output { case send(item: Double) }
+                private(set) var sent = false
+            }
+            """)
         ])
         #expect(result.models.isEmpty)
-        #expect(result.diagnostics.map(\.span.file) == ["Values.swift"])
+        #expect(!result.diagnostics.isEmpty)
+        #expect(Set(result.diagnostics.map(\.span.file)) == ["Sender.swift"])
     }
 
     @Test(arguments: ["outputs.send(batch: [1])", "outputs.send(other: Batch(items: []))", "outputs.send()"])

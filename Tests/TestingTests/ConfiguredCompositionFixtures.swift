@@ -70,7 +70,7 @@ struct ConfiguredMeterProcess {
     }
 
     @Outputs(of: \Self.$service)
-    private mutating func measured(_ event: MeterEvent) {
+    private mutating func measured(_ event: MeterService.Output) {
         switch event {
         case .measured(let value):
             if value == 2 * factor {
@@ -81,7 +81,7 @@ struct ConfiguredMeterProcess {
     }
 
     @Outputs(of: \Self.lamp)
-    private mutating func lampSaid(_ output: CopiesLampOut) {
+    private mutating func lampSaid(_ output: CopiesLamp.Output) {
         switch output {
         case .switched: break
         }
@@ -112,7 +112,7 @@ struct ConfiguredLinkedCopies {
     }
 
     @Outputs(of: \Self.$lamps)
-    private mutating func lampSaid(_ output: CopiesLampOut, from id: MemberID<CopiesLamp>) {
+    private mutating func lampSaid(_ output: CopiesLamp.Output, from id: MemberID<CopiesLamp>) {
         switch output {
         case .switched: break
         }

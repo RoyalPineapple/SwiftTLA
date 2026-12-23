@@ -4,8 +4,10 @@ import SwiftTLATesting
 import Testing
 
 /// A lamp that says when it switches.
-@TLAModel(outputs: CopiesLampOut.self)
+@TLAModel
 struct CopiesLamp {
+    @Outputs enum Output: Hashable, Sendable { case switched(on: Bool) }
+
     private(set) var on = false
 
     @Action mutating func toggle() {
@@ -13,8 +15,6 @@ struct CopiesLamp {
         outputs.switched(on: on)
     }
 }
-
-@Outputs enum CopiesLampOut: Hashable, Sendable { case switched(on: Bool) }
 
 /// Pairs lamps and counts the lit ones from what they say. Unpairing a lit lamp forgets to count it down.
 @TLAModel
@@ -38,7 +38,7 @@ struct CopiesRoom {
     }
 
     @Outputs(of: \Self.lamps)
-    private mutating func lampSaid(_ output: CopiesLampOut, from id: MemberID<CopiesLamp>) {
+    private mutating func lampSaid(_ output: CopiesLamp.Output, from id: MemberID<CopiesLamp>) {
         switch output {
         case .switched(let on): lit += on ? 1 : -1
         }

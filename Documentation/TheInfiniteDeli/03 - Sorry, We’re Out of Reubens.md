@@ -15,7 +15,7 @@ There was one portion of corned beef.
 Yesterday the deli had two actors, the till and the kitchen. Today it has three. The [inventory](Sources/03/StaleTill.swift) keeps count of the fillings. The van that restocks it is a process, like the cook. Nobody calls the van. When something runs out, it comes.
 
 ```swift
-@TLAModel(outputs: Notice.self)
+@TLAModel
 struct StaleInventory {
     private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: 1)
 
@@ -48,7 +48,7 @@ The van brings one portion of each filling. When the last portion of something i
 private(set) var soldOut: Set<MenuItem> = []
 
 @Outputs(of: \Self.$inventory)
-private mutating func hear(_ notice: Notice) throws {
+private mutating func hear(_ notice: StaleInventory.Notice) throws {
     switch notice {
     case .taken(let number, let item):
         try $kitchen.send(.accept(number: number, item: item))
@@ -141,7 +141,7 @@ Each line is safe on its own. The actor protects `inventory` from data races. Bu
 The fix is to stop guessing. The till asks the inventory and waits for the answer before it gives you a buzzer.
 
 ```swift
-@TLAModel(outputs: Stock.self)
+@TLAModel
 struct Inventory {
     private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: 1)
 
@@ -176,7 +176,7 @@ enum BuzzerState: Hashable, Sendable {
 }
 
 @Outputs(of: \Self.$inventory)
-private mutating func answer(_ stock: Stock) throws {
+private mutating func answer(_ stock: Inventory.Stock) throws {
     switch stock {
     case .reserved(let number, let item):
         buzzers[number] = .out(ordered: item)

@@ -3,6 +3,102 @@
 /// The order of the observations for one arrival. An excluded or redirected arrival still
 /// needs a temporal safety probe. A request has exactly one matching reply.
 struct ClaimInspection {
+    enum Output: Hashable, Sendable {
+        case reachability, invariants, temporal
+        case complete(reached: Bool, failed: Bool)
+    }
+
+    nonisolated struct OutputRequests: SwiftTLA.WiredEffects {
+        init() {
+        }
+        /// The family's effects, as a wire of a system names one: `.name`.
+        struct Effect: Sendable {
+            private init() {
+            }
+            static var `reachability`: Effect {
+                Effect()
+            }
+            static var `invariants`: Effect {
+                Effect()
+            }
+            static var `temporal`: Effect {
+                Effect()
+            }
+            static var `complete`: Effect {
+                Effect()
+            }
+        }
+        /// Every effect of the family, one associated type each. A system declares a type of this protocol for
+        /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
+        /// Swift names an effect the wiring leaves out.
+        protocol _EveryEffect {
+            associatedtype `reachability`: SwiftTLA.SystemNameMark
+            associatedtype `invariants`: SwiftTLA.SystemNameMark
+            associatedtype `temporal`: SwiftTLA.SystemNameMark
+            associatedtype `complete`: SwiftTLA.SystemNameMark
+        }
+        /// The values each effect carries, in order, for the wires of a system.
+        @dynamicMemberLookup
+        struct _Payload {
+            init() {
+            }
+            func `reachability`() {
+            }
+            func `invariants`() {
+            }
+            func `temporal`() {
+            }
+            func `complete`(_: Bool, _: Bool) {
+            }
+            subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
+                SwiftTLA.SystemNoPayload()
+            }
+        }
+        typealias Declaration = Output
+        /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
+        /// action of the model holding it calls requests as itself.
+        struct _ModelBinding {
+            private let _requester: SwiftTLA.TLAValue.IntegerLiteralType
+            private let _arriving: [SwiftTLA.TransitionEffectObservation]?
+            init(_requester: SwiftTLA.TLAValue.IntegerLiteralType, arriving: [SwiftTLA.TransitionEffectObservation]?) {
+                self._requester = _requester
+                self._arriving = arriving
+            }
+            struct _Request {
+                let wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType
+            }
+            @discardableResult func `reachability`() -> _Request {
+        let request = SwiftTLA.TransitionEffectObservation(Output.`reachability`, named: "reachability",
+            fields: [])
+        return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
+            }
+            @discardableResult func `invariants`() -> _Request {
+                let request = SwiftTLA.TransitionEffectObservation(Output.`invariants`, named: "invariants",
+                    fields: [])
+                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
+            }
+            @discardableResult func `temporal`() -> _Request {
+                let request = SwiftTLA.TransitionEffectObservation(Output.`temporal`, named: "temporal",
+                    fields: [])
+                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
+            }
+            @discardableResult func `complete`(`reached` _arg0: Bool, `failed` _arg1: Bool) -> _Request {
+                let request = SwiftTLA.TransitionEffectObservation(Output.`complete`(reached: _arg0, failed: _arg1), named: "complete",
+                    fields: [.init("reached", _arg0), .init("failed", _arg1)])
+                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
+            }
+        }
+        static func _output(_ request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+            try request.value(as: Output.self)
+        }
+        static func describe(_ request: SwiftTLA.TransitionEffectObservation) throws -> SwiftTLA.TLAValue.StringLiteralType {
+            SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
+        }
+        static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
+            "abc28af2f474553918dcef72c8b850f11e77be5b541f5144cd35f3aae64465e7"
+        }
+    }
+
     enum Phase: String, Sendable, CaseIterable {
         case idle, reachability, invariant, temporal
 
@@ -106,7 +202,7 @@ struct ClaimInspection {
             self.failed = failed
         }
 
-        public typealias Effects = InspectionOutputRequests
+        public typealias Effects = OutputRequests
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.probe: .init(swiftName: "probe", formalName: "probe"), \State.reached: .init(swiftName: "reached", formalName: "reached"), \State.failed: .init(swiftName: "failed", formalName: "failed")]
@@ -142,8 +238,8 @@ struct ClaimInspection {
         }
     }
 
-    private var outputs: InspectionOutputRequests._ModelBinding {
-        let _: InspectionOutputRequests.Declaration.Type = InspectionOutput.self
+    private var outputs: OutputRequests._ModelBinding {
+        let _: OutputRequests.Declaration.Type = Output.self
         return .init(_requester: _swiftTLARequester, arriving: _swiftTLAArriving)
     }
 
@@ -172,8 +268,8 @@ struct ClaimInspection {
                 .noEarlyFailure: "noEarlyFailure"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.probeWasRequested: .init(file: "ClaimInspection.swift", line: 51, column: 5, endLine: 51, endColumn: 75, fileID: "SwiftTLA/ClaimInspection.swift"),
-                .noEarlyFailure: .init(file: "ClaimInspection.swift", line: 52, column: 5, endLine: 52, endColumn: 92, fileID: "SwiftTLA/ClaimInspection.swift")]
+            [.probeWasRequested: .init(file: "ClaimInspection.swift", line: 56, column: 5, endLine: 56, endColumn: 75, fileID: "SwiftTLA/ClaimInspection.swift"),
+                .noEarlyFailure: .init(file: "ClaimInspection.swift", line: 57, column: 5, endLine: 57, endColumn: 92, fileID: "SwiftTLA/ClaimInspection.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "ClaimInspection"
@@ -286,10 +382,10 @@ struct ClaimInspection {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["begin": .init(file: "ClaimInspection.swift", line: 17, column: 5, endLine: 24, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
-                "goal": .init(file: "ClaimInspection.swift", line: 26, column: 5, endLine: 31, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
-                "probed": .init(file: "ClaimInspection.swift", line: 45, column: 5, endLine: 49, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
-                "safety": .init(file: "ClaimInspection.swift", line: 33, column: 5, endLine: 43, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift")]
+            ["begin": .init(file: "ClaimInspection.swift", line: 22, column: 5, endLine: 29, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
+                "goal": .init(file: "ClaimInspection.swift", line: 31, column: 5, endLine: 36, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
+                "probed": .init(file: "ClaimInspection.swift", line: 50, column: 5, endLine: 54, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
+                "safety": .init(file: "ClaimInspection.swift", line: 38, column: 5, endLine: 48, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -712,10 +808,10 @@ struct ClaimInspection {
         public mutating func step(_ action: Action) throws {
             try _applySelected(action)
         }
-        public typealias Output = InspectionOutputRequests.Declaration
+        public typealias Output = OutputRequests.Declaration
         @_documentation(visibility: internal)
         public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-            try InspectionOutputRequests._output(_request)
+            try OutputRequests._output(_request)
         }
         @_documentation(visibility: internal)
         public var _liveState: State {
@@ -742,7 +838,7 @@ struct ClaimInspection {
             }
         }
         public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-            try snapshot._value__swiftTLA_effects_4.map(InspectionOutputRequests.describe)
+            try snapshot._value__swiftTLA_effects_4.map(OutputRequests.describe)
         }
         private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
             snapshot._value__swiftTLA_effects_4
@@ -916,7 +1012,7 @@ struct ClaimInspection {
             }
         }
         public typealias SystemModel = ClaimInspection
-        public typealias SystemEffects = InspectionOutputRequests
+        public typealias SystemEffects = OutputRequests
         @_documentation(visibility: internal)
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["begin": "begin", "goal": "goal", "probed": "probed", "safety": "safety"]
@@ -1110,7 +1206,7 @@ struct ClaimInspection {
         }
     }
 
-    public typealias Effects = InspectionOutputRequests.Declaration
+    public typealias Effects = OutputRequests.Declaration
 
     public struct MachineInvariant: Sendable {
         fileprivate let _property: Machine.Property
@@ -1178,7 +1274,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("eb3e342a1ebfc63f85c2ae8577a49d50fccdd27cccd3b75b79bf209b83751e67", _build + ":" + InspectionOutputRequests._swiftTLAOutputDigest, [])
+        return ("af5eedb6f3768de1671fa8c4e873a956a898949025492c1abd0647bdc1834cd1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1195,12 +1291,12 @@ struct ClaimInspection {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimInspection.swift:ClaimInspection:75a1e67e33e7eeaa")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimInspection.swift:ClaimInspection:8a1598803a398411")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ClaimInspection", "75a1e67e33e7eeaa")
+        ("ClaimInspection", "8a1598803a398411")
     }
 
     func _swiftTLAChecks_begin(excluded: @autoclosure () -> Bool, redirected: @autoclosure () -> Bool) throws {
@@ -1217,102 +1313,6 @@ struct ClaimInspection {
 
     func _swiftTLAChecks_probed() throws {
         try SwiftTLA._when(phase == .temporal, "phase == .temporal does not hold")
-    }
-}
-
-enum InspectionOutput: Hashable, Sendable {
-    case reachability, invariants, temporal
-    case complete(reached: Bool, failed: Bool)
-}
-
-nonisolated struct InspectionOutputRequests: SwiftTLA.WiredEffects {
-    init() {
-    }
-    /// The family's effects, as a wire of a system names one: `.name`.
-    struct Effect: Sendable {
-        private init() {
-        }
-        static var `reachability`: Effect {
-            Effect()
-        }
-        static var `invariants`: Effect {
-            Effect()
-        }
-        static var `temporal`: Effect {
-            Effect()
-        }
-        static var `complete`: Effect {
-            Effect()
-        }
-    }
-    /// Every effect of the family, one associated type each. A system declares a type of this protocol for
-    /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
-    /// Swift names an effect the wiring leaves out.
-    protocol _EveryEffect {
-        associatedtype `reachability`: SwiftTLA.SystemNameMark
-        associatedtype `invariants`: SwiftTLA.SystemNameMark
-        associatedtype `temporal`: SwiftTLA.SystemNameMark
-        associatedtype `complete`: SwiftTLA.SystemNameMark
-    }
-    /// The values each effect carries, in order, for the wires of a system.
-    @dynamicMemberLookup
-    struct _Payload {
-        init() {
-        }
-        func `reachability`() {
-        }
-        func `invariants`() {
-        }
-        func `temporal`() {
-        }
-        func `complete`(_: Bool, _: Bool) {
-        }
-        subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
-            SwiftTLA.SystemNoPayload()
-        }
-    }
-    typealias Declaration = InspectionOutput
-    /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
-    /// action of the model holding it calls requests as itself.
-    struct _ModelBinding {
-        private let _requester: SwiftTLA.TLAValue.IntegerLiteralType
-        private let _arriving: [SwiftTLA.TransitionEffectObservation]?
-        init(_requester: SwiftTLA.TLAValue.IntegerLiteralType, arriving: [SwiftTLA.TransitionEffectObservation]?) {
-            self._requester = _requester
-            self._arriving = arriving
-        }
-        struct _Request {
-            let wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType
-        }
-        @discardableResult func `reachability`() -> _Request {
-    let request = SwiftTLA.TransitionEffectObservation(InspectionOutput.`reachability`, named: "reachability",
-        fields: [])
-    return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
-        }
-        @discardableResult func `invariants`() -> _Request {
-            let request = SwiftTLA.TransitionEffectObservation(InspectionOutput.`invariants`, named: "invariants",
-                fields: [])
-            return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
-        }
-        @discardableResult func `temporal`() -> _Request {
-            let request = SwiftTLA.TransitionEffectObservation(InspectionOutput.`temporal`, named: "temporal",
-                fields: [])
-            return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
-        }
-        @discardableResult func `complete`(`reached` _arg0: Bool, `failed` _arg1: Bool) -> _Request {
-            let request = SwiftTLA.TransitionEffectObservation(InspectionOutput.`complete`(reached: _arg0, failed: _arg1), named: "complete",
-                fields: [.init("reached", _arg0), .init("failed", _arg1)])
-            return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
-        }
-    }
-    static func _output(_ request: SwiftTLA.TransitionEffectObservation) throws -> InspectionOutput {
-        try request.value(as: InspectionOutput.self)
-    }
-    static func describe(_ request: SwiftTLA.TransitionEffectObservation) throws -> SwiftTLA.TLAValue.StringLiteralType {
-        SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
-    }
-    static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-        "3c2e9191b91d4acdf6adfae4411291a52e31f7f29cd0bee9510867e795f1ed81"
     }
 }
 

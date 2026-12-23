@@ -168,12 +168,12 @@ struct IndependentInventoryStore {
     }
 }
 
-@Outputs enum MeterEvent: Hashable, Sendable {
-    case measured(value: Int)
-}
-
-@TLAModel(outputs: MeterEvent.self)
+@TLAModel
 struct MeterService {
+    @Outputs enum Output: Hashable, Sendable {
+        case measured(value: Int)
+    }
+
     let factor: Int
 
     @Action mutating func measure(@In(2...4) sample: Int) -> Int {
@@ -225,7 +225,7 @@ struct MeterOwner {
     }
 
     @Outputs(of: \Self.$service)
-    private mutating func receive(_ event: MeterEvent) {
+    private mutating func receive(_ event: MeterService.Output) {
         switch event {
         case .measured(let value):
             sum += value

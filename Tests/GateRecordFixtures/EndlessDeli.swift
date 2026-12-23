@@ -4,8 +4,14 @@ import SwiftTLAMacros
 // Kept apart from Deli.swift: its tickets climb forever, so it has no finite set of states to compare with TLC.
 
 /// The sandwiches are so good that new customers keep coming.
-@TLAModel(outputs: Counter.self)
+@TLAModel
 package struct EndlessDeli {
+    /// What the counter hands over: a sandwich, for the ticket it calls.
+    @Outputs
+    package enum Counter: Hashable, Sendable {
+        case sandwich(ticket: Int)
+    }
+
     private(set) package var nextTicket = 0
     private(set) package var nowServing = 0
 

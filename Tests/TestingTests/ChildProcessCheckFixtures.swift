@@ -136,11 +136,11 @@ struct AlternatingCounter {
     @Reachable var reachesOne: Bool { count == 1 }
 }
 
-@Outputs enum DoorbellOut: Hashable, Sendable { case ring }
-
 /// A bell pressed once; its ring lights the lamp.
-@TLAModel(outputs: DoorbellOut.self)
+@TLAModel
 struct DoorbellButton {
+    @Outputs enum Output: Hashable, Sendable { case ring }
+
     fileprivate(set) var presses = 0
 
     @Action mutating func press() throws {
@@ -172,7 +172,7 @@ struct Doorbell {
     }
 
     @Outputs(of: \Self.button)
-    private mutating func buttonSaid(_ output: DoorbellOut) throws {
+    private mutating func buttonSaid(_ output: DoorbellButton.Output) throws {
         switch output {
         case .ring: try lamp.light()
         }
@@ -182,8 +182,10 @@ struct Doorbell {
 }
 
 /// A bell pressed up to its limit; each ring lights the lamp up to the same count.
-@TLAModel(outputs: DoorbellOut.self)
+@TLAModel
 struct LimitedButton {
+    @Outputs enum Output: Hashable, Sendable { case ring }
+
     let limit: Int
     fileprivate(set) var presses = 0
 
@@ -220,7 +222,7 @@ struct LimitedDoorbell {
     }
 
     @Outputs(of: \Self.button)
-    private mutating func buttonSaid(_ output: DoorbellOut) throws {
+    private mutating func buttonSaid(_ output: LimitedButton.Output) throws {
         switch output {
         case .ring: try lamp.light()
         }
@@ -229,11 +231,11 @@ struct LimitedDoorbell {
     @Invariant var litNoMoreThanPressed: Bool { lamp.lit <= button.presses }
 }
 
-@Outputs enum VisitOut: Hashable, Sendable { case arrived }
-
 /// A process that arrives and departs, then ends. Its end is finished, not stopped.
-@TLAModel(outputs: VisitOut.self)
+@TLAModel
 struct FinishingVisit {
+    @Outputs enum Output: Hashable, Sendable { case arrived }
+
     private(set) var visits = 0
 
     @Process private static func run() async throws {
@@ -251,8 +253,10 @@ struct FinishingVisit {
 
 /// A process that arrives and then waits for a departure that never comes: it has not finished and no step can run, so
 /// the state after the arrival is a stop.
-@TLAModel(outputs: VisitOut.self)
+@TLAModel
 struct StuckVisit {
+    @Outputs enum Output: Hashable, Sendable { case arrived }
+
     private(set) var visits = 0
 
     @Process private static func run() async throws {
@@ -281,7 +285,7 @@ struct FinishingVisitSystem {
     }
 
     @Outputs(of: \Self.visit)
-    private mutating func visitSaid(_ output: VisitOut) {
+    private mutating func visitSaid(_ output: FinishingVisit.Output) {
         switch output {
         case .arrived: break
         }
@@ -298,7 +302,7 @@ struct StuckVisitSystem {
     }
 
     @Outputs(of: \Self.visit)
-    private mutating func visitSaid(_ output: VisitOut) {
+    private mutating func visitSaid(_ output: StuckVisit.Output) {
         switch output {
         case .arrived: break
         }

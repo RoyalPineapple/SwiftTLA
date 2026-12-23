@@ -4,11 +4,10 @@ import SwiftTLAMacros
 // A system in which two deliveries are enabled at once, so the order a running system picks is visible: the splitter
 // sends to two echoes in one step, and each echo answers it.
 
-@Outputs enum SplitterOut: Hashable, Sendable { case left, right, bothBack }
-@Outputs enum EchoOut: Hashable, Sendable { case back }
-
-@TLAModel(outputs: SplitterOut.self)
+@TLAModel
 struct Splitter {
+    @Outputs enum Output: Hashable, Sendable { case left, right, bothBack }
+
     fileprivate(set) var sent = 0
     fileprivate(set) var acknowledged = 0
 
@@ -28,8 +27,10 @@ struct Splitter {
     }
 }
 
-@TLAModel(outputs: EchoOut.self)
+@TLAModel
 struct Echo {
+    @Outputs enum Output: Hashable, Sendable { case back }
+
     fileprivate(set) var heard = 0
 
     @Action mutating func hear() {
@@ -38,12 +39,12 @@ struct Echo {
     }
 }
 
-@Outputs enum SplitAndEchoOut: Hashable, Sendable { case bothBack }
-
 /// The splitter is owned: its outputs are taken in the step that makes them, and sent through the doors of the two
 /// linked echoes. Each echo's answer is in flight and comes back later, so every message is a delivery of its own.
-@TLAModel(outputs: SplitAndEchoOut.self)
+@TLAModel
 struct SplitAndEcho {
+    @Outputs enum Output: Hashable, Sendable { case bothBack }
+
     @Owned private(set) var splitter = Splitter()
     @Linked var left = Echo()
     @Linked var right = Echo()
@@ -53,7 +54,7 @@ struct SplitAndEcho {
     }
 
     @Outputs(of: \Self.splitter)
-    private mutating func splitterSaid(_ output: SplitterOut) throws {
+    private mutating func splitterSaid(_ output: Splitter.Output) throws {
         switch output {
         case .left: try $left.send(.hear)
         case .right: try $right.send(.hear)
@@ -62,14 +63,14 @@ struct SplitAndEcho {
     }
 
     @Outputs(of: \Self.$left)
-    private mutating func leftSaid(_ output: EchoOut) {
+    private mutating func leftSaid(_ output: Echo.Output) {
         switch output {
         case .back: splitter.acknowledge()
         }
     }
 
     @Outputs(of: \Self.$right)
-    private mutating func rightSaid(_ output: EchoOut) {
+    private mutating func rightSaid(_ output: Echo.Output) {
         switch output {
         case .back: splitter.acknowledge()
         }
@@ -80,11 +81,11 @@ struct SplitAndEcho {
 // presses the button, the echo answers inside the step, and the answer leaves `ButtonEcho` as its own output, onto the
 // queue of `EchoLamp`'s method for its linked member.
 
-@Outputs enum ButtonEchoOut: Hashable, Sendable { case back }
-
 /// A button whose press reaches an echo, in the same step; the echo's answer leaves the model.
-@TLAModel(outputs: ButtonEchoOut.self)
+@TLAModel
 struct ButtonEcho {
+    @Outputs enum Output: Hashable, Sendable { case back }
+
     @Owned private(set) var button = Button()
     @Owned private(set) var echo = Echo()
 
@@ -93,14 +94,14 @@ struct ButtonEcho {
     }
 
     @Outputs(of: \Self.button)
-    private mutating func buttonSaid(_ output: ButtonOut) {
+    private mutating func buttonSaid(_ output: Button.Output) {
         switch output {
         case .pressed: echo.hear()
         }
     }
 
     @Outputs(of: \Self.echo)
-    private mutating func echoSaid(_ output: EchoOut) {
+    private mutating func echoSaid(_ output: Echo.Output) {
         switch output {
         case .back: outputs.back()
         }
@@ -118,7 +119,7 @@ struct EchoLamp {
     }
 
     @Outputs(of: \Self.$pair)
-    private mutating func pairSaid(_ output: ButtonEchoOut) {
+    private mutating func pairSaid(_ output: ButtonEcho.Output) {
         switch output {
         case .back: bulb.switchOn()
         }

@@ -54,8 +54,8 @@ struct StateMetadataTests {
 
     @Test func aGuardAfterAnOutputChecksTheOtherMemberBeforeWriting() throws {
         let result = Gate.check(source: #"""
-            @Outputs enum Event { case log, flush }
-            @TLAModel(outputs: Event.self) struct Sender {
+            @TLAModel struct Sender {
+                @Outputs enum Output { case log, flush }
                 private(set) var sent = false
                 @Action mutating func send() { sent = true; outputs.log(); outputs.flush() }
             }
@@ -63,12 +63,13 @@ struct StateMetadataTests {
                 private(set) var count = 0
                 @Action mutating func flush() throws { try #when(count == 0); count += 1 }
             }
-            @TLAModel(outputs: Event.self) struct Link {
+            @TLAModel struct Link {
+                @Outputs enum Output { case log, flush }
                 @Owned private(set) var sender = Sender()
                 @Owned private(set) var receiver = Receiver()
                 @Action mutating func start() throws { try sender.send() }
                 @Outputs(of: \Self.sender)
-                private mutating func handle(_ event: Event) throws {
+                private mutating func handle(_ event: Sender.Output) throws {
                     switch event {
                     case .log: outputs.log()
                     case .flush: try receiver.flush()

@@ -1,11 +1,11 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs enum ShiftOut: Hashable, Sendable { case finished }
-
 /// Takes a job as an input and reports it finished from the second turn of its process.
-@Fair @TLAModel(outputs: ShiftOut.self)
+@Fair @TLAModel
 struct ShiftWorker {
+    @Outputs enum Output: Hashable, Sendable { case finished }
+
     fileprivate(set) var jobs = 0
 
     @Action mutating func assign() {
@@ -39,7 +39,7 @@ struct OwnedShift {
     }
 
     @Outputs(of: \Self.workers)
-    private mutating func workerSaid(_ output: ShiftOut, from id: MemberID<ShiftWorker>) {
+    private mutating func workerSaid(_ output: ShiftWorker.Output, from id: MemberID<ShiftWorker>) {
         switch output {
         case .finished:
             workers[id] = nil
@@ -60,7 +60,7 @@ struct LinkedShift {
     }
 
     @Outputs(of: \Self.$workers)
-    private mutating func workerSaid(_ output: ShiftOut, from id: MemberID<ShiftWorker>) {
+    private mutating func workerSaid(_ output: ShiftWorker.Output, from id: MemberID<ShiftWorker>) {
         switch output {
         case .finished:
             $workers.removeValue(forKey: id)
@@ -82,7 +82,7 @@ struct FairShift {
     }
 
     @Outputs(of: \Self.workers)
-    private mutating func workerSaid(_ output: ShiftOut, from id: MemberID<ShiftWorker>) {
+    private mutating func workerSaid(_ output: ShiftWorker.Output, from id: MemberID<ShiftWorker>) {
         switch output {
         case .finished:
             workers[id] = nil

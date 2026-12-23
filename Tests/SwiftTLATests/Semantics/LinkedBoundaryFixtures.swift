@@ -1,10 +1,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs enum BoundaryAnswer: Hashable, Sendable { case answer(number: Int) }
-
-@TLAModel(outputs: BoundaryAnswer.self)
+@TLAModel
 struct BoundaryResponder {
+    @Outputs enum Output: Hashable, Sendable { case answer(number: Int) }
+
     private(set) var unused = 0
 
     @Action mutating func ask() throws {
@@ -28,7 +28,7 @@ struct BoundaryRequester {
     }
 
     @Outputs(of: \Self.$peer)
-    private mutating func receive(_ output: BoundaryAnswer) {
+    private mutating func receive(_ output: BoundaryResponder.Output) {
         switch output {
         case .answer(let number): reply = number
         }

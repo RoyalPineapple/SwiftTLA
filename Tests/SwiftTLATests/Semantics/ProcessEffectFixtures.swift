@@ -4,11 +4,11 @@ import SwiftTLAMacros
 // A step of a process requests outputs exactly like an action. The requests belong to the step that made them and
 // are delivered after it.
 
-@Outputs enum JobEffect: Hashable, Sendable { case done(job: Int) }
-
 /// Takes one job at a time from its inbox, and reports it done in the step after.
-@Fair @TLAModel(outputs: JobEffect.self)
+@Fair @TLAModel
 struct JobWorker {
+    @Outputs enum Output: Hashable, Sendable { case done(job: Int) }
+
     private(set) var inbox: [Int] = []
     private(set) var current = 0
 
@@ -58,7 +58,7 @@ struct Shift {
     }
 
     @Outputs(of: \Self.worker)
-    private mutating func workerSaid(_ output: ShiftOut) {
+    private mutating func workerSaid(_ output: ShiftWorker.Output) {
         switch output {
         case .finished: tally.record()
         }

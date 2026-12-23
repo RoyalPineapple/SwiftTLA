@@ -1,15 +1,14 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs
-enum Counter: Hashable, Sendable {
-    case ticket(number: Int)
-    case sandwich(ticket: Int)
-}
-
 /// Five tickets. The test decides when to order and when to serve.
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct Deli {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case ticket(number: Int)
+        case sandwich(ticket: Int)
+    }
     private(set) var lastTicket = 0
     private(set) var nowServing = 0
 
@@ -43,8 +42,13 @@ struct Deli {
 }
 
 /// The counter skips a ticket.
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct SkippingDeli {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case ticket(number: Int)
+        case sandwich(ticket: Int)
+    }
     private(set) var lastTicket = 0
     private(set) var nowServing = 0
 
@@ -78,8 +82,13 @@ struct SkippingDeli {
 }
 
 /// Paying moves the sign.
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct PayMovesSignDeli {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case ticket(number: Int)
+        case sandwich(ticket: Int)
+    }
     private(set) var lastTicket = 0
     private(set) var nowServing = 0
 
@@ -110,8 +119,13 @@ struct PayMovesSignDeli {
 }
 
 /// The deli hires someone to make the sandwiches.
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct StaffedDeli {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case ticket(number: Int)
+        case sandwich(ticket: Int)
+    }
     private(set) var lastTicket = 0
     private(set) var nowServing = 0
 
@@ -171,8 +185,13 @@ struct QuietDeli {
 }
 
 /// The customers never stop coming.
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct EndlessDeli {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case ticket(number: Int)
+        case sandwich(ticket: Int)
+    }
     private(set) var lastTicket = 0
     private(set) var nowServing = 0
 
@@ -206,8 +225,13 @@ struct EndlessDeli {
 }
 
 /// 150 sandwiches, and the customers keep coming.
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct SoldOutDeli {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case ticket(number: Int)
+        case sandwich(ticket: Int)
+    }
     private(set) var lastTicket = 0
     private(set) var nowServing = 0
     private(set) var sandwiches = 150
@@ -241,8 +265,13 @@ struct SoldOutDeli {
 }
 
 /// Closing time: the till stops when every sandwich left is spoken for.
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct ClosingDeli {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case ticket(number: Int)
+        case sandwich(ticket: Int)
+    }
     private(set) var lastTicket = 0
     private(set) var nowServing = 0
     private(set) var sandwiches = 150

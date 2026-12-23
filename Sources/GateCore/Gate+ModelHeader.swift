@@ -33,15 +33,16 @@ extension Gate {
         package let keyParameters: [String]
     }
 
+    /// The model's `@Outputs` enum, declared inside the model's struct.
     package struct OutputDeclaration: Sendable {
         package let name: String
-        package let syntax: LabeledExprSyntax
+        package let syntax: Syntax
         private let offset: Int
 
-        fileprivate init(name: String, syntax: LabeledExprSyntax, model: StructDeclSyntax) {
-            self.name = name
-            self.syntax = syntax
-            offset = syntax.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
+        fileprivate init(_ enumeration: EnumDeclSyntax, model: StructDeclSyntax) {
+            name = enumeration.name.text
+            syntax = Syntax(enumeration.name)
+            offset = enumeration.name.positionAfterSkippingLeadingTrivia.utf8Offset - model.position.utf8Offset
         }
 
         // The macro folds a detached declaration. The module reader keeps file positions.
@@ -51,31 +52,34 @@ extension Gate {
         }
     }
 
+    /// The one `@Outputs` enum declared directly inside `model`, if any.
     package static func outputDeclaration(
         in model: StructDeclSyntax, names: Set<String> = builtInModels
     ) throws(HeaderError) -> OutputDeclaration? {
-        let arguments = modelAttribute(in: model, names: names)?.argumentList
-        let outputs = arguments?.filter { $0.label?.text == "outputs" } ?? []
-        guard let argument = outputs.first else { return nil }
-        guard outputs.count == 1 else {
-            throw HeaderError(message: "Register one @Outputs declaration.", source: argument)
+        if let argument = modelAttribute(in: model, names: names)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
+            throw HeaderError(message: "Move the @Outputs enum inside the @TLAModel struct and remove outputs:.", source: argument)
         }
-        if argument.expression.is(NilLiteralExprSyntax.self) { return nil }
-        guard let member = argument.expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "self",
-              let name = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text else {
-            throw HeaderError(message: "Use an explicit @Outputs declaration metatype, as in outputs: CameraOutputs.self.",
-                source: argument)
+        var found: EnumDeclSyntax?
+        for member in model.memberBlock.members {
+            guard let enumeration = member.decl.as(EnumDeclSyntax.self),
+                  let attribute = enumeration.attributes.attribute(Vocabulary.outputs), attribute.arguments == nil else { continue }
+            if let first = found {
+                throw HeaderError(message: "A model declares one @Outputs enum; `\(first.name.text)` already holds the outputs of "
+                    + "`\(model.name.text)`.", source: enumeration.name)
+            }
+            found = enumeration
         }
+        guard let found else { return nil }
         for member in model.memberBlock.members {
             let named = member.decl.asProtocol(NamedDeclSyntax.self)?.name.identifier?.name
             let bindings = member.decl.as(VariableDeclSyntax.self)?.bindings
             if named == "outputs" || bindings?.contains(where: {
                 $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.identifier?.name == "outputs"
             }) == true {
-                throw HeaderError(message: "A model with outputs cannot declare a member named outputs.", source: argument)
+                throw HeaderError(message: "A model with outputs cannot declare a member named outputs.", source: found.name)
             }
         }
-        return OutputDeclaration(name: name, syntax: argument, model: model)
+        return OutputDeclaration(found, model: model)
     }
 
     /// The module name and placement of transition marks are knowable even

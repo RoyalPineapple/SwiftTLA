@@ -160,8 +160,9 @@ struct ClaimDependencyTests {
 
     @Test func observedOutputAndLinkedQueuesAreNotUserState() throws {
         let sender = try checked("""
-            @Outputs enum Notice { case sent }
-            @TLAModel(outputs: Notice.self) struct Sender {
+            @TLAModel struct Sender {
+                @Outputs enum Output { case sent }
+
                 private(set) var done = false
                 @Action mutating func send() { done = true; outputs.sent() }
                 @Invariant var exact: Bool { !done || outputs.sent().wasOnlyRequest }

@@ -11,11 +11,10 @@ struct TicketDesk {
     }
 }
 
-@Outputs enum TicketClientOut: Hashable, Sendable { case served }
-
 /// Asks the desk for a ticket once, then says it was served.
-@Fair @TLAModel(outputs: TicketClientOut.self)
+@Fair @TLAModel
 struct TicketClient {
+    @Outputs enum TicketClientOut: Hashable, Sendable { case served }
     @Linked var desk: TicketDesk
     private(set) var ticket = 0
 
@@ -53,7 +52,7 @@ struct TicketHall {
     }
 
     @Outputs(of: \Self.$clients)
-    private mutating func clientSaid(_ output: TicketClientOut, from id: MemberID<TicketClient>) {
+    private mutating func clientSaid(_ output: TicketClient.TicketClientOut, from id: MemberID<TicketClient>) {
         switch output {
         case .served:
             if reopenedEarly || reopenedLate {

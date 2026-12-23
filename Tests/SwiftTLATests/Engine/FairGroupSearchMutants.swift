@@ -3,8 +3,13 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// Planted bug: when a strong promise fails, retry with the whole group instead of the states where it is off.
-@TLAModel(outputs: MutantJudgeOutput.self)
+@TLAModel
 struct MutantJudge {
+    @Outputs enum MutantJudgeOutput: Hashable, Sendable {
+        case fair(group: Set<Int>)
+        case unfair(group: Set<Int>)
+        case retry(group: Set<Int>, with: Set<Int>)
+    }
     let nodeCount: Int
     let offsets: [Int]
     let targets: [Int]
@@ -62,8 +67,11 @@ struct MutantJudge {
     }
 }
 /// Planted bug: the search with the judge above. `retriesShrink` must catch it.
-@TLAModel(outputs: MutantFairGroupSearchOutput.self)
+@TLAModel
 struct MutantFairGroupSearch {
+    @Outputs enum MutantFairGroupSearchOutput: Hashable, Sendable {
+        case found(fair: [Set<Int>], rejected: [Set<Int>])
+    }
     enum Phase: String, CaseIterable, Sendable {
         case ready, searching, done
     }
@@ -125,14 +133,14 @@ struct MutantFairGroupSearch {
     }
 
     @Outputs(of: \Self.splitter)
-    private mutating func splitterSaid(_ output: TarjanSplitterOutput) {
+    private mutating func splitterSaid(_ output: TarjanSplitter.Output) {
         switch output {
         case .split(let groups): waiting = groups + waiting
         }
     }
 
     @Outputs(of: \Self.judge)
-    private mutating func judgeSaid(_ output: MutantJudgeOutput) {
+    private mutating func judgeSaid(_ output: MutantJudge.MutantJudgeOutput) {
         switch output {
         case .fair(let group): fair.append(group)
         case .unfair(let group): rejected.append(group)
@@ -206,14 +214,13 @@ struct MutantFairGroupSearch {
     @Temporal var finishes: TemporalProperty { .leadsTo(phase == .searching, phase == .done) }
 }
 
-@Outputs enum MutantFairGroupSearchOutput: Hashable, Sendable {
-    case found(fair: [Set<Int>], rejected: [Set<Int>])
-}
-
 /// Planted bug: nobody promises to keep calling `judgeNext`. `finishes` must fail, which shows it is not
 /// satisfied for free.
-@TLAModel(outputs: UnpromisedFairGroupSearchOutput.self)
+@TLAModel
 struct UnpromisedFairGroupSearch {
+    @Outputs enum UnpromisedFairGroupSearchOutput: Hashable, Sendable {
+        case found(fair: [Set<Int>], rejected: [Set<Int>])
+    }
     enum Phase: String, CaseIterable, Sendable {
         case ready, searching, done
     }
@@ -275,14 +282,14 @@ struct UnpromisedFairGroupSearch {
     }
 
     @Outputs(of: \Self.splitter)
-    private mutating func splitterSaid(_ output: TarjanSplitterOutput) {
+    private mutating func splitterSaid(_ output: TarjanSplitter.Output) {
         switch output {
         case .split(let groups): waiting = groups + waiting
         }
     }
 
     @Outputs(of: \Self.judge)
-    private mutating func judgeSaid(_ output: GroupJudgeOutput) {
+    private mutating func judgeSaid(_ output: GroupJudge.Output) {
         switch output {
         case .fair(let group): fair.append(group)
         case .unfair(let group): rejected.append(group)
@@ -354,14 +361,4 @@ struct UnpromisedFairGroupSearch {
 
     /// Once asked, the search answers.
     @Temporal var finishes: TemporalProperty { .leadsTo(phase == .searching, phase == .done) }
-}
-
-@Outputs enum UnpromisedFairGroupSearchOutput: Hashable, Sendable {
-    case found(fair: [Set<Int>], rejected: [Set<Int>])
-}
-
-@Outputs enum MutantJudgeOutput: Hashable, Sendable {
-    case fair(group: Set<Int>)
-    case unfair(group: Set<Int>)
-    case retry(group: Set<Int>, with: Set<Int>)
 }

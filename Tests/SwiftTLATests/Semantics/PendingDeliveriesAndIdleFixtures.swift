@@ -3,11 +3,11 @@ import SwiftTLAMacros
 
 // Models whose claims read what waits on their own wires (`pendingDeliveries`) and whether they are idle (`isIdle`).
 
-@Outputs enum KnobOut: Hashable, Sendable { case turned(level: Int, loud: Bool) }
-
 /// Turns twice, and says each time to which level and whether it is loud now.
-@TLAModel(outputs: KnobOut.self)
+@TLAModel
 struct Knob {
+    @Outputs enum Output: Hashable, Sendable { case turned(level: Int, loud: Bool) }
+
     fileprivate(set) var level = 0
 
     @Action mutating func turn() throws {
@@ -56,7 +56,7 @@ struct QuietRoom {
     }
 
     @Outputs(of: \Self.$left)
-    private mutating func leftSaid(_ output: SpeakerOut) {
+    private mutating func leftSaid(_ output: Speaker.Output) {
         switch output {
         case .muted: log.note()
         case .beeped: break
@@ -64,7 +64,7 @@ struct QuietRoom {
     }
 
     @Outputs(of: \Self.$right)
-    private mutating func rightSaid(_ output: SpeakerOut) {
+    private mutating func rightSaid(_ output: Speaker.Output) {
         switch output {
         case .muted: log.note()
         case .beeped: break
@@ -72,7 +72,7 @@ struct QuietRoom {
     }
 
     @Outputs(of: \Self.$knob)
-    private mutating func knobSaid(_ output: KnobOut) {
+    private mutating func knobSaid(_ output: Knob.Output) {
         switch output {
         case .turned(let level, let loud): dial.show(level: level, loud: loud)
         }
@@ -103,7 +103,7 @@ struct StuckBell {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: BellOut) throws {
+    private mutating func bellSaid(_ output: Bell.Output) throws {
         switch output {
         case .ring: try $lamp.send(.light)
         }

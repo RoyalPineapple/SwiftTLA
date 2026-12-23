@@ -17,8 +17,12 @@ There’s a line out the door. Does everyone who pays get a sandwich?
 No test can answer that: a test stops, and the question is about forever. Say it as a computed `Bool`: however busy it gets, the line empties.
 
 ```swift
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct Deli {
+    @Outputs enum Counter: Hashable, Sendable {
+        case sandwich(ticket: Int)
+    }
+
     private(set) var nextTicket = 0
     private(set) var nowServing = 0
 

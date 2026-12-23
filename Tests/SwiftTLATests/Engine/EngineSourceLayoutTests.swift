@@ -50,11 +50,14 @@ struct EngineSourceLayoutTests {
         #expect(extensions.filter { $0.extendedType.trimmedDescription == "State" }.count == 1)
     }
 
-    @Test("An engine model may carry its @Outputs enum in its file")
+    @Test("An engine model carries its @Outputs enum inside it")
     func modelWithEffects() throws {
         let expanded = try Self.expand("""
-            @TLAModel(outputs: PingerOut.self)
+            @TLAModel
             struct Pinger {
+                @Outputs
+                enum Output { case ping }
+
                 private(set) var sent = 0
                 @Action mutating func go() throws {
                     try #when(sent < 2)
@@ -63,12 +66,26 @@ struct EngineSourceLayoutTests {
                 }
             }
 
-            @Outputs
-            enum PingerOut { case ping }
             """)
         #expect(!expanded.contains("@Outputs"))
-        #expect(expanded.contains("struct PingerOutRequests"))
+        #expect(expanded.contains("struct OutputRequests"))
         #expect(expanded.contains("struct Machine"))
+    }
+
+    @Test("An engine model's @Outputs enum beside the model is not a layout swifttla-generate accepts")
+    func outputsBesideTheModel() {
+        #expect(throws: (any Error).self) {
+            _ = try MacroExpansionHost.expandEngineSource(Parser.parse(source: """
+                @TLAModel
+                struct Pinger {
+                    private(set) var sent = 0
+                    @Action mutating func go() { sent += 1 }
+                }
+
+                @Outputs
+                enum PingerOut { case ping }
+                """), in: BasicMacroExpansionContext())
+        }
     }
 
     @Test("An engine model with @Owned members and an @Outputs method expands to its system machine")
@@ -84,7 +101,7 @@ struct EngineSourceLayoutTests {
                 }
 
                 @Outputs(of: \\Self.pinger)
-                private mutating func pingerSaid(_ output: PingerOut) throws {
+                private mutating func pingerSaid(_ output: Pinger.Output) throws {
                     switch output {
                     case .ping: try ponger.hear()
                     }

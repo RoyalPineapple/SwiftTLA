@@ -166,8 +166,8 @@ struct CopyReplacementRefusalTests {
 /// The paths that take a copy out through code outside the action's own body.
 struct CopyRemovalElsewhereTests {
     private static let worker = """
-        @Outputs enum WorkerOut: Hashable, Sendable { case done }
-        @TLAModel(outputs: WorkerOut.self) struct Worker {
+        @TLAModel struct Worker {
+            @Outputs enum WorkerOut: Hashable, Sendable { case done }
             private(set) var jobs = 0
             @Action mutating func stop() { outputs.done() }
             @Process private static func run() async throws { try await start() }
@@ -212,7 +212,7 @@ struct CopyRemovalElsewhereTests {
                 \(body)
             }
             @Outputs(of: \\Self.workers)
-            private mutating func said(_ output: WorkerOut, from id: MemberID<Worker>) {
+            private mutating func said(_ output: Worker.WorkerOut, from id: MemberID<Worker>) {
                 switch output {
                 case .done:
                     \(handler)

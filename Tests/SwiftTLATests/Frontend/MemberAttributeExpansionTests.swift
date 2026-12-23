@@ -41,7 +41,7 @@ struct MemberAttributeExpansionTests {
         ("""
         private(set) var reading = Reading(value: 0)
         @Outputs(of: \\Self.source)
-        private mutating func receive(_ notice: CallbackNotice) {
+        private mutating func receive(_ notice: Source.Output) {
             switch notice {
             case .changed: reading.value += 1
             }
@@ -50,7 +50,7 @@ struct MemberAttributeExpansionTests {
         ("", []),
         ("""
         @Outputs(of: \\Self.source)
-        private mutating func receive(_ notice: CallbackNotice) {
+        private mutating func receive(_ notice: Source.Output) {
             switch notice {
             case .changed: break
             }
@@ -59,11 +59,12 @@ struct MemberAttributeExpansionTests {
     ] as [(String, [String])])
     func aSystemAddsValueConformanceOnlyForItsOwnModel(own: String, expected: [String]) throws {
         let owner = try model("""
-            @Outputs enum CallbackNotice { case changed }
 
             @TLAModel struct MemberAttributeOwner {
-                @TLAModel(outputs: CallbackNotice.self)
+                @TLAModel
                 struct Source {
+                    @Outputs enum Output { case changed }
+
                     private(set) var count = 0
 
                     @Action mutating func advance() {
