@@ -1409,12 +1409,14 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 let state = states[receiver]
                 guard let index = state.copies.firstIndex(where: { $0.number == copy.number }),
                       let machine = state.copies[index].machine as? Receiver else { throw SystemMachineError.memberMismatch }
+                try ReceiverBusy.check(machine)
                 guard try machine.actionCandidates().contains(action) else { return [] }
                 return try machine._systemSteps(for: action).map { step in
                     SystemBoxStep(box: receiver, state.replacing(index, with: step.member, requests: step.requests))
                 }
             }
             let machine = try states[receiver].machine(as: Receiver.self)
+            try ReceiverBusy.check(machine)
             guard try machine.actionCandidates().contains(action) else { return [] }
             return try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: action)
         }
