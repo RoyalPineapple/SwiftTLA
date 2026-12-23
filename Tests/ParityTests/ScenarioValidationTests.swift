@@ -61,6 +61,9 @@ private struct SafetyBudget {
 }
 
 private let safetySearches: [String: SafetyBudget] = [
+    // The full graph with its labeled edges does not fit a 16 GB CI runner.
+    "checkpoint-coordination": .init(maximumStates: 6_000_000, starts: 1,
+        properties: ["TypeInvariant", "SafetyInvariant"], expected: nil),
     "nano-small": .init(maximumStates: 10_000, starts: 1,
         properties: ["TypeInvariant", "SafetyInvariant"], expected: (3_003, 6_082), view: "ledgerAndMessages"),
     "nano-medium": .init(maximumStates: 1_000_000, starts: 1,
@@ -224,22 +227,32 @@ private func checkElevatorPrefix<Scenario: ModelValidationScenario>(_ scenario: 
 
 private struct ScenarioShardError: Error, CustomStringConvertible {
     let value: String
-    var description: String { "SWIFTTLA_SCENARIO_SHARD must be <index>/<count> with 0 <= index < count, not \(value)" }
+    var description: String {
+        "SWIFTTLA_SCENARIO_SHARD must be <index>/<count> with 0 <= index < count and more than "
+            + "\(soloScenarios.count) shards, not \(value)"
+    }
 }
 
-/// CI runs the scenarios in parallel shards: `SWIFTTLA_SCENARIO_SHARD=k/n` selects every scenario whose
-/// position in the registration order is k modulo n, so the n shards together run every scenario once.
+/// Each of these takes from 20 minutes to almost three hours on a CI runner, so each runs alone in its own shard.
+private let soloScenarios = ["elevator-safety-medium", "nano-large", "ewd998-chan-0", "checkpoint-coordination"]
+
+/// CI runs the scenarios in parallel shards: `SWIFTTLA_SCENARIO_SHARD=k/n`. Shard k below `soloScenarios.count`
+/// runs `soloScenarios[k]` alone; the remaining shards take every other scenario whose position in the
+/// registration order matches their index modulo their number. The n shards together run every scenario once.
 /// Unset, the test runs every scenario. A malformed value fails the test instead of selecting nothing.
 private func scenarioShard(of ids: [String]) throws -> [String] {
-    let missing = Set(prefixChecks.keys).union(safetySearches.keys).subtracting(ids)
+    let missing = Set(prefixChecks.keys).union(safetySearches.keys).union(soloScenarios).subtracting(ids)
     guard missing.isEmpty else {
         throw EvidenceFormatError.invalidField(record: "scenario registry", field: "missing scenarios: \(missing.sorted())")
     }
     guard let value = ProcessInfo.processInfo.environment["SWIFTTLA_SCENARIO_SHARD"] else { return ids }
     let parts = value.split(separator: "/", omittingEmptySubsequences: false)
     guard parts.count == 2, let index = Int(parts[0]), let count = Int(parts[1]),
-          count > 0, (0..<count).contains(index), count <= ids.count else {
+          count > soloScenarios.count, (0..<count).contains(index) else {
         throw ScenarioShardError(value: value)
     }
-    return ids.enumerated().filter { $0.offset % count == index }.map(\.element)
+    if index < soloScenarios.count { return [soloScenarios[index]] }
+    let shared = ids.filter { !soloScenarios.contains($0) }
+    let sharedCount = count - soloScenarios.count
+    return shared.enumerated().filter { $0.offset % sharedCount == index - soloScenarios.count }.map(\.element)
 }
