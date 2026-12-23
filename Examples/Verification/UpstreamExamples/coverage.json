@@ -3848,7 +3848,7 @@
       "path": "specifications/FlashProtocol",
       "name": "FLASH Cache-Coherence Protocol",
       "audit": "partial",
-      "gap": "APFlashWithMutex has a local TLC comparison. MCFlashWithMutex also matches locally with independent node and data symmetry. The FairSpec liveness configuration and hosted checks remain open.",
+      "gap": "APFlashWithMutex has a local TLC comparison. MCFlashWithMutex also matches locally with independent node and data symmetry. MCFlashWithMutexLive checks the progress properties under FairSpec without symmetry. Hosted checks remain open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -3889,8 +3889,10 @@
           "path": "specifications/FlashProtocol/MCFlashWithMutexLive.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
-          "dispositionComplete": false
+          "implementations": [
+            "Sources/UpstreamPorts/FlashProtocol/FlashWithMutex.swift"
+          ],
+          "dispositionComplete": true
         }
       ],
       "configurations": [
@@ -3930,10 +3932,16 @@
           "module": "specifications/FlashProtocol/MCFlashWithMutexLive.tla",
           "configuration": "specifications/FlashProtocol/MCFlashWithMutexLive.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/FlashProtocol/FlashWithMutex.swift",
+              "scenario": "MCFlashWithMutexLive",
+              "caseID": "flash-mutex-live"
+            }
+          ],
           "evidence": []
         }
       ],
