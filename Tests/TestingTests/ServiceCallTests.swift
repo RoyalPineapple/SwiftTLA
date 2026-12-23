@@ -44,7 +44,7 @@ struct ServiceCallTests {
 
     @Test("Without @Fair the service may never reply, and the check says so")
     func unfairServiceCall() async throws {
-        var report: CheckReport?
+        var report: SwiftTLATesting.CheckReport?
         try await withKnownIssue {
             report = try await #check(UnpromisedLock.self)
         } matching: { issue in
