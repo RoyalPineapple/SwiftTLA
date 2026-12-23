@@ -1,5 +1,6 @@
 import Crypto
 import Foundation
+import SwiftTLACheckedModel
 import SwiftTLAExport
 import SwiftTLAGateCore
 
@@ -162,11 +163,18 @@ if let record, let module {
     }
     let inputs = digests.sorted { $0.key < $1.key }.map { "\(String(reflecting: $0.key)): \(String(reflecting: $0.value))" }
         .joined(separator: ", ")
+    // What each model proved about swapping its values, for a macro that read the model without the rest of the module.
+    let symmetries = result.declarations.sorted { $0.record.key < $1.record.key }.map { model, record in
+        "\(String(reflecting: record.key)): " + symmetryRecord(model)
+    }.joined(separator: ",\n        ")
     let text = """
         \(recordHeader)
         import SwiftTLA
         extension SwiftTLAGateRecord {
             nonisolated var _record_\(module): [Swift.String] { [\(names)] }
+            nonisolated var _symmetry_\(module): [Swift.String: SwiftTLA.ValueSymmetryRecord] {
+                [\(symmetries.isEmpty ? ":" : symmetries)]
+            }
             package nonisolated var _inputs_\(module): [Swift.String: Swift.String] { [\(inputs.isEmpty ? ":" : inputs)] }
         }
 
@@ -183,4 +191,25 @@ if checkOnly {
     print("\(seen.count) model(s): exported files are up to date")
 } else {
     print("\(seen.count) model(s), \(written) file(s) written to \(output.path)")
+}
+
+/// A model's `Model.valueSymmetries` as Swift source: claims by Swift name, settings by formal name.
+func symmetryRecord(_ model: Model) -> String {
+    func list<T>(_ values: some Sequence<T>, _ text: (T) -> String) -> String { values.map(text).joined(separator: ", ") }
+    let enums = model.valueSymmetries.map { symmetry in
+        let cases = list(symmetry.type.cases) { ".\($0.isModelValue ? "constant" : "string")(\(String(reflecting: $0.text)))" }
+        let claims = symmetry.claims.map { key, cases -> (String, [Int]) in
+            let name = switch key {
+            case .claim(let index): model.claims[index].name
+            case .temporal(let index): model.temporals[index].name
+            }
+            return (name.unescapedSwift, cases.sorted())
+        }.sorted { $0.0 < $1.0 }
+        let claimText = claims.isEmpty ? ":" : list(claims) { "\(String(reflecting: $0.0)): [\(list($0.1, String.init))]" }
+        let settings = list(symmetry.settings) { String(reflecting: model.settings[$0].name.tla ?? model.settings[$0].name.unescapedSwift) }
+        return ".init(cases: [\(cases)], fixed: [\(list(symmetry.fixed.sorted(), String.init))], claims: [\(claimText)], "
+            + "choosesAmong: \(symmetry.choosesAmong), isSymmetric: \(symmetry.isSymmetric), settings: [\(settings)])"
+    }
+    let texts = model.valueTexts.map { "[\(list($0.sorted()) { String(reflecting: $0) })]" } ?? "nil"
+    return ".init(enums: [\(enums.joined(separator: ", "))], texts: \(texts))"
 }

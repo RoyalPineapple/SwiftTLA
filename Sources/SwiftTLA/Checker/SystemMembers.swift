@@ -221,6 +221,9 @@ public protocol SystemSpecification: Sendable {
     static var handlers: [SystemHandler<Self>] { get }
     /// What the model's actions and `@Outputs` methods say and call: the model's `_swiftTLAOutputGraph`.
     static var ownedOutputGraph: OwnedOutputGraph { get }
+    /// What the SwiftTLAGate plugin's reading of the whole module proved about swapping the values of the model with
+    /// its members. Nil when the plugin did not run.
+    static var _valueSymmetry: ValueSymmetryRecord? { get }
     /// The `Passthrough` lines, in the order written. `Ignored` lines need no table: an effect no line carries is dropped.
     static var passthroughs: [SystemPassthrough<Self>] { get }
     static var claims: [SystemClaim<Self>] { get }
@@ -248,6 +251,7 @@ extension SystemSpecification {
     public static var _bindings: [SystemLinkReference] { [] }
     public static var _requirements: [String] { [] }
     public static var _links: [SystemLink] { [] }
+    public static var _valueSymmetry: ValueSymmetryRecord? { nil }
 
     /// A model without own actions moves no checks.
     public static func movedChecks(of _: OwnAction) -> [MovedCheck] { [] }

@@ -1731,6 +1731,12 @@ package struct LassoCandidateControl {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["LassoCandidateControl.swift:LassoCandidateControl:4e3b872ebf616bca"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LassoCandidateControl", "4e3b872ebf616bca")
     }

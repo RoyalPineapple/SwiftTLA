@@ -1134,6 +1134,12 @@ package struct WitnessSelection {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["WitnessSelection.swift:WitnessSelection:bc19f0c6b450c677"]
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("WitnessSelection", "bc19f0c6b450c677")
     }

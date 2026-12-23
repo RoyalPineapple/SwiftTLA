@@ -143,6 +143,12 @@ struct ClaimReview {
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [:]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = ClaimReview._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
+        }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "ClaimReview"
         }
@@ -1293,6 +1299,9 @@ struct ClaimReview {
         public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
             ClaimReview._swiftTLAOutputGraph
         }
+        public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+            ClaimReview._swiftTLAValueSymmetry
+        }
 
         public static let passthroughs: [SwiftTLA.SystemPassthrough<_SwiftTLASystem>] = [
             SwiftTLA.SystemPassthrough(member: 0, ClaimReview.OwnMachine.self, ClaimReview.OwnMachine.SystemActions().`begin`,
@@ -1535,7 +1544,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("9de0350c8859db6728d70a796992a5013d90c252f0427edb7ad8ea37e97306b7", _build + ":" + ReviewRequestRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("e3ae491d52ef41094d9c042be8d8d8889f18b6a16f500f55506946601ec3658c", _build + ":" + ReviewRequestRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1557,6 +1566,12 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimReview.swift:ClaimReview:9d9e523e02602a50")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ClaimReview.swift:ClaimReview:9d9e523e02602a50"]
     }
 
     @_documentation(visibility: internal)

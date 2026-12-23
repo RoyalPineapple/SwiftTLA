@@ -88,6 +88,12 @@ struct CallSlot {
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.completion: "completion"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = CallSlot._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.completion: .init(file: "CallSlot.swift", line: 31, column: 5, endLine: 31, endColumn: 87, fileID: "SwiftTLA/CallSlot.swift")]
         }
@@ -840,7 +846,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("d284764d51941e478583f04cad9690c8df848683a81cdd887b532501e31acb67", _build, [])
+        return ("31fb52c4a8617b9d4099dcec9088ce5e70915e0e5ac1397a7234fd30597e42fe", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -858,6 +864,12 @@ struct CallSlot {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("CallSlot.swift:CallSlot:57c430572b56d99c")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["CallSlot.swift:CallSlot:57c430572b56d99c"]
     }
 
     @_documentation(visibility: internal)

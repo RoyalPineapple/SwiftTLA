@@ -327,6 +327,12 @@ struct TarjanSplitter {
                 .pathIsInDiscoveryOrder: "pathIsInDiscoveryOrder",
                 .answerCoversTheRequest: "answerCoversTheRequest"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = TarjanSplitter._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.stackHoldsOpenStates: .init(file: "TarjanSplitter.swift", line: 128, column: 5, endLine: 130, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
                 .groupsAreComponents: .init(file: "TarjanSplitter.swift", line: 134, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
@@ -1527,7 +1533,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("6313bb966496be03dc09ac54ab802db24f1afa15180524b88566c24b68f8f315", _build + ":" + TarjanSplitterOutputRequests._swiftTLAOutputDigest, [])
+        return ("df61db3d8d31bd83b00d9a9641a097d9d9a77feb8c7f7a400a26ceb8bb3467c8", _build + ":" + TarjanSplitterOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1545,6 +1551,12 @@ struct TarjanSplitter {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("TarjanSplitter.swift:TarjanSplitter:85b9d08fa75f5199")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["TarjanSplitter.swift:TarjanSplitter:85b9d08fa75f5199"]
     }
 
     @_documentation(visibility: internal)

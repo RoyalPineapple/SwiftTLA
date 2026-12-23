@@ -381,13 +381,20 @@ extension SystemMachine {
 
     // MARK: Swaps
 
-    /// Every member's facts together. A claim of the system's own has no facts, so a check never swaps values for it,
-    /// except the queue claims, which count messages and so are unchanged by any swap.
+    /// The plugin's facts for the whole model when it recorded them: it read the model with its members, wires and
+    /// claims together. Otherwise every member's facts together: a claim of the system's own then has no facts, so a
+    /// check never swaps values for it, except the queue claims, which count messages and so are unchanged by any swap.
     public func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property> {
         let members = Spec.members
-        let parts = try members.indices.map { try members[$0].valueSymmetry(snapshot.members[$0]) }
         // A caller's address on a queue names a member's role as text.
-        let combined = ValueSymmetryModelFacts.combining(parts, texts: Set(members.map(\.role)))
+        let roles = Set(members.map(\.role))
+        if let record = Spec._valueSymmetry {
+            let facts = record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames,
+                                     settings: try configuration.formalParameters())
+            return .init(enums: facts.enums, texts: facts.texts?.union(roles))
+        }
+        let parts = try members.indices.map { try members[$0].valueSymmetry(snapshot.members[$0]) }
+        let combined = ValueSymmetryModelFacts.combining(parts, texts: roles)
         let queueClaims = [Spec.queueOverfill, Spec.unacceptedMessage].compactMap { $0 }
         return .init(enums: combined.enums.map { facts in
             var claims = facts.claims

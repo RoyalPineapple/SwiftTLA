@@ -171,6 +171,12 @@ struct ClaimInspection {
             [.probeWasRequested: "probeWasRequested",
                 .noEarlyFailure: "noEarlyFailure"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = ClaimInspection._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.probeWasRequested: .init(file: "ClaimInspection.swift", line: 51, column: 5, endLine: 51, endColumn: 75, fileID: "SwiftTLA/ClaimInspection.swift"),
                 .noEarlyFailure: .init(file: "ClaimInspection.swift", line: 52, column: 5, endLine: 52, endColumn: 92, fileID: "SwiftTLA/ClaimInspection.swift")]
@@ -1174,7 +1180,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("97a96d96757737a93971e353da3deff360d389ecb43ed20ff5985df7067dd8ec", _build + ":" + InspectionOutputRequests._swiftTLAOutputDigest, [])
+        return ("fca29757134ef04f2067576f95628343a7d91319ed1d50526090d74cd33f2868", _build + ":" + InspectionOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1192,6 +1198,12 @@ struct ClaimInspection {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimInspection.swift:ClaimInspection:75a1e67e33e7eeaa")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ClaimInspection.swift:ClaimInspection:75a1e67e33e7eeaa"]
     }
 
     @_documentation(visibility: internal)

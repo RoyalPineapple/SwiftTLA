@@ -320,6 +320,12 @@ struct FairGroupSearch {
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [:]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = FairGroupSearch._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
+        }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "FairGroupSearch"
         }
@@ -1343,6 +1349,9 @@ struct FairGroupSearch {
         public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
             FairGroupSearch._swiftTLAOutputGraph
         }
+        public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+            FairGroupSearch._swiftTLAValueSymmetry
+        }
 
         public static let passthroughs: [SwiftTLA.SystemPassthrough<_SwiftTLASystem>] = [
             SwiftTLA.SystemPassthrough(member: 0, FairGroupSearch.OwnMachine.self, FairGroupSearch.OwnMachine.SystemActions().`findFairGroups`,
@@ -1477,7 +1486,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("d3a73eb4e7ee4a63633289745d2df09b7f977a58da2bff4d4403dd12d6b497d1", _build + ":" + FairGroupSearchOutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("90f2309af8864971cb0e3f6d4d5a21e645861ece9b934584eab351c6669fb59d", _build + ":" + FairGroupSearchOutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1499,6 +1508,12 @@ struct FairGroupSearch {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("FairGroupSearch.swift:FairGroupSearch:1b491b3dbe005c54")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["FairGroupSearch.swift:FairGroupSearch:1b491b3dbe005c54"]
     }
 
     @_documentation(visibility: internal)

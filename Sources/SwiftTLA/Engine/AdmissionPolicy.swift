@@ -593,6 +593,12 @@ package struct AdmissionPolicy {
                 .probesAndAdmissionsAreIndependent: "probesAndAdmissionsAreIndependent",
                 .terminates: "terminates"]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = AdmissionPolicy._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.initialOrderAndChecksAreComplete: .init(file: "AdmissionPolicy.swift", line: 163, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
                 .actionBoundaryPrecedesOtherChecks: .init(file: "AdmissionPolicy.swift", line: 167, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
@@ -1569,7 +1575,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("6478a85eae62a735f2c4502a709845f5aa15724874824c57bb2d3c8f950b1c01", _build, [])
+        return ("d6a17c8d946260e23b4e0f644927bb2ed015608ef7e8ef027e0bc747da8b7c51", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1587,6 +1593,12 @@ package struct AdmissionPolicy {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("AdmissionPolicy.swift:AdmissionPolicy:81f1db2f0af8c67e")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["AdmissionPolicy.swift:AdmissionPolicy:81f1db2f0af8c67e"]
     }
 
     @_documentation(visibility: internal)

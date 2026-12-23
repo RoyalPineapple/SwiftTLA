@@ -54,7 +54,18 @@ extension SwiftEmitter {
     /// The machine's `_valueSymmetryFacts()`: what the compiler proved about swapping the cases of the model's plain
     /// enums, with the configured sets of cases read from the machine's configuration.
     private func valueSymmetryDeclarations() throws -> [DeclSyntax] {
-        guard let symmetry = model.surface.authoredStruct?.valueSymmetry else { return [] }
+        guard let authored = model.surface.authoredStruct else { return [] }
+        guard let symmetry = authored.valueSymmetry else {
+            // The macro read this declaration alone and could not resolve it, such as a type another file declares.
+            // The plugin's reading of the whole module recorded the facts.
+            let settings = program.layout.parameters.isEmpty ? "nil" : "try configuration.formalParameters()"
+            return try nativeDeclarations("""
+            public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+                guard let record = \(model.typeName)._swiftTLAValueSymmetry else { return .unknown }
+                return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: \(settings))
+            }
+            """)
+        }
         let properties = program.layout.properties
         func property(_ name: String) -> String? {
             properties.first { $0.formalName == name || $0.declaration.name == name }.map { "." + propertyCases[$0.id]! }

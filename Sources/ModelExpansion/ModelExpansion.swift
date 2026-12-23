@@ -190,13 +190,21 @@ extension ModelExpansion {
                 SwiftTLAGateRecord().\(raw: key).contains(\(literal: identity.key))
             }
             """
+        let symmetryKey = "_symmetry_" + (file.split(separator: "/").first.map(String.init) ?? "")
+        let symmetry: DeclSyntax = """
+            @_documentation(visibility: internal)
+            public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+                let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord().\(raw: symmetryKey)
+                return records[\(literal: identity.key)]
+            }
+            """
         let witness: DeclSyntax = """
             @_documentation(visibility: internal)
             public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
                 (\(literal: identity.name), \(literal: identity.digest))
             }
             """
-        return [DeclSyntax(stringLiteral: source), record, witness]
+        return [DeclSyntax(stringLiteral: source), record, symmetry, witness]
             + MovedChecksSyntax.declarations(of: model, header: header, system: system, line: line).map { DeclSyntax(stringLiteral: $0) }
     }
 

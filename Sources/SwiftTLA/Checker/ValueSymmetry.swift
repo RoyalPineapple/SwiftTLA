@@ -85,12 +85,71 @@ public struct ValueSymmetryModelFacts<Property: Hashable & Sendable>: Sendable {
     }
 }
 
+/// The facts of one model as the SwiftTLAGate plugin writes them in its record of the module: claims and settings by
+/// their formal names. A machine reads them with its own claims and configuration.
+@_documentation(visibility: internal)
+public struct ValueSymmetryRecord: Sendable {
+    public struct Enumeration: Sendable {
+        let cases: [TLAValue]
+        let fixed: Set<Int>
+        let claims: [String: Set<Int>]
+        let choosesAmong: Bool
+        let isSymmetric: Bool
+        let settings: [String]
+
+        public init(cases: [TLAValue], fixed: Set<Int>, claims: [String: Set<Int>], choosesAmong: Bool,
+                    isSymmetric: Bool, settings: [String]) {
+            self.cases = cases
+            self.fixed = fixed
+            self.claims = claims
+            self.choosesAmong = choosesAmong
+            self.isSymmetric = isSymmetric
+            self.settings = settings
+        }
+    }
+
+    let enums: [Enumeration]
+    let texts: Set<String>?
+
+    public init(enums: [Enumeration], texts: Set<String>?) {
+        self.enums = enums
+        self.texts = texts
+    }
+
+    /// The facts with each claim found by its Swift name, or else its formal name. A claim or setting the machine does not have makes the
+    /// record useless: it was written for other code, so nothing is swapped.
+    public func facts<Property: Hashable & Sendable>(
+        properties: [Property: String], swiftNames: [Property: String], settings: TLAStateProjection?
+    ) -> ValueSymmetryModelFacts<Property> {
+        let byName = Dictionary((swiftNames.map { ($0.value, $0.key) }) + properties.map { ($0.value, $0.key) }) { first, _ in first }
+        var enums: [ValueSymmetryFacts<Property>] = []
+        for record in self.enums {
+            var claims: [Property: Set<Int>] = [:]
+            for (name, cases) in record.claims {
+                guard let property = byName[name] else { return .unknown }
+                claims[property] = cases
+            }
+            var values: [TLAValue] = []
+            for name in record.settings {
+                guard let token = TLAStateProjection.Token(validating: name),
+                      let value = settings?.value(for: token) else { return .unknown }
+                values.append(value)
+            }
+            enums.append(.init(cases: record.cases, fixed: record.fixed, claims: claims,
+                               choosesAmong: record.choosesAmong, isSymmetric: record.isSymmetric, settings: values))
+        }
+        return .init(enums: enums, texts: texts)
+    }
+}
+
 /// The swaps one search makes: every permutation of each enum's swappable cases, together.
 package struct ValueSymmetryGroup: Sendable, Equatable {
     /// For each enum swapped, the cases that move, in blocks: a swap moves a case only within its block.
     package let blocks: [[TLAValue]]
     /// Each swap as a map from a case to the case it becomes. The first is no swap at all.
     private let permutations: [[TLAValue: TLAValue]]
+    /// Every case some swap moves.
+    private let moved: Set<TLAValue>
 
     /// The most swaps a search makes for each state. A larger group costs more than it saves.
     package static let maximumPermutations = 720
@@ -112,6 +171,7 @@ package struct ValueSymmetryGroup: Sendable, Equatable {
         guard permutations.count > 1 else { return nil }
         self.blocks = blocks
         self.permutations = permutations
+        moved = Set(blocks.joined())
     }
 
     private static func orders(of values: [TLAValue]) -> [[TLAValue]] {
@@ -129,15 +189,84 @@ package struct ValueSymmetryGroup: Sendable, Equatable {
     package var count: Int { permutations.count }
 
     /// The least of a state's swapped images: two states get the same one exactly when a swap turns one into the
-    /// other.
+    /// other. Images are ordered by a hash first, which needs no image built, and by the images themselves only
+    /// between swaps whose hashes tie. Swaps that agree on the cases the state holds give the same image, so each is
+    /// tried once.
     package func canonical(_ projection: TLAStateProjection) -> [TLAValue] {
         let values = projection.entries.map(\.value)
-        var least = values
-        for permutation in permutations.dropFirst() {
-            let image = values.map { Self.apply(permutation, to: $0) }
-            if image.lexicographicallyPrecedes(least) { least = image }
+        var held: Set<TLAValue> = []
+        for value in values { Self.collect(value, of: moved, into: &held) }
+        guard !held.isEmpty else { return values }
+        let keys = held.sorted()
+        var seen: Set<[TLAValue]> = []
+        var tied: [[TLAValue: TLAValue]] = []
+        var least = Int.max
+        for permutation in permutations {
+            guard seen.insert(keys.map { permutation[$0] ?? $0 }).inserted else { continue }
+            var hasher = Hasher()
+            for value in values { hasher.combine(Self.hash(value, permutation)) }
+            let hash = hasher.finalize()
+            if hash < least {
+                least = hash
+                tied = [permutation]
+            } else if hash == least {
+                tied.append(permutation)
+            }
         }
-        return least
+        var image = values.map { Self.apply(tied[0], to: $0) }
+        for permutation in tied.dropFirst() {
+            let other = values.map { Self.apply(permutation, to: $0) }
+            if other.lexicographicallyPrecedes(image) { image = other }
+        }
+        return image
+    }
+
+    private static func collect(_ value: TLAValue, of moved: Set<TLAValue>, into held: inout Set<TLAValue>) {
+        switch value {
+        case .int, .bool: break
+        case .string, .constant: if moved.contains(value) { held.insert(value) }
+        case .set(let elements): for element in elements { collect(element, of: moved, into: &held) }
+        case .tuple(let elements): for element in elements { collect(element, of: moved, into: &held) }
+        case .record(let record): for field in record.fields { collect(field.value, of: moved, into: &held) }
+        case .function(let pairs):
+            for (key, value) in pairs {
+                collect(key, of: moved, into: &held)
+                collect(value, of: moved, into: &held)
+            }
+        }
+    }
+
+    /// A hash of the swapped image of `value`, without building it. Elements of a set and pairs of a function add up,
+    /// so their order does not matter.
+    private static func hash(_ value: TLAValue, _ permutation: [TLAValue: TLAValue]) -> Int {
+        var hasher = Hasher()
+        switch value {
+        case .int, .bool:
+            hasher.combine(value)
+        case .string, .constant:
+            hasher.combine(permutation[value] ?? value)
+        case .set(let elements):
+            hasher.combine(1)
+            hasher.combine(elements.reduce(0) { $0 &+ hash($1, permutation) })
+        case .tuple(let elements):
+            hasher.combine(2)
+            for element in elements { hasher.combine(hash(element, permutation)) }
+        case .record(let record):
+            hasher.combine(3)
+            for field in record.fields {
+                hasher.combine(field.name)
+                hasher.combine(hash(field.value, permutation))
+            }
+        case .function(let pairs):
+            hasher.combine(4)
+            hasher.combine(pairs.reduce(0) { sum, pair in
+                var entry = Hasher()
+                entry.combine(hash(pair.key, permutation))
+                entry.combine(hash(pair.value, permutation))
+                return sum &+ entry.finalize()
+            })
+        }
+        return hasher.finalize()
     }
 
     package static func apply(_ permutation: [TLAValue: TLAValue], to value: TLAValue) -> TLAValue {

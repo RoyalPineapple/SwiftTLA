@@ -94,6 +94,12 @@ struct ClaimResolution {
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [:]
         }
+        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+            guard let record = ClaimResolution._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
+        }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "ClaimResolution"
         }
@@ -824,7 +830,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("56267d687fc6c9ec38aba8353909d05695b1b22816ce4f4f2d07862dc1cd4f43", _build + ":" + ReviewDecisionRequests._swiftTLAOutputDigest, [])
+        return ("bef30e524f766385c0cc5e19e4ac92917cf774e790b801aab74da522606b5bac", _build + ":" + ReviewDecisionRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -842,6 +848,12 @@ struct ClaimResolution {
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimResolution.swift:ClaimResolution:52124ffe8599620")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
+        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
+        return records["ClaimResolution.swift:ClaimResolution:52124ffe8599620"]
     }
 
     @_documentation(visibility: internal)
