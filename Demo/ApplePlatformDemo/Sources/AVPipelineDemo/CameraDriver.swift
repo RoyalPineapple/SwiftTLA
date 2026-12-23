@@ -18,7 +18,7 @@ final class CameraDriver {
     }
 
     /// Does the work one request of the camera's machine asks for.
-    func perform(_ effect: CameraEffects) {
+    func perform(_ effect: CameraWorkflow.Output) {
         switch effect {
         case .startCapture: startCapture()
         case .capturePhoto: capturePhoto()

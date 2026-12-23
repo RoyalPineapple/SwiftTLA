@@ -4,8 +4,11 @@ import Foundation
 import SwiftTLAMacros
 import Testing
 
-@TLAModel(outputs: CountReply.self)
+
+@TLAModel
 struct ConfiguredBoundaryChime {
+    @Outputs enum Output: Hashable, Sendable { case counted(value: Int) }
+
     let debugLimit: Int
     let reply: Int
     private(set) var rang = false
@@ -20,8 +23,10 @@ struct ConfiguredBoundaryChime {
     }
 }
 
-@TLAModel(outputs: CountReply.self)
+@TLAModel
 struct ConfiguredBoundaryRelay {
+    @Outputs enum Output: Hashable, Sendable { case counted(value: Int) }
+
     @Linked var chime = ConfiguredBoundaryChime(debugLimit: 1, reply: 1)
     private(set) var started = false
     private(set) var debug = 0
@@ -35,7 +40,7 @@ struct ConfiguredBoundaryRelay {
     }
 
     @Outputs(of: \Self.$chime)
-    private mutating func receive(_ reply: CountReply) {
+    private mutating func receive(_ reply: ConfiguredBoundaryChime.Output) {
         switch reply {
         case .counted(let value): outputs.counted(value: value)
         }
@@ -55,7 +60,7 @@ struct ConfiguredBoundaryRoot {
     }
 
     @Outputs(of: \Self.$relay)
-    private mutating func receive(_ reply: CountReply) {
+    private mutating func receive(_ reply: ConfiguredBoundaryRelay.Output) {
         switch reply {
         case .counted(let value): answer = value
         }

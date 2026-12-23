@@ -243,7 +243,7 @@ private struct SuccessorBudgetExhausted: Error {}
 final class ClaimReviewPrefix {
     typealias Action = ClaimReview.Machine.Action
     private let machine: ClaimReview.Machine
-    private var replies: [Action: (ReviewRequest, ClaimReviewPrefix)] = [:]
+    private var replies: [Action: (ClaimReview.Machine.Output, ClaimReviewPrefix)] = [:]
 
     init() throws { machine = try ClaimReview.Machine.makeMachine() }
 
@@ -251,7 +251,7 @@ final class ClaimReviewPrefix {
 
     enum ProtocolError: Error { case unexpectedOutputCount(Int) }
 
-    func sending(_ input: Action) throws -> (ReviewRequest, ClaimReviewPrefix) {
+    func sending(_ input: Action) throws -> (ClaimReview.Machine.Output, ClaimReviewPrefix) {
         if let reply = replies[input] { return reply }
         var next = machine
         let outputs = try next.send(input)

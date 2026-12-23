@@ -6,8 +6,11 @@ import SwiftTLAMacros
 /// Out loud: take a request. Start a walk at each state not yet reached, in state order. Walk an
 /// edge at a time. When a state has read all its edges and is the first of its group the walk
 /// reached, its group is done. When every state has been reached, answer with the groups.
-@TLAModel(outputs: TarjanSplitterOutput.self)
+@TLAModel
 struct TarjanSplitter {
+    @Outputs enum Output: Hashable, Sendable {
+        case split(into: [Set<Int>])
+    }
     let nodeCount: Int
     let offsets: [Int]
     let targets: [Int]
@@ -144,8 +147,4 @@ struct TarjanSplitter {
     @Invariant var answerCoversTheRequest: Bool {
         asked || Set((1..<nodeCount + 1).filter { state in groups.contains { group in group.contains(state) } }) == nodes
     }
-}
-
-@Outputs enum TarjanSplitterOutput: Hashable, Sendable {
-    case split(into: [Set<Int>])
 }

@@ -6,8 +6,13 @@ import SwiftTLAMacros
 /// Out loud: a promise holds in a group when the group takes its action, or when a weak promise is
 /// off somewhere in the group, or when a strong promise is off everywhere in it. If a strong promise
 /// fails, the states where it is off might still hold a fair behavior: retry with those.
-@TLAModel(outputs: GroupJudgeOutput.self)
+@TLAModel
 struct GroupJudge {
+    @Outputs enum Output: Hashable, Sendable {
+        case fair(group: Set<Int>)
+        case unfair(group: Set<Int>)
+        case retry(group: Set<Int>, with: Set<Int>)
+    }
     let nodeCount: Int
     let offsets: [Int]
     let targets: [Int]
@@ -66,10 +71,4 @@ struct GroupJudge {
         let failing = (1..<conditionCount + 1).filter { promise in strong[promise - 1] && !holds(promise, in: group) }
         return failing.isEmpty ? 0 : failing[0]
     }
-}
-
-@Outputs enum GroupJudgeOutput: Hashable, Sendable {
-    case fair(group: Set<Int>)
-    case unfair(group: Set<Int>)
-    case retry(group: Set<Int>, with: Set<Int>)
 }

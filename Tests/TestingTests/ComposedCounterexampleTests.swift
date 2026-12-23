@@ -63,7 +63,7 @@ struct ComposedCounterexampleTests {
         let events = try #require(steps.last?.turn?.events)
         #expect(events.moves.map(\.path) == ["visit"])
         #expect(events.moves.map(\.action) == ["arrive"])
-        #expect(events.moves.first?.location?.line == 244)
+        #expect(events.moves.first?.location?.line == 246)
         #expect(events.pending.map(\.effect) == ["arrived"])
     }
 

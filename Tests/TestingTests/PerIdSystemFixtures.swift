@@ -1,11 +1,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs enum KitchenCall: Sendable { case ready(buzzer: Int) }
-
 /// Calls out each order it was given, in order.
-@TLAModel(outputs: KitchenCall.self)
+@TLAModel
 struct BuzzerKitchen {
+    @Outputs enum KitchenCall: Sendable { case ready(buzzer: Int) }
     private(set) var tickets: [Int] = []
 
     @Action mutating func accept(@In(1...2) buzzer: Int) {
@@ -38,7 +37,7 @@ struct BuzzerTill {
     }
 
     @Outputs(of: \Self.$kitchen)
-    private mutating func receive(_ call: KitchenCall) {
+    private mutating func receive(_ call: BuzzerKitchen.KitchenCall) {
         switch call {
         case .ready(let buzzer): buzzers[buzzer] = .buzzing
         }
@@ -69,7 +68,7 @@ struct ForgetfulTill {
     }
 
     @Outputs(of: \Self.$kitchen)
-    private mutating func receive(_ call: KitchenCall) {
+    private mutating func receive(_ call: BuzzerKitchen.KitchenCall) {
         switch call {
         case .ready(let buzzer): buzzers[buzzer] = .buzzing
         }

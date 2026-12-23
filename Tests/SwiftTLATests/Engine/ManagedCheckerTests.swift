@@ -29,7 +29,7 @@ struct ManagedCheckerTests {
         var worker = try SwiftTLA.ClaimReview.Machine.makeMachine()
         for bits in 0..<64 {
             var prefix = root
-            func send(_ input: SwiftTLA.ClaimReview.Machine.Action) throws -> [SwiftTLA.ReviewRequest] {
+            func send(_ input: SwiftTLA.ClaimReview.Machine.Action) throws -> [SwiftTLA.ClaimReview.Machine.Output] {
                 let actual = try worker.send(input)
                 let (request, next) = try prefix.sending(input)
                 #expect(actual == [request])

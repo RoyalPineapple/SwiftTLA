@@ -52,7 +52,7 @@ struct LinkedRestorationContractTests {
         try #require(requests.count == 1)
         let output = try #require(requests.first)
         #expect(output.baseName == "counted")
-        let typed = try output.value(as: CountReply.self)
+        let typed = try output.value(as: FiniteChime.Output.self)
         #expect(typed == .counted(value: value))
         let fields = try output.arguments.map { try $0.formalValue }
         #expect(fields == [.int(value)])

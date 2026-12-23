@@ -14,14 +14,14 @@ In a Swift test we get to decide who goes next. We can have the deli serve you b
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs
-enum Counter: Hashable, Sendable {
-    case ticket(number: Int)
-    case sandwich(ticket: Int)
-}
-
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct Deli {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case ticket(number: Int)
+        case sandwich(ticket: Int)
+    }
+
     private(set) var lastTicket = 0
     private(set) var nowServing = 0
 

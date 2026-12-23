@@ -170,15 +170,8 @@ extension MacroExpansionHost {
         return model
     }
 
-    /// An enum marked `@Outputs` and nothing else: the outputs of the file's model, which a model holding it wires.
-    private static func isOutputsEnum(_ item: CodeBlockItemSyntax.Item) -> Bool {
-        guard let enumeration = item.as(EnumDeclSyntax.self), enumeration.attributes.count == 1,
-              case .attribute(let attribute)? = enumeration.attributes.first, attribute.arguments == nil else { return false }
-        return attribute.attributeName.as(IdentifierTypeSyntax.self)?.name.text == "Outputs"
-    }
-
-    /// Generates the engine model layout: imports, one top-level `@TLAModel` declaration, then extensions and the
-    /// model's `@Outputs` enum.
+    /// Generates the engine model layout: imports, one top-level `@TLAModel` declaration (its `@Outputs` enum inside
+    /// it), then extensions.
     package static func expandEngineModel(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext) throws -> String {
         try AuthoredSwiftSource.requireComplete(file)
         let imports = file.statements.prefix { $0.item.as(ImportDeclSyntax.self)?.attributes.isEmpty == true }
@@ -187,7 +180,7 @@ extension MacroExpansionHost {
               original.is(StructDeclSyntax.self) || original.is(EnumDeclSyntax.self),
               let attribute = Self.modelAttribute(of: original),
               declarations.dropFirst().allSatisfy({
-                  $0.item.as(ExtensionDeclSyntax.self)?.attributes.isEmpty == true || isOutputsEnum($0.item)
+                  $0.item.as(ExtensionDeclSyntax.self)?.attributes.isEmpty == true
               }) else {
             throw EngineExpansionError.unsupportedLayout
         }

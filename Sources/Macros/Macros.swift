@@ -7,11 +7,11 @@ import SwiftTLA
 /// The generated surface includes `State`, `Action`, direct
 /// execution, and a typed actor that owns the generated machine.
 /// The TLA+ module is named by the struct. `@TLAName("Name") @TLAModel struct Counter` gives it another name.
-/// A struct with independent actions can declare its `@Outputs` enum with `outputs:`.
+/// A model with outputs declares them on one `@Outputs` enum inside its struct.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
-public macro TLAModel(refinementTarget: Bool = false, outputs: Any.Type? = nil) =
+public macro TLAModel(refinementTarget: Bool = false) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
 /// The old spelling of a module name. It is an error that shows the new one.
@@ -19,7 +19,15 @@ public macro TLAModel(refinementTarget: Bool = false, outputs: Any.Type? = nil) 
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
-public macro TLAModel(refinementTarget: Bool = false, named: StaticString?, outputs: Any.Type? = nil) =
+public macro TLAModel(refinementTarget: Bool = false, named: StaticString?) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
+
+/// The old way to name a model's outputs. It is an error that says where the enum goes now.
+@available(*, unavailable, message: "Move the @Outputs enum inside the @TLAModel struct and remove outputs:.")
+@attached(member, names: arbitrary)
+@attached(memberAttribute)
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
+public macro TLAModel(refinementTarget: Bool = false, outputs: Any.Type?) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
 /// The one way to give something a TLA+ name other than its Swift name. Everything is named by its Swift name: a model
@@ -265,8 +273,9 @@ public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String
 public macro _TLAConfiguration(_ owner: Any.Type, formalIdentityFields: [String] = []) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "AuthoredConfigurationMacro")
 
-/// Declares a model's outputs on an enum: each case is one output, and the model makes one with `outputs.name(...)`.
-/// A handler receives the enum value. On any other declaration, such as a protocol, it is an error.
+/// Declares a model's outputs on an enum nested inside its `@TLAModel` struct: each case is one output, and the model
+/// makes one with `outputs.name(...)`. A model holding it takes the value as `Model.Output` (or whatever the enum is
+/// named). On any other declaration, or on an enum outside a model, it is an error.
 @attached(peer, names: suffixed(Requests))
 public macro Outputs() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 

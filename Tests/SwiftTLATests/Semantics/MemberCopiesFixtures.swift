@@ -27,7 +27,7 @@ struct Hub {
     }
 
     @Outputs(of: \Self.lights)
-    private mutating func lightSaid(_ output: HubLightOut, from id: MemberID<HubLight>) {
+    private mutating func lightSaid(_ output: HubLight.Output, from id: MemberID<HubLight>) {
         switch output {
         case .switched(let on): lit += on ? 1 : -1
         }

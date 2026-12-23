@@ -267,13 +267,12 @@ struct ConfiguredWorkers {
     }
 }
 
-@Outputs enum DoorOut: Hashable, Sendable {
-    case rang(door: Int)
-}
-
 /// Two processes that each make an output.
-@TLAModel(outputs: DoorOut.self)
+@TLAModel
 struct TwoDoors {
+    @Outputs enum DoorOut: Hashable, Sendable {
+        case rang(door: Int)
+    }
     private(set) var rung = 0
 
     @Process private static func front() async throws {

@@ -42,14 +42,14 @@ struct Pairing {
     }
 
     @Outputs(of: \Self.phone)
-    private mutating func phoneSaid(_ output: PhoneOut) throws {
+    private mutating func phoneSaid(_ output: Phone.Output) throws {
         switch output {
         case .pairRequest: try device.pairRequested()
         }
     }
 
     @Outputs(of: \Self.device)
-    private mutating func deviceSaid(_ output: DeviceOut) throws {
+    private mutating func deviceSaid(_ output: Device.Output) throws {
         switch output {
         case .check: try server.check()
         case .accepted: try phone.paired()
@@ -58,7 +58,7 @@ struct Pairing {
     }
 
     @Outputs(of: \Self.server)
-    private mutating func serverSaid(_ output: ServerOut) throws {
+    private mutating func serverSaid(_ output: Server.Output) throws {
         switch output {
         case .allowed: try device.allowed()
         case .denied: try device.denied()
@@ -70,7 +70,9 @@ struct Pairing {
 ```
 
 `Phone`, `Device` and `Server` are ordinary models, each with its `@Outputs`
-enum: they can be declared in another file, at file scope or inside `Pairing`.
+enum declared inside it, so `Pairing` names their outputs `Phone.Output`,
+`Device.Output` and `Server.Output`. The models can be declared in another
+file, at file scope or inside `Pairing`.
 
 ## Inputs
 
@@ -92,7 +94,7 @@ the `@Outputs` method, because a linked member can send one at any time.
 ## Outputs: one @Outputs method for each member
 
 Each member with outputs has exactly one `@Outputs(of: \Self.member)` method.
-It takes the member's `@Outputs` enum and switches over it, so Swift checks that
+It takes the member's `@Outputs` enum, `Member.Output`, and switches over it, so Swift checks that
 every output is handled. A case may:
 
 - call another member's action, as `deviceSaid` does;
@@ -148,8 +150,10 @@ duplicates; sets and dictionaries ignore insertion order.
 ## Linked members
 
 ```swift
-@TLAModel(outputs: LinkedChimeOut.self)
+@TLAModel
 struct LinkedDoorbell {
+    @Outputs enum Output: Hashable, Sendable { case chimed(count: Int) }
+
     @Owned private(set) var bell = LinkedBell()
     @Linked var chime = LinkedChime()
     private(set) var deliveries = 0
@@ -160,14 +164,14 @@ struct LinkedDoorbell {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: LinkedBellOut) throws {
+    private mutating func bellSaid(_ output: LinkedBell.Output) throws {
         switch output {
         case .ring: try $chime.send(.hear)
         }
     }
 
     @Outputs(of: \Self.$chime)
-    private mutating func chimeSaid(_ output: LinkedChimeOut) {
+    private mutating func chimeSaid(_ output: LinkedChime.Output) {
         switch output {
         case .chimed(let count):
             deliveries += 1
@@ -197,8 +201,10 @@ A model with members may also have state, `@Action` methods and outputs of its
 own. Every stored property without a mark is own state.
 
 ```swift
-@TLAModel(outputs: AlarmOut.self)
+@TLAModel
 struct AlarmHome {
+    @Outputs enum Output: Hashable, Sendable { case alarm }
+
     private(set) var level = 0
     @Owned private(set) var sensor = HomeSensor()
     @Owned private(set) var siren = HomeSiren()
@@ -214,7 +220,7 @@ struct AlarmHome {
     }
 
     @Outputs(of: \Self.sensor)
-    private mutating func sensorSaid(_ output: HomeSensorOut) {
+    private mutating func sensorSaid(_ output: HomeSensor.Output) {
         switch output {
         case .lowBattery:
             if level == 0 {
@@ -225,7 +231,7 @@ struct AlarmHome {
     }
 
     @Outputs(of: \Self.siren)
-    private mutating func sirenSaid(_ output: HomeSirenOut) {
+    private mutating func sirenSaid(_ output: HomeSiren.Output) {
         switch output {
         case .rang: break
         }
@@ -275,8 +281,10 @@ An own action may call an owned member's action even when that member holds
 members of its own: what happens inside it happens in the same step.
 
 ```swift
-@TLAModel(outputs: RemoteOut.self)
+@TLAModel
 struct Remote {
+    @Outputs enum Output: Hashable, Sendable { case pressed }
+
     @Owned private(set) var button = Button()
 
     @Action mutating func tap() throws {
@@ -284,7 +292,7 @@ struct Remote {
     }
 
     @Outputs(of: \Self.button)
-    private mutating func buttonSaid(_ output: ButtonOut) {
+    private mutating func buttonSaid(_ output: Button.Output) {
         switch output {
         case .pressed: outputs.pressed()
         }
@@ -301,7 +309,7 @@ struct House {
     }
 
     @Outputs(of: \Self.remote)
-    private mutating func remoteSaid(_ output: RemoteOut) throws {
+    private mutating func remoteSaid(_ output: Remote.Output) throws {
         switch output {
         case .pressed: try room.switchOn()
         }
@@ -337,7 +345,7 @@ struct LimitedDoorbell {
     }
 
     @Outputs(of: \Self.button)
-    private mutating func buttonSaid(_ output: DoorbellOut) throws {
+    private mutating func buttonSaid(_ output: LimitedButton.Output) throws {
         switch output {
         case .ring: try lamp.light()
         }
@@ -372,7 +380,7 @@ struct Hub {
     }
 
     @Outputs(of: \Self.lights)
-    private mutating func lightSaid(_ output: HubLightOut, from id: MemberID<HubLight>) {
+    private mutating func lightSaid(_ output: HubLight.Output, from id: MemberID<HubLight>) {
         switch output {
         case .switched(let on): lit += on ? 1 : -1
         }

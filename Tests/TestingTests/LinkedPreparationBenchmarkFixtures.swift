@@ -32,8 +32,10 @@ struct LinkedPreparationLeaf {
     @Reachable var oddDebug: Bool { done && (debug - offset) % 2 == 1 }
 }
 
-@TLAModel(outputs: CountReply.self)
+@TLAModel
 struct LinkedPreparationCompactLeaf {
+    @Outputs enum Output: Hashable, Sendable { case counted(value: Int) }
+
     let reply: Int
     private(set) var done = false
     private(set) var debug = 0
@@ -91,28 +93,28 @@ struct LinkedPreparationCombinedRoot {
     }
 
     @Outputs(of: \Self.$firstReserve)
-    private mutating func firstReserved(_ reply: CountReply) {
+    private mutating func firstReserved(_ reply: LinkedPreparationCompactLeaf.Output) {
         switch reply {
         case .counted(let value): answer = value
         }
     }
 
     @Outputs(of: \Self.$firstRemove)
-    private mutating func firstRemoved(_ reply: CountReply) {
+    private mutating func firstRemoved(_ reply: LinkedPreparationCompactLeaf.Output) {
         switch reply {
         case .counted(let value): answer = value
         }
     }
 
     @Outputs(of: \Self.$secondReserve)
-    private mutating func secondReserved(_ reply: CountReply) {
+    private mutating func secondReserved(_ reply: LinkedPreparationCompactLeaf.Output) {
         switch reply {
         case .counted(let value): answer = value
         }
     }
 
     @Outputs(of: \Self.$secondRemove)
-    private mutating func secondRemoved(_ reply: CountReply) {
+    private mutating func secondRemoved(_ reply: LinkedPreparationCompactLeaf.Output) {
         switch reply {
         case .counted(let value): answer = value
         }

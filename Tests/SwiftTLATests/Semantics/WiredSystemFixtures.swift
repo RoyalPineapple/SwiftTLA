@@ -22,14 +22,14 @@ struct Pairing {
     }
 
     @Outputs(of: \Self.phone)
-    private mutating func phoneSaid(_ output: PhoneOut) throws {
+    private mutating func phoneSaid(_ output: Phone.Output) throws {
         switch output {
         case .pairRequest: try device.pairRequested()
         }
     }
 
     @Outputs(of: \Self.device)
-    private mutating func deviceSaid(_ output: DeviceOut) throws {
+    private mutating func deviceSaid(_ output: Device.Output) throws {
         switch output {
         case .check: try server.check()
         case .accepted: try phone.paired()
@@ -38,7 +38,7 @@ struct Pairing {
     }
 
     @Outputs(of: \Self.server)
-    private mutating func serverSaid(_ output: ServerOut) throws {
+    private mutating func serverSaid(_ output: Server.Output) throws {
         switch output {
         case .allowed: try device.allowed()
         case .denied: try device.denied()
@@ -62,7 +62,7 @@ struct MeteredLog {
     }
 
     @Outputs(of: \Self.meter)
-    private mutating func meterSaid(_ output: MeterOut) {
+    private mutating func meterSaid(_ output: ReadingMeter.Output) {
         switch output {
         case .reading(let value): log.record(value: value)
         }
@@ -72,15 +72,15 @@ struct MeteredLog {
     @Invariant var inOrder: Bool { log.total != 2 }
 }
 
-@Outputs enum TickerOut: Hashable, Sendable { case tick }
-
 /// A member's own invariant is checked on every state of the model and reported under the member's role.
 /// Its members are declared inside it: a nested model is a member like any other. Each tick waits at the linked
 /// counter's door.
 @TLAModel
 struct TickCounting {
-    @TLAModel(outputs: TickerOut.self)
+    @TLAModel
     struct Ticker {
+        @Outputs enum Output: Hashable, Sendable { case tick }
+
         fileprivate(set) var ticks = 0
 
         @Action mutating func advance() throws {
@@ -110,18 +110,18 @@ struct TickCounting {
     }
 
     @Outputs(of: \Self.ticker)
-    private mutating func tickerSaid(_ output: TickerOut) throws {
+    private mutating func tickerSaid(_ output: Ticker.Output) throws {
         switch output {
         case .tick: try $counter.send(.increment)
         }
     }
 }
 
-@Outputs enum SplitOut: Hashable, Sendable { case done }
-
 /// A forwarding action and an own output give the model public names of its own: `start` and `done`.
-@TLAModel(outputs: SplitOut.self)
+@TLAModel
 struct RenamedSplit {
+    @Outputs enum Output: Hashable, Sendable { case done }
+
     @Owned private(set) var splitter = Splitter()
     @Owned private(set) var left = Echo()
     @Owned private(set) var right = Echo()
@@ -131,7 +131,7 @@ struct RenamedSplit {
     }
 
     @Outputs(of: \Self.splitter)
-    private mutating func splitterSaid(_ output: SplitterOut) {
+    private mutating func splitterSaid(_ output: Splitter.Output) {
         switch output {
         case .left: left.hear()
         case .right: right.hear()
@@ -140,14 +140,14 @@ struct RenamedSplit {
     }
 
     @Outputs(of: \Self.left)
-    private mutating func leftSaid(_ output: EchoOut) {
+    private mutating func leftSaid(_ output: Echo.Output) {
         switch output {
         case .back: splitter.acknowledge()
         }
     }
 
     @Outputs(of: \Self.right)
-    private mutating func rightSaid(_ output: EchoOut) {
+    private mutating func rightSaid(_ output: Echo.Output) {
         switch output {
         case .back: splitter.acknowledge()
         }
@@ -166,7 +166,7 @@ struct QuietSplit {
     }
 
     @Outputs(of: \Self.splitter)
-    private mutating func splitterSaid(_ output: SplitterOut) {
+    private mutating func splitterSaid(_ output: Splitter.Output) {
         switch output {
         case .left: left.hear()
         case .right: right.hear()
@@ -175,14 +175,14 @@ struct QuietSplit {
     }
 
     @Outputs(of: \Self.left)
-    private mutating func leftSaid(_ output: EchoOut) {
+    private mutating func leftSaid(_ output: Echo.Output) {
         switch output {
         case .back: splitter.acknowledge()
         }
     }
 
     @Outputs(of: \Self.right)
-    private mutating func rightSaid(_ output: EchoOut) {
+    private mutating func rightSaid(_ output: Echo.Output) {
         switch output {
         case .back: splitter.acknowledge()
         }
@@ -192,8 +192,9 @@ struct QuietSplit {
 /// The source of a small model with members, for its diagnostics. `models`, `stored` and `body` replace the defaults.
 enum WiredSystemSourceFixture {
     static let phone = """
-        @TLAModel(outputs: PhoneOut.self)
+        @TLAModel
         struct Phone {
+            @Outputs enum Output: Hashable, Sendable { case pairRequest }
             fileprivate(set) var waiting = false
             @Action mutating func tapPair() throws {
                 try #when(!waiting)
@@ -208,8 +209,9 @@ enum WiredSystemSourceFixture {
         """
 
     static let device = """
-        @TLAModel(outputs: DeviceOut.self)
+        @TLAModel
         struct Device {
+            @Outputs enum Output: Hashable, Sendable { case accepted }
             fileprivate(set) var checking = false
             @Action mutating func pairRequested() throws {
                 try #when(!checking)
@@ -240,7 +242,7 @@ enum WiredSystemSourceFixture {
 
     static let phoneSaid = """
         @Outputs(of: \\Self.phone)
-        private mutating func phoneSaid(_ output: PhoneOut) throws {
+        private mutating func phoneSaid(_ output: Phone.Output) throws {
             switch output {
             case .pairRequest: try device.pairRequested()
             }
@@ -249,7 +251,7 @@ enum WiredSystemSourceFixture {
 
     static let deviceSaid = """
         @Outputs(of: \\Self.device)
-        private mutating func deviceSaid(_ output: DeviceOut) throws {
+        private mutating func deviceSaid(_ output: Device.Output) throws {
             switch output {
             case .accepted: try phone.paired()
             }
@@ -269,13 +271,13 @@ enum WiredSystemSourceFixture {
     static let linkedBody = """
         @Action mutating func tapPair() throws { try phone.tapPair() }
         @Outputs(of: \\Self.phone)
-        private mutating func phoneSaid(_ output: PhoneOut) throws {
+        private mutating func phoneSaid(_ output: Phone.Output) throws {
             switch output {
             case .pairRequest: try $device.send(.pairRequested)
             }
         }
         @Outputs(of: \\Self.$device)
-        private mutating func deviceSaid(_ output: DeviceOut) throws {
+        private mutating func deviceSaid(_ output: Device.Output) throws {
             switch output {
             case .accepted: try phone.paired()
             }
@@ -288,9 +290,6 @@ enum WiredSystemSourceFixture {
         """
         import SwiftTLA
         import SwiftTLAMacros
-
-        @Outputs enum PhoneOut: Hashable, Sendable { case pairRequest }
-        @Outputs enum DeviceOut: Hashable, Sendable { case accepted }
 
         \(outside.joined(separator: "\n\n"))
 

@@ -29,10 +29,10 @@ struct ReadingSource {
     @Refinement var simpler: ReadingTarget { ReadingTarget(value: value) }
 }
 
-@Outputs enum ProjectionEvent: Hashable, Sendable { case lit }
-
-@TLAModel(outputs: ProjectionEvent.self)
+@TLAModel
 struct LightTarget {
+    @Outputs enum Output: Hashable, Sendable { case lit }
+
     private(set) var on = false
 
     @Action mutating func light() throws {
@@ -42,8 +42,10 @@ struct LightTarget {
     }
 }
 
-@TLAModel(outputs: ProjectionEvent.self)
+@TLAModel
 struct LightSource {
+    @Outputs enum Output: Hashable, Sendable { case lit }
+
     private(set) var uses = 0
 
     @Action mutating func light() throws {

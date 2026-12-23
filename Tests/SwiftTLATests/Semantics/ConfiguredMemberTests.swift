@@ -43,8 +43,10 @@ struct ConfiguredMemberTests {
     private func diagnostic(_ body: String) -> String? {
         let source = """
             import SwiftTLA
-            @TLAModel(outputs: TickSourceOut.self)
+            @TLAModel
             struct TickSource {
+                @Outputs enum Output { case ticked }
+
                 let limit: Int
                 private(set) var count = 0
                 @Action mutating func tick() throws {
@@ -53,13 +55,12 @@ struct ConfiguredMemberTests {
                     outputs.ticked()
                 }
             }
-            @Outputs enum TickSourceOut { case ticked }
             @TLAModel
             struct Holder {
             \(body)
                 @Action mutating func tick() throws { try ticker.tick() }
                 @Outputs(of: \\Self.ticker)
-                private mutating func tickerSaid(_ output: TickSourceOut) {
+                private mutating func tickerSaid(_ output: TickSource.Output) {
                     switch output {
                     case .ticked: break
                     }

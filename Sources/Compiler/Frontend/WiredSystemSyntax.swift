@@ -8,7 +8,7 @@ import enum SwiftTLAGateCore.Gate
 ///
 /// Its members are the stored properties marked `@Owned` or `@Linked`: models declared anywhere, named by their types.
 /// Each member's outputs go to one `@Outputs(of:)` method. Everything else the struct declares (stored state,
-/// `@Action` methods, helpers, the effects in `@TLAModel(outputs:)`) is its own part, one more box of the model, with
+/// `@Action` methods, helpers, its own `@Outputs` enum) is its own part, one more box of the model, with
 /// the role `self`. The own part is compiled as a model of its own, from the struct with the members, the methods and
 /// the claims blanked out (`Own.view`). Own code that reads or calls a member is left out of that model too; Swift
 /// checks it, and the model's step of an own action runs the author's method on the whole struct. The reader reads

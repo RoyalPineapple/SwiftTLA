@@ -25,7 +25,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
     @MainActor
     private final class CameraRequests {
         var log: [String] = []
-        func record(_ effect: CameraEffects) {
+        func record(_ effect: CameraWorkflow.Output) {
             switch effect {
             case .startCapture: log.append("startCapture")
             case .capturePhoto: log.append("capturePhoto")

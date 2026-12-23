@@ -3,11 +3,10 @@ import SwiftTLAMacros
 import SwiftTLATesting
 import Testing
 
-@Outputs enum LastSaleOut: Hashable, Sendable { case sold(ticket: Int) }
-
 /// A counter that serves one customer and finishes. Its last step makes an output.
-@TLAModel(outputs: LastSaleOut.self)
+@TLAModel
 struct LastSaleCounter {
+    @Outputs enum LastSaleOut: Hashable, Sendable { case sold(ticket: Int) }
     private(set) var nextTicket = 0
     private(set) var nowServing = 0
 
