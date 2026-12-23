@@ -147,6 +147,9 @@ struct ExprReader {
                     let keys = name == "positionDomain" ? " For a family's members, read `position.<process>.keys`." : ""
                     throw refuse(node, "This model has several processes. Read the position of one of them: \(read).\(keys)")
                 }
+                if namesModel(node, scope) {
+                    throw refuse(node, "Call the model's own functions through `Self`, as `Self.name(...)`.")
+                }
                 var refusal = refuse(node, "`\(name)` is not a property, parameter or `let` of this model.")
                 // A sibling can declare the type before a dot, but no file gives a model a bare name.
                 refusal.definite = reference.parent?.as(MemberAccessExprSyntax.self)?.base?.id != reference.id
@@ -178,7 +181,8 @@ struct ExprReader {
             }
             // `xs.first!` and `xs.last!` are the element at that end, which must be there.
             if let access = unwrap.expression.as(MemberAccessExprSyntax.self), let base = access.base,
-                ["first", "last"].contains(access.declName.baseName.text), !["self", "Self"].contains(base.trimmedDescription) {
+                ["first", "last"].contains(access.declName.baseName.text),
+                !["self", "Self"].contains(base.trimmedDescription), !namesModel(base, scope) {
                 let receiver = try read(base, &scope)
                 if case .array = receiver.type {
                     let last = try apply(.intSubtract, [try apply(.arrayCount, [receiver], node, at), .int(1, at: at)], node, at)
@@ -385,6 +389,13 @@ struct ExprReader {
         return names.isEmpty ? nil : names.joined(separator: ", ")
     }
 
+    /// The model's own type name, where nothing closer has that name: `Inventory.delivery` is `Self.delivery`.
+    /// A library's functions are not the model's, so its name says nothing there.
+    private func namesModel(_ node: ExprSyntax, _ scope: Scope) -> Bool {
+        guard scope.library == nil, let name = node.as(DeclReferenceExprSyntax.self)?.baseName.text, name == modelName else { return false }
+        return scope.reference(name, at: span(node)) == nil
+    }
+
     private func member(_ access: MemberAccessExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let name = access.declName.baseName.text
         if readsNext, access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "next" {
@@ -435,7 +446,7 @@ struct ExprReader {
             }
             return try enumCase(found.type, name, access)
         }
-        if let owner = base.as(DeclReferenceExprSyntax.self), ["self", "Self"].contains(owner.baseName.text) {
+        if let owner = base.as(DeclReferenceExprSyntax.self), ["self", "Self"].contains(owner.baseName.text) || namesModel(base, scope) {
             try refuseDoorRead(name, in: scope, at: access)
             guard let value = scope.member(name, at: span(access)) else {
                 if Name.unescaped(name) == "pendingDeliveries" { throw refuse(access, Self.pendingDeliveryForm) }
@@ -899,7 +910,7 @@ struct ExprReader {
     /// `d.values` on a dictionary, as the set of the values. `nil` when the node is something else.
     private func values(_ node: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr? {
         guard let access = node.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "values", let base = access.base,
-            !["self", "Self"].contains(base.trimmedDescription)
+            !["self", "Self"].contains(base.trimmedDescription), !namesModel(base, scope)
         else { return nil }
         let receiver = try read(base, &scope)
         guard receiver.type.mapTypes != nil else { return nil }
