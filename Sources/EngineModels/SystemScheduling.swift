@@ -238,10 +238,16 @@ struct SystemScheduling {
     /// Oldest first takes the first enabled step of `order`. Round robin takes the first enabled step of the numbers
     /// after the last one to run, `order[order.count - 1]`, taken cyclically.
     static func nextToRun(order: [Int], enabled: [Int], oldestFirst: Bool) -> Int {
-        let queue = oldestFirst ? order
-            : (1..<order.count + 1).map { offset in (order[order.count - 1] + offset - 1) % order.count + 1 }
+        let queue = tryingOrder(order: order, oldestFirst: oldestFirst)
         let candidates = queue.filter { step in enabled.contains(step) }
         return candidates.isEmpty ? 0 : candidates[0]
+    }
+
+    /// Every inside step, in the order `nextToRun` tries them: the step it picks is the first enabled one. A running
+    /// system asks each step in this order and stops at the first that can run, without asking the rest.
+    static func tryingOrder(order: [Int], oldestFirst: Bool) -> [Int] {
+        oldestFirst ? order
+            : (1..<order.count + 1).map { offset in (order[order.count - 1] + offset - 1) % order.count + 1 }
     }
 
     /// `order` after `step` ran: it moves to the end, and the others keep their order.

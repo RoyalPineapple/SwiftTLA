@@ -33,7 +33,7 @@ struct FairGroupSearch {
     @Owned private(set) var judge: GroupJudge
 
     private(set) var phase: Phase = .ready
-    /// Groups still to judge, the next first.
+    /// Groups still to judge, the next last, so taking it and adding a split's groups in front cost only those groups.
     private(set) var waiting: [Set<Int>] = []
     /// The part of a rejected group still to split, or empty.
     private(set) var retry: Set<Int> = []
@@ -73,8 +73,8 @@ struct FairGroupSearch {
             phase = .done
             outputs.found(fair: fair, rejected: rejected)
         } else {
-            let next = waiting[0]
-            waiting = Array(waiting.dropFirst())
+            let next = waiting[waiting.count - 1]
+            waiting.removeLast()
             try judge.judge(next)
         }
     }
@@ -82,7 +82,8 @@ struct FairGroupSearch {
     @Outputs(of: \Self.splitter)
     private mutating func splitterSaid(_ output: TarjanSplitter.Output) {
         switch output {
-        case .split(let groups): waiting = groups + waiting
+        case .split(let groups):
+            waiting.append(contentsOf: (0..<groups.count).map { at in groups[groups.count - 1 - at] })
         }
     }
 

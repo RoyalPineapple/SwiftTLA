@@ -15,8 +15,10 @@
 //   one a machine's own `send` and a session use.
 // - A step never suspends, so actor isolation runs an input and the inside steps after it as one unbroken run.
 // - An input outside the model's domains is refused before any step (`MachineActorError.outOfDomain`).
-// - A run that stops after a committed step (the step budget, an inside step with several outcomes) stops the actor
-//   for good: the actor is then not quiet, and an input there is not a step the check took.
+// - A step with several outcomes takes one the check tried: the run picks among the step's outcomes, each equally
+//   likely, with the generator given when the actor is made.
+// - A run that stops after a committed step (the step budget) stops the actor for good: the actor is then not quiet,
+//   and an input there is not a step the check took.
 
 /// A machine the library can run as an actor: a machine an application sends to, which says which inputs it takes
 /// now. `@TLAModel` gives the conformance to every model with an input; a model with members (`SystemMachine`) has it
@@ -53,8 +55,6 @@ public enum MachineActorError: Error, Equatable, Sendable {
     public enum StopReason: Equatable, Sendable {
         /// The run took the step budget of inside steps and could take another (`SystemScheduling.continuesRun`).
         case stillRunning(steps: Int)
-        /// An inside step had several outcomes; a running model never chooses.
-        case ambiguous
         /// Another error after a committed step, described.
         case failed(String)
     }
@@ -99,8 +99,13 @@ public actor MachineActor<Machine: ActorMachine> {
     /// the actor is returned. The initializer is `async` so that it runs on the actor: a reply sent through the inbox
     /// during startup waits until the whole startup run has ended. If the startup run stops after a committed step,
     /// the outputs already delivered stand, the initializer throws `stopped`, and a waiting reply gets `stopped` too.
-    public init(machine: Machine, handler: Handler?) async throws {
-        let shared = SharedMachine(machine)
+    ///
+    /// A step with several outcomes takes one at random, each equally likely, drawn from `generator`. A test that
+    /// must repeat a run passes a seeded one.
+    public init(machine: Machine, using generator: some RandomNumberGenerator = SystemRandomNumberGenerator(),
+                handler: Handler?) async throws {
+        var generator = generator
+        let shared = SharedMachine(machine, picker: ChoicePicker(using: &generator))
         self.shared = shared
         self.handler = handler
         shared.join(self)
@@ -152,7 +157,7 @@ public actor MachineActor<Machine: ActorMachine> {
 
     /// The run of an input (or of the startup): the input, then this actor's inside steps until none can run.
     private func run(_ input: Machine.Action?) throws {
-        var run = MachineRun<Machine>()
+        var run = MachineRun<Machine>(picking: shared.picker)
         var committed = 0
         do {
             while let (outputs, after) = try shared.step(&run, input: committed == 0 ? input : nil, by: self) {
@@ -180,7 +185,7 @@ extension MachineActor: SharedMachineDrainer {
     /// when quiet, as the check does. A spare call finds nothing to take.
     func drain() async {
         defer { shared.drained() }
-        var run = MachineRun<Machine>()
+        var run = MachineRun<Machine>(picking: shared.picker)
         do {
             while let (outputs, after) = try shared.step(&run, input: nil, by: self) {
                 try deliver(outputs, after: after)
@@ -205,7 +210,7 @@ actor LinkedMemberActor<Machine: ActorMachine>: SharedMachineDrainer {
     func drain() async {
         guard let shared else { return }
         defer { shared.drained() }
-        var run = MachineRun<Machine>()
+        var run = MachineRun<Machine>(picking: shared.picker)
         do {
             while let (outputs, _) = try shared.step(&run, input: nil, by: self) {
                 // A member's step sends its outputs to the member's outbox; only the model's own steps make outputs
@@ -258,8 +263,12 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
 
     private let state: Locked<State>
 
-    init(_ machine: Machine) {
+    /// Where every step of the actor and its members' actors gets its random picks.
+    let picker: ChoicePicker
+
+    init(_ machine: Machine, picker: ChoicePicker) {
         state = Locked(State(machine: machine))
+        self.picker = picker
     }
 
     /// The actors that take the machine's steps. Each is asked to drain after any other publishes a step.
@@ -289,11 +298,17 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
             let outcome: MachineRun<Machine>.Outcome
             if let input {
                 outcome = try run.input(input, to: state.machine)
+                state.machine = outcome.machine
             } else {
-                guard let next = try run.next(after: state.machine) else { return nil }
-                outcome = next.outcome
+                guard let next = try run.take(&state.machine) else { return nil }
+                switch next.taken {
+                case .copy(let taken):
+                    outcome = taken
+                    state.machine = outcome.machine
+                case .inPlace:
+                    outcome = (machine: state.machine, requests: [])
+                }
             }
-            state.machine = outcome.machine
             state.updateActors(self)
             var woken: [any SharedMachineDrainer] = Array(state.members.values)
             if let parent = state.parent { woken.append(parent) }
@@ -325,7 +340,6 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
         let reason: MachineActorError.StopReason
         switch error {
         case MachineRunError.stillRunning(let steps): reason = .stillRunning(steps: steps)
-        case GeneratedMachineError.ambiguousAction: reason = .ambiguous
         default: reason = .failed(String(describing: error))
         }
         state.withLock { state in

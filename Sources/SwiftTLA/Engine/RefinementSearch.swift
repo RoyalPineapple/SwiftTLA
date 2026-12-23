@@ -1992,6 +1992,12 @@ package struct RefinementSearch {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> RefinementSearch {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -2348,7 +2354,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("a810916d6ad5074017eea7e9ddce31a2761c7e6a2633aaaa0dc2d541846ad593", _build, [])
+        return ("6bfbdfa7f64e325c1c5fd23fdc8deec29cee772c36215eb3edc6a902869128b9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

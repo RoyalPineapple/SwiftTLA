@@ -244,9 +244,9 @@ Later statements see preceding updates in the same step. An ordinary local
 `let` keeps the value captured at its declaration, which lets two assignments
 swap state without an intermediate state becoming observable. A late
 `#when` filters that path and discards all of its writes, because the method
-writes to a copy of the state. Application dispatch succeeds only when it
-selects a unique acceptable successor. A refused or ambiguous send commits
-nothing.
+writes to a copy of the state. An application's `send` takes a random value of
+each `#oneOf` and skips a value whose path a `#when` refuses. A refused send
+commits nothing.
 
 A read of `table[key]!` requires `key` in the dictionary. For
 `table == [1: 8]`, the read at 1 produces 8. At 2 the read stops the program,
