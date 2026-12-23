@@ -10,15 +10,15 @@ The cook made your BLT first. You can take as long as you like to come and get i
 
 ## Two actors
 
-Today the deli has two parts. The till takes orders and hands out buzzers. The kitchen cooks. Each one is a Swift actor, so each one has its own state, and no other code can touch that state while it works.
+Today the deli has two parts. The counter takes orders, hands out buzzers and hands over bags. The kitchen cooks. The kitchen is a Swift actor of its own, so it has its own state, and no other code can touch that state while it works.
 
-That is what Swift promises. Two actors never write the same memory at the same time. The compiler checks it for you, and you will never see a data race between the till and the kitchen.
+That is what Swift promises. The deli and the kitchen never write the same memory at the same time. The compiler checks it for you, and you will never see a data race between the counter and the kitchen.
 
 Swift does not promise anything about the order in which their messages arrive. Actors stop data races, not race conditions. This chapter is about the second kind.
 
 ## A hundred lunches
 
-Here is a kitchen with a [mistake](Sources/02/PileTill.swift) in it.
+Here is a kitchen with a [mistake](Sources/02/PileDeli.swift) in it.
 
 ```diff
 -        grill = .cooking(slip: rail[0])
@@ -46,11 +46,11 @@ Here is the rule we wanted to test. While the cook is making a sandwich, the sli
 Now give [the checker](Sources/02/VerifyCounterexamples.swift) the model behind those two actors, with the same two choices for lunch. The checker does not wait to get lucky. It tries every order in which the actors can take their turns.
 
 ```swift
-try await #check(PileTill.self, configuration: .init(menu: [.blt, .grilledCheese]))
+try await #check(PileDeli.self, configuration: .init(menu: [.blt, .grilledCheese]))
 ```
 
 ```text
-PileTill violated kitchen.firstInFirstOut.
+PileDeli violated kitchen.firstInFirstOut.
 ...
 Reached
   Distinct states: 73
@@ -61,8 +61,8 @@ Reached
 Here are the last two steps of [the trace](Reports/02/number.txt). Watch the slips.
 
 ```text
-  4. deliver to kitchen.accept (Chapter02/PileTill.swift:23:5): kitchen.inputs waiting: [accept(number: two, item: blt)] → [], kitchen.rail: [Slip(number: one, item: blt)] → [Slip(number: one, item: blt), Slip(number: two, item: blt)]
-  5. kitchen.prepare (Chapter02/PileTill.swift:35:5): kitchen.grill: empty → cooking(slip: Slip(number: two, item: blt))
+  4. deliver to kitchen.accept (Chapter02/PileDeli.swift:23:5): kitchen.inputs waiting: [accept(number: two, item: blt)] → [], kitchen.rail: [Slip(number: one, item: blt)] → [Slip(number: one, item: blt), Slip(number: two, item: blt)]
+  5. kitchen.prepare (Chapter02/PileDeli.swift:35:5): kitchen.grill: empty → cooking(slip: Slip(number: two, item: blt))
 ```
 
 We both ordered BLTs. The cook took my slip while yours was still at the front of the rail. If we only checked the filling, we would never catch me cutting in line.
@@ -104,21 +104,26 @@ You can place an order and you can pick it up. In between, the deli has somethin
 
 ```swift
 @TLAModel
-struct Till {
+struct Deli {
     @Outputs
-    enum Counter: Hashable, Sendable {
+    enum Output: Hashable, Sendable {
         case buzzer(number: Buzzer)
         case ready(number: Buzzer)
         case sandwich(item: MenuItem)
     }
 
-    // The till's state and actions come next.
+    @Linked(capacity: 5) var kitchen = Kitchen()
+    @Owned private(set) var counter = Counter(kitchen: \Self.$kitchen)
+
+    // The deli's actions come next.
 }
 ```
 
+The [deli](Sources/02/Deli.swift) keeps nothing of its own. It holds the counter and the kitchen. `@Linked` makes the kitchen a separate actor with its own turns, and gives it room for five messages in each direction. `@Owned` puts the counter in the deli's own turn: when you walk up to the counter, you get your answer right there. The counter holds a link to the same kitchen, `@Linked var kitchen: Kitchen`, so it can pass orders back.
+
 Look behind the counter. The buzzers sit in a stack on the rack. When you hand one back, the cashier puts it on top, and the next customer gets that one. A buzzer is a piece of plastic with a number on it. It knows nothing about sandwiches.
 
-What you ordered goes on a slip, which the cashier clips to the kitchen rail. The kitchen keeps the rail. The [till](Sources/02/Till.swift) keeps only the rack and the to-go window.
+What you ordered goes on a slip, which the cashier clips to the kitchen rail. The kitchen keeps the rail. The [counter](Sources/02/Deli.swift) keeps only the rack and the to-go window.
 
 ```swift
 struct Bag: Hashable, Sendable, FormalCollectionElement {
@@ -148,9 +153,13 @@ Here is the deli while you are on the phone.
 The bakery van has been bringing us fresh rolls all morning. We can take orders as long as there is a buzzer on the rack.
 
 ```swift
-@Linked(capacity: 5) var kitchen = Kitchen()
-
+// The deli
 @Action mutating func order(@In(\Self.menu) _ item: MenuItem) throws {
+    try counter.order(item)
+}
+
+// The counter
+@Action mutating func order(_ item: MenuItem) throws {
     try #when(!rack.isEmpty)
     let number = rack[0]
     rack.remove(at: 0)
@@ -159,7 +168,7 @@ The bakery van has been bringing us fresh rolls all morning. We can take orders 
 }
 ```
 
-`@In` tells the checker which [menu items](Sources/DeliMenu/Menu.swift) we can order. `@Linked` makes the kitchen a separate actor with its own turns, and gives it room for five messages in each direction. The cashier can give you your buzzer as soon as the order is in the inbox.
+`@In` tells the checker which [menu items](Sources/DeliMenu/Menu.swift) we can order. The cashier can give you your buzzer as soon as the order is in the kitchen's inbox.
 
 Here is the kitchen’s side. It keeps the rail, the deli’s only record of orders. Nobody calls the cook. The cook is a process: it watches the rail, and when there is a slip, it gets to work.
 
@@ -177,7 +186,7 @@ Here is the kitchen’s side. It keeps the rail, the deli’s only record of ord
 }
 ```
 
-The `#when` in `accept` is the kitchen’s one rule for the till: never send a number that is still on the rail.
+The `#when` in `accept` is the kitchen’s one rule for the counter: never send a number that is still on the rail.
 
 The cook has two jobs. Start on the oldest slip and, once the sandwich is ready, bag it with the slip stapled on and call the number.
 
@@ -206,22 +215,30 @@ The two actors share [`MenuItem` and `Buzzer`](Sources/DeliMenu/Menu.swift). Sha
 
 ## Ready
 
-The cook’s call goes back to the till. The bag goes in the window and your buzzer goes off.
+The kitchen doesn’t know the counter exists. It calls the number into the room. The deli passes the call to the counter. That is the one line of wiring in the deli.
 
 ```swift
+// The deli
 @Outputs(of: \Self.$kitchen)
-private mutating func receive(_ call: Kitchen.Call) {
+private mutating func kitchenSaid(_ call: Kitchen.Call) throws {
     switch call {
     case .ready(let number, let ordered, let made):
-        toGoWindow.insert(Bag(number: number, ordered: ordered, contents: made))
-        outputs.ready(number: number)
+        try counter.bag(number: number, ordered: ordered, made: made)
     }
+}
+
+// The counter
+@Action mutating func bag(number: Buzzer, ordered: MenuItem, made: MenuItem) {
+    toGoWindow.insert(Bag(number: number, ordered: ordered, contents: made))
+    outputs.ready(number: number)
 }
 ```
 
+The bag goes in the window and your buzzer goes off. The deli passes the counter’s outputs out to you unchanged.
+
 We have the cook taking slips in order. Now let’s give you my grilled cheese.
 
-In [this kitchen](Sources/02/MixedTill.swift) the cook makes the filling from the newest slip on the rail, and staples on the slip from the grill.
+In [this kitchen](Sources/02/MixedDeli.swift) the cook makes the filling from the newest slip on the rail, and staples on the slip from the grill.
 
 ```swift
 let filling = rail[rail.count - 1].item
@@ -242,12 +259,12 @@ Every bag in the window must hold what its slip says.
 `claims:` picks the rule. `failing:` tells Swift Testing we expect the checker to break it.
 
 ```swift
-let bad = try await #check(MixedTill.self, configuration: .init(menu: [.blt, .grilledCheese]),
+let bad = try await #check(MixedDeli.self, configuration: .init(menu: [.blt, .grilledCheese]),
                            claims: \.rightSandwich, failing: \.rightSandwich)
 ```
 
 ```text
-MixedTill violated rightSandwich.
+MixedDeli violated rightSandwich.
 ...
 Reached
   Distinct states: 302
@@ -259,7 +276,7 @@ This time it takes [seven steps](Reports/02/mixed.txt), including the trip back 
 
 ```mermaid
 sequenceDiagram
-    participant T as Till
+    participant T as Counter
     participant K as Kitchen inbox
     participant G as Kitchen
     T->>K: 1 · Order 1, BLT
@@ -274,7 +291,7 @@ sequenceDiagram
 The trace ends with the bag in the window.
 
 ```text
-  7. handle self.receive (Chapter02/MixedTill.swift:89:5) for kitchen.ready(number: one, ordered: blt, made: grilledCheese) → self: kitchen.outputs waiting: [ready(number: one, ordered: blt, made: grilledCheese)] → [], self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: grilledCheese)]
+  7. handle self.receive (Chapter02/MixedDeli.swift:89:5) for kitchen.ready(number: one, ordered: blt, made: grilledCheese) → self: kitchen.outputs waiting: [ready(number: one, ordered: blt, made: grilledCheese)] → [], self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: grilledCheese)]
 ```
 
 There is our opening lunch with one change. Buzzer 1 goes off. The slip on bag 1 says BLT. Inside is a grilled cheese.
@@ -287,10 +304,16 @@ outputs.ready(number: slip.number, ordered: slip.item, made: slip.item)
 
 ## Pickup
 
-You are still on the phone. I hand over number 2. The cashier hands me bag 2 and puts my buzzer on top of the rack.
+You are still on the phone. I hand over number 2. The cashier hands me bag 2 and puts my buzzer on top of the rack. Buzzer in, sandwich out.
 
 ```swift
+// The deli
 @Fair(.each) @Action mutating func pickup(_ number: Buzzer) throws {
+    try counter.pickup(number)
+}
+
+// The counter
+@Action mutating func pickup(_ number: Buzzer) throws {
     try #when(toGoWindow.contains { bag in bag.number == number })
     let bag = #choose(from: toGoWindow) { bag in bag.number == number }
     toGoWindow.remove(bag)
@@ -311,12 +334,12 @@ Out: 5, then 2
 Now try to collect your BLT too early, just after you order. `step` takes exactly one turn. You have the buzzer and the kitchen has not touched the slip.
 
 ```swift
-try till.step(.order(item: .blt))
-let before = till.snapshot
+try deli.step(.order(item: .blt))
+let before = deli.snapshot
 ```
 
 ```swift
-try till.send(.pickup(number: .one))
+try deli.send(.pickup(number: .one))
 ```
 
 ```text
@@ -326,7 +349,7 @@ noMatchingSuccessor: toGoWindow.contains { bag in bag.number == number } does no
 That is [what Swift threw](Reports/02/refusal.txt). It names the `#when` that failed. The test catches the error and compares the entire machine with the snapshot we took before you tried.
 
 ```swift
-#expect(till.snapshot == before)
+#expect(deli.snapshot == before)
 ```
 
 Nothing changed. Once your bag is in the window, the same call succeeds. Try it a third time and it fails again, because the window is empty.
@@ -334,14 +357,14 @@ Nothing changed. Once your bag is in the window, the same call succeeds. Try it 
 Now [run the two actors](Sources/02/Service.swift) through our opening lunch.
 
 ```swift
-try await till.send(.order(item: .blt))
-try await till.send(.order(item: .grilledCheese))
-try await till.settle()
-try await till.send(.pickup(number: .two))
-let counter = try await till.model
-#expect(counter.toGoWindow == [Till.Bag(number: .one, ordered: .blt, contents: .blt)])
+try await deli.send(.order(item: .blt))
+try await deli.send(.order(item: .grilledCheese))
+try await deli.settle()
+try await deli.send(.pickup(number: .two))
+let counter = try await deli.model.counter
+#expect(counter.toGoWindow == [Counter.Bag(number: .one, ordered: .blt, contents: .blt)])
 #expect(counter.rack == [.two, .three, .four, .five])
-try await till.send(.pickup(number: .one))
+try await deli.send(.pickup(number: .one))
 ```
 
 `settle()` waits until the actors have finished the work they can do on their own. We still have to walk up to the counter. [The output handler](Reports/02/reverse.txt) heard this.
@@ -361,15 +384,16 @@ You have seen this shape in your own code. A download manager works through a se
 
 ## What we owe you
 
-Yesterday we waited for the whole line to empty. Now we can follow your buzzer. In [this version](Sources/02/PatientTill.swift) we have taken the `@Fair(.each)` off `pickup`. You can stay on the phone as long as you like.
+Yesterday we waited for the whole line to empty. Now we can follow your buzzer. In [this version](Sources/02/PatientDeli.swift) we have taken the `@Fair(.each)` off `pickup`. You can stay on the phone as long as you like.
 
 ```swift
-var holdingOne: Bool { !rack.contains(.one) }
+var holdingOne: Bool { !counter.rack.contains(.one) }
 
 @LeadsTo(from: \Self.holdingOne) var lunchReady: Bool {
-    toGoWindow.contains { bag in bag.number == .one }
+    counter.toGoWindow.contains { bag in bag.number == .one }
 }
-@AlwaysEventually var buzzerOneReturns: Bool { rack.contains(.one) }
+
+@AlwaysEventually var buzzerOneReturns: Bool { counter.rack.contains(.one) }
 ```
 
 Read `@LeadsTo` as “whenever this is true, that must be true now or later.” Start the clock the moment the cashier hands you number 1. Will your bag ever be in the window?
@@ -379,16 +403,16 @@ The second claim takes us back to `@AlwaysEventually`. Pick any moment. Either n
 Let’s [check them separately](Sources/02/VerifyCounterexamples.swift). Everybody orders BLTs.
 
 ```text
-PatientTill held: every checked claim holds.
+PatientDeli held: every checked claim holds.
 
 Checked
   Claims: lunchReady held
 ```
 
 ```text
-PatientTill violated buzzerOneReturns.
+PatientDeli violated buzzerOneReturns.
 ...
-  5. handle self.receive (Chapter02/PatientTill.swift:34:5) for kitchen.ready(number: one, ordered: blt, made: blt) → self: kitchen.outputs waiting: [ready(number: one, ordered: blt, made: blt)] → [], self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: blt)]  ← the cycle starts here
+  5. handle self.receive (Chapter02/PatientDeli.swift:34:5) for kitchen.ready(number: one, ordered: blt, made: blt) → self: kitchen.outputs waiting: [ready(number: one, ordered: blt, made: blt)] → [], self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: blt)]  ← the cycle starts here
   6. the state stays: no field changed
   From state 5 on, nothing happens: the state stays as it is forever.
 ```
@@ -397,11 +421,11 @@ There is [your bag](Reports/02/prepared.txt), in the window. [You never came bac
 
 Now put `@Fair(.each)` back on `pickup`. We are assuming that once a customer’s bag is waiting and stays waiting, that customer comes back for it. The word `each` matters. Watching other people come and go tells us nothing about you.
 
-When you hand back number 1 and the cashier gives it to me, the same promise applies to my lunch. We write it once in [the till](Sources/02/Till.swift), with one answer for each buzzer.
+When you hand back number 1 and the cashier gives it to me, the same promise applies to my lunch. We write it once in [the deli](Sources/02/Deli.swift), with one answer for each buzzer.
 
 ```swift
 @AlwaysEventually var everyBuzzerComesBack: TotalMap<Buzzer, Bool> {
-    TotalMap { number in rack.contains(number) }
+    TotalMap { number in counter.rack.contains(number) }
 }
 ```
 
@@ -420,11 +444,11 @@ The kitchen makes the same kind of promise about its rail, and it keeps the clai
 We’ll [check the whole deli](Sources/02/VerifyBuzzers.swift) with all five buzzers. Everyone can choose between your BLT and my grilled cheese.
 
 ```swift
-let report = try await #check(Till.self, configuration: .init(menu: [.blt, .grilledCheese]))
+let report = try await #check(Deli.self, configuration: .init(menu: [.blt, .grilledCheese]))
 ```
 
 ```text
-Till held: every checked claim holds.
+Deli held: every checked claim holds.
 
 Checked
   Claims: NoQueueOverfill held, NoUnacceptedMessage held, allBusy reached, bothReady reached, everyBuzzerComesBack held, kitchen.everySlipIsCalled held, kitchen.firstInFirstOut held, noBuzzerTwice held, rightSandwich held
@@ -441,7 +465,7 @@ Reached
 
 In the [five-buzzer run](Reports/02/five.txt), `allBusy reached` gives us a moment when every buzzer is out. `bothReady reached` gives us one where our two bags wait in the window together. Every bag holds what its slip says, no buzzer is on the rack twice, and on every fair run each slip is called and each buzzer comes back.
 
-That is every order in which five customers, a till and a kitchen can take their turns, for two fillings. No run of real actors could cover that much.
+That is every order in which five customers, a counter and a kitchen can take their turns, for two fillings. No run of real actors could cover that much.
 
 Now put the Reuben and the hot dog back on the menu. Five people can order 1,024 different combinations of sandwiches. We [tried them all](Reports/02/deli.txt) on the plain machine. Each time we took all five orders, made all five sandwiches and let everyone pick up in reverse order.
 
@@ -460,7 +484,7 @@ Outputs: 450
 Rack: [4, 1, 3, 5, 2]
 ```
 
-That is [three outputs per customer](Reports/02/rush.txt). When the sixth customer walks in, the till hands over a buzzer that someone has already used. Yesterday we would have needed a number the checker had never seen. Today the rack is always some order of the same five buzzers. Once the kitchen is quiet and every buzzer is back, the deli is in a state the checker has already seen, and SwiftTLA already knows everything that can happen next.
+That is [three outputs per customer](Reports/02/rush.txt). When the sixth customer walks in, the counter hands over a buzzer that someone has already used. Yesterday we would have needed a number the checker had never seen. Today the rack is always some order of the same five buzzers. Once the kitchen is quiet and every buzzer is back, the deli is in a state the checker has already seen, and SwiftTLA already knows everything that can happen next.
 
 The bakery van has kept up with us all day. The corned beef is another matter.
 

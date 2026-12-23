@@ -6,7 +6,7 @@ import Testing
 
 @Test func lunchRush() async throws {
     let events = Mutex([Deli.Output]())
-    let till = try await Deli.Machine.Actor(configuration: .init(menu: Set(MenuItem.allCases))) {
+    let deli = try await Deli.Machine.Actor(configuration: .init(menu: Set(MenuItem.allCases))) {
         output, _, _ in events.withLock { $0.append(output) }
     }
     let menu = MenuItem.allCases
@@ -15,12 +15,12 @@ import Testing
     var handedOut = Buzzer.allCases
     for start in stride(from: 0, to: 150, by: size) {
         let orders = Buzzer.allCases.indices.map { menu[(start + $0) % menu.count] }
-        for item in orders { try await till.send(.order(item: item)) }
-        try await till.settle()
-        let rack = try await till.model.counter.rack
+        for item in orders { try await deli.send(.order(item: item)) }
+        try await deli.settle()
+        let rack = try await deli.model.counter.rack
         #expect(rack.isEmpty)
-        for number in pickups { try await till.send(.pickup(number: number)) }
-        try await till.settle()
+        for number in pickups { try await deli.send(.pickup(number: number)) }
+        try await deli.settle()
 
         let shift = events.withLock { Array($0.suffix(3 * size)) }
         let buzzers = shift.filter { if case .buzzer = $0 { return true }; return false }
@@ -33,7 +33,7 @@ import Testing
     }
     let outputs = events.withLock { $0 }
     #expect(outputs.count == 450)
-    let rack = try await till.model.counter.rack
+    let rack = try await deli.model.counter.rack
     #expect(rack == Array(pickups.reversed()))
     print("BEGIN rush")
     for event in outputs.prefix(15) { print(event) }

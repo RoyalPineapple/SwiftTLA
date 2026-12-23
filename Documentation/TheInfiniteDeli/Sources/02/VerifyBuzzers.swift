@@ -17,13 +17,13 @@ import Testing
         lunches = lunches.flatMap { orders in menu.map { orders + [$0] } }
     }
     for orders in lunches {
-        var till = try Deli.Machine.makeMachine(configuration: .init(menu: Set(menu)))
-        for item in orders.dropLast() { try till.step(.order(item: item)) }
+        var deli = try Deli.Machine.makeMachine(configuration: .init(menu: Set(menu)))
+        for item in orders.dropLast() { try deli.step(.order(item: item)) }
         let last = try #require(orders.last)
-        let calls = try till.send(.order(item: last))
+        let calls = try deli.send(.order(item: last))
         #expect(calls == [.buzzer(number: .five)] + Buzzer.allCases.map { .ready(number: $0) })
         for (number, item) in zip(Buzzer.allCases, orders).reversed() {
-            #expect(try till.send(.pickup(number: number)) == [.sandwich(item: item)])
+            #expect(try deli.send(.pickup(number: number)) == [.sandwich(item: item)])
         }
     }
     #expect(lunches.count == 1_024)
