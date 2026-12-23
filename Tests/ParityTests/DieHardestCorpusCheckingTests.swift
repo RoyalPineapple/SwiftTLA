@@ -92,8 +92,9 @@ struct DieHardestCorpusCheckingTests {
         #expect(destinations.contains(first.after))
         #expect(Set(destinations).count > 1)
         var application = start
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try application.send(action) }
-        #expect(application.snapshot == start.snapshot)
+        // An application's run takes one of the outcomes the check took.
+        try application.send(action)
+        #expect(destinations.contains(application.snapshot))
 
         func data(_ states: [DieHardestParallelModel.Machine.State]) throws -> Data {
             let encoded: [[Any]] = states.enumerated().map { index, state in

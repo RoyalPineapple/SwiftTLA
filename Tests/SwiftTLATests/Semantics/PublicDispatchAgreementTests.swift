@@ -54,8 +54,12 @@ struct PublicDispatchAgreementTests {
                 try app.send(action)
                 #expect(app.snapshot == snapshots[0])
             default:
-                #expect(throws: GeneratedMachineError.ambiguousAction) { try app.send(action) }
-                #expect(app.snapshot == before)
+                // An application's run takes one of the outcomes the check took; a check's own step takes none.
+                try app.send(action)
+                #expect(snapshots.contains(app.snapshot))
+                var stepped = entry
+                #expect(throws: GeneratedMachineError.ambiguousAction) { try stepped.step(action) }
+                #expect(stepped.snapshot == before)
             }
         }
 
