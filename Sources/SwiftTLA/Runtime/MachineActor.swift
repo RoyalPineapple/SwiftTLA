@@ -333,11 +333,17 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
             let outcome: MachineRun<Machine>.Outcome
             if let input {
                 outcome = try run.input(input, to: state.machine)
+                state.machine = outcome.machine
             } else {
-                guard let next = try run.next(after: state.machine) else { return nil }
-                outcome = next.outcome
+                guard let next = try run.take(&state.machine) else { return nil }
+                switch next.taken {
+                case .copy(let taken):
+                    outcome = taken
+                    state.machine = outcome.machine
+                case .inPlace:
+                    outcome = (machine: state.machine, requests: [])
+                }
             }
-            state.machine = outcome.machine
             state.updateActors(self)
             var woken: [any SharedMachineDrainer] = Array(state.members.values)
             if let parent = state.parent { woken.append(parent) }

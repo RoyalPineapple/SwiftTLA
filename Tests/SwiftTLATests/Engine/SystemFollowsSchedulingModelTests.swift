@@ -153,12 +153,14 @@ struct SystemFollowsSchedulingModelTests {
             var picked: [Int] = []
             while true {
                 try Self.tell(&model, about: system)
-                guard let next = try run.next(after: system) else {
+                guard let next = try run.take(&system) else {
                     #expect(try !model.isEnabled(.pick))
                     break
                 }
-                system = next.outcome.machine
-                made += next.outcome.requests
+                if case .copy(let outcome) = next.taken {
+                    system = outcome.machine
+                    made += outcome.requests
+                }
                 try model.step(.pick)
                 #expect(model.state.ran == next.number)
                 #expect(model.state.order == run.order)
