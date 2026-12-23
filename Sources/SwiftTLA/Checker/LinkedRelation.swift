@@ -186,6 +186,15 @@ struct LinkedRelation: Sendable {
         return (zip(settled, first).compactMap { $0 ?? $1 }, hidesSteps)
     }
 
+    /// A relation with the class rows given, each class standing as its first state: a candidate for `defect` to
+    /// judge, written without the splitter.
+    init(mapping: [Int], starts: Set<Int>, rows: [LinkedGraph.Row]) {
+        self.mapping = mapping
+        self.starts = starts
+        self.rows = rows
+        witnesses = rows.indices.map { block in mapping.firstIndex(of: block) ?? -1 }
+    }
+
     /// The relation of `mapping` over `concrete`, each class standing as its witness's row: the first state of the
     /// class that takes no silent step to another state of its class, so it shows every step of the class directly.
     init(rows concrete: [LinkedGraph.Row], mapping: [Int], starts: Set<Int>, examined: Int = 0) throws {

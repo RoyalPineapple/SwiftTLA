@@ -173,11 +173,16 @@ package struct LinkedPartition {
 
     mutating func finishRound() throws {
         try SwiftTLA._when(pc == .finishRound, "pc == .finishRound does not hold")
-        if blocks == next { pc = .done } else { pc = .saturate }
+        if blocks == next {
+            // The signatures stay: they were collected from these classes, which `stable` checks against.
+            pc = .done
+        } else {
+            pc = .saturate
+            reach = [:]
+        }
         blocks = next
         next = []
         representatives = [:]
-        reach = [:]
         position = 0
     }
 
@@ -190,7 +195,16 @@ package struct LinkedPartition {
         (pc != .saturate || (next.isEmpty && position < order.count))
             && (pc != .classify || (next.count < blocks.count && position == order.count))
             && (pc != .finishRound || next.count == blocks.count)
-            && (pc != .done || (next.isEmpty && representatives.keys.count == 0 && reach.keys.count == 0))
+            && (pc != .done || (next.isEmpty && representatives.keys.count == 0))
+    }
+
+    /// The classes are final: every state observes as its class's first state does, and can take the same steps to the
+    /// same classes, after silent steps inside its class.
+    var stable: Bool {
+        pc != .done || (0..<blocks.count).allSatisfy { i in
+            observations[i] == observations[blocks[i]] && reach[i, default: []] == signature(i)
+                && reach[i, default: []] == reach[blocks[i], default: []]
+        }
     }
 
     /// Every state collected so far has its signature from the current classes.
@@ -220,6 +234,9 @@ package struct LinkedPartition {
                 _all = false
             }
             if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
                 _all = false
             }
             return _all
@@ -304,7 +321,7 @@ package struct LinkedPartition {
         public typealias Action = LinkedPartition.Action
         public typealias Configuration = LinkedPartition.Configuration
         fileprivate static var _configurationIdentity: String {
-            "2cba9f42738d264deb80124364347b7e3e96116060ebeab97b624b31748f1bb2"
+            "2f8da61c47df476ad06c4c1a3efd335f6d17552644ae1282e4f033c6e55ff44d"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`observations`: .init(swiftName: "observations", formalName: "observations"),
@@ -330,21 +347,25 @@ package struct LinkedPartition {
         }
         public enum Property: Hashable, CaseIterable, Sendable {
             case phaseMatchesRows
+            case stable
             case collected
             case terminates
         }
         public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.phaseMatchesRows: "phaseMatchesRows",
+                .stable: "stable",
                 .collected: "collected",
                 .terminates: "terminates"]
         }
         public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.phaseMatchesRows: "phaseMatchesRows",
+                .stable: "stable",
                 .collected: "collected",
                 .terminates: "terminates"]
         }
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.phaseMatchesRows: "phaseMatchesRows",
+                .stable: "stable",
                 .collected: "collected",
                 .terminates: "terminates"]
         }
@@ -357,14 +378,15 @@ package struct LinkedPartition {
             settings: [])], texts: ["Terminating", "classify", "done", "finishRound", "saturate"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.phaseMatchesRows: .init(file: "LinkedPartition.swift", line: 140, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
-                .collected: .init(file: "LinkedPartition.swift", line: 148, column: 5, endLine: 152, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
+            [.phaseMatchesRows: .init(file: "LinkedPartition.swift", line: 145, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
+                .stable: .init(file: "LinkedPartition.swift", line: 154, column: 5, endLine: 159, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
+                .collected: .init(file: "LinkedPartition.swift", line: 162, column: 5, endLine: 166, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "LinkedPartition"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "2cba9f42738d264deb80124364347b7e3e96116060ebeab97b624b31748f1bb2"
+            "2f8da61c47df476ad06c4c1a3efd335f6d17552644ae1282e4f033c6e55ff44d"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -435,6 +457,9 @@ package struct LinkedPartition {
                 if !Machine._readInvariant1(_value) {
                     _all = false
                 }
+                if !Machine._readInvariant2(_value) {
+                    _all = false
+                }
                 return _all
             }
         }
@@ -482,9 +507,9 @@ package struct LinkedPartition {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["Terminating": .init(file: "LinkedPartition.swift", line: 136, column: 5, endLine: 138, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
+            ["Terminating": .init(file: "LinkedPartition.swift", line: 141, column: 5, endLine: 143, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
                 "classify": .init(file: "LinkedPartition.swift", line: 113, column: 5, endLine: 123, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
-                "finishRound": .init(file: "LinkedPartition.swift", line: 125, column: 5, endLine: 133, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
+                "finishRound": .init(file: "LinkedPartition.swift", line: 125, column: 5, endLine: 138, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
                 "saturate": .init(file: "LinkedPartition.swift", line: 105, column: 5, endLine: 111, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
@@ -990,14 +1015,21 @@ package struct LinkedPartition {
             return Self._readInvariant0(_model)
         }
         fileprivate static func _readInvariant1(_ _model: LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`collected`
+            return _model.`stable`
         }
         private static func _invariant1(in state: Snapshot, model _model: LinkedPartition,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant1(_model)
         }
+        fileprivate static func _readInvariant2(_ _model: LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`collected`
+        }
+        private static func _invariant2(in state: Snapshot, model _model: LinkedPartition,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return Self._readInvariant2(_model)
+        }
         public static var invariantProperties: [Property] {
-            [.phaseMatchesRows, .collected]
+            [.phaseMatchesRows, .stable, .collected]
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
@@ -1007,7 +1039,10 @@ package struct LinkedPartition {
             if SwiftTLA._nativeSetContains(checking, .phaseMatchesRows), try !Self._invariant0(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .phaseMatchesRows)
             }
-            if SwiftTLA._nativeSetContains(checking, .collected), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .stable), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .stable)
+            }
+            if SwiftTLA._nativeSetContains(checking, .collected), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .collected)
             }
             return result
@@ -1018,7 +1053,7 @@ package struct LinkedPartition {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        private static func _temporal2(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        private static func _temporal3(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
             try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
                 let _model = try Self._authoredModel(state, configuration: configuration)
                 return _model.`terminates`
@@ -1028,7 +1063,7 @@ package struct LinkedPartition {
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
-                    try Self._temporal2(in: state, nextState: nextState, configuration: configuration)
+                    try Self._temporal3(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result
@@ -1435,9 +1470,14 @@ package struct LinkedPartition {
                     Machine._readInvariant0($0)
                 })
         }
+        static var `stable`: Self {
+            Self(.stable, read: {
+                    Machine._readInvariant1($0)
+                })
+        }
         static var `collected`: Self {
             Self(.collected, read: {
-                    Machine._readInvariant1($0)
+                    Machine._readInvariant2($0)
                 })
         }
     }
@@ -1454,6 +1494,9 @@ package struct LinkedPartition {
             _all = false
         }
         if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
             _all = false
         }
         return _all
@@ -1494,7 +1537,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("1832a803b0563c20f281eff73ae8492680173a0a8eb123df0bd640194f1a9f62", _build, [])
+        return ("1ebce330c4939de09d2899c4e83463d4bf8a4111ba9192844afd239ecabd8f99", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1511,18 +1554,18 @@ package struct LinkedPartition {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("LinkedPartition.swift:LinkedPartition:f68d67160173cdcc")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("LinkedPartition.swift:LinkedPartition:a32133a53b4e8f70")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["LinkedPartition.swift:LinkedPartition:f68d67160173cdcc"]
+        return records["LinkedPartition.swift:LinkedPartition:a32133a53b4e8f70"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("LinkedPartition", "f68d67160173cdcc")
+        ("LinkedPartition", "a32133a53b4e8f70")
     }
 
     func _swiftTLAChecks_saturate() throws {

@@ -124,11 +124,16 @@ package struct LinkedPartition {
 
     @Action mutating func finishRound() throws {
         try #when(pc == .finishRound)
-        if blocks == next { pc = .done } else { pc = .saturate }
+        if blocks == next {
+            // The signatures stay: they were collected from these classes, which `stable` checks against.
+            pc = .done
+        } else {
+            pc = .saturate
+            reach = [:]
+        }
         blocks = next
         next = []
         representatives = [:]
-        reach = [:]
         position = 0
     }
 
@@ -141,7 +146,16 @@ package struct LinkedPartition {
         (pc != .saturate || (next.isEmpty && position < order.count))
             && (pc != .classify || (next.count < blocks.count && position == order.count))
             && (pc != .finishRound || next.count == blocks.count)
-            && (pc != .done || (next.isEmpty && representatives.keys.count == 0 && reach.keys.count == 0))
+            && (pc != .done || (next.isEmpty && representatives.keys.count == 0))
+    }
+
+    /// The classes are final: every state observes as its class's first state does, and can take the same steps to the
+    /// same classes, after silent steps inside its class.
+    @Invariant var stable: Bool {
+        pc != .done || (0..<blocks.count).allSatisfy { i in
+            observations[i] == observations[blocks[i]] && reach[i, default: []] == signature(i)
+                && reach[i, default: []] == reach[blocks[i], default: []]
+        }
     }
 
     /// Every state collected so far has its signature from the current classes.
