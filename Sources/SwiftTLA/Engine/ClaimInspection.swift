@@ -494,8 +494,14 @@ struct ClaimInspection {
             }
         }
         public static func makeMachine() throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution)
         }
         public static func makeMachine(_ initial: State) throws -> Self {
@@ -1318,7 +1324,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("d94c09eba5fe8d6e06c9f15e227abdea72aa93d1451f86cb09d522458eb3fa0c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d3235d1e253eef36630a62c70e66588c0e80a04da6cf736238881bf379859f25", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
