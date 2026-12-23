@@ -18,6 +18,8 @@ extension StructModelSyntax {
         let turnsByName: [String: SwiftTLACheckedModel.Model.Process.Plan.Turn]
         let stepResults: [String: Gate.StepResult]
         let implicitSteps: [String: FunctionDeclSyntax]
+        /// The world calls' steps as the machine runs them.
+        let worldSteps: [String: FunctionDeclSyntax]
         let linkedCalls: [String: Gate.LinkedAwaitSyntax]
         let checked: SwiftTLACheckedModel.Model.Process
         let plan: SwiftTLACheckedModel.Model.Process.Plan
@@ -49,6 +51,7 @@ extension StructModelSyntax {
         func executableImplicitMethods() throws -> [FunctionDeclSyntax] {
             try plan.turns.enumerated().compactMap { index, turn in
                 guard turn.isImplicit else { return nil }
+                if let world = worldSteps[turn.method.swift] { return world }
                 guard var method = implicitSteps[turn.method.swift], var body = method.body else {
                     throw SourceParseDiagnostic(message: "Missing the checked region '\(turn.name)'.", source: function)
                 }
@@ -188,6 +191,7 @@ extension StructModelSyntax {
                 turnsByName: Dictionary(uniqueKeysWithValues: plan.turns.map { ($0.method.swift, $0) }),
                 stepResults: declaration.stepResults,
                 implicitSteps: declaration.implicitSteps,
+                worldSteps: declaration.worldSteps,
                 linkedCalls: declaration.linkedCalls,
                 checked: process, plan: plan)
         }

@@ -61,6 +61,8 @@ public enum MachineActorError: Error, Equatable, Sendable {
 
     /// The input is not one the model's domains allow, so the check never tried it. Nothing changed.
     case outOfDomain
+    /// The model makes world calls, and the actor was started without the app's gateway: start it with `world:`.
+    case noWorld
     /// A run stopped after it had committed a step. Those steps and their outputs stand. The actor takes no more
     /// input: every later `send` throws this again.
     case stopped(StopReason)
@@ -95,14 +97,22 @@ public actor MachineActor<Machine: ActorMachine> {
 
     private let shared: SharedMachine<Machine>
     private let handler: Handler?
+    /// The app's gateway to the world: it answers the model's world calls. Nil for a model with none.
+    private let gateway: (any Sendable)?
     /// Makes the actor and runs the model's inside steps until none can run, so a process is at its first wait when
     /// the actor is returned. The initializer is `async` so that it runs on the actor: a reply sent through the inbox
     /// during startup waits until the whole startup run has ended. If the startup run stops after a committed step,
     /// the outputs already delivered stand, the initializer throws `stopped`, and a waiting reply gets `stopped` too.
     public init(machine: Machine, handler: Handler?) async throws {
+        try await self.init(machine: machine, gateway: nil, handler: handler)
+    }
+
+    init(machine: Machine, gateway: (any Sendable)?, handler: Handler?) async throws {
+        if gateway == nil, Machine.self is any WorldMachine.Type { throw MachineActorError.noWorld }
         let shared = SharedMachine(machine)
         self.shared = shared
         self.handler = handler
+        self.gateway = gateway
         shared.join(self)
         try run(nil)
         // A `@Linked` member's own steps, such as the turns of its process, are its actor's to take from the start.
@@ -152,8 +162,9 @@ public actor MachineActor<Machine: ActorMachine> {
 
     /// The run of an input (or of the startup): the input, then this actor's inside steps until none can run.
     private func run(_ input: Machine.Action?) throws {
-        var run = MachineRun<Machine>()
+        var run = MachineRun<Machine>(world: shared.world)
         var committed = 0
+        defer { askWorld() }
         do {
             while let (outputs, after) = try shared.step(&run, input: committed == 0 ? input : nil, by: self) {
                 committed += 1
@@ -163,6 +174,24 @@ public actor MachineActor<Machine: ActorMachine> {
             guard LiveExecution.stopsAfterFailure(committed: committed) else { throw error }
             throw shared.stop(error)
         }
+    }
+
+    /// Asks the gateway each question the model's processes now wait on. Each answer comes back as a run of its own.
+    private func askWorld() {
+        guard let gateway else { return }
+        for question in shared.world.takeQuestions() {
+            Task {
+                let answer = await question.ask(gateway)
+                await self.answered(answer, at: question.site)
+            }
+        }
+    }
+
+    private func answered(_ answer: any Sendable, at site: String) {
+        guard shared.stopReason == nil else { return }
+        shared.world.give(answer, at: site)
+        // A step after the first that fails stops the actor; `run` records it.
+        try? run(nil)
     }
 
     private func deliver(_ outputs: [Machine.Output], after: Machine) throws {
@@ -179,8 +208,11 @@ extension MachineActor: SharedMachineDrainer {
     /// Like a `send`, it is one unbroken run of this actor: an input waits until it ends, so the model takes inputs only
     /// when quiet, as the check does. A spare call finds nothing to take.
     func drain() async {
-        defer { shared.drained() }
-        var run = MachineRun<Machine>()
+        defer {
+            shared.drained()
+            askWorld()
+        }
+        var run = MachineRun<Machine>(world: shared.world)
         do {
             while let (outputs, after) = try shared.step(&run, input: nil, by: self) {
                 try deliver(outputs, after: after)
@@ -205,7 +237,7 @@ actor LinkedMemberActor<Machine: ActorMachine>: SharedMachineDrainer {
     func drain() async {
         guard let shared else { return }
         defer { shared.drained() }
-        var run = MachineRun<Machine>()
+        var run = MachineRun<Machine>(world: shared.world)
         do {
             while let (outputs, _) = try shared.step(&run, input: nil, by: self) {
                 // A member's step sends its outputs to the member's outbox; only the model's own steps make outputs
@@ -257,6 +289,8 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
     }
 
     private let state: Locked<State>
+    /// The world calls of every actor that takes this machine's steps.
+    let world = WorldCalls()
 
     init(_ machine: Machine) {
         state = Locked(State(machine: machine))
@@ -432,5 +466,28 @@ extension MachineActor {
     public init<Spec: SystemSpecification>(configuration: Spec.Configuration, _ handler: Handler? = nil) async throws
         where Machine == SystemMachine<Spec> {
         try await self.init(machine: Machine.makeMachine(configuration: configuration), handler: handler)
+    }
+}
+
+extension MachineActor where Machine: WorldMachine {
+    /// Makes the actor of a model that makes world calls. `world` is the app's gateway: one value that conforms to
+    /// `Model.Machine.World`, so Swift refuses a gateway that leaves out a call. Each world call a process makes goes
+    /// to it, and the step takes its answer. A check never uses it: it tries every answer the call's type allows.
+    public init(machine: Machine, world: Machine.Gateway, handler: Handler?) async throws {
+        try await self.init(machine: machine, gateway: world, handler: handler)
+    }
+}
+
+extension MachineActor where Machine: WorldMachine & UnconfiguredActorMachine {
+    /// Starts the model from its declared state, with the app's gateway to the world.
+    public init(world: Machine.Gateway, _ handler: Handler? = nil) async throws {
+        try await self.init(machine: Machine.makeMachine(), gateway: world, handler: handler)
+    }
+}
+
+extension MachineActor where Machine: WorldMachine & ConfiguredActorMachine {
+    /// Starts the model with `configuration`, with the app's gateway to the world.
+    public init(configuration: Machine.Configuration, world: Machine.Gateway, _ handler: Handler? = nil) async throws {
+        try await self.init(machine: Machine.makeMachine(configuration: configuration), gateway: world, handler: handler)
     }
 }

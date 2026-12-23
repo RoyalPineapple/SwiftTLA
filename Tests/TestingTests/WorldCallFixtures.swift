@@ -1,0 +1,122 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+/// A checkout that charges a bank it does not control. The bank is a protocol the model declares; the app's gateway
+/// answers it, and a check tries both answers.
+@TLAModel
+struct WorldPayment {
+    protocol Bank: Sendable {
+        func charge(_ cents: Int) async -> Charge
+    }
+
+    enum Charge: Hashable, Sendable, CaseIterable { case approved, declined }
+
+    @Outputs enum Said: Hashable, Sendable { case paid, declined }
+
+    @World @Fair var bank: any Bank
+    private(set) var paying = false
+    private(set) var paid = false
+    private(set) var declined = false
+
+    @Action mutating func pay() throws {
+        try #when(!paying && !paid)
+        paying = true
+    }
+
+    @Process private mutating func settle() async throws {
+        while true {
+            try await started()
+            let charge = await bank.charge(500)
+            try await finish(charge)
+        }
+    }
+
+    @Step private mutating func started() throws {
+        try #when(paying)
+    }
+
+    @Step private mutating func finish(_ charge: Charge) {
+        paying = false
+        if charge == .approved {
+            paid = true
+            outputs.paid()
+        } else {
+            declined = true
+            outputs.declined()
+        }
+    }
+
+    @Invariant var paidIsFinal: Bool { !(paid && paying) }
+    @Reachable var canBePaid: Bool { paid }
+    @Reachable var canBeDeclined: Bool { declined }
+    @Eventually var answered: Bool { !paying }
+}
+
+/// A door lock that locks itself again a while after it opens. The model starts the timer, so the timer is a world
+/// call; the app's gateway waits for real time.
+@TLAModel
+struct WorldLock {
+    protocol Timer: Sendable {
+        func wait(seconds: Int) async
+    }
+
+    @World @Fair var timer: any Timer
+    private(set) var locked = true
+
+    @Action mutating func unlock() throws {
+        try #when(locked)
+        locked = false
+    }
+
+    @Process private mutating func relock() async throws {
+        while true {
+            try await opened()
+            await timer.wait(seconds: 5)
+            try await close()
+        }
+    }
+
+    @Step private mutating func opened() throws {
+        try #when(!locked)
+    }
+
+    @Step private mutating func close() {
+        locked = true
+    }
+
+    @AlwaysEventually var locksAgain: Bool { locked }
+}
+
+/// The same lock without `@Fair`: nothing promises that the timer ever fires.
+@TLAModel
+struct UnpromisedLock {
+    protocol Timer: Sendable {
+        func wait(seconds: Int) async
+    }
+
+    @World var timer: any Timer
+    private(set) var locked = true
+
+    @Action mutating func unlock() throws {
+        try #when(locked)
+        locked = false
+    }
+
+    @Process private mutating func relock() async throws {
+        while true {
+            try await opened()
+            await timer.wait(seconds: 5)
+            try await close()
+        }
+    }
+
+    @Step private mutating func opened() throws {
+        try #when(!locked)
+    }
+
+    @Step private mutating func close() {
+        locked = true
+    }
+
+    @AlwaysEventually var locksAgain: Bool { locked }
+}

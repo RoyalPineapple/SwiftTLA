@@ -178,6 +178,14 @@ public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "Owne
 @attached(peer, names: prefixed(_), prefixed(`$`))
 public macro Linked(capacity: Int = 1) = #externalMacro(module: "SwiftTLAModelPlugin", type: "LinkedMacro")
 
+/// `@World var bank: any Bank`: something outside the model that its processes call, through a protocol the model
+/// declares. `let charge = await bank.charge(total)` in a `@Process` is a world call. A check tries every answer the
+/// call's return type allows; a running actor asks the app's gateway, the value it was started with (`world:`), which
+/// conforms to `Model.Machine.World`. `@World @Fair` promises that each call is answered: the report lists that promise
+/// as an assumption about the world.
+@attached(accessor, names: named(get))
+public macro World() = #externalMacro(module: "SwiftTLAModelPlugin", type: "WorldMacro")
+
 /// Marks the method that takes every output of a member: `@Outputs(of: \Self.bell) mutating func bellSaid(_ output:
 /// Bell.Output) { switch output { ... } }`. Swift checks that the switch covers every output; a case that only breaks
 /// drops its outputs. The method runs on the whole model: for an `@Owned` member inside the step that makes the output,

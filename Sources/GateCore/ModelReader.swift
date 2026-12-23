@@ -18,6 +18,8 @@ struct ModelReader {
     private(set) var procedureNames: Set<String> = []
     private(set) var stepResults: [String: Gate.StepResult] = [:]
     private(set) var implicitSteps: [String: FunctionDeclSyntax] = [:]
+    /// The steps written for world calls, as the machine runs them.
+    private(set) var worldSteps: [String: FunctionDeclSyntax] = [:]
     /// The steps that assert, as the machine asks them before it runs the author's (`Gate.assertionMethods`).
     private(set) var assertionMethods: [FunctionDeclSyntax] = []
     private(set) var linkedCalls: [String: Gate.LinkedAwaitSyntax] = [:]
@@ -56,6 +58,7 @@ struct ModelReader {
         procedureNames = []
         stepResults = [:]
         implicitSteps = [:]
+        worldSteps = [:]
         assertionMethods = []
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
@@ -160,6 +163,7 @@ struct ModelReader {
                     guard variable.bindings.count == 1, let binding = variable.bindings.first,
                         let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
                     else { throw expressions.refuse(variable, "Declare one property per line, with a plain name.") }
+                    if Gate.WorldProperty(variable) != nil { continue }
                     if binding.accessorBlock != nil {
                         computed.append(variable)
                         continue
@@ -886,6 +890,12 @@ struct ModelReader {
         var processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration, holding: holding,
             declarationOnly: declarationOnly)
         processes.several = processFunctions.count > 1
+        do {
+            processes.worldCalls = try Gate.worldCalls(in: declaration)
+            for call in processes.worldCalls.values { worldSteps[call.checked.name.text] = call.executable }
+        } catch {
+            refusals.append(expressions.refuse(error.source, error.message))
+        }
         // Each process: where it waits is a field of the state. One process names it `position`;
         // several name theirs `position.name`, read in Swift as `position.name`.
         var checkedShapes: [ProcessReader.Shape] = []
@@ -924,10 +934,10 @@ struct ModelReader {
                     reserved: reservedStorage, state: scope)
                 for local in shape.locals { reservedStorage.formUnion([local.storage, "process_" + local.storage, "process." + local.storage]) }
                 if let waiting = shape.waitingStorageName { reservedStorage.insert(waiting) }
-                for site in shape.sites where site.region != nil { reservedStorage.insert(site.step.name.text) }
+                for site in shape.sites where site.region != nil || site.world { reservedStorage.insert(site.step.name.text) }
                 for site in shape.sites {
                     stepResults[site.step.name.text] = site.result.signature
-                    if site.region != nil { implicitSteps[site.step.name.text] = site.step }
+                    if site.region != nil || site.world { implicitSteps[site.step.name.text] = site.step }
                     if let linked = site.linked { linkedCalls[site.step.name.text] = linked.source }
                 }
                 if several { try processes.refuseWithOthers(shape) }

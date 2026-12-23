@@ -114,9 +114,10 @@ extension Gate {
                     throw HeaderError(message: "Only @Unfair is accepted on a step. Use @Fair(.strong) on the process "
                         + "for strong fairness.", source: fair)
                 }
-                guard attributes.has(Vocabulary.action) || attributes.has(Vocabulary.process) else {
-                    throw HeaderError(message: "Put @Fair on an @Action method, the @Process function or the "
-                        + "@TLAModel struct.", source: fair)
+                guard attributes.has(Vocabulary.action) || attributes.has(Vocabulary.process)
+                        || attributes.has(Vocabulary.world) else {
+                    throw HeaderError(message: "Put @Fair on an @Action method, the @Process function, a @World property "
+                        + "or the @TLAModel struct.", source: fair)
                 }
             }
             guard let method = member.decl.as(FunctionDeclSyntax.self) else { continue }

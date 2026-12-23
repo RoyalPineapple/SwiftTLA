@@ -31,6 +31,8 @@ struct ProcessReader {
     let declarationOnly: Bool
     /// The model has more than one process. Each then keeps its position, so none can leave it out.
     var several = false
+    /// The world calls the processes await, each with the step the gate wrote for it.
+    var worldCalls: [SyntaxIdentifier: Gate.WorldCall] = [:]
 
     typealias Next = Gate.ProcessNext
     typealias Exit = Gate.ProcessExit
@@ -82,6 +84,8 @@ struct ProcessReader {
         var calls: [[Argument]]
         var region: [CodeBlockItemSyntax]?
         var linked: LinkedCall?
+        /// A world call: the step is the one the gate wrote for it.
+        var world = false
         /// An inferred synchronous region alone cannot yield a process loop.
         var suspends: Bool { region == nil || linked != nil }
         var captures: [Capture] = []
@@ -131,6 +135,7 @@ struct ProcessReader {
 
         var flow = ProcessControl(reader: self, steps: steps, procedures: procedures, state: state)
         flow.taken = reserved
+        flow.inFamily = family != nil
         let entry = try flow.sequence(Array(body.statements), then: .finished, breakTo: nil)
         try flow.closeRegions()
         let idle = (Array(steps.values) + Array(procedures.values)).filter { !flow.awaited.contains($0.name.text) }
@@ -919,7 +924,7 @@ struct ProcessReader {
                 result: site.linked == nil ? site.local.map { kept($0).field } : nil,
                 conditional: site.kept?.conditional == true,
                 completed: completed, otherwise: otherwise, absent: absent,
-                isImplicit: site.region != nil, call: request,
+                isImplicit: site.region != nil || site.world, call: request,
                 captures: site.captures.compactMap { capture in
                     capture.local.map { .init(field: kept($0).field, path: capture.path) }
                 }, capturePayload: site.captures.isEmpty ? nil : site.result.signature.payload?.trimmedDescription,
@@ -1130,6 +1135,8 @@ struct ProcessControl {
     var frame: (procedure: Name, next: ProcessReader.Next)?
     /// Names an earlier process of the same model already gave its regions.
     var taken: Set<String> = []
+    /// The process is a family: one copy for each member of its parameter's domain.
+    var inFamily = false
 
     init(reader: ProcessReader, steps: [String: FunctionDeclSyntax], procedures: [String: FunctionDeclSyntax], state: Scope) {
         self.reader = reader
@@ -1384,6 +1391,36 @@ struct ProcessControl {
         return .site(sites.count - 1)
     }
 
+    /// A world call waits like a step: the step the gate wrote for it, which gives any answer.
+    private mutating func worldWait(
+        _ invocation: Gate.AwaitedCall, step: FunctionDeclSyntax, kept: ProcessReader.Kept?, exit: ProcessReader.Exit,
+        expecting expected: ModelType?
+    ) throws(Refusal) -> ProcessReader.Next {
+        if inFamily {
+            throw expressions.refuse(invocation.call, "A process family can't make world calls yet. Give the call its own process.")
+        }
+        let result = try reader.result(of: step)
+        if let expected, result.given != expected {
+            throw expressions.refuse(invocation.call, "This procedure must give \(expected).")
+        }
+        if let kept {
+            guard let given = result.given, kept.conditional == given.isOptional else {
+                throw expressions.refuse(invocation.call, "Keep the world's answer with `let`.")
+            }
+        } else if case .decision = exit {
+            guard result.given == .bool else {
+                throw expressions.refuse(invocation.call, "Test a world call that answers `Bool`, or keep its answer with `let`.")
+            }
+        } else if result.given != nil {
+            throw expressions.refuse(invocation.call, "The world answers this call: keep the answer with `let`.")
+        }
+        let arguments = try reader.arguments(step, invocation.call)
+        var site = ProcessReader.Site(step: step, result: result, kept: kept, calls: calls + [arguments], frame: frame, exit: exit)
+        site.world = true
+        sites.append(site)
+        return .site(sites.count - 1)
+    }
+
     mutating func returnedPosition(_ returned: ReturnStmtSyntax) throws(Refusal) -> ProcessReader.Next {
         if let returning, let value = returned.expression {
             return try wait(value, kept: returning.kept, exit: returning.exit, expecting: returning.type)
@@ -1488,6 +1525,9 @@ struct ProcessControl {
     ) throws(Refusal) -> ProcessReader.Next {
         guard let invocation = Gate.AwaitedCall(expression)
         else { throw expressions.refuse(expression, "A process awaits its steps: `try await step()`. Other statements are not in a process yet.") }
+        if let world = reader.worldCalls[invocation.call.id] {
+            return try worldWait(invocation, step: world.checked, kept: kept, exit: exit, expecting: expected)
+        }
         if invocation.receiver != nil { return try linkedWait(invocation, kept: kept, exit: exit, expecting: expected) }
         let call = invocation.call
         let callee = invocation.reference

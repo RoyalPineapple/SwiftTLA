@@ -170,10 +170,13 @@ extension FormalNameExpansion {
             return []
         // The model reader decides which method may carry the mark; here it only has to sit in or on a model.
         case "Fair":
+            let world = declaration.as(VariableDeclSyntax.self)?.attributes.contains {
+                $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "World"
+            } == true
             guard isModelStruct(Syntax(declaration))
-                    || declaration.is(FunctionDeclSyntax.self) && isModelStruct(context.lexicalContext.first) else {
-                throw SourceParseDiagnostic(message: "Put @Fair on an @Action method, the @Process function or the "
-                    + "@TLAModel struct.", source: node)
+                    || (declaration.is(FunctionDeclSyntax.self) || world) && isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Fair on an @Action method, the @Process function, a @World "
+                    + "property or the @TLAModel struct.", source: node)
             }
             return []
         case "Unfair":

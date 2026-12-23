@@ -66,6 +66,7 @@ package enum MacroExpansionHost {
     package struct ProcessWitnessMacro: ProcessWitnessExpansion {}
     package struct LinkedMacro: LinkedExpansion {}
     package struct OwnedMacro: OwnedExpansion {}
+    package struct WorldMacro: WorldExpansion {}
     package struct FiniteEnumMacro: FiniteEnumExpansion {}
     package struct ValueEnumMacro: ValueEnumExpansion {}
     package struct RecordValueMacro: RecordValueExpansion {}
@@ -107,6 +108,7 @@ package enum MacroExpansionHost {
         "Temporal": MacroSpec(type: FormalNameMacro.self),
         "Owned": MacroSpec(type: OwnedMacro.self),
         "Linked": MacroSpec(type: LinkedMacro.self),
+        "World": MacroSpec(type: WorldMacro.self),
         "Outputs": MacroSpec(type: FormalNameMacro.self),
         "Fairness": MacroSpec(type: FormalNameMacro.self),
         "Fair": MacroSpec(type: FormalNameMacro.self),

@@ -32,6 +32,8 @@ extension Gate {
         /// Header spellings for the async twins, even when a step body refers to a sibling.
         package let stepResults: [String: StepResult]
         package let implicitSteps: [String: FunctionDeclSyntax]
+        /// The steps written for world calls, as the machine runs them: they ask the app's gateway on an actor.
+        package var worldSteps: [String: FunctionDeclSyntax] = [:]
         package let assertionMethods: [FunctionDeclSyntax]
         package let linkedCalls: [String: LinkedAwaitSyntax]
         package let diagnostics: [SwiftDiagnostics.Diagnostic]
@@ -47,10 +49,12 @@ extension Gate {
         /// declaration ordinals and storage layout.
         package func forOwnPart(_ view: StructDeclSyntax) throws(HeaderError) -> Self? {
             guard header?.processes.isEmpty == false else { return nil }
-            return Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], processes: processes, receivers: receivers,
+            var own = Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], processes: processes, receivers: receivers,
                 procedureNames: procedureNames,
                 stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
+            own.worldSteps = worldSteps
+            return own
         }
     }
 
@@ -84,11 +88,13 @@ extension Gate {
         let definite = zip(reader.refusals, unresolved).filter { refusal, issue in
             refusal.definite && inStep(issue.node) && !declaresMember(issue.node.trimmedDescription, in: declaration)
         }.map(\.1)
-        return .init(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
+        var checked = DeclarationResult(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
             processes: reader.resolvedProcesses, receivers: receivers, procedureNames: reader.procedureNames,
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
             assertionMethods: reader.assertionMethods, linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, undeclared: definite)
+        checked.worldSteps = reader.worldSteps
+        return checked
     }
 
     private static func inStep(_ node: Syntax) -> Bool {
