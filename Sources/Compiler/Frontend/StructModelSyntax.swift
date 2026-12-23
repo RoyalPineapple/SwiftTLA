@@ -557,15 +557,25 @@ package struct StructModelSyntax {
         if !allActions.isEmpty { source += Self.enablednessDeclarations }
         if let effectDeclaration {
             let requests = effectDeclaration + "Requests"
-            // `_swiftTLARequester` marks which model makes a request. It is 0 except while a model holding this one
-            // takes one of its own actions, which may call this model's actions (`_systemRequesting`).
+            // What the model says in a step is stored on the model itself, typed. A model holding this one takes it
+            // right after each call into it returns (`@Owned`'s accessor); the machine takes a top model's after a step.
             source += """
 
             private var outputs: \(requests)._ModelBinding {
-                let _: \(requests).Declaration.Type = \(effectDeclaration).self
-                return .init(_requester: _swiftTLARequester, arriving: _swiftTLAArriving)
+                get { _swiftTLAOutputs }
+                _modify { yield &_swiftTLAOutputs }
+            }
+            \(access)var _swiftTLAOutputs = \(requests)._ModelBinding()
+            /// What the move into this state said, in order. Only the checker knows it: read it in an @Invariant.
+            var lastOutputs: [\(effectDeclaration)] {
+                guard let _arriving = _swiftTLAArriving else {
+                    preconditionFailure("`lastOutputs` is what the move into this state said. Read it only in an @Invariant.")
+                }
+                return _arriving.map { try! \(requests)._output($0) }
             }
             var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
+            /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
+            /// actions (`_systemRequesting`). A trace names the `@Outputs` method that took each output by it.
             var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
             """
         }

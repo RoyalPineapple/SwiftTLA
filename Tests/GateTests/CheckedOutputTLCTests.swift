@@ -334,7 +334,7 @@ extension CheckedOutputTLCTests {
                 outputs.send(note: "ok")
                 stage = 2
             }
-            @Invariant var exact: Bool { stage != 1 || outputs.send(items: [3, 5]).wasOnlyRequest }
+            @Invariant var exact: Bool { stage != 1 || lastOutputs == [.send(items: [3, 5])] }
         }
         """
         let result = Gate.check(source: source, file: "Replies.swift")

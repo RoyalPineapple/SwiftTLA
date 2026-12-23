@@ -143,6 +143,10 @@ struct ExprReader {
                 if Name.unescaped(name) == "pendingDeliveries" {
                     throw refuse(node, Self.pendingDeliveryForm)
                 }
+                if name == Self.lastOutputs, let (field, type) = scope.field("$effects") {
+                    guard readsArrival else { throw refuse(node, Self.lastOutputsOnlyInClaims) }
+                    return .field(field, type, at: at)
+                }
                 if ["position", "positionDomain"].contains(name), let read = Self.processPositions(scope) {
                     let keys = name == "positionDomain" ? " For a family's members, read `position.<process>.keys`." : ""
                     throw refuse(node, "This model has several processes. Read the position of one of them: \(read).\(keys)")
@@ -321,6 +325,11 @@ struct ExprReader {
         return try malformed(call) { () throws(Expr.Malformed) in try .enumCase(family, index, values: values, at: span(call)) }
     }
 
+    /// What the move into a state said, in order, which only the checker knows: `lastOutputs == [.sent]`.
+    static let lastOutputs = "lastOutputs"
+    static let lastOutputsOnlyInClaims = "`lastOutputs` is what the move into this state said, which only the checker "
+        + "knows. Read it only in an @Invariant."
+
     private static let pendingDeliveryForm = "Read `pendingDeliveries.count` or `pendingDeliveries.isEmpty` in a claim of a model with its own wires."
 
     private func pendingDeliveryReceiver(_ base: ExprSyntax, scope: Scope) -> Bool {
@@ -411,14 +420,9 @@ struct ExprReader {
             }
             return .parameter(ParameterID(field.index), type, at: span(access))
         }
-        if name == "wasOnlyRequest", let call = access.base?.as(FunctionCallExprSyntax.self),
-            let output = try output(call, &scope) {
-            guard readsArrival else { throw refuse(access, "Read `wasOnlyRequest` in a state claim.") }
-            let at = span(access)
-            let one = try malformed(call) { () throws(Expr.Malformed) in
-                try .arrayLiteral([output.value], of: output.value.type, at: at)
-            }
-            return try apply(.equal, [output.list, one], access, at)
+        if name == "wasOnlyRequest", access.base?.is(FunctionCallExprSyntax.self) == true {
+            throw refuse(access, "`outputs.name(...).wasOnlyRequest` is gone. Read what the move into this state said "
+                + "as `lastOutputs`, in an @Invariant: `lastOutputs == [.name(...)]`.")
         }
         guard let base = access.base else {
             // `.name`: the place says which enum.

@@ -1729,7 +1729,9 @@ extension SwiftEmitter {
         let key = reply ? "SwiftTLA._LinkedCandidate(snapshot: candidate, reply: _reply)" : "candidate"
         let keyType = reply ? "SwiftTLA._LinkedCandidate<Snapshot>" : "Snapshot"
         let visited = reply ? "candidate, _reply" : "candidate"
-        let visitor = effects == nil ? ") { _next in" : ", effects: { _next, _effects in"
+        let visitor = effects == nil ? ") { _next in" : """
+            , said: { SwiftTLA._takeSaid(&$0) }, effects: { _next, _effects in
+            """
         // A method that asks `isEnabled(.action(...))` gets the machine's answer for the state the step starts from.
         let asks = asksEnabledness(action.id) || (reply && model.surface.authoredStruct?.needsReplyContext == true)
         let opening = asks ? [enablednessScope(configurationArguments: configurationArguments)] : []

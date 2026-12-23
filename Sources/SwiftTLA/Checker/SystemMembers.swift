@@ -245,9 +245,13 @@ public protocol SystemSpecification: Sendable {
     static func movedChecks(of action: OwnAction) -> [MovedCheck]
     /// Each box's machine at the state that `model` holds: the own part, then each member, as `members` has the rest.
     static func store(_ model: Model, into members: SystemModels) throws -> [SystemMemberState]
+    /// What the model's own part said in a step, taken from the model, with the own part's mark.
+    static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation])
 }
 
 extension SystemSpecification {
+    /// An own part without an `@Outputs` enum says nothing.
+    public static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation]) { (0, []) }
     public static var _bindings: [SystemLinkReference] { [] }
     public static var _requirements: [String] { [] }
     public static var _links: [SystemLink] { [] }
@@ -383,8 +387,15 @@ extension SystemSpecification {
         // The struct is built from the model's own Configuration too: its `let` fields and the members built from them.
         let models = SystemModels(members: states, configuration: configuration)
         var steps: [SystemBoxStep] = []
-        try _forEachAuthoredSuccessor(of: requesting(load(models), base: 0), body, requests: { next, made in
-            try appendSteps(next, made, models, to: &steps)
+        var mark = 0
+        try _forEachAuthoredSuccessor(of: requesting(load(models), base: 0), body, said: { model in
+            let (requester, said) = _said(&model)
+            mark = requester
+            return said
+        }, requests: { next, made in
+            // `said` marks the own part's outputs 0; they are the own part's, at its mark.
+            let marked = made.map { $0.requester == 0 ? _AuthoredRequest(requester: mark, output: $0.output) : $0 }
+            try appendSteps(next, marked, models, to: &steps)
         })
         return steps
     }
@@ -793,16 +804,11 @@ public func _systemRequestingCopies<Machine: SystemMemberMachine>(
     return marked
 }
 
-/// The outputs each copy of a dictionary member made since `start`, with the copy's id, taken out of the step's
-/// requests: the model's `@Outputs` method takes them right after the call into the copy returns. `requester` reads a
-/// copy's mark.
+/// The ids of a dictionary member's copies in order: the order in which the model's `@Outputs` method takes what each
+/// copy said in one access.
 @_documentation(visibility: internal)
-public func _takeOwnedCopyOutputs<Model>(
-    since start: Int, from copies: [MemberID<Model>: Model], requester: (Model) -> Int
-) -> [(id: MemberID<Model>, output: TransitionEffectObservation)] {
-    copies.sorted { $0.key.number < $1.key.number }.flatMap { id, model in
-        _takeOwnedOutputs(since: start, requester: requester(model)).map { (id: id, output: $0) }
-    }
+public func _sortedCopyIDs<Model>(_ ids: Dictionary<MemberID<Model>, Model>.Keys) -> [MemberID<Model>] {
+    ids.sorted { $0.number < $1.number }
 }
 
 /// A member after one of its steps: its machine without the step's requests, and the requests.

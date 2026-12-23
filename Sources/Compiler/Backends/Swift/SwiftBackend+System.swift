@@ -538,14 +538,19 @@ extension SwiftBackend {
             if member.isCopies { return copiesTakes(member, handler: system.handlers.first { $0.memberHandle == member.handle }) }
             guard let handler = system.handlers.first(where: { $0.memberHandle == member.handle }) else {
                 return """
-                private mutating func _swiftTLATakeOutputs_\(member.handle)(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {}
+                private mutating func _swiftTLATakeOutputs_\(member.handle)() { SwiftTLA._dropOwnedOutputs(&_\(member.handle)) }
                 """
             }
+            // What the member said is on the member, typed: each goes to the author's method as it is.
             return """
-            private mutating func _swiftTLATakeOutputs_\(member.handle)(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
-                for _output in SwiftTLA._takeOwnedOutputs(since: _start, requester: _\(member.handle)._swiftTLARequester) {
+            private mutating func _swiftTLATakeOutputs_\(member.handle)() {
+                guard !_\(member.handle)._swiftTLAOutputs.said.isEmpty else { return }
+                let _said = _\(member.handle)._swiftTLAOutputs.said
+                _\(member.handle)._swiftTLAOutputs.said.removeAll(keepingCapacity: true)
+                for _output in _said {
+                    SwiftTLA._observeTakenOutput(_output, of: _\(member.handle)._swiftTLAOutputs, requester: _\(member.handle)._swiftTLARequester)
                     do {
-                        try SwiftTLA._authoredStep(\(name(handler.method))(try \(member.typeName).Machine._liveOutput(_output)))
+                        try SwiftTLA._authoredStep(\(name(handler.method))(_output))
                     } catch {
                         SwiftTLA._failOwnedOutputs(error)
                     }
@@ -682,6 +687,14 @@ extension SwiftBackend {
                 return _system
             }
 
+            \(saysOwnOutputs(system) ? """
+            public static func _said(_ _model: inout \(typeName)) -> (requester: Int, said: [SwiftTLA.TransitionEffectObservation]) {
+                defer { _model._swiftTLAOutputs.said.removeAll() }
+                return (_model._swiftTLARequester,
+                        _model._swiftTLAOutputs.said.map(type(of: _model._swiftTLAOutputs)._observation))
+            }
+            """ : "")
+
             public static func perform(_ _action: \(ownAction), moving _moving: Int, on _model: inout \(typeName)) throws {
                 \(performs.isEmpty ? "" : "switch _action {\n" + performs.joined(separator: "\n") + "\n}")
             }
@@ -693,6 +706,15 @@ extension SwiftBackend {
             }
         }
         """
+    }
+
+    /// Whether the model declares its own `@Outputs` enum, so that its own part says things.
+    static func saysOwnOutputs(_ system: WiredSystemSyntax.System) -> Bool {
+        system.own?.view.memberBlock.members.contains { member in
+            member.decl.as(EnumDeclSyntax.self)?.attributes.contains {
+                $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Outputs"
+            } == true
+        } == true
     }
 
     /// What a claim of the model reads beside its state, and how `load` fills it in: `isIdle` for every model with
@@ -710,16 +732,29 @@ extension SwiftBackend {
             }
             """
         guard let handler else {
-            return mark + "\nprivate mutating func _swiftTLATakeOutputs_\(member.handle)(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {}"
+            return mark + """
+
+                private mutating func _swiftTLATakeOutputs_\(member.handle)() {
+                    for _id in \(storage).keys { SwiftTLA._dropOwnedOutputs(&\(storage)[_id]!) }
+                }
+                """
         }
+        // Each copy's outputs go to the author's method with the copy's id, the copies in the order of their ids.
         return mark + """
 
-            private mutating func _swiftTLATakeOutputs_\(member.handle)(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
-                for _taken in SwiftTLA._takeOwnedCopyOutputs(since: _start, from: \(storage), requester: { $0._swiftTLARequester }) {
-                    do {
-                        try SwiftTLA._authoredStep(`\(handler.method)`(try \(machine)._liveOutput(_taken.output), from: _taken.id))
-                    } catch {
-                        SwiftTLA._failOwnedOutputs(error)
+            private mutating func _swiftTLATakeOutputs_\(member.handle)() {
+                for _id in SwiftTLA._sortedCopyIDs(\(storage).keys) {
+                    guard !\(storage)[_id]!._swiftTLAOutputs.said.isEmpty else { continue }
+                    let _said = \(storage)[_id]!._swiftTLAOutputs.said
+                    \(storage)[_id]!._swiftTLAOutputs.said.removeAll(keepingCapacity: true)
+                    let _requester = \(storage)[_id]!._swiftTLARequester
+                    for _output in _said {
+                        SwiftTLA._observeTakenOutput(_output, of: \(storage)[_id]!._swiftTLAOutputs, requester: _requester)
+                        do {
+                            try SwiftTLA._authoredStep(`\(handler.method)`(_output, from: _id))
+                        } catch {
+                            SwiftTLA._failOwnedOutputs(error)
+                        }
                     }
                 }
             }
