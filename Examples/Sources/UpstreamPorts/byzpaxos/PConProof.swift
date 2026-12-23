@@ -9,9 +9,12 @@ import SwiftTLAMacros
 /// the type invariant and the inductive invariant that relates the algorithm to `VoteProof`.
 @TLAName("PConProof") @TLAModel
 package struct PConProofModel {
+    /// A proposed value, or upstream's `None` (`CHOOSE v : v \notin Value`) where an acceptor has not voted.
+    /// SwiftTLA's native machines cannot hold an optional of a plain enum, so `None` is a case here.
     package enum Proposal: CaseIterable {
         @TLAName("v1") case one
         @TLAName("v2") case two
+        @TLAName("None") case noValue
     }
 
     package enum Acceptor: CaseIterable {
@@ -22,7 +25,7 @@ package struct PConProofModel {
     @TLATag("type")
     package enum Message: Hashable, Sendable {
         @TLAName("1a") case prepare(bal: Int)
-        @TLAName("1b") case promise(acc: Acceptor, bal: Int, mbal: Int, mval: Proposal?)
+        @TLAName("1b") case promise(acc: Acceptor, bal: Int, mbal: Int, mval: Proposal)
         @TLAName("1c") case safe(bal: Int, val: Proposal)
         @TLAName("2a") case propose(bal: Int, val: Proposal)
         @TLAName("2b") case vote(acc: Acceptor, bal: Int, val: Proposal)
@@ -33,7 +36,7 @@ package struct PConProofModel {
         package let acc: Acceptor
         package let bal: Int
         package let mbal: Int
-        package let mval: Proposal?
+        package let mval: Proposal
     }
 
     /// What a leader does in one step.
@@ -49,8 +52,8 @@ package struct PConProofModel {
 
     private(set) package var maxBal: TotalMap<Acceptor, Int>
     private(set) package var maxVBal: TotalMap<Acceptor, Int>
-    /// `nil` is upstream's `None`: the acceptor has not voted.
-    private(set) package var maxVVal: TotalMap<Acceptor, Proposal?>
+    /// `.noValue` until the acceptor votes.
+    private(set) package var maxVVal: TotalMap<Acceptor, Proposal>
     private(set) package var msgs: Set<Message> = []
 
     init(values: Set<Proposal>, acceptors: Set<Acceptor>, quorums: Set<Set<Acceptor>>, ballots: Set<Int>) {
@@ -60,7 +63,7 @@ package struct PConProofModel {
         self.ballots = ballots
         maxBal = TotalMap(keys: acceptors, repeating: -1)
         maxVBal = TotalMap(keys: acceptors, repeating: -1)
-        maxVVal = TotalMap(keys: acceptors, repeating: nil)
+        maxVVal = TotalMap(keys: acceptors, repeating: .noValue)
     }
 
     // Upstream's BallotAssump (ballots and acceptors are disjoint) holds by their Swift types.
@@ -154,7 +157,7 @@ package struct PConProofModel {
 
     func isBallot(_ b: Int) -> Bool { ballots.contains(b) }
     func isBallotOrNone(_ b: Int) -> Bool { b == -1 || ballots.contains(b) }
-    func isValueOrNone(_ v: Proposal?) -> Bool { v == nil || values.contains { w in v == w } }
+    func isValueOrNone(_ v: Proposal) -> Bool { v == .noValue || values.contains(v) }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(maxBal.keys) == acceptors && Set(maxVBal.keys) == acceptors && Set(maxVVal.keys) == acceptors
@@ -177,7 +180,7 @@ package struct PConProofModel {
         acceptors.allSatisfy { a in
             maxBal[a] >= maxVBal[a]
                 && didNotVoteBetween(a, maxVBal[a], maxBal[a])
-                && (maxVBal[a] == -1 || values.contains { v in maxVVal[a] == v && votedFor(a, maxVBal[a], v) })
+                && (maxVBal[a] == -1 || votedFor(a, maxVBal[a], maxVVal[a]))
         }
     }
 
