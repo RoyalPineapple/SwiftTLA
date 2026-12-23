@@ -109,6 +109,19 @@ extension SwiftEmitter {
         }
         """)
         if let storage { declarations += try nativeDeclarations(storage.factory) }
+        if storage == nil {
+            // Each field goes through the checker's table, so queued states keep one storage for every equal part.
+            let sharedState = api.variables.map {
+                "\($0.argumentLabel): sharing.share(_execution.state.\($0.swiftIdentifier))"
+            }.joined(separator: ", ")
+            let sharedHidden = hiddenVariables.map { ", \(variable($0.id)): sharing.share(_execution.\(variable($0.id)))" }.joined()
+            declarations += try nativeDeclarations("""
+            @_documentation(visibility: internal)
+            public func _sharingStorage(_ sharing: inout SwiftTLA.StateStorageSharing) -> Self {
+                Self(execution: Snapshot(state: State(\(sharedState))\(sharedHidden))\(appendedArguments))
+            }
+            """)
+        }
         if hiddenVariables.isEmpty {
             declarations += try nativeDeclarations("""
             @_documentation(visibility: internal)

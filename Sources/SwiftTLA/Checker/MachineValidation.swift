@@ -1,4 +1,9 @@
 import Dispatch
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Darwin)
+import Darwin
+#endif
 
 /// Generated snapshots may use 64-bit fingerprints. Caller-defined identities
 /// also compare values because Hashable permits unequal values to share a hash.
@@ -95,6 +100,12 @@ extension NativeStateComparison {
     }
 }
 
+/// Prototype switches for measuring storage sharing in one build. Not product behaviour.
+private enum Environment {
+    static let sharesQueuedStorage = getenv("SWIFTTLA_NO_SHARING") == nil
+    static let reportsSharing = getenv("SWIFTTLA_SHARING_STATS") != nil
+}
+
 /// The generated control machine owns admission, layer boundaries and source order.
 /// The driver binds its IDs to the Swift identity table and concrete frontier.
 private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
@@ -106,8 +117,14 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
     // `released` is therefore the state ID assigned by `seen`.
     private var pending: [Machine?] = []
     private var released = 0
+    /// Equal parts of the states admitted in this layer, kept once. Cleared at each layer, so it holds no more than
+    /// the queue already does.
+    private var sharing = StateStorageSharing()
+    private let sharesStorage = Environment.sharesQueuedStorage
 
     var state: ExplorationControl.State { control.state }
+    /// Whether the seen table keeps each identity, so an identity built from the queued machine shares its storages.
+    var keepsIdentityValues: Bool { sharesStorage && stateComparison == .exact }
 
     init(maximumStates: Int, usesView: Bool = false, stateComparison requested: NativeStateComparison? = nil) throws {
         stateComparison = .effective(for: Machine.self, usesView: usesView, requested: requested)
@@ -126,14 +143,18 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
         seen.insert(identity, at: lookup)
     }
 
-    mutating func admit(_ machine: Machine, initial: Bool) throws {
+    /// Returns the machine as queued: its storages shared with equal ones already held.
+    @discardableResult
+    mutating func admit(_ machine: Machine, initial: Bool) throws -> Machine {
         guard ExplorationControl.hasRoom(discovered: state.discovered, budget: maximumStates) else {
             guard initial else { throw SuccessorBudgetExhausted() }
             try send(.initialOverBudget)
             throw ExplorationError.stateLimitExceeded(maximumStates)
         }
         try send(initial ? .admitInitial : .discoverSuccessor)
-        pending.append(machine)
+        let queued = sharesStorage ? machine._sharingStorage(&sharing) : machine
+        pending.append(queued)
+        return queued
     }
 
     mutating func stopAtSuccessorBudget() throws -> Never {
@@ -145,6 +166,12 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
                              needsSuccessorLevel: Bool) throws {
         try context.advanceLevel()
         if needsSuccessorLevel && context.currentLevel == Int.max { throw ExplorationError.levelOverflow }
+        if Environment.reportsSharing {
+            print("sharing level \(context.currentLevel): shared \(sharing.shared) kept \(sharing.kept) queued \(pending.count - (state.head - released))")
+        }
+        // A seen table that keeps identities keeps their storages for the whole search, so its sharing table must
+        // too. One that keeps fingerprints holds no storage past the queue.
+        if !keepsIdentityValues { sharing.removeAll() }
         try send(.startLayer)
     }
 
@@ -949,13 +976,18 @@ public enum MachineValidator {
         func insertDiscovered(_ machine: Machine, snapshot: Machine.Snapshot, identity value: Identity,
                               lookup: SeenIdentities<Identity>.Lookup, level: Int, initial: Bool,
                               predecessor: Int?, action: Machine.Action?) throws -> Int {
+            let queued: Machine
             do {
-                try frontier.admit(machine, initial: initial)
+                queued = try frontier.admit(machine, initial: initial)
             } catch let error as ExplorationError {
                 throw errorWithScope(error)
             }
+            // The kept identity is the same value built again from the queued machine, so it holds that machine's
+            // shared storages rather than copies of its own.
+            let kept = frontier.keepsIdentityValues ? try identity(queued, level) : value
+            assert(kept == value)
             let insertStarted = seenInsertTime.start()
-            let id = frontier.recordIdentity(value, at: lookup)
+            let id = frontier.recordIdentity(kept, at: lookup)
             seenInsertTime.finish(insertStarted)
             identityRepresentatives?.append(snapshot)
             for scope in fairness.indices { fairnessEnabledness[scope].append(false) }

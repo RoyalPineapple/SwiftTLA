@@ -78,6 +78,10 @@ public protocol StateMachine: Sendable {
     func successor(for action: Action, matching target: Snapshot) throws -> Self?
     /// Grounded action invocations, including disabled ones, in generated order.
     func actionCandidates() throws -> [Action]
+    /// The same machine with each of its state's storages replaced by `sharing`'s equal copy, so queued states share
+    /// their equal parts. A machine that cannot rebuild its state returns itself.
+    @_documentation(visibility: internal)
+    func _sharingStorage(_ sharing: inout StateStorageSharing) -> Self
     func initialCheckingRegisters() throws -> CheckingRegisters
     /// Streams generated candidates of one action; false stops after that candidate.
     func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
@@ -298,6 +302,11 @@ public protocol ModelDefinition: CheckableModel, Sendable where Machine: Generat
 /// A machine's `State` carries no conformance requirement here. An authored state gets its conformances from a
 /// macro, and Swift does not always expand that macro when a machine's conformance is checked from inside a generic
 /// call in another file. `ModelDefinition.State` keeps the requirement for generic code over a model.
+extension StateMachine {
+    @_documentation(visibility: internal)
+    public func _sharingStorage(_ sharing: inout StateStorageSharing) -> Self { self }
+}
+
 public protocol GeneratedModelMachine: StateMachine {
     associatedtype State
     associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
