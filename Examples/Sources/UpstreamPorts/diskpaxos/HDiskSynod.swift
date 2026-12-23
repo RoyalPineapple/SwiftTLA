@@ -38,9 +38,9 @@ package struct HDiskSynodModel {
     private(set) package var disksWritten: TotalMap<Int, Set<Int>>
     private(set) package var blocksRead: TotalMap<Int, TotalMap<Int, Set<BlockRead>>>
     private(set) package var allInput: Set<Value>
-    private(set) package var chosen = Value.notAnInput
+    private(set) package var chosen: Value = Value.notAnInput
 
-    static let initialBlock = DiskBlock(mbal: 0, bal: 0, inp: .notAnInput)
+    static let initialBlock = DiskBlock(mbal: 0, bal: 0, inp: Value.notAnInput)
 
     init(processCount: Int, inputs: Set<Value>, ballotCountPerProcess: Int, disks: Set<Int>) {
         self.processCount = processCount
@@ -72,7 +72,7 @@ package struct HDiskSynodModel {
     var allBallots: Set<Int> { Set(processes.flatMap { process in ballots(process) }) }
 
     @Assumption var positiveProcessCount: Bool { processCount > 0 }
-    @Assumption var notAnInputIsNoInput: Bool { !inputs.contains(.notAnInput) }
+    @Assumption var notAnInputIsNoInput: Bool { !inputs.contains(Value.notAnInput) }
     @Assumption var disjointPositiveBallots: Bool {
         processes.allSatisfy { p in
             ballots(p).allSatisfy { b in b > 0 }
@@ -99,8 +99,8 @@ package struct HDiskSynodModel {
 
     /// HNext's history: the first output becomes `chosen`, and every input joins `allInput`.
     private mutating func recordHistory() {
-        if chosen == .notAnInput, processes.contains(where: { p in output[p] != .notAnInput }) {
-            chosen = output[#choose(from: processes) { p in output[p] != .notAnInput }]
+        if chosen == Value.notAnInput, processes.contains(where: { p in output[p] != Value.notAnInput }) {
+            chosen = output[#choose(from: processes) { p in output[p] != Value.notAnInput }]
         }
         allInput.formUnion(Set(processes.map { p in input[p] }))
     }
@@ -152,7 +152,7 @@ package struct HDiskSynodModel {
         try #when(isMajority(disksWritten[p].filter { d in others.allSatisfy { q in hasRead(p, d, q) } }))
         if phase[p] == 1 {
             let blocksSeen = allBlocksRead(p).union([dblock[p]])
-            let nonInitBlocks = blocksSeen.filter { block in block.inp != .notAnInput }
+            let nonInitBlocks = blocksSeen.filter { block in block.inp != Value.notAnInput }
             let value = nonInitBlocks.isEmpty ? input[p]
                 : #choose(from: nonInitBlocks) { block in nonInitBlocks.allSatisfy { other in block.bal >= other.bal } }.inp
             dblock[p].bal = dblock[p].mbal
@@ -171,7 +171,7 @@ package struct HDiskSynodModel {
         input[p] = newInput
         phase[p] = 0
         dblock[p] = Self.initialBlock
-        output[p] = .notAnInput
+        output[p] = Value.notAnInput
         initializePhase(p)
         recordHistory()
     }
@@ -192,7 +192,7 @@ package struct HDiskSynodModel {
     // MARK: Claims
 
     var ballotsOrZero: Set<Int> { allBallots.union([0]) }
-    var inputsOrNone: Set<Value> { inputs.union([.notAnInput]) }
+    var inputsOrNone: Set<Value> { inputs.union([Value.notAnInput]) }
 
     func isDiskBlock(_ block: DiskBlock) -> Bool {
         ballotsOrZero.contains(block.mbal) && ballotsOrZero.contains(block.bal) && inputsOrNone.contains(block.inp)
@@ -233,9 +233,9 @@ package struct HDiskSynodModel {
             blocksOf(p).allSatisfy { bk in
                 (ballots(p).contains(bk.mbal) || bk.mbal == 0)
                     && (ballots(p).contains(bk.bal) || bk.bal == 0)
-                    && ((bk.bal == 0) == (bk.inp == .notAnInput))
+                    && ((bk.bal == 0) == (bk.inp == Value.notAnInput))
                     && bk.mbal >= bk.bal
-                    && (allInput.contains(bk.inp) || bk.inp == .notAnInput)
+                    && (allInput.contains(bk.inp) || bk.inp == Value.notAnInput)
             }
         }
             && processes.allSatisfy { p in
@@ -256,11 +256,11 @@ package struct HDiskSynodModel {
                             && (ballots(p).contains(dblock[p].bal) || dblock[p].bal == 0)
                             && disks.allSatisfy { d in blocksRead[p][d].allSatisfy { br in br.block.mbal < dblock[p].mbal } }))
                     && (!(phase[p] == 2 || phase[p] == 3) || dblock[p].bal == dblock[p].mbal)
-                    && output[p] == (phase[p] == 3 ? dblock[p].inp : .notAnInput)
+                    && output[p] == (phase[p] == 3 ? dblock[p].inp : Value.notAnInput)
             }
-            && (allInput.contains(chosen) || chosen == .notAnInput)
+            && (allInput.contains(chosen) || chosen == Value.notAnInput)
             && processes.allSatisfy { p in
-                allInput.contains(input[p]) && (chosen != .notAnInput || output[p] == .notAnInput)
+                allInput.contains(input[p]) && (chosen != Value.notAnInput || output[p] == Value.notAnInput)
             }
     }
 
@@ -315,7 +315,7 @@ package struct HDiskSynodModel {
     }
 
     @TLAName("HInv6") @Invariant var chosenInvariant: Bool {
-        (chosen == .notAnInput || valueChosen(chosen))
-            && processes.allSatisfy { p in output[p] == chosen || output[p] == .notAnInput }
+        (chosen == Value.notAnInput || valueChosen(chosen))
+            && processes.allSatisfy { p in output[p] == chosen || output[p] == Value.notAnInput }
     }
 }

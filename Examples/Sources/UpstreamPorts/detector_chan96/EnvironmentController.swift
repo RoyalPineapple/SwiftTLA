@@ -86,14 +86,14 @@ package struct EnvironmentControllerModel {
         try #when(failures < maximumFailures)
         failed[i] = true
         failures += 1
-        moved[i] = .crash
+        moved[i] = Move.crash
         procPause[i] = -1
         try checkPartialSynchrony()
     }
 
     /// A tick of the global clock: every message in transit ages and every correct process starts a new pause.
     @TLAName("EnvTick") @Action mutating func envTick() throws {
-        try #when(processes.contains { p in moved[p] != .crash && moved[p] != .no })
+        try #when(processes.contains { p in moved[p] != Move.crash && moved[p] != Move.no })
         inTransit = Set(inTransit.map { box in Box(content: box.content, age: box.age + 1) })
         inDelivery = []
         moved = TotalMap(keys: processes, repeating: Move.no)
@@ -109,7 +109,7 @@ package struct EnvironmentControllerModel {
     }
 
     @TLAName("Predict") @Action mutating func predict(@In(\Self.processes) i: Int) throws {
-        try beginTurn(i, .predict)
+        try beginTurn(i, Move.predict)
         try #when(localClock[i] % predictPoint == 0 && localClock[i] % sendPoint != 0)
         tickLocally(i)
         suspected[i].formUnion(Set(processes.filter { j in fromLastHeard[i][j] > delta[i][j] }))
@@ -118,10 +118,10 @@ package struct EnvironmentControllerModel {
     }
 
     @TLAName("SendAlive") @Action mutating func sendAlive(@In(\Self.processes) i: Int) throws {
-        try beginTurn(i, .send)
+        try beginTurn(i, Move.send)
         try #when(localClock[i] % predictPoint != 0 && localClock[i] % sendPoint == 0)
         tickLocally(i)
-        outgoingMessages[i] = Set(processes.map { receiver in Message(from: i, to: receiver, type: .alive) })
+        outgoingMessages[i] = Set(processes.map { receiver in Message(from: i, to: receiver, type: MessageType.alive) })
         advanceSilence(i)
         let picked = outgoingMessages[i].filter { message in !failed[message.to] }
         inTransit.formUnion(Set(picked.map { message in Box(content: message, age: 0) }))
@@ -130,7 +130,7 @@ package struct EnvironmentControllerModel {
     }
 
     @TLAName("Receive") @Action mutating func receive(@In(\Self.processes) i: Int) throws {
-        try beginTurn(i, .receive)
+        try beginTurn(i, Move.receive)
         try deliver(to: i)
         let clock = localClock[i]
         try #when((clock % predictPoint == 0) == (clock % sendPoint == 0))
@@ -150,7 +150,7 @@ package struct EnvironmentControllerModel {
     /// A correct process that has not moved in this global tick takes its turn.
     private mutating func beginTurn(_ i: Int, _ move: Move) throws {
         try #when(!failed[i])
-        try #when(moved[i] == .no)
+        try #when(moved[i] == Move.no)
         procPause[i] = 0
         moved[i] = move
     }
@@ -179,7 +179,7 @@ package struct EnvironmentControllerModel {
     /// The published DELTAConstraint and PHIConstraint on the state after every step.
     private func checkPartialSynchrony() throws {
         try #when(processes.allSatisfy { i in
-            failed[i] || moved[i] != .receive
+            failed[i] || moved[i] != Move.receive
                 || inTransit.allSatisfy { box in box.content.to != i || box.age <= messageDelay }
         })
         try #when(processes.allSatisfy { i in failed[i] || procPause[i] <= relativeSpeed })
