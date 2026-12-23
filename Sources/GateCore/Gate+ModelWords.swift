@@ -95,10 +95,4 @@ extension Gate {
         else { return nil }
         return condition
     }
-
-    /// Whether `declaration` is an error a step throws: `enum OrderError: Error`. It is for the application, never a
-    /// value of the model, so the model reads no such type and its state cannot hold one.
-    package static func isError(_ declaration: EnumDeclSyntax) -> Bool {
-        declaration.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription == "Error" } == true
-    }
 }

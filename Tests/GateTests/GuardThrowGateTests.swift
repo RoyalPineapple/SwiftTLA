@@ -86,13 +86,16 @@ struct GuardThrowGateTests {
 }
 
 extension GuardThrowGateTests {
-    @Test func anErrorIsNoValueOfTheModel() throws {
+    /// An error is an ordinary enum of the model: a process can keep one it caught.
+    @Test func anErrorIsAnOrdinaryEnum() throws {
         let source = """
             @TLAModel struct Counter {
-                enum Full: Error { case full }
+                enum Full: Error, CaseIterable { case full, closed }
                 private(set) var last: Full? = nil
+                @Action mutating func note(_ reason: Full) { last = reason }
             }
             """
-        #expect(Gate.check(source: source, file: "Counter.swift").models.isEmpty)
+        let result = Gate.check(source: source, file: "Counter.swift")
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
     }
 }

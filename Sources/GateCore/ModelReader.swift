@@ -61,7 +61,7 @@ struct ModelReader {
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
         // A struct may contain an enum and an enum may carry a struct declared later.
-        let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }.filter { !Gate.isError($0) }
+        let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .filter { Gate.modelAttribute(in: $0, names: modelNames) == nil }
         expressions.nestedRecords = Set(ownStructs.map(\.name.text))
