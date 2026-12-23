@@ -1,26 +1,36 @@
 /// Runs `body` on a copy of `state` once for each combination of its choices, and gives each state it leaves to
 /// `visit`. A run that refuses gives none. `state` is never written.
 ///
+/// In an application's run (`ChoicePicker.current`), each `#oneOf` takes its values in a shuffled order and only the
+/// first run that is not refused is given to `visit`: a random pick of the values the check tried, with a refused
+/// pick skipped. A check installs no picker and takes every combination.
+///
 /// A generated machine steps through this function, so the step it checks is the author's compiled method.
 @inlinable
 func forEachSuccessor<Model>(
     of state: Model, _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
 ) throws {
-    let script = ChoiceScript()
+    let picker = ChoicePicker.current
+    let script = ChoiceScript(picker: picker)
     try ChoiceScript.$current.withValue(script) {
         // A new script starts at the first run: no choices yet.
         var running = true
         while running {
             var copy = state
             do {
-                try body(&copy)
+                if picker == nil {
+                    try body(&copy)
+                } else {
+                    // A step the author's method takes inside this one, such as a member's, is not the application's.
+                    try ChoicePicker.$current.withValue(nil) { try body(&copy) }
+                }
             } catch let refusal as Refused {
                 RefusalReasons.note(refusal.reason)
                 running = script.advance()
                 continue
             }
             try visit(copy)
-            running = script.advance()
+            running = picker == nil && script.advance()
         }
     }
 }

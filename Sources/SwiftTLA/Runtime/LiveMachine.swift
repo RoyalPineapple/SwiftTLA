@@ -17,6 +17,10 @@ import Observation
 // at a time, until none can run. Every decision is the model's: which inside step runs next (`nextToRun`), when a run
 // takes an input (`takesInput`) and how many inside steps it may take (`continuesRun`). This file carries out its
 // answers and nothing else.
+//
+// A step whose `try #oneOf(values)` has several values takes one at random, as `values.randomElement()` would, and
+// skips a value that a later `#when` refuses. The check tried every value, so the pick is always a step the check
+// took. `send(_:using:)` takes the generator, as Swift's `randomElement(using:)` does, so a test can repeat a run.
 
 /// A machine an application runs: the generated machine of a model, or the `SystemMachine` of a model with members.
 /// `@TLAModel` gives the conformance; the library gives `send(_:)` and `connect(_:isolation:)`.
@@ -82,16 +86,23 @@ struct MachineRun<Machine: LiveMachine> {
     var held: Set<Int>
     /// For each inside step, how many members its population has, once asked, when that cannot change in a run.
     private var populationCounts: [Int]?
+    /// Where the run's random picks come from. Nil: a step with several outcomes throws
+    /// `GeneratedMachineError.ambiguousAction`, as the checker runs its own engine models, so a check gives the same
+    /// report every time.
+    let picker: ChoicePicker?
 
-    init(holding held: Set<Int> = []) {
+    init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil) {
         order = SystemScheduling.firstOrder(count: Machine._liveInsideStepCount)
         self.held = held
+        self.picker = picker
     }
 
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
     func input(_ action: Machine.Action, to machine: Machine) throws -> Outcome {
-        let (outcomes, reason) = try RefusalReasons.collecting { try machine._liveInputOutcomes(action) }
-        return try _singleNativeOutcome(outcomes, missing: .noMatchingSuccessor(reason: reason), ambiguous: .ambiguousAction)
+        let (outcomes, reason) = try RefusalReasons.collecting {
+            try ChoicePicker.$current.withValue(picker) { try machine._liveInputOutcomes(action) }
+        }
+        return try pick(outcomes, missing: .noMatchingSuccessor(reason: reason))
     }
 
     /// A step the run took: on a copy, with the machine after it and the requests that left the model, or in place on
@@ -129,11 +140,13 @@ struct MachineRun<Machine: LiveMachine> {
                     break
                 }
             }
-            if asked[number] == nil { asked[number] = try machine._liveMemberOutcomes(number + 1) }
+            if asked[number] == nil {
+                asked[number] = try ChoicePicker.$current.withValue(picker) { try machine._liveMemberOutcomes(number + 1) }
+            }
             let outcomes = asked[number]?[member] ?? []
             guard !outcomes.isEmpty else { continue }
             guard SystemScheduling.continuesRun(taken: taken) else { throw MachineRunError.stillRunning(steps: taken) }
-            let outcome = try Self.only(outcomes)
+            let outcome = try pick(outcomes, missing: .noMatchingSuccessor(reason: RefusalReasons.unexplained))
             order = SystemScheduling.afterRunning(position, in: order)
             taken += 1
             return (number: position, taken: .copy(outcome))
@@ -150,7 +163,9 @@ struct MachineRun<Machine: LiveMachine> {
         let fixed = system.map { type(of: $0).hasFixedShape } ?? true
         let count = system?.layout.count ?? Machine._liveInsideStepCount
         var asked: [Int: [[Outcome]]] = [:]
-        for number in 0..<count { asked[number] = try machine._liveMemberOutcomes(number + 1) }
+        for number in 0..<count {
+            asked[number] = try ChoicePicker.$current.withValue(picker) { try machine._liveMemberOutcomes(number + 1) }
+        }
         let counts = (0..<count).map { asked[$0]?.count ?? 0 }
         if fixed { populationCounts = counts }
         return (counts, asked)
@@ -163,8 +178,8 @@ struct MachineRun<Machine: LiveMachine> {
     /// before any step (nothing changed) from one after (the steps taken stand). After an error `machine` holds the
     /// state after its last step.
     static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int, holding held: Set<Int> = [],
-                    deliver: ([Machine.Output], Machine) throws -> Void) throws {
-        var run = MachineRun<Machine>(holding: held)
+                    picking picker: ChoicePicker? = nil, deliver: ([Machine.Output], Machine) throws -> Void) throws {
+        var run = MachineRun<Machine>(holding: held, picking: picker)
         var step: Taken?
         // A model whose members are all `@Owned` runs on its own struct (`DirectRun`), and hands the run back when a
         // step it cannot take in place could be next.
@@ -197,7 +212,20 @@ struct MachineRun<Machine: LiveMachine> {
         }
     }
 
-    /// The one outcome of a step an application takes.
+    /// The outcome of a step the run takes: its one outcome, or a random one of several when the run picks.
+    /// Each choice point picks on its own, so several outcomes are left only where a step offers them some other way.
+    func pick(_ outcomes: [Outcome], missing: GeneratedMachineError) throws -> Outcome {
+        switch OutcomeDispatch.classify(successes: outcomes.count, failures: 0) {
+        case .missing: throw missing
+        case .one: return outcomes[0]
+        case .ambiguous:
+            guard let picker else { throw GeneratedMachineError.ambiguousAction }
+            return outcomes[picker.index(below: outcomes.count)]
+        case .failed: preconditionFailure("The supplied outcomes have no failure.")
+        }
+    }
+
+    /// The one outcome of a step the checker takes, as a trace records it.
     static func only(_ outcomes: [Outcome]) throws -> Outcome {
         try _singleNativeOutcome(outcomes, missing: .noMatchingSuccessor(reason: RefusalReasons.unexplained), ambiguous: .ambiguousAction)
     }
@@ -226,13 +254,32 @@ extension LiveMachine {
     }
 
     /// Takes the input `action`, then the inside steps the model picks until none can run, and returns the outputs
-    /// that left the model, in the order its steps made them. After an error the machine holds the state after its
-    /// last step.
+    /// that left the model, in the order its steps made them. A `#oneOf` with several values takes one at random.
+    /// After an error the machine holds the state after its last step.
     @discardableResult
     public mutating func send(_ action: Action) throws -> [Output] {
+        var generator = SystemRandomNumberGenerator()
+        return try send(action, using: &generator)
+    }
+
+    /// Takes the input `action` as `send(_:)` does, with `generator` as the source of its random picks. A seeded
+    /// generator takes the same steps from the same state each time.
+    @discardableResult
+    public mutating func send(_ action: Action, using generator: inout some RandomNumberGenerator) throws -> [Output] {
+        try send(action, picking: ChoicePicker(using: &generator))
+    }
+
+    /// Takes the input `action` as `send(_:)` does, but a step with several outcomes throws
+    /// `GeneratedMachineError.ambiguousAction`: the checker runs its own engine models this way.
+    @discardableResult
+    mutating func sendTakingOnlyOutcome(_ action: Action) throws -> [Output] {
+        try send(action, picking: nil)
+    }
+
+    private mutating func send(_ action: Action, picking picker: ChoicePicker?) throws -> [Output] {
         var outputs: [Output] = []
         var committed = 0
-        try MachineRun.run(&self, input: action, committed: &committed) { made, _ in outputs += made }
+        try MachineRun.run(&self, input: action, committed: &committed, picking: picker) { made, _ in outputs += made }
         return outputs
     }
 
@@ -296,9 +343,15 @@ public final class MachineSession<Machine: LiveMachine> {
     }
 
     /// Takes the input `action`, then the inside steps the model picks until none can run. After each step it hands
-    /// each output of the step to the handler, in order, with the state after the step. A closed session throws
-    /// `CancellationError` and changes nothing.
+    /// each output of the step to the handler, in order, with the state after the step. A `#oneOf` with several values
+    /// takes one at random. A closed session throws `CancellationError` and changes nothing.
     public func send(_ action: Machine.Action) throws {
+        var generator = SystemRandomNumberGenerator()
+        try send(action, using: &generator)
+    }
+
+    /// Takes the input `action` as `send(_:)` does, with `generator` as the source of its random picks.
+    public func send(_ action: Machine.Action, using generator: inout some RandomNumberGenerator) throws {
         switch LiveExecution.sessionAdmission(connected: receive != nil, running: running) {
         case .closed: throw CancellationError()
         case .reentrant: throw MachineRunError.sendInsideHandler
@@ -311,7 +364,8 @@ public final class MachineSession<Machine: LiveMachine> {
         var current = machine
         defer { machine = current }
         var committed = 0
-        try MachineRun.run(&current, input: action, committed: &committed) { outputs, after in
+        try MachineRun.run(&current, input: action, committed: &committed,
+                           picking: ChoicePicker(using: &generator)) { outputs, after in
             machine = after
             let state = try after._liveState
             for output in outputs { receive(output, state) }

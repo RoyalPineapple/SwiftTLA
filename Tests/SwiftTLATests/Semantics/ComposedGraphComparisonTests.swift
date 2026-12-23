@@ -15,6 +15,11 @@ struct ComposedGraphComparisonTests {
         try compare(RoomyLinkedDoorbell.Machine.self, "RoomyLinkedDoorbell", in: "LinkedMemberFixtures.swift")
     }
 
+    @Test("A linked member that holds a link takes a message between its process steps, as TLC finds")
+    func nestedLinkInterleaves() throws {
+        try compare(ClerkCaller.Machine.self, "ClerkCaller", in: "NestedLinkFixtures.swift")
+    }
+
     @Test("Each linked copy owns the messages for its id")
     func linkedCopies() throws {
         try compare(LinkedHub.Machine.self, "LinkedHub", in: "LinkedHubFixtures.swift", copies: ["lights": 2])
@@ -136,7 +141,9 @@ struct ComposedGraphComparisonTests {
         }
         let expected = packageRoot().appendingPathComponent("Tests")
             .appendingPathComponent("Fixtures/ComposedGraphs/\(name).graph")
+        // TLC writes a stutter at a state where every process has finished; the checker records no step there.
         let held = try String(contentsOf: expected, encoding: .utf8).split(separator: "\n").map(String.init)
+            .filter { !$0.contains(" -Terminating-> ") }
         #expect(lines == Set(held), "Swift's graph:\n\(lines.sorted().joined(separator: "\n"))")
     }
 }
@@ -167,7 +174,7 @@ struct Rendering {
                 let token = sent ? "_queue_self__send_" + role : "_queue_" + role + "_outputs"
                 func queue(_ value: TLAValue) throws -> String {
                     guard case .tuple(let messages) = value else { throw Unmapped(description: swift) }
-                    return "<<" + (try messages.map { try sent ? inbox($0, role) : render($0) }).joined(separator: ",") + ">>"
+                    return "<<" + (try messages.map { try sent ? inbox($0, role) : outbox($0) }).joined(separator: ",") + ">>"
                 }
                 let value = try take(token)
                 if case .function(let lists) = value {
@@ -190,8 +197,9 @@ struct Rendering {
                 text = copies.isEmpty ? "<<>>"
                     : "(" + copies.keys.sorted().map { "\($0):>[" + copies[$0]!.sorted().joined(separator: ",") + "]" }.joined(separator: "@@") + ")"
             } else if case .record(let record) = field.type {
-                text = "[" + (try record.fields.map { part in
-                    "\(part.name)|->" + render(try take(SystemFormalNames.variableName(role: role, field: part.name)))
+                text = "[" + (try record.fields.enumerated().map { index, part in
+                    let isPosition = model.processes.contains { model.fields[$0.position.index].name.swift == swift && $0.path == [index] }
+                    return "\(part.name)|->" + (try memberField(role: role, part.name, isPosition: isPosition, take: take))
                 }).sorted().joined(separator: ",") + "]"
             } else {
                 text = render(try take(SystemFormalNames.variableName(role: "self", field: swift)))
@@ -211,13 +219,52 @@ struct Rendering {
         return parts.joined(separator: ",")
     }
 
-    /// `[_send_chime |-> [action |-> "hear"]]`, as the export writes a message: `[hear |-> <<>>]`.
+    /// A field of a member's record. A member that holds members of its own keeps its own fields under `Self`
+    /// (`clerkSelfRung`), its process position as `Pc` and its process's locals as `Process_answer`; the export writes
+    /// `rung`, `position` and `answer`, and a local not yet set as `None`.
+    func memberField(role: String, _ name: String, isPosition: Bool,
+                     take: (String) throws -> TLAValue) throws -> String {
+        let field = isPosition ? CompilerControlSymbol.programCounter.rawValue : name
+        for token in [name, field].flatMap({ [SystemFormalNames.variableName(role: role, field: $0),
+                SystemFormalNames.variableName(role: role, field: SystemFormalNames.variableName(role: "self", field: $0))] }) {
+            if let value = try? take(token) { return render(value) }
+        }
+        let local = SystemFormalNames.variableName(role: role, field: SystemFormalNames.variableName(role: "self", field: "process_" + name))
+        guard case .tuple(let items) = try take(local), items.count <= 1 else { throw Unmapped(description: "the local `\(local)`") }
+        return items.first.map(render) ?? "None"
+    }
+
+    /// `[_send_chime |-> [action |-> "hear"]]`, as the export writes a message: `[hear |-> <<>>]`. A call a process
+    /// awaits carries its caller: `[ask |-> [_caller |-> [caller0 |-> [site |-> 0, retired |-> FALSE]]]]`.
     func inbox(_ message: TLAValue, _ role: String) throws -> String {
         guard case .record(let outer) = message, outer.fields.count == 1, outer.fields[0].name == "_send_" + role,
-            case .record(let inner) = outer.fields[0].value, inner.fields.count == 1, inner.fields[0].name == "action",
-            case .string(let action) = inner.fields[0].value
+            case .record(let inner) = outer.fields[0].value,
+            case .string(let action)? = inner.fields.first(where: { $0.name == "action" })?.value
         else { throw Unmapped(description: "a message with values is not compared yet: \(message)") }
-        return "[\(action)|-><<>>]"
+        let rest = inner.fields.filter { $0.name != "action" }
+        if rest.isEmpty { return "[\(action)|-><<>>]" }
+        guard rest.count == 1, rest[0].name == "_caller" else { throw Unmapped(description: "a message with values: \(message)") }
+        return "[\(action)|->[_caller|->\(try caller(rest[0].value))]]"
+    }
+
+    /// An awaited call's caller, as the export writes the one process that awaits: its call site and whether it retired.
+    func caller(_ value: TLAValue) throws -> String {
+        guard case .record(let record) = value, case .tuple(let path)? = record.fields.first(where: { $0.name == "path" })?.value,
+              path.count == 1, let site = record.fields.first(where: { $0.name == "site" })?.value,
+              let retired = record.fields.first(where: { $0.name == "retired" })?.value
+        else { throw Unmapped(description: "a caller the comparison does not read: \(value)") }
+        return "[caller0|->[site|->\(render(site)),retired|->\(render(retired))]]"
+    }
+
+    /// An output in a member's outbox. An answer to an awaited call carries its caller, which the export writes as
+    /// `caller`, then the result.
+    func outbox(_ message: TLAValue) throws -> String {
+        guard case .record(let outer) = message, outer.fields.count == 1, outer.fields[0].name.hasPrefix("_return_"),
+              case .record(let inner) = outer.fields[0].value,
+              let from = inner.fields.first(where: { $0.name == "_caller" })?.value,
+              let result = inner.fields.first(where: { $0.name == "result" })?.value, inner.fields.count == 2
+        else { return render(message) }
+        return "[\(outer.fields[0].name)|->[_caller|->\(try caller(from)),result|->\(render(result))]]"
     }
 
     func action(_ label: String) throws -> String {
@@ -230,7 +277,12 @@ struct Rendering {
             } else {
                 checker = swift.replacingOccurrences(of: ".", with: "_")
             }
-            if checker == label { return tla.text }
+            // A step of a member that holds members of its own is its own part's: `clerk_self_finish`.
+            let nested = swift.split(separator: ".").count == 2
+                ? SystemFormalNames.stepName(role: String(swift.prefix { $0 != "." }),
+                                             label: SystemFormalNames.stepName(role: "self", label: String(swift.drop { $0 != "." }.dropFirst())))
+                : nil
+            if checker == label || nested == label { return tla.text }
         }
         throw Unmapped(description: "no TLA+ action for the Swift step `\(label)`")
     }
