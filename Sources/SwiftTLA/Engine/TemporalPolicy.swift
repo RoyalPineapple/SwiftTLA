@@ -1688,7 +1688,7 @@ package struct TemporalPolicy {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2114,7 +2114,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("c427b60425d918b2fe658111af2154a2cf1b76072050efb6f97d3f164cbe3afd", _build, [])
+        return ("0ec9eca83c49142da8eb3694aa40ab31e091fd6c94e45ed0ab1fb0eaac08a580", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2340,7 +2340,7 @@ package struct ValueNumbering {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2554,7 +2554,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("84306330d76872f169c9178b55f49a345776836eb02b7fdbbce3ac851ce7b838", _build, [])
+        return ("acb9bed7df0994bcdac2e23608cceb04f9d6f91e119eca0c7157d3eaa086cff8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

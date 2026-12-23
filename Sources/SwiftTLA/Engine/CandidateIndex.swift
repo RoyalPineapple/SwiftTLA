@@ -1462,7 +1462,7 @@ package struct CandidateIndex {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1644,7 +1644,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("93a2ee41f5397df7db0eb2aec067e59732789bf1031a390cf6bab70fb0c9fb93", _build, [])
+        return ("95efa0d103780f63994b2d30ca8674876a16510fff7ca0fa8a33bd30e3b1537c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

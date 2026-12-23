@@ -949,7 +949,7 @@ package struct GlobalFreezePolicy {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1060,7 +1060,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("4627af410a67ae86b393028a23825d6818cc1b3f571e09bfe155973a05d46799", _build, [])
+        return ("13fb8501a1f387424894126394ba3f143f71eedeb88c27a0e8290abde3967d16", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

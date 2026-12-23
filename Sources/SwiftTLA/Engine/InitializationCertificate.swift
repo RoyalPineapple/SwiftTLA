@@ -1779,7 +1779,7 @@ package struct InitializationCertificate {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1930,7 +1930,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("f5c82a1d547a1afc47f31afc702fad709bb95381db9e3fc472e7cd5c7c26e34b", _build, [])
+        return ("e8fabee5a0e9139a24bf6229505d8236bd14a60c53a607374cc54482b10921b7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

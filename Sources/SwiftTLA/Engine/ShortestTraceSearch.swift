@@ -2334,7 +2334,7 @@ package struct ShortestTraceSearch {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2581,7 +2581,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("3164a08f9be534d67ecc321538772c931c9842e66889dab4f036f5883b6b89fe", _build, [])
+        return ("f2b4a72b575837d181fda10b84dd5c495a744cda3900f981fa38f5503c2310ed", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

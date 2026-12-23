@@ -1085,7 +1085,7 @@ package struct WitnessSelection {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1185,7 +1185,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("376e522a527125b26cf80dfedbec14225c21bd1f62c65334f3ecea4e56595617", _build, [])
+        return ("aa94a8e267652822671605a5a4420be3d18631401386f7f8b1d2c93d236293db", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1929,7 +1929,7 @@ package struct StronglyConnectedComponents {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2151,7 +2151,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("5db6ebe972befd19b2f35f5cc4737cedf977eb388a1873d7af9c0df9826fa24c", _build, [])
+        return ("da5eaf208d2620cacfe02b975fc6bde07cee2a1a63dedf25534a3e548893668d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

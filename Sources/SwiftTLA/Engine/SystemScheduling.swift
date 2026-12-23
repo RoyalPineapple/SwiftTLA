@@ -2748,7 +2748,7 @@ struct SystemScheduling {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -3196,7 +3196,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("b968ff914d3f14f5ef9427a1529fd2ce9e6a3193b1f29054969ee0642eb8b969", _build, [])
+        return ("235cd92f89f5172c276cea96477099b99e406d5d7f9cabba51fc611ec8676096", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

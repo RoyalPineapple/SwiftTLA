@@ -1611,7 +1611,7 @@ package struct LassoCandidateControl {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1785,7 +1785,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("dde1a942c97989697f5011cfeb105b437675a45b8b4ac7a9d9b318489c23f4fa", _build, [])
+        return ("91a1ab0404d31f25ba071647533715ab25fd57279b11d33ee5bb9642beb75e4e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

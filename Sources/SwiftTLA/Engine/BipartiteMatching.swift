@@ -1994,7 +1994,7 @@ struct BipartiteMatching {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2161,7 +2161,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("66b6a907c3d206c981583bd530beea92db148ad17e7ec9c29b9d1da24bc67ce8", _build, [])
+        return ("16cb354141f83baeda7831c09c4b71218e2609bea6b452ceeb0d7225d042edb2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

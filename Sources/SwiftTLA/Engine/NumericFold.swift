@@ -1416,7 +1416,7 @@ package struct NumericFold {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1554,7 +1554,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("ea43f63ed8f1949f0c998cfc2bf313fcbd7fc1314e7660ecc7ae0be674c6a600", _build, [])
+        return ("05bc746cc3a939793341898eba2e9617a8db818fb29068d69750a49ddfb44952", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

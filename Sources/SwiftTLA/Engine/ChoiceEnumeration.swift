@@ -1229,7 +1229,7 @@ package struct ChoiceEnumeration {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1365,7 +1365,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("5e9a807b9b6725893b0b852a9bc22d74b742bb8264b527dbdfdb210d110154bf", _build, [])
+        return ("16ec4a5e26c8fb2e61bea6149371cded665947def048cf02d2cc4d99054eef29", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1906,7 +1906,7 @@ package struct PostOrderClosure {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2078,7 +2078,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("32b71d990334cb66cf14db97f6977aed0d95beea5aa758dbe4b6d0fe15642152", _build, [])
+        return ("e115612cc1006fb79df9bd8e3494d03b01d7326fc17d7e899a14dedd14790d50", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

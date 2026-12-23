@@ -78,7 +78,7 @@ extension SwiftEmitter {
             ) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else { return false }
                 let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-                guard var _next = try? _step.member._systemModel() else { return false }
+                guard \(model.effectsType == nil ? "let" : "var") _next = try? _step.member._systemModel() else { return false }
                 \(keeps)\(says)
                 _model = _next
                 return true

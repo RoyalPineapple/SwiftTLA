@@ -1359,7 +1359,7 @@ package struct LiveExecution {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1516,7 +1516,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("25ff8fed931c5ecb73e0cf65050b85185bd6ae10adad95989eec748f1e3a4f69", _build, [])
+        return ("5b83840680a129fe544785fee20d4c59b844b11fe54d1b2eeaeb4bae060bbc8e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -171,6 +171,18 @@ public actor MachineActor<Machine: ActorMachine> {
         var run = MachineRun<Machine>(picking: shared.picker, services: shared.services)
         var committed = 0
         defer { askServices() }
+        // A model without `@Linked` members takes the whole run on its own struct, under the lock (`_runHeld`).
+        if let input, let held = shared.runHeld(input) {
+            committed = held.committed
+            do {
+                for step in held.steps { try deliver(step.outputs, after: step.after) }
+                if let failure = held.failure { throw failure }
+            } catch {
+                guard LiveExecution.stopsAfterFailure(committed: committed) else { throw error }
+                throw shared.stop(error)
+            }
+            return
+        }
         do {
             while let (outputs, after) = try shared.step(&run, input: committed == 0 ? input : nil, by: self) {
                 committed += 1
@@ -355,6 +367,32 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
         run = taken.run
         for drainer in taken.woken { Task { await drainer.drain() } }
         return (try taken.outcome.requests.map(Machine._liveOutput), taken.outcome.machine)
+    }
+
+    /// A run `runHeld` took: it passes from under the lock to the actor that asked for it, and nowhere else.
+    struct HeldRun: @unchecked Sendable {
+        let steps: [(outputs: [Machine.Output], after: Machine)]
+        let committed: Int
+        let failure: (any Error)?
+    }
+
+    /// Takes the input and the inside steps after it on the model's own struct, under the lock, when the model has no
+    /// linked member and the input runs in place (`LiveMachine._liveRunHeld`). Nil, with nothing changed, otherwise; else
+    /// each step's outputs with the machine after it, the steps taken and the error that ended the run, if any.
+    func runHeld(_ input: Machine.Action) -> HeldRun? {
+        state.withLock { state -> HeldRun? in
+            guard state.stopReason == nil, state.members.isEmpty, state.parent == nil else { return nil }
+            var steps: [(outputs: [Machine.Output], after: Machine)] = []
+            var committed = 0
+            do {
+                let ran = try ChoicePicker.$current.withValue(picker) {
+                    try state.machine._liveRunHeld(input, committed: &committed) { steps.append(($0, $1)) }
+                }
+                return ran ? HeldRun(steps: steps, committed: committed, failure: nil) : nil
+            } catch {
+                return HeldRun(steps: steps, committed: committed, failure: error)
+            }
+        }
     }
 
     /// Asks `drainers` to drain, as `step` asks after it publishes a step.

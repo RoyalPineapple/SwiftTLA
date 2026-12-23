@@ -1069,7 +1069,7 @@ package struct LinkedPartition {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1347,7 +1347,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("2de5ffa99fbd6dc9b2d1d36bff9cc2f54477fdbe12ede409baeb1e01b839588d", _build, [])
+        return ("28b65f6288423e2f71512a62f8b0d38f1815f5006916b45be51d8380cd40189d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

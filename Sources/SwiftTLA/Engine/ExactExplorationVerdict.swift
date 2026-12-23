@@ -1033,7 +1033,7 @@ package struct ExactExplorationVerdict {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1187,7 +1187,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("3cdff44a43d0e678a21fa95a59efa963234d550c4de3399a2d21e72e9ccf1c3a", _build, [])
+        return ("b981b4eefd72d0a9423f7ba19195e938fc2dc2cf0b968525b69cda39987af601", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

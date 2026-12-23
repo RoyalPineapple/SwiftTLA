@@ -2065,7 +2065,7 @@ package struct RefinementSearch {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -2420,7 +2420,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("fafd80d58c6bc0a2775a5eb10fcde651e6ce74c5921946acd02da9de4a263347", _build, [])
+        return ("c6a45c61a6495c7b8bcb5aad870dc4478eb9806718ef638654a0120a65851e1f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

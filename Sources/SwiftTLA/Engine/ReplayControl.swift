@@ -1707,7 +1707,7 @@ package struct ReplayControl {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel() else {
                 return false
             }
 
@@ -1956,7 +1956,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("791f92e1f0f722c28afb30ea4e807f2fb028663608d5adf2086845bd4e25fc37", _build, [])
+        return ("b6cf99ae9dae05b42df7eeb5703ae6b0a696cf16aec680ed5a019f1ee47ed2cd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
