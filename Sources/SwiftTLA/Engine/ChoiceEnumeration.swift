@@ -1057,8 +1057,8 @@ package struct ChoiceEnumeration {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1299,7 +1299,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("2dbe8063e4f3ee8f788afd0abfde6dfde172c92a74ac2eb396f41f73b906c3c5", _build, [])
+        return ("ebc24ef1aceac16a484d1b8cc82c633b8e07f8e1a48695bbc6263355b4f5cc5a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

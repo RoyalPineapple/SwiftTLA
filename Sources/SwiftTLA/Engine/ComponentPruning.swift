@@ -1205,8 +1205,8 @@ package struct ComponentPruning {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1584,7 +1584,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("098426c860a98da988bf098e664d016d5cf7215f5cf7ba66354f57c4092ea1af", _build, [])
+        return ("db774189a2afa9b277ebc8a7001587da331c2a849fd0624c7641e5fde6bd2d17", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

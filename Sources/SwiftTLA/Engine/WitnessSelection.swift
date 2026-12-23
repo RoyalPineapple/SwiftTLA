@@ -928,8 +928,8 @@ package struct WitnessSelection {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1119,7 +1119,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("7e61c9555ed6dbef89d828b348dcb31576e93a583e09b81b266a4fb08cce055b", _build, [])
+        return ("b4d391bdb2538d007cdb4041cd0050892fa6471cfcc2fc405f6721e98cc83573", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

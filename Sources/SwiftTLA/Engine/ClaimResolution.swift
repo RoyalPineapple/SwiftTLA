@@ -704,8 +704,8 @@ struct ClaimResolution {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -924,7 +924,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("a2699b323e538e47ee6b15268767f617200bf7e5b9e1145c5a595f8df597ed45", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("0ac8d222ebd3a79ca9ec72bf2e8261ef9fe188d23b109f5afe99a8b24b3f3038", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

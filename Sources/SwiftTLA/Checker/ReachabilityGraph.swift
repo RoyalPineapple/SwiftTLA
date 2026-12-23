@@ -72,7 +72,8 @@ public protocol StateMachine: Sendable {
     static var reachabilityProperties: [Property] { get }
     static var refinementProperties: [Property] { get }
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property]
-    func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>) throws -> [Property: RefinementFailure<Snapshot, Action>]
+    /// Hands each selected refinement claim to `visitor`, which checks it.
+    func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws
     func successors() throws -> [(action: Action, machine: Self)]
     /// Finds a successor of an application action by its complete execution snapshot.
     func successor(for action: Action, matching target: Snapshot) throws -> Self?
@@ -139,6 +140,15 @@ public protocol StateMachine: Sendable {
     /// configuration.
     @_documentation(visibility: internal)
     func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property>
+}
+
+/// Takes a model's refinement claims one at a time. The model names the abstract machine, its starts and the mapping;
+/// the checker decides what holds.
+public protocol _RefinementVisitor<Machine>: AnyObject {
+    associatedtype Machine: StateMachine
+    func visit<Abstract: StateMachine>(_ property: Machine.Property, initialMachines: [Abstract],
+                                       abstractBehavior: ModelBehavior,
+                                       mapping: (Machine.Snapshot) throws -> Abstract) throws
 }
 
 extension StateMachine {
@@ -1337,6 +1347,34 @@ extension ReachabilityGraph {
         case .noFairBehavior: throw ExplorationError.refinementUnavailable(.noFairBehavior)
         case .satisfied: return nil
         case .pending: throw ExplorationError.configurationMismatch
+        }
+    }
+}
+
+extension StateMachine {
+    /// Checks each refinement claim the model makes against `graph`, which holds the model's reachable states.
+    public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases))
+        throws -> [Property: RefinementFailure<Snapshot, Action>] {
+        let refinements = GraphRefinements(graph)
+        try _visitRefinements(checking: checking, refinements)
+        graph = refinements.graph
+        return refinements.failures
+    }
+}
+
+/// Checks each refinement claim a model hands over against this graph.
+private final class GraphRefinements<Machine: StateMachine>: _RefinementVisitor {
+    var graph: ReachabilityGraph<Machine>
+    var failures: [Machine.Property: RefinementFailure<Machine.Snapshot, Machine.Action>] = [:]
+
+    init(_ graph: ReachabilityGraph<Machine>) { self.graph = graph }
+
+    func visit<Abstract: StateMachine>(_ property: Machine.Property, initialMachines: [Abstract],
+                                       abstractBehavior: ModelBehavior,
+                                       mapping: (Machine.Snapshot) throws -> Abstract) throws {
+        if let failure = try graph._checkRefinement(property, initialMachines: initialMachines,
+                                                     abstractBehavior: abstractBehavior, mapping: mapping) {
+            failures[property] = failure
         }
     }
 }

@@ -1215,8 +1215,8 @@ package struct AdmissionPolicy {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1581,7 +1581,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("647c34c99bba473cc66183e91c8cf8fc3522635022e8533bcc659cd7275298e1", _build, [])
+        return ("8923f68f01d0355399a5985069ca81a06d11b2f892d10cedecb4438b44d0beb2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1984,8 +1984,8 @@ package struct ValueNumbering {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2482,7 +2482,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("0b4f685e2c91256e67fcb44d225acb880b9cb19402a7d6f0a3deb54e792420d0", _build, [])
+        return ("7c5362180698b4f0d7f6694f481727239ea7c43dea08c4dc1152f06c7e69c9d3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

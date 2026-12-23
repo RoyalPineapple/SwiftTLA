@@ -1704,8 +1704,8 @@ struct BipartiteMatching {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2089,7 +2089,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("7ff8671fdc9aad1b680fd5bfb4f893cfaa1d7359ae2f3f293acf52d049a6a752", _build, [])
+        return ("c2a3ee30eb57b5214ab30b1875281733990ea9fe2a9607b92c027ddb208814c6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

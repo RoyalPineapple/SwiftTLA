@@ -1377,8 +1377,8 @@ package struct FairComponentVerdict {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1756,7 +1756,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("d0dd2670b9a951c3b09cfd05572554d18699022ceca6adfbda53424207584dd1", _build, [])
+        return ("af5468dff27fc9ee32ad32b81083a5d0f7cdd9aa6a2d6a411f6ac0a2244f86e9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

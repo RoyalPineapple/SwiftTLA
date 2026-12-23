@@ -1192,8 +1192,8 @@ package struct NumericFold {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1482,7 +1482,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("7bc668c71b3f0266551a1d34792825d22bd46048206381b152777d32372a7c3d", _build, [])
+        return ("ccf42b2e3330518ce5f5afd4bd1fe10d6a56a00f1d91f4c38d7f369c3d820f19", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

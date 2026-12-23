@@ -2011,8 +2011,8 @@ package struct ShortestTraceSearch {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2509,7 +2509,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("3b769110f750bda29eea7c22171e2d4c1bec6355a80b797d174ef697817a491c", _build, [])
+        return ("b73299a78bc41b574db2b860513346545ef65c62c8081d3a35c835fcad01b0b3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

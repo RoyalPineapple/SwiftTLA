@@ -1529,8 +1529,8 @@ struct TarjanSplitter {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1921,7 +1921,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("200821276572a1f9fc7cdac6208beb8ac8210f0c7441a7b4e475980664725237", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("74d9fd4c08027321858d46f6efc5db81b480e8796e343dc948203c98b94fc1e8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

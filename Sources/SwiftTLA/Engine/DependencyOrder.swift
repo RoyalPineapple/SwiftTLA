@@ -1588,8 +1588,8 @@ package struct DependencyOrder {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1976,7 +1976,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("bf99c32ae0627190e693875266c357ec0a39974d31ef5b8b51990fc0380eabc8", _build, [])
+        return ("6d19e8bd2ae016189425830ce7e19f378e547761b30d5b3b7160a68a0e344f83", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

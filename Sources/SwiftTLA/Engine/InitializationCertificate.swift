@@ -1489,8 +1489,8 @@ package struct InitializationCertificate {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1858,7 +1858,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("a113f0975dbfdea883ce3d90f8d5401362eefe23a0ea55c2e9a2bc58d4d7a953", _build, [])
+        return ("8911915a656af2c077e76996c270f17d8f49d2a0c7689a113ba2690d8fe7547d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

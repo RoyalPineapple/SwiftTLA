@@ -764,8 +764,8 @@ package struct OrderedSelection {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -930,7 +930,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("9d632256d570ed6c5b2d300923cd24ded93abb6f97fbcc73d046c6d9a7523876", _build, [])
+        return ("44e43e830cc92961ba8daf8d0ef9271eb321af78e89ab25767fbdac377d4f5c7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

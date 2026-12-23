@@ -899,8 +899,8 @@ package struct PublicActionVerdict {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1193,7 +1193,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("9a4f1516b2aca6266e6736df4beb01126fce91c934b2a9677a8e6ecb1776e0a4", _build, [])
+        return ("4c375376d3d6f7dbc80a1d6892b386253f07ef53bb928e2653edd81b5b3e939b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1702,8 +1702,8 @@ package struct VisibleSymbols {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2083,7 +2083,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("c1e604bcf616edeff3786592008311e61f2e193b7fb9ef9c20ed24fecfa2c073", _build, [])
+        return ("8f1f2e09259589a1776320af3e136894a68eb08f98afc702204c4417df62d1ff", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

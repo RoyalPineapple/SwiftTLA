@@ -2394,8 +2394,8 @@ struct SystemScheduling {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -3130,7 +3130,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("b9b51e56bc70b07ad039be4e0d0cf611cc0de42176e475627f0e81a195da9925", _build, [])
+        return ("d906718cf6b289335464890d9a3a779726420503872c39bd083b80f22a4540a0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1705,8 +1705,8 @@ package struct StronglyConnectedComponents {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2079,7 +2079,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("1619f7991807b0a1fd3d9727b0d982aa610f35d6e3f544314dd98c2a7eafe0de", _build, [])
+        return ("cf47d39fece173e24904f857b54b52ce14ed6777f1b8df46ccdcebd2b9c0ce96", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

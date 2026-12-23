@@ -1351,8 +1351,8 @@ package struct LassoCandidateControl {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1719,7 +1719,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("84fb2826368fce3062fd394ecb08da58b302022f8cc324e5a760fc0df19c490b", _build, [])
+        return ("4060aa6b14214cd8dd69074083b16d937ec7a72f64adb4d7158b50e114ed49e7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

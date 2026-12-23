@@ -1847,8 +1847,8 @@ struct ExplorationControl {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2260,7 +2260,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("eb4bceb5f24f8215a46f47594112877d3729731f0592be8f932c03e356a2f72f", _build, [])
+        return ("693d41c5cabe837c7c0c994c7906d81bf27dc20974fbd023f04aef91925a5085", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

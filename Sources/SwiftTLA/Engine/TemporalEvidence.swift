@@ -1062,8 +1062,8 @@ package struct TemporalEvidence {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1369,7 +1369,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("9283fd9e5f3af26dfceb272877fb1fc394c9bb6e4a0f0f972a661b43824480c8", _build, [])
+        return ("93aa7571d659504e0af358ac7fa5dc99e3a760e591c1467d9294b42e1478578b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

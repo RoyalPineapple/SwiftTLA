@@ -649,8 +649,8 @@ struct CallSlot {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -856,7 +856,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("83a9aba49daed91dd58faa4622118651223ad2f4aede41880068c4a2694463ef", _build, [])
+        return ("93c36a161ce9a64186700140fc497aed9842453ce97c662375666f65c29b76a4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

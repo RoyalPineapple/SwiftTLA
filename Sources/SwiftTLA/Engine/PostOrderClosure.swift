@@ -1649,8 +1649,8 @@ package struct PostOrderClosure {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2006,7 +2006,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("9b00fdd3d8031f00e415419f755cf46c9cad27b3700a3cf62a4a9b4eab2df615", _build, [])
+        return ("3ab4f14b2a9e6cf8b73a8ab49c522f985c0fa9a8b03c425a9e03ce564e68b612", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

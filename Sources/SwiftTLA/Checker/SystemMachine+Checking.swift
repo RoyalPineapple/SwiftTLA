@@ -377,15 +377,12 @@ extension SystemMachine {
         return conditions
     }
 
-    public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>)
-        throws -> [Property: RefinementFailure<SystemSnapshot, Action>] {
-        var failures: [Property: RefinementFailure<SystemSnapshot, Action>] = [:]
+    public func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {
         for claim in Spec.claims where checking.contains(claim.property) {
             if case .refinement(_, let check) = claim.kind {
-                failures[claim.property] = try check(self, &graph)
+                try check(self, visitor)
             }
         }
-        return failures
     }
 
     public func assumptionsHold() throws -> Bool { true }

@@ -751,8 +751,8 @@ struct CallRouting {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1381,7 +1381,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("7c7624b8302b8e0c461ce99c4d3b1e7147786fb9777a00a8145695fb49525753", _build, [CallSlot.self, CallSlot.self])
+        return ("77f8af3f8d383775a53c818778ebc1170de7cec9ccb911a5c26df3fb68ef971c", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

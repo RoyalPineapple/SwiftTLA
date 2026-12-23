@@ -890,8 +890,8 @@ struct LevelCompletion {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1179,7 +1179,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("d0eda29939975a9b9a45621e5b055156493f6b2b53ab0479de69c735320b90c6", _build, [])
+        return ("2b6f099734e312b862ca993cadd8262a70d0e6ca1f02dc7feb864e270df16608", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

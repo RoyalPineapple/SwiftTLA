@@ -1411,8 +1411,8 @@ package struct ReplayControl {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1890,7 +1890,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("c7e1782c4b3341630609338f8c6cd5976a2c84b9aa6fd17f6cac0fe40b795aaa", _build, [])
+        return ("85d74c93b6482eb681038ed07b6aae596104eca414203f25e45261ed18a194ab", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

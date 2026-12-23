@@ -712,8 +712,8 @@ struct GroupJudge {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -893,7 +893,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("a38f6feddc7eb25fb9f46f331fbc2f5fe0bc8f2a571c6863722e89a80fb722db", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1e229f68500af7d42d182a57fb2ee9c22f1f501e22461b6bc3d3fd64ebf2b179", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
