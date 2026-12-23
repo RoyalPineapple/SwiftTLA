@@ -116,7 +116,43 @@ extension VariantValueExpansion {
                 }
             }
         }
-        """)]
+        """), try queuedValueExtension(of: type, tagged.map(\.0), access: access)]
+    }
+
+    /// The enum's compact form in the checker's queue: the case's position, then its payload in order.
+    private static func queuedValueExtension(of type: some TypeSyntaxProtocol, _ elements: [EnumCaseElementSyntax],
+                                             access: String) throws -> ExtensionDeclSyntax {
+        var encodings: [String] = []
+        var decodings: [String] = []
+        for (index, element) in elements.enumerated() {
+            let parameters = Array(element.parameterClause?.parameters ?? [])
+            let labels = labels(parameters)
+            let bound = parameters.indices.map { "_payload\($0)" }
+            let pattern = bound.isEmpty ? "" : "(\(bound.map { "let \($0)" }.joined(separator: ", ")))"
+            let writes = bound.map { "try SwiftTLA._queuedEncode(\($0), into: &writer)" }
+            encodings.append((["case .`\(element.name.text)`\(pattern):", "writer._writeCase(\(index))"] + writes)
+                .joined(separator: "\n"))
+            let reads = parameters.indices.map { position in
+                (labels.isEmpty ? "" : "\(labels[position]): ") + "try SwiftTLA._queuedDecode(from: &reader)"
+            }
+            decodings.append("case \(index): return .`\(element.name.text)`"
+                + (reads.isEmpty ? "" : "(\(reads.joined(separator: ", ")))"))
+        }
+        return try ExtensionDeclSyntax("""
+        extension \(type.trimmed): SwiftTLA._QueuedValue {
+            \(raw: access)func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+                switch self {
+                \(raw: encodings.joined(separator: "\n"))
+                }
+            }
+            \(raw: access)static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+                switch try reader._readCase() {
+                \(raw: decodings.joined(separator: "\n"))
+                default: throw SwiftTLA._QueuedStateDecodingError.malformed
+                }
+            }
+        }
+        """)
     }
 
     static func labels(_ parameters: [EnumCaseParameterSyntax]) -> [String] {
