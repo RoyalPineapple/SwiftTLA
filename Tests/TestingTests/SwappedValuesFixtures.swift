@@ -139,3 +139,53 @@ struct SwapNotingTill {
 
     @Invariant var shortLine: Bool { orders.count <= 2 }
 }
+
+/// The till with a bug a check finds a few steps in: the rack must never run dry, and three orders empty it. Beside
+/// it, a claim over whole runs, which a check searches without swaps.
+@TLAModel
+struct SwapShortRackTill {
+    enum Filling: String, CaseIterable, Hashable, Sendable { case blt, grilledCheese, reuben, hotDog }
+
+    enum Buzzer: Int, CaseIterable, Hashable, Sendable {
+        case one = 1, two, three
+    }
+
+    struct Sandwich: Hashable, Sendable {
+        let number: Buzzer
+        let item: Filling
+    }
+
+    let menu: Set<Filling>
+
+    private(set) var rack: [Buzzer] = [.one, .two, .three]
+    private(set) var tickets: [Sandwich] = []
+    private(set) var window: Set<Sandwich> = []
+
+    init(menu: Set<Filling>) {
+        self.menu = menu
+    }
+
+    @Action mutating func order(@In(\Self.menu) _ item: Filling) throws {
+        try #when(!rack.isEmpty)
+        let number = rack[0]
+        rack.remove(at: 0)
+        tickets.append(Sandwich(number: number, item: item))
+    }
+
+    @Action mutating func cook() throws {
+        try #when(!tickets.isEmpty)
+        window.insert(tickets[0])
+        tickets.remove(at: 0)
+    }
+
+    @Fair(.each) @Action mutating func pickup(_ number: Buzzer) throws {
+        try #when(window.contains { sandwich in sandwich.number == number })
+        let sandwich = #choose(from: window) { sandwich in sandwich.number == number }
+        window.remove(sandwich)
+        rack = [number] + rack
+    }
+
+    @Invariant var rackNeverEmpty: Bool { !rack.isEmpty }
+
+    @AlwaysEventually var windowClears: Bool { window.isEmpty }
+}
