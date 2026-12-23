@@ -3716,7 +3716,7 @@
       "path": "specifications/FiniteMonotonic",
       "name": "Finitizing Monotonic Systems",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "MCCRDT, MCReplicatedLog and MCDistributedReplicatedLog are ported; hosted comparisons pending. Language gaps: SwiftTLA cannot state the fairness conjuncts <>[][\\E n, o : Gossip(n, o)]_vars (CRDT FairSpec) and \\A n, tx : <>[][WriteTx(n, tx)]_vars (ReplicatedLog WriteFairSpec), so the ports assume only the weak-fairness conjuncts and Convergence is checked under a weaker assumption than upstream's; nor can it state the action-level liveness property AllExtending ([]<><<A>>_v), so MCDistributedReplicatedLog checks InSync without it. The published MC modules ASSUME TLCGet(\"-Dtlc2.tool.impl.Tool.cdot\") = \"true\", a JVM property the pipeline's TLC invocation does not set. The AP configurations (Apalache) are not ported.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -3749,44 +3749,56 @@
         },
         {
           "path": "specifications/FiniteMonotonic/CRDT.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "imported dependency",
+          "reason": "MCCRDT.tla EXTENDS this module; the port is written against MCCRDT.",
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/FiniteMonotonic/DistributedReplicatedLog.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "imported dependency",
+          "reason": "MCDistributedReplicatedLog.tla EXTENDS this module; the port is written against MCDistributedReplicatedLog.",
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/DistributedReplicatedLog.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/FiniteMonotonic/MCCRDT.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/FiniteMonotonic/MCDistributedReplicatedLog.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/DistributedReplicatedLog.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/FiniteMonotonic/MCReplicatedLog.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/FiniteMonotonic/ReplicatedLog.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "imported dependency",
+          "reason": "MCReplicatedLog.tla EXTENDS this module; the port is written against MCReplicatedLog.",
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -3815,30 +3827,48 @@
           "module": "specifications/FiniteMonotonic/MCCRDT.tla",
           "configuration": "specifications/FiniteMonotonic/MCCRDT.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift",
+              "scenario": "MCCRDT",
+              "caseID": "finite-monotonic-mccrdt"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/FiniteMonotonic/MCDistributedReplicatedLog.tla",
           "configuration": "specifications/FiniteMonotonic/MCDistributedReplicatedLog.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "liveness failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/FiniteMonotonic/DistributedReplicatedLog.swift",
+              "scenario": "MCDistributedReplicatedLog",
+              "caseID": "finite-monotonic-mcdistributedreplicatedlog"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/FiniteMonotonic/MCReplicatedLog.tla",
           "configuration": "specifications/FiniteMonotonic/MCReplicatedLog.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift",
+              "scenario": "MCReplicatedLog",
+              "caseID": "finite-monotonic-mcreplicatedlog"
+            }
+          ],
           "evidence": []
         }
       ],
