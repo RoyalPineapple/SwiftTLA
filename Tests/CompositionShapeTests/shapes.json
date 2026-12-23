@@ -551,7 +551,7 @@
   "name": "WL_OC_PNN",
   "member": "M_PNN",
   "copies": "ms",
-  "gap": "missingStatesLinkedMemberWithMembers",
+  "gap": null,
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
@@ -671,13 +671,13 @@
   "name": "T_L1_PNA",
   "member": "M_PNA",
   "copies": null,
-  "gap": "missingStatesLinkedMemberWithMembers"
+  "gap": null
  },
  {
   "name": "T_LC_PNA",
   "member": "M_PNA",
   "copies": "ms",
-  "gap": "missingStatesLinkedMemberWithMembers"
+  "gap": null
  },
  {
   "name": "WO_O1_PNA",
@@ -696,20 +696,20 @@
   "name": "WO_L1_PNA",
   "member": "M_PNA",
   "copies": null,
-  "gap": "missingStatesLinkedMemberWithMembers"
+  "gap": null
  },
  {
   "name": "WO_LC_PNA",
   "member": "M_PNA",
   "copies": "ms",
-  "gap": "missingStatesLinkedMemberWithMembers",
+  "gap": null,
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
   "name": "WL_O1_PNA",
   "member": "M_PNA",
   "copies": null,
-  "gap": "missingStatesLinkedMemberWithMembers"
+  "gap": null
  },
  {
   "name": "WL_OC_PNA",
@@ -722,13 +722,13 @@
   "name": "WL_L1_PNA",
   "member": "M_PNA",
   "copies": null,
-  "gap": "missingStatesLinkedMemberWithMembers"
+  "gap": null
  },
  {
   "name": "WL_LC_PNA",
   "member": "M_PNA",
   "copies": "ms",
-  "gap": "missingStatesLinkedMemberWithMembers",
+  "gap": null,
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
@@ -1163,7 +1163,7 @@
   "name": "T_L1_PLA",
   "member": "M_PLA",
   "copies": null,
-  "gap": "missingStatesLinkedMemberWithMembers"
+  "gap": null
  },
  {
   "name": "T_LC_PLA",
@@ -1188,7 +1188,7 @@
   "name": "WO_L1_PLA",
   "member": "M_PLA",
   "copies": null,
-  "gap": "missingStatesLinkedMemberWithMembers"
+  "gap": null
  },
  {
   "name": "WO_LC_PLA",
@@ -1201,7 +1201,7 @@
   "name": "WL_O1_PLA",
   "member": "M_PLA",
   "copies": null,
-  "gap": "missingStatesLinkedMemberWithMembers"
+  "gap": null
  },
  {
   "name": "WL_OC_PLA",
@@ -1214,7 +1214,7 @@
   "name": "WL_L1_PLA",
   "member": "M_PLA",
   "copies": null,
-  "gap": "missingStatesLinkedMemberWithMembers"
+  "gap": null
  },
  {
   "name": "WL_LC_PLA",

@@ -16,9 +16,6 @@ enum Gap: Sendable {
     case copiesThatHoldMembers
     /// The runtime builds these copies, but the gate refuses them, so there is no TLC graph to hold them to.
     case gateRefusesCopiesThatHoldMembers
-    /// The Swift checker finds fewer states than TLC: a linked member that holds members takes a delivery only when
-    /// quiet.
-    case missingStatesLinkedMemberWithMembers
 }
 
 struct CompiledShape: Sendable, CustomTestStringConvertible {
@@ -109,10 +106,6 @@ struct CompositionShapeTests {
         case .gateRefusesCopiesThatHoldMembers:
             #expect(held == nil, "the gate accepts \(shape.name) now: remove its gap")
             _ = try shape.graph(shape.copies)
-        case .missingStatesLinkedMemberWithMembers:
-            let expected = try #require(held)
-            let found = try shape.graph(shape.copies)
-            #expect(found.states.count < expected.states.count, "\(shape.name) now has TLC's states: remove its gap")
         case .ownProcessBesideOwnedMember, .awaitedActionOfModelWithMembers:
             Issue.record("\(shape.name) compiles: remove its gap")
         }

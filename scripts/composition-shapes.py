@@ -226,14 +226,7 @@ def gap(s):
             return "copiesThatHoldMembers"            # runtime throws copiesNotBuilt
         if s["mark"] == "L" and s["i"] != "N":
             return "gateRefusesCopiesThatHoldMembers" if member == "NOS" else "copiesThatHoldMembers"
-    if s["name"] in MISSING_STATES:
-        return "missingStatesLinkedMemberWithMembers" # Swift checker finds fewer states than TLC
     return None
-
-MISSING_STATES = {"T_L1_PNA", "T_LC_PNA", "WO_L1_PNA", "WL_O1_PNA", "WL_L1_PNA",
-                  "T_L1_PLA", "WO_L1_PLA", "WL_O1_PLA", "WL_L1_PLA",
-                  # Found by this test (the report could not bound copies below the top):
-                  "WO_LC_PNA", "WL_LC_PNA", "WL_OC_PNN"}
 
 # Shapes whose Swift does not compile: kept as text for the compile-time refusal test.
 def compiles(s):
