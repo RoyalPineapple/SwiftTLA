@@ -258,7 +258,7 @@ extension ModelExpansion {
                     return location(from: method, through: method, in: context).map { (handler.memberHandle, $0) }
                 })
                 guard let own = system.own else {
-                    let members = try linkedStorage(system) + holdsNoWorldCalls(system)
+                    let members = try linkedStorage(system) + holdsNoServiceCalls(system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
                         own: nil, sites: sites) + modelInitializers(host, system: system)
                     return identified(members, model: host, system: system,
@@ -268,7 +268,7 @@ extension ModelExpansion {
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(model: own.view, declaration: declaration,
                     includeSurface: includeSurface, ownPart: true, system: system, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
-                    try linkedStorage(system) + holdsNoWorldCalls(system)
+                    try linkedStorage(system) + holdsNoServiceCalls(system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
                 }
@@ -281,14 +281,14 @@ extension ModelExpansion {
             in: context) { try SwiftBackend.members(for: $0) }
     }
 
-    /// Names each member's model's `_SwiftTLAHoldable`, so that Swift refuses, at the holder, a member that makes world
+    /// Names each member's model's `_SwiftTLAHoldable`, so that Swift refuses, at the holder, a member that makes service
     /// calls: that model declares it unavailable, with the reason.
-    private static func holdsNoWorldCalls(_ system: WiredSystemSyntax.System) -> [DeclSyntax] {
+    private static func holdsNoServiceCalls(_ system: WiredSystemSyntax.System) -> [DeclSyntax] {
         var seen: Set<String> = []
         let models = system.members.map(\.typeName).filter { seen.insert($0).inserted }
         guard !models.isEmpty else { return [] }
         let calls = models.map { "    _ = \($0)._SwiftTLAHoldable.self\n" }.joined()
-        return ["private static func _swiftTLAMembersMakeNoWorldCalls() {\n\(raw: calls)}"]
+        return ["private static func _swiftTLAMembersMakeNoServiceCalls() {\n\(raw: calls)}"]
     }
 
     private static func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol,

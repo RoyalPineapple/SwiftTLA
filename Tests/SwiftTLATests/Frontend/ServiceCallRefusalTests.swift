@@ -1,10 +1,10 @@
 import SwiftTLAGateCore
 import Testing
 
-/// A world call that compiles must check, run and export. What the first version does not support is refused at the
+/// A service call that compiles must check, run and export. What the first version does not support is refused at the
 /// authored line, never left to fail later.
-@Suite("A world call the first version can't run is refused where it is written")
-struct WorldCallRefusalTests {
+@Suite("A service call the first version can't run is refused where it is written")
+struct ServiceCallRefusalTests {
     private func messages(_ members: String, holding: String = "") -> [String] {
         let source = """
             import SwiftTLA
@@ -13,7 +13,7 @@ struct WorldCallRefusalTests {
             @TLAModel
             struct Light {
                 private(set) var on = false
-                @Action mutating func flip() throws { on.toggle() }
+                @Action mutating func flip() throws { on = !on }
             }
 
             @TLAModel
@@ -36,7 +36,7 @@ struct WorldCallRefusalTests {
     @Test("the model in the tests is accepted")
     func accepted() {
         #expect(messages("""
-            @World var bank: any Bank
+            @Service var bank: any Bank
             @Process private mutating func settle() async throws {
                 let charge = await bank.charge(500)
                 try await finish(charge)
@@ -45,46 +45,46 @@ struct WorldCallRefusalTests {
             """) == [])
     }
 
-    @Test("a world call whose answer a check can't try in full is refused")
+    @Test("a service call whose reply a check can't try in full is refused")
     func endlessAnswer() {
         let found = messages("""
-            @World var bank: any Bank
+            @Service var bank: any Bank
             @Process private mutating func settle() async throws {
                 let rate = await bank.rate()
                 try await finish(rate)
             }
             @Step private mutating func finish(_ rate: Int) { paid = rate > 0 }
             """)
-        #expect(found.contains("A world call answers `Bool`, nothing, or a `CaseIterable` enum the model declares, "
-            + "so a check can try every answer. `Int` is none of these."), "\(found)")
+        #expect(found.contains("A service replies with `Bool`, nothing, or a `CaseIterable` enum the model declares, "
+            + "so a check can try every reply. `Int` is none of these."), "\(found)")
     }
 
-    @Test("a world property read outside a process is refused")
+    @Test("a service property read outside a process is refused")
     func readOutsideProcess() {
         let found = messages("""
-            @World var bank: any Bank
+            @Service var bank: any Bank
             @Invariant var known: Bool { paid || bank.isKnown }
             """)
-        #expect(found.contains("`bank` is the outside world: only a process calls it, with `await bank.call(...)`."), "\(found)")
+        #expect(found.contains("`bank` is a service: only a process sends it a request, with `await bank.call(...)`."), "\(found)")
     }
 
-    @Test("a world property with a value is refused")
+    @Test("a service property with a value is refused")
     func withValue() {
-        let found = messages("@World var bank: any Bank = Never.self as! any Bank")
-        #expect(found.contains { $0.hasPrefix("Write a @World property as `@World var name: any Protocol`") }, "\(found)")
+        let found = messages("@Service var bank: any Bank = Never.self as! any Bank")
+        #expect(found.contains { $0.hasPrefix("Write a @Service property as `@Service var name: any Protocol`") }, "\(found)")
     }
 
-    @Test("a model that holds members and makes world calls is refused")
+    @Test("a model that holds members and makes service calls is refused")
     func holdsMembers() {
         let found = messages("""
-            @World var bank: any Bank
+            @Service var bank: any Bank
             @Process private mutating func settle() async throws {
                 let charge = await bank.charge(500)
                 try await finish(charge)
             }
             @Step private mutating func finish(_ charge: Charge) { paid = charge == .approved }
             """, holding: "@Owned private var light = Light()")
-        #expect(found.contains("A model that holds members can't make world calls yet. Make the world call in a model "
+        #expect(found.contains("A model that holds members can't make service calls yet. Make the service call in a model "
             + "that holds no members and runs on its own actor."), "\(found)")
     }
 }

@@ -189,18 +189,19 @@ Gate resolves the continuation from `run()`. After `.collect` commits,
 the next scheduled turn is `.finish`. Public `send(_:)` accepts `@Action`
 inputs. The generated machine schedules its internal turns.
 
-### Calling the outside world
+### Sending a request to a service
 
-Some things a model starts are answered by something it does not control: a
-bank, a timer, a server. The model declares what it can ask as a protocol of
-its own, holds it in a `@World` property, and a process awaits the call:
+Some things a model starts need a reply from something it does not control: a
+bank, a timer, a delivery service. The model sends a request to a service and
+waits for the reply. It declares the service as a protocol of its own, holds it
+in a `@Service` property, and a process awaits the call:
 
 ```swift
 @TLAModel struct Checkout {
     protocol Bank: Sendable { func charge(_ cents: Int) async -> Charge }
     enum Charge: Hashable, Sendable, CaseIterable { case approved, declined }
 
-    @World @Fair var bank: any Bank
+    @Service @Fair var bank: any Bank
 
     @Process private mutating func settle() async throws {
         while true {
@@ -212,41 +213,46 @@ its own, holds it in a `@World` property, and a process awaits the call:
 }
 ```
 
-Each call is a step of the process. A check tries every answer the return
-type allows: `Bool`, or a `CaseIterable` enum the model declares. A call that
-returns nothing is a step that waits for the call to return. In the TLA+ the
-step is `\E answer \in {approved, declined} : ...`, named for the call
+Each request is a step of the process. A check tries every reply the return
+type allows: `Bool`, or a `CaseIterable` enum the model declares. A request
+that returns nothing is a step that waits for the call to return. In the TLA+
+the step is `\E answer \in {approved, declined} : ...`, named for the call
 (`bank_charge`).
 
-A running actor asks the app instead. The app passes one gateway when it starts
-the actor, a value that conforms to `Model.Machine.World`, the protocols of
-every `@World` property the model has:
+A running actor sends the request to the app instead. The app passes one
+gateway when it starts the actor, a value that conforms to `Model.Services`,
+the protocols of every `@Service` property the model has:
 
 ```swift
-struct Backend: Checkout.Machine.World {
+struct Backend: Checkout.Services {
     func charge(_ cents: Int) async -> Checkout.Charge { ... }
 }
-let checkout = try await Checkout.Machine.Actor(world: Backend()) { output, state, inbox in ... }
+let checkout = try await Checkout.Machine.Actor(services: Backend()) { output, state, inbox in ... }
 ```
 
 Swift refuses a gateway that leaves out a call. The step waits until the
-gateway answers and then takes the answer, which is always one the check
-tried. An actor started without a gateway throws `MachineActorError.noWorld`.
+gateway replies and then takes the reply, which is always one the check tried.
+An actor started without a gateway throws `MachineActorError.noServices`.
 
-`@World @Fair` promises that every call is answered: the call's step is fair
-with the rest of the process. Without `@Fair` nothing promises it, and a check
-of a claim that needs the answer fails.
+`@Service @Fair` promises that every request gets a reply: the request's step
+is fair with the rest of the process. Without `@Fair` nothing promises it, and
+a check of a claim that needs the reply fails.
 
-Whoever starts an exchange decides its direction. What the world starts, such
-as an order or a button press, is an `@Action` the app sends. What the model
-starts, such as a charge or a timer, is a world call.
+Three crossings connect a model with the world, and whoever starts an exchange
+decides which one it is:
+
+- The model starts something and needs the reply: a request to a service, such
+  as a charge, a restock or a timer.
+- The model tells the world something and waits for nothing: an output.
+- The world starts something, such as an order or a button press: an
+  `@Action` the app sends.
 
 What is not built yet is a compile error at the authored line, never a failure
-later. These are refused: a world call in a process family, a model that both
-holds members and makes world calls, a model that makes world calls held as a
-member of another model, a `@World` property read outside a world call, and an
-answer type other than `Bool`, nothing, or a `CaseIterable` enum the model
-declares (`Optional` answers come later).
+later. These are refused: a request in a process family, a model that both
+holds members and sends requests to services, a model with services held as a
+member of another model, a `@Service` property read outside a request, and a
+reply type other than `Bool`, nothing, or a `CaseIterable` enum the model
+declares (`Optional` replies come later).
 
 ## 3. Behavior and atomic step semantics
 

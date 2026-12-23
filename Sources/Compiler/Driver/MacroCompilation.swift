@@ -697,13 +697,9 @@ package enum SwiftBackend {
                 ? ", SwiftTLA.UnconfiguredActorMachine" : ", SwiftTLA.ConfiguredActorMachine"
         }
         if compilation.supportsPublicActions { conformance += ", SwiftTLA._PublicActionChecking" }
-        if header?.worldNeeds.isEmpty == false, !compilation.api.actions.isEmpty {
-            conformance += ", SwiftTLA.WorldMachine"
-            aliases.append("""
-                /// The app's gateway to the world conforms to this: every call the model's processes make to the outside.
-                public typealias World = \(raw: owner).Needs & Sendable
-                """)
-            aliases.append("public typealias Gateway = any World")
+        if header?.serviceNeeds.isEmpty == false, !compilation.api.actions.isEmpty {
+            conformance += ", SwiftTLA.ServiceMachine"
+            aliases.append("public typealias Gateway = any \(raw: owner).Services")
         }
         if compilation.isSystemMember {
             conformance += compilation.program.layout.parameters.isEmpty

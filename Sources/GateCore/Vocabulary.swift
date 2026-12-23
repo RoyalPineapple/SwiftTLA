@@ -28,8 +28,8 @@ enum Vocabulary {
     static let choose = "choose"
     static let owned = "Owned"
     static let linked = "Linked"
-    /// `@World var bank: any Bank`: something outside the model that its processes call. Not state.
-    static let world = "World"
+    /// `@Service var bank: any Bank`: something outside the model that its processes call. Not state.
+    static let service = "Service"
     static let outputs = "Outputs"
 }
 

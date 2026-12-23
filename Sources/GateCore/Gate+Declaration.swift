@@ -32,8 +32,8 @@ extension Gate {
         /// Header spellings for the async twins, even when a step body refers to a sibling.
         package let stepResults: [String: StepResult]
         package let implicitSteps: [String: FunctionDeclSyntax]
-        /// The steps written for world calls, as the machine runs them: they ask the app's gateway on an actor.
-        package var worldSteps: [String: FunctionDeclSyntax] = [:]
+        /// The steps written for service calls, as the machine runs them: they ask the app's gateway on an actor.
+        package var serviceSteps: [String: FunctionDeclSyntax] = [:]
         package let assertionMethods: [FunctionDeclSyntax]
         package let linkedCalls: [String: LinkedAwaitSyntax]
         package let diagnostics: [SwiftDiagnostics.Diagnostic]
@@ -53,7 +53,7 @@ extension Gate {
                 procedureNames: procedureNames,
                 stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
-            own.worldSteps = worldSteps
+            own.serviceSteps = serviceSteps
             return own
         }
     }
@@ -93,7 +93,7 @@ extension Gate {
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
             assertionMethods: reader.assertionMethods, linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, undeclared: definite)
-        checked.worldSteps = reader.worldSteps
+        checked.serviceSteps = reader.serviceSteps
         return checked
     }
 

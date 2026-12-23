@@ -1,8 +1,8 @@
-// A world call: a process of the model awaits a method of a protocol the model declares, on a `@World` property.
+// A service call: a process of the model awaits a method of a protocol the model declares, on a `@Service` property.
 //
 //     @TLAModel struct Checkout {
 //         protocol Bank: Sendable { func charge(_ cents: Int) async -> Charge }
-//         @World var bank: any Bank
+//         @Service var bank: any Bank
 //         @Process private mutating func pay() async throws {
 //             let charge = await bank.charge(total)
 //             ...
@@ -10,40 +10,40 @@
 //     }
 //
 // The macro turns each call into a step of the process that gives any value of the call's return type: a check tries
-// them all. A running actor asks the app's gateway instead, the value passed as `world:` when the actor starts, and the
+// them all. A running actor asks the app's gateway instead, the value passed as `services:` when the actor starts, and the
 // step takes the gateway's answer. Until the answer comes, the step waits: it is not enabled, and nothing changed.
 
-/// A world call's step: any element of `domain` in a check; the gateway's answer when an actor runs the model.
+/// A service call's step: any element of `domain` in a check; the gateway's answer when an actor runs the model.
 @_documentation(visibility: internal)
-public func _worldAnswer<Domain: Collection>(
+public func _serviceAnswer<Domain: Collection>(
     _ domain: @autoclosure () throws -> Domain, site: String,
     _ call: @escaping @Sendable (any Sendable) async -> Domain.Element
 ) throws -> Domain.Element where Domain.Element: Sendable {
-    if let world = WorldCalls.current { return try world.answer(site: site, call) }
+    if let calls = ServiceCalls.current { return try calls.answer(site: site, call) }
     return try _oneOf(domain())
 }
 
-/// A world call that gives nothing back: a step that waits for the gateway's call to return.
+/// A service call that gives nothing back: a step that waits for the gateway's call to return.
 @_documentation(visibility: internal)
-public func _worldReturn(site: String, _ call: @escaping @Sendable (any Sendable) async -> Void) throws {
-    if let world = WorldCalls.current { try world.answer(site: site, call) as Void }
+public func _serviceReturn(site: String, _ call: @escaping @Sendable (any Sendable) async -> Void) throws {
+    if let calls = ServiceCalls.current { try calls.answer(site: site, call) as Void }
 }
 
-/// The `@World` property itself is never read: Swift type-checks the process, and the machine runs its steps.
+/// The `@Service` property itself is never read: Swift type-checks the process, and the machine runs its steps.
 @_documentation(visibility: internal)
 // swiftlint:disable:next unavailable_function
-public func _worldProperty<Value>() -> Value {
-    preconditionFailure("A @World property is read only by the process's world calls, which the machine runs.")
+public func _serviceProperty<Value>() -> Value {
+    preconditionFailure("A @Service property is read only by the process's service calls, which the machine runs.")
 }
 
-/// A model with `@World` properties. `Gateway` is the one value an app passes to run it: `any Model.Machine.World`.
-public protocol WorldMachine: ActorMachine {
+/// A model with `@Service` properties. `Gateway` is the one value an app passes to run it: `any Model.Services`.
+public protocol ServiceMachine: ActorMachine {
     associatedtype Gateway: Sendable
 }
 
-/// The world calls of one running machine: the questions its processes wait on, and the answers that came back.
-/// Each world call's step has a site, its name, which stays the same while its process waits there.
-final class WorldCalls: Sendable {
+/// The service calls of one running machine: the questions its processes wait on, and the answers that came back.
+/// Each service call's step has a site, its name, which stays the same while its process waits there.
+final class ServiceCalls: Sendable {
     struct Question: Sendable {
         let site: String
         let ask: @Sendable (any Sendable) async -> any Sendable
@@ -59,7 +59,7 @@ final class WorldCalls: Sendable {
         var read: [Int: Set<String>] = [:]
     }
 
-    @TaskLocal static var current: WorldCalls?
+    @TaskLocal static var current: ServiceCalls?
 
     private let state = Locked(State())
 
@@ -67,13 +67,13 @@ final class WorldCalls: Sendable {
         try state.withLock { state in
             if let answer = state.answers[site] {
                 state.read[state.reading, default: []].insert(site)
-                guard let answer = answer as? Answer else { preconditionFailure("A world call's answer has another type.") }
+                guard let answer = answer as? Answer else { preconditionFailure("A service call's answer has another type.") }
                 return answer
             }
             if state.asked.insert(site).inserted {
                 state.questions.append(Question(site: site) { await call($0) })
             }
-            throw Refused(reason: "The process waits for the world's answer")
+            throw Refused(reason: "The process waits for the service's reply")
         }
     }
 
@@ -107,8 +107,8 @@ final class WorldCalls: Sendable {
 }
 
 extension ModelDefinition {
-    /// A holder names this for each member's model. A model that makes world calls declares it unavailable, with the
-    /// reason, so that Swift refuses to hold it until a member's world calls are built.
+    /// A holder names this for each member's model. A model that makes service calls declares it unavailable, with the
+    /// reason, so that Swift refuses to hold it until a member's service calls are built.
     @_documentation(visibility: internal)
     public typealias _SwiftTLAHoldable = Void
 }

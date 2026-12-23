@@ -4,7 +4,7 @@ import SwiftTLAMacros
 /// A checkout that charges a bank it does not control. The bank is a protocol the model declares; the app's gateway
 /// answers it, and a check tries both answers.
 @TLAModel
-struct WorldPayment {
+struct ServicePayment {
     protocol Bank: Sendable {
         func charge(_ cents: Int) async -> Charge
     }
@@ -13,7 +13,7 @@ struct WorldPayment {
 
     @Outputs enum Said: Hashable, Sendable { case paid, declined }
 
-    @World @Fair var bank: any Bank
+    @Service @Fair var bank: any Bank
     private(set) var paying = false
     private(set) var paid = false
     private(set) var declined = false
@@ -54,15 +54,15 @@ struct WorldPayment {
     @Eventually var answered: Bool { !paying }
 }
 
-/// A door lock that locks itself again a while after it opens. The model starts the timer, so the timer is a world
+/// A door lock that locks itself again a while after it opens. The model starts the timer, so the timer is a service
 /// call; the app's gateway waits for real time.
 @TLAModel
-struct WorldLock {
+struct ServiceLock {
     protocol Timer: Sendable {
         func wait(seconds: Int) async
     }
 
-    @World @Fair var timer: any Timer
+    @Service @Fair var timer: any Timer
     private(set) var locked = true
 
     @Action mutating func unlock() throws {
@@ -96,7 +96,7 @@ struct UnpromisedLock {
         func wait(seconds: Int) async
     }
 
-    @World var timer: any Timer
+    @Service var timer: any Timer
     private(set) var locked = true
 
     @Action mutating func unlock() throws {

@@ -340,14 +340,14 @@ package struct StructModelSyntax {
         var header = SpecTypeHeader(state: hasMachine ? Self.stateTypeName : nil, actions: hasMachine ? Self.actionTypeName : nil,
             configuration: settings.isEmpty ? nil : Self.configurationTypeName,
             effects: effectDeclaration)
-        header.worldNeeds = worldNeeds
+        header.serviceNeeds = serviceNeeds
         return header
     }
 
-    /// The protocols of the model's `@World` properties, each once, in reading order.
-    var worldNeeds: [String] {
+    /// The protocols of the model's `@Service` properties, each once, in reading order.
+    var serviceNeeds: [String] {
         var seen: Set<String> = []
-        return Gate.WorldProperty.all(in: model).map(\.requirement).filter { seen.insert($0).inserted }
+        return Gate.ServiceProperty.all(in: model).map(\.requirement).filter { seen.insert($0).inserted }
     }
 
     /// The driver has already normalized throwing methods and model words.
@@ -414,8 +414,8 @@ package struct StructModelSyntax {
             guard variable.bindings.count == 1, let binding = variable.bindings.first else {
                 throw SourceParseDiagnostic(message: "Declare one model property per line.", source: variable)
             }
-            // The outside world: its calls are steps of the process, and it holds no state.
-            if Gate.WorldProperty(variable) != nil { continue }
+            // A service: each request to it is a step of the process, and it holds no state.
+            if Gate.ServiceProperty(variable) != nil { continue }
             if let accessors = binding.accessorBlock, !Gate.isStored(binding) {
                 guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
                       let body = accessors.getterBody else {
@@ -565,18 +565,18 @@ package struct StructModelSyntax {
             source += "\(access)enum \(Self.actionTypeName): Hashable, Sendable\(conformance) {\n\(cases.joined(separator: "\n"))\n\(selectors)}\n"
         }
         if !allActions.isEmpty { source += Self.enablednessDeclarations }
-        if !worldNeeds.isEmpty {
+        if !serviceNeeds.isEmpty {
             source += """
-                /// What this model needs from outside: the protocols of its `@World` properties. The app's gateway conforms to
-                /// `Machine.World`, which adds what the model's members need.
-                \(access)typealias Needs = \(worldNeeds.joined(separator: " & "))
-                @available(*, unavailable, message: \(String(reflecting: "\(typeName) makes world calls, so it can't be a member yet. "
-                    + "Run it on its own actor, started with `world:`.")))
+                /// The services this model sends requests to: the protocols of its `@Service` properties. The app's gateway
+                /// conforms to it, and Swift refuses a gateway that leaves out a call.
+                \(access)typealias Services = \(serviceNeeds.joined(separator: " & ")) & Sendable
+                @available(*, unavailable, message: \(String(reflecting: "\(typeName) makes service calls, so it cannot be a member yet. "
+                    + "Run it on its own actor, started with `services:`.")))
                 typealias _SwiftTLAHoldable = Void
 
                 """
-            // Swift checks each world call in the process against the model's protocol, as it checks a linked call.
-            for property in Gate.WorldProperty.all(in: model) {
+            // Swift checks each service call in the process against the model's protocol, as it checks a linked call.
+            for property in Gate.ServiceProperty.all(in: model) {
                 source += "typealias _SwiftTLAService_\(property.name) = \(property.requirement)\n"
             }
         }

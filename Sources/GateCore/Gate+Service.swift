@@ -1,17 +1,17 @@
 import SwiftSyntax
 
 extension Gate {
-    /// `@World var bank: any Bank`, with `Bank` a protocol the model declares. Each call a process awaits on it is a
-    /// world call: a step the gate writes, which gives any value of the call's return type.
-    package struct WorldProperty: Sendable {
+    /// `@Service var bank: any Bank`, with `Bank` a protocol the model declares. Each call a process awaits on it is a
+    /// service call: a step the gate writes, which gives any value of the call's return type.
+    package struct ServiceProperty: Sendable {
         package let name: String
         /// The protocol, as the model names it: `Bank`.
         package let requirement: String
-        /// `@World @Fair`: every call is answered. Without it a call may never be.
+        /// `@Service @Fair`: every call is answered. Without it a call may never be.
         package let fair: Bool
 
         package init?(_ variable: VariableDeclSyntax) {
-            guard variable.attributes.has(Vocabulary.world), variable.bindings.count == 1, let binding = variable.bindings.first,
+            guard variable.attributes.has(Vocabulary.service), variable.bindings.count == 1, let binding = variable.bindings.first,
                   let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
                   let existential = binding.typeAnnotation?.type.as(SomeOrAnyTypeSyntax.self),
                   existential.someOrAnySpecifier.tokenKind == .keyword(.any),
@@ -23,62 +23,62 @@ extension Gate {
             fair = variable.attributes.has(Vocabulary.fair)
         }
 
-        package static func all(in model: StructDeclSyntax) -> [WorldProperty] {
-            model.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self).flatMap(WorldProperty.init) }
+        package static func all(in model: StructDeclSyntax) -> [ServiceProperty] {
+            model.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self).flatMap(ServiceProperty.init) }
         }
     }
 
-    /// One awaited world call and the step the gate writes for it. `checked` is the step the gate reads: it gives
+    /// One awaited service call and the step the gate writes for it. `checked` is the step the gate reads: it gives
     /// `try #oneOf` of every value of the return type. `executable` is the same step as the machine runs it: in a check it
     /// gives the same values; on an actor it asks the app's gateway and gives the answer.
-    package struct WorldCall: Sendable {
+    package struct ServiceCall: Sendable {
         package let checked: FunctionDeclSyntax
         package let executable: FunctionDeclSyntax
     }
 
-    /// What the first version of world calls supports, refused at the authored line: anything else that compiled would
+    /// What the first version of service calls supports, refused at the authored line: anything else that compiled would
     /// not check, run or export.
-    static func checkWorld(in model: StructDeclSyntax, processes: [ProcessHeader], holdsMembers: Bool) throws(HeaderError) {
+    static func checkServices(in model: StructDeclSyntax, processes: [ProcessHeader], holdsMembers: Bool) throws(HeaderError) {
         var names: Set<String> = []
         for member in model.memberBlock.members {
-            guard let variable = member.decl.as(VariableDeclSyntax.self), let mark = variable.attributes.attribute(Vocabulary.world)
+            guard let variable = member.decl.as(VariableDeclSyntax.self), let mark = variable.attributes.attribute(Vocabulary.service)
             else { continue }
-            guard let property = WorldProperty(variable), variable.bindings.first?.initializer == nil else {
-                throw HeaderError(message: "Write a @World property as `@World var name: any Protocol`, with a protocol the "
+            guard let property = ServiceProperty(variable), variable.bindings.first?.initializer == nil else {
+                throw HeaderError(message: "Write a @Service property as `@Service var name: any Protocol`, with a protocol the "
                     + "model declares and no value: the app's gateway answers its calls.", source: variable)
             }
             if holdsMembers {
-                throw HeaderError(message: "A model that holds members can't make world calls yet. Make the world call in "
+                throw HeaderError(message: "A model that holds members can't make service calls yet. Make the service call in "
                     + "a model that holds no members and runs on its own actor.", source: mark)
             }
             names.insert(property.name)
         }
         guard !names.isEmpty else { return }
-        _ = try worldCalls(in: model)
+        _ = try serviceCalls(in: model)
         let processNames = Set(processes.map { $0.function.name.text })
         for member in model.memberBlock.members {
             if let function = member.decl.as(FunctionDeclSyntax.self) {
                 let isProcess = processNames.contains(function.name.text)
                 if isProcess, !function.signature.parameterClause.parameters.isEmpty,
-                   let body = function.body, let call = worldCall(in: body, names: names) {
-                    throw HeaderError(message: "A process family can't make world calls yet. Make the call in a process "
+                   let body = function.body, let call = serviceCall(in: body, names: names) {
+                    throw HeaderError(message: "A process family can't make service calls yet. Make the call in a process "
                         + "without a parameter.", source: call)
                 }
-                // A process and its async procedures make world calls; nothing else may read the property.
+                // A process and its async procedures make service calls; nothing else may read the property.
                 if function.signature.effectSpecifiers?.asyncSpecifier == nil, let body = function.body,
                    let read = reference(in: body, names: names) {
-                    throw HeaderError(message: "`\(read.baseName.text)` is the outside world: only a process calls it, "
+                    throw HeaderError(message: "`\(read.baseName.text)` is a service: only a process sends it a request, "
                         + "with `await \(read.baseName.text).call(...)`.", source: read)
                 }
-            } else if let variable = member.decl.as(VariableDeclSyntax.self), !variable.attributes.has(Vocabulary.world),
+            } else if let variable = member.decl.as(VariableDeclSyntax.self), !variable.attributes.has(Vocabulary.service),
                       let read = reference(in: variable, names: names) {
-                throw HeaderError(message: "`\(read.baseName.text)` is the outside world: only a process calls it, "
+                throw HeaderError(message: "`\(read.baseName.text)` is a service: only a process sends it a request, "
                     + "with `await \(read.baseName.text).call(...)`.", source: read)
             }
         }
     }
 
-    private static func worldCall(in body: CodeBlockSyntax, names: Set<String>) -> FunctionCallExprSyntax? {
+    private static func serviceCall(in body: CodeBlockSyntax, names: Set<String>) -> FunctionCallExprSyntax? {
         AwaitedCalls(in: body).linked.first { $0.receiver.map { names.contains($0.text) } ?? false }?.call
     }
 
@@ -92,14 +92,14 @@ extension Gate {
         }.first
     }
 
-    /// The world calls the processes of `model` await, keyed by the awaited call, with the step written for each.
-    package static func worldCalls(in model: StructDeclSyntax) throws(HeaderError) -> [SyntaxIdentifier: WorldCall] {
-        let properties = Dictionary(WorldProperty.all(in: model).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+    /// The service calls the processes of `model` await, keyed by the awaited call, with the step written for each.
+    package static func serviceCalls(in model: StructDeclSyntax) throws(HeaderError) -> [SyntaxIdentifier: ServiceCall] {
+        let properties = Dictionary(ServiceProperty.all(in: model).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         guard !properties.isEmpty else { return [:] }
         let protocols = Dictionary(model.memberBlock.members.compactMap { $0.decl.as(ProtocolDeclSyntax.self) }.map {
             ($0.name.text, $0)
         }, uniquingKeysWith: { first, _ in first })
-        var calls: [SyntaxIdentifier: WorldCall] = [:]
+        var calls: [SyntaxIdentifier: ServiceCall] = [:]
         var count = 0
         var formal: [String: Int] = [:]
         for member in model.memberBlock.members {
@@ -109,25 +109,25 @@ extension Gate {
                 guard let receiver = awaited.receiver, let property = properties[receiver.text] else { continue }
                 guard let declared = protocols[property.requirement] else {
                     throw HeaderError(message: "Declare `protocol \(property.requirement)` inside the model, so the gate can read "
-                        + "what the world can answer.", source: awaited.call)
+                        + "what the service can reply.", source: awaited.call)
                 }
-                let name = "_world_\(property.name)_\(awaited.name)_\(count)"
+                let name = "_service_\(property.name)_\(awaited.name)_\(count)"
                 count += 1
                 // The formal name reads as the call: `bank_charge`, then `bank_charge_2` for a second call site.
                 let base = "\(property.name)_\(awaited.name)"
                 formal[base, default: 0] += 1
                 let label = formal[base] == 1 ? base : "\(base)_\(formal[base] ?? 0)"
-                calls[awaited.call.id] = try worldCall(awaited, property: property, declared: declared, step: name, label: label,
+                calls[awaited.call.id] = try serviceCall(awaited, property: property, declared: declared, step: name, label: label,
                     in: model)
             }
         }
         return calls
     }
 
-    private static func worldCall(
-        _ awaited: AwaitedCall, property: WorldProperty, declared: ProtocolDeclSyntax, step name: String, label: String,
+    private static func serviceCall(
+        _ awaited: AwaitedCall, property: ServiceProperty, declared: ProtocolDeclSyntax, step name: String, label: String,
         in model: StructDeclSyntax
-    ) throws(HeaderError) -> WorldCall {
+    ) throws(HeaderError) -> ServiceCall {
         let candidates = declared.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
             .filter { $0.name.text == awaited.name }
         guard candidates.count == 1, let requirement = candidates.first else {
@@ -138,8 +138,8 @@ extension Gate {
         }
         guard requirement.signature.effectSpecifiers?.asyncSpecifier != nil,
               requirement.signature.effectSpecifiers?.throwsClause == nil else {
-            throw HeaderError(message: "A world call is `async` and does not throw: write `func \(awaited.name)(...) async`. "
-                + "A failure the world can report is a case of the answer's type.", source: requirement)
+            throw HeaderError(message: "A service call is `async` and does not throw: write `func \(awaited.name)(...) async`. "
+                + "A failure the service can report is a case of the reply's type.", source: requirement)
         }
         let parameters = requirement.signature.parameterClause.parameters
         var arguments: [String] = []
@@ -154,8 +154,8 @@ extension Gate {
                 return declared.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription == "CaseIterable" } == true
             }
             guard finite else {
-                throw HeaderError(message: "A world call answers `Bool`, nothing, or a `CaseIterable` enum the model declares, "
-                    + "so a check can try every answer. `\(returned)` is none of these.", source: requirement)
+                throw HeaderError(message: "A service replies with `Bool`, nothing, or a `CaseIterable` enum the model declares, "
+                    + "so a check can try every reply. `\(returned)` is none of these.", source: requirement)
             }
         }
         let unfair = property.fair ? "" : "@Unfair "
@@ -168,18 +168,18 @@ extension Gate {
         if let returned, returned != "Void", returned != "()" {
             let domain = returned == "Bool" ? "[false, true]" : "\(returned).allCases"
             checkedSource = "\(head) -> \(returned) {\n    let answer = try #oneOf(\(domain))\n    return answer\n}"
-            executableSource = "\(signature) -> \(returned) {\n    return try SwiftTLA._worldAnswer(\(domain), site: \(site)) "
+            executableSource = "\(signature) -> \(returned) {\n    return try SwiftTLA._serviceAnswer(\(domain), site: \(site)) "
                 + "{ gateway in \(call) }\n}"
         } else {
             checkedSource = "\(head) {\n}"
-            executableSource = "\(signature) {\n    try SwiftTLA._worldReturn(site: \(site)) { gateway in \(call) }\n}"
+            executableSource = "\(signature) {\n    try SwiftTLA._serviceReturn(site: \(site)) { gateway in \(call) }\n}"
         }
         func declaration(_ source: String) -> FunctionDeclSyntax? {
             Gate.parse(source).statements.first?.item.as(DeclSyntax.self)?.as(FunctionDeclSyntax.self)
         }
         guard let checked = declaration(checkedSource), let executable = declaration(executableSource) else {
-            throw HeaderError(message: "The gate could not write the step for this world call.", source: awaited.call)
+            throw HeaderError(message: "The gate could not write the step for this service call.", source: awaited.call)
         }
-        return WorldCall(checked: checked, executable: executable)
+        return ServiceCall(checked: checked, executable: executable)
     }
 }

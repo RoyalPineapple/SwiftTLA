@@ -115,8 +115,8 @@ extension Gate {
                         + "for strong fairness.", source: fair)
                 }
                 guard attributes.has(Vocabulary.action) || attributes.has(Vocabulary.process)
-                        || attributes.has(Vocabulary.world) else {
-                    throw HeaderError(message: "Put @Fair on an @Action method, the @Process function, a @World property "
+                        || attributes.has(Vocabulary.service) else {
+                    throw HeaderError(message: "Put @Fair on an @Action method, the @Process function, a @Service property "
                         + "or the @TLAModel struct.", source: fair)
                 }
             }

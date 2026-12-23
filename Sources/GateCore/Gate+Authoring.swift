@@ -193,8 +193,8 @@ private struct Pass {
             if marked(variable.attributes, "Linked") {
                 continue
             }
-            // `@World` gives the property only a getter, which the model never runs.
-            if marked(variable.attributes, Vocabulary.world) {
+            // `@Service` gives the property only a getter, which the model never runs.
+            if marked(variable.attributes, Vocabulary.service) {
                 continue
             }
             // A computed property with a setter changes state just as a stored `var` does.

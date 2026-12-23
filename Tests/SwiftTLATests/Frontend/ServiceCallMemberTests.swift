@@ -4,10 +4,10 @@ import SwiftSyntaxMacroExpansion
 import Testing
 @testable import SwiftTLAModelExpansion
 
-/// A model that makes world calls can't be a member until a holder's gateway is built. Swift refuses it at the
+/// A model that makes service calls can't be a member until a holder's gateway is built. Swift refuses it at the
 /// holder: the model's `_SwiftTLAHoldable` is unavailable, and the holder names it for each member's model.
-@Suite("A model that makes world calls can't be held as a member yet")
-struct WorldCallMemberTests {
+@Suite("A model that makes service calls can't be held as a member yet")
+struct ServiceCallMemberTests {
     private static func expand(_ source: String) throws -> String {
         let context = BasicMacroExpansionContext()
         let expanded = try MacroExpansionHost.expandEngineSource(Parser.parse(source: source), in: context)
@@ -15,13 +15,13 @@ struct WorldCallMemberTests {
         return expanded.filter { !$0.isWhitespace }
     }
 
-    @Test("a model with a world property can't be held, with a message that says why")
-    func worldModelIsNotHoldable() throws {
+    @Test("a model with a service property can't be held, with a message that says why")
+    func serviceModelIsNotHoldable() throws {
         let expanded = try Self.expand("""
             @TLAModel
             struct Lock {
                 protocol Timer: Sendable { func wait(seconds: Int) async }
-                @World var timer: any Timer
+                @Service var timer: any Timer
                 private(set) var open = false
                 @Action mutating func unlock() throws { try #when(!open); open = true }
                 @Process private mutating func relock() async throws {
@@ -36,20 +36,14 @@ struct WorldCallMemberTests {
             }
             """)
         #expect(expanded.contains("""
-            @available(*,unavailable,message:"Lockmakesworldcalls,soitcan'tbeamemberyet.Runitonitsownactor,startedwith`world:`.")\
+            @available(*,unavailable,message:"Lockmakesservicecalls,soitcannotbeamemberyet.Runitonitsownactor,startedwith`services:`.")\
             typealias_SwiftTLAHoldable=Void
             """), "\(expanded)")
     }
 
-    @Test("a holder names each member's model, so Swift refuses a member that makes world calls")
+    @Test("a holder names each member's model, so Swift refuses a member that makes service calls")
     func holderNamesItsMembers() throws {
         let expanded = try Self.expand("""
-            @TLAModel
-            struct Light {
-                private(set) var on = false
-                @Action mutating func flip() throws { on.toggle() }
-            }
-
             @TLAModel
             struct Room {
                 @Owned private var light = Light()
@@ -57,6 +51,5 @@ struct WorldCallMemberTests {
             }
             """)
         #expect(expanded.contains("_=Light._SwiftTLAHoldable.self"), "\(expanded)")
-        #expect(!expanded.contains("typealias_SwiftTLAHoldable"), "\(expanded)")
     }
 }

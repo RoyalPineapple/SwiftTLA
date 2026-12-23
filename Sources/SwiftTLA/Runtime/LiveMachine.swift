@@ -70,14 +70,14 @@ struct MachineRun<Machine: LiveMachine> {
     private(set) var taken = 0
     /// The inside steps this run leaves alone: in a `MachineActor`, those another actor takes.
     var held: Set<Int>
-    /// The questions the model's processes ask the world, and the answers. A world call's step waits until its answer
-    /// is here; a machine with no gateway never gets one.
-    let world: WorldCalls
+    /// The requests the model's processes send to services, and the replies. A service call's step waits until its
+    /// reply is here; a machine with no gateway never gets one.
+    let services: ServiceCalls
 
-    init(holding held: Set<Int> = [], world: WorldCalls = WorldCalls()) {
+    init(holding held: Set<Int> = [], services: ServiceCalls = ServiceCalls()) {
         order = SystemScheduling.firstOrder(count: Machine._liveInsideStepCount)
         self.held = held
-        self.world = world
+        self.services = services
     }
 
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
@@ -89,11 +89,11 @@ struct MachineRun<Machine: LiveMachine> {
     /// The inside step the model picks from `machine`, with its number, or nil when none can run.
     mutating func next(after machine: Machine) throws -> (number: Int, outcome: Outcome)? {
         let count = (machine as? any ScheduledSystem)?.layout.count ?? Machine._liveInsideStepCount
-        let world = world
+        let services = services
         var steps: [Int] = []
-        let inside = try WorldCalls.$current.withValue(world) {
+        let inside = try ServiceCalls.$current.withValue(services) {
             try (0..<count).flatMap { number -> [[Outcome]] in
-                world.reading(number + 1)
+                services.reading(number + 1)
                 let outcomes = try machine._liveMemberOutcomes(number + 1)
                 steps += outcomes.map { _ in number + 1 }
                 return held.contains(number + 1) ? outcomes.map { _ in [] } : outcomes
@@ -107,7 +107,7 @@ struct MachineRun<Machine: LiveMachine> {
         guard chosen != 0 else { return nil }
         guard SystemScheduling.continuesRun(taken: taken) else { throw MachineRunError.stillRunning(steps: taken) }
         let outcome = try Self.only(inside[chosen - 1])
-        world.taken(steps[chosen - 1])
+        services.taken(steps[chosen - 1])
         order = SystemScheduling.afterRunning(chosen, in: order)
         taken += 1
         return (number: chosen, outcome: outcome)
