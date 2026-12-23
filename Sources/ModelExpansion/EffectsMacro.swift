@@ -121,8 +121,8 @@ extension EffectsExpansion {
             }
         }
         """)
-        // The model macro does not see a sibling output enum. Bind the real
-        // declaration and its already generated encoding at the output site.
+        // The model macro reads the enum's syntax but not this expansion. Bind the
+        // declaration and its generated encoding at the output site.
         let digest = GeneratedSwiftDigest.hash(type: name, declaration: enumeration, members: [generated], dependencies: [:])
         var requests = generated.cast(StructDeclSyntax.self)
         let identity: DeclSyntax = """

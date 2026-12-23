@@ -103,11 +103,16 @@ public enum Buzzer: Int, CaseIterable, Hashable, Sendable, FormalCollectionEleme
 You can place an order and you can pick it up. In between, the deli has something to tell you. Two actions, three outputs.
 
 ```swift
-@Outputs
-enum Counter: Hashable, Sendable {
-    case buzzer(number: Buzzer)
-    case ready(number: Buzzer)
-    case sandwich(item: MenuItem)
+@TLAModel
+struct Till {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case buzzer(number: Buzzer)
+        case ready(number: Buzzer)
+        case sandwich(item: MenuItem)
+    }
+
+    // The till's state and actions come next.
 }
 ```
 
@@ -205,7 +210,7 @@ The cook’s call goes back to the till. The bag goes in the window and your buz
 
 ```swift
 @Outputs(of: \Self.$kitchen)
-private mutating func receive(_ call: Call) {
+private mutating func receive(_ call: Kitchen.Call) {
     switch call {
     case .ready(let number, let ordered, let made):
         toGoWindow.insert(Bag(number: number, ordered: ordered, contents: made))

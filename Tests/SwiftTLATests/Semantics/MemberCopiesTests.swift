@@ -47,16 +47,17 @@ struct MemberCopiesTests {
 struct MemberCopiesRefusalTests {
     private static func hub(_ member: String, handler: String = """
         @Outputs(of: \\Self.lights)
-        private mutating func lightSaid(_ output: Out, from id: MemberID<Light>) {}
+        private mutating func lightSaid(_ output: Light.Output, from id: MemberID<Light>) {}
         """) -> String {
         """
         import SwiftTLA
-        @TLAModel(outputs: Out.self)
+        @TLAModel
         struct Light {
+            @Outputs enum Output { case switched }
+
             private(set) var on = false
             @Action mutating func toggle() { on = !on; outputs.switched() }
         }
-        @Outputs enum Out { case switched }
         @TLAModel
         struct Hub {
             \(member)
@@ -100,7 +101,7 @@ struct MemberCopiesRefusalTests {
     func handlerTakesID() {
         let message = diagnostic(Self.hub("@Owned private(set) var lights: [MemberID<Light>: Light] = [:]", handler: """
             @Outputs(of: \\Self.lights)
-            private mutating func lightSaid(_ output: Out) {}
+            private mutating func lightSaid(_ output: Light.Output) {}
             """))
         #expect(message?.contains("from id: MemberID<Light>") == true, "\(message ?? "compiled")")
     }

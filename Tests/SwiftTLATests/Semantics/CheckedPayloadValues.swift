@@ -1,10 +1,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs enum QueueOutput: Sendable { case batch(items: [Int]) }
-
-@TLAModel(outputs: QueueOutput.self)
+@TLAModel
 struct QueueSender {
+    @Outputs enum Output: Sendable { case batch(items: [Int]) }
+
     private(set) var sent = false
 
     @Action mutating func send() throws {
@@ -33,20 +33,20 @@ struct ArrayQueue {
     }
 
     @Outputs(of: \Self.sender)
-    private mutating func senderSaid(_ output: QueueOutput) throws {
+    private mutating func senderSaid(_ output: QueueSender.Output) throws {
         switch output {
         case .batch(let items): try $receiver.send(.record(items: items))
         }
     }
 }
 
-@Outputs enum ReplyOutput: Sendable {
-    case bytes(value: [Int])
-    case note(value: String)
-}
-
-@TLAModel(outputs: ReplyOutput.self)
+@TLAModel
 struct ReplySender {
+    @Outputs enum Output: Sendable {
+        case bytes(value: [Int])
+        case note(value: String)
+    }
+
     private(set) var stage = 0
 
     @Action mutating func send() throws {

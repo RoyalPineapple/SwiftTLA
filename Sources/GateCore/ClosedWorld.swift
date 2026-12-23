@@ -52,8 +52,14 @@ struct ClosedWorld {
     private final class Declarations: SyntaxVisitor {
         var models: [AttributeSyntax] = []
         var modelNames: Set<String> = []
+        /// The enums marked `@Outputs`, wherever they are written.
+        var outputs: [EnumDeclSyntax] = []
         override func visit(_ node: AttributeSyntax) -> SyntaxVisitorContinueKind {
             if let name = attributeName(node), modelNames.contains(name) { models.append(node) }
+            if attributeName(node) == Vocabulary.outputs, node.arguments == nil,
+               let enumeration = node.parent?.parent?.as(EnumDeclSyntax.self) {
+                outputs.append(enumeration)
+            }
             return .visitChildren
         }
 
@@ -78,6 +84,14 @@ struct ClosedWorld {
             }
             if !models.contains(model.id) {
                 refuse(mark, "Declare the model at file scope, in another model or in a plain enum namespace, outside conditional compilation.")
+            }
+        }
+        // A model's outputs belong to the model: its `@Outputs` enum is a member of its struct.
+        for enumeration in all.outputs {
+            let owner = enumeration.parent?.parent?.parent?.parent?.as(StructDeclSyntax.self)
+            if owner.map({ models.contains($0.id) }) != true {
+                refuse(enumeration.name, "Declare the @Outputs enum '\(enumeration.name.text)' inside its @TLAModel struct: "
+                    + "a model's outputs belong to the model.")
             }
         }
         for item in tree.statements { scan(item.item, inExtension: false) }

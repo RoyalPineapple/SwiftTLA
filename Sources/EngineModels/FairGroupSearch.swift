@@ -10,8 +10,11 @@ import SwiftTLAMacros
 /// until it is switched to this model. The splitter is Tarjan's algorithm, run as its own process; the judge
 /// decides one group in one step. The caller removes edges it does not allow before it numbers the graph, and
 /// numbers each state's edges in the order the checker walks them, which fixes the order of the groups.
-@TLAModel(outputs: FairGroupSearchOutput.self)
+@TLAModel
 struct FairGroupSearch {
+    @Outputs enum Output: Hashable, Sendable {
+        case found(fair: [Set<Int>], rejected: [Set<Int>])
+    }
     enum Phase: String, CaseIterable, Sendable {
         case ready, searching, done
     }
@@ -77,14 +80,14 @@ struct FairGroupSearch {
     }
 
     @Outputs(of: \Self.splitter)
-    private mutating func splitterSaid(_ output: TarjanSplitterOutput) {
+    private mutating func splitterSaid(_ output: TarjanSplitter.Output) {
         switch output {
         case .split(let groups): waiting = groups + waiting
         }
     }
 
     @Outputs(of: \Self.judge)
-    private mutating func judgeSaid(_ output: GroupJudgeOutput) {
+    private mutating func judgeSaid(_ output: GroupJudge.Output) {
         switch output {
         case .fair(let group): fair.append(group)
         case .unfair(let group): rejected.append(group)
@@ -156,8 +159,4 @@ struct FairGroupSearch {
 
     /// Once asked, the search answers.
     @Temporal var finishes: TemporalProperty { .leadsTo(phase == .searching, phase == .done) }
-}
-
-@Outputs enum FairGroupSearchOutput: Hashable, Sendable {
-    case found(fair: [Set<Int>], rejected: [Set<Int>])
 }

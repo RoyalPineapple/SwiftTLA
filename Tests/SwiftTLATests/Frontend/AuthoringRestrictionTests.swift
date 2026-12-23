@@ -352,7 +352,7 @@ struct AuthoringRestrictionTests {
                 @TLAName("A") @Action mutating func a() throws { try right.mute(); try self.right.mute() }
                 @TLAName("B") @Action mutating func b() throws { try a() }
                 @Outputs(of: \\Self.right)
-                private mutating func rightSaid(_ output: SpeakerOut) { switch output { case .muted, .beeped: break } }
+                private mutating func rightSaid(_ output: Speaker.Output) { switch output { case .muted, .beeped: break } }
             }
             """
         let found = try diagnostics(source)
@@ -372,7 +372,7 @@ struct AuthoringRestrictionTests {
                 private mutating func shared() { deeper() }
                 private mutating func deeper() { self.a() }
                 @Outputs(of: \\Self.right)
-                private mutating func rightSaid(_ output: SpeakerOut) { switch output { case .muted, .beeped: break } }
+                private mutating func rightSaid(_ output: Speaker.Output) { switch output { case .muted, .beeped: break } }
             }
             """
         let found = try diagnostics(source)

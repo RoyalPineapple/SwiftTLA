@@ -2,17 +2,17 @@ import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs
-enum DeliveryCommand: Hashable, Sendable {
-    case open(channel: Int)
-    case label(name: String, urgent: Bool)
-    case close
-}
-
 /// `begin` issues three requests around its assignment. `reply` is the response a receiver sends back.
 /// `split` has two successors.
-@TLAModel(outputs: DeliveryCommand.self)
+@TLAModel
 struct EnumEffectDelivery {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case open(channel: Int)
+        case label(name: String, urgent: Bool)
+        case close
+    }
+
     private(set) var stage: Int = 0
 
     @Action mutating func begin() throws {
@@ -39,8 +39,15 @@ struct EnumEffectDelivery {
     }
 }
 
-@TLAModel(outputs: DeliveryCommand.self)
+@TLAModel
 struct AlternativeEffectCommit {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case open(channel: Int)
+        case label(name: String, urgent: Bool)
+        case close
+    }
+
     private(set) var count: Int = 0
 
     @Action mutating func duplicate() throws {
@@ -58,7 +65,7 @@ struct AlternativeEffectCommit {
 
 /// One request as the receiver saw it arrive.
 struct DeliveryRecord: Equatable, Sendable {
-    var command: DeliveryCommand
+    var command: EnumEffectDelivery.Output
     /// The session's committed `stage` when the request arrived.
     var stage: Int
     var onMainThread: Bool
@@ -76,11 +83,11 @@ enum DeliveryFixtureError: Error { case unknownStep, released }
 final class DeliveryLog {
     var records: [DeliveryRecord] = []
     var readStage: @MainActor () -> Int = { -1 }
-    var onDelivery: @MainActor (DeliveryCommand) -> Void = { _ in }
+    var onDelivery: @MainActor (EnumEffectDelivery.Output) -> Void = { _ in }
 
-    var commands: [DeliveryCommand] { records.map(\.command) }
+    var commands: [EnumEffectDelivery.Output] { records.map(\.command) }
 
-    func record(_ command: DeliveryCommand) {
+    func record(_ command: EnumEffectDelivery.Output) {
         records.append(DeliveryRecord(command: command, stage: readStage(), onMainThread: runsOnMainActor()))
         onDelivery(command)
     }

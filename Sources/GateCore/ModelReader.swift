@@ -1047,13 +1047,12 @@ struct ModelReader {
         }
 
         var reset: [Stmt] = []
-        // An attached macro cannot see a sibling output enum. Preserve the refusal for the
-        // module check, but still resolve the process plan needed for the async overloads.
+        // The model's `@Outputs` enum is one of its nested enums: a field of requests of that enum.
         func readOutputs(_ output: Gate.OutputDeclaration) {
             let name = output.name
             let at = output.span(in: declaration, file: file)
-            guard let family = enums.first(where: { $0.name.text == name && $0.attributes.has(Vocabulary.outputs) }) else {
-                refusals.append(Refusal(message: "Name an @Outputs enum with outputs: Output.self.", span: at))
+            guard let family = nested.first(where: { $0.name.text == name && $0.attributes.has(Vocabulary.outputs) }) else {
+                refusals.append(Refusal(message: "Declare the model's @Outputs enum inside its struct.", span: at))
                 return
             }
             guard let resolved = expressions.enums[name] else {

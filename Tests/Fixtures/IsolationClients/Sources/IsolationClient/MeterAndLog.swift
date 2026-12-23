@@ -1,18 +1,13 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs
-enum MeterEffect: Hashable, Sendable {
-    case reading(value: Int)
-}
-
-@Outputs
-enum LogEffect: Hashable, Sendable {
-    case recorded(previous: Int, last: Int)
-}
-
-@TLAModel(outputs: MeterEffect.self)
+@TLAModel
 struct Meter {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case reading(value: Int)
+    }
+
     fileprivate(set) var sent: Bool = false
 
     @Action mutating func tick() throws {
@@ -23,8 +18,13 @@ struct Meter {
     }
 }
 
-@TLAModel(outputs: LogEffect.self)
+@TLAModel
 struct Log {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case recorded(previous: Int, last: Int)
+    }
+
     fileprivate(set) var previous: Int = 0
     fileprivate(set) var last: Int = 0
 
@@ -35,15 +35,15 @@ struct Log {
     }
 }
 
-@Outputs
-enum MeterAndLogEffect: Hashable, Sendable {
-    case recorded(previous: Int, last: Int)
-}
-
 /// The meter's two readings reach the log inside the tick, in the order they were sent. The log's `record` is also
 /// an input of the model, and each record leaves the model as its own output.
-@TLAModel(outputs: MeterAndLogEffect.self)
+@TLAModel
 struct MeterAndLog {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case recorded(previous: Int, last: Int)
+    }
+
     @Owned private(set) var meter = Meter()
     @Owned private(set) var log = Log()
 
@@ -56,14 +56,14 @@ struct MeterAndLog {
     }
 
     @Outputs(of: \Self.meter)
-    private mutating func meterSaid(_ output: MeterEffect) {
+    private mutating func meterSaid(_ output: Meter.Output) {
         switch output {
         case .reading(let value): log.record(value: value)
         }
     }
 
     @Outputs(of: \Self.log)
-    private mutating func logSaid(_ output: LogEffect) {
+    private mutating func logSaid(_ output: Log.Output) {
         switch output {
         case .recorded(let previous, let last): outputs.recorded(previous: previous, last: last)
         }

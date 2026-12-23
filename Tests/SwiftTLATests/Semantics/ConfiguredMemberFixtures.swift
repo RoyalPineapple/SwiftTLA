@@ -2,8 +2,13 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// A ticker that ticks up to its configured limit. Swift's memberwise init builds it: `TickSource(limit: 2)`.
-@TLAModel(outputs: TickSourceOut.self)
+@TLAModel
 struct TickSource {
+    @Outputs
+    enum Output {
+        case ticked
+    }
+
     let limit: Int
     private(set) var count = 0
 
@@ -12,11 +17,6 @@ struct TickSource {
         count += 1
         outputs.ticked()
     }
-}
-
-@Outputs
-enum TickSourceOut {
-    case ticked
 }
 
 /// A tally with an init of its own, which sets where it starts.
@@ -56,7 +56,7 @@ struct CountedTicks {
     }
 
     @Outputs(of: \Self.ticker)
-    private mutating func tickerSaid(_ output: TickSourceOut) throws {
+    private mutating func tickerSaid(_ output: TickSource.Output) throws {
         switch output {
         case .ticked: try tally.note()
         }
@@ -76,7 +76,7 @@ struct LiteralTicks {
     }
 
     @Outputs(of: \Self.ticker)
-    private mutating func tickerSaid(_ output: TickSourceOut) throws {
+    private mutating func tickerSaid(_ output: TickSource.Output) throws {
         switch output {
         case .ticked: try tally.note()
         }

@@ -48,11 +48,10 @@ struct FairChoiceHolder {
     @Temporal var finished: TemporalProperty { .eventually(done) }
 }
 
-@Outputs enum AnnouncerOut: Hashable, Sendable { case announced }
-
 /// A process whose every turn only says something: its own state never changes.
-@TLAModel(outputs: AnnouncerOut.self)
+@TLAModel
 struct LoopingAnnouncer {
+    @Outputs enum AnnouncerOut: Hashable, Sendable { case announced }
     private(set) var quiet = true
 
     @Process private static func run() async throws {
@@ -70,7 +69,7 @@ struct AnnouncementListener {
     private(set) var heard = false
 
     @Outputs(of: \Self.announcer)
-    private mutating func announced(_ output: AnnouncerOut) {
+    private mutating func announced(_ output: LoopingAnnouncer.AnnouncerOut) {
         switch output {
         case .announced: heard = true
         }

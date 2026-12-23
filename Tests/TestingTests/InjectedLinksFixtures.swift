@@ -40,7 +40,7 @@ struct ChimeOwner {
     @Action mutating func ringRight() throws { try right.ring() }
 
     @Outputs(of: \Self.$chime)
-    private mutating func receive(_ reply: CountReply) {
+    private mutating func receive(_ reply: FiniteChime.Output) {
         switch reply {
         case .counted(let value): confirmed = value
         }

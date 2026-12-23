@@ -2,8 +2,12 @@ import DeliMenu
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(outputs: Call.self)
+@TLAModel
 struct PileKitchen {
+    @Outputs
+    enum Call: Hashable, Sendable {
+        case ready(number: Buzzer, ordered: MenuItem, made: MenuItem)
+    }
     /// An order slip: the buzzer number and what to make.
     struct Slip: Hashable, Sendable, FormalCollectionElement {
         let number: Buzzer
@@ -56,8 +60,14 @@ struct PileKitchen {
     }
 }
 
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct PileTill {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case buzzer(number: Buzzer)
+        case ready(number: Buzzer)
+        case sandwich(item: MenuItem)
+    }
     @Linked(capacity: 5) var kitchen = PileKitchen()
 
     let menu: Set<MenuItem>
@@ -86,7 +96,7 @@ struct PileTill {
     }
 
     @Outputs(of: \Self.$kitchen)
-    private mutating func receive(_ call: Call) {
+    private mutating func receive(_ call: PileKitchen.Call) {
         switch call {
         case .ready(let number, let ordered, let made):
             toGoWindow.insert(Bag(number: number, ordered: ordered, contents: made))

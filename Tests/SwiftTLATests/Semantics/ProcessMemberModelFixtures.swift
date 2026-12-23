@@ -5,11 +5,11 @@ import SwiftTLAMacros
 // turns of its process are inside steps, which only the model holding it takes. `FlatOffice` is the same office
 // written by hand as one model.
 
-@Outputs enum DispatchOut: Hashable, Sendable { case job }
-
 /// Posts at most two jobs.
-@TLAModel(outputs: DispatchOut.self)
+@TLAModel
 struct Dispatcher {
+    @Outputs enum Output: Hashable, Sendable { case job }
+
     fileprivate(set) var sent = 0
 
     @Action mutating func post() throws {
@@ -56,7 +56,7 @@ struct Office {
     }
 
     @Outputs(of: \Self.dispatcher)
-    private mutating func dispatcherSaid(_ output: DispatchOut) {
+    private mutating func dispatcherSaid(_ output: Dispatcher.Output) {
         switch output {
         case .job: worker.assign()
         }
@@ -116,7 +116,7 @@ struct NestedOffice {
     }
 
     @Outputs(of: \Self.dispatcher)
-    private mutating func dispatcherSaid(_ output: DispatchOut) {
+    private mutating func dispatcherSaid(_ output: Dispatcher.Output) {
         switch output {
         case .job: desk.assign()
         }

@@ -166,7 +166,8 @@ struct DeclarationGateTests {
 
     @Test func aProcedureCannotRequestAnOutputBetweenTurns() throws {
         let declaration = try read("""
-            @TLAModel(outputs: Report.self) struct Reporter {
+            @TLAModel struct Reporter {
+                @Outputs enum Output { case done }
                 private(set) var count = 0
                 @Process private static func run() async throws { try await report() }
                 private func report() async throws {
@@ -252,30 +253,46 @@ extension DeclarationGateTests {
 }
 
 extension DeclarationGateTests {
-    @Test func outputRegistrationIsCheckedBeforeLookingForSiblings() throws {
-        for (argument, message) in [
-            ("Log.self, outputs: Other.self", "Register one @Outputs declaration."),
-            ("Log()", "Use an explicit @Outputs declaration metatype, as in outputs: CameraOutputs.self.")
-        ] {
-            let source = """
-                struct Earlier {}
-                @TLAModel(outputs: \(argument)) struct Recorder {
-                    private(set) var value = 0
-                    @Action mutating func record() { value = 1 }
-                }
-                """
-            let result = try read(source)
-            #expect(result.diagnostics.map(\.message) == [message])
-            #expect(result.unresolved.isEmpty)
-            let module = Gate.check(source: source, file: "Recorder.swift")
-            #expect(module.diagnostics.map(\.message) == [message])
-            #expect(module.models.isEmpty)
-        }
+    @Test(arguments: [
+        ("@TLAModel(outputs: Log.self)", "",
+         "Move the @Outputs enum inside the @TLAModel struct and remove outputs:."),
+        ("@TLAModel(outputs: nil)", "",
+         "Move the @Outputs enum inside the @TLAModel struct and remove outputs:."),
+        ("@TLAModel", "@Outputs enum Log { case one }\n    @Outputs enum Other { case two }",
+         "A model declares one @Outputs enum; `Log` already holds the outputs of `Recorder`.")
+    ])
+    func outputDeclarationIsCheckedBeforeTheBody(attribute: String, outputs: String, message: String) throws {
+        let source = """
+            struct Earlier {}
+            \(attribute) struct Recorder {
+                \(outputs)
+                private(set) var value = 0
+                @Action mutating func record() { value = 1 }
+            }
+            """
+        let result = try read(source)
+        #expect(result.diagnostics.map(\.message) == [message])
+        #expect(result.unresolved.isEmpty)
+        let module = Gate.check(source: source, file: "Recorder.swift")
+        #expect(module.diagnostics.map(\.message) == [message])
+        #expect(module.models.isEmpty)
     }
 
-    @Test func explicitNilDoesNotRegisterAnOutputQueue() throws {
+    @Test(arguments: [
+        "@Outputs enum Log { case one }\n@TLAModel struct Recorder { private(set) var value = 0 }",
+        "@TLAModel struct Recorder { private(set) var value = 0 }\nenum Space { @Outputs enum Log { case one } }",
+        "@TLAModel struct Recorder {\n    struct Inner { @Outputs enum Log { case one } }\n    private(set) var value = 0\n}",
+    ])
+    func anOutputsEnumOutsideAModelIsRefused(source: String) {
+        let module = Gate.check(source: source, file: "Recorder.swift")
+        #expect(module.diagnostics.map(\.message)
+            == ["Declare the @Outputs enum 'Log' inside its @TLAModel struct: a model's outputs belong to the model."])
+        #expect(module.models.isEmpty)
+    }
+
+    @Test func aModelWithoutAnOutputsEnumHasNoOutputQueue() throws {
         let source = """
-            @TLAModel(outputs: nil) struct Recorder {
+            @TLAModel struct Recorder {
                 private(set) var value = 0
                 @Action mutating func record() { value = 1 }
             }
@@ -286,10 +303,12 @@ extension DeclarationGateTests {
         #expect(try declaration.exported() == module.exported())
     }
 
-    @Test func aSiblingOutputEnumIsResolvedAfterTheProcessPlan() throws {
-        let source = """
-            @TLAModel(outputs: VisitOut.self)
+    @Test func aNestedOutputEnumIsReadWithTheModel() throws {
+        func source(_ cases: String) -> String {
+            """
+            @TLAModel
             struct Visit {
+                @Outputs enum Output: Hashable, Sendable { case \(cases) }
                 private(set) var visits = 0
                 @Process private static func run() async throws {
                     try await arrive()
@@ -302,31 +321,23 @@ extension DeclarationGateTests {
                 @Step private mutating func depart() { visits += 1 }
             }
             """
-        let declaration = try read(source)
-        #expect(declaration.model == nil)
-        #expect(!declaration.unresolved.isEmpty)
-        let prefixed = try read("// 🚲\nstruct Other {}\n" + source)
-        #expect(prefixed.unresolved.first?.node.trimmedDescription == "outputs")
-        let changed = Gate.check(sources: [
-            (file: "Output.swift", source: "@Outputs enum VisitOut: Hashable, Sendable { case departed }"),
-            (file: "Visit.swift", source: source)
-        ])
-        #expect(changed.models.isEmpty)
-        #expect(!changed.diagnostics.isEmpty)
+        }
+        // The attached macro sees the nested enum: the declaration resolves on its own.
+        let declaration = try read(source("arrived"))
+        try #require(declaration.diagnostics.isEmpty, "\(declaration.diagnostics)")
+        #expect(declaration.unresolved.isEmpty)
         let plan = try #require(declaration.processes.first?.plan)
         #expect(plan.turns.count == 2)
-        let missing = Gate.check(source: source, file: "Visit.swift")
-        #expect(missing.models.isEmpty)
-        #expect(!missing.diagnostics.isEmpty)
-        let complete = Gate.check(sources: [
-            (file: "Output.swift", source: "@Outputs enum VisitOut: Hashable, Sendable { case arrived }"),
-            (file: "Visit.swift", source: source)
-        ])
+        let complete = Gate.check(source: source("arrived"), file: "Visit.swift")
         try #require(complete.diagnostics.isEmpty, "\(complete.diagnostics)")
-        let model = try #require(complete.models.first)
-        let resolved = try #require(model.processes.first?.plan)
+        let resolved = try #require(complete.models.first?.processes.first?.plan)
         #expect(resolved.turns.map(\.sourceLabel) == plan.turns.map(\.sourceLabel))
         #expect(resolved.entry == plan.entry)
+        // An output the enum does not declare is refused by both readers.
+        #expect(try read(source("departed")).model == nil)
+        let changed = Gate.check(source: source("departed"), file: "Visit.swift")
+        #expect(changed.models.isEmpty)
+        #expect(!changed.diagnostics.isEmpty)
     }
 }
 

@@ -1,12 +1,11 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs enum DeskReply: Sendable {
-    case sorted(number: Int, note: String, urgent: Bool, seen: Set<Int>, order: [Int])
-}
-
-@TLAModel(outputs: DeskReply.self)
+@TLAModel
 struct SortingDesk {
+    @Outputs enum DeskReply: Sendable {
+        case sorted(number: Int, note: String, urgent: Bool, seen: Set<Int>, order: [Int])
+    }
     private(set) var number = 0
 
     @Action mutating func take(@In(0...3) number: Int, @In(["fragile", "heavy"]) note: String, urgent: Bool) {
@@ -29,7 +28,7 @@ struct PostOffice {
     }
 
     @Outputs(of: \Self.$desk)
-    private mutating func deskSaid(_ output: DeskReply) {
+    private mutating func deskSaid(_ output: SortingDesk.DeskReply) {
         switch output {
         case .sorted(let number, _, _, _, _): parcels.append(number)
         }

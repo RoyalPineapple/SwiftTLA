@@ -1,8 +1,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(outputs: CountReply.self)
+@TLAModel
 struct CountRelay {
+    @Outputs enum Output: Hashable, Sendable { case counted(value: Int) }
+
     @Linked var chime = FiniteChime()
     private(set) var sent = false
     private(set) var debug = 0
@@ -16,7 +18,7 @@ struct CountRelay {
     }
 
     @Outputs(of: \Self.$chime)
-    private mutating func receive(_ reply: CountReply) {
+    private mutating func receive(_ reply: FiniteChime.Output) {
         switch reply {
         case .counted(let value): outputs.counted(value: value)
         }
@@ -36,7 +38,7 @@ struct ThreeLevels {
     }
 
     @Outputs(of: \Self.$relay)
-    private mutating func receive(_ reply: CountReply) {
+    private mutating func receive(_ reply: CountRelay.Output) {
         switch reply {
         case .counted(let value): answer = value
         }
@@ -46,10 +48,10 @@ struct ThreeLevels {
     @Invariant var noExtraAnswer: Bool { answer <= 1 }
 }
 
-@Outputs enum StockRequest: Hashable, Sendable { case claim }
-
-@TLAModel(outputs: StockRequest.self)
+@TLAModel
 struct StockClient {
+    @Outputs enum Output: Hashable, Sendable { case claim }
+
     private(set) var waiting = false
     private(set) var result = 0
 
@@ -66,13 +68,13 @@ struct StockClient {
     }
 }
 
-@Outputs enum StockReply: Hashable, Sendable {
-    case reserved(result: Int)
-    case removed(result: Int)
-}
-
-@TLAModel(outputs: StockReply.self)
+@TLAModel
 struct LastUnit {
+    @Outputs enum Output: Hashable, Sendable {
+        case reserved(result: Int)
+        case removed(result: Int)
+    }
+
     private(set) var available = true
     private(set) var debug = 0
 
@@ -109,21 +111,21 @@ struct SharedStock {
     @Action mutating func damage() throws { try warehouse.request() }
 
     @Outputs(of: \Self.checkout)
-    private mutating func fromCheckout(_ message: StockRequest) throws {
+    private mutating func fromCheckout(_ message: StockClient.Output) throws {
         switch message {
         case .claim: try $inventory.send(.reserve)
         }
     }
 
     @Outputs(of: \Self.warehouse)
-    private mutating func fromWarehouse(_ message: StockRequest) throws {
+    private mutating func fromWarehouse(_ message: StockClient.Output) throws {
         switch message {
         case .claim: try $inventory.send(.remove)
         }
     }
 
     @Outputs(of: \Self.$inventory)
-    private mutating func dispatch(_ reply: StockReply) throws {
+    private mutating func dispatch(_ reply: LastUnit.Output) throws {
         switch reply {
         case .reserved(let result): try checkout.finish(result: result)
         case .removed(let result): try warehouse.finish(result: result)
@@ -151,7 +153,7 @@ struct SeparateStock {
     }
 
     @Outputs(of: \Self.$first)
-    private mutating func reserved(_ reply: StockReply) {
+    private mutating func reserved(_ reply: LastUnit.Output) {
         switch reply {
         case .reserved(let result): checkout = result
         case .removed: break
@@ -159,7 +161,7 @@ struct SeparateStock {
     }
 
     @Outputs(of: \Self.$second)
-    private mutating func removed(_ reply: StockReply) {
+    private mutating func removed(_ reply: LastUnit.Output) {
         switch reply {
         case .reserved: break
         case .removed(let result): warehouse = result
@@ -181,7 +183,7 @@ struct AddressedStock {
     }
 
     @Outputs(of: \Self.$stock)
-    private mutating func dispatch(_ reply: StockReply, from id: MemberID<LastUnit>) {
+    private mutating func dispatch(_ reply: LastUnit.Output, from id: MemberID<LastUnit>) {
         switch reply {
         case .reserved(let result):
             if result == 1 && $stock[id] != nil { granted += 1 }
@@ -208,21 +210,21 @@ struct RetryAndCount {
     }
 
     @Outputs(of: \Self.$client)
-    private mutating func ask(_ request: RetryRequest) throws {
+    private mutating func ask(_ request: RetryingClient.Output) throws {
         switch request {
         case .ping: try $server.send(.reply)
         }
     }
 
     @Outputs(of: \Self.$server)
-    private mutating func again(_ reply: RetryReply) throws {
+    private mutating func again(_ reply: ReplyingServer.Output) throws {
         switch reply {
         case .pong: try $client.send(.acknowledge)
         }
     }
 
     @Outputs(of: \Self.$counter)
-    private mutating func receive(_ reply: CountReply) {
+    private mutating func receive(_ reply: FiniteChime.Output) {
         switch reply {
         case .counted(let value): answer = value
         }

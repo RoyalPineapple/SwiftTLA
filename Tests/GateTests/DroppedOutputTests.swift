@@ -11,13 +11,14 @@ struct DroppedOutputTests {
     ])
     func aDroppedOutputStillEvaluatesItsPayload(payload: String, traps: Bool) throws {
         let authored = """
-            @Outputs enum DroppedOutputEvent {
-                case announced(value: Int)
-                case retained(value: Int)
-            }
 
-            @TLAModel(outputs: DroppedOutputEvent.self)
+            @TLAModel
             struct DroppedOutputSender {
+                @Outputs enum Output {
+                    case announced(value: Int)
+                    case retained(value: Int)
+                }
+
                 private(set) var divisor = 0
                 private(set) var attempted = false
 
@@ -41,7 +42,7 @@ struct DroppedOutputTests {
                 @Action mutating func retain() throws { try $emitter.send(.retain) }
 
                 @Outputs(of: \\Self.$emitter)
-                private mutating func receive(_ notice: DroppedOutputEvent) {
+                private mutating func receive(_ notice: DroppedOutputSender.Output) {
                     switch notice {
                     case .announced: break
                     case .retained(let value): received = value

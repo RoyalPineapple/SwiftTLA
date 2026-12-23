@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 
 @Test func lunchRush() async throws {
-    let events = Mutex([Counter]())
+    let events = Mutex([Till.Counter]())
     let till = try await Till.Machine.Actor(configuration: .init(menu: Set(MenuItem.allCases))) {
         output, _, _ in events.withLock { $0.append(output) }
     }

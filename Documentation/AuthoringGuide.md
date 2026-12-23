@@ -313,8 +313,10 @@ A process can request a value from a linked member with `try await inventory.res
 Example: a device that answers pairing requests.
 
 ```swift
-@TLAModel(outputs: DeviceOut.self)
+@TLAModel
 struct Device {
+    @Outputs enum Output: Hashable, Sendable { case accepted }
+
     private(set) var requested = false
     private(set) var checking = false
     private(set) var bound = false
@@ -371,7 +373,8 @@ A machine sometimes needs to call things outside its scope or control: start a c
 
 Rules
 
-- Declare the outputs once as an `@Outputs` enum, one case per output, and name it on the model: `@TLAModel(outputs: CameraEffects.self)`. `@Outputs` goes on an enum only.
+- Declare the outputs once as an `@Outputs` enum inside the model's struct, one case per output. A model has at most one, and any name works; `Output` reads best. `@Outputs` goes only on an enum nested directly in a `@TLAModel` struct.
+- A model holding it names the type through the model: `Camera.Output`.
 - Your app handles every output in one place: `connect { output, state in switch output { … } }`. You get each output as a value with its arguments, and the state right after the step that made it.
 - Inside a step, call `outputs.startCapture()`. The arguments are captured right at that line.
 - Requests go out only after the step commits, in the order the step made them. A step that fails its `#when` sends nothing.
@@ -382,14 +385,14 @@ Rules
 Example
 
 ```swift
-@Outputs
-enum CameraEffects: Hashable, Sendable {
-    case startWriter(attempt: Int)
-    case stopWriter(attempt: Int)
-}
-
-@TLAModel(outputs: CameraEffects.self)
+@TLAModel
 struct Camera {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case startWriter(attempt: Int)
+        case stopWriter(attempt: Int)
+    }
+
     private(set) var attempt = 0
     private(set) var recording = false
 
@@ -423,7 +426,7 @@ try session.send(.record)
 An output with no values is a case with no payload:
 
 ```swift
-@Outputs enum TickerOut: Hashable, Sendable { case tick }
+@Outputs enum Output: Hashable, Sendable { case tick }
 ```
 
 ## Composing machines
@@ -463,14 +466,14 @@ struct Pairing {
     }
 
     @Outputs(of: \Self.phone)
-    private mutating func phoneSaid(_ output: PhoneOut) throws {
+    private mutating func phoneSaid(_ output: Phone.Output) throws {
         switch output {
         case .pairRequest: try device.pairRequested()
         }
     }
 
     @Outputs(of: \Self.device)
-    private mutating func deviceSaid(_ output: DeviceOut) throws {
+    private mutating func deviceSaid(_ output: Device.Output) throws {
         switch output {
         case .check: try server.check()
         case .accepted: try phone.paired()
@@ -479,7 +482,7 @@ struct Pairing {
     }
 
     @Outputs(of: \Self.server)
-    private mutating func serverSaid(_ output: ServerOut) throws {
+    private mutating func serverSaid(_ output: Server.Output) throws {
         switch output {
         case .allowed: try device.allowed()
         case .denied: try device.denied()
@@ -495,8 +498,10 @@ struct Pairing {
 A linked member, an own effect and a dropped output:
 
 ```swift
-@TLAModel(outputs: DoorbellOut.self)
+@TLAModel
 struct Doorbell {
+    @Outputs enum Output: Hashable, Sendable { case chimed(count: Int) }
+
     @Owned private(set) var bell = Bell()
     @Linked var chime = Chime()
     private(set) var deliveries = 0
@@ -507,7 +512,7 @@ struct Doorbell {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: BellOut) throws {
+    private mutating func bellSaid(_ output: Bell.Output) throws {
         switch output {
         case .ring: try $chime.send(.hear)
         case .battery: break
@@ -515,7 +520,7 @@ struct Doorbell {
     }
 
     @Outputs(of: \Self.$chime)
-    private mutating func chimeSaid(_ output: ChimeOut) {
+    private mutating func chimeSaid(_ output: Chime.Output) {
         switch output {
         case .chimed(let count):
             deliveries += 1

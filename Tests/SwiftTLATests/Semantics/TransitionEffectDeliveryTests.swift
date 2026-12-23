@@ -14,15 +14,24 @@ struct TransitionEffectDeliveryTests {
         #expect(run.output.contains("Recorder boundary · neutral-worker delivered in order"))
     }
 
-    @Test("a model cannot register two effect declarations, and @Outputs on a protocol is an error")
+    @Test("a model has one @Outputs enum, declared inside it; @Outputs on a protocol or outside a model is an error")
     func rejectsInvalidEffectSurfaces() throws {
         let fixture = packageRoot().appendingPathComponent(
             "Tests/Fixtures/ExternalConsumerContracts/Sources/InvalidEffectRegistration/main.swift")
-        let result = Gate.check(source: try String(contentsOf: fixture, encoding: .utf8), file: fixture.path)
-        #expect(result.diagnostics.contains { $0.message == "Register one @Outputs declaration." })
+        let source = try String(contentsOf: fixture, encoding: .utf8)
+        let result = Gate.check(source: source, file: fixture.path)
+        #expect(result.diagnostics.map(\.message)
+            == ["Declare the @Outputs enum 'Stray' inside its @TLAModel struct: a model's outputs belong to the model."])
+        let stray = "@Outputs enum Stray: Sendable { case stop }"
+        try #require(source.contains(stray))
+        let inside = Gate.check(source: source.replacingOccurrences(of: stray, with: ""), file: fixture.path)
+        #expect(inside.diagnostics.contains {
+            $0.message == "A model declares one @Outputs enum; `Commands` already holds the outputs of `Mixed`."
+        }, "\(inside.diagnostics)")
         let build = try buildExternalConsumer("InvalidEffectRegistration")
         #expect(build.status != 0)
         #expect(build.output.contains("@Outputs goes on an enum; each case is one output."), "\(build.output)")
+        #expect(build.output.contains("Declare the @Outputs enum 'Stray' inside its @TLAModel struct"), "\(build.output)")
     }
 
     @Test("struct effect requests are checked against the declared signatures",

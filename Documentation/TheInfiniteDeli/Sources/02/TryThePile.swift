@@ -8,9 +8,9 @@ import Testing
     var overlap = 0
     var reversed = 0
     var wrong = 0
-    var sample: [Counter] = []
+    var sample: [PileTill.Counter] = []
     for run in 1...100 {
-        let log = Mutex([Counter]())
+        let log = Mutex([PileTill.Counter]())
         let till = try await PileTill.Machine.Actor(configuration: .init(menu: [.blt, .grilledCheese])) {
             output, _, _ in log.withLock { $0.append(output) }
         }

@@ -11,7 +11,7 @@ struct MachineActorContractTests {
     /// The step budget of one run, as the running model counts it.
     private let budget = SystemScheduling.maximumInsideSteps()
 
-    private func countdown(_ start: Int, _ outputs: HandlerLog<[CountdownOut]>) async throws -> BudgetCountdown.Machine.Actor {
+    private func countdown(_ start: Int, _ outputs: HandlerLog<[BudgetCountdown.Output]>) async throws -> BudgetCountdown.Machine.Actor {
         try await BudgetCountdown.Machine.Actor(configuration: .init(start: start)) { output, _, _ in
             outputs.withLock { $0.append(output) }
         }
@@ -20,7 +20,7 @@ struct MachineActorContractTests {
     @Test("A run of exactly the budget, or one less, reaches quiet")
     func runWithinBudgetEnds() async throws {
         for start in [budget - 1, budget] {
-            let outputs = HandlerLog<[CountdownOut]>([])
+            let outputs = HandlerLog<[BudgetCountdown.Output]>([])
             let actor = try await countdown(start, outputs)
             try await actor.send(.go)
             #expect(await actor.state.remaining == 0)
@@ -30,7 +30,7 @@ struct MachineActorContractTests {
 
     @Test("A run one step over the budget stops the actor; its steps and their outputs stand, delivered once")
     func runOverBudgetStops() async throws {
-        let outputs = HandlerLog<[CountdownOut]>([])
+        let outputs = HandlerLog<[BudgetCountdown.Output]>([])
         let actor = try await countdown(budget + 1, outputs)
         await #expect(throws: MachineActorError.stopped(.stillRunning(steps: budget))) {
             try await actor.send(.go)
@@ -47,7 +47,7 @@ struct MachineActorContractTests {
 
     @Test("A refused input changes nothing, makes no output, and does not stop the actor")
     func refusalChangesNothing() async throws {
-        let seen = HandlerLog<[WriterOut]>([])
+        let seen = HandlerLog<[StartupWriter.Output]>([])
         let actor = try await StartupWriter.Machine.Actor { output, _, _ in seen.withLock { $0.append(output) } }
         try await actor.send(.writerStarted)
         let before = await actor.state
@@ -71,7 +71,7 @@ struct MachineActorContractTests {
 
     @Test("A reply sent during startup waits until every startup turn has run, and is taken once")
     func startupReplyWaitsForStartup() async throws {
-        let seen = HandlerLog<[(WriterOut, Bool)]>([])
+        let seen = HandlerLog<[(StartupWriter.Output, Bool)]>([])
         let replied = HandlerLog<Task<Void, any Error>?>(nil)
         let actor = try await StartupWriter.Machine.Actor { output, state, inbox in
             seen.withLock { $0.append((output, state.ready)) }
@@ -93,7 +93,7 @@ struct MachineActorContractTests {
 
     @Test("A startup stopped after its first output throws, and a pending reply gets stopped too")
     func stoppedStartupStopsTheReply() async throws {
-        let seen = HandlerLog<[WriterOut]>([])
+        let seen = HandlerLog<[StartupCountdown.Output]>([])
         let replied = HandlerLog<Task<Void, any Error>?>(nil)
         await #expect(throws: MachineActorError.stopped(.stillRunning(steps: budget))) {
             _ = try await StartupCountdown.Machine.Actor(configuration: .init(start: budget + 1)) { output, _, inbox in
