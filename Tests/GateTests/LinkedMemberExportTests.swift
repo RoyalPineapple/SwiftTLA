@@ -129,6 +129,19 @@ extension CheckedOutputTLCTests {
         #expect(try found == composed("ScopedRequestOwner", found))
     }
 
+    /// The clerk holds a link of its own and asks it from its process. The caller's ring reaches it between two of its
+    /// process steps, before it has asked: 14 states, the exact labeled edges held in Tests/Fixtures/ComposedGraphs.
+    @Test func aMemberHoldingALinkTakesMessagesBetweenItsSteps() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("SwiftTLATests/Semantics/NestedLinkFixtures.swift")
+        let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "ClerkCaller" })
+        let found = try graph(model, count: 14, projecting: Self.linkedState)
+        #expect(try found == composed("ClerkCaller", found))
+        print("Semantic probe · nested-link-interleaves · TLC=14 states, the ring taken before the clerk asks")
+    }
+
     /// The chime's note, then the bell handler's, then the press's: `inOrder` holds and `heard` reaches 132.
     @Test func handlerRequestsQueueInCallOrder() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
