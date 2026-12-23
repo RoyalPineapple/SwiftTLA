@@ -56,9 +56,19 @@ extension SystemMachine {
         let templates = try members.indices.map { try members[$0].released(snapshot.members[$0]) }
         snapshot.members = templates
         let models = SystemModels(members: templates, configuration: configuration)
-        func store() throws { snapshot.members = try Spec.store(model, into: models) }
+        // While the struct runs, the machine's members are empty templates. If a step throws, the machine takes the
+        // struct as it stands, or the state it started from when even that cannot be stored.
+        var emptied = true
+        defer {
+            if emptied { snapshot.members = (try? Spec.store(model, into: models)) ?? held.members }
+        }
+        func store() throws {
+            snapshot.members = try Spec.store(model, into: models)
+            emptied = false
+        }
         func decline() -> DirectRunOutcome {
             snapshot = held
+            emptied = false
             return .declined
         }
         let log = _AuthoredEffectLog()
@@ -80,6 +90,7 @@ extension SystemMachine {
             try store()
             try deliver(outputs, self)
             snapshot.members = templates
+            emptied = true
         }
         // The model takes no input while one of its members can take a turn.
         var number = 0
