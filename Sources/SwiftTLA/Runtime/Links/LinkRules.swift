@@ -13,6 +13,11 @@
     SystemScheduling.tryingOrder(order: order, oldestFirst: oldestFirst)
 }
 
+/// The step round robin tries `offset`-th (from 0) of `count`, after `last` ran (`SystemScheduling.roundRobinStep`).
+@usableFromInline func linkRoundRobinStep(last: Int, offset: Int, count: Int) -> Int {
+    SystemScheduling.roundRobinStep(last: last, offset: offset, count: count)
+}
+
 /// `order` after `step` ran (`SystemScheduling.afterRunning`).
 @usableFromInline func linkAfterRunning(_ step: Int, in order: [Int]) -> [Int] {
     SystemScheduling.afterRunning(step, in: order)

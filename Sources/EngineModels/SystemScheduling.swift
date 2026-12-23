@@ -247,7 +247,13 @@ struct SystemScheduling {
     /// system asks each step in this order and stops at the first that can run, without asking the rest.
     static func tryingOrder(order: [Int], oldestFirst: Bool) -> [Int] {
         oldestFirst ? order
-            : (1..<order.count + 1).map { offset in (order[order.count - 1] + offset - 1) % order.count + 1 }
+            : (0..<order.count).map { offset in roundRobinStep(last: order[order.count - 1], offset: offset, count: order.count) }
+    }
+
+    /// The step round robin tries `offset`-th (from 0) of `count` steps, after step `last` ran. Round robin reads only
+    /// the step that ran last, so a running model keeps that one number, not the whole order.
+    static func roundRobinStep(last: Int, offset: Int, count: Int) -> Int {
+        (last + offset) % count + 1
     }
 
     /// `order` after `step` ran: it moves to the end, and the others keep their order.

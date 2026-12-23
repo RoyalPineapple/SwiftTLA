@@ -102,7 +102,9 @@ public final actor LinkedActor<Model: _LinkedRunnable> {
         core.ports = ports
         core.held = Array(repeating: 0, count: ports.count)
         core.used = Array(repeating: 0, count: ports.count)
-        core.order = (0..<(Model._linkTurns.count + inboxes.count)).map { $0 + 1 }
+        core.count = Model._linkTurns.count + inboxes.count
+        core.last = core.count
+        core.order = Model._linkStrong ? (0..<core.count).map { $0 + 1 } : []
         for inbox in inboxes { inbox.setReceiver(waker) }
     }
 
@@ -149,8 +151,12 @@ public final actor LinkedActor<Model: _LinkedRunnable> {
     @usableFromInline var model: Model
     @usableFromInline var inboxes: [Mailbox<Model._LinkInput>] = []
     @usableFromInline var ports: [LinkPort<Model._LinkSend>] = []
-    /// Every step once, numbered from 1 as `SystemScheduling` numbers them: the model's turns, then one delivery for
-    /// each mailbox. The step that ran last is at the end.
+    /// How many steps the actor has, numbered from 1 as `SystemScheduling` numbers them: the model's turns, then one
+    /// delivery for each mailbox.
+    @usableFromInline var count: Int
+    /// The step that ran last, which is all round robin reads (`SystemScheduling.roundRobinStep`).
+    @usableFromInline var last: Int
+    /// For `@Fair(.strong)`, every step once, the one that ran longest ago first.
     @usableFromInline var order: [Int]
     @usableFromInline var out: [Model._LinkSend] = []
     /// For each link the step in progress reserved on, what `reserve` answered, for its release.
@@ -172,26 +178,32 @@ public final actor LinkedActor<Model: _LinkedRunnable> {
         self.name = name
         self.system = system
         self.waker = waker
-        order = Model._linkTurns.indices.map { $0 + 1 }
+        count = Model._linkTurns.count
+        last = count
+        order = Model._linkStrong ? (0..<count).map { $0 + 1 } : []
         out.reserveCapacity(4)
     }
 
-    /// Takes steps in `SystemScheduling`'s order until none can run. Never suspends.
+    /// Takes steps in `SystemScheduling`'s order until none can run: round robin after the step that ran last, or for
+    /// `@Fair(.strong)` the one that ran longest ago first. Never suspends.
     @inlinable mutating func pass() {
-        if system.stopped || order.isEmpty { return }
+        if system.stopped || count == 0 { return }
         // The budget counts the whole system's steps since it was last quiet. The actor adds its own in chunks: when it
         // has a chunk, or when they would use up what is left, so one actor alone stops at exactly the limit.
         let quiet = system.quietTimes.load()
         if quiet != quietSeen { quietSeen = quiet; unadded = 0 }
         var allowance = min(system.stepsLeft(), LinkSystem.stepChunk) - unadded
-        var trying = linkTryingOrder(order, oldestFirst: Model._linkStrong)
         var offset = 0
-        while offset < trying.count {
-            let step = trying[offset]
+        var trying = Model._linkStrong ? linkTryingOrder(order, oldestFirst: true) : []
+        while offset < count {
+            let step = Model._linkStrong ? trying[offset] : linkRoundRobinStep(last: last, offset: offset, count: count)
             guard run(step) else { offset += 1; continue }
             if system.stopped { return }
-            order = linkAfterRunning(step, in: order)
-            trying = linkTryingOrder(order, oldestFirst: Model._linkStrong)
+            if Model._linkStrong {
+                order = linkAfterRunning(step, in: order)
+                trying = linkTryingOrder(order, oldestFirst: true)
+            }
+            last = step
             offset = 0
             unadded += 1
             allowance -= 1
