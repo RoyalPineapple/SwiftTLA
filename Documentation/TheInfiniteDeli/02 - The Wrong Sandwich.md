@@ -295,7 +295,7 @@ You are still on the phone. I hand over number 2. The cashier takes the sandwich
     let sandwich = #choose(from: toGoWindow) { sandwich in sandwich.number == number }
     toGoWindow.remove(sandwich)
     buzzers[number] = .onRack
-    rack = [number] + rack
+    rack.insert(number, at: 0)
     outputs.sandwich(item: sandwich.item)
 }
 ```

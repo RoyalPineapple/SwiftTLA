@@ -184,7 +184,7 @@ private mutating func answer(_ stock: Stock) throws {
         outputs.buzzer(number: number)
     case .soldOut(let number, let item):
         buzzers[number] = .onRack
-        rack = [number] + rack
+        rack.insert(number, at: 0)
         outputs.soldOut(item: item)
     }
 }

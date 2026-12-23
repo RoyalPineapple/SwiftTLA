@@ -105,7 +105,7 @@ struct StaleTill {
         let sandwich = #choose(from: toGoWindow) { sandwich in sandwich.number == number }
         toGoWindow.remove(sandwich)
         buzzers[number] = .onRack
-        rack = [number] + rack
+        rack.insert(number, at: 0)
         outputs.sandwich(item: sandwich.item)
     }
 

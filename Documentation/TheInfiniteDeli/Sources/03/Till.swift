@@ -140,7 +140,7 @@ struct Till {
             outputs.buzzer(number: number)
         case .soldOut(let number, let item):
             buzzers[number] = .onRack
-            rack = [number] + rack
+            rack.insert(number, at: 0)
             outputs.soldOut(item: item)
         }
     }
@@ -159,7 +159,7 @@ struct Till {
         let sandwich = #choose(from: toGoWindow) { sandwich in sandwich.number == number }
         toGoWindow.remove(sandwich)
         buzzers[number] = .onRack
-        rack = [number] + rack
+        rack.insert(number, at: 0)
         outputs.sandwich(item: sandwich.item)
     }
 
