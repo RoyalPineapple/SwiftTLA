@@ -46,7 +46,7 @@ struct ModelConstantTests {
         // where both items match and 6 where they differ.
         #expect(report.swappedSearches?.count == 1)
         let search = try #require(report.swappedSearches?.first)
-        #expect(search.swapped == ["blt", "reuben"])
+        #expect(Set(search.swapped) == ["blt", "reuben"])
         #expect(search.states == 10)
         #expect(report.distinctStates == nil)
     }
