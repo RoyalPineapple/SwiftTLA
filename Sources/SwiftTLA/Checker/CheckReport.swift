@@ -89,10 +89,17 @@ public func _reportValue(_ value: Any) -> String {
 }
 
 /// Numbers by value, so `2` comes before `10`; anything else by its text.
-private func _reportOrder(_ lhs: String, _ rhs: String) -> Bool {
+func _reportOrder(_ lhs: String, _ rhs: String) -> Bool {
     func number(_ text: String) -> Int? { Int(text.prefix { $0 == "-" || $0.isNumber }) }
     if let left = number(lhs), let right = number(rhs), left != right { return left < right }
     return lhs < rhs
+}
+
+/// The ids of a claim made for each id, in one order. Two sets with the same members can list them in different
+/// orders, and a report finds the failing id by its position.
+@_documentation(visibility: internal)
+public func _claimIds<Ids: Sequence>(_ ids: Ids) -> [Ids.Element] {
+    ids.map { (text: _reportValue($0), id: $0) }.sorted { _reportOrder($0.text, $1.text) }.map(\.id)
 }
 
 /// How a native check identifies states during search.

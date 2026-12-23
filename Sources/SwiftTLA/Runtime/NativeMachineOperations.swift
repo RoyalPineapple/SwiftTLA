@@ -988,6 +988,17 @@ public enum _NativeMachineOperations: Sendable {
         }
     }
 
+    /// Puts a value in at a one-based index, before the element there. The index one past the end puts the value last.
+    @inlinable
+    public static func sequenceInserting<Element: Sendable>(
+        _ sequence: [Element], at index: Int, value: Element
+    ) throws -> [Element] {
+        try checkSequenceIndex(index, count: sequence.count + 1)
+        var result = sequence
+        result.insert(value, at: index - 1)
+        return result
+    }
+
     /// Replaces the element at a one-based index. An index outside the sequence is an error, as it is for a read.
     @inlinable
     public static func sequenceReplacing<Element: Sendable>(

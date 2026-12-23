@@ -29,5 +29,8 @@ struct ReportValueTests {
         #expect(_reportValue(Set([10, 2, 7])) == "[2, 7, 10]")
         #expect(_reportValue([Customer.bo: 2, .ann: 1]) == "[ann: 1, bo: 2]")
         #expect(_reportValue(Box(items: [3, 1, 2])) == "Box(items: [1, 2, 3])")
+        let slots = TotalMap(keys: [10, 2, 7]) { $0 == 7 ? Step.serve(customer: .ann) : .wait }
+        #expect(_reportValue(slots) == "[2: wait, 7: serve(customer: ann), 10: wait]")
+        #expect("\(slots)" == _reportValue(slots))
     }
 }

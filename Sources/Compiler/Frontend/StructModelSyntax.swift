@@ -165,7 +165,7 @@ package struct StructModelSyntax {
             for (formal, swift) in claimNames(role) {
                 let property = properties.first { $0.check.name.unescapedSwift == swift }
                 facts.temporalMarks[formal] = .init(word: word, source: property?.check.source?.baseName.text,
-                    perId: property.map { Gate.PerIdClaim.key(of: $0.resultType) != nil } ?? false)
+                    perId: property.map { Gate.PerIdClaim.Result($0.resultType) != nil } ?? false)
             }
         }
         // A `@Temporal` method takes its parameters by the labels the machine calls it with.
