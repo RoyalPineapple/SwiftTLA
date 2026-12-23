@@ -41,6 +41,13 @@ struct ModelConstantTests {
     func stockLevels() async throws {
         let report = try await #check(StockRoom.self)
         #expect(report.outcome == .held)
-        #expect(report.distinctStates == 16)
+        // Each item holds 0 to 3, so there are 16 stock levels. The model treats the two items alike, so the check
+        // swaps them and keeps one state for each pair of levels that swapping turns into each other: 4 levels
+        // where both items match and 6 where they differ.
+        #expect(report.swappedSearches?.count == 1)
+        let search = try #require(report.swappedSearches?.first)
+        #expect(Set(search.swapped) == ["blt", "reuben"])
+        #expect(search.states == 10)
+        #expect(report.distinctStates == nil)
     }
 }
