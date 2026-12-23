@@ -45,7 +45,8 @@ struct DirectedReplayTests {
                                  receiver: swapRecipients ? other.receiver : message.receiver,
                                  effect: message.effect,
                                  arguments: swapRecipients ? message.arguments : other.arguments,
-                                 address: swapRecipients ? other.address : message.address)
+                                 address: swapRecipients ? other.address : message.address,
+                                 text: swapRecipients ? message.text : other.text)
                 }
                 func changed(queued: Bool, pending: Bool, delivered: Bool) throws -> [RecordedTurn] {
                     try turns.map { turn in

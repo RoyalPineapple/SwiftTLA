@@ -460,7 +460,7 @@ private func tracedSearch<Machine: StateMachine>(
         _ = try machine.matchedReachabilityProperties(checking: goals)
         guard try machine.satisfiesStateConstraint() else { continue }
         for action in try machine.actionCandidates() {
-            TraceEvent.step(id: id, action: String(describing: action)).write()
+            TraceEvent.step(id: id, action: _reportValue(action)).write()
             var context = CheckingContext(registers: registers, observations: nil, level: level)
             var successors: [Machine] = []
             _ = try machine.visitSuccessors(for: action, checking: &context) { successor in
@@ -469,7 +469,7 @@ private func tracedSearch<Machine: StateMachine>(
             }
             for successor in successors {
                 if Machine.hasActionConstraint {
-                    TraceEvent.actionConstraint(id: id, action: String(describing: action)).write()
+                    TraceEvent.actionConstraint(id: id, action: _reportValue(action)).write()
                 }
                 guard try machine.satisfiesActionConstraint(to: successor, checking: &context) else { continue }
                 try admit(successor, parent: id, action: action, level: level + 1)

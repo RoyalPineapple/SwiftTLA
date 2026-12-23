@@ -378,7 +378,10 @@ extension SwiftBackend {
                     + "swiftName: \(String(reflecting: claim.name))) { Self._readInvariant\(index)($0) }"
             case .reachable: kind = "reachable"
             case .temporal: kind = "temporal"
-            case .marked(let word, let source):
+            case .marked(let word, _, perId: true):
+                return ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
+                    + "eachId: { .\(word)($0) }) { $0.\(name(claim.name)) }"
+            case .marked(let word, let source, perId: false):
                 let start = source.map { "$0.\(name($0)), " } ?? ""
                 return ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name))) "
                     + "{ .\(word)(\(start)$0.\(name(claim.name))) }"

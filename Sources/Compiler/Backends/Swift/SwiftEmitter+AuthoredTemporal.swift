@@ -36,7 +36,7 @@ extension SwiftEmitter {
                     // An id that ever shows up as a key is later a key whose Bool is true.
                     read = "SwiftTLA.TemporalCondition.eventuallyIfEver(\(read)[\(id)] != nil, \(read)[\(id)] ?? false)"
                 } else {
-                    read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)(\(read)[\(id)] ?? false))"
+                    read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read)[\(id)])"
                 }
             } else {
                 read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read))"
@@ -72,7 +72,7 @@ extension SwiftEmitter {
         }
         let members = "_temporalMembers\(property.id.ordinal)"
         let loops = try property.bindings.map { binding in
-            "for \(binder(binding.binder)) in \(try actionDomain(binding, state: "")) {"
+            "for \(binder(binding.binder)) in SwiftTLA._claimIds(\(try actionDomain(binding, state: ""))) {"
         }.joined(separator: "\n")
         let check = """
         if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {

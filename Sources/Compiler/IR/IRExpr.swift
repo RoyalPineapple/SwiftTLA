@@ -57,6 +57,7 @@ package enum CompiledOperation: Hashable, Sendable {
     case tupleConcatenate
     case tupleRemoving
     case tuplePrefix
+    case tupleInserting
     case tupleReplacing
     case tupleSwapping
     case sequenceSelect(BinderID)
@@ -208,7 +209,7 @@ package struct IRExpr: Hashable, Sendable {
              .tupleDynamicAccess, .tupleAppend, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .sequenceSelect,
              .functionLiteral, .functionApply, .forAll, .exists, .choose, .setSum, .functionSet, .randomSubset, .letValue:
             expected = 2
-        case .ifThenElse, .tupleReplacing, .tupleSwapping, .except:
+        case .ifThenElse, .tupleInserting, .tupleReplacing, .tupleSwapping, .except:
             expected = 3
         case .recordLiteral(let fields): expected = fields.count
         case .variantLiteral(let declared):

@@ -352,7 +352,7 @@ struct Lowerer {
                     throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .binding,
                         path: "temporalProperties.\(property.name).bindings.\(binding.sourceName)",
                         expected: "a state-independent temporal domain", actual: "a domain that reads state or enabledness",
-                        nextSafeAction: "Use a constant or configured population for a temporal quantifier.")
+                        nextSafeAction: "Take the ids from a type's cases, a setting or a constant, so that every state has the same ones.")
                 }
             }
             return property.map(predicate)
@@ -1043,6 +1043,11 @@ struct Lowerer {
                     }()
                 case .except(let function, let key, let value):
                     schedule([(function, "\(path).function"), (key, "\(path).key"), (value, "\(path).value")], at: path, scope: scope, build: { .except($0[0].expression, $0[1].expression, $0[2].expression) }, on: &tasks)
+                case .tupleInserting(let sequence, let index, let value):
+                    try { () throws in
+                    schedule([(sequence, "\(path).sequence"), (index, "\(path).index"), (value, "\(path).value")], at: path, scope: scope,
+                        build: { .init(operation: .tupleInserting, children: $0.map(\.expression)) }, on: &tasks)
+                    }()
                 case .tupleReplacing(let sequence, let index, let value):
                     try { () throws in
                     schedule([(sequence, "\(path).sequence"), (index, "\(path).index"), (value, "\(path).value")], at: path, scope: scope,

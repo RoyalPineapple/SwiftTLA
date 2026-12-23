@@ -84,7 +84,8 @@ extension TotalMap: Hashable where Value: Hashable {}
 extension TotalMap: Sendable where Key: Sendable, Value: Sendable {}
 
 extension TotalMap: CustomStringConvertible {
-    public var description: String { storage.description }
+    /// The keys in order, and each value by its own name, as a report shows any dictionary.
+    public var description: String { _reportValue(storage) }
 }
 
 extension TotalMap: FormalDictionaryValue where Key: TLAValueType, Value: TLAValueType {}
