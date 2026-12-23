@@ -817,8 +817,14 @@ package struct DependencyOrder {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1990,7 +1996,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("83fa07f22a91b9eb9c2cf1b0b4caeba4b7441ea6447c7f6dac559e41cabe0ad3", _build, [])
+        return ("c20f447128899561061be5c39666b2edd2b62eff46b7807ca36ec084de6bdc96", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

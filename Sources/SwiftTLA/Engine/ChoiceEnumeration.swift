@@ -640,8 +640,14 @@ package struct ChoiceEnumeration {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1313,7 +1319,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("d87acdd76836c213a1a4f78250dd7d404fff4eb84724b2a42c793bb9b9b00136", _build, [])
+        return ("508aa42b9f53540414761edf5c3e5037bba8c6d7a0f7c89976c641dbf343ffbc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

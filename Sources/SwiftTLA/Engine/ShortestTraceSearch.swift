@@ -1092,8 +1092,14 @@ package struct ShortestTraceSearch {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -2523,7 +2529,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("552a6d0ead8c1f5dd9a69f6070c109dd26ca552777f0d9775ca00513445ae0af", _build, [])
+        return ("08f6306ca969ee4928d6b2b02fdea13e12578c20cc110f548bb1c85c097bce54", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

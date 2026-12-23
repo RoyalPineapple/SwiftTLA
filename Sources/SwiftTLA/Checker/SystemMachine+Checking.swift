@@ -69,10 +69,18 @@ extension SystemMachine {
         return result
     }
 
+    /// Starts the model from one of its initial states, each equally likely when there are several.
     public static func makeMachine(configuration: Spec.Configuration) throws -> Self {
+        var generator = SystemRandomNumberGenerator()
+        return try makeMachine(configuration: configuration, using: &generator)
+    }
+
+    /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+    public static func makeMachine(configuration: Spec.Configuration,
+                                   using generator: inout some RandomNumberGenerator) throws -> Self {
         try refuseOwnedOutputLoops()
-        return try _singleNativeOutcome(starts(configuration: configuration, pools: MemberIDPools()),
-                                        missing: .noInitialState, ambiguous: .ambiguousInitialState)
+        return try _randomNativeOutcome(starts(configuration: configuration, pools: MemberIDPools()),
+                                        missing: .noInitialState, using: &generator)
     }
 
     /// Takes the step `action` and nothing more. Several outcomes take one at random, as `send(_:)` does; `send(_:)`

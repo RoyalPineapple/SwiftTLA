@@ -1241,13 +1241,24 @@ extension SwiftEmitter {
             statements
         }
         let makeDefault: String
+        var randomStart = ""
         if model.surface.authoredStruct?.hasPreferredStart == true {
             makeDefault = "return try Self.makeMachine(\(model.surface.typeName).initial\(appendedArguments))"
         } else {
+            // A model with several starts (`#anyOf`) starts from one at random, as a step takes a `#oneOf`.
+            let labelled = arguments.isEmpty ? "" : arguments + ", "
             makeDefault = """
-            let execution = try SwiftTLA._singleNativeOutcome(
-                Self._completedInitialStates(\(unselectedArguments)) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
-            return Self(execution: execution\(appendedArguments))
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(\(labelled)using: &generator)
+            """
+            randomStart = """
+            /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+            public static func makeMachine(\(parameters.isEmpty ? "" : parameters + ", ")using generator:
+                inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+                let execution = try SwiftTLA._randomNativeOutcome(
+                    Self._completedInitialStates(\(unselectedArguments)) as [Snapshot], missing: .noInitialState, using: &generator)
+                return Self(execution: execution\(appendedArguments))
+            }
             """
         }
         var declarations = [DeclSyntax(initial)]
@@ -1266,6 +1277,7 @@ extension SwiftEmitter {
         public static func makeMachine(\(parameters)) throws -> Self {
             \(makeDefault)
         }
+        \(randomStart)
         public static func makeMachine(_ initial: State\(appendedParameters)) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
                 Self._completedInitialStates(_selectedInitial: initial as State?\(hasRandomSubset ? ", _sampleRandomSubset: false" : "")\(appendedArguments)) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)

@@ -340,6 +340,11 @@ struct FairGroupSearch {
 
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
+    private static func _swiftTLAMembersMakeNoServiceCalls() {
+        _ = TarjanSplitter._SwiftTLAHoldable.self
+        _ = GroupJudge._SwiftTLAHoldable.self
+    }
+
     public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = FairGroupSearch.State
         public typealias Action = FairGroupSearch.Action
@@ -575,8 +580,14 @@ struct FairGroupSearch {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1606,7 +1617,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("f4d26263a68a2aa72ddd043044f0c156dd4a0ffde24cca6172a3143983742673", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("7467a04f93b1b8f9e81cf8236a7a0847d8a0ada7ec151e4a3ea0209c952fbdad", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -474,8 +474,14 @@ package struct LinkedPartition {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1295,7 +1301,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("678759693f9a3bb096d9efd93ae38b8458e1c57f62037d2c97aed374ba854167", _build, [])
+        return ("66d4ada9f3671e801233f66e15a49b483df8eda8d907b7be14b2aa2effdbb84c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

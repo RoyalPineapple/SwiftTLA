@@ -714,8 +714,14 @@ package struct FairComponentVerdict {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1770,7 +1776,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("f7e56fd34931da3ef8619435d6875a65162f095e7ff3a89ee4e7e5241303b059", _build, [])
+        return ("30e6cf51593ea7f5b413096e4fca3677c3d4d6fe751cca24e421b7820913d156", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

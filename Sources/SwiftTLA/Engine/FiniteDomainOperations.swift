@@ -705,8 +705,14 @@ package struct FiniteDomainOperations {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1565,7 +1571,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("716744b62f833e13573c5501857885fa2fbb1e18acbf60839f17e30973d54178", _build, [])
+        return ("6b2329d47073c9bb2c52bf97ec17de175fcdde5289dbaccabd9039e4c59047ba", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

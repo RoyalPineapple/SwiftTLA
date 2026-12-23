@@ -673,8 +673,14 @@ package struct TemporalEvidence {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1383,7 +1389,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("b1f5ea5cd11e446eb40197b72ba948789e6fcea115b36e5b19479ad0c56cb8d8", _build, [])
+        return ("1eca63084ac268191ca4ae415e91b98b49b12dff267ff0cdbc9cf024c2190787", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

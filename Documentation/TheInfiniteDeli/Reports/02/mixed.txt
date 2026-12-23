@@ -1,40 +1,36 @@
-MixedTill violated rightSandwich.
+MixedDeli violated rightSandwich.
 
 Checked
   Claims: rightSandwich violated
-  Left out: NoQueueOverfill, NoUnacceptedMessage, allBusy, bothReady, everyBuzzerComesBack, kitchen.firstInFirstOut, rackIsTheFreeBuzzers
+  Left out: NoQueueOverfill, NoUnacceptedMessage, allBusy, bothReady, everyBuzzerComesBack, kitchen.everySlipIsCalled, kitchen.firstInFirstOut, noBuzzerTwice
   Constraints: none
-  Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak self.pickup(4), weak self.pickup(5), weak kitchen.prepare or call
+  Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak kitchen.prepare or call
   State limit: 1000000
 
-Linked members
-  kitchen · 0 local states · 0 interactions · from self.order · to receive · capacity 5 · concrete (process scheduling)
-
-Reached
-  Distinct states: 302
-  Transitions: 530
-  Depth: 8
+Reached with swaps
+  Swapping blt, grilledCheese, reuben, hotDog, keeping prepare, call, Done: 68 states, one for each family of swapped states · 117 transitions · depth 8 · for rightSandwich
+  Every claim above is unchanged by these swaps, so each result covers every state.
 
 Trace
-  0. start: kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.buzzers: [one: onRack, two: onRack, three: onRack, four: onRack, five: onRack], self.rack: [one, two, three, four, five], self.toGoWindow: []
+  0. start: counter.self.rack: [one, two, three], counter.self.toGoWindow: [], kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.rail: []
      in flight: none
-  1. self.order(item: blt) (Chapter02/MixedTill.swift:81:5): kitchen.inputs waiting: [] → [accept(number: one, item: blt)], self.buzzers: [one: onRack, two: onRack, three: onRack, four: onRack, five: onRack] → [one: out(ordered: blt), two: onRack, three: onRack, four: onRack, five: onRack], self.rack: [one, two, three, four, five] → [two, three, four, five]
+  1. self.order(item: blt) (Chapter02/MixedDeli.swift:130:5) → handle self.counterSaid (Chapter02/MixedDeli.swift:146:5) for counter.buzzer(number: one) → self: counter.self.rack: [one, two, three] → [two, three], kitchen.inputs waiting: [] → [accept(number: one, item: blt)]
      queued self.accept(number: one, item: blt) → kitchen
      in flight: self.accept(number: one, item: blt) → kitchen
-  2. self.order(item: grilledCheese) (Chapter02/MixedTill.swift:81:5): kitchen.inputs waiting: [accept(number: one, item: blt)] → [accept(number: one, item: blt), accept(number: two, item: grilledCheese)], self.buzzers: [one: out(ordered: blt), two: onRack, three: onRack, four: onRack, five: onRack] → [one: out(ordered: blt), two: out(ordered: grilledCheese), three: onRack, four: onRack, five: onRack], self.rack: [two, three, four, five] → [three, four, five]
+  2. self.order(item: grilledCheese) (Chapter02/MixedDeli.swift:130:5) → handle self.counterSaid (Chapter02/MixedDeli.swift:146:5) for counter.buzzer(number: two) → self: counter.self.rack: [two, three] → [three], kitchen.inputs waiting: [accept(number: one, item: blt)] → [accept(number: one, item: blt), accept(number: two, item: grilledCheese)]
      queued self.accept(number: two, item: grilledCheese) → kitchen
      in flight: self.accept(number: one, item: blt) → kitchen, self.accept(number: two, item: grilledCheese) → kitchen
-  3. deliver to kitchen.accept (Chapter02/MixedTill.swift:21:5): kitchen.inputs waiting: [accept(number: one, item: blt), accept(number: two, item: grilledCheese)] → [accept(number: two, item: grilledCheese)], kitchen.tickets: [] → [Ticket(number: one, item: blt)]
+  3. deliver to kitchen.accept (Chapter02/MixedDeli.swift:28:5): kitchen.inputs waiting: [accept(number: one, item: blt), accept(number: two, item: grilledCheese)] → [accept(number: two, item: grilledCheese)], kitchen.rail: [] → [Slip(number: one, item: blt)]
      delivered self.accept(number: one, item: blt) → kitchen
      in flight: self.accept(number: two, item: grilledCheese) → kitchen
-  4. deliver to kitchen.accept (Chapter02/MixedTill.swift:21:5): kitchen.inputs waiting: [accept(number: two, item: grilledCheese)] → [], kitchen.tickets: [Ticket(number: one, item: blt)] → [Ticket(number: one, item: blt), Ticket(number: two, item: grilledCheese)]
+  4. deliver to kitchen.accept (Chapter02/MixedDeli.swift:28:5): kitchen.inputs waiting: [accept(number: two, item: grilledCheese)] → [], kitchen.rail: [Slip(number: one, item: blt)] → [Slip(number: one, item: blt), Slip(number: two, item: grilledCheese)]
      delivered self.accept(number: two, item: grilledCheese) → kitchen
      in flight: none
-  5. kitchen.prepare (Chapter02/MixedTill.swift:33:5): kitchen.grill: empty → cooking(ticket: Ticket(number: one, item: blt))
+  5. kitchen.prepare (Chapter02/MixedDeli.swift:40:5): kitchen.grill: empty → cooking(slip: Slip(number: one, item: blt))
      in flight: none
-  6. kitchen.call (Chapter02/MixedTill.swift:38:5): kitchen.grill: cooking(ticket: Ticket(number: one, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(number: one, item: grilledCheese)], kitchen.tickets: [Ticket(number: one, item: blt), Ticket(number: two, item: grilledCheese)] → [Ticket(number: two, item: grilledCheese)]
-     queued kitchen.ready(number: one, item: grilledCheese) → self
-     in flight: kitchen.ready(number: one, item: grilledCheese) → self
-  7. handle self.receive (Chapter02/MixedTill.swift:90:5) for kitchen.ready(number: one, item: grilledCheese) → self: kitchen.outputs waiting: [ready(number: one, item: grilledCheese)] → [], self.toGoWindow: [] → [Sandwich(number: one, item: grilledCheese)]
-     delivered kitchen.ready(number: one, item: grilledCheese) → self
+  6. kitchen.call (Chapter02/MixedDeli.swift:45:5): kitchen.grill: cooking(slip: Slip(number: one, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(number: one, ordered: blt, made: grilledCheese)], kitchen.rail: [Slip(number: one, item: blt), Slip(number: two, item: grilledCheese)] → [Slip(number: two, item: grilledCheese)]
+     queued kitchen.ready(number: one, ordered: blt, made: grilledCheese) → self
+     in flight: kitchen.ready(number: one, ordered: blt, made: grilledCheese) → self
+  7. handle self.kitchenSaid (Chapter02/MixedDeli.swift:138:5) for kitchen.ready(number: one, ordered: blt, made: grilledCheese) → self → handle self.counterSaid (Chapter02/MixedDeli.swift:146:5) for counter.ready(number: one) → self: counter.self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: grilledCheese)], kitchen.outputs waiting: [ready(number: one, ordered: blt, made: grilledCheese)] → []
+     delivered kitchen.ready(number: one, ordered: blt, made: grilledCheese) → self
      in flight: none

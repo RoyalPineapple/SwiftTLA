@@ -2,9 +2,10 @@ import SwiftTLA
 
 /// A check that swaps values the compiler proved the model treats alike.
 ///
-/// The claims that every swap leaves unchanged are searched with swaps, one search for each set of claims that keep
-/// the same values in place. Every other claim (a claim over whole behaviors, or one that tells the values apart) is
-/// searched without swaps, as a check always did. The report puts the searches together and names each.
+/// The claims are searched with swaps, one search for each set of claims that keep the same values in place. When a
+/// claim needs a search without swaps (a claim over whole behaviors, or one that tells the values apart), the check
+/// makes that one search for every claim instead, so swapping never adds a search. Every search stops at the first
+/// violation, and no search runs after it. The report puts the searches together and names each.
 struct SwappedCheck<Machine: StateMachine> {
     let initial: [Machine]
     let claims: ClaimSelection<Machine>
@@ -14,12 +15,13 @@ struct SwappedCheck<Machine: StateMachine> {
     /// Why the searches with swaps could not stand, once `report` has run.
     private(set) var unavailable: String?
 
-    /// Nil when no checked claim can be searched with swaps.
+    /// Nil when no checked claim can be searched with swaps, or when some claim needs a search without swaps.
     init?(initial: [Machine], claims: ClaimSelection<Machine>, maximumStates: Int,
           request: @escaping (ClaimSelection<Machine>, _ stopping: Bool) -> CheckRequest<Machine>) throws {
         guard let first = initial.first else { return nil }
         let safety = Set(Machine.invariantProperties + Machine.reachabilityProperties)
-        guard let plan = ValueSymmetryPlan(try first._valueSymmetryFacts(), checking: claims.checked, safety: safety)
+        guard let plan = ValueSymmetryPlan(try first._valueSymmetryFacts(), checking: claims.checked, safety: safety),
+              plan.unswapped.isEmpty
         else { return nil }
         self.initial = initial
         self.claims = claims
@@ -30,8 +32,7 @@ struct SwappedCheck<Machine: StateMachine> {
 
     /// The report of every search, or nil when a `#choose` had two values to pick from during a search with swaps:
     /// its pick follows the order of the values, which a swap changes, so the check must search without swaps.
-    /// `rest` searches without swaps the claims no swap leaves unchanged.
-    mutating func report(rest: (ClaimSelection<Machine>, _ stopping: Bool) throws -> CheckReport) throws -> CheckReport? {
+    mutating func report() throws -> CheckReport? {
         guard let first = initial.first else { throw ExplorationError.noInitialStates }
         var parts: [CheckReport] = []
         var searches: [CheckReport.SwappedSearch] = []
@@ -51,10 +52,14 @@ struct SwappedCheck<Machine: StateMachine> {
                                   fixed: search.fixed.map(\.reportText), states: part.distinctStates,
                                   transitions: part.transitions, depth: part.depth,
                                   reachedLimit: part.outcome == .stateLimitReached))
+            if case .violated = part.outcome {
+                // The claims of the searches not run are not decided.
+                let undecided = plan.searches.dropFirst(position + 1)
+                    .flatMap { later in claims.only(later.claims).checked.map(ClaimSelection<Machine>.name) }
+                return .merging(parts, searches: searches, undecided: undecided)
+            }
         }
-        let unswapped = plan.unswapped
-        let full = unswapped.isEmpty ? nil : try rest(claims.only(unswapped), false)
-        return .merging(parts, full: full, searches: searches)
+        return .merging(parts, searches: searches)
     }
 }
 
@@ -69,15 +74,16 @@ extension TLAValue {
 }
 
 extension CheckReport {
-    /// One report of a check made of searches with swaps and, for the other claims, a search without them. The
-    /// outcome is the most serious of the searches' outcomes, with its trace.
-    static func merging(_ swapped: [CheckReport], full: CheckReport?, searches: [SwappedSearch]) -> CheckReport {
-        let parts = swapped + (full.map { [$0] } ?? [])
+    /// One report of a check made of searches with swaps. The outcome is the most serious of the searches' outcomes,
+    /// with its trace.
+    /// `undecided` names the claims of the searches the check did not make.
+    static func merging(_ parts: [CheckReport], searches: [SwappedSearch], undecided: [String] = []) -> CheckReport {
         let first = parts[0]
-        var claims: [String: ClaimResult] = [:]
+        var claims: [String: ClaimResult] = Dictionary(uniqueKeysWithValues: undecided.map { ($0, .undetermined) })
         var witnesses: [String: Trace] = [:]
         for part in parts {
-            claims.merge(part.claims) { first, _ in first }
+            // Each claim is in one search only, so no two parts decide the same claim.
+            claims.merge(part.claims) { _, found in found }
             witnesses.merge(part.witnesses) { first, _ in first }
         }
         func rank(_ outcome: Outcome) -> Int {
@@ -99,19 +105,11 @@ extension CheckReport {
         }!
         var report = CheckReport(model: first.model, outcome: deciding.outcome, claims: claims,
                                  claimsLeftOut: first.claimsLeftOut, constraintsApplied: first.constraintsApplied,
-                                 fairnessAssumed: (full ?? first).fairnessAssumed, maximumStates: first.maximumStates,
-                                 distinctStates: full?.distinctStates, transitions: full?.transitions, depth: full?.depth,
+                                 fairnessAssumed: first.fairnessAssumed, maximumStates: first.maximumStates,
+                                 distinctStates: nil, transitions: nil, depth: nil,
                                  trace: deciding.trace, witnesses: witnesses, copies: first.copies)
         report.violatedId = deciding.violatedId
         report.swappedSearches = searches
-        if let full {
-            report.recovery = full.recovery
-            report.reduction = full.reduction
-            report.reductionUnavailable = full.reductionUnavailable
-            report.linkedRoles = full.linkedRoles
-            report.exploredKeys = full.exploredKeys
-            report.replayedLinkedWitnesses = full.replayedLinkedWitnesses
-        }
         return report
     }
 }

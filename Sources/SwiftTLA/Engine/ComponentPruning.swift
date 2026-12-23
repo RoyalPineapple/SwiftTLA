@@ -730,8 +730,14 @@ package struct ComponentPruning {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1598,7 +1604,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("8c4b9ceb7dd7034e3b8882586611e9b18852d335b8f5999837777497654e7c49", _build, [])
+        return ("3707c353dfe8ba9423612285d0dd7ffe397fc47ad1f683931348f1961cf67c3a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

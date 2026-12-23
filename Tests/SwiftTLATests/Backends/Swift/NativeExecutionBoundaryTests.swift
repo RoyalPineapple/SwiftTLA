@@ -20,10 +20,9 @@ import UpstreamParity
                 #expect(machine.state.right == rhs)
             }
         }
-        do {
-            _ = try CartesianInitialSelection.Machine.makeMachine()
-            Issue.record("Multiple initial states require explicit selection")
-        } catch GeneratedMachineError.ambiguousInitialState {}
+        // With no selection, the machine starts from one of the initial states.
+        let starts = Set(try CartesianInitialSelection.Machine.initialMachines().map(\.snapshot))
+        #expect(starts.contains(try CartesianInitialSelection.Machine.makeMachine().snapshot))
         do {
             _ = try CartesianInitialSelection.Machine.makeMachine(.init(left: 9, right: 3))
             Issue.record("A selection outside the formal initial domain must fail")

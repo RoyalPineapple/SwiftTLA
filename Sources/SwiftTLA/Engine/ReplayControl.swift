@@ -845,8 +845,14 @@ package struct ReplayControl {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1904,7 +1910,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("9a818825bb8d5184772fbd398584e21480ea46a519a6fce305bf25cc04470363", _build, [])
+        return ("e8b97bfb49f3d33de8175a55ce50f3abf5071f2f3b448d37ef0fc2b9151d17cf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

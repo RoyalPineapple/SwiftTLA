@@ -16,6 +16,7 @@ public struct ProcessMacro: ProcessExpansion {}
 public struct ProcessWitnessMacro: ProcessWitnessExpansion {}
 public struct LinkedMacro: LinkedExpansion {}
 public struct OwnedMacro: OwnedExpansion {}
+public struct ServiceMacro: ServiceExpansion {}
 public struct WhenMacro: WhenExpansion {}
 public struct OneOfMacro: OneOfExpansion {}
 public struct AnyOfMacro: AnyOfExpansion {}
@@ -33,6 +34,7 @@ struct SwiftTLAModelPlugin: CompilerPlugin {
         ProcessWitnessMacro.self,
         LinkedMacro.self,
         OwnedMacro.self,
+        ServiceMacro.self,
         WhenMacro.self,
         OneOfMacro.self,
         AnyOfMacro.self,

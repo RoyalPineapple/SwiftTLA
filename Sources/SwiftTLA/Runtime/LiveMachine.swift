@@ -90,11 +90,15 @@ struct MachineRun<Machine: LiveMachine> {
     /// `GeneratedMachineError.ambiguousAction`, as the checker runs its own engine models, so a check gives the same
     /// report every time.
     let picker: ChoicePicker?
+    /// The requests the model's processes send to services, and the replies. A service call's step waits until its
+    /// reply is here; a machine with no gateway never gets one.
+    let services: ServiceCalls
 
-    init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil) {
+    init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls = ServiceCalls()) {
         order = SystemScheduling.firstOrder(count: Machine._liveInsideStepCount)
         self.held = held
         self.picker = picker
+        self.services = services
     }
 
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
@@ -117,6 +121,11 @@ struct MachineRun<Machine: LiveMachine> {
     /// in place runs on `machine` (`LiveMachine._liveTakeInPlace`); any other is computed on a copy, and the caller
     /// stores the machine after it.
     mutating func take(_ machine: inout Machine) throws -> (number: Int, taken: Taken)? {
+        // A service call's step reads its reply from the run's service calls, and asks for one when none is here.
+        try ServiceCalls.$current.withValue(services) { try takeAnswering(&machine) }
+    }
+
+    private mutating func takeAnswering(_ machine: inout Machine) throws -> (number: Int, taken: Taken)? {
         var (populations, asked) = try populations(of: machine)
         if order.count != populations.reduce(0, +) { order = SystemScheduling.firstOrder(count: populations.reduce(0, +)) }
         // Each position of `order` is one member of one inside step's population, in the order of
@@ -129,8 +138,10 @@ struct MachineRun<Machine: LiveMachine> {
             }
             guard !held.contains(number + 1) else { continue }
             if populations[number] == 1, SystemScheduling.continuesRun(taken: taken) {
+                services.reading(number + 1)
                 switch try machine._liveTakeInPlace(number + 1) {
                 case true?:
+                    services.taken(number + 1)
                     order = SystemScheduling.afterRunning(position, in: order)
                     taken += 1
                     return (number: position, taken: .inPlace)
@@ -140,6 +151,7 @@ struct MachineRun<Machine: LiveMachine> {
                     break
                 }
             }
+            services.reading(number + 1)
             if asked[number] == nil {
                 asked[number] = try ChoicePicker.$current.withValue(picker ?? ChoicePicker.never) { try machine._liveMemberOutcomes(number + 1) }
             }
@@ -147,6 +159,7 @@ struct MachineRun<Machine: LiveMachine> {
             guard !outcomes.isEmpty else { continue }
             guard SystemScheduling.continuesRun(taken: taken) else { throw MachineRunError.stillRunning(steps: taken) }
             let outcome = try pick(outcomes, missing: .noMatchingSuccessor(reason: RefusalReasons.unexplained))
+            services.taken(number + 1)
             order = SystemScheduling.afterRunning(position, in: order)
             taken += 1
             return (number: position, taken: .copy(outcome))
@@ -164,6 +177,7 @@ struct MachineRun<Machine: LiveMachine> {
         let count = system?.layout.count ?? Machine._liveInsideStepCount
         var asked: [Int: [[Outcome]]] = [:]
         for number in 0..<count {
+            services.reading(number + 1)
             asked[number] = try ChoicePicker.$current.withValue(picker ?? ChoicePicker.never) { try machine._liveMemberOutcomes(number + 1) }
         }
         let counts = (0..<count).map { asked[$0]?.count ?? 0 }
