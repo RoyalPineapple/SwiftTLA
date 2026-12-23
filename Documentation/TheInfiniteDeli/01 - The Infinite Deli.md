@@ -493,9 +493,9 @@ Each order reserves a roll, so the ticket machine can never get past 150. This t
 
 We can feed the first 150 people through the door. Everyone who pays gets a sandwich.
 
-Starting tomorrow the bakery will bring us fresh rolls all day. We can stay open. That brings back both of our problems. The ticket numbers keep getting bigger, and the line might never empty. How will we know whether *you* got served?
+Starting tomorrow the bakery will bring us fresh rolls all day. We can stay open. That brings back both of our problems. The ticket numbers keep getting bigger, and the line might never empty. How will we know whether *you* got served? And every hundred customers, somebody has to load a new roll into the ticket machine.
 
-The clerk unplugs the sign. On the counter is a charging rack with three buzzers.
+The clerk unplugs the sign. On the counter is a charging rack with three buzzers. A buzzer comes back when its sandwich goes out. Nobody has to refill anything.
 
 [Chapter 2 · The Wrong Sandwich](02%20-%20The%20Wrong%20Sandwich.md)
 
