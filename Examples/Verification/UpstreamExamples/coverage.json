@@ -3222,7 +3222,7 @@
       "path": "specifications/ewd687a",
       "name": "EWD687a: Detecting Termination in Distributed Computations",
       "audit": "Counters locally compared",
-      "gap": "Counters has exact local parity. Hosted admission, the animation configuration, and disposition of the remaining modules are open.",
+      "gap": "Counters runs the published MCEWD687a configuration unchanged. Hosted admission, the animation configuration, and disposition of the remaining modules are open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -3256,7 +3256,7 @@
         {
           "path": "specifications/ewd687a/MCEWD687a.tla",
           "role": "configured root",
-          "reason": "The stock TLC adapter binds Graphs!AreConnectedIn to the published Graphs module's finite ConnectionsIn operator. It retains the published model, constants, state constraint, and all five selected checks.",
+          "reason": "Published configuration binding. The reference run uses the pinned Community Modules release, whose Graphs override evaluates AreConnectedIn as upstream TLC does.",
           "implementations": ["Sources/UpstreamPorts/ewd687a/DijkstraScholten.swift"],
           "dispositionComplete": false
         }
