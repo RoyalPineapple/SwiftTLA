@@ -36,10 +36,9 @@ package struct DistributedReplicatedLogModel {
 
     /// `BoundedSeq(values, bound)`: every sequence of at most `bound` values.
     @TLAName("BoundedSeq") static func sequences(of values: Set<Value>, upTo bound: Int) -> Set<[Value]> {
-        guard bound > 0 else { return bound == 0 ? [[]] : [] }
-        let shorter = sequences(of: values, upTo: bound - 1)
-        let longest = shorter.filter { $0.count == bound - 1 }
-        return shorter.union(Set(longest.flatMap { sequence in values.map { sequence + [$0] } }))
+        bound < 0 ? [] : Set((0...bound).flatMap { length in
+            Set(TotalMap.all(from: 0..<length, to: values).map { choice in (0..<length).map { choice[$0] } })
+        })
     }
 
     /// `Len(LongestCommonPrefix(Range(cLogs)))`: the length of the longest prefix all logs share.
