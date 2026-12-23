@@ -207,8 +207,9 @@ struct OneStepBodyTests {
                 #expect(turn.index == index)
                 #expect(turn.method == names[index])
             }
-            // `step` reaches the successor functions through the one action router, as the checker does.
-            let step = try #require(machine.functions["step"])
+            // `_step`, which `step` runs with a picker, reaches the successor functions through the one action
+            // router, as the checker does.
+            let step = try #require(machine.functions["_step"])
             let apply = try #require(machine.functions["_applySelected"])
             let outcome = try #require(machine.functions["_sendOutcome"])
             #expect(MachineFunctions.calls(step, "_applySelected", on: nil, firstArgument: ["action"]))
