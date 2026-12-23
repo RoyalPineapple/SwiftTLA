@@ -208,7 +208,7 @@ struct AlarmHome {
     }
 
     @Action mutating func batteryWarning() throws {
-        try #when(level == 0)
+        try #when(level == 0, "The battery is not low")
         level = 1
         siren.ring()
     }
@@ -362,12 +362,12 @@ struct Hub {
     private(set) var lit = 0
 
     @Action mutating func pair(_ id: MemberID<HubLight>) throws {
-        try #when(lights[id] == nil)
+        try #when(lights[id] == nil, "That light is already paired")
         lights[id] = HubLight()
     }
 
     @Action mutating func toggle(_ id: MemberID<HubLight>) throws {
-        try #when(lights[id] != nil)
+        try #when(lights[id] != nil, "That light is not paired")
         lights[id]?.toggle()
     }
 
@@ -400,12 +400,12 @@ A missing id has no door. Inserting an existing id leaves its copy alone.
 @Linked var lights: [MemberID<HubLight>: HubLight] = [:]
 
 @Action mutating func pair(_ id: MemberID<HubLight>) throws {
-    try #when($lights[id] == nil)
+    try #when($lights[id] == nil, "That light is already paired")
     $lights.insert(HubLight(), forKey: id)
 }
 
 @Action mutating func toggle(_ id: MemberID<HubLight>) throws {
-    try #when($lights[id] != nil)
+    try #when($lights[id] != nil, "That light is not paired")
     try $lights[id]?.send(.toggle)
 }
 

@@ -323,10 +323,11 @@ public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
         return true
     }
 
-    public func selected(missing: GeneratedMachineError, ambiguous: GeneratedMachineError) throws -> Snapshot {
+    /// The one successor. `reason` says why the step was refused, for the error when there is none.
+    public func selected(reason: String) throws -> Snapshot {
         switch self {
-        case .none: throw missing
-        case .many: throw ambiguous
+        case .none: throw GeneratedMachineError.noMatchingSuccessor(reason: reason)
+        case .many: throw GeneratedMachineError.ambiguousAction
         case .one(let first): return first
         }
     }
@@ -985,6 +986,17 @@ public enum _NativeMachineOperations: Sendable {
         guard index >= 1, index <= count else {
             throw NativeMachineEvaluationError.indexOutOfBounds(index: index, count: count)
         }
+    }
+
+    /// Puts a value in at a one-based index, before the element there. The index one past the end puts the value last.
+    @inlinable
+    public static func sequenceInserting<Element: Sendable>(
+        _ sequence: [Element], at index: Int, value: Element
+    ) throws -> [Element] {
+        try checkSequenceIndex(index, count: sequence.count + 1)
+        var result = sequence
+        result.insert(value, at: index - 1)
+        return result
     }
 
     /// Replaces the element at a one-based index. An index outside the sequence is an error, as it is for a read.

@@ -43,59 +43,59 @@ public struct CameraWorkflow {
     var attempts: Range<Int> { 1..<attemptLimit + 1 }
 
     @Action mutating func start() throws {
-        try #when(phase == .starting)
+        try #when(phase == .starting, "The camera has already started")
         phase = .opening
         outputs.startCapture()
     }
 
     @Action mutating func startFailed() throws {
-        try #when(phase == .opening)
+        try #when(phase == .opening, "The camera is not opening")
         phase = .starting
     }
 
     @Action mutating func ready() throws {
-        try #when(phase == .opening)
+        try #when(phase == .opening, "The camera is not opening")
         phase = .live
     }
 
     @Action mutating func takePhoto() throws {
-        try #when(phase == .live)
+        try #when(phase == .live, "The camera is busy")
         phase = .takingPhoto
         outputs.capturePhoto()
     }
 
     @Action mutating func photoFinished() throws {
-        try #when(phase == .takingPhoto)
+        try #when(phase == .takingPhoto, "No photo is being taken")
         phase = .live
     }
 
     @Action mutating func photoFailed() throws {
-        try #when(phase == .takingPhoto)
+        try #when(phase == .takingPhoto, "No photo is being taken")
         phase = .live
     }
 
     @Action mutating func record() throws {
-        try #when(phase == .live && currentAttempt < attemptLimit)
+        try #when(phase == .live && currentAttempt < attemptLimit, "The camera is busy or out of recording attempts")
         currentAttempt += 1
         phase = .recording
         outputs.startWriter(attempt: currentAttempt)
     }
 
     @Action mutating func stopRecording() throws {
-        try #when(phase == .recording)
+        try #when(phase == .recording, "Not recording")
         phase = .stopping
         outputs.stopWriter(attempt: currentAttempt)
     }
 
     @Action mutating func cancelRecording() throws {
-        try #when(phase == .recording)
+        try #when(phase == .recording, "Not recording")
         phase = .cancelling
         outputs.stopWriter(attempt: currentAttempt)
     }
 
     @Action mutating func writerFinished(@In(\Self.attempts) attempt: Int) throws {
-        try #when(attempt == currentAttempt)
-        try #when(phase == .recording || phase == .stopping || phase == .cancelling)
+        try #when(attempt == currentAttempt, "This is not the current recording")
+        try #when(phase == .recording || phase == .stopping || phase == .cancelling, "No recording is being written")
         if phase == .cancelling {
             phase = .discarding
             outputs.discardClip(attempt: attempt)
@@ -106,15 +106,15 @@ public struct CameraWorkflow {
     }
 
     @Action mutating func writerFailed(@In(\Self.attempts) attempt: Int) throws {
-        try #when(attempt == currentAttempt)
-        try #when(phase == .recording || phase == .stopping || phase == .cancelling)
+        try #when(attempt == currentAttempt, "This is not the current recording")
+        try #when(phase == .recording || phase == .stopping || phase == .cancelling, "No recording is being written")
         phase = .discarding
         outputs.discardClip(attempt: attempt)
     }
 
     @Action mutating func saveCompleted(@In(\Self.attempts) attempt: Int, outcome: Outcome) throws {
-        try #when(attempt == currentAttempt)
-        try #when(phase == .saving)
+        try #when(attempt == currentAttempt, "This is not the current recording")
+        try #when(phase == .saving, "Nothing is being saved")
         if outcome == .succeeded {
             lastSavedAttempt = attempt
         } else {
@@ -124,8 +124,8 @@ public struct CameraWorkflow {
     }
 
     @Action mutating func discardCompleted(@In(\Self.attempts) attempt: Int, outcome: Outcome) throws {
-        try #when(attempt == currentAttempt)
-        try #when(phase == .discarding)
+        try #when(attempt == currentAttempt, "This is not the current recording")
+        try #when(phase == .discarding, "Nothing is being discarded")
         if outcome == .failed {
             lastFailedAttempt = attempt
         }
@@ -133,21 +133,21 @@ public struct CameraWorkflow {
     }
 
     @Action mutating func preview(@In(\Self.media) item: Int) throws {
-        try #when(phase == .live)
+        try #when(phase == .live, "The camera is busy")
         previewedItem = item
         phase = .reviewing
         outputs.showPreview(item: item)
     }
 
     @Action mutating func closePreview() throws {
-        try #when(phase == .reviewing)
+        try #when(phase == .reviewing, "No preview is open")
         phase = .live
         previewedItem = 0
         outputs.dismissPreview()
     }
 
     @Action mutating func deleteItem(@In(\Self.media) item: Int) throws {
-        try #when(phase == .live || phase == .reviewing)
+        try #when(phase == .live || phase == .reviewing, "The camera is busy")
         if previewedItem == item {
             phase = .live
             previewedItem = 0

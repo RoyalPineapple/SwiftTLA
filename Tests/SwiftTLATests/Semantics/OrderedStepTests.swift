@@ -144,7 +144,7 @@ import SwiftSyntax
         var machine = try OrderedBlockedModel.Machine.makeMachine()
         let before = machine.snapshot
         #expect(try machine.successors(for: .advance).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value == 0 does not hold")) {
             try machine.step(.advance)
         }
         #expect(machine.snapshot == before)

@@ -67,7 +67,7 @@ package struct GlobalFreezePolicy {
     }
 
     mutating func decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         admitted = Self.permits(firstHits: firstHits, changed: changed, level: successorLevel)
         result = admitted ? Self.recordedHits(firstHits: firstHits, containsGoal: containsGoal, level: successorLevel) : firstHits
         finished = true
@@ -645,7 +645,7 @@ package struct GlobalFreezePolicy {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -984,7 +984,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("110263b1feb79126082c081e58ff78387cbdebad147f175d1bb34a4cd073285c", _build, [])
+        return ("a1772b14b2d52cc1f0b3ebd2157b68b2cbc3a1feb530454413c02b1c11454958", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1010,7 +1010,7 @@ package struct GlobalFreezePolicy {
     }
 
     func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 }
 

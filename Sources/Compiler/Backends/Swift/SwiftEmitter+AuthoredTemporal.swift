@@ -72,7 +72,7 @@ extension SwiftEmitter {
         }
         let members = "_temporalMembers\(property.id.ordinal)"
         let loops = try property.bindings.map { binding in
-            "for \(binder(binding.binder)) in \(try actionDomain(binding, state: "")) {"
+            "for \(binder(binding.binder)) in SwiftTLA._claimIds(\(try actionDomain(binding, state: ""))) {"
         }.joined(separator: "\n")
         let check = """
         if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {

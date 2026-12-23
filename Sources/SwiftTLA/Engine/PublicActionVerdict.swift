@@ -142,7 +142,7 @@ package struct PublicActionVerdict {
     }
 
     mutating func inspect(expected: Kind, observed: Kind, matches: Bool, unchanged: Bool) throws {
-        try SwiftTLA._when(!evaluated && expected != .invalidStart)
+        try SwiftTLA._when(!evaluated && expected != .invalidStart, "!evaluated && expected != .invalidStart does not hold")
         expectedKind = expected
         observedKind = observed
         payloadMatches = matches
@@ -153,7 +153,7 @@ package struct PublicActionVerdict {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(verdict != .pending)
+        try SwiftTLA._when(verdict != .pending, "verdict != .pending does not hold")
     }
 
     var evaluatedInteractionHasAVerdict: Bool {
@@ -618,15 +618,19 @@ package struct PublicActionVerdict {
             switch action {
                 case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2, unchanged: let _unchanged_3):
             guard SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind]).contains(_expected_0) else {
-                return []
+            SwiftTLA._noteRefusal("expected is not one of its @In values")
+            return []
             }
             guard SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind]).contains(_observed_1) else {
+                SwiftTLA._noteRefusal("observed is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_2) else {
+                SwiftTLA._noteRefusal("matches is not one of its @In values")
                 return []
             }
             guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_unchanged_3) else {
+                SwiftTLA._noteRefusal("unchanged is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _expected_0: _expected_0, _observed_1: _observed_1, _matches_2: _matches_2, _unchanged_3: _unchanged_3, model: _loaded, checking: &context, visit)
@@ -755,7 +759,7 @@ package struct PublicActionVerdict {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1170,7 +1174,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("cab9d50e2cbe1a835a4724148d321add7f18beb0574f70f9283d194d80357f9c", _build, [])
+        return ("b6b3e3a969fd7996ac52f42622cd318f57e8b89bd0473be8bbd246fe9116f2d4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1197,11 +1201,11 @@ package struct PublicActionVerdict {
 
     func _swiftTLAChecks_inspect(expected: @autoclosure () -> Kind, observed: @autoclosure () -> Kind, matches: @autoclosure () -> Bool, unchanged: @autoclosure () -> Bool) throws {
         let expected = expected()
-        try SwiftTLA._when(!evaluated && expected != .invalidStart)
+        try SwiftTLA._when(!evaluated && expected != .invalidStart, "!evaluated && expected != .invalidStart does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(verdict != .pending)
+        try SwiftTLA._when(verdict != .pending, "verdict != .pending does not hold")
     }
 }
 

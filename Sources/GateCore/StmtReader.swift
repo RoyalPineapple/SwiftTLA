@@ -163,10 +163,11 @@ struct StmtReader {
         if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
 
         if let macro = expression.as(MacroExpansionExprSyntax.self), macro.macroName.text == Vocabulary.when {
-            guard macro.arguments.count == 1, let only = macro.arguments.first, only.label == nil, macro.trailingClosure == nil else {
-                throw expressions.refuse(macro, "Write `try #when(condition)`.")
+            guard let condition = Gate.whenCondition(macro) else {
+                throw expressions.refuse(macro, "Write `try #when(condition)` or `try #when(condition, \"reason\")`.")
             }
-            return [.when(try expressions.read(only.expression, &scope, expecting: .bool), at)]
+            // The reason is text for the application; the model's meaning is the condition alone.
+            return [.when(try expressions.read(condition, &scope, expecting: .bool), at)]
         }
         let namesAssert = mutations["assert"] != nil || scope.helpers.contains(where: { $0.name == "assert" })
             || scope.specializations.templates["assert"] != nil

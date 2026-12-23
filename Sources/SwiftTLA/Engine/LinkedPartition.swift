@@ -103,7 +103,7 @@ package struct LinkedPartition {
     }
 
     mutating func classify() throws {
-        try SwiftTLA._when(pc == .classify)
+        try SwiftTLA._when(pc == .classify, "pc == .classify does not hold")
         let state = next.count
         let signature = Signature(block: blocks[state], successors: continuations(state))
         let first = representatives[signature, default: state]
@@ -115,7 +115,7 @@ package struct LinkedPartition {
     }
 
     mutating func finishRound() throws {
-        try SwiftTLA._when(pc == .finishRound)
+        try SwiftTLA._when(pc == .finishRound, "pc == .finishRound does not hold")
         if blocks == next { pc = .done } else { pc = .classify }
         blocks = next
         next = []
@@ -124,7 +124,7 @@ package struct LinkedPartition {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        try SwiftTLA._when(pc == .done, "pc == .done does not hold")
     }
 
     var phaseMatchesRows: Bool {
@@ -742,7 +742,7 @@ package struct LinkedPartition {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1267,7 +1267,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("001091de0bd595bb44033addf0307fcb6a668d06401433afbbb84da2873d0178", _build, [])
+        return ("ed84aee49fb049799ebaebc7dd1bd890628b1f08b94d92053caaaaa66505ffcc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1293,15 +1293,15 @@ package struct LinkedPartition {
     }
 
     func _swiftTLAChecks_classify() throws {
-        try SwiftTLA._when(pc == .classify)
+        try SwiftTLA._when(pc == .classify, "pc == .classify does not hold")
     }
 
     func _swiftTLAChecks_finishRound() throws {
-        try SwiftTLA._when(pc == .finishRound)
+        try SwiftTLA._when(pc == .finishRound, "pc == .finishRound does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(pc == .done)
+        try SwiftTLA._when(pc == .done, "pc == .done does not hold")
     }
 }
 

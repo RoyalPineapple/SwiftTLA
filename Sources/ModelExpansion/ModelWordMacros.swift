@@ -78,6 +78,7 @@ package enum ModelWord: String, CaseIterable, Sendable {
     }
 
     fileprivate func expression(of node: some FreestandingMacroExpansionSyntax) -> ExprSyntax {
+        if self == .when { return "SwiftTLA._when(\(raw: WhenReason.arguments(node.arguments)))" }
         guard self == .choose else { return "SwiftTLA._\(raw: rawValue)(\(node.arguments.trimmed))" }
         let members = node.arguments.first
         let test = node.trailingClosure.map { ExprSyntax($0) } ?? node.arguments.dropFirst().first?.expression

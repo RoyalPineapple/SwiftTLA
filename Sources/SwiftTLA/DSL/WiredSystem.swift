@@ -233,7 +233,7 @@ public protocol _SystemOutputProbe {
 /// `record(value: 2)`.
 @_documentation(visibility: internal)
 public func _systemPassthroughDescription(_ name: String, _ action: some Sendable) -> String {
-    let text = String(describing: action)
+    let text = _reportValue(action)
     guard let open = text.firstIndex(of: "(") else { return name }
     return name + text[open...]
 }

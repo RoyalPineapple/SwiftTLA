@@ -231,7 +231,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let before = aligned(queues, to: wires)
         let routed = try Spec.route(settled.requests, onto: before, wires: wires)
         guard SystemScheduling.admits(before: before.map(\.count), after: routed.queues.map(\.count),
-                                      capacities: wires.map(\.capacity)) else { return nil }
+                                      capacities: wires.map(\.capacity)) else {
+            RefusalReasons.note("A wire this step sends on is full")
+            return nil
+        }
         return (Self(members: members, queues: routed.queues, configuration: snapshot.configuration), routed.outputs)
     }
 

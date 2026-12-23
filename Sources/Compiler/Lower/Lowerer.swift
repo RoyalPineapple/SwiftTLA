@@ -1043,6 +1043,11 @@ struct Lowerer {
                     }()
                 case .except(let function, let key, let value):
                     schedule([(function, "\(path).function"), (key, "\(path).key"), (value, "\(path).value")], at: path, scope: scope, build: { .except($0[0].expression, $0[1].expression, $0[2].expression) }, on: &tasks)
+                case .tupleInserting(let sequence, let index, let value):
+                    try { () throws in
+                    schedule([(sequence, "\(path).sequence"), (index, "\(path).index"), (value, "\(path).value")], at: path, scope: scope,
+                        build: { .init(operation: .tupleInserting, children: $0.map(\.expression)) }, on: &tasks)
+                    }()
                 case .tupleReplacing(let sequence, let index, let value):
                     try { () throws in
                     schedule([(sequence, "\(path).sequence"), (index, "\(path).index"), (value, "\(path).value")], at: path, scope: scope,

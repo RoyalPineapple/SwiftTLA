@@ -871,6 +871,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let role: String
     let checksDeadlock: Bool
     let hasProcess: Bool
+    /// The formal name of each of the member's actions, by the name its author wrote.
+    let inputNames: [String: String]
     /// The member's claims, as the system names them.
     let properties: [Spec.Property]
     let invariantProperties: [Spec.Property]
@@ -933,6 +935,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         self.role = role
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
+        inputNames = Machine._inputNames
         isCopies = true
         provider = Machine.self as? any LinkedProvider.Type
         // Defer the lookup until after Spec.members has finished initialization.
@@ -1160,6 +1163,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         self.role = role
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
+        inputNames = Machine._inputNames
         insideStepCount = Machine._systemInsideStepCount
         isLinked = linked
         isCopies = false
@@ -1561,8 +1565,8 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     ) -> Self {
         Self(property: property, name: name, kind: .temporalPerId { model in
             let keys = try holds(model).keys
-            return keys.map { key in (_reportValue(key), key) }.sorted { _reportOrder($0.0, $1.0) }.map { id, key in
-                (id: id, formula: { model in
+            return _claimIds(keys).map { key in
+                (id: _reportValue(key), formula: { model in
                     let current = try holds(model)
                     precondition(current.count == keys.count, "The ids of '\(name)' must be the same in every state.")
                     return word(current[key])

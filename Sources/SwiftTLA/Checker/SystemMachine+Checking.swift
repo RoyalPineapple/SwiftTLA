@@ -193,7 +193,7 @@ extension SystemMachine {
         for (index, member) in members.enumerated() {
             if let call = try member.formalCall(snapshot.members[index], action) { return call }
         }
-        throw GeneratedMachineError.noMatchingSuccessor
+        throw GeneratedMachineError.noMatchingSuccessor(reason: "No part of the model takes \(action)")
     }
 
     // MARK: Claims
@@ -437,7 +437,7 @@ extension SystemMachine {
         var fields = try members.indices.flatMap { try members[$0].fields(snapshot.members[$0]) }
         for (position, wire) in Self.wires(for: snapshot.members).enumerated() {
             let name = wire.path(in: members) + (wire.carried == nil ? ".outputs" : ".inputs")
-            let waiting = try snapshot.queues[position].map { try wire.message($0, in: members).label }
+            let waiting = try snapshot.queues[position].map { try wire.message($0, in: members).text }
             fields.append((name: name + " waiting", value: "[" + waiting.joined(separator: ", ") + "]"))
         }
         return fields
@@ -449,8 +449,8 @@ extension SystemMachine {
         let members = Spec.members
         var parts = try members.indices.flatMap { try members[$0].describe(snapshot.members[$0], prefix) }
         for (position, wire) in wires(for: snapshot.members).enumerated() where !snapshot.queues[position].isEmpty {
-            parts.append(prefix + wire.senderRole(in: members) + "." + wire.effect + " waits: "
-                + snapshot.queues[position].map(\.signature).joined(separator: ", "))
+            let messages = try snapshot.queues[position].map { try wire.message($0, in: members).text }
+            parts.append(prefix + wire.path(in: members) + " waits: " + messages.joined(separator: ", "))
         }
         return parts
     }

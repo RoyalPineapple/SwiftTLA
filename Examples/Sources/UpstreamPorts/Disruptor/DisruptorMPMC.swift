@@ -15,7 +15,7 @@ package struct DisruptorMPMCModel {
     /// A buffer slot: empty (upstream NULL) until a writer stores a sequence number in it.
     package enum Slot: Hashable, Sendable {
         case empty
-        case written(sequence: Int)
+        case written(Int)
     }
     package struct Buffer: Hashable, Sendable {
         package var slots: TotalMap<Int, Slot>
@@ -25,9 +25,6 @@ package struct DisruptorMPMCModel {
     package struct ReadPosition: Hashable, Sendable {
         package let reader: ThreadID
         package let sequence: Int
-    }
-    package enum Phase: String, CaseIterable {
-        case advance = "Advance", access = "Access"
     }
 
     @TLAName("Writers") package let writers: Set<ThreadID>
@@ -42,10 +39,8 @@ package struct DisruptorMPMCModel {
     private(set) package var published: TotalMap<Int, Bool>
     @TLAName("read") private(set) package var readPosition: TotalMap<ThreadID, Int>
     private(set) package var consumed: TotalMap<ThreadID, [Int]>
-    @TLAName("pc") private(set) package var phase: TotalMap<ThreadID, Phase>
 
     var indices: Range<Int> { 0..<bufferSize }
-    var threads: Set<ThreadID> { writers.union(readers) }
     var subjects: Set<ReadPosition> {
         Set(readers.flatMap { reader in
             (0..<maxPublished).map { sequence in ReadPosition(reader: reader, sequence: sequence) }
@@ -66,7 +61,6 @@ package struct DisruptorMPMCModel {
         published = TotalMap(keys: 0..<bufferSize, repeating: false)
         readPosition = TotalMap(keys: readers, repeating: -1)
         consumed = TotalMap(keys: readers, repeating: [Int]())
-        phase = TotalMap(keys: writers.union(readers), repeating: Phase.advance)
     }
 
     @Assumption var validThreads: Bool {
@@ -88,32 +82,45 @@ package struct DisruptorMPMCModel {
         return bits[Self.indexOf(sequence, size: size)] == (lap % 2 == 0)
     }
 
-    @TLAName("BeginWrite") @Action mutating func beginWrite(@In(\Self.writers) writer: ThreadID) throws {
+    /// Claims the next slot and writes it, then publishes it. Upstream promises the writer nothing.
+    @TLAName("Writer") @Process
+    private static func writer(@In(\Self.writers) writer: ThreadID) async throws {
+        while true {
+            try await beginWrite(writer)
+            try await endWrite(writer)
+        }
+    }
+
+    /// Reads each published slot in turn. Upstream makes both steps weakly fair, as an unmarked process is.
+    @TLAName("Reader") @Process
+    private static func reader(@In(\Self.readers) reader: ThreadID) async throws {
+        while true {
+            try await beginRead(reader)
+            try await endRead(reader)
+        }
+    }
+
+    @TLAName("BeginWrite") @Unfair @Step private mutating func beginWrite(_ writer: ThreadID) throws {
         let sequence = nextSequence
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
         try #when(readers.allSatisfy { reader in readPosition[reader] >= sequence - bufferSize })
-        try #when(phase[writer] == .advance)
         claimedSequence[writer] = sequence
-        phase[writer] = .access
         buffer.writers[slotIndex].insert(writer)
-        buffer.slots[slotIndex] = .written(sequence: sequence)
+        buffer.slots[slotIndex] = .written(sequence)
         nextSequence += 1
     }
 
-    @TLAName("EndWrite") @Action mutating func endWrite(@In(\Self.writers) writer: ThreadID) throws {
+    @TLAName("EndWrite") @Unfair @Step private mutating func endWrite(_ writer: ThreadID) {
         let sequence = claimedSequence[writer]
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        try #when(phase[writer] == .access)
-        phase[writer] = .advance
         buffer.writers[slotIndex].remove(writer)
         published[slotIndex] = !published[slotIndex]
     }
 
-    @Fair(.each) @TLAName("BeginRead") @Action mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
+    @TLAName("BeginRead") @Step private mutating func beginRead(_ reader: ThreadID) throws {
         let sequence = readPosition[reader] + 1
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        try #when(phase[reader] == .advance && Self.isPublished(sequence, size: bufferSize, bits: published))
-        phase[reader] = .access
+        try #when(Self.isPublished(sequence, size: bufferSize, bits: published))
         buffer.readers[slotIndex].insert(reader)
         // The published guard means a writer has filled the slot, so it is never empty here.
         switch buffer.slots[slotIndex] {
@@ -122,11 +129,9 @@ package struct DisruptorMPMCModel {
         }
     }
 
-    @Fair(.each) @TLAName("EndRead") @Action mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
+    @TLAName("EndRead") @Step private mutating func endRead(_ reader: ThreadID) {
         let sequence = readPosition[reader] + 1
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        try #when(phase[reader] == .access)
-        phase[reader] = .advance
         buffer.readers[slotIndex].remove(reader)
         readPosition[reader] = sequence
     }
@@ -145,7 +150,7 @@ package struct DisruptorMPMCModel {
                 buffer.readers[index].isSubset(of: readers) && buffer.writers[index].isSubset(of: writers)
             }
             && nextSequence >= 0 && Set(claimedSequence.keys) == writers && Set(published.keys) == Set(indices)
-            && Set(readPosition.keys) == readers && Set(phase.keys) == threads && Set(consumed.keys) == readers
+            && Set(readPosition.keys) == readers && Set(consumed.keys) == readers
             && readers.allSatisfy { reader in consumed[reader].allSatisfy { sequence in sequence >= 0 } }
     }
 

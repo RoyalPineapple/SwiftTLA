@@ -163,112 +163,112 @@ struct ExplorationControl {
     var positiveBudget: Bool { budget > 0 }
 
     mutating func admitInitial() throws {
-        try SwiftTLA._when(phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget))
+        try SwiftTLA._when(phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget), "phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget) does not hold")
         discovered += 1
     }
 
     mutating func initialOverBudget() throws {
-        try SwiftTLA._when(phase == .admitting && discovered == budget)
+        try SwiftTLA._when(phase == .admitting && discovered == budget, "phase == .admitting && discovered == budget does not hold")
         phase = .done
         outcome = .stateLimit
     }
 
     mutating func initialViolation() throws {
-        try SwiftTLA._when(phase == .admitting)
+        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
         phase = .done
         outcome = .violation
     }
 
     mutating func initialReachability() throws {
-        try SwiftTLA._when(phase == .admitting)
+        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
         phase = .done
         outcome = .reachability
     }
 
     mutating func initialEvaluationFailure() throws {
-        try SwiftTLA._when(phase == .admitting)
+        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
         phase = .done
         outcome = .evaluationFailure
     }
 
     mutating func finishAdmission() throws {
-        try SwiftTLA._when(phase == .admitting && discovered > 0)
+        try SwiftTLA._when(phase == .admitting && discovered > 0, "phase == .admitting && discovered > 0 does not hold")
         phase = .expanding
     }
 
     mutating func noInitialStates() throws {
-        try SwiftTLA._when(phase == .admitting && discovered == 0)
+        try SwiftTLA._when(phase == .admitting && discovered == 0, "phase == .admitting && discovered == 0 does not hold")
         phase = .done
         outcome = .noInitialStates
     }
 
     mutating func startLayer() throws {
         try SwiftTLA._when(phase == .expanding && !visiting
-                    && head == layerEnd && head < discovered)
+                    && head == layerEnd && head < discovered, "phase == .expanding && !visiting && head == layerEnd && head < discovered does not hold")
         level += 1
         layerStart = head
         layerEnd = discovered
     }
 
     mutating func takeSource() throws {
-        try SwiftTLA._when(phase == .expanding && !visiting && head < layerEnd)
+        try SwiftTLA._when(phase == .expanding && !visiting && head < layerEnd, "phase == .expanding && !visiting && head < layerEnd does not hold")
         head += 1
         visiting = true
     }
 
     mutating func discoverSuccessor() throws {
-        try SwiftTLA._when(phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget))
+        try SwiftTLA._when(phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget), "phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget) does not hold")
         discovered += 1
     }
 
     mutating func successorOverBudget() throws {
-        try SwiftTLA._when(phase == .expanding && visiting && discovered == budget)
+        try SwiftTLA._when(phase == .expanding && visiting && discovered == budget, "phase == .expanding && visiting && discovered == budget does not hold")
         phase = .done
         outcome = .stateLimit
         visiting = false
     }
 
     mutating func successorViolation() throws {
-        try SwiftTLA._when(phase == .expanding && visiting)
+        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
         phase = .done
         outcome = .violation
         visiting = false
     }
 
     mutating func successorReachability() throws {
-        try SwiftTLA._when(phase == .expanding && visiting)
+        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
         phase = .done
         outcome = .reachability
         visiting = false
     }
 
     mutating func successorEvaluationFailure() throws {
-        try SwiftTLA._when(phase == .expanding && visiting)
+        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
         phase = .done
         outcome = .evaluationFailure
         visiting = false
     }
 
     mutating func recordEvaluationFailure() throws {
-        try SwiftTLA._when(phase != .done && !failureRecorded)
+        try SwiftTLA._when(phase != .done && !failureRecorded, "phase != .done && !failureRecorded does not hold")
         failureRecorded = true
     }
 
     mutating func finishSource() throws {
-        try SwiftTLA._when(phase == .expanding && visiting)
+        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
         visiting = false
     }
 
     mutating func exhaust() throws {
         try SwiftTLA._when(phase == .expanding && !visiting && head == discovered
-                    && !failureRecorded)
+                    && !failureRecorded, "phase == .expanding && !visiting && head == discovered && !failureRecorded does not hold")
         phase = .done
         outcome = .exhausted
     }
 
     mutating func exhaustAfterFailure() throws {
         try SwiftTLA._when(phase == .expanding && !visiting
-                    && head == discovered && failureRecorded)
+                    && head == discovered && failureRecorded, "phase == .expanding && !visiting && head == discovered && failureRecorded does not hold")
         phase = .done
         outcome = .evaluationFailure
     }
@@ -1623,7 +1623,7 @@ struct ExplorationControl {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -2241,7 +2241,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("5939b115b90a76d56049e81caa50191639904527c2db2ce02927b476d1eafe4c", _build, [])
+        return ("26c37dbb9a031a27f070f560ca8972edaed4e3cfdda4b2a47bd25e853d579107", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2267,78 +2267,78 @@ struct ExplorationControl {
     }
 
     func _swiftTLAChecks_admitInitial() throws {
-        try SwiftTLA._when(phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget))
+        try SwiftTLA._when(phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget), "phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget) does not hold")
     }
 
     func _swiftTLAChecks_initialOverBudget() throws {
-        try SwiftTLA._when(phase == .admitting && discovered == budget)
+        try SwiftTLA._when(phase == .admitting && discovered == budget, "phase == .admitting && discovered == budget does not hold")
     }
 
     func _swiftTLAChecks_initialViolation() throws {
-        try SwiftTLA._when(phase == .admitting)
+        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
     }
 
     func _swiftTLAChecks_initialReachability() throws {
-        try SwiftTLA._when(phase == .admitting)
+        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
     }
 
     func _swiftTLAChecks_initialEvaluationFailure() throws {
-        try SwiftTLA._when(phase == .admitting)
+        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
     }
 
     func _swiftTLAChecks_finishAdmission() throws {
-        try SwiftTLA._when(phase == .admitting && discovered > 0)
+        try SwiftTLA._when(phase == .admitting && discovered > 0, "phase == .admitting && discovered > 0 does not hold")
     }
 
     func _swiftTLAChecks_noInitialStates() throws {
-        try SwiftTLA._when(phase == .admitting && discovered == 0)
+        try SwiftTLA._when(phase == .admitting && discovered == 0, "phase == .admitting && discovered == 0 does not hold")
     }
 
     func _swiftTLAChecks_startLayer() throws {
         try SwiftTLA._when(phase == .expanding && !visiting
-                && head == layerEnd && head < discovered)
+                && head == layerEnd && head < discovered, "phase == .expanding && !visiting && head == layerEnd && head < discovered does not hold")
     }
 
     func _swiftTLAChecks_takeSource() throws {
-        try SwiftTLA._when(phase == .expanding && !visiting && head < layerEnd)
+        try SwiftTLA._when(phase == .expanding && !visiting && head < layerEnd, "phase == .expanding && !visiting && head < layerEnd does not hold")
     }
 
     func _swiftTLAChecks_discoverSuccessor() throws {
-        try SwiftTLA._when(phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget))
+        try SwiftTLA._when(phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget), "phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget) does not hold")
     }
 
     func _swiftTLAChecks_successorOverBudget() throws {
-        try SwiftTLA._when(phase == .expanding && visiting && discovered == budget)
+        try SwiftTLA._when(phase == .expanding && visiting && discovered == budget, "phase == .expanding && visiting && discovered == budget does not hold")
     }
 
     func _swiftTLAChecks_successorViolation() throws {
-        try SwiftTLA._when(phase == .expanding && visiting)
+        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
     }
 
     func _swiftTLAChecks_successorReachability() throws {
-        try SwiftTLA._when(phase == .expanding && visiting)
+        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
     }
 
     func _swiftTLAChecks_successorEvaluationFailure() throws {
-        try SwiftTLA._when(phase == .expanding && visiting)
+        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
     }
 
     func _swiftTLAChecks_recordEvaluationFailure() throws {
-        try SwiftTLA._when(phase != .done && !failureRecorded)
+        try SwiftTLA._when(phase != .done && !failureRecorded, "phase != .done && !failureRecorded does not hold")
     }
 
     func _swiftTLAChecks_finishSource() throws {
-        try SwiftTLA._when(phase == .expanding && visiting)
+        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
     }
 
     func _swiftTLAChecks_exhaust() throws {
         try SwiftTLA._when(phase == .expanding && !visiting && head == discovered
-                && !failureRecorded)
+                && !failureRecorded, "phase == .expanding && !visiting && head == discovered && !failureRecorded does not hold")
     }
 
     func _swiftTLAChecks_exhaustAfterFailure() throws {
         try SwiftTLA._when(phase == .expanding && !visiting
-                && head == discovered && failureRecorded)
+                && head == discovered && failureRecorded, "phase == .expanding && !visiting && head == discovered && failureRecorded does not hold")
     }
 }
 

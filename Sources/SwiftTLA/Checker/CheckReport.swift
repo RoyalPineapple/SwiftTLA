@@ -67,14 +67,15 @@ public func _reportValue(_ value: Any) -> String {
     case .collection:
         return "[" + mirror.children.map { _reportValue($0.value) }.joined(separator: ", ") + "]"
     case .set:
-        return "[" + mirror.children.map { _reportValue($0.value) }.sorted(by: _reportOrder).joined(separator: ", ") + "]"
+        return "[" + _reportSorted(mirror.children.map(\.value), by: { $0 }).map(_reportValue).joined(separator: ", ") + "]"
     case .dictionary:
-        let pairs = mirror.children.compactMap { child -> String? in
+        let pairs = mirror.children.compactMap { child -> (key: Any, value: Any)? in
             let pair = Array(Mirror(reflecting: child.value).children)
-            guard pair.count == 2 else { return nil }
-            return _reportValue(pair[0].value) + ": " + _reportValue(pair[1].value)
+            return pair.count == 2 ? (pair[0].value, pair[1].value) : nil
         }
-        return pairs.isEmpty ? "[:]" : "[" + pairs.sorted(by: _reportOrder).joined(separator: ", ") + "]"
+        guard !pairs.isEmpty else { return "[:]" }
+        return "[" + _reportSorted(pairs, by: \.key).map { _reportValue($0.key) + ": " + _reportValue($0.value) }
+            .joined(separator: ", ") + "]"
     case .tuple:
         return "(" + fields(mirror.children) + ")"
     case .enum where !(value is CustomStringConvertible):
@@ -88,11 +89,35 @@ public func _reportValue(_ value: Any) -> String {
     }
 }
 
+/// The items in the order a report shows them: a `CaseIterable` id in the order its type lists its cases, a number by
+/// value, and anything else by its text.
+private func _reportSorted<Item>(_ items: [Item], by id: (Item) -> Any) -> [Item] {
+    func positions<Cases: CaseIterable>(_: Cases.Type) -> [AnyHashable: Int] {
+        Dictionary(Cases.allCases.enumerated().compactMap { position, value in
+            (value as? AnyHashable).map { ($0, position) }
+        }) { first, _ in first }
+    }
+    let listed = items.first.flatMap { type(of: id($0)) as? any CaseIterable.Type }.map { positions($0) } ?? [:]
+    return items.map { item in
+        let id = id(item)
+        return (position: (id as? AnyHashable).flatMap { listed[$0] } ?? .max, text: _reportValue(id), item: item)
+    }.sorted { lhs, rhs in
+        lhs.position != rhs.position ? lhs.position < rhs.position : _reportOrder(lhs.text, rhs.text)
+    }.map(\.item)
+}
+
 /// Numbers by value, so `2` comes before `10`; anything else by its text.
-func _reportOrder(_ lhs: String, _ rhs: String) -> Bool {
+private func _reportOrder(_ lhs: String, _ rhs: String) -> Bool {
     func number(_ text: String) -> Int? { Int(text.prefix { $0 == "-" || $0.isNumber }) }
     if let left = number(lhs), let right = number(rhs), left != right { return left < right }
     return lhs < rhs
+}
+
+/// The ids of a claim made for each id, in one order. Two sets with the same members can list them in different
+/// orders, and a report finds the failing id by its position.
+@_documentation(visibility: internal)
+public func _claimIds<Ids: Sequence>(_ ids: Ids) -> [Ids.Element] {
+    _reportSorted(Array(ids)) { $0 }
 }
 
 /// How a native check identifies states during search.

@@ -130,7 +130,7 @@ enum CheckReportText {
     }
 
     private static func message(_ item: RecordedTurn.Message) -> String {
-        "\(item.sender).\(item.label) → \(item.receiver)"
+        "\(item.sender).\(item.text) → \(item.receiver)"
     }
 
     static func whole(_ state: [String: String]) -> String {
