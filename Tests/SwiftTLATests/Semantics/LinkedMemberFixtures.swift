@@ -2,8 +2,13 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// A bell that rings up to twice.
-@TLAModel(outputs: LinkedBellOut.self)
+@TLAModel
 struct LinkedBell {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case ring
+    }
+
     private(set) var rings = 0
 
     @Action mutating func press() throws {
@@ -13,14 +18,14 @@ struct LinkedBell {
     }
 }
 
-@Outputs
-enum LinkedBellOut: Hashable, Sendable {
-    case ring
-}
-
 /// A chime that counts the rings it heard and says so.
-@TLAModel(outputs: LinkedChimeOut.self)
+@TLAModel
 struct LinkedChime {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case chimed(count: Int)
+    }
+
     private(set) var heard = 0
     private(set) var accepted = 0
 
@@ -33,15 +38,15 @@ struct LinkedChime {
     }
 }
 
-@Outputs
-enum LinkedChimeOut: Hashable, Sendable {
-    case chimed(count: Int)
-}
-
 /// The bell is owned: its ring is taken inside the step of the press. The chime is linked: the ring is sent through its
 /// door and waits, the chime hears it later, on its own, and its answer comes back later still.
-@TLAModel(outputs: LinkedChimeOut.self)
+@TLAModel
 struct LinkedDoorbell {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case chimed(count: Int)
+    }
+
     @Owned private(set) var bell = LinkedBell()
     @Linked var chime = LinkedChime()
     private(set) var confirmed = 0
@@ -52,14 +57,14 @@ struct LinkedDoorbell {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: LinkedBellOut) throws {
+    private mutating func bellSaid(_ output: LinkedBell.Output) throws {
         switch output {
         case .ring: try $chime.send(.hear)
         }
     }
 
     @Outputs(of: \Self.$chime)
-    private mutating func chimeSaid(_ output: LinkedChimeOut) {
+    private mutating func chimeSaid(_ output: LinkedChime.Output) {
         switch output {
         case .chimed(let count):
             deliveries += 1
@@ -73,8 +78,13 @@ struct LinkedDoorbell {
 
 /// The same two members, both owned: the ring is heard inside the step of the press, and the chime's answer leaves
 /// the doorbell in that step.
-@TLAModel(outputs: LinkedChimeOut.self)
+@TLAModel
 struct OwnedDoorbell {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case chimed(count: Int)
+    }
+
     @Owned private(set) var bell = LinkedBell()
     @Owned private(set) var chime = LinkedChime()
 
@@ -83,14 +93,14 @@ struct OwnedDoorbell {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: LinkedBellOut) throws {
+    private mutating func bellSaid(_ output: LinkedBell.Output) throws {
         switch output {
         case .ring: try chime.hear()
         }
     }
 
     @Outputs(of: \Self.chime)
-    private mutating func chimeSaid(_ output: LinkedChimeOut) {
+    private mutating func chimeSaid(_ output: LinkedChime.Output) {
         switch output {
         case .chimed(let count): outputs.chimed(count: count)
         }
@@ -98,8 +108,13 @@ struct OwnedDoorbell {
 }
 
 /// A model with a linked member, held as an owned member: its linked member stays in flight in the model holding it.
-@TLAModel(outputs: LinkedChimeOut.self)
+@TLAModel
 struct LinkedDoorbellHouse {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case chimed(count: Int)
+    }
+
     @Owned private(set) var door = LinkedDoorbell()
 
     @Action mutating func press() throws {
@@ -107,7 +122,7 @@ struct LinkedDoorbellHouse {
     }
 
     @Outputs(of: \Self.door)
-    private mutating func doorSaid(_ output: LinkedChimeOut) {
+    private mutating func doorSaid(_ output: LinkedDoorbell.Output) {
         switch output {
         case .chimed(let count): outputs.chimed(count: count)
         }
@@ -115,8 +130,13 @@ struct LinkedDoorbellHouse {
 }
 
 /// `LinkedDoorbell` with room for two messages in the chime's inbox and two in its outbox.
-@TLAModel(outputs: LinkedChimeOut.self)
+@TLAModel
 struct RoomyLinkedDoorbell {
+    @Outputs
+    enum Output: Hashable, Sendable {
+        case chimed(count: Int)
+    }
+
     @Owned private(set) var bell = LinkedBell()
     @Linked(capacity: 2) var chime = LinkedChime()
     private(set) var confirmed = 0
@@ -127,14 +147,14 @@ struct RoomyLinkedDoorbell {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: LinkedBellOut) throws {
+    private mutating func bellSaid(_ output: LinkedBell.Output) throws {
         switch output {
         case .ring: try $chime.send(.hear)
         }
     }
 
     @Outputs(of: \Self.$chime)
-    private mutating func chimeSaid(_ output: LinkedChimeOut) {
+    private mutating func chimeSaid(_ output: LinkedChime.Output) {
         switch output {
         case .chimed(let count):
             deliveries += 1

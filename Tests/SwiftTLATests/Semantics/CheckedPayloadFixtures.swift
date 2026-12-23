@@ -1,13 +1,13 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs enum Parcel: Sendable {
-    case send(items: [Int])
-    case finish
-}
-
-@TLAModel(outputs: Parcel.self)
+@TLAModel
 struct ParcelSender {
+    @Outputs enum Output: Sendable {
+        case send(items: [Int])
+        case finish
+    }
+
     private(set) var sent = false
 
     @Action mutating func send(reverse: Bool) throws {
@@ -18,12 +18,12 @@ struct ParcelSender {
     }
 }
 
-@Outputs enum Shipment: Sendable {
-    case dispatched(batch: BatchSender.Batch)
-}
-
-@TLAModel(outputs: Shipment.self)
+@TLAModel
 struct BatchSender {
+    @Outputs enum Output: Sendable {
+        case dispatched(batch: BatchSender.Batch)
+    }
+
     struct Batch: Hashable, Sendable {
         let items: [Int]
     }
@@ -39,13 +39,13 @@ struct BatchSender {
     }
 }
 
-@Outputs enum CollectionsOutput: Sendable {
-    case share(members: Set<Int>, words: [Int: String], packet: CollectionsSender.Packet, status: CollectionsSender.Status?)
-    case done
-}
-
-@TLAModel(outputs: CollectionsOutput.self)
+@TLAModel
 struct CollectionsSender {
+    @Outputs enum Output: Sendable {
+        case share(members: Set<Int>, words: [Int: String], packet: CollectionsSender.Packet, status: CollectionsSender.Status?)
+        case done
+    }
+
     enum Packet: Hashable, Sendable {
         case data(items: [Int])
         case empty
@@ -64,12 +64,12 @@ struct CollectionsSender {
     }
 }
 
-@Outputs enum EmptyOutput: Sendable {
-    case empty(items: [Int], names: [Int: String], status: EmptySender.Status?)
-}
-
-@TLAModel(outputs: EmptyOutput.self)
+@TLAModel
 struct EmptySender {
+    @Outputs enum Output: Sendable {
+        case empty(items: [Int], names: [Int: String], status: EmptySender.Status?)
+    }
+
     enum Status: String, NoneEncodedOptionalElement, Sendable { case ready }
     private(set) var sent = false
 
@@ -100,7 +100,7 @@ struct OwnedParcelQueue {
     }
 
     @Outputs(of: \Self.sender)
-    private mutating func senderSaid(_ output: Parcel) {
+    private mutating func senderSaid(_ output: ParcelSender.Output) {
         switch output {
         case .send(let items): receiver.record(items: items)
         case .finish: break
@@ -119,7 +119,7 @@ struct LinkedParcelQueue {
     }
 
     @Outputs(of: \Self.sender)
-    private mutating func senderSaid(_ output: Parcel) throws {
+    private mutating func senderSaid(_ output: ParcelSender.Output) throws {
         switch output {
         case .send(let items): try $receiver.send(.record(items: items))
         case .finish: break

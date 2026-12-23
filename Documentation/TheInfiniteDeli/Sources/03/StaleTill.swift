@@ -2,15 +2,14 @@ import DeliMenu
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs
-enum Notice: Hashable, Sendable {
-    case taken(number: Buzzer, item: MenuItem)
-    case ranOut(item: MenuItem)
-    case restocked
-}
-
-@TLAModel(outputs: Notice.self)
+@TLAModel
 struct StaleInventory {
+    @Outputs
+    enum Notice: Hashable, Sendable {
+        case taken(number: Buzzer, item: MenuItem)
+        case ranOut(item: MenuItem)
+        case restocked
+    }
     private(set) var onHand: TotalMap<MenuItem, Int> = TotalMap(repeating: 1)
 
     @Action mutating func take(number: Buzzer, item: MenuItem) {
@@ -38,8 +37,15 @@ struct StaleInventory {
     }
 }
 
-@TLAModel(outputs: Counter.self)
+@TLAModel
 struct StaleTill {
+    @Outputs
+    enum Counter: Hashable, Sendable {
+        case soldOut(item: MenuItem)
+        case buzzer(number: Buzzer)
+        case ready(number: Buzzer)
+        case sandwich(item: MenuItem)
+    }
     @Linked(capacity: 5) var kitchen = Kitchen()
     @Linked(capacity: 5) var inventory = StaleInventory()
 
@@ -80,7 +86,7 @@ struct StaleTill {
     }
 
     @Outputs(of: \Self.$inventory)
-    private mutating func hear(_ notice: Notice) throws {
+    private mutating func hear(_ notice: StaleInventory.Notice) throws {
         switch notice {
         case .taken(let number, let item):
             try $kitchen.send(.accept(number: number, item: item))
@@ -92,7 +98,7 @@ struct StaleTill {
     }
 
     @Outputs(of: \Self.$kitchen)
-    private mutating func receive(_ call: Call) {
+    private mutating func receive(_ call: Kitchen.Call) {
         switch call {
         case .ready(let number, let item):
             toGoWindow.insert(Sandwich(number: number, item: item))

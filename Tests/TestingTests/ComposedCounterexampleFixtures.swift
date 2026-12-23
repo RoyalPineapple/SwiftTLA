@@ -1,10 +1,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs enum ChimeReply { case heard(count: Int) }
-
-@TLAModel(outputs: ChimeReply.self)
+@TLAModel
 struct DoubleChime {
+    @Outputs enum Output { case heard(count: Int) }
+
     private(set) var heard = 0
 
     @Action mutating func hear() throws {
@@ -24,14 +24,14 @@ struct BrokenDoorbell {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: DoorbellOut) throws {
+    private mutating func bellSaid(_ output: DoorbellButton.Output) throws {
         switch output {
         case .ring: try $chime.send(.hear)
         }
     }
 
     @Outputs(of: \Self.$chime)
-    private mutating func chimeSaid(_ output: ChimeReply) {
+    private mutating func chimeSaid(_ output: DoubleChime.Output) {
         switch output {
         case .heard(let count): confirmed = count
         }
@@ -40,10 +40,10 @@ struct BrokenDoorbell {
     @Invariant var oneChimePerRing: Bool { confirmed <= bell.presses }
 }
 
-@Outputs enum LeaseReply { case accepted }
-
-@TLAModel(outputs: LeaseReply.self)
+@TLAModel
 struct LeasePeer {
+    @Outputs enum Output { case accepted }
+
     private(set) var ownsLease = false
 
     @Action mutating func grant() throws {
@@ -68,14 +68,14 @@ struct SplitLease {
     }
 
     @Outputs(of: \Self.$left)
-    private mutating func leftSaid(_ reply: LeaseReply) {
+    private mutating func leftSaid(_ reply: LeasePeer.Output) {
         switch reply {
         case .accepted: leftAccepted = true
         }
     }
 
     @Outputs(of: \Self.$right)
-    private mutating func rightSaid(_ reply: LeaseReply) {
+    private mutating func rightSaid(_ reply: LeasePeer.Output) {
         switch reply {
         case .accepted: rightAccepted = true
         }
@@ -85,11 +85,10 @@ struct SplitLease {
     @Invariant var exclusive: Bool { !leftAccepted || !rightAccepted }
 }
 
-@Outputs enum RetryRequest { case ping }
-@Outputs enum RetryReply { case pong }
-
-@TLAModel(outputs: RetryRequest.self)
+@TLAModel
 struct RetryingClient {
+    @Outputs enum Output { case ping }
+
     @Temporal var finishes: TemporalProperty { .leadsTo(waiting, !waiting) }
     private(set) var waiting = false
 
@@ -104,8 +103,10 @@ struct RetryingClient {
     }
 }
 
-@TLAModel(outputs: RetryReply.self)
+@TLAModel
 struct ReplyingServer {
+    @Outputs enum Output { case pong }
+
     private(set) var received = false
 
     @Action mutating func reply() throws {
@@ -127,14 +128,14 @@ struct EndlessRetry {
     }
 
     @Outputs(of: \Self.$client)
-    private mutating func clientSaid(_ output: RetryRequest) throws {
+    private mutating func clientSaid(_ output: RetryingClient.Output) throws {
         switch output {
         case .ping: try $server.send(.reply)
         }
     }
 
     @Outputs(of: \Self.$server)
-    private mutating func serverSaid(_ output: RetryReply) throws {
+    private mutating func serverSaid(_ output: ReplyingServer.Output) throws {
         switch output {
         case .pong: try $client.send(.acknowledge)
         }
@@ -150,10 +151,10 @@ struct Entrance {
     }
 }
 
-@Outputs enum PacketOutput { case packet(value: Int) }
-
-@TLAModel(outputs: PacketOutput.self)
+@TLAModel
 struct PacketSource {
+    @Outputs enum Output { case packet(value: Int) }
+
     let value: Int
     private(set) var sent = false
 
@@ -190,15 +191,17 @@ struct ConfiguredLink {
     }
 
     @Outputs(of: \Self.sender)
-    private mutating func senderSaid(_ output: PacketOutput) throws {
+    private mutating func senderSaid(_ output: PacketSource.Output) throws {
         switch output {
         case .packet(let value): try $sink.send(.record(value: value))
         }
     }
 }
 
-@TLAModel(outputs: RetryRequest.self)
+@TLAModel
 struct EchoPeer {
+    @Outputs enum Output { case ping }
+
     private(set) var started = false
 
     /// Takes every `begin`: a refused one would fail `NoUnacceptedMessage`.
@@ -221,7 +224,7 @@ struct EchoLink {
     }
 
     @Outputs(of: \Self.$peer)
-    private mutating func peerSaid(_ output: RetryRequest) {
+    private mutating func peerSaid(_ output: EchoPeer.Output) {
         switch output {
         case .ping: echoed = true
         }
@@ -251,7 +254,7 @@ struct UnreliableDoorbell {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: DoorbellOut) throws {
+    private mutating func bellSaid(_ output: DoorbellButton.Output) throws {
         switch output {
         case .ring: try $chime.send(.hear)
         }
@@ -264,14 +267,14 @@ struct InterruptedVisit {
     @Owned private(set) var chime = DoubleChime()
 
     @Outputs(of: \Self.$visit)
-    private mutating func visitSaid(_ output: VisitOut) throws {
+    private mutating func visitSaid(_ output: FinishingVisit.Output) throws {
         switch output {
         case .arrived: try chime.hear()
         }
     }
 
     @Outputs(of: \Self.chime)
-    private mutating func chimeSaid(_ output: ChimeReply) {
+    private mutating func chimeSaid(_ output: DoubleChime.Output) {
         switch output {
         case .heard: break
         }
@@ -291,14 +294,14 @@ struct OwnedCascade {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: DoorbellOut) throws {
+    private mutating func bellSaid(_ output: DoorbellButton.Output) throws {
         switch output {
         case .ring: try chime.hear()
         }
     }
 
     @Outputs(of: \Self.chime)
-    private mutating func chimeSaid(_ output: ChimeReply) {
+    private mutating func chimeSaid(_ output: DoubleChime.Output) {
         switch output {
         case .heard(let count): confirmed = count
         }
@@ -315,14 +318,14 @@ struct VisitRelay {
     @Linked var peer = LeasePeer()
 
     @Outputs(of: \Self.$visit)
-    private mutating func visitSaid(_ output: VisitOut) throws {
+    private mutating func visitSaid(_ output: FinishingVisit.Output) throws {
         switch output {
         case .arrived: try $peer.send(.grant)
         }
     }
 
     @Outputs(of: \Self.$peer)
-    private mutating func peerSaid(_ reply: LeaseReply) {
+    private mutating func peerSaid(_ reply: LeasePeer.Output) {
         switch reply {
         case .accepted: accepted = true
         }
@@ -343,10 +346,10 @@ struct LinkedEntrance {
     }
 }
 
-@Outputs enum BatchReply: Sendable { case echoed(items: [Int]) }
-
-@TLAModel(outputs: BatchReply.self)
+@TLAModel
 struct BatchEcho {
+    @Outputs enum Output: Sendable { case echoed(items: [Int]) }
+
     private(set) var received: [Int] = []
 
     @Action mutating func echo(@In(Set<[Int]>([[1, 2], [2, 1]])) items: [Int]) {
@@ -368,7 +371,7 @@ struct BatchRoundTrip {
     }
 
     @Outputs(of: \Self.$peer)
-    private mutating func peerSaid(_ output: BatchReply) {
+    private mutating func peerSaid(_ output: BatchEcho.Output) {
         switch output {
         case .echoed(let items): reply = items
         }
@@ -377,8 +380,10 @@ struct BatchRoundTrip {
     @Invariant var noReply: Bool { reply == [] }
 }
 
-@TLAModel(outputs: DoorbellOut.self)
+@TLAModel
 struct TwoRings {
+    @Outputs enum Output: Hashable, Sendable { case ring }
+
     private(set) var rang = false
 
     @Action mutating func press() throws {
@@ -402,14 +407,14 @@ struct TwoRingCascade {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: DoorbellOut) throws {
+    private mutating func bellSaid(_ output: TwoRings.Output) throws {
         switch output {
         case .ring: try chime.hear()
         }
     }
 
     @Outputs(of: \Self.chime)
-    private mutating func chimeSaid(_ output: ChimeReply) {
+    private mutating func chimeSaid(_ output: DoubleChime.Output) {
         switch output {
         case .heard(let count): confirmed = count
         }

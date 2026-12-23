@@ -4,11 +4,10 @@ import SwiftTLAMacros
 // A borrower asks a lending desk for a book. The desk lends while it is open and recalls the book when it closes.
 // Each lending model holds the desk and the borrower as members; the claim over both is the model's own.
 
-@Outputs enum DeskOut: Hashable, Sendable { case lend, recall, notice }
-@Outputs enum BorrowerOut: Hashable, Sendable { case request, dropOff }
-
-@TLAModel(outputs: BorrowerOut.self)
+@TLAModel
 struct LendingBorrower {
+    @Outputs enum Output: Hashable, Sendable { case request, dropOff }
+
     enum Phase: String, CaseIterable, FiniteTLAValueDomain {
         case idle, waiting, holding
         static var defaultValue: Self { .idle }
@@ -42,8 +41,10 @@ struct LendingBorrower {
 
 /// The desk takes every message: opening an open desk or closing a closed one changes nothing. A desk that refused a
 /// message would fail `NoUnacceptedMessage`, as the forgetful desk does.
-@TLAModel(outputs: DeskOut.self)
+@TLAModel
 struct RecallingDesk {
+    @Outputs enum Output: Hashable, Sendable { case lend, recall, notice }
+
     fileprivate(set) var isOpen = false
 
     @Action mutating func open() {
@@ -70,8 +71,10 @@ struct RecallingDesk {
 }
 
 /// THE SEEDED DEFECT: the same desk, but `close` does not recall the book. Alone it passes its own checks.
-@TLAModel(outputs: DeskOut.self)
+@TLAModel
 struct ForgetfulDesk {
+    @Outputs enum Output: Hashable, Sendable { case lend, recall, notice }
+
     fileprivate(set) var isOpen = false
 
     @Action mutating func open() throws {
@@ -96,12 +99,12 @@ struct ForgetfulDesk {
     @Reachable var canOpen: Bool { isOpen }
 }
 
-@Outputs enum LendingOut: Hashable, Sendable { case lend, notice, dropOff }
-
 /// The desk and the borrower checked together. The desk is linked: what the counter sends it waits at its door, and
 /// what it says waits for the counter. When no message waits, a borrower who is not idle needs a delivered loan without a later closure notice.
-@TLAModel(outputs: LendingOut.self)
+@TLAModel
 struct LendingCounter {
+    @Outputs enum Output: Hashable, Sendable { case lend, notice, dropOff }
+
     @Linked(capacity: 2) var desk = RecallingDesk()
     @Owned private(set) var borrower = LendingBorrower()
     private(set) var loanOutstanding = false
@@ -123,7 +126,7 @@ struct LendingCounter {
     }
 
     @Outputs(of: \Self.borrower)
-    private mutating func borrowerSaid(_ output: BorrowerOut) throws {
+    private mutating func borrowerSaid(_ output: LendingBorrower.Output) throws {
         switch output {
         case .request: try $desk.send(.requested)
         case .dropOff: outputs.dropOff()
@@ -132,7 +135,7 @@ struct LendingCounter {
 
     /// A closing desk says two things at once: its queue holds two.
     @Outputs(of: \Self.$desk)
-    private mutating func deskSaid(_ output: DeskOut) {
+    private mutating func deskSaid(_ output: RecallingDesk.Output) {
         switch output {
         case .lend:
             loanOutstanding = true
@@ -157,8 +160,10 @@ struct LendingCounter {
 }
 
 /// The same counter with the desk that forgets to recall.
-@TLAModel(outputs: LendingOut.self)
+@TLAModel
 struct ForgetfulLendingCounter {
+    @Outputs enum Output: Hashable, Sendable { case lend, notice, dropOff }
+
     @Linked(capacity: 2) var desk = ForgetfulDesk()
     @Owned private(set) var borrower = LendingBorrower()
     private(set) var loanOutstanding = false
@@ -180,7 +185,7 @@ struct ForgetfulLendingCounter {
     }
 
     @Outputs(of: \Self.borrower)
-    private mutating func borrowerSaid(_ output: BorrowerOut) throws {
+    private mutating func borrowerSaid(_ output: LendingBorrower.Output) throws {
         switch output {
         case .request: try $desk.send(.requested)
         case .dropOff: outputs.dropOff()
@@ -189,7 +194,7 @@ struct ForgetfulLendingCounter {
 
     /// A closing desk says two things at once: its queue holds two.
     @Outputs(of: \Self.$desk)
-    private mutating func deskSaid(_ output: DeskOut) {
+    private mutating func deskSaid(_ output: ForgetfulDesk.Output) {
         switch output {
         case .lend:
             loanOutstanding = true
@@ -208,10 +213,10 @@ struct ForgetfulLendingCounter {
     }
 }
 
-@Outputs enum RallyOut: Hashable, Sendable { case ball }
-
-@TLAModel(outputs: RallyOut.self)
+@TLAModel
 struct RallyServer {
+    @Outputs enum Output: Hashable, Sendable { case ball }
+
     fileprivate(set) var serves = 0
 
     @Action mutating func serve() throws {
@@ -225,8 +230,10 @@ struct RallyServer {
     }
 }
 
-@TLAModel(outputs: RallyOut.self)
+@TLAModel
 struct RallyReturner {
+    @Outputs enum Output: Hashable, Sendable { case ball }
+
     fileprivate(set) var ready = true
 
     @Action mutating func hit() throws {
@@ -255,14 +262,14 @@ struct StuckRally {
     }
 
     @Outputs(of: \Self.$server)
-    private mutating func serverSaid(_ output: RallyOut) throws {
+    private mutating func serverSaid(_ output: RallyServer.Output) throws {
         switch output {
         case .ball: try $returner.send(.hit)
         }
     }
 
     @Outputs(of: \Self.$returner)
-    private mutating func returnerSaid(_ output: RallyOut) throws {
+    private mutating func returnerSaid(_ output: RallyReturner.Output) throws {
         switch output {
         case .ball: try $server.send(.hit)
         }

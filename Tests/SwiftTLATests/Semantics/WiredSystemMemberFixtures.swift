@@ -4,12 +4,10 @@ import SwiftTLAMacros
 // The members of the wired systems in `WiredSystemFixtures.swift`: ordinary models at file scope, in a file of their
 // own. A system names each one by its type.
 
-@Outputs enum PhoneOut: Hashable, Sendable { case pairRequest }
-@Outputs enum DeviceOut: Hashable, Sendable { case check, accepted, refused }
-@Outputs enum ServerOut: Hashable, Sendable { case allowed, denied }
-
-@TLAModel(outputs: PhoneOut.self)
+@TLAModel
 struct Phone {
+    @Outputs enum Output: Hashable, Sendable { case pairRequest }
+
     enum PhoneState: String, CaseIterable, FiniteTLAValueDomain {
         case idle, waiting, paired
         static var defaultValue: Self { .idle }
@@ -35,8 +33,10 @@ struct Phone {
     }
 }
 
-@TLAModel(outputs: DeviceOut.self)
+@TLAModel
 struct Device {
+    @Outputs enum Output: Hashable, Sendable { case check, accepted, refused }
+
     enum DeviceState: String, CaseIterable, FiniteTLAValueDomain {
         case free, checking, bound
         static var defaultValue: Self { .free }
@@ -64,8 +64,10 @@ struct Device {
     }
 }
 
-@TLAModel(outputs: ServerOut.self)
+@TLAModel
 struct Server {
+    @Outputs enum Output: Hashable, Sendable { case allowed, denied }
+
     fileprivate(set) var blocked = false
 
     @Action mutating func block() {
@@ -81,10 +83,10 @@ struct Server {
     }
 }
 
-@Outputs enum MeterOut: Hashable, Sendable { case reading(value: Int) }
-
-@TLAModel(outputs: MeterOut.self)
+@TLAModel
 struct ReadingMeter {
+    @Outputs enum Output: Hashable, Sendable { case reading(value: Int) }
+
     fileprivate(set) var ticks = 0
 
     @Action mutating func tick() throws {
@@ -105,10 +107,10 @@ struct ReadingLog {
     }
 }
 
-@Outputs enum BellOut: Hashable, Sendable { case ring }
-
-@TLAModel(outputs: BellOut.self)
+@TLAModel
 struct Bell {
+    @Outputs enum Output: Hashable, Sendable { case ring }
+
     fileprivate(set) var presses = 0
 
     @Action mutating func press() throws {

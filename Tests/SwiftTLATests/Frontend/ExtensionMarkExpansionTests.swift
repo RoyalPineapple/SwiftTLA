@@ -30,15 +30,18 @@ struct ExtensionMarkExpansionTests {
         }
     }
 
-    @Test("An outputs enum in an extension still expands")
-    func outputsEnumAccepted() throws {
+    @Test("An outputs enum in an extension is refused: it belongs inside its model's struct")
+    func outputsEnumInExtensionRefused() throws {
         let tree = Parser.parse(source: "extension Counter {\n    @Outputs enum Said: Hashable, Sendable { case ticked }\n}")
         let extended = try #require(tree.statements.first?.item.as(ExtensionDeclSyntax.self))
         let declaration = try #require(extended.memberBlock.members.first?.decl)
         let attribute = try #require(declaration.as(EnumDeclSyntax.self)?.attributes.first?.as(AttributeSyntax.self))
         let context = BasicMacroExpansionContext(lexicalContext: declaration.allMacroLexicalContexts())
-        #expect(throws: Never.self) {
+        do {
             _ = try MacroExpansionHost.FormalNameMacro.expansion(of: attribute, providingPeersOf: declaration, in: context)
+            Issue.record("An @Outputs enum in an extension expanded")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.message.contains("Declare the @Outputs enum 'Said' inside its @TLAModel struct"))
         }
     }
 }

@@ -3,8 +3,8 @@ import Testing
 
 struct MemberTemporalGateTests {
     static let kitchen = """
-        @Outputs enum Call: Sendable { case ready(buzzer: Int) }
-        @TLAModel(outputs: Call.self) struct Kitchen {
+        @TLAModel struct Kitchen {
+            @Outputs enum Call: Sendable { case ready(buzzer: Int) }
             private(set) var tickets: [Int] = START
             @Action mutating func accept(@In(1...2) buzzer: Int) { tickets.append(buzzer) }
             @Process private mutating func cook() async throws {
@@ -22,7 +22,7 @@ struct MemberTemporalGateTests {
             private(set) var called = 0
             @Action mutating func order(@In(1...2) buzzer: Int) throws { try $kitchen.send(.accept(buzzer: buzzer)) }
             @Outputs(of: \\Self.$kitchen)
-            private mutating func receive(_ call: Call) {
+            private mutating func receive(_ call: Kitchen.Call) {
                 switch call {
                 case .ready(let buzzer): called = buzzer
                 }

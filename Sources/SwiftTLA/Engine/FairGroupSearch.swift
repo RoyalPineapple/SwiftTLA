@@ -10,6 +10,67 @@
 /// decides one group in one step. The caller removes edges it does not allow before it numbers the graph, and
 /// numbers each state's edges in the order the checker walks them, which fixes the order of the groups.
 struct FairGroupSearch {
+    enum Output: Hashable, Sendable {
+        case found(fair: [Set<Int>], rejected: [Set<Int>])
+    }
+
+    nonisolated struct OutputRequests: SwiftTLA.WiredEffects {
+        init() {
+        }
+        /// The family's effects, as a wire of a system names one: `.name`.
+        struct Effect: Sendable {
+            private init() {
+            }
+            static var `found`: Effect {
+                Effect()
+            }
+        }
+        /// Every effect of the family, one associated type each. A system declares a type of this protocol for
+        /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
+        /// Swift names an effect the wiring leaves out.
+        protocol _EveryEffect {
+            associatedtype `found`: SwiftTLA.SystemNameMark
+        }
+        /// The values each effect carries, in order, for the wires of a system.
+        @dynamicMemberLookup
+        struct _Payload {
+            init() {
+            }
+            func `found`(_: [Set<Int>], _: [Set<Int>]) {
+            }
+            subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
+                SwiftTLA.SystemNoPayload()
+            }
+        }
+        typealias Declaration = Output
+        /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
+        /// action of the model holding it calls requests as itself.
+        struct _ModelBinding {
+            private let _requester: SwiftTLA.TLAValue.IntegerLiteralType
+            private let _arriving: [SwiftTLA.TransitionEffectObservation]?
+            init(_requester: SwiftTLA.TLAValue.IntegerLiteralType, arriving: [SwiftTLA.TransitionEffectObservation]?) {
+                self._requester = _requester
+                self._arriving = arriving
+            }
+            struct _Request {
+                let wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType
+            }
+            @discardableResult func `found`(`fair` _arg0: [Set<Int>], `rejected` _arg1: [Set<Int>]) -> _Request {
+        let request = SwiftTLA.TransitionEffectObservation(Output.`found`(fair: _arg0, rejected: _arg1), named: "found",
+            fields: [.init("fair", _arg0), .init("rejected", _arg1)])
+        return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
+            }
+        }
+        static func _output(_ request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+            try request.value(as: Output.self)
+        }
+        static func describe(_ request: SwiftTLA.TransitionEffectObservation) throws -> SwiftTLA.TLAValue.StringLiteralType {
+            SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
+        }
+        static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
+            "622b17983820261d5c5e1862affcadfceb1bd0799da19d45adc3f7c7116d7782"
+        }
+    }
     enum Phase: String, CaseIterable, Sendable {
         case ready, searching, done
 
@@ -149,12 +210,12 @@ struct FairGroupSearch {
             try judge.judge(next)
         }
     }
-    private mutating func splitterSaid(_ output: TarjanSplitterOutput) {
+    private mutating func splitterSaid(_ output: TarjanSplitter.Output) {
         switch output {
         case .split(let groups): waiting = groups + waiting
         }
     }
-    private mutating func judgeSaid(_ output: GroupJudgeOutput) {
+    private mutating func judgeSaid(_ output: GroupJudge.Output) {
         switch output {
         case .fair(let group): fair.append(group)
         case .unfair(let group): rejected.append(group)
@@ -242,7 +303,7 @@ struct FairGroupSearch {
             self.rejected = rejected
         }
 
-        public typealias Effects = FairGroupSearchOutputRequests
+        public typealias Effects = OutputRequests
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.waiting: .init(swiftName: "waiting", formalName: "waiting"), \State.retry: .init(swiftName: "retry", formalName: "retry"), \State.fair: .init(swiftName: "fair", formalName: "fair"), \State.rejected: .init(swiftName: "rejected", formalName: "rejected")]
@@ -269,8 +330,8 @@ struct FairGroupSearch {
         }
     }
 
-    private var outputs: FairGroupSearchOutputRequests._ModelBinding {
-        let _: FairGroupSearchOutputRequests.Declaration.Type = FairGroupSearchOutput.self
+    private var outputs: OutputRequests._ModelBinding {
+        let _: OutputRequests.Declaration.Type = Output.self
         return .init(_requester: _swiftTLARequester, arriving: _swiftTLAArriving)
     }
 
@@ -284,7 +345,7 @@ struct FairGroupSearch {
         public typealias Configuration = FairGroupSearch.Configuration
         public typealias Effects = FairGroupSearch.Effects
         fileprivate static var _configurationIdentity: String {
-            "b64a760cf27216292f32d7289b3cd67d42a8d67638132df4bd1a5fa0cb4c65c4"
+            "0c25887ea6ae154f9a981c17603f015099b90d06a9d132a5833b816dd0001e1a"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
@@ -321,16 +382,18 @@ struct FairGroupSearch {
             [:]
         }
         public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-            guard let record = FairGroupSearch._swiftTLAValueSymmetry else {
-                return .unknown
-            }
-            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("ready"), SwiftTLA.TLAValue.string("searching"), SwiftTLA.TLAValue.string("done")],
+            fixed: [0],
+            claims: [:],
+            choosesAmong: false, isSymmetric: true,
+            settings: [])], texts: ["done", "findFairGroups", "found", "judgeNext", "ready", "searching"])
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "FairGroupSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "b64a760cf27216292f32d7289b3cd67d42a8d67638132df4bd1a5fa0cb4c65c4"
+            "0c25887ea6ae154f9a981c17603f015099b90d06a9d132a5833b816dd0001e1a"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -422,8 +485,8 @@ struct FairGroupSearch {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["findFairGroups": .init(file: "FairGroupSearch.swift", line: 54, column: 5, endLine: 58, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
-                "judgeNext": .init(file: "FairGroupSearch.swift", line: 64, column: 5, endLine: 77, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift")]
+            ["findFairGroups": .init(file: "FairGroupSearch.swift", line: 57, column: 5, endLine: 61, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
+                "judgeNext": .init(file: "FairGroupSearch.swift", line: 67, column: 5, endLine: 80, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -761,10 +824,10 @@ struct FairGroupSearch {
         public mutating func step(_ action: Action) throws {
             try _applySelected(action)
         }
-        public typealias Output = FairGroupSearchOutputRequests.Declaration
+        public typealias Output = OutputRequests.Declaration
         @_documentation(visibility: internal)
         public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-            try FairGroupSearchOutputRequests._output(_request)
+            try OutputRequests._output(_request)
         }
         @_documentation(visibility: internal)
         public var _liveState: State {
@@ -791,7 +854,7 @@ struct FairGroupSearch {
             }
         }
         public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-            try snapshot._value__swiftTLA_effects_5.map(FairGroupSearchOutputRequests.describe)
+            try snapshot._value__swiftTLA_effects_5.map(OutputRequests.describe)
         }
         private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
             snapshot._value__swiftTLA_effects_5
@@ -858,7 +921,7 @@ struct FairGroupSearch {
             }
         }
         public typealias SystemModel = FairGroupSearch
-        public typealias SystemEffects = FairGroupSearchOutputRequests
+        public typealias SystemEffects = OutputRequests
         @_documentation(visibility: internal)
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["findFairGroups": "findFairGroups", "judgeNext": "judgeNext"]
@@ -971,7 +1034,7 @@ struct FairGroupSearch {
         }
     }
 
-    public typealias Effects = FairGroupSearchOutputRequests.Declaration
+    public typealias Effects = OutputRequests.Declaration
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
     /// steps (a delivery, or a turn of a member's process) can run. Read in a claim; the machine's `isIdle`
@@ -1308,12 +1371,12 @@ struct FairGroupSearch {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, TarjanSplitter.Machine.self,
-                    method: "splitterSaid", location: .init(file: "FairGroupSearch.swift", line: 79, column: 5, endLine: 84, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
+                    method: "splitterSaid", location: .init(file: "FairGroupSearch.swift", line: 82, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`splitterSaid`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 2, GroupJudge.Machine.self,
-                    method: "judgeSaid", location: .init(file: "FairGroupSearch.swift", line: 86, column: 5, endLine: 95, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
+                    method: "judgeSaid", location: .init(file: "FairGroupSearch.swift", line: 89, column: 5, endLine: 98, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`judgeSaid`(_output))
                     })
@@ -1486,7 +1549,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("30f5f49a08017c372971029d95d867d651d943a5458555cb2be5a902ee3074fe", _build + ":" + FairGroupSearchOutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("10c93bd32d3c03e573b5fbd84e495e4fe7e8accdf3624742b89477bcdf3ed9b9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1496,7 +1559,7 @@ struct FairGroupSearch {
             model: "FairGroupSearch",
             outputs: ["found"],
             actions: ["findFairGroups": .init(emits: [], calls: [.init(member: "splitter", action: "split")]), "judgeNext": .init(emits: ["found"], calls: [.init(member: "judge", action: "judge"), .init(member: "splitter", action: "split")])],
-            handlers: [.init(member: "splitter", method: "splitterSaid", arms: [.init(cases: ["split"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 82)]), .init(member: "judge", method: "judgeSaid", arms: [.init(cases: ["fair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 89), .init(cases: ["unfair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 90), .init(cases: ["retry"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 91)])],
+            handlers: [.init(member: "splitter", method: "splitterSaid", arms: [.init(cases: ["split"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 85)]), .init(member: "judge", method: "judgeSaid", arms: [.init(cases: ["fair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 92), .init(cases: ["unfair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 93), .init(cases: ["retry"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 94)])],
             members: ["judge": {
                         GroupJudge._swiftTLAOutputGraph
                     }, "splitter": {
@@ -1507,18 +1570,18 @@ struct FairGroupSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairGroupSearch.swift:FairGroupSearch:1b491b3dbe005c54")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairGroupSearch.swift:FairGroupSearch:d65e165d2e11feea")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["FairGroupSearch.swift:FairGroupSearch:1b491b3dbe005c54"]
+        return records["FairGroupSearch.swift:FairGroupSearch:d65e165d2e11feea"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("FairGroupSearch", "1b491b3dbe005c54")
+        ("FairGroupSearch", "d65e165d2e11feea")
     }
 
     func _swiftTLAChecks_findFairGroups() throws {
@@ -1544,68 +1607,6 @@ struct FairGroupSearch {
         default:
             []
         }
-    }
-}
-
-enum FairGroupSearchOutput: Hashable, Sendable {
-    case found(fair: [Set<Int>], rejected: [Set<Int>])
-}
-
-nonisolated struct FairGroupSearchOutputRequests: SwiftTLA.WiredEffects {
-    init() {
-    }
-    /// The family's effects, as a wire of a system names one: `.name`.
-    struct Effect: Sendable {
-        private init() {
-        }
-        static var `found`: Effect {
-            Effect()
-        }
-    }
-    /// Every effect of the family, one associated type each. A system declares a type of this protocol for
-    /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
-    /// Swift names an effect the wiring leaves out.
-    protocol _EveryEffect {
-        associatedtype `found`: SwiftTLA.SystemNameMark
-    }
-    /// The values each effect carries, in order, for the wires of a system.
-    @dynamicMemberLookup
-    struct _Payload {
-        init() {
-        }
-        func `found`(_: [Set<Int>], _: [Set<Int>]) {
-        }
-        subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
-            SwiftTLA.SystemNoPayload()
-        }
-    }
-    typealias Declaration = FairGroupSearchOutput
-    /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
-    /// action of the model holding it calls requests as itself.
-    struct _ModelBinding {
-        private let _requester: SwiftTLA.TLAValue.IntegerLiteralType
-        private let _arriving: [SwiftTLA.TransitionEffectObservation]?
-        init(_requester: SwiftTLA.TLAValue.IntegerLiteralType, arriving: [SwiftTLA.TransitionEffectObservation]?) {
-            self._requester = _requester
-            self._arriving = arriving
-        }
-        struct _Request {
-            let wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType
-        }
-        @discardableResult func `found`(`fair` _arg0: [Set<Int>], `rejected` _arg1: [Set<Int>]) -> _Request {
-    let request = SwiftTLA.TransitionEffectObservation(FairGroupSearchOutput.`found`(fair: _arg0, rejected: _arg1), named: "found",
-        fields: [.init("fair", _arg0), .init("rejected", _arg1)])
-    return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
-        }
-    }
-    static func _output(_ request: SwiftTLA.TransitionEffectObservation) throws -> FairGroupSearchOutput {
-        try request.value(as: FairGroupSearchOutput.self)
-    }
-    static func describe(_ request: SwiftTLA.TransitionEffectObservation) throws -> SwiftTLA.TLAValue.StringLiteralType {
-        SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
-    }
-    static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-        "23898a9d3375ada251ea43ad3980a35c7a9eb1bf1ca3b373d1d2a59e26106aa7"
     }
 }
 

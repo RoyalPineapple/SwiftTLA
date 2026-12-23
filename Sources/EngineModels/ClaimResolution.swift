@@ -3,8 +3,12 @@ import SwiftTLAMacros
 
 /// Keep the caller's stop rules for the entire candidate. A finding and a request to
 /// stop are different things. The driver records all findings as it observes them.
-@TLAModel(outputs: ReviewDecision.self)
+@TLAModel
 struct ClaimResolution {
+    @Outputs enum Output: Hashable, Sendable {
+        case violation, goal, keepGoing
+    }
+
     private(set) var stopOnViolation = false
     private(set) var stopOnReachability = false
     private(set) var pending = false
@@ -27,8 +31,4 @@ struct ClaimResolution {
             outputs.keepGoing()
         }
     }
-}
-
-@Outputs enum ReviewDecision: Hashable, Sendable {
-    case violation, goal, keepGoing
 }

@@ -3,8 +3,12 @@ import SwiftTLAMacros
 
 /// One active candidate per worker. The driver evaluates only the requested claim and
 /// hands back its observation. The last observation resolves the finding in the same step.
-@TLAModel(outputs: ReviewRequest.self)
+@TLAModel
 struct ClaimReview {
+    @Outputs enum Output: Hashable, Sendable {
+        case reachability, invariants, temporal, violation, goal, keepGoing
+    }
+
     @Owned private(set) var inspection = ClaimInspection()
     @Owned private(set) var resolution = ClaimResolution()
 
@@ -27,7 +31,7 @@ struct ClaimReview {
     }
 
     @Outputs(of: \Self.inspection)
-    private mutating func inspected(_ output: InspectionOutput) throws {
+    private mutating func inspected(_ output: ClaimInspection.Output) throws {
         switch output {
         case .reachability: outputs.reachability()
         case .invariants: outputs.invariants()
@@ -38,7 +42,7 @@ struct ClaimReview {
     }
 
     @Outputs(of: \Self.resolution)
-    private mutating func resolved(_ output: ReviewDecision) {
+    private mutating func resolved(_ output: ClaimResolution.Output) {
         switch output {
         case .violation: outputs.violation()
         case .goal: outputs.goal()
@@ -47,8 +51,4 @@ struct ClaimReview {
     }
 
     @Invariant var exactlyOneReview: Bool { resolution.pending == (inspection.phase != .idle) }
-}
-
-@Outputs enum ReviewRequest: Hashable, Sendable {
-    case reachability, invariants, temporal, violation, goal, keepGoing
 }

@@ -5,8 +5,10 @@ import SwiftTLAMacros
 // (Tests/GateTests/OwnedMemberExportTests.swift reads this file). Each count is worked out by hand.
 
 /// A bell that rings up to twice.
-@TLAModel(outputs: ExportBellOut.self)
+@TLAModel
 struct ExportBell {
+    @Outputs enum Output: Hashable, Sendable { case ring }
+
     private(set) var rings = 0
 
     @Action mutating func press() throws {
@@ -16,11 +18,11 @@ struct ExportBell {
     }
 }
 
-@Outputs enum ExportBellOut: Hashable, Sendable { case ring }
-
 /// A chime that counts what it hears and says the count.
-@TLAModel(outputs: ExportChimeOut.self)
+@TLAModel
 struct ExportChime {
+    @Outputs enum Output: Hashable, Sendable { case chimed(count: Int) }
+
     private(set) var heard = 0
 
     @Action mutating func hear() throws {
@@ -29,14 +31,12 @@ struct ExportChime {
     }
 }
 
-@Outputs enum ExportChimeOut: Hashable, Sendable { case chimed(count: Int) }
-
-@Outputs enum ExportDoorbellOut: Hashable, Sendable { case chimed(count: Int) }
-
 /// Both members owned: a press rings the bell, and the chime hears the ring in the same step.
 /// States: rings = heard = 0, 1, 2. Three.
-@TLAModel(outputs: ExportDoorbellOut.self)
+@TLAModel
 struct ExportDoorbell {
+    @Outputs enum Output: Hashable, Sendable { case chimed(count: Int) }
+
     @Owned private(set) var bell = ExportBell()
     @Owned private(set) var chime = ExportChime()
 
@@ -45,14 +45,14 @@ struct ExportDoorbell {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: ExportBellOut) throws {
+    private mutating func bellSaid(_ output: ExportBell.Output) throws {
         switch output {
         case .ring: try chime.hear()
         }
     }
 
     @Outputs(of: \Self.chime)
-    private mutating func chimeSaid(_ output: ExportChimeOut) {
+    private mutating func chimeSaid(_ output: ExportChime.Output) {
         switch output {
         case .chimed(let count): outputs.chimed(count: count)
         }
@@ -62,8 +62,10 @@ struct ExportDoorbell {
 }
 
 /// A tally that says `ticked` before it counts.
-@TLAModel(outputs: ExportTallyOut.self)
+@TLAModel
 struct ExportTally {
+    @Outputs enum Output: Hashable, Sendable { case ticked }
+
     private(set) var count = 0
 
     @Action mutating func tick() throws {
@@ -74,8 +76,6 @@ struct ExportTally {
 
     @Invariant var atMostTwo: Bool { count <= 2 }
 }
-
-@Outputs enum ExportTallyOut: Hashable, Sendable { case ticked }
 
 /// The holder takes the tally's output when the tick has returned, so it sees the new count,
 /// although the tally said `ticked` before it counted. States: count = seen = 0, 1, 2. Three.
@@ -89,7 +89,7 @@ struct TallyWatcher {
     }
 
     @Outputs(of: \Self.tally)
-    private mutating func tallySaid(_ output: ExportTallyOut) {
+    private mutating func tallySaid(_ output: ExportTally.Output) {
         switch output {
         case .ticked: seen = tally.count
         }
@@ -99,8 +99,10 @@ struct TallyWatcher {
 }
 
 /// An asker whose question is answered by asking it to answer: a request and its answer, which end.
-@TLAModel(outputs: ExportAskerOut.self)
+@TLAModel
 struct ExportAsker {
+    @Outputs enum Output: Hashable, Sendable { case question, answer }
+
     private(set) var asked = 0
     private(set) var answered = 0
 
@@ -116,8 +118,6 @@ struct ExportAsker {
     }
 }
 
-@Outputs enum ExportAskerOut: Hashable, Sendable { case question, answer }
-
 /// The holder answers each question by calling the asker again, and counts the answers. The same method takes both
 /// outputs, but only `.question` calls back, so the step ends: not a loop. States: asked = answered = heard = 0, 1, 2.
 /// Three.
@@ -131,7 +131,7 @@ struct AnsweringHolder {
     }
 
     @Outputs(of: \Self.asker)
-    private mutating func askerSaid(_ output: ExportAskerOut) {
+    private mutating func askerSaid(_ output: ExportAsker.Output) {
         switch output {
         case .question: asker.answer()
         case .answer: heard += 1
@@ -142,8 +142,10 @@ struct AnsweringHolder {
 }
 
 /// A light, held in copies by `ExportHub`.
-@TLAModel(outputs: ExportLightOut.self)
+@TLAModel
 struct ExportLight {
+    @Outputs enum Output: Hashable, Sendable { case switched(on: Bool) }
+
     private(set) var on = false
 
     @Action mutating func toggle() {
@@ -151,8 +153,6 @@ struct ExportLight {
         outputs.switched(on: on)
     }
 }
-
-@Outputs enum ExportLightOut: Hashable, Sendable { case switched(on: Bool) }
 
 /// Copies of a light keyed by id, for the TLA+ export. Each id is unpaired, off or on, so n ids make 3^n states.
 @TLAModel
@@ -176,7 +176,7 @@ struct ExportHub {
     }
 
     @Outputs(of: \Self.lights)
-    private mutating func lightSaid(_ output: ExportLightOut, from id: MemberID<ExportLight>) {
+    private mutating func lightSaid(_ output: ExportLight.Output, from id: MemberID<ExportLight>) {
         switch output {
         case .switched(let on): lit += on ? 1 : -1
         }

@@ -3,8 +3,13 @@ import SwiftTLAMacros
 
 /// The order of the observations for one arrival. An excluded or redirected arrival still
 /// needs a temporal safety probe. A request has exactly one matching reply.
-@TLAModel(outputs: InspectionOutput.self)
+@TLAModel
 struct ClaimInspection {
+    @Outputs enum Output: Hashable, Sendable {
+        case reachability, invariants, temporal
+        case complete(reached: Bool, failed: Bool)
+    }
+
     enum Phase: String, Sendable, CaseIterable {
         case idle, reachability, invariant, temporal
     }
@@ -50,9 +55,4 @@ struct ClaimInspection {
 
     @Invariant var probeWasRequested: Bool { phase != .temporal || probe }
     @Invariant var noEarlyFailure: Bool { phase == .idle || phase == .temporal || !failed }
-}
-
-@Outputs enum InspectionOutput: Hashable, Sendable {
-    case reachability, invariants, temporal
-    case complete(reached: Bool, failed: Bool)
 }

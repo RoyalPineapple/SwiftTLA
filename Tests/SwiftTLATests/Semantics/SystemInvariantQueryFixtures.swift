@@ -48,10 +48,10 @@ struct ReviewOwner {
     @Reachable var reviewing: Bool { resolution.pending }
 }
 
-@Outputs enum Confirmation: Hashable, Sendable { case confirmed }
-
-@TLAModel(outputs: Confirmation.self)
+@TLAModel
 struct ReplyingDevice {
+    @Outputs enum Output: Hashable, Sendable { case confirmed }
+
     private(set) var received = false
 
     @Action mutating func accept() {
@@ -73,7 +73,7 @@ struct ReplyOwner {
     }
 
     @Outputs(of: \Self.$device)
-    private mutating func receive(_ output: Confirmation) {
+    private mutating func receive(_ output: ReplyingDevice.Output) {
         switch output {
         case .confirmed: confirmed = true
         }

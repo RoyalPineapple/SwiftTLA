@@ -1,10 +1,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs enum CountReply: Hashable, Sendable { case counted(value: Int) }
-
-@TLAModel(outputs: CountReply.self)
+@TLAModel
 struct FiniteChime {
+    @Outputs enum Output: Hashable, Sendable { case counted(value: Int) }
+
     private(set) var count = 0
     private(set) var debug = 0
 
@@ -32,7 +32,7 @@ struct FiniteDoorbell {
     }
 
     @Outputs(of: \Self.$chime)
-    private mutating func receive(_ reply: CountReply) {
+    private mutating func receive(_ reply: FiniteChime.Output) {
         switch reply {
         case .counted(let value): confirmed = value
         }
@@ -42,8 +42,10 @@ struct FiniteDoorbell {
     @Reachable var both: Bool { confirmed == 2 }
 }
 
-@TLAModel(outputs: CountReply.self)
+@TLAModel
 struct TwoReplies {
+    @Outputs enum Output: Hashable, Sendable { case counted(value: Int) }
+
     private(set) var debug = 0
 
     @Action mutating func ask() throws {
@@ -67,7 +69,7 @@ struct RejectSecond {
     }
 
     @Outputs(of: \Self.$server)
-    private mutating func receive(_ reply: CountReply) {
+    private mutating func receive(_ reply: TwoReplies.Output) {
         switch reply {
         case .counted(let value): answer = value
         }

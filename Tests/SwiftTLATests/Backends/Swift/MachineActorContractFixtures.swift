@@ -1,11 +1,11 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs enum CountdownOut: Hashable, Sendable { case began }
-
 /// `go` sets a countdown from the configuration; the process then ticks it to zero, one inside step per tick.
-@TLAModel(outputs: CountdownOut.self)
+@TLAModel
 struct BudgetCountdown {
+    @Outputs enum Output: Hashable, Sendable { case began }
+
     let start: Int
     private(set) var remaining = 0
 
@@ -27,12 +27,12 @@ struct BudgetCountdown {
     }
 }
 
-@Outputs enum WriterOut: Hashable, Sendable { case startWriter }
-
 /// At startup the process asks for a writer, then in a second turn gets ready to hear that it started. The reply is
 /// taken only once both startup turns have run.
-@TLAModel(outputs: WriterOut.self)
+@TLAModel
 struct StartupWriter {
+    @Outputs enum Output: Hashable, Sendable { case startWriter }
+
     private(set) var asked = false
     private(set) var ready = false
     private(set) var started = false
@@ -59,8 +59,10 @@ struct StartupWriter {
 
 /// At startup the process asks for a writer and then counts down from the configuration, which can run past the
 /// step budget.
-@TLAModel(outputs: WriterOut.self)
+@TLAModel
 struct StartupCountdown {
+    @Outputs enum Output: Hashable, Sendable { case startWriter }
+
     let start: Int
     private(set) var remaining = 0
     private(set) var started = false

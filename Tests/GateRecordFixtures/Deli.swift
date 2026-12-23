@@ -5,15 +5,14 @@ import SwiftTLAMacros
 // shows it. We don't take names: the ticket is the customer, and the line is the gap between the two numbers.
 // `DeliTests` prints the reports the chapter quotes and checks that they match.
 
-/// What the counter hands over: a sandwich, for the ticket it calls.
-@Outputs
-package enum Counter: Hashable, Sendable {
-    case sandwich(ticket: Int)
-}
-
 /// Five customers pay, wait and get a sandwich. Nothing says the counter has to call anyone.
-@TLAModel(outputs: Counter.self)
+@TLAModel
 package struct Deli {
+    /// What the counter hands over: a sandwich, for the ticket it calls.
+    @Outputs
+    package enum Counter: Hashable, Sendable {
+        case sandwich(ticket: Int)
+    }
     private(set) package var nextTicket = 0
     private(set) package var nowServing = 0
 
@@ -40,8 +39,13 @@ package struct Deli {
 }
 
 /// The same deli, where the counter is the deli's own process, so the runtime keeps it going.
-@TLAModel(outputs: Counter.self)
+@TLAModel
 package struct CounterDeli {
+    /// What the counter hands over: a sandwich, for the ticket it calls.
+    @Outputs
+    package enum Counter: Hashable, Sendable {
+        case sandwich(ticket: Int)
+    }
     private(set) package var nextTicket = 0
     private(set) package var nowServing = 0
 
@@ -73,8 +77,13 @@ package struct CounterDeli {
 }
 
 /// There are 150 sandwiches, and the customers keep coming.
-@TLAModel(outputs: Counter.self)
+@TLAModel
 package struct SoldOutDeli {
+    /// What the counter hands over: a sandwich, for the ticket it calls.
+    @Outputs
+    package enum Counter: Hashable, Sendable {
+        case sandwich(ticket: Int)
+    }
     private(set) package var nextTicket = 0
     private(set) package var nowServing = 0
     private(set) package var sandwiches = 150
@@ -103,8 +112,13 @@ package struct SoldOutDeli {
 }
 
 /// Closing time: when every sandwich left is spoken for, the deli declines the payment.
-@TLAModel(outputs: Counter.self)
+@TLAModel
 package struct ClosingDeli {
+    /// What the counter hands over: a sandwich, for the ticket it calls.
+    @Outputs
+    package enum Counter: Hashable, Sendable {
+        case sandwich(ticket: Int)
+    }
     private(set) package var nextTicket = 0
     private(set) package var nowServing = 0
     private(set) package var sandwiches = 150

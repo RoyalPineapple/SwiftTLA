@@ -277,9 +277,9 @@ struct OneStepBodyTests {
     ] as [(String, Int, Int)])
     func everyTurnBindsToItsMethod(body: String, assertions: Int, arms: Int) throws {
         let source = """
-            @Outputs enum CounterOutput: Hashable, Sendable { case written(value: Int) }
-            @TLAModel(outputs: CounterOutput.self)
+            @TLAModel
             struct Counter {
+                @Outputs enum CounterOutput: Hashable, Sendable { case written(value: Int) }
                 private(set) var value: Int = 0
 
                 @TLAName("counter") @Process private static func run() async throws { try await advance() }

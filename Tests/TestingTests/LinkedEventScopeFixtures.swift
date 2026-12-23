@@ -1,12 +1,12 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs enum ScopedDebugEvent: Hashable, Sendable {
-    case announced(value: Int)
-}
-
-@TLAModel(outputs: ScopedDebugEvent.self)
+@TLAModel
 struct ScopedDebugEmitter {
+    @Outputs enum Output: Hashable, Sendable {
+        case announced(value: Int)
+    }
+
     private(set) var phase = 0
     private(set) var debug = 0
 
@@ -44,14 +44,14 @@ struct ScopedDebugOwner {
     }
 
     @Outputs(of: \Self.$dropped)
-    private mutating func ignore(_ event: ScopedDebugEvent) {
+    private mutating func ignore(_ event: ScopedDebugEmitter.Output) {
         switch event {
         case .announced: break
         }
     }
 
     @Outputs(of: \Self.$retained)
-    private mutating func receive(_ event: ScopedDebugEvent) {
+    private mutating func receive(_ event: ScopedDebugEmitter.Output) {
         switch event {
         case .announced: received = true
         }

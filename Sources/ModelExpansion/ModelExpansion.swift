@@ -79,6 +79,11 @@ extension ModelExpansion {
         }
         guard let enumeration = member.as(EnumDeclSyntax.self),
               enumeration.name.text != StructModelSyntax.actionTypeName else { return [] }
+        // The model's `@Outputs` enum is expanded by `@Outputs` alone, as it was beside the model.
+        if enumeration.attributes.contains(where: {
+            guard let attribute = $0.as(AttributeSyntax.self) else { return false }
+            return SourceDeclarationTypes.attributeName(attribute) == "Outputs" && attribute.arguments == nil
+        }) { return [] }
         if SourceDeclarationTypes.isPayloadEnum(enumeration) {
             let inherited = SourceDeclarationTypes.inheritedTypeNames(in: enumeration.inheritanceClause)
             guard enumeration.genericParameterClause == nil, inherited.contains("Hashable"),

@@ -24,7 +24,7 @@ A model has three kinds of method.
 Inside a step, `try #when(condition)` refuses the step when the condition is
 false, and `let value = try #oneOf(values)` tries each value. `#anyOf(values)`
 on a stored property gives its starting values, and `#choose(from:) { test }`
-picks one fixed member. Outputs are the cases of an `@Outputs` enum. Claims are
+picks one fixed member. Outputs are the cases of the `@Outputs` enum nested in the model. Claims are
 computed properties: `@Invariant`, `@Reachable`, `@Eventually`, `@Temporal` and the others,
 each named by its property. `@TLAName` gives a declaration another TLA+ name.
 
@@ -62,7 +62,7 @@ Check a model in a Swift Testing test with `#check` from `SwiftTLATesting`.
 
 ### Models and methods
 
-- ``TLAModel(refinementTarget:outputs:)``
+- ``TLAModel(refinementTarget:)``
 - ``Action()``
 - ``Process()``
 - ``Step()``

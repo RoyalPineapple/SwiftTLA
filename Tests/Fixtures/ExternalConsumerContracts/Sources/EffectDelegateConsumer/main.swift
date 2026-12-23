@@ -4,10 +4,10 @@ import SwiftTLA
 /// Keeps the requests a session hands to its handler.
 @MainActor
 final class Driver {
-    var received: [DeviceCommand] = []
-    var onCommand: ((DeviceCommand) -> Void)?
+    var received: [Recorder.Output] = []
+    var onCommand: ((Recorder.Output) -> Void)?
 
-    func record(_ command: DeviceCommand) {
+    func record(_ command: Recorder.Output) {
         received.append(command)
         onCommand?(command)
     }
@@ -29,7 +29,7 @@ func exercise() async throws {
     let driver = Driver()
     let session = try Recorder.Machine.makeMachine().connect { command, _ in driver.record(command) }
     let initial: Recorder.State = try CheckTypes<Recorder>.state(of: session.machine, action: .cancel,
-        configuration: .init(), effects: DeviceCommand.self)
+        configuration: .init(), effects: Recorder.Output.self)
     guard initial.attempt == 7 else { throw ContractError.failed }
     guard try session.machine.isEnabled(.cancel), driver.received.isEmpty else { throw ContractError.failed }
     do {

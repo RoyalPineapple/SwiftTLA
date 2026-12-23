@@ -87,8 +87,9 @@ struct PendingDeliveryCountTests {
 
     static func meter(bound: Int) throws -> Model {
         try read("""
-            @Outputs enum MeterNotice: Hashable, Sendable { case measured(value: Int) }
-            @TLAModel(outputs: MeterNotice.self) struct Meter {
+            @TLAModel struct Meter {
+                @Outputs enum Output: Hashable, Sendable { case measured(value: Int) }
+
                 @Action mutating func measure() -> Int {
                     outputs.measured(value: 2)
                     return 2
@@ -105,7 +106,7 @@ struct PendingDeliveryCountTests {
                 @Linked(capacity: 2) var service = Meter()
                 @Owned private(set) var reader = Reader(meter: \\Self.$service)
                 private(set) var events = 0
-                @Outputs(of: \\Self.$service) private mutating func notice(_ output: MeterNotice) {
+                @Outputs(of: \\Self.$service) private mutating func notice(_ output: Meter.Output) {
                     switch output { case .measured(let value): events += value }
                 }
                 @Invariant var pendingBound: Bool { pendingDeliveries.count <= \(bound) }

@@ -49,8 +49,8 @@ struct OutputsOnlyParentTests {
     }
 
     @Test("A model without members that declares outputs still needs a step to send them", arguments: [
-        "@TLAModel(outputs: Out.self) struct Silent { private(set) var count = 0 }",
-        "@TLAModel(outputs: Out.self) struct Empty {}",
+        "@TLAModel struct Silent { @Outputs enum Output { case said }\n private(set) var count = 0 }",
+        "@TLAModel struct Empty { @Outputs enum Output { case said } }",
     ])
     func outputsWithoutSteps(source: String) throws {
         let model = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)

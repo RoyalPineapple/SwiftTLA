@@ -1,11 +1,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Outputs enum TicketCall: Sendable { case ready(buzzer: Int) }
-
 /// A kitchen that promises to call every ticket it takes, as the Infinite Deli's kitchen does.
-@TLAModel(outputs: TicketCall.self)
+@TLAModel
 struct CallingKitchen {
+    @Outputs enum TicketCall: Sendable { case ready(buzzer: Int) }
     private(set) var tickets: [Int] = []
 
     @Action mutating func accept(@In(1...2) buzzer: Int) {
@@ -31,8 +30,9 @@ struct CallingKitchen {
 }
 
 /// The same kitchen, which puts every ticket for buzzer 2 back at the end of the rail. It never calls buzzer 2.
-@TLAModel(outputs: TicketCall.self)
+@TLAModel
 struct StuckKitchen {
+    @Outputs enum TicketCall: Sendable { case ready(buzzer: Int) }
     private(set) var tickets: [Int] = []
 
     @Action mutating func accept(@In(1...2) buzzer: Int) {
@@ -74,7 +74,7 @@ struct CallingTill {
     }
 
     @Outputs(of: \Self.$kitchen)
-    private mutating func receive(_ call: TicketCall) {
+    private mutating func receive(_ call: CallingKitchen.TicketCall) {
         switch call {
         case .ready(let buzzer): buzzers[buzzer] = .buzzing
         }
@@ -101,7 +101,7 @@ struct StuckTill {
     }
 
     @Outputs(of: \Self.$kitchen)
-    private mutating func receive(_ call: TicketCall) {
+    private mutating func receive(_ call: StuckKitchen.TicketCall) {
         switch call {
         case .ready(let buzzer): buzzers[buzzer] = .buzzing
         }
