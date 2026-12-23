@@ -1538,6 +1538,12 @@ package struct LassoCandidateControl {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> LassoCandidateControl {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1713,7 +1719,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("7dcbffaf74e921d7ca1b06fd12523c065db885e973790cd34c688736337ce969", _build, [])
+        return ("628c3e7e5996203f73b7ea319dc1756380d11dfe6f081845d0de11ca76a89b89", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

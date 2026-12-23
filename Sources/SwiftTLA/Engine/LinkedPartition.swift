@@ -996,6 +996,12 @@ package struct LinkedPartition {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(blocks: [], next: [], representatives: [:], pc: _execution.state.pc)), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> LinkedPartition {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1275,7 +1281,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("02f2459de4e135fe733cdd1a84c98fa3fafa94feb79a46e46d62d372527f64e8", _build, [])
+        return ("46ecf483535bfe0a9973f130008002566e3063ba17274d99d22295c4348a70e1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
