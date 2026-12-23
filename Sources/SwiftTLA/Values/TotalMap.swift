@@ -160,3 +160,12 @@ public func formalProjection<Key, Step: RawRepresentable>(_ labels: TotalMap<Key
 where Step.RawValue == String {
     formalProjection(labels.storage)
 }
+
+extension TotalMap: _QueuedValue {
+    public func _queuedEncode(into writer: inout _QueuedStateWriter) throws {
+        try storage._queuedEncode(into: &writer)
+    }
+    public static func _queuedDecode(from reader: inout _QueuedStateReader) throws -> Self {
+        Self(storage: try [Key: Value]._queuedDecode(from: &reader))
+    }
+}

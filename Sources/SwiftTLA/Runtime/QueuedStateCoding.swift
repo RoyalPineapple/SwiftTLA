@@ -73,6 +73,9 @@ public struct _QueuedStateWriter {
 
     @inline(__always) mutating func byte(_ value: UInt8) { bytes.append(value) }
 
+    /// The position of an enum's case, for generated enum codecs.
+    @inline(__always) public mutating func _writeCase(_ index: Int) { unsigned(UInt(index)) }
+
     mutating func rawString(_ value: String) {
         let utf8 = value.utf8
         unsigned(UInt(utf8.count))
@@ -123,6 +126,9 @@ public struct _QueuedStateReader {
         let raw = try unsigned()
         return Int(bitPattern: raw >> 1) ^ -Int(bitPattern: raw & 1)
     }
+
+    /// The position of an enum's case, for generated enum codecs.
+    @inline(__always) public mutating func _readCase() throws -> Int { Int(truncatingIfNeeded: try unsigned()) }
 
     mutating func count() throws -> Int {
         let value = try unsigned()
@@ -415,14 +421,5 @@ extension Dictionary: _QueuedValue {
             }
         }
         return result
-    }
-}
-
-extension TotalMap: _QueuedValue {
-    public func _queuedEncode(into writer: inout _QueuedStateWriter) throws {
-        try _nativeCheckedProjection(self)._queuedEncode(into: &writer)
-    }
-    public static func _queuedDecode(from reader: inout _QueuedStateReader) throws -> Self {
-        TotalMap(try [Key: Value]._queuedDecode(from: &reader))
     }
 }
