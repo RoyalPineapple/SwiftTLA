@@ -519,6 +519,10 @@ after the chime answers, and a case with no arguments is `[hear |-> <<>>]`
 (`Tests/Fixtures/ComposedGraphs/LinkedDoorbell.graph`).
 A member that holds linked members brings the steps that move their messages
 into the model that holds it, named after the member (`door_chime_receive`).
+A member's temporal claim is a property of the model that holds it, over the
+model's own runs and named after the member: the kitchen's
+`everyTicketIsCalled` is `kitchen_everyTicketIsCalled` in the till's module
+(`Tests/TestingTests/MemberTemporalFixtures.swift`).
 
 Copies of an owned member (`[MemberID<Light>: Light]`) are a function from the
 ids the model holds to each copy's record. The ids come from a constant set of
@@ -555,8 +559,8 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
   field.
 - Copies with temporal claims and copies that hold members of their own.
 - TLA+ export of copies of a member with helpers.
-- The TLA+ export of a member made with values, a member with temporal claims,
-  or a member that starts with `#anyOf`.
+- The TLA+ export of a member made with values, a member's temporal claim about
+  steps (`.alwaysStep`), or a member that starts with `#anyOf`.
 
 ## Sharing a service
 
