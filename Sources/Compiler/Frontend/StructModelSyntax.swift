@@ -592,7 +592,7 @@ package struct StructModelSyntax {
         var position: Positions { Positions(\(values)) }
         /// The step the machine takes once every process has finished: it changes nothing.
         mutating func _swiftTLATerminating() throws {
-            try SwiftTLA._when(\(finished))
+            try SwiftTLA._when(\(finished), "A process has not finished")
         }
         """
     }

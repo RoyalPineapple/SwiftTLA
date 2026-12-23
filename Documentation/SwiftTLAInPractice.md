@@ -88,9 +88,9 @@ We can make that decision in the same actor step that starts the purchase. With 
 
 ```swift
 @Action mutating func begin(@In(Self.buyers) buyer: Int) throws {
-    try #when(booked.isEmpty)
-    try #when(!pending.contains(buyer))
-    try #when(!reserveFirst || pending.isEmpty)
+    try #when(booked.isEmpty, "The seat is already booked")
+    try #when(!pending.contains(buyer), "This buyer is already waiting for approval")
+    try #when(!reserveFirst || pending.isEmpty, "Another buyer holds the reservation")
     pending.insert(buyer)
 }
 ```
@@ -131,20 +131,20 @@ public struct TicketOffice {
     static let buyers = 1...2
 
     @Action mutating func begin(@In(Self.buyers) buyer: Int) throws {
-        try #when(booked.isEmpty)
-        try #when(!pending.contains(buyer))
-        try #when(!reserveFirst || pending.isEmpty)
+        try #when(booked.isEmpty, "The seat is already booked")
+        try #when(!pending.contains(buyer), "This buyer is already waiting for approval")
+        try #when(!reserveFirst || pending.isEmpty, "Another buyer holds the reservation")
         pending.insert(buyer)
     }
 
     @Action mutating func approve(@In(Self.buyers) buyer: Int) throws {
-        try #when(pending.contains(buyer))
+        try #when(pending.contains(buyer), "This buyer is not waiting for approval")
         pending.remove(buyer)
         booked.insert(buyer)
     }
 
     @Action mutating func decline(@In(Self.buyers) buyer: Int) throws {
-        try #when(pending.contains(buyer))
+        try #when(pending.contains(buyer), "This buyer is not waiting for approval")
         pending.remove(buyer)
     }
 

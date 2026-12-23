@@ -163,7 +163,7 @@ package struct ChoiceEnumeration {
 
     /// The run in progress asks its next choice and takes the value its script names, or the first.
     mutating func ask() throws {
-        try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]))
+        try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]), "phase == .running && Self.offersChoice(count: offered[node - 1]) does not hold")
         let index = Self.choiceIndex(script: script, position: taken.count)
         if !Self.hasCachedOrder(orders: orderCount, position: taken.count) {
             orderNodes.append(node)
@@ -176,7 +176,7 @@ package struct ChoiceEnumeration {
 
     /// The run in progress ends; the next one starts, or the enumeration stops.
     mutating func endRun() throws {
-        try SwiftTLA._when(phase == .running && offered[node - 1] == 0)
+        try SwiftTLA._when(phase == .running && offered[node - 1] == 0, "phase == .running && offered[node - 1] == 0 does not hold")
         ended[node - 1] += 1
         if Self.hasNext(taken: taken, sizes: sizes) {
             let next = Self.nextScript(taken: taken, sizes: sizes)
@@ -193,7 +193,7 @@ package struct ChoiceEnumeration {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(phase == .done)
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 
     // A script only names a value its choice offers.
@@ -916,7 +916,7 @@ package struct ChoiceEnumeration {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1293,7 +1293,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("f862f83b4a4c0d8dc890d056c1f5ccde8c3ae2066003c16a4909cd6df98ff388", _build, [])
+        return ("e26a3d6539e8f477076dba33b690656ccd5ffe0c355fc1a87cddb6f2b2e20507", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1325,15 +1325,15 @@ package struct ChoiceEnumeration {
     }
 
     func _swiftTLAChecks_ask() throws {
-        try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]))
+        try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]), "phase == .running && Self.offersChoice(count: offered[node - 1]) does not hold")
     }
 
     func _swiftTLAChecks_endRun() throws {
-        try SwiftTLA._when(phase == .running && offered[node - 1] == 0)
+        try SwiftTLA._when(phase == .running && offered[node - 1] == 0, "phase == .running && offered[node - 1] == 0 does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done)
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

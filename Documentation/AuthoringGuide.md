@@ -119,7 +119,7 @@ Use `TotalMap` when you know all the keys at the start and every key always has 
 private(set) var scores: TotalMap<Int, Int> = TotalMap(keys: 1...2, repeating: 0)
 
 @Action mutating func score(@In(1...2) player: Int) throws {
-    try #when(scores[player] < 5)
+    try #when(scores[player] < 5, "This player has won")
     scores[player] = scores[player] + 1
 }
 ```
@@ -154,6 +154,7 @@ Rules
 - An action is a `mutating` method that `throws`, marked `@Action`. It’s synchronous: one call is one atomic step, all or nothing (more in “Where sync and async go”).
 - Actions are the only methods that are public and mutating. Everything else that mutates is private.
 - `try #when(condition)` says when the action can run. A failed `#when` anywhere in the body aborts the action: it throws, changes no state and sends no effects, even if it comes after some writes, because actions only commit on completion. Think of `#when` as `guard condition else { throw }`, not `else { return }`: a `return` would keep the earlier writes and count as a step that happened.
+- `try #when(condition, "reason")` gives the reason a person reads when the action is refused. Your app gets it in the error: `send` throws `GeneratedMachineError.noMatchingSuccessor(reason: "reason")`. The reason is optional and encouraged. Without one, the error gives the condition: `count < limit does not hold`. The reason is a plain string literal, and it isn’t part of the model: the check and the TLA+ are the same with or without it.
 - Parameters need a finite domain so the checker can try them all: `@In(1...3)`, `@In(Self.buyers)` or `@In(\Self.attempts)`. An enum that lists its cases needs no `@In`.
 - Actions don’t call other actions. Share code through a private helper.
 - An action reads only its state, its parameters and its `#oneOf` choices, because those are the inputs the checker tries every value of. So no `Date()`, random numbers, UUIDs, globals, `static var`, files or network, and a process awaits only its own steps and procedures.
@@ -163,12 +164,12 @@ Example
 
 ```swift
 @Action mutating func increment() throws {
-    try #when(count < limit)
+    try #when(count < limit, "The counter is full")
     count += 1
 }
 
 @Action mutating func book(@In(Self.seats) seat: Int) throws {
-    try #when(!taken.contains(seat))
+    try #when(!taken.contains(seat), "That seat is taken")
     taken.insert(seat)
 }
 ```
@@ -320,7 +321,7 @@ struct Device {
 
     // Input: the world asks to pair.
     @Action mutating func pairRequested() throws {
-        try #when(!requested && !bound)
+        try #when(!requested && !bound, "Already pairing or paired")
         requested = true
     }
 
@@ -393,14 +394,14 @@ struct Camera {
     private(set) var recording = false
 
     @Action mutating func record() throws {
-        try #when(!recording && attempt < 2)
+        try #when(!recording && attempt < 2, "Already recording, or out of attempts")
         attempt += 1
         recording = true
         outputs.startWriter(attempt: attempt)
     }
 
     @Action mutating func writerFinished(@In(1...2) attempt: Int) throws {
-        try #when(recording && attempt == self.attempt)
+        try #when(recording && attempt == self.attempt, "Not this recording")
         recording = false
     }
 }
@@ -533,7 +534,7 @@ A handful of small words say where the machine could go more than one way. Every
 
 | Word | Where | Means |
 | --- | --- | --- |
-| `try #when(x)` | in a step | The step can run only when `x` is true |
+| `try #when(x)` | in a step | The step can run only when `x` is true. `try #when(x, "reason")` also says why not, for the app |
 | `let v = try #oneOf(s)` | in a step | Try each member, with one successor (next state) for each. If `s` is empty, there is no successor |
 | `#anyOf(s)` | in a starting value of a  state`var` | The checker starts a run from each member. The app picks one when it makes the machine: `makeMachine(hr: 7)` |
 | `#choose(from: s) { test }` | anywhere | One fixed member that passes the test, the same in each run (TLA+ `CHOOSE`) |
@@ -552,7 +553,7 @@ Example
 
 ```swift
 @Action mutating func serve() throws {
-    try #when(!waiting.isEmpty)
+    try #when(!waiting.isEmpty, "Nobody is waiting")
     let customer = try #oneOf(waiting)   // the checker tries each
     waiting.remove(customer)
     served.insert(customer)

@@ -24,9 +24,10 @@ public func _nativeCollectSendOutcome<Snapshot: Sendable>(
 
 @_documentation(visibility: internal)
 @inlinable public func _nativeSelectedSendOutcome<Snapshot: Sendable>(
-    _ outcome: _NativeSendOutcome<Snapshot>, missing: GeneratedMachineError, ambiguous: GeneratedMachineError
+    _ outcome: @autoclosure () throws -> _NativeSendOutcome<Snapshot>
 ) throws -> Snapshot {
-    try outcome.selected(missing: missing, ambiguous: ambiguous)
+    let (found, reason) = try RefusalReasons.collecting(outcome)
+    return try found.selected(reason: reason)
 }
 
 @_documentation(visibility: internal)

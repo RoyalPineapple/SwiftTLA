@@ -320,7 +320,7 @@ package struct RefinementSearch {
     }
 
     mutating func scanInitial() throws {
-        try SwiftTLA._when(phase == .initials)
+        try SwiftTLA._when(phase == .initials, "phase == .initials does not hold")
         if initial == initialAllowed.count {
             phase = .edges
         } else if initialAllowed[initial] {
@@ -332,7 +332,7 @@ package struct RefinementSearch {
     }
 
     mutating func scanEdge() throws {
-        try SwiftTLA._when(phase == .edges)
+        try SwiftTLA._when(phase == .edges, "phase == .edges does not hold")
         if source == projections.count {
             if scope == .traversal {
                 verdict = .traversalContext
@@ -357,7 +357,7 @@ package struct RefinementSearch {
     }
 
     mutating func answerTransition(allowed: Bool) throws {
-        try SwiftTLA._when(phase == .probing)
+        try SwiftTLA._when(phase == .probing, "phase == .probing does not hold")
         rejectedEdge = allowed ? -1 : edge
         if allowed {
             approvedProbes += 1
@@ -371,7 +371,7 @@ package struct RefinementSearch {
     }
 
     mutating func answerFairness(holds: Bool) throws {
-        try SwiftTLA._when(phase == .fairness && condition < fairnessCount)
+        try SwiftTLA._when(phase == .fairness && condition < fairnessCount, "phase == .fairness && condition < fairnessCount does not hold")
         rejectedCondition = holds ? -1 : condition
         if holds {
             approvedConditions += 1
@@ -391,7 +391,7 @@ package struct RefinementSearch {
     }
 
     mutating func answerFairBehavior(exists: Bool) throws {
-        try SwiftTLA._when(phase == .fairBehavior)
+        try SwiftTLA._when(phase == .fairBehavior, "phase == .fairBehavior does not hold")
         behaviorAnswer = exists ? 1 : -1
         verdict = exists ? .satisfied : .noFairBehavior
         phase = .done
@@ -399,7 +399,7 @@ package struct RefinementSearch {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try SwiftTLA._when(phase == .done)
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 
     var cursorsInRange: Bool {
@@ -1385,16 +1385,19 @@ package struct RefinementSearch {
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerTransition(allowed: let _allowed_22):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_allowed_22) else {
+                SwiftTLA._noteRefusal("allowed is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _allowed_22: _allowed_22, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerFairness(holds: let _holds_30):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_holds_30) else {
+                SwiftTLA._noteRefusal("holds is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors3(from: _execution, _holds_30: _holds_30, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerFairBehavior(exists: let _exists_39):
                 guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_exists_39) else {
+                SwiftTLA._noteRefusal("exists is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors4(from: _execution, _exists_39: _exists_39, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1537,7 +1540,7 @@ package struct RefinementSearch {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -2345,7 +2348,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("8566bb24932659f782b72ca9a4c279aea8701853f3d70a65896136454a5e20cb", _build, [])
+        return ("a810916d6ad5074017eea7e9ddce31a2761c7e6a2633aaaa0dc2d541846ad593", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2377,27 +2380,27 @@ package struct RefinementSearch {
     }
 
     func _swiftTLAChecks_scanInitial() throws {
-        try SwiftTLA._when(phase == .initials)
+        try SwiftTLA._when(phase == .initials, "phase == .initials does not hold")
     }
 
     func _swiftTLAChecks_scanEdge() throws {
-        try SwiftTLA._when(phase == .edges)
+        try SwiftTLA._when(phase == .edges, "phase == .edges does not hold")
     }
 
     func _swiftTLAChecks_answerTransition(allowed: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .probing)
+        try SwiftTLA._when(phase == .probing, "phase == .probing does not hold")
     }
 
     func _swiftTLAChecks_answerFairness(holds: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .fairness && condition < fairnessCount)
+        try SwiftTLA._when(phase == .fairness && condition < fairnessCount, "phase == .fairness && condition < fairnessCount does not hold")
     }
 
     func _swiftTLAChecks_answerFairBehavior(exists: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .fairBehavior)
+        try SwiftTLA._when(phase == .fairBehavior, "phase == .fairBehavior does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done)
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

@@ -59,7 +59,7 @@ struct CollectionCheckingTests {
             return true
         })
         #expect(checking.finishRecordingBranchYields().isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try committed.send(.append) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "values.count < 2 does not hold")) { try committed.send(.append) }
         #expect(committed.snapshot == full)
         let bundle = try CheckedTurn(machine: ArrayStepMachine.Machine.self, in: "CollectionCheckingFixtures.swift").bundle
         #expect(bundle.tla.contains(#"values' = Append(values, 1)"#))

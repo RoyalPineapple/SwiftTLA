@@ -57,7 +57,7 @@ struct ClaimInspection {
     private(set) var failed = false
 
     mutating func begin(@In([false, true]) excluded: Bool, @In([false, true]) redirected: Bool) throws {
-        try SwiftTLA._when(phase == .idle)
+        try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
         phase = .reachability
         probe = AdmissionRules.temporalProbeRequired(excluded: excluded, collision: redirected)
         reached = false
@@ -66,14 +66,14 @@ struct ClaimInspection {
     }
 
     mutating func goal(@In([false, true]) found: Bool) throws {
-        try SwiftTLA._when(phase == .reachability)
+        try SwiftTLA._when(phase == .reachability, "phase == .reachability does not hold")
         reached = found
         phase = .invariant
         outputs.invariants()
     }
 
     mutating func safety(@In([false, true]) violation: Bool) throws {
-        try SwiftTLA._when(phase == .invariant)
+        try SwiftTLA._when(phase == .invariant, "phase == .invariant does not hold")
         failed = violation
         if probe {
             phase = .temporal
@@ -85,7 +85,7 @@ struct ClaimInspection {
     }
 
     mutating func probed() throws {
-        try SwiftTLA._when(phase == .temporal)
+        try SwiftTLA._when(phase == .temporal, "phase == .temporal does not hold")
         phase = .idle
         outputs.complete(reached: reached, failed: failed)
     }
@@ -555,21 +555,25 @@ struct ClaimInspection {
                 case .begin(excluded: let _excluded_1, redirected: let _redirected_3):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_begin_0(contains: _excluded_1) else {
+                SwiftTLA._noteRefusal("excluded is not one of its @In values")
                 return []
             }
             guard _model._swiftTLADomain_begin_1(contains: _redirected_3) else {
+                SwiftTLA._noteRefusal("redirected is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _excluded_1: _excluded_1, _redirected_3: _redirected_3, model: _loaded, checking: &context, visit)
             case .goal(found: let _found_11):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_goal_0(contains: _found_11) else {
+                SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _found_11: _found_11, model: _loaded, checking: &context, visit)
             case .safety(violation: let _violation_17):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_safety_0(contains: _violation_17) else {
+                SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _violation_17: _violation_17, model: _loaded, checking: &context, visit)
@@ -706,7 +710,7 @@ struct ClaimInspection {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1180,7 +1184,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("fca29757134ef04f2067576f95628343a7d91319ed1d50526090d74cd33f2868", _build + ":" + InspectionOutputRequests._swiftTLAOutputDigest, [])
+        return ("541897c068ac23359bf3f4c18870fa8c044ac070763287ff1622bd510c72887b", _build + ":" + InspectionOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1212,19 +1216,19 @@ struct ClaimInspection {
     }
 
     func _swiftTLAChecks_begin(excluded: @autoclosure () -> Bool, redirected: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .idle)
+        try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
     }
 
     func _swiftTLAChecks_goal(found: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .reachability)
+        try SwiftTLA._when(phase == .reachability, "phase == .reachability does not hold")
     }
 
     func _swiftTLAChecks_safety(violation: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .invariant)
+        try SwiftTLA._when(phase == .invariant, "phase == .invariant does not hold")
     }
 
     func _swiftTLAChecks_probed() throws {
-        try SwiftTLA._when(phase == .temporal)
+        try SwiftTLA._when(phase == .temporal, "phase == .temporal does not hold")
     }
 }
 

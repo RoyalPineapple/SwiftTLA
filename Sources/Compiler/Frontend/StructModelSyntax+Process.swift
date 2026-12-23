@@ -146,7 +146,7 @@ extension StructModelSyntax {
                     private var positionDomain: Set<\(member)> { Set(_swiftTLAPosition.keys) }
                     /// The step the machine takes once every member has finished: it changes nothing.
                     mutating func _swiftTLATerminating() throws {
-                        try SwiftTLA._when(_swiftTLAPosition.values.allSatisfy { $0 == .finished })
+                        try SwiftTLA._when(_swiftTLAPosition.values.allSatisfy { $0 == .finished }, "A process has not finished")
                     }
                     """
                 } else {
@@ -156,7 +156,7 @@ extension StructModelSyntax {
                     var position: Position { _swiftTLAPosition }
                     /// The step the machine takes once the process has finished: it changes nothing.
                     mutating func _swiftTLATerminating() throws {
-                        try SwiftTLA._when(_swiftTLAPosition == .finished)
+                        try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
                     }
                     """
                 }

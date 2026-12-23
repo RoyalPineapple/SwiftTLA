@@ -80,7 +80,7 @@ awaits a reply. Both end with two owners of the same seat.
 Find the guard in `begin`:
 
 ```swift
-try #when(!reserveFirst || pending.isEmpty)
+try #when(!reserveFirst || pending.isEmpty, "Another buyer holds the reservation")
 ```
 
 With `reserveFirst: true`, checking for a hold and creating it happen in the

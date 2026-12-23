@@ -269,8 +269,12 @@ extension ParserSession {
                     algorithmSourceDiagnostic = error
                     return fail(block)
                 }
-                guard call.arguments.count == 1, call.arguments.first?.label == nil, call.trailingClosure == nil,
-                      call.additionalTrailingClosures.isEmpty, let expression = call.arguments.first?.expression,
+                // `#when` may carry a reason, text for the application with no formal meaning; `assert` takes one argument.
+                let written = reference.primitive == .when
+                    ? Gate.whenCondition(call.arguments, trailingClosure: call.trailingClosure != nil)
+                    : call.arguments.count == 1 && call.arguments.first?.label == nil && call.trailingClosure == nil
+                        ? call.arguments.first?.expression : nil
+                guard call.additionalTrailingClosures.isEmpty, let expression = written,
                       let condition = decodeTypedFacadeValue(expression, scope: block.scope) else { return fail(block) }
                 block.parsed.append(reference.primitive == .when ? .when(condition) : .assert(condition))
                 continue

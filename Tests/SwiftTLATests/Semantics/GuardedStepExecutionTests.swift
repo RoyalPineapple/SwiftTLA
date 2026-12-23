@@ -12,7 +12,7 @@ struct GuardedStepExecutionTests {
         for var machine in try PrioritizedStep.Machine.initialMachines() {
             let before = machine.snapshot
             if machine.state.input == 3 {
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.select) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value != 40 does not hold")) { try machine.step(.select) }
                 #expect(machine.snapshot == before)
             } else {
                 try machine.step(.select)
@@ -36,7 +36,7 @@ struct GuardedStepExecutionTests {
             #expect(try machine.isEnabled(enter) == (entryReady == 1))
             if entryReady == 0 {
                 #expect(try machine.successors(for: enter).isEmpty)
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(enter) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "entryReady == 1 does not hold")) { try machine.step(enter) }
                 #expect(machine.snapshot == initial.snapshot)
                 continue
             }
@@ -70,7 +70,7 @@ struct GuardedStepExecutionTests {
             let successors = try machine.successors(for: body)
             #expect(try machine.isEnabled(body) == (bodyReady == 1))
             #expect(Set(successors.map { $0.state.value }) == (bodyReady == 1 ? [1, 2] : []))
-            #expect(throws: bodyReady == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor) {
+            #expect(throws: bodyReady == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor(reason: "divisor > 0 && bodyReady == 1 does not hold")) {
                 try machine.step(body)
             }
             #expect(machine.snapshot == before)
@@ -139,7 +139,7 @@ struct GuardedStepExecutionTests {
             return true
         } == (ready == 1))
         #expect(visited == successors.map(\.snapshot))
-        #expect(throws: ready == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor) {
+        #expect(throws: ready == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor(reason: "ready == 1 does not hold")) {
             try machine.step(.choose)
         }
         #expect(machine.snapshot == initial)

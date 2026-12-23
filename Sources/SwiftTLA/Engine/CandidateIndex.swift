@@ -143,7 +143,7 @@ package struct CandidateIndex {
     static func compares(storedHash: Int, hash: Int) -> Bool { storedHash == hash }
 
     mutating func begin() throws {
-        try SwiftTLA._when(phase == .start)
+        try SwiftTLA._when(phase == .start, "phase == .start does not hold")
         if consumed == hashes.count {
             phase = .done
         } else if Self.keepsUnhashed(hasUnhashed: false, hashedCount: kept.count) {
@@ -164,7 +164,7 @@ package struct CandidateIndex {
     }
 
     mutating func scan() throws {
-        try SwiftTLA._when(phase == .scan)
+        try SwiftTLA._when(phase == .scan, "phase == .scan does not hold")
         if position == kept.count {
             phase = .append
         } else if matches(position + 1) {
@@ -176,7 +176,7 @@ package struct CandidateIndex {
     }
 
     mutating func probe() throws {
-        try SwiftTLA._when(phase == .probe)
+        try SwiftTLA._when(phase == .probe, "phase == .probe does not hold")
         if !Self.occupied(slots[position]) {
             phase = .append
         } else if matches(slots[position]) {
@@ -188,7 +188,7 @@ package struct CandidateIndex {
     }
 
     mutating func append() throws {
-        try SwiftTLA._when(phase == .append)
+        try SwiftTLA._when(phase == .append, "phase == .append does not hold")
         kept.append(consumed + 1)
         if slots.isEmpty {
             if Self.usesSlots(candidateCount: kept.count, linearLimit: linearLimit) {
@@ -207,7 +207,7 @@ package struct CandidateIndex {
     }
 
     mutating func rebuild() throws {
-        try SwiftTLA._when(phase == .rebuild)
+        try SwiftTLA._when(phase == .rebuild, "phase == .rebuild does not hold")
         let capacity = Self.capacityFor(candidateCount: kept.count,
             from: Self.startingCapacity(existing: slots.count, linearLimit: linearLimit))
         slots = Array(repeating: 0, count: capacity)
@@ -217,7 +217,7 @@ package struct CandidateIndex {
     }
 
     mutating func place() throws {
-        try SwiftTLA._when(phase == .place)
+        try SwiftTLA._when(phase == .place, "phase == .place does not hold")
         if Self.occupied(slots[position]) {
             position = Self.nextSlot(position: position, capacity: slots.count)
         } else {
@@ -233,7 +233,7 @@ package struct CandidateIndex {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(phase == .done) }
+    mutating func Terminating() throws { try SwiftTLA._when(phase == .done, "phase == .done does not hold") }
 
     var representativesAreUnique: Bool {
         (0..<kept.count).allSatisfy { member in
@@ -1109,7 +1109,7 @@ package struct CandidateIndex {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1572,7 +1572,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("03de11bf93407f71098fac90a2df75af78e1c18fad481f2118f1237041b120d9", _build, [])
+        return ("898451217be0dccbd037473e579eca0a5e63ea4bacb6c3eae6a5fc81582c43e1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1604,31 +1604,31 @@ package struct CandidateIndex {
     }
 
     func _swiftTLAChecks_begin() throws {
-        try SwiftTLA._when(phase == .start)
+        try SwiftTLA._when(phase == .start, "phase == .start does not hold")
     }
 
     func _swiftTLAChecks_scan() throws {
-        try SwiftTLA._when(phase == .scan)
+        try SwiftTLA._when(phase == .scan, "phase == .scan does not hold")
     }
 
     func _swiftTLAChecks_probe() throws {
-        try SwiftTLA._when(phase == .probe)
+        try SwiftTLA._when(phase == .probe, "phase == .probe does not hold")
     }
 
     func _swiftTLAChecks_append() throws {
-        try SwiftTLA._when(phase == .append)
+        try SwiftTLA._when(phase == .append, "phase == .append does not hold")
     }
 
     func _swiftTLAChecks_rebuild() throws {
-        try SwiftTLA._when(phase == .rebuild)
+        try SwiftTLA._when(phase == .rebuild, "phase == .rebuild does not hold")
     }
 
     func _swiftTLAChecks_place() throws {
-        try SwiftTLA._when(phase == .place)
+        try SwiftTLA._when(phase == .place, "phase == .place does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done)
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

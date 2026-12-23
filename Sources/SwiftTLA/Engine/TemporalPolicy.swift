@@ -477,7 +477,7 @@ package struct TemporalPolicy {
     }
 
     mutating func decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         plan = Self.route(kind, safetyPrefixes: safetyPrefixes, fairnessAvailable: fairnessAvailable)
         failure = Self.graphFailure(complete: complete, initials: initialsValid, topology: topologyValid, actions: actionsValid)
         selection = Self.select(previous: previous, child: child, conditional: kind == .conditional)
@@ -489,7 +489,7 @@ package struct TemporalPolicy {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(finished) }
+    mutating func Terminating() throws { try SwiftTLA._when(finished, "finished does not hold") }
 
     var routeHonorsFormula: Bool {
         !finished || ((plan == .conjunction) == (kind == .conjunction)
@@ -1333,7 +1333,7 @@ package struct TemporalPolicy {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -2042,7 +2042,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("4ab2e2426f41802e4dd9616896ece0121c53ba0a976b555d98eaa777da4ac6c7", _build, [])
+        return ("a518ef7b0d8ecf18506238a307d001248ce6179462e02d8fc3ad907840678dce", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2074,11 +2074,11 @@ package struct TemporalPolicy {
     }
 
     func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished)
+        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

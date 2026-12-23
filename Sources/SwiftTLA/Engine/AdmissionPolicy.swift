@@ -354,7 +354,7 @@ package struct AdmissionPolicy {
     }
 
     mutating func decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
         viewFirst = Self.identityBeforeInitialClaims(view: usesView)
         checkInitial = Self.initialClaimsRequired(view: usesView, admitted: stateAdmitted, known: knownIdentity)
         beforeIdentity = Self.successorBeforeIdentity(permitted: actionPermitted, view: usesView)
@@ -1062,7 +1062,7 @@ package struct AdmissionPolicy {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1575,7 +1575,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("d6a17c8d946260e23b4e0f644927bb2ed015608ef7e8ef027e0bc747da8b7c51", _build, [])
+        return ("08ebf142be74cb6964c14d10e174cc46acf4f57e652358b55cabe03dfebd4e77", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1607,7 +1607,7 @@ package struct AdmissionPolicy {
     }
 
     func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished)
+        try SwiftTLA._when(!finished, "!finished does not hold")
     }
 }
 

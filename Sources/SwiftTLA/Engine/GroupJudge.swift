@@ -430,6 +430,7 @@ struct GroupJudge {
                 case .judge(group: let _group_7):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_judge_0(contains: _group_7) else {
+                SwiftTLA._noteRefusal("group is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _group_7: _group_7, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -543,7 +544,7 @@ struct GroupJudge {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -803,7 +804,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("be63503f0bedc10a32b2b0b67f79ccab97b41d6bcc6d1315318bb5bf27e0e9e7", _build + ":" + GroupJudgeOutputRequests._swiftTLAOutputDigest, [])
+        return ("5e075277a830ba86f1b244bdcea731b183e71f26d37c5102c6c374a0bb57bcd7", _build + ":" + GroupJudgeOutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -193,7 +193,7 @@ package struct OutcomeDispatch {
     }
 
     mutating func visit(@In([false, true]) succeeds: Bool) throws {
-        try SwiftTLA._when(phase == .visiting && visited < alternatives)
+        try SwiftTLA._when(phase == .visiting && visited < alternatives, "phase == .visiting && visited < alternatives does not hold")
         visited += 1
         observations.append(succeeds)
         if succeeds {
@@ -205,13 +205,13 @@ package struct OutcomeDispatch {
     }
 
     mutating func finish() throws {
-        try SwiftTLA._when(phase == .visiting && visited == alternatives)
+        try SwiftTLA._when(phase == .visiting && visited == alternatives, "phase == .visiting && visited == alternatives does not hold")
         phase = .done
         outcome = Self.classify(successes: successes, failures: failures)
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(phase == .done) }
+    mutating func Terminating() throws { try SwiftTLA._when(phase == .done, "phase == .done does not hold") }
 
     var saturatedCountIsCorrect: Bool {
         let successful = observations.filter { succeeds in succeeds }.count
@@ -810,6 +810,7 @@ package struct OutcomeDispatch {
                 case .visit(succeeds: let _succeeds_2):
             let _model = try _loaded.get()
             guard _model._swiftTLADomain_visit_0(contains: _succeeds_2) else {
+                SwiftTLA._noteRefusal("succeeds is not one of its @In values")
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _succeeds_2: _succeeds_2, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -939,7 +940,7 @@ package struct OutcomeDispatch {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1407,7 +1408,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("9e78ba737e4d66e00f8d51165005337fdb49f21f51c7653c27f039f6fc50974f", _build, [])
+        return ("0ccca3308b32f1e3d41b38acd22fd4e0609f4b3cf9b46371c274f6fbf6e82be9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1439,15 +1440,15 @@ package struct OutcomeDispatch {
     }
 
     func _swiftTLAChecks_visit(succeeds: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .visiting && visited < alternatives)
+        try SwiftTLA._when(phase == .visiting && visited < alternatives, "phase == .visiting && visited < alternatives does not hold")
     }
 
     func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(phase == .visiting && visited == alternatives)
+        try SwiftTLA._when(phase == .visiting && visited == alternatives, "phase == .visiting && visited == alternatives does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done)
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

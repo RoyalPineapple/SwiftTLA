@@ -85,16 +85,17 @@ struct SymbolicRecordConstructionTests {
             }
         }
 
-        for action in [
-            RecordActionParameterModel.Action.construct(input: .init(count: 3, ready: false)),
-            .update(input: .init(count: 3, ready: false)),
-            .conflicting
-        ] {
+        let refusals: [(action: RecordActionParameterModel.Action, reason: String)] = [
+            (.construct(input: .init(count: 3, ready: false)), "input is not one of its @In values"),
+            (.update(input: .init(count: 3, ready: false)), "input is not one of its @In values"),
+            (.conflicting, "first == second does not hold")
+        ]
+        for (action, reason) in refusals {
             var selected = machine
             let before = selected.snapshot
             #expect(try !selected.isEnabled(action))
             #expect(try selected.successors(for: action).isEmpty)
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try selected.send(action) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: reason)) { try selected.send(action) }
             #expect(selected.snapshot == before)
         }
     }
@@ -106,7 +107,7 @@ struct SymbolicRecordConstructionTests {
         let before = narrow.snapshot
         #expect(try !narrow.actionCandidates().contains(two))
         #expect(try narrow.successors(for: two).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try narrow.send(two) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "packet is not one of its @In values")) { try narrow.send(two) }
         #expect(narrow.snapshot == before)
 
         var wide = try BoundedPacketActionModel.Machine.makeMachine(configuration: .init(limit: 2))

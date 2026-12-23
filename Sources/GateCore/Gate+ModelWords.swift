@@ -62,3 +62,25 @@ extension Gate {
         }
     }
 }
+
+extension Gate {
+    /// The condition of `#when(condition)` or `#when(condition, "reason")`, or `nil` for any other spelling. The reason
+    /// is one string literal with no interpolation: text for the application that never reads the state, so the
+    /// model's meaning is the condition alone.
+    package static func whenCondition(_ word: MacroExpansionExprSyntax) -> ExprSyntax? {
+        whenCondition(word.arguments, trailingClosure: word.trailingClosure != nil)
+    }
+
+    /// `whenCondition(_:)` for the arguments of a `#when` written as a call.
+    package static func whenCondition(_ arguments: LabeledExprListSyntax, trailingClosure: Bool) -> ExprSyntax? {
+        guard !trailingClosure, let condition = arguments.first, condition.label == nil else { return nil }
+        switch arguments.count {
+        case 1: return condition.expression
+        case 2:
+            guard let reason = arguments.last, reason.label == nil, let text = reason.expression.as(StringLiteralExprSyntax.self),
+                  text.segments.allSatisfy({ $0.is(StringSegmentSyntax.self) }) else { return nil }
+            return condition.expression
+        default: return nil
+        }
+    }
+}

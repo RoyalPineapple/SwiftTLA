@@ -244,36 +244,36 @@ package struct FiniteDomainOperations {
     var availableRanks: Set<Int> { Set((0..<cardinality).map { value in value }) }
 
     mutating func begin() throws {
-        try SwiftTLA._when(phase == .start)
+        try SwiftTLA._when(phase == .start, "phase == .start does not hold")
         let plan = Self.sampling(requested: requested, cardinality: cardinality)
         phase = !sample ? Phase.enumerating : (plan == Sampling.empty ? Phase.done
             : (plan == Sampling.enumerate ? Phase.enumerating : Phase.sampling))
     }
 
     mutating func enumerate() throws {
-        try SwiftTLA._when(phase == .enumerating && rank < cardinality)
+        try SwiftTLA._when(phase == .enumerating && rank < cardinality, "phase == .enumerating && rank < cardinality does not hold")
         points.insert(Self.digits(rank: rank, dimensions: dimensions, radix: radix))
         rank += 1
     }
 
     mutating func finishEnumeration() throws {
-        try SwiftTLA._when(phase == .enumerating && rank == cardinality)
+        try SwiftTLA._when(phase == .enumerating && rank == cardinality, "phase == .enumerating && rank == cardinality does not hold")
         phase = .done
     }
 
     mutating func draw(@In(\Self.availableRanks) choice: Int) throws {
-        try SwiftTLA._when(phase == .sampling && Self.needsSample(requested: requested, picked: picked.count))
-        try SwiftTLA._when(!picked.contains(choice))
+        try SwiftTLA._when(phase == .sampling && Self.needsSample(requested: requested, picked: picked.count), "phase == .sampling && Self.needsSample(requested: requested, picked: picked.count) does not hold")
+        try SwiftTLA._when(!picked.contains(choice), "!picked.contains(choice) does not hold")
         picked.insert(choice)
     }
 
     mutating func finishSample() throws {
-        try SwiftTLA._when(phase == .sampling && !Self.needsSample(requested: requested, picked: picked.count))
+        try SwiftTLA._when(phase == .sampling && !Self.needsSample(requested: requested, picked: picked.count), "phase == .sampling && !Self.needsSample(requested: requested, picked: picked.count) does not hold")
         phase = .done
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() throws { try SwiftTLA._when(phase == .done) }
+    mutating func Terminating() throws { try SwiftTLA._when(phase == .done, "phase == .done does not hold") }
 
     var enumerationHasNoDuplicates: Bool { points.count == rank }
     var everyPointInDomain: Bool {
@@ -947,6 +947,7 @@ package struct FiniteDomainOperations {
             case .draw(choice: let _choice_13):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_draw_0(contains: _choice_13) else {
+                SwiftTLA._noteRefusal("choice is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors3(from: _execution, _choice_13: _choice_13, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1088,7 +1089,7 @@ package struct FiniteDomainOperations {
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
@@ -1544,7 +1545,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("edc7fdb27a257530e4910b1b84a837210cb6fcba7dc83ec8b0cdba80f92f163f", _build, [])
+        return ("4ec1e354b8cc30f151b47ffe31829e864ced64adbb5e425d5b59680b79c95160", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1576,29 +1577,29 @@ package struct FiniteDomainOperations {
     }
 
     func _swiftTLAChecks_begin() throws {
-        try SwiftTLA._when(phase == .start)
+        try SwiftTLA._when(phase == .start, "phase == .start does not hold")
     }
 
     func _swiftTLAChecks_enumerate() throws {
-        try SwiftTLA._when(phase == .enumerating && rank < cardinality)
+        try SwiftTLA._when(phase == .enumerating && rank < cardinality, "phase == .enumerating && rank < cardinality does not hold")
     }
 
     func _swiftTLAChecks_finishEnumeration() throws {
-        try SwiftTLA._when(phase == .enumerating && rank == cardinality)
+        try SwiftTLA._when(phase == .enumerating && rank == cardinality, "phase == .enumerating && rank == cardinality does not hold")
     }
 
     func _swiftTLAChecks_draw(choice: @autoclosure () -> Int) throws {
         let choice = choice()
-        try SwiftTLA._when(phase == .sampling && Self.needsSample(requested: requested, picked: picked.count))
-        try SwiftTLA._when(!picked.contains(choice))
+        try SwiftTLA._when(phase == .sampling && Self.needsSample(requested: requested, picked: picked.count), "phase == .sampling && Self.needsSample(requested: requested, picked: picked.count) does not hold")
+        try SwiftTLA._when(!picked.contains(choice), "!picked.contains(choice) does not hold")
     }
 
     func _swiftTLAChecks_finishSample() throws {
-        try SwiftTLA._when(phase == .sampling && !Self.needsSample(requested: requested, picked: picked.count))
+        try SwiftTLA._when(phase == .sampling && !Self.needsSample(requested: requested, picked: picked.count), "phase == .sampling && !Self.needsSample(requested: requested, picked: picked.count) does not hold")
     }
 
     func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done)
+        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 
