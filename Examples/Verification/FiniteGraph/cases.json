@@ -6203,6 +6203,46 @@
       "moduleSHA256": "49de502bf9652f56c241c3194c602e1afa36de74594db78b77af290fbda43688",
       "cfgSHA256": "177f00ef1a6a043e17cef72d3412dfdd9db707b40ad023e50622cbddd8d6fb27",
       "timeoutSeconds": 3600
+    },
+    {
+      "id": "c1cs",
+      "sourceModel": "c1cs",
+      "scenario": "c1cs",
+      "module": "c1cs/c1cs.tla",
+      "configuration": "c1cs/c1cs.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/c1cs/c1cs.tla",
+        "sha256": "ee222e8a5a7defc2d449ec30ee24053036560b6b7f1107ab2ab115427fb53af0"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "ee222e8a5a7defc2d449ec30ee24053036560b6b7f1107ab2ab115427fb53af0",
+      "cfgSHA256": "0ef50a8cc706e60f6285efe627f2b34ff9a52d8dfdf9287bed2b358157c4d233",
+      "timeoutSeconds": 14400
+    },
+    {
+      "id": "aba-asyn-byz",
+      "sourceModel": "aba-asyn-byz",
+      "scenario": "aba_asyn_byz",
+      "module": "aba-asyn-byz/aba_asyn_byz.tla",
+      "configuration": "aba-asyn-byz/aba_asyn_byz.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/aba-asyn-byz/aba_asyn_byz.tla",
+        "sha256": "8d58bba250c826ed5655364210152c873b52f9837c5592d1a688020abe4eab6c"
+      },
+      "exploration": {
+        "maximumStateLimit": 8000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "8d58bba250c826ed5655364210152c873b52f9837c5592d1a688020abe4eab6c",
+      "cfgSHA256": "07d4cdd82bab8afc2055adcf3d7202ade9223e573b9fdc41e03e978601df97f2",
+      "timeoutSeconds": 7200
     }
   ]
 }

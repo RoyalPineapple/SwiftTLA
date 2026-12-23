@@ -335,7 +335,9 @@
           "path": "specifications/aba-asyn-byz/aba_asyn_byz.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/aba-asyn-byz/AsynchronousByzantineAgreement.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -344,10 +346,16 @@
           "module": "specifications/aba-asyn-byz/aba_asyn_byz.tla",
           "configuration": "specifications/aba-asyn-byz/aba_asyn_byz.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/aba-asyn-byz/AsynchronousByzantineAgreement.swift",
+              "scenario": "aba_asyn_byz",
+              "caseID": "aba-asyn-byz"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -1338,7 +1346,9 @@
           "path": "specifications/c1cs/c1cs.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -1357,10 +1367,16 @@
           "module": "specifications/c1cs/c1cs.tla",
           "configuration": "specifications/c1cs/c1cs.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "unknown",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift",
+              "scenario": "c1cs",
+              "caseID": "c1cs"
+            }
+          ],
           "evidence": []
         }
       ],
