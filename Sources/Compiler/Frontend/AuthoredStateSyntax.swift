@@ -216,4 +216,6 @@ package struct SpecTypeHeader {
     package let actions: String?
     package let configuration: String?
     package let effects: String?
+    /// The protocols of the model's `@Service` properties: what it needs from outside.
+    package var serviceNeeds: [String] = []
 }

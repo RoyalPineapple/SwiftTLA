@@ -137,6 +137,10 @@ struct CallRouting {
         }
     }
 
+    private static func _swiftTLAMembersMakeNoServiceCalls() {
+        _ = CallSlot._SwiftTLAHoldable.self
+    }
+
     public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
         public typealias State = CallRouting.State
         public typealias Action = CallRouting.Action
@@ -1377,7 +1381,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("18a7cb89d28891c6f258cc7f6ed87766edfd72adb06245d083428fd8c01c08ed", _build, [CallSlot.self, CallSlot.self])
+        return ("2b559e1cec54f91b8cd47e832ba1bc61814c4f6de23cffda291d40e29dd6d2e5", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
