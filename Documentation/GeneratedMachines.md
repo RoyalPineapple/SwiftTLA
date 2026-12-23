@@ -314,8 +314,18 @@ inside step throws.
 | What happens during `send` | Result |
 | --- | --- |
 | The input has no successor, for example because the wire it writes to is full | Throws `GeneratedMachineError.noMatchingSuccessor`; nothing changes. |
-| The input or an inside step has several distinct successors | Throws `GeneratedMachineError.ambiguousAction`. |
+| The input or an inside step has a `#oneOf` with several values | Takes one at random, as `values.randomElement()` does; a value a later `#when` refuses is skipped. |
 | Inside steps are still enabled after the bound in the `SystemScheduling` model | Throws `MachineRunError.stillRunning`. |
+
+The check tried every value of each `#oneOf`, so the random pick is always a
+step the check took. `#oneOf` is for choices nobody makes, such as which of
+five stops a van drives to. An answer that comes from outside, such as whether
+a payment was approved, is an input the app sends. For a run a test can
+repeat, pass a seeded generator, as for Swift's `randomElement(using:)`:
+`try machine.send(.drive, using: &generator)`. A `MachineActor` takes one too:
+`MachineActor(machine: machine, using: generator) { output, state, inbox in … }`.
+`step(_:)` stays the check's single step and still throws
+`GeneratedMachineError.ambiguousAction` when it has several outcomes.
 
 The bound is `SystemScheduling.maximumInsideSteps()`. A process that loops
 forever, such as the clock's `while true { try await tick() }`, never becomes
@@ -357,7 +367,7 @@ after the step that made each output; `inbox.send` sends an input back.
 `send` refuses an input before any step, and changes nothing, when the model
 does not take it now or when it is outside its `@In` domain
 (`MachineActorError.outOfDomain`). A run that fails after a committed step
-(the step budget, a step with several outcomes) stops the actor: the steps
+(the step budget) stops the actor: the steps
 taken stand, and every later `send` throws `MachineActorError.stopped`. A
 separate `await actor.state` reads the state when that call runs. Other
 callers can send actions between the two calls. The counter below is the same
