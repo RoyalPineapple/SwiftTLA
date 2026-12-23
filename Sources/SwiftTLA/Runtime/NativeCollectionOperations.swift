@@ -71,13 +71,6 @@ where Values.Element: Equatable {
 }
 
 @_documentation(visibility: internal)
-@inlinable public func _nativeFirst<Values: Sequence>(
-    _ values: Values, where predicate: (Values.Element) throws -> Bool
-) rethrows -> Values.Element? {
-    try values.first(where: predicate)
-}
-
-@_documentation(visibility: internal)
 @inlinable public func _nativeFilter<Values: Sequence>(
     _ values: Values, _ predicate: (Values.Element) throws -> Bool
 ) rethrows -> [Values.Element] {
@@ -89,13 +82,6 @@ where Values.Element: Equatable {
     _ values: Values, _ transform: (Values.Element) throws -> Result
 ) rethrows -> [Result] {
     try values.map(transform)
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativeCompactMap<Values: Sequence, Result>(
-    _ values: Values, _ transform: (Values.Element) throws -> Result?
-) rethrows -> [Result] {
-    try values.compactMap(transform)
 }
 
 @_documentation(visibility: internal)
