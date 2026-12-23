@@ -192,13 +192,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let queue = snapshot.queues[index]
         let front = SystemScheduling.frontIndex(queued: queue.count)
         let message = front == 0 ? nil : queue[front - 1]
-        let taken: [SystemBoxStep]
-        do {
-            taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
-        } catch is ReceiverBusy {
-            // A linked member with members of its own takes a message only between its runs: it waits.
-            return []
-        }
+        let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
         // A refused message waits, and `NoUnacceptedMessage` fails in this state.
         switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty) {
         case .deliver:
@@ -274,14 +268,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return try wires.indices.contains { index in
             let queue = snapshot.queues[index]
             let front = SystemScheduling.frontIndex(queued: queue.count)
-            let taken: [SystemBoxStep]
-            do {
-                taken = try wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration,
+            let taken = try wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration,
                                                        front: front == 0 ? nil : queue[front - 1])
-            } catch is ReceiverBusy {
-                // A receiver in the middle of a run has not refused the message: it takes it once the run ends.
-                return false
-            }
             return SystemScheduling.isUnaccepted(queued: queue.count, accepted: !taken.isEmpty)
         }
     }
@@ -302,7 +290,7 @@ extension SystemMachine: LiveMachine {
     }
 
     /// Replay may select a scheduled turn by its action. Applications can only send a declared input.
-    func turnOutcomes(_ action: Action, inputOnly: Bool) throws
+    func turnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool = true) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
         // The app's input, as sent: its arguments need not be in any domain a check lists, such as an id the app made.
@@ -310,7 +298,7 @@ extension SystemMachine: LiveMachine {
             guard !inputOnly else { throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
             return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
         }
-        guard try !insideSteps(checking: &context).busy else { return [] }
+        guard try !quiet || !insideSteps(checking: &context).busy else { return [] }
         return try sent.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
             .map { (machine: $0.machine, requests: $0.outputs) }
     }
@@ -342,26 +330,3 @@ protocol ScheduledSystem {
 }
 
 extension SystemMachine: ScheduledSystem {}
-
-/// A linked member that holds members of its own takes a message only when it is quiet, between two of its runs, as its
-/// actor does. Asked for a message while one of its own inside steps can run, it has not refused the message: the
-/// message waits. `delivery(on:)` waits, and `NoUnacceptedMessage` does not fail.
-struct ReceiverBusy: Error {
-    static func check(_ machine: some StateMachine) throws {
-        if let system = machine as? any QuietReceiver, try !system._takesInputNow { throw ReceiverBusy() }
-    }
-}
-
-/// A system as a linked member: whether it takes an input now.
-protocol QuietReceiver {
-    var _takesInputNow: Bool { get throws }
-}
-
-extension SystemMachine: QuietReceiver {
-    var _takesInputNow: Bool {
-        get throws {
-            var context = CheckingContext(registers: CheckingRegisters())
-            return try !insideSteps(checking: &context).busy
-        }
-    }
-}

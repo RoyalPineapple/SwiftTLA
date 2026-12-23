@@ -524,8 +524,10 @@ extension SystemMachine: SystemMemberMachine {
         (member: self, requests: [])
     }
 
+    /// A message delivered to this system as a member, or a call from its holder: it does not wait for the system to be
+    /// quiet, as a plain member takes a message between two of its process steps. Only the app's own input waits.
     public func _systemSteps(for action: Action) throws -> [(member: Self, requests: [TransitionEffectObservation])] {
-        try _liveInputOutcomes(action).map { (member: $0.machine, requests: $0.requests) }
+        try turnOutcomes(action, inputOnly: true, quiet: false).map { (member: $0.machine, requests: $0.requests) }
     }
 
     /// The dictionary members at every depth, each by its name and the model of its copies, which `#check` bounds.
