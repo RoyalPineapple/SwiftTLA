@@ -255,14 +255,17 @@ jobs:
       matrix:
         # Automatic runs test the product only. A manual run with upstream_examples runs the
         # port and parity tests, the release-mode upstream tests and the slow scenario suite.
-        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","upstream","scenarios"]' || '["ordinary"]') }}
+        # The scenarios run in ten shards, each its own test process on its own runner: one process
+        # running every scenario keeps enough memory between cases to exhaust a 16 GB runner, and the
+        # four slowest scenarios each take a shard of their own (ScenarioValidationTests.swift).
+        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","upstream","scenarios-0","scenarios-1","scenarios-2","scenarios-3","scenarios-4","scenarios-5","scenarios-6","scenarios-7","scenarios-8","scenarios-9"]' || '["ordinary"]') }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ matrix.suite == 'scenarios' && 350 || 120 }}
+    timeout-minutes: ${{ startsWith(matrix.suite, 'scenarios-') && 350 || 120 }}
     env:
       # Package.swift builds the upstream ports and their tests only when this is set.
       SWIFTTLA_UPSTREAM_EXAMPLES: ${{ matrix.suite != 'ordinary' && '1' || '' }}
       # These two suites run optimized; Package.swift says what they leave out.
-      SWIFTTLA_PARITY_TESTS_ONLY: ${{ (matrix.suite == 'upstream' || matrix.suite == 'scenarios') && '1' || '' }}
+      SWIFTTLA_PARITY_TESTS_ONLY: ${{ (matrix.suite == 'upstream' || startsWith(matrix.suite, 'scenarios-')) && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -291,7 +294,7 @@ jobs:
           restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-
 
       - name: Run complete Swift test suite
-        timeout-minutes: ${{ matrix.suite == 'scenarios' && 340 || 115 }}
+        timeout-minutes: ${{ startsWith(matrix.suite, 'scenarios-') && 340 || 115 }}
         run: |
           set -o pipefail
           configuration=release
@@ -299,7 +302,11 @@ jobs:
             ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests') ;;
             upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|BakeryPopulationBoundaryTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
             upstream) selection=(--filter UpstreamParityTests) ;;
-            scenarios) selection=(--filter ScenarioValidationTests) ;;
+            scenarios-[0-9])
+              # ScenarioValidationTests chooses the scenarios of each of the ten shards.
+              export SWIFTTLA_SCENARIO_SHARD="${{ matrix.suite }}"
+              SWIFTTLA_SCENARIO_SHARD="${SWIFTTLA_SCENARIO_SHARD#scenarios-}/10"
+              selection=(--filter ScenarioValidationTests) ;;
             *) exit 64 ;;
           esac
           mkdir -p .build/test-diagnostics
