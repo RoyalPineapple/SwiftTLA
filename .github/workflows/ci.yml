@@ -536,6 +536,7 @@ jobs:
           xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme ApplePlatformDemo-Package -destination 'platform=macOS,arch=arm64' -only-testing:ApplePlatformDemoTests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 -resultBundlePath .build/adoption-evidence/camera-adoption-contracts.xcresult | tee .build/adoption-evidence/camera-adoption-contracts.log
 
       - name: Check every Apple demo suite ran and passed
+        if: ${{ !cancelled() }}
         working-directory: Demo/ApplePlatformDemo
         run: |
           set -euo pipefail
@@ -599,6 +600,7 @@ jobs:
           PY
 
       - name: Upload the Apple demo test logs
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6
         with:
           name: apple-platform-adoption-${{ steps.adoption-source.outputs.sha }}
