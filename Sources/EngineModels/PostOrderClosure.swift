@@ -102,9 +102,13 @@ package struct PostOrderClosure {
             }
     }
 
-    /// The first position in `roots` from `read` on whose root is not entered yet, or `roots.count`.
-    func firstUnenteredRoot(from read: Int) -> Int {
-        read == roots.count || discovered[roots[read] - 1] == 0 ? read : firstUnenteredRoot(from: read + 1)
+    /// The first position in `from..<to` of `roots` whose root is not entered yet, or `to`. Splits the range so the
+    /// call stack grows only logarithmically with the number of roots, and stops at the first one found.
+    func firstUnenteredRoot(from: Int, to: Int) -> Int {
+        let middle = from + (to - from) / 2
+        let left = from + 1 < to ? firstUnenteredRoot(from: from, to: middle) : to
+        return from == to ? to : (from + 1 == to ? (discovered[roots[from] - 1] == 0 ? from : to)
+            : (left < middle ? left : firstUnenteredRoot(from: middle, to: to)))
     }
 
     /// Walks depth first from each root in order until an edge closes a cycle, then copies the cycle, if any.
@@ -121,7 +125,7 @@ package struct PostOrderClosure {
     /// that edge closes a cycle.
     @Step private mutating func walk() -> Bool {
         if depth == 0 {
-            rootsRead = firstUnenteredRoot(from: rootsRead)
+            rootsRead = firstUnenteredRoot(from: rootsRead, to: roots.count)
             if rootsRead == roots.count {
                 return false
             }
