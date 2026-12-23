@@ -511,8 +511,14 @@ package struct WitnessSelection {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1113,7 +1119,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("9c53c954896e13e992ca2adacfa8285994f0469480d2e94155524f67e26676af", _build, [])
+        return ("667fd6bca7b531a10b53db2b88d7985d0202ac1434949f46e459f9a04d52e628", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

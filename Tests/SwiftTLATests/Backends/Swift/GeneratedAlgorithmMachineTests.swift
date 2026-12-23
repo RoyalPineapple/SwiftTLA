@@ -117,14 +117,10 @@ struct GeneratedAlgorithmMachineTests {
         }
     }
 
-    @Test("a generated machine does not select an arbitrary initial state")
-    func generatedMachineRequiresAnInitialStateWhenInitIsPlural() {
-        do {
-            _ = try SeededCounterMachine.Machine.makeMachine()
-            Issue.record("Expected an ambiguous initial state error")
-        } catch GeneratedMachineError.ambiguousInitialState {
-        } catch {
-            Issue.record("Expected an ambiguous initial state error, got \(error)")
-        }
+    @Test("a generated machine with several initial states starts from one of them")
+    func generatedMachineStartsFromOneOfSeveral() throws {
+        let starts = Set(try SeededCounterMachine.Machine.initialMachines().map(\.snapshot))
+        #expect(starts.count > 1)
+        #expect(starts.contains(try SeededCounterMachine.Machine.makeMachine().snapshot))
     }
 }

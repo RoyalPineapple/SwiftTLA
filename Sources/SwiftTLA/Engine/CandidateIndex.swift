@@ -697,8 +697,14 @@ package struct CandidateIndex {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1572,7 +1578,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("898451217be0dccbd037473e579eca0a5e63ea4bacb6c3eae6a5fc81582c43e1", _build, [])
+        return ("4380396a802da683545313aeada9517655db47944962eeb402f580490b554c69", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

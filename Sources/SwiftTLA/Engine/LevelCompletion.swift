@@ -442,8 +442,14 @@ struct LevelCompletion {
             }
         }
         public static func makeMachine() throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution)
         }
         public static func makeMachine(_ initial: State) throws -> Self {
@@ -1173,7 +1179,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("eec81a4be9bd6fbcf88382369f21ed0d00fb080fdb20c6fb96b7e7d0a2ee768e", _build, [])
+        return ("61216031d32faea11962262507fdbb08e703b51e0fd9f67249998f73f9ed0827", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

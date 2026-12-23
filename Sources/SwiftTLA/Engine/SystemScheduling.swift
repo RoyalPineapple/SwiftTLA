@@ -1406,8 +1406,14 @@ struct SystemScheduling {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -3118,7 +3124,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("d607828cf512430b74261ad9107a3a1c7c9e5dcbee1444895b69485650994029", _build, [])
+        return ("e34f3f68c3ee80c9c0f86b7c7bd83d02254a91764ff756dea700a689e082ff76", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
