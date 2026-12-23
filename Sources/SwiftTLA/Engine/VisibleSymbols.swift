@@ -485,7 +485,7 @@ package struct VisibleSymbols {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = VisibleSymbols.State
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
@@ -1934,6 +1934,55 @@ package struct VisibleSymbols {
             Self(execution: Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            Array(1 ... 4)
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: VisibleSymbols) -> Self {
+            Self(execution: Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(`atomCount`: _model.`atomCount`, `chainOffsets`: _model.`chainOffsets`, `chainAtoms`: _model.`chainAtoms`, `moduleCount`: _model.`moduleCount`, `localOffsets`: _model.`localOffsets`, `locals`: _model.`locals`, `edgeOffsets`: _model.`edgeOffsets`, `edgeTargets`: _model.`edgeTargets`, `edgeChains`: _model.`edgeChains`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            do {
+            if let _ran = try _authoredTurn(_turn, on: &_model) {
+                return _ran
+            }
+            } catch {
+            return false
+            }
+            return _heldStep(&_model) {
+                try $0._systemInsideSteps(_turn).map {
+                    ($0.member, $0.requests)
+                }
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout VisibleSymbols,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
+                  var _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: VisibleSymbols, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> VisibleSymbols {
             return _model
         }
@@ -2089,7 +2138,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("2b6f8cb5405c83da5670b0e16bdc4c75c59cfc237828dbeea83ec69f18527a9f", _build, [])
+        return ("424c36824676dc46e01046374167d1b67cc5084722d9edbdea502ee4d86059fb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

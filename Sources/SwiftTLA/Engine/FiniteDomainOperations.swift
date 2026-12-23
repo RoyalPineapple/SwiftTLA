@@ -417,7 +417,7 @@ package struct FiniteDomainOperations {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = FiniteDomainOperations.State
         public typealias Action = FiniteDomainOperations.Action
         public typealias Configuration = FiniteDomainOperations.Configuration
@@ -1388,6 +1388,49 @@ package struct FiniteDomainOperations {
             Self(execution: Snapshot(state: State(phase: _model.phase, rank: _model.rank, points: _model.points, picked: _model.picked)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: FiniteDomainOperations) -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, rank: _model.rank, points: _model.points, picked: _model.picked)), configuration: Configuration(`dimensions`: _model.`dimensions`, `radix`: _model.`radix`, `bound`: _model.`bound`, `requested`: _model.`requested`, `sample`: _model.`sample`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return _heldStep(&_model) {
+                try $0._systemInsideSteps(_turn).map {
+                    ($0.member, $0.requests)
+                }
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout FiniteDomainOperations,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
+                  var _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: FiniteDomainOperations, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FiniteDomainOperations {
             return _model
         }
@@ -1557,7 +1600,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("d24397dfb52d150ea2721f3b2e561eef3bec6817f7cdca0bc3a00457edd9b669", _build, [])
+        return ("903830b333473659525ce401da86a0b5f569e26e97bf8ad7eccdcc429f4ea057", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

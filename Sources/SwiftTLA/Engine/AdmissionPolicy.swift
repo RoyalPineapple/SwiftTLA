@@ -510,7 +510,7 @@ package struct AdmissionPolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = AdmissionPolicy.State
         public typealias Action = AdmissionPolicy.Action
         public typealias Configuration = AdmissionPolicy.Configuration
@@ -1330,6 +1330,49 @@ package struct AdmissionPolicy {
             Self(execution: Snapshot(state: State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: AdmissionPolicy) -> Self {
+            Self(execution: Snapshot(state: State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)), configuration: Configuration(`usesView`: _model.`usesView`, `actionPermitted`: _model.`actionPermitted`, `stateAdmitted`: _model.`stateAdmitted`, `knownIdentity`: _model.`knownIdentity`, `redirected`: _model.`redirected`, `failed`: _model.`failed`, `reached`: _model.`reached`, `stopOnViolation`: _model.`stopOnViolation`, `stopOnReachability`: _model.`stopOnReachability`, `generated`: _model.`generated`, `word64`: _model.`word64`, `requestedExact`: _model.`requestedExact`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return _heldStep(&_model) {
+                try $0._systemInsideSteps(_turn).map {
+                    ($0.member, $0.requests)
+                }
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout AdmissionPolicy,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
+                  var _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: AdmissionPolicy, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> AdmissionPolicy {
             return _model
         }
@@ -1587,7 +1630,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("e26d6fa297e86cc1fc5a1449fe40c4bf8f6d8d6930dbb050666def4162b5ad24", _build, [])
+        return ("e404ee28c48df873cfa33187726a9e781f819330167566919fe5a3cac9e9354b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

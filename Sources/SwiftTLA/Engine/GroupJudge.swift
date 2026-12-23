@@ -254,7 +254,7 @@ struct GroupJudge {
     /// actions (`_systemRequesting`). A trace names the `@Outputs` method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = GroupJudge.State
         public typealias Action = GroupJudge.Action
         public typealias Configuration = GroupJudge.Configuration
@@ -873,6 +873,55 @@ struct GroupJudge {
             Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: []), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: GroupJudge) -> Self {
+            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: []), configuration: Configuration(`nodeCount`: _model.`nodeCount`, `offsets`: _model.`offsets`, `targets`: _model.`targets`, `conditionCount`: _model.`conditionCount`, `strong`: _model.`strong`, `takes`: _model.`takes`, `enabled`: _model.`enabled`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return _heldStep(&_model) {
+                try $0._systemInsideSteps(_turn).map {
+                    ($0.member, $0.requests)
+                }
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout GroupJudge,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
+                  var _next = try? _step.member._systemModel() else {
+                return false
+            }
+            _next._swiftTLAOutputs = _model._swiftTLAOutputs
+            for _request in _step.requests {
+                guard let _output = try? OutputRequests._output(_request) else {
+                return false
+            }
+                _next._swiftTLAOutputs._said.append(_output)
+            }
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: GroupJudge, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> GroupJudge {
             var _model = _model
             _model._swiftTLARequester = _requester
@@ -924,7 +973,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("359df508edad78078bb225dd07b0d809315b5047a69591eef113b5ba9e24e552", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2c06dd1c85082ed59fe9397a20470d473e25ce05d4e0bd4f5b4f230e77bb40e3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

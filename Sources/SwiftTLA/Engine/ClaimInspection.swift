@@ -271,7 +271,7 @@ struct ClaimInspection {
     /// actions (`_systemRequesting`). A trace names the `@Outputs` method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = ClaimInspection.State
         public typealias Action = ClaimInspection.Action
         public typealias Effects = ClaimInspection.Effects
@@ -1204,6 +1204,55 @@ struct ClaimInspection {
             Self(execution: Snapshot(state: State(phase: _model.phase, probe: _model.probe, reached: _model.reached, failed: _model.failed), _value__swiftTLA_effects_4: []))
         }
         @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: ClaimInspection) -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, probe: _model.probe, reached: _model.reached, failed: _model.failed), _value__swiftTLA_effects_4: []))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return _heldStep(&_model) {
+                try $0._systemInsideSteps(_turn).map {
+                    ($0.member, $0.requests)
+                }
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout ClaimInspection,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
+                  var _next = try? _step.member._systemModel() else {
+                return false
+            }
+            _next._swiftTLAOutputs = _model._swiftTLAOutputs
+            for _request in _step.requests {
+                guard let _output = try? OutputRequests._output(_request) else {
+                return false
+            }
+                _next._swiftTLAOutputs._said.append(_output)
+            }
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ClaimInspection, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ClaimInspection {
             var _model = _model
             _model._swiftTLARequester = _requester
@@ -1324,7 +1373,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("d3235d1e253eef36630a62c70e66588c0e80a04da6cf736238881bf379859f25", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7a7fcf203bbb333012112a911178d255b71a144fc37a230f0764fa8a4d11fa8d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -141,7 +141,7 @@ struct LevelCompletion {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = LevelCompletion.State
         public typealias Action = LevelCompletion.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -1055,6 +1055,49 @@ struct LevelCompletion {
             Self(execution: Snapshot(state: State(targets: _model.targets, firstWriter: _model.firstWriter, returned: _model.returned, failed: _model.failed, published: _model.published, winner: _model.winner, parent: _model.parent, edges: _model.edges, limited: _model.limited)))
         }
         @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: LevelCompletion) -> Self {
+            Self(execution: Snapshot(state: State(targets: _model.targets, firstWriter: _model.firstWriter, returned: _model.returned, failed: _model.failed, published: _model.published, winner: _model.winner, parent: _model.parent, edges: _model.edges, limited: _model.limited)))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return _heldStep(&_model) {
+                try $0._systemInsideSteps(_turn).map {
+                    ($0.member, $0.requests)
+                }
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout LevelCompletion,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
+                  var _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: LevelCompletion, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LevelCompletion {
             return _model
         }
@@ -1185,7 +1228,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("ccdc021b02eb5cd8312d050686222e8d25a2faf9660cb297787b2f5346913a99", _build, [])
+        return ("805a848f5f15138f76f4e38370a5a761908b84868fb165d30bbacf67f1e2e1f6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

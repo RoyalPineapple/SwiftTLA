@@ -237,7 +237,7 @@ package struct PublicActionVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = PublicActionVerdict.State
         public typealias Action = PublicActionVerdict.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -1031,6 +1031,49 @@ package struct PublicActionVerdict {
             Self(execution: Snapshot(state: State(expectedKind: _model.expectedKind, observedKind: _model.observedKind, payloadMatches: _model.payloadMatches, snapshotUnchanged: _model.snapshotUnchanged, evaluated: _model.evaluated, verdict: _model.verdict)))
         }
         @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: PublicActionVerdict) -> Self {
+            Self(execution: Snapshot(state: State(expectedKind: _model.expectedKind, observedKind: _model.observedKind, payloadMatches: _model.payloadMatches, snapshotUnchanged: _model.snapshotUnchanged, evaluated: _model.evaluated, verdict: _model.verdict)))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return _heldStep(&_model) {
+                try $0._systemInsideSteps(_turn).map {
+                    ($0.member, $0.requests)
+                }
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout PublicActionVerdict,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
+                  var _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: PublicActionVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PublicActionVerdict {
             return _model
         }
@@ -1199,7 +1242,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("7fb2049d3b3209d61f6d001333bf6f7b2d3febe00717829f5aada30d65b2629a", _build, [])
+        return ("197b16c4d8ddc4d5f613eb352fa023a44bca0b98d1828002ddf3b107616dec56", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

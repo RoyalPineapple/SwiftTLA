@@ -364,7 +364,7 @@ package struct TemporalEvidence {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = TemporalEvidence.State
         public typealias Action = TemporalEvidence.Action
         public typealias Configuration = TemporalEvidence.Configuration
@@ -1169,6 +1169,49 @@ package struct TemporalEvidence {
             Self(execution: Snapshot(state: State(missing: _model.missing, request: _model.request, decision: _model.decision, validIdentity: _model.validIdentity, finished: _model.finished)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: TemporalEvidence) -> Self {
+            Self(execution: Snapshot(state: State(missing: _model.missing, request: _model.request, decision: _model.decision, validIdentity: _model.validIdentity, finished: _model.finished)), configuration: Configuration(`traversal`: _model.`traversal`, `viewOmitted`: _model.`viewOmitted`, `fingerprintOmitted`: _model.`fingerprintOmitted`, `hasBoundary`: _model.`hasBoundary`, `boundaryLength`: _model.`boundaryLength`, `hasRetainedSafety`: _model.`hasRetainedSafety`, `retainedLength`: _model.`retainedLength`, `satisfiedOrVacuous`: _model.`satisfiedOrVacuous`, `requiresIdentity`: _model.`requiresIdentity`, `identityAvailable`: _model.`identityAvailable`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return _heldStep(&_model) {
+                try $0._systemInsideSteps(_turn).map {
+                    ($0.member, $0.requests)
+                }
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout TemporalEvidence,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
+                  var _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: TemporalEvidence, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> TemporalEvidence {
             return _model
         }
@@ -1375,7 +1418,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("df587fd5067351b1a57017ac6c90346c6127c5fd72c4d3b9b56d14b50dbae728", _build, [])
+        return ("247353c12bbaf5aa1c6649bb35331c6a2633e875da58e1bce31502010480479b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

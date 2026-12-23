@@ -1,0 +1,65 @@
+import SwiftTLA
+
+extension SwiftEmitter {
+    /// The model's entries for the one runtime (`_HeldMachine`): each inside step and each input taken on the author's
+    /// struct. A turn that runs in place (`_authoredTurn`) is the author's method called on the struct; any other step
+    /// is taken on a machine stored from the struct, whose result is loaded back with what the step said in the
+    /// struct's outbox.
+    func heldSource(fields: String, stored: String, turns: Int, inPlace: Bool) -> String {
+        let type = model.typeName
+        let configuration = program.layout.parameters.isEmpty ? "" : ", configuration: Configuration("
+            + program.layout.parameters.map { "`\($0.reference.name)`: _model.`\($0.reference.name)`" }.joined(separator: ", ") + ")"
+        let numbers = turns == 0 ? "[]" : "Array(1...\(turns))"
+        let fast = inPlace ? """
+            do {
+                if let _ran = try _authoredTurn(_turn, on: &_model) { return _ran }
+            } catch {
+                return false
+            }
+            """ : ""
+        var says = ""
+        if let effects = model.effectsType {
+            says = """
+                for _request in _step.requests {
+                    guard let _output = try? \(effects)._output(_request) else { return false }
+                    _next._swiftTLAOutputs._said.append(_output)
+                }
+                """
+        }
+        let keeps = model.effectsType == nil ? "" : "_next._swiftTLAOutputs = _model._swiftTLAOutputs\n"
+        return """
+            @_documentation(visibility: internal)
+            public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] { \(numbers) }
+            @_documentation(visibility: internal)
+            public static func _heldMachine(_ _model: \(type)) -> Self {
+                Self(execution: Snapshot(state: State(\(fields))\(stored))\(configuration))
+            }
+            @_documentation(visibility: internal)
+            public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout \(type))
+                -> SwiftTLA.TLAValue.BooleanLiteralType {
+                \(fast)
+                return _heldStep(&_model) { try $0._systemInsideSteps(_turn).map { ($0.member, $0.requests) } }
+            }
+            @_documentation(visibility: internal)
+            public static func _heldApply(_ _input: Action, on _model: inout \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                _heldStep(&_model) { try $0._systemSteps(for: _input) }
+            }
+            @_documentation(visibility: internal)
+            public static func _heldIsQuiet(_ _model: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _machine = _heldMachine(_model)
+                for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false { return false }
+                return true
+            }
+            private static func _heldStep(
+                _ _model: inout \(type),
+                _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+            ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                guard let _step = try? _steps(_heldMachine(_model)).randomElement(),
+                      var _next = try? _step.member._systemModel() else { return false }
+                \(keeps)\(says)
+                _model = _next
+                return true
+            }
+            """
+    }
+}

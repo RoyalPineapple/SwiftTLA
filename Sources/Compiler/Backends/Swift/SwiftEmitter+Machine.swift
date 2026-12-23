@@ -321,6 +321,7 @@ extension SwiftEmitter {
         public func _systemStored(_ _model: \(model.typeName)) throws -> Self {
             Self(execution: Snapshot(state: State(\(fields))\(stored))\(configured))
         }
+        \(heldSource(fields: fields, stored: stored, turns: turns.count, inPlace: !authoredTurn.isEmpty))
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: \(model.typeName), as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> \(model.typeName) {
             \(marking)return _model
