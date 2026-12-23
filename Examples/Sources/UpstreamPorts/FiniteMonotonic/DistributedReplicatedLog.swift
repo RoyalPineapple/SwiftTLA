@@ -36,15 +36,20 @@ package struct DistributedReplicatedLogModel {
 
     /// `BoundedSeq(values, bound)`: every sequence of at most `bound` values.
     @TLAName("BoundedSeq") static func sequences(of values: Set<Value>, upTo bound: Int) -> Set<[Value]> {
-        bound < 0 ? [] : Set((0...bound).flatMap { length in
+        bound < 0 ? Set<[Value]>() : Set((0...bound).flatMap { length in
             Set(TotalMap.all(from: 0..<length, to: values).map { choice in (0..<length).map { choice[$0] } })
         })
     }
 
+    /// The length of the shortest log.
+    func shortestLength() -> Int {
+        let shortest = #choose(from: servers) { server in servers.allSatisfy { logs[server].count <= logs[$0].count } }
+        return logs[shortest].count
+    }
+
     /// `Len(LongestCommonPrefix(Range(cLogs)))`: the length of the longest prefix all logs share.
     func commonPrefixLength() -> Int {
-        let lengths = Set(servers.map { logs[$0].count })
-        let shortest = #choose(from: lengths) { length in lengths.allSatisfy { length <= $0 } }
+        let shortest = shortestLength()
         let shared = Set((0...shortest).filter { length in
             Set(servers.map { server in (0..<length).map { logs[server][$0] } }).count == 1
         })
@@ -65,9 +70,7 @@ package struct DistributedReplicatedLogModel {
     @Fair(.each) @TLAName("Extend") @Action mutating func extend(@In(\Self.servers) server: Server) throws {
         let length = logs[server].count
         try #when(logs.values.allSatisfy { $0.count <= length })
-        let lengths = Set(servers.map { logs[$0].count })
-        let shortest = #choose(from: lengths) { count in lengths.allSatisfy { count <= $0 } }
-        let suffix = try #oneOf(Self.sequences(of: values, upTo: lag - (length - shortest)))
+        let suffix = try #oneOf(Self.sequences(of: values, upTo: lag - (length - shortestLength())))
         logs[server].append(contentsOf: suffix)
     }
 
