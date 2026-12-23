@@ -45,7 +45,8 @@ package struct FiniteReplicatedLog {
     private mutating func reduce() {
         let counts = Set(executed.values)
         let smallest = #choose(from: counts) { count in counts.allSatisfy { count <= $0 } }
-        log = Array(log.suffix(log.count - smallest))
+        let kept = (smallest..<log.count).map { log[$0] }
+        log = kept
         let before = executed
         executed = TotalMap(keys: nodes) { node in before[node] - smallest }
     }

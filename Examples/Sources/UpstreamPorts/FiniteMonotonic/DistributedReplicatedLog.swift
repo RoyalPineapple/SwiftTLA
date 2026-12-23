@@ -42,11 +42,13 @@ package struct DistributedReplicatedLogModel {
         return shorter.union(Set(longest.flatMap { sequence in values.map { sequence + [$0] } }))
     }
 
-    /// The length of the longest prefix all logs share.
-    var commonPrefixLength: Int {
+    /// `Len(LongestCommonPrefix(Range(cLogs)))`: the length of the longest prefix all logs share.
+    func commonPrefixLength() -> Int {
         let lengths = Set(servers.map { logs[$0].count })
         let shortest = #choose(from: lengths) { length in lengths.allSatisfy { length <= $0 } }
-        let shared = Set((0...shortest).filter { length in Set(servers.map { Array(logs[$0].prefix(length)) }).count == 1 })
+        let shared = Set((0...shortest).filter { length in
+            Set(servers.map { server in (0..<length).map { logs[server][$0] } }).count == 1
+        })
         return #choose(from: shared) { length in shared.allSatisfy { length >= $0 } }
     }
 
@@ -57,8 +59,7 @@ package struct DistributedReplicatedLogModel {
         let missing = logs[source].count - length
         try #when(missing > 0)
         let count = try #oneOf((missing - 1)...missing)
-        let unsynced = Array(logs[source].suffix(missing))
-        logs[server].append(contentsOf: Array(unsynced.prefix(count)))
+        logs[server].append(contentsOf: (length..<(length + count)).map { logs[source][$0] })
     }
 
     /// A server with a longest log appends up to as many values as keep every lag within `Lag`.
@@ -87,7 +88,6 @@ package struct DistributedReplicatedLogModel {
 
     /// MCDistributedReplicatedLog's `DropCommonPrefix`: states that differ only in the shared prefix are one state.
     @TLAName("DropCommonPrefix") @StateView var dropCommonPrefix: TotalMap<Server, [Value]> {
-        let shared = commonPrefixLength
-        return TotalMap(keys: servers) { server in Array(logs[server].suffix(logs[server].count - shared)) }
+        TotalMap(keys: servers) { server in (commonPrefixLength()..<logs[server].count).map { logs[server][$0] } }
     }
 }
