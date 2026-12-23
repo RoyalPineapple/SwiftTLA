@@ -2015,6 +2015,12 @@ struct ExplorationControl {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ExplorationControl {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -2260,7 +2266,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("5d906792a5a9a00dc6c690df2d1e25e2d96b665bd7ec7492430849d8c1f9bfc5", _build, [])
+        return ("c2ab2f1e614c0af2ca5710f68913ec2040333dd87a32834c4cd18bc176ddd463", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

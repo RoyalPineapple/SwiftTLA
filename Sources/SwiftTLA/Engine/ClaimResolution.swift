@@ -852,6 +852,12 @@ struct ClaimResolution {
             (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_3: [])), Self._effectObservations(in: _execution))
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ClaimResolution {
             try Self._authoredModel(_execution)
@@ -924,7 +930,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("35a4964f9b3f2739b1d9a6c6bcb641150d2c43adea832424a499f5d24fd0f12c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8b7ed91401d3f6e6d282da16076a203e99040b3a52d17856d43747c725bf61f6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

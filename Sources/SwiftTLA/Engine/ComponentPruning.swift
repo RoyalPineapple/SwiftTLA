@@ -1367,6 +1367,12 @@ package struct ComponentPruning {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(phase: _execution.state.phase, requested: _execution.state.requested, budget: [], pending: [], position: [], partitionCounts: [], lastVerdict: _execution.state.lastVerdict, lastRemaining: _execution.state.lastRemaining, reductionPending: _execution.state.reductionPending, classified: _execution.state.classified, accepted: _execution.state.accepted, fairCount: _execution.state.fairCount, rejectedCount: _execution.state.rejectedCount)), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ComponentPruning {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1584,7 +1590,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("0cd34b8d9a8d96a7adaf92da68ec024e5ab1c1a6aa9ff076d709085977d955c5", _build, [])
+        return ("2680f4b5557a6974d9d57c45be77745a5bbdbbd29ac495432a8a1fd1f28d74a6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

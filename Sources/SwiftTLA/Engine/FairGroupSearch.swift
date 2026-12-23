@@ -165,7 +165,7 @@ struct FairGroupSearch {
     private var _judge: GroupJudge
 
     private(set) var phase: Phase = .ready
-    /// Groups still to judge, the next first.
+    /// Groups still to judge, the next last, so taking it and adding a split's groups in front cost only those groups.
     private(set) var waiting: [Set<Int>] = []
     /// The part of a rejected group still to split, or empty.
     private(set) var retry: Set<Int> = []
@@ -205,14 +205,15 @@ struct FairGroupSearch {
             phase = .done
             outputs.found(fair: fair, rejected: rejected)
         } else {
-            let next = waiting[0]
-            waiting = Array(waiting.dropFirst())
+            let next = waiting[waiting.count - 1]
+            waiting.removeLast()
             try judge.judge(next)
         }
     }
     private mutating func splitterSaid(_ output: TarjanSplitter.Output) {
         switch output {
-        case .split(let groups): waiting = groups + waiting
+        case .split(let groups):
+            waiting.append(contentsOf: (0..<groups.count).map { at in groups[groups.count - 1 - at] })
         }
     }
     private mutating func judgeSaid(_ output: GroupJudge.Output) {
@@ -960,6 +961,12 @@ struct FairGroupSearch {
             (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_5: []), configuration: configuration), Self._effectObservations(in: _execution))
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(phase: _execution.state.phase, waiting: [], retry: [], fair: [], rejected: []), _value__swiftTLA_effects_5: _execution._value__swiftTLA_effects_5), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> FairGroupSearch {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1377,12 +1384,12 @@ struct FairGroupSearch {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, TarjanSplitter.Machine.self,
-                    method: "splitterSaid", location: .init(file: "FairGroupSearch.swift", line: 82, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
+                    method: "splitterSaid", location: .init(file: "FairGroupSearch.swift", line: 82, column: 5, endLine: 88, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`splitterSaid`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 2, GroupJudge.Machine.self,
-                    method: "judgeSaid", location: .init(file: "FairGroupSearch.swift", line: 89, column: 5, endLine: 98, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
+                    method: "judgeSaid", location: .init(file: "FairGroupSearch.swift", line: 90, column: 5, endLine: 99, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`judgeSaid`(_output))
                     })
@@ -1528,6 +1535,42 @@ struct FairGroupSearch {
                 try _models.stored(1, as: TarjanSplitter.Machine.self, _model.`_splitter`),
                 try _models.stored(2, as: GroupJudge.Machine.self, _model.`_judge`)]
         }
+
+        @_documentation(visibility: internal)
+        public static let _direct: SwiftTLA.DirectRun<Self>? = SwiftTLA.DirectRun(
+        ownAction: { _action in
+            switch _action {
+            case .`_input_findFairGroups`(let _own):
+                return _own
+            case .`_input_judgeNext`(let _own):
+                return _own
+            case .`_input_found`(let _own):
+                return _own
+            default:
+                return nil
+            }
+        },
+        perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            switch _action {
+            case .`findFairGroups`:
+                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                return true
+            case .`judgeNext`:
+                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                return true
+            }
+        },
+        turn: { (_box: SwiftTLA.TLAValue.IntegerLiteralType, _number: SwiftTLA.TLAValue.IntegerLiteralType, _model: inout Model)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            switch _box {
+            case 1:
+                return try TarjanSplitter.Machine._authoredTurn(_number, on: &_model.`splitter`)
+            case 2:
+                return try GroupJudge.Machine._authoredTurn(_number, on: &_model.`judge`)
+            default:
+                return nil
+            }
+        })
     }
 
     init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], splitter: TarjanSplitter, judge: GroupJudge, phase: Phase, waiting: [Set<Int>], retry: Set<Int>, fair: [Set<Int>], rejected: [Set<Int>]) {
@@ -1555,7 +1598,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("d79daf02c75d1153c3924d6dd953d305951e5901f53e8e41aa7d749f7d8c8ef5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("4dff581cee580b7c669b2bc33931a26e46ac5cdc1e2a43a4c4ffd205695c6a8b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1565,7 +1608,7 @@ struct FairGroupSearch {
             model: "FairGroupSearch",
             outputs: ["found"],
             actions: ["findFairGroups": .init(emits: [], calls: [.init(member: "splitter", action: "split")]), "judgeNext": .init(emits: ["found"], calls: [.init(member: "judge", action: "judge"), .init(member: "splitter", action: "split")])],
-            handlers: [.init(member: "splitter", method: "splitterSaid", arms: [.init(cases: ["split"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 85)]), .init(member: "judge", method: "judgeSaid", arms: [.init(cases: ["fair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 92), .init(cases: ["unfair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 93), .init(cases: ["retry"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 94)])],
+            handlers: [.init(member: "splitter", method: "splitterSaid", arms: [.init(cases: ["split"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 85)]), .init(member: "judge", method: "judgeSaid", arms: [.init(cases: ["fair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 93), .init(cases: ["unfair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 94), .init(cases: ["retry"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairGroupSearch.swift", line: 95)])],
             members: ["judge": {
                         GroupJudge._swiftTLAOutputGraph
                     }, "splitter": {
@@ -1576,18 +1619,18 @@ struct FairGroupSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairGroupSearch.swift:FairGroupSearch:d65e165d2e11feea")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairGroupSearch.swift:FairGroupSearch:5191a92d07ad9465")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["FairGroupSearch.swift:FairGroupSearch:d65e165d2e11feea"]
+        return records["FairGroupSearch.swift:FairGroupSearch:5191a92d07ad9465"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("FairGroupSearch", "d65e165d2e11feea")
+        ("FairGroupSearch", "5191a92d07ad9465")
     }
 
     func _swiftTLAChecks_findFairGroups() throws {

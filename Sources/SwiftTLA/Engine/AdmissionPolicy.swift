@@ -1315,6 +1315,12 @@ package struct AdmissionPolicy {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(viewFirst: _execution.state.viewFirst, checkInitial: _execution.state.checkInitial, beforeIdentity: _execution.state.beforeIdentity, afterIdentity: _execution.state.afterIdentity, claims: [], finding: _execution.state.finding, sampled: _execution.state.sampled, fingerprint: _execution.state.fingerprint, finished: _execution.state.finished)), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> AdmissionPolicy {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1581,7 +1587,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("75008cc01e28c5d9b2474aea9da4bffdba9e2464b33df4f9fe6a844cc05d6ffb", _build, [])
+        return ("e26d6fa297e86cc1fc5a1449fe40c4bf8f6d8d6930dbb050666def4162b5ad24", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

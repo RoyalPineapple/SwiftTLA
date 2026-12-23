@@ -882,6 +882,12 @@ package struct GlobalFreezePolicy {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(admitted: _execution.state.admitted, result: [], finished: _execution.state.finished)), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> GlobalFreezePolicy {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -994,7 +1000,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("6a8bca08e80a5eed0a59b97d82029fe1634cdd99c8407ff727832b61576cca98", _build, [])
+        return ("6c5ce886ba2d4d3dbe90fff141b64254c64712ac9b6907696aa92164110d3c3b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

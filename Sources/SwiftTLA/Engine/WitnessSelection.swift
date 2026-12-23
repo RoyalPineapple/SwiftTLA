@@ -1018,6 +1018,12 @@ package struct WitnessSelection {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> WitnessSelection {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1119,7 +1125,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("667fd6bca7b531a10b53db2b88d7985d0202ac1434949f46e459f9a04d52e628", _build, [])
+        return ("a93d0f8a3acc1d2b474340044cf9c3ed0486b0942572c56ae59cb62a5da1e27f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
