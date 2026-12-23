@@ -97,7 +97,7 @@ struct GeneratedMachineDocumentationTests {
         }
         #expect(witness.violations == [.invariant(.ValidHour)])
         #expect(witness.trace.map(\.action) == [nil, .tick])
-        #expect(try clock.replay(witness).state.hour == 24)
+        #expect(witness.trace.last?.state.state.hour == 24)
 
         let location = try #require(witness.invariantLocation(for: .ValidHour))
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("HourRangeFixture.swift")
@@ -106,12 +106,7 @@ struct GeneratedMachineDocumentationTests {
         let line = try #require(lines.firstIndex { $0.contains("@TLAName(\"ValidHour\") @Invariant") })
         #expect(location.line == line + 1)
         #expect(report.description.contains("Authored invariant (at build): \(location)"))
-
-        let replay = try witness.replay(from: clock)
-        #expect(replay.dispatch == .publicSend)
         #expect(clock.state.hour == 23)
-        #expect(replay.machine.snapshot == witness.trace.last?.state)
-        #expect(try replay.machine.violatedInvariants(checking: [.ValidHour], atLevel: 2) == [.ValidHour])
     }
 
     @Test("the README clock holds validTime from every start, and a ten-state limit decides nothing")

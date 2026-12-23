@@ -63,8 +63,5 @@ struct MemberCopiesCheckTests {
         #expect(steps.last?.state["self.lit"] == "1", "\(report)")
         #expect(steps.map { $0.state["lamps[CopiesLamp1].on"] } == [nil, "false", "true", nil], "\(report)")
         #expect(report.description.contains("handle self.lampSaid"), "\(report)")
-        let value = try report.replay(on: CopiesRoom.Machine.self)
-        #expect(try value._systemModel().lit == 1)
-        #expect(try value._systemModel().lamps.isEmpty)
     }
 }

@@ -1,0 +1,13 @@
+PayMovesSignDeli held: every checked claim holds.
+
+Checked
+  Claims: neverSkipsATicket held
+  Left out: oneTicketAtATime
+  Constraints: none
+  Fairness: none
+  State limit: 1000000
+
+Reached
+  Distinct states: 6
+  Transitions: 5
+  Depth: 6

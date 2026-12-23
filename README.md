@@ -79,7 +79,7 @@ The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat
  pending.insert(buyer)
 ```
 
-[Replay the failure on a live actor](Demo/ApplePlatformDemo/README.md#ticket-office) · [See the complete model and test](Documentation/SwiftTLAInPractice.md#ticket-office)
+[See the complete model and test](Documentation/SwiftTLAInPractice.md#ticket-office)
 
 ## What can you express in SwiftTLA?
 

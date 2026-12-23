@@ -441,7 +441,7 @@ and selected with `claims:`, under its path: `room.litAtMostTwice`
 (`claims: \.room.litAtMostTwice`), or `counting.counter.belowTwo` two walls in.
 A trace shows each member's fields under its role, such as `lamp.lit`.
 
-## Replaying a violation
+## Reading a violation
 
 When a claim fails, the trace names the member and the Swift method that ran.
 Each turn lists the messages delivered and queued, then the messages still in
@@ -463,36 +463,25 @@ count appeared. Each turn links to the Swift declarations that ran.
 
 `#check` records a Swift Testing issue and returns the report. For a test
 that deliberately reproduces the bug, name the expected violation with
-`failing:` and [run the same turns again](../Tests/TestingTests/ComposedCounterexampleTests.swift).
+`failing:` and [check the recorded turns](../Tests/TestingTests/ComposedCounterexampleTests.swift).
 
 ```swift
 let report = try await #check(BrokenDoorbell.self, failing: \.oneChimePerRing)
-let value = try report.replay(on: BrokenDoorbell.Machine.self)
-let actorValue = try await report.replay(on: BrokenDoorbell.Machine.Actor.self)
-#expect(value.snapshot == actorValue.snapshot)
+let steps = try #require(report.trace).steps
+#expect(steps.map { $0.state["chime.heard"] } == ["0", "0", "2", "2"])
 ```
 
-Replay is a testing feature in `SwiftTLATesting`. It runs in the test
-process on a fresh machine. Live machines and steps store no trace data.
-Normal sends and deliveries use their existing effect log and skip the
-checker’s observer. Replay never connects to a live actor.
+Live machines and steps store no trace data. Normal sends and deliveries use
+their existing effect log and skip the checker’s observer.
 
 To explain an owned call, the checker runs the authored method again from
 the preceding state. It keeps the handler order for the first outcome that
 reaches the recorded state and queues. A refused attempt contributes no
-handlers. This work runs when building or replaying a counterexample.
+handlers. This work runs only when building a counterexample.
 
-For a configured model, pass the same `configuration:` to replay. Replay checks
-the starting state, takes the recorded actions and deliveries, and checks each
-arrival and the failing claim. A mismatch throws at the first differing step.
-The actor starts without an automatic startup run or a background delivery task.
-It takes the recorded turns in order and returns its final machine value.
-The model's `@Outputs` methods run during replay. Application callbacks stay
-disconnected.
-
-For a temporal violation, replay checks the formula on the prefix and one
-closed loop. The original check supplies the fairness finding. Replaying a
-schedule does not establish how often a normally scheduled actor will take it.
+For a temporal violation, the trace shows the prefix and one closed loop. The
+original check supplies the fairness finding. A schedule in a trace does not
+establish how often a normally scheduled actor will take it.
 
 ## Exporting to TLA+
 
@@ -519,6 +508,10 @@ after the chime answers, and a case with no arguments is `[hear |-> <<>>]`
 (`Tests/Fixtures/ComposedGraphs/LinkedDoorbell.graph`).
 A member that holds linked members brings the steps that move their messages
 into the model that holds it, named after the member (`door_chime_receive`).
+A member's temporal claim is a property of the model that holds it, over the
+model's own runs and named after the member: the kitchen's
+`everyTicketIsCalled` is `kitchen_everyTicketIsCalled` in the till's module
+(`Tests/TestingTests/MemberTemporalFixtures.swift`).
 
 Copies of an owned member (`[MemberID<Light>: Light]`) are a function from the
 ids the model holds to each copy's record. The ids come from a constant set of
@@ -555,8 +548,8 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
   field.
 - Copies with temporal claims and copies that hold members of their own.
 - TLA+ export of copies of a member with helpers.
-- The TLA+ export of a member made with values, a member with temporal claims,
-  or a member that starts with `#anyOf`.
+- The TLA+ export of a member made with values, a member's temporal claim about
+  steps (`.alwaysStep`), or a member that starts with `#anyOf`.
 
 ## Sharing a service
 

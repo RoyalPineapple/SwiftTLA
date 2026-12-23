@@ -11,16 +11,6 @@ final class TicketOfficeDemo {
     private(set) var report: CheckReport<TicketOffice.Machine>?
     private(set) var busy = false
     private(set) var lastAction: TicketOffice.Action?
-    // A manual action can follow the witness or leave it. Only a matching prefix can continue.
-    private(set) var traceIndex: Int?
-
-    private var nextTransition: CounterexampleTransitions<TicketOffice.Machine>.Element? {
-        guard case .counterexample(let witness) = report?.outcome,
-              let index = traceIndex, witness.transitions.indices.contains(index + 1) else { return nil }
-        return witness.transitions[index + 1]
-    }
-
-    var nextReplayAction: TicketOffice.Action? { nextTransition?.action }
 
     func reset(reserveFirst: Bool) async throws {
         guard !busy else { return }
@@ -30,14 +20,6 @@ final class TicketOfficeDemo {
         let fresh = try TicketOffice.PurchaseSession(configuration: configuration)
         let initial = try await fresh.display()
         let checked = try Self.check(configuration: configuration)
-        if case .counterexample(let witness) = checked.outcome {
-            guard let start = witness.trace.first, start.action == nil, start.state == initial.snapshot else {
-                throw ExplorationError.replayMismatch(step: 0)
-            }
-            traceIndex = 0
-        } else {
-            traceIndex = nil
-        }
         self.reserveFirst = reserveFirst
         report = checked
         office = fresh
@@ -51,17 +33,7 @@ final class TicketOfficeDemo {
         defer { busy = false }
         try await office.send(action)
         lastAction = action
-        let current = try await office.display()
-        display = current
-        guard let step = nextTransition, action == step.action else {
-            traceIndex = nil
-            return
-        }
-        guard current.snapshot == step.after else {
-            traceIndex = nil
-            throw ExplorationError.replayMismatch(step: step.id)
-        }
-        traceIndex = step.id
+        display = try await office.display()
     }
 
     func isEnabled(_ action: TicketOffice.Action) -> Bool {

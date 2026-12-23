@@ -67,13 +67,6 @@ enum CheckReportText {
         }
         if let trace = report.trace {
             sections.append(lines("Trace", steps(trace, verbose: verbose)))
-            if case .violated = report.outcome, let parameters = trace.steps.first?.turn?.configuration {
-                let configuration = parameters.isEmpty ? "" : ", configuration: configuration"
-                sections.append(lines("Replay in Swift", [
-                    "let value = try report.replay(on: \(report.model).Machine.self\(configuration))",
-                    "let actorValue = try await report.replay(on: \(report.model).Machine.Actor.self\(configuration))"
-                ]))
-            }
         }
         for name in report.witnesses.keys.sorted() {
             if let witness = report.witnesses[name] {

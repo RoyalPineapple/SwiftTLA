@@ -375,7 +375,7 @@ Rules
 - Your app handles every output in one place: `connect { output, state in switch output { … } }`. You get each output as a value with its arguments, and the state right after the step that made it.
 - Inside a step, call `outputs.startCapture()`. The arguments are captured right at that line.
 - Requests go out only after the step commits, in the order the step made them. A step that fails its `#when` sends nothing.
-- The checker writes down every request but never calls your receiver. Checking, replaying or refusing an action never touches the real world.
+- The checker writes down every request but never calls your receiver. Checking or refusing an action never touches the real world.
 - The answer comes back as an ordinary action: the camera’s callback sends `.writerFinished(attempt:)`. Outputs go out, and everything comes back in through actions.
 - Outputs carry only what the machine needs to decide. File URLs, buffers and handles stay in your app.
 

@@ -65,41 +65,6 @@ final class TicketOfficeTests: XCTestCase {
         }
     }
 
-    @MainActor
-    func testSteppingTheLiveOfficeFollowsOnlyTheCheckedPrefix() async throws {
-        let demo = TicketOfficeDemo()
-        try await demo.reset(reserveFirst: false)
-        guard case .counterexample(let witness) = demo.report?.outcome else {
-            return XCTFail("Expected a double booking")
-        }
-        XCTAssertEqual(demo.traceIndex, 0)
-        XCTAssertEqual(demo.display?.snapshot, witness.transitions.initialSnapshot)
-        for step in witness.transitions {
-            let action = try XCTUnwrap(demo.nextReplayAction)
-            XCTAssertEqual(action, step.action)
-            XCTAssertEqual(demo.display?.snapshot, step.before)
-            try await demo.send(action)
-            XCTAssertEqual(demo.traceIndex, step.id)
-            XCTAssertEqual(demo.display?.snapshot, step.after)
-        }
-        XCTAssertEqual(demo.display?.state.booked, [1, 2])
-        XCTAssertNil(demo.nextReplayAction)
-
-        try await demo.reset(reserveFirst: false)
-        let first = try XCTUnwrap(demo.nextReplayAction)
-        try await demo.send(first)
-        guard case .begin(let buyer) = first else { return XCTFail("Expected a purchase") }
-        try await demo.send(.decline(buyer: buyer))
-        XCTAssertNil(demo.traceIndex)
-        XCTAssertNil(demo.nextReplayAction)
-        try await demo.reset(reserveFirst: false)
-        XCTAssertEqual(demo.traceIndex, 0)
-        XCTAssertNotNil(demo.nextReplayAction)
-        try await demo.reset(reserveFirst: true)
-        XCTAssertNil(demo.traceIndex)
-        XCTAssertNil(demo.nextReplayAction)
-    }
-
     /// The authorization callback starts a second purchase before returning the first result.
     private func race(reserveFirst: Bool) async throws -> TicketOffice.State {
         let office = try TicketOffice.PurchaseSession(configuration: .init(reserveFirst: reserveFirst))

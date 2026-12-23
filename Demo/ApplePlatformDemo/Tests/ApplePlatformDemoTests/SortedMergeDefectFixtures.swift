@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The sorted merge with one defect: using up either input ends the loop.
-/// The test checks and replays the generated machine on inputs that leave a tail.
+/// The test checks the generated machine and steps it by hand on inputs that leave a tail.
 @TLAModel
 struct TailDroppingMerge {
     let left: [Int]
