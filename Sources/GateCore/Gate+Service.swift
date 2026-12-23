@@ -34,6 +34,17 @@ extension Gate {
     package struct ServiceCall: Sendable {
         package let checked: FunctionDeclSyntax
         package let executable: FunctionDeclSyntax
+        /// A service that throws a typed error: `checked` gives no reply when the call fails, for a `catch` that does not
+        /// read the error. This step is the same request for a `catch` that does: it gives the reply or the error, as a
+        /// pair. Nil for a service that never fails.
+        package let failure: Failure?
+
+        package struct Failure: Sendable {
+            /// The error type, as the model names it: `PaymentError`.
+            package let type: String
+            package let checked: FunctionDeclSyntax
+            package let executable: FunctionDeclSyntax
+        }
     }
 
     /// What the first version of service calls supports, refused at the authored line: anything else that compiled would
@@ -140,13 +151,18 @@ extension Gate {
             throw HeaderError(message: "A request to a service waits for the reply: write `func \(awaited.name)(...) async`.",
                 source: requirement)
         }
+        var failureType: String?
         if let thrown = requirement.signature.effectSpecifiers?.throwsClause {
-            // Typed throws are the spelling for a service that fails; until they are built they are refused here.
-            throw HeaderError(message: thrown.type == nil
-                ? "`\(awaited.name)` throws any error, so a check can't try every failure. Write `throws(SomeError)` with an "
-                    + "error type a check can list, or make the failure a case of the reply's type."
-                : "A service that throws a typed error isn't built yet. Make the failure a case of the reply's type for now.",
-                source: thrown)
+            guard let type = thrown.type?.trimmedDescription else {
+                throw HeaderError(message: "`\(awaited.name)` throws any error, so a check can't try every failure. Write "
+                    + "`throws(SomeError)` with an error enum the model declares, or make the failure a case of the reply's type.",
+                    source: thrown)
+            }
+            guard declaresFiniteEnum(type, in: model, conformingTo: "Error") else {
+                throw HeaderError(message: "A service throws an error enum the model declares, `CaseIterable` and `Error`, so "
+                    + "a check can try every failure. `\(type)` is not one.", source: thrown)
+            }
+            failureType = type
         }
         let parameters = requirement.signature.parameterClause.parameters
         var arguments: [String] = []
@@ -156,37 +172,101 @@ extension Gate {
         }
         let returned = requirement.signature.returnClause?.type.trimmedDescription
         if let returned, !["Void", "()", "Bool"].contains(returned) {
-            let finite = model.memberBlock.members.contains { member in
-                guard let declared = member.decl.as(EnumDeclSyntax.self), declared.name.text == returned else { return false }
-                return declared.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription == "CaseIterable" } == true
-            }
-            guard finite else {
+            guard declaresFiniteEnum(returned, in: model) else {
                 throw HeaderError(message: "A service replies with `Bool`, nothing, or a `CaseIterable` enum the model declares, "
                     + "so a check can try every reply. `\(returned)` is none of these.", source: requirement)
             }
         }
         let unfair = property.fair ? "" : "@Unfair "
-        let signature = "private mutating func \(name)\(requirement.signature.parameterClause.trimmedDescription) throws"
-        let head = "@TLAName(\(String(reflecting: label))) \(unfair)@Step " + signature
         let call = "await (gateway as! any \(property.requirement)).\(awaited.name)(\(arguments.joined(separator: ", ")))"
-        let checkedSource: String
-        let executableSource: String
         let site = String(reflecting: name)
-        if let returned, returned != "Void", returned != "()" {
-            let domain = returned == "Bool" ? "[false, true]" : "\(returned).allCases"
-            checkedSource = "\(head) -> \(returned) {\n    let answer = try #oneOf(\(domain))\n    return answer\n}"
-            executableSource = "\(signature) -> \(returned) {\n    return try SwiftTLA._serviceAnswer(\(domain), site: \(site)) "
-                + "{ gateway in \(call) }\n}"
-        } else {
-            checkedSource = "\(head) {\n}"
-            executableSource = "\(signature) {\n    try SwiftTLA._serviceReturn(site: \(site)) { gateway in \(call) }\n}"
+        let reply = returned.flatMap { ["Void", "()"].contains($0) ? nil : $0 }
+        let domain = reply.map { $0 == "Bool" ? "[false, true]" : "\($0).allCases" }
+        // A step that fails gives no reply: `nil`, or `false` for a request that replies with nothing.
+        let given = failureType == nil ? reply : (reply.map { "\($0)?" } ?? "Bool")
+        let signature = "private mutating func \(name)\(requirement.signature.parameterClause.trimmedDescription) throws"
+            + (given.map { " -> \($0)" } ?? "")
+        let head = "@TLAName(\(String(reflecting: label))) \(unfair)@Step " + signature
+        let ask = "{ gateway\(failureType.map { " async throws(\($0)) -> \(reply ?? "Void") in try" } ?? " in") \(call) }"
+        var checkedBody: [String] = []
+        let executableBody: String
+        switch (failureType, domain) {
+        case (nil, let domain?):
+            checkedBody = ["let answer = try #oneOf(\(domain))", "return answer"]
+            executableBody = "return try SwiftTLA._serviceAnswer(\(domain), site: \(site)) \(ask)"
+        case (nil, nil):
+            executableBody = "try SwiftTLA._serviceReturn(site: \(site)) \(ask)"
+        case (_?, let domain?):
+            checkedBody = ["let failed = try #oneOf([false, true])", "guard !failed else { return nil }",
+                           "let answer = try #oneOf(\(domain))", "return answer"]
+            executableBody = "return try SwiftTLA._serviceAttempt(\(domain), site: \(site)) \(ask)"
+        case (_?, nil):
+            checkedBody = ["let failed = try #oneOf([false, true])", "return !failed"]
+            executableBody = "return try SwiftTLA._serviceAttemptReturn(site: \(site)) \(ask)"
         }
+        let checkedSource = "\(head) {\n" + checkedBody.map { "    \($0)\n" }.joined() + "}"
+        let executableSource = "\(signature) {\n    \(executableBody)\n}"
         func declaration(_ source: String) -> FunctionDeclSyntax? {
             Gate.parse(source).statements.first?.item.as(DeclSyntax.self)?.as(FunctionDeclSyntax.self)
         }
         guard let checked = declaration(checkedSource), let executable = declaration(executableSource) else {
             throw HeaderError(message: "The gate could not write the step for this service call.", source: awaited.call)
         }
-        return ServiceCall(checked: checked, executable: executable)
+        var failure: ServiceCall.Failure?
+        if let failureType {
+            // The same request for a `catch` that reads the error: one step gives whether a reply came, the reply and the
+            // error, as a tuple. The value that did not come is a stand-in the process never keeps.
+            let caughtName = name + "_caught"
+            let parameters = "private mutating func \(caughtName)\(requirement.signature.parameterClause.trimmedDescription) throws"
+            let firstError = try firstCase(of: failureType, in: model, at: awaited)
+            let parts = ["Bool"] + (reply.map { [$0] } ?? []) + [failureType]
+            let tuple = parts.count == 2 ? "Pair" : "Triple"
+            let labels = ["first", "second", "third"]
+            func made(_ values: [String]) -> String {
+                "\(tuple)(" + zip(labels, values).map { "\($0): \($1)" }.joined(separator: ", ") + ")"
+            }
+            // The gate reads a `Pair` or `Triple`; the machine runs a Swift tuple of the same values.
+            let caughtSignature = parameters + " -> (" + parts.joined(separator: ", ") + ")"
+            let caughtHead = "@TLAName(\(String(reflecting: label))) \(unfair)@Step " + parameters
+                + " -> \(tuple)<" + parts.joined(separator: ", ") + ">"
+            var caughtBody = ["let failed = try #oneOf([false, true])", "guard failed else {"]
+            if let reply, let domain {
+                let firstReply = reply == "Bool" ? "false" : try firstCase(of: reply, in: model, at: awaited)
+                caughtBody += ["    let answer = try #oneOf(\(domain))", "    return \(made(["true", "answer", firstError]))", "}",
+                               "let error = try #oneOf(\(failureType).allCases)", "return \(made(["false", firstReply, "error"]))"]
+            } else {
+                caughtBody += ["    return \(made(["true", firstError]))", "}",
+                               "let error = try #oneOf(\(failureType).allCases)", "return \(made(["false", "error"]))"]
+            }
+            let caughtExecutable = reply == nil
+                ? "return try SwiftTLA._serviceAttemptReturn(\(failureType).allCases, site: \(site)) \(ask)"
+                : "return try SwiftTLA._serviceAttempt(\(domain ?? ""), \(failureType).allCases, site: \(site)) \(ask)"
+            guard let checkedCaught = declaration("\(caughtHead) {\n" + caughtBody.map { "    \($0)\n" }.joined() + "}"),
+                  let executableCaught = declaration("\(caughtSignature) {\n    \(caughtExecutable)\n}") else {
+                throw HeaderError(message: "The gate could not write the step for this service call.", source: awaited.call)
+            }
+            failure = .init(type: failureType, checked: checkedCaught, executable: executableCaught)
+        }
+        return ServiceCall(checked: checked, executable: executable, failure: failure)
+    }
+
+    /// The first case of the enum `name` the model declares, as `.name`.
+    private static func firstCase(of name: String, in model: StructDeclSyntax, at awaited: AwaitedCall) throws(HeaderError) -> String {
+        for member in model.memberBlock.members {
+            guard let declared = member.decl.as(EnumDeclSyntax.self), declared.name.text == name else { continue }
+            for item in declared.memberBlock.members {
+                if let first = item.decl.as(EnumCaseDeclSyntax.self)?.elements.first { return ".\(first.name.text)" }
+            }
+        }
+        throw HeaderError(message: "`\(name)` has no case, so a check has nothing to try.", source: awaited.call)
+    }
+
+    /// Whether the model declares `name` as an enum that is `CaseIterable`, and `conformance` too when given.
+    private static func declaresFiniteEnum(_ name: String, in model: StructDeclSyntax, conformingTo conformance: String? = nil) -> Bool {
+        model.memberBlock.members.contains { member in
+            guard let declared = member.decl.as(EnumDeclSyntax.self), declared.name.text == name else { return false }
+            let inherited = Set(declared.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? [])
+            return inherited.contains("CaseIterable") && conformance.map { inherited.contains($0) } != false
+        }
     }
 }

@@ -238,6 +238,38 @@ An actor started without a gateway throws `MachineActorError.noServices`.
 is fair with the rest of the process. Without `@Fair` nothing promises it, and
 a check of a claim that needs the reply fails.
 
+A service can fail. It says so with a typed error, an enum the model declares
+that is `CaseIterable` and `Error`, and the process catches it:
+
+```swift
+protocol PaymentProcessor: Sendable {
+    func charge(_ cents: Int) async throws(PaymentError) -> Receipt
+}
+enum PaymentError: Error, Hashable, Sendable, CaseIterable { case declined, timedOut }
+
+let receipt: Receipt
+do {
+    receipt = try await payments.charge(500)
+} catch {
+    try await failed(error)
+    return
+}
+try await finish(receipt)
+```
+
+The request is still one step. A check tries every reply and every error: with
+a reply the process goes on in the `do`, with an error it goes into the
+`catch`. When the `catch` does not read the error, every failure is one
+outcome. On an actor, the error the gateway threw goes into the `catch`. The
+request is the first line of the `do`, and the `do` has one `catch` (`catch`
+or `catch let name`), which can switch on the error. Swift gives the `catch`
+a `PaymentError` only when the request is the one thing in the `do` that
+throws, so a `catch` that reads the error gets the reply into a `let` declared
+before the `do`, as above. A request that can fail
+outside a `do` is refused for now: an error that leaves a process is not
+checked yet. A method that throws an untyped error is refused, because a check
+cannot list its failures.
+
 Three crossings connect a model with the world, and whoever starts an exchange
 decides which one it is:
 

@@ -29,6 +29,76 @@ public func _serviceReturn(site: String, _ call: @escaping @Sendable (any Sendab
     if let calls = ServiceCalls.current { try calls.answer(site: site, call) as Void }
 }
 
+/// A service call that can fail with a typed error, for a `catch` that does not read the error: any element of `domain`
+/// or no reply (`nil`) in a check. On an actor, the gateway's reply, or `nil` when the gateway threw.
+@_documentation(visibility: internal)
+public func _serviceAttempt<Domain: Collection, Failure: Error & Sendable>(
+    _ domain: @autoclosure () throws -> Domain, site: String,
+    _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Domain.Element
+) throws -> Domain.Element? where Domain.Element: Sendable {
+    guard let calls = ServiceCalls.current else {
+        guard try !_oneOf([false, true]) else { return nil }
+        return try _oneOf(domain())
+    }
+    let outcome = try calls.attempt(site: site, call)
+    return try? outcome.get()
+}
+
+/// A service call that replies with nothing and can fail with a typed error: `true` when the call returned, `false`
+/// when it threw.
+@_documentation(visibility: internal)
+public func _serviceAttemptReturn<Failure: Error & Sendable>(
+    site: String, _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Void
+) throws -> Bool {
+    guard let calls = ServiceCalls.current else { return try !_oneOf([false, true]) }
+    if case .success = try calls.attempt(site: site, call) { return true }
+    return false
+}
+
+/// A service call that can fail, for a `catch` that reads the error, in one step: whether a reply came, the reply, and the
+/// error. The value that did not come is the first element of its domain, a stand-in the process never keeps. In a
+/// check, any element of `domain` or any element of `failures`.
+@_documentation(visibility: internal)
+public func _serviceAttempt<Domain: Collection, Failures: Collection>(
+    _ domain: @autoclosure () throws -> Domain, _ failures: @autoclosure () throws -> Failures, site: String,
+    _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Domain.Element
+) throws -> (Bool, Domain.Element, Failures.Element) where Domain.Element: Sendable, Failures.Element: Error & Sendable {
+    let outcome: Result<Domain.Element, Failures.Element>
+    if let calls = ServiceCalls.current {
+        outcome = try calls.attempt(site: site, call)
+    } else {
+        outcome = try _oneOf([false, true]) ? .failure(try _oneOf(failures())) : .success(try _oneOf(domain()))
+    }
+    switch outcome {
+    case .success(let reply): return (true, reply, try _first(failures()))
+    case .failure(let error): return (false, try _first(domain()), error)
+    }
+}
+
+/// A service call that replies with nothing and can fail, for a `catch` that reads the error: whether the call returned,
+/// and the error.
+@_documentation(visibility: internal)
+public func _serviceAttemptReturn<Failures: Collection>(
+    _ failures: @autoclosure () throws -> Failures, site: String,
+    _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Void
+) throws -> (Bool, Failures.Element) where Failures.Element: Error & Sendable {
+    let outcome: Result<Void, Failures.Element>
+    if let calls = ServiceCalls.current {
+        outcome = try calls.attempt(site: site, call)
+    } else {
+        outcome = try _oneOf([false, true]) ? .failure(try _oneOf(failures())) : .success(())
+    }
+    switch outcome {
+    case .success: return (true, try _first(failures()))
+    case .failure(let error): return (false, error)
+    }
+}
+
+private func _first<Domain: Collection>(_ domain: Domain) throws -> Domain.Element {
+    guard let first = domain.first else { preconditionFailure("A service's reply and error types have cases.") }
+    return first
+}
+
 /// The `@Service` property itself is never read: Swift type-checks the process, and the machine runs its steps.
 @_documentation(visibility: internal)
 // swiftlint:disable:next unavailable_function
@@ -98,6 +168,15 @@ final class ServiceCalls: Sendable {
         state.withLock { state in
             defer { state.questions = [] }
             return state.questions
+        }
+    }
+
+    /// A call that can fail: the gateway's reply or its error.
+    func attempt<Reply: Sendable, Failure: Error & Sendable>(
+        site: String, _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Reply
+    ) throws -> Result<Reply, Failure> {
+        try answer(site: site) { gateway in
+            do throws(Failure) { return .success(try await call(gateway)) } catch { return .failure(error) }
         }
     }
 
