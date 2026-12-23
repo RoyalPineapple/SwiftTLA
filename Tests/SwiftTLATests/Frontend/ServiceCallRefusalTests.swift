@@ -83,7 +83,7 @@ struct ServiceCallRefusalTests {
                 try await finish(receipt)
             }
             @Step private mutating func finish(_ receipt: Receipt) { paid = receipt == .approved }
-            """, holding: "@Owned private var light = Light()")
+            """, holding: "@Owned private(set) var light = Light()")
         #expect(found.contains("A model that holds members can't make service calls yet. Make the service call in a model "
             + "that holds no members and runs on its own actor."), "\(found)")
     }

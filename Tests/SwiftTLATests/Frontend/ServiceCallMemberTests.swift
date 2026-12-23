@@ -46,7 +46,7 @@ struct ServiceCallMemberTests {
         let expanded = try Self.expand("""
             @TLAModel
             struct Room {
-                @Owned private var light = Light()
+                @Owned private(set) var light = Light()
                 @Action mutating func flip() throws { try light.flip() }
             }
             """)
