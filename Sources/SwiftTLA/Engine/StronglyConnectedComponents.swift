@@ -1249,6 +1249,12 @@ package struct StronglyConnectedComponents {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -2163,7 +2169,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("d93cf27dc2f27f4bb2a819cf78400906993ed028741d5237cc9b8f8c19b19717", _build, [])
+        return ("b4e62cb4f4779945bfa699f45abc30cd55ac5abb015477779363d9be73f3a3da", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

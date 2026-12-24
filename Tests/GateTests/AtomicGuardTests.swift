@@ -23,6 +23,49 @@ struct AtomicGuardTests {
             .map { "\($0.line): \($0.message.prefix(20))" }
     }
 
+    @Test("`isEnabled` after a write asks about a half-changed state", arguments: [
+        "a = 1; if isEnabled(.action(.f)) { queue.append(1) }",
+        "a = 1; queue.append(isEnabled(.action(.f)) ? 1 : 0)",
+        "outputs.said(value: 1); let open = isEnabled(.action(.f)); a = open ? 1 : 0"
+    ])
+    func enabledAfterAWriteIsRefused(body: String) {
+        #expect(Self.refusals(body) == ["7: `isEnabled` here co"])
+    }
+
+    @Test("`isEnabled` above the first write is the step's own question")
+    func enabledBeforeAWriteIsAccepted() {
+        #expect(Self.refusals("let open = isEnabled(.action(.f)); a = 1; if open { queue.append(1) }").isEmpty)
+    }
+
+    /// The refusals of a holder whose method for a linked member's outputs has the body `body`.
+    static func linkedHandlerRefusals(_ body: String) -> [String] {
+        let source = """
+            @TLAModel struct Chime {
+                @Outputs enum Output { case rang(value: Int) }
+                @Action mutating func ring() { outputs.rang(value: 1) }
+            }
+            @TLAModel struct Door {
+                @Linked var chime = Chime()
+                private(set) var seen = 0
+                @Action mutating func press() throws { try $chime.send(.ring) }
+                @Outputs(of: \\Self.$chime)
+                private mutating func heard(_ output: Chime.Output) throws {
+                    switch output {
+                    case .rang: \(body)
+                    }
+                }
+            }
+            """
+        return Gate.check(source: source, file: "Door.swift").diagnostics.filter { $0.severity == .error }
+            .map { "\($0.line): \($0.message.prefix(20))" }
+    }
+
+    @Test("A linked member's output waits in its outbox while the method says no, so the method tests first")
+    func aLinkedOutputMethodKeepsTheRule() {
+        #expect(Self.linkedHandlerRefusals("seen += 1; try #when(seen < 2)") == ["12: `try #when` comes be"])
+        #expect(Self.linkedHandlerRefusals("try #when(seen < 2); seen += 1").isEmpty)
+    }
+
     @Test(arguments: [
         "a += 1; try #when(a < 3)",
         "if a > 0 { a = 0 }; try #when(a < 3)",
@@ -62,6 +105,16 @@ struct AtomicGuardTests {
     ])
     func aChoiceThatCanBeEmptyAfterAWriteIsRefused(body: String) {
         #expect(Self.refusals(body) == ["7: This `#oneOf` can ha"])
+    }
+
+    /// A `#oneOf` on a path that may not run is not picked ahead of its statement: it stays outside the subset.
+    @Test(arguments: [
+        "a = a > 0 ? try #oneOf(waiting) : 0",
+        "a = if a > 0 { try #oneOf(waiting) } else { 0 }",
+        "queue.append(a > 0 && (try #oneOf([true, false])) ? 1 : 0)"
+    ])
+    func aChoiceOnAConditionalPathIsNotLifted(body: String) {
+        #expect(!Self.refusals(body).isEmpty)
     }
 
     @Test func aGuardRepeatedFromTheTopOfTheStepIsAccepted() {

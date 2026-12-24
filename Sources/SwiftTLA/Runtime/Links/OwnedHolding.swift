@@ -28,7 +28,10 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
         let type = ObjectIdentifier(Spec.self)
         let cached = _ownedStarts.withLock { $0[type] } as? [(Spec.Configuration, Machine)] ?? []
         if let found = cached.first(where: { $0.0 == configuration }) { return found.1 }
-        guard let start = try Machine.initialMachines(configuration: configuration).first else {
+        // A model holding copies starts with none, whatever bounds a check gives their ids: any id it is sent is a copy.
+        let starts = Machine.hasFixedShape ? try Machine.initialMachines(configuration: configuration)
+            : try Machine.starts(configuration: configuration, pools: SystemLinkReference.enclosing?.pools ?? MemberIDPools.current)
+        guard let start = starts.first else {
             preconditionFailure("A model with owned members has a start.")
         }
         _ownedStarts.withLock { $0[type] = cached + [(configuration, start)] }
@@ -47,6 +50,10 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
         let layout = Machine.initialLayout
         return (1..<layout.count + 1).filter { !layout.exempt.contains($0) }
     }
+
+    /// Whether the model has the same turns in every state: it holds no copies, at any depth. Otherwise the struct
+    /// lists its turns in each state (`_visitOwnedTurns`).
+    public static var hasFixedShape: Bool { Machine.hasFixedShape }
 
     /// The model's turns (`numbers`), each with the member box that takes it and the member's own turn number. A
     /// holder of owned members has no wires, so every inside step is a member's turn.
@@ -69,6 +76,7 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
     private static func step(
         _ model: inout Spec.Model, turn: Bool, _ outcomes: (Machine) throws -> [(Machine, [TransitionEffectObservation])]
     ) -> [Spec.Output]? {
+        _OwnedHoldingFallbacks.counted?.withLock { $0 += 1 }
         guard let machine = try? machine(model), var found = try? outcomes(machine) else { return nil }
         // A turn that changes nothing and says nothing, such as a finished process's, is no step: the check sees no
         // move there either. An input that changes nothing was still taken.
@@ -97,19 +105,23 @@ extension _OwnedHolding {
         return _LinkedFormal.record(machine.flatMap { try? $0.formalProjection(of: $0.snapshot) })
     }
 
-    /// A message the model takes, as a `@Linked` door names it.
-    public static func formal(_ input: Spec.Action) -> TLAValue {
-        _LinkedFormal.message(try? Machine._systemFormalCall(for: input))
-    }
-
-    /// The export's name of a step that takes `input` from outside.
-    public static func name(_ input: Spec.Action) -> String {
-        (try? Machine._systemFormalCall(for: input).name) ?? "\(input)"
-    }
-
     /// A turn's name: the member that takes it and the member's own turn number.
     public static func name(_ turn: _OwnedTurn) -> String {
-        "\(Spec.members[turn.box].role).\(turn.turn)"
+        let member = Spec.members[turn.box].role + (turn.copy.map { "[\($0)]" } ?? "")
+        return "\(member).\(turn.inner.first.map { "\($0.box).\($0.turn)" } ?? String(turn.turn))"
+    }
+}
+
+/// Counts the steps that take the slow path (`_OwnedHolding.step`), for the tests that hold a model to its in-place
+/// steps: each counts its own task's.
+enum _OwnedHoldingFallbacks {
+    @TaskLocal static var counted: Locked<Int>?
+
+    /// Runs `body`, and how many of its steps took the slow path.
+    static func count<Result>(_ body: () throws -> Result) rethrows -> (result: Result, fallbacks: Int) {
+        let counter = Locked(0)
+        let result = try $counted.withValue(counter) { try body() }
+        return (result, counter.withLock { $0 })
     }
 }
 
@@ -142,17 +154,95 @@ public func _failInPlaceStep(_ error: any Error) -> Never {
 }
 
 /// One turn of a model that holds owned members (`_LinkedModel._Turn`): its number, as the system machine numbers its
-/// inside steps, and the member box and member turn that take it, so the step finds its member without a lookup.
+/// inside steps in the state it was listed in, and the member box and member turn that take it, so the step finds its
+/// member without a lookup. In a dictionary of copies, `copy` is the number of the copy's id; a member whose turns
+/// change from state to state (it holds copies) names its own turn in `inner`. A turn is the same value in every state
+/// that has it: `number` moves when a copy comes or goes, so it is no part of the turn's identity.
 public struct _OwnedTurn: Hashable, Sendable, CustomStringConvertible {
     public let number: Int
     public let box: Int
     public let turn: Int
+    public let copy: Int?
+    public let inner: [_OwnedTurn]
 
-    init(number: Int, box: Int, turn: Int) {
+    @usableFromInline
+    init(number: Int, box: Int, turn: Int, copy: Int? = nil, inner: [_OwnedTurn] = []) {
         self.number = number
         self.box = box
         self.turn = turn
+        self.copy = copy
+        self.inner = inner
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.box == rhs.box && lhs.turn == rhs.turn && lhs.copy == rhs.copy && lhs.inner == rhs.inner
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(box)
+        hasher.combine(turn)
+        hasher.combine(copy)
+        hasher.combine(inner)
     }
 
     public var description: String { String(number) }
+}
+
+/// Lists the turns of the member `model`, box `box` of its holder (`copy`: the id number of a copy), numbering them from
+/// `number` as the holder's system machine numbers its inside steps in this state. A member whose turns change from
+/// state to state lists its own (`SystemMemberMachine._ownedTurns`); any other has turns 1 through its count.
+@_documentation(visibility: internal)
+@inlinable
+public func _visitOwnedTurns<Machine: SystemMemberMachine, E: Error>(
+    _: Machine.Type, _ model: Machine.SystemModel, box: Int, copy: Int?, number: inout Int,
+    _ visit: (_OwnedTurn) throws(E) -> Void
+) throws(E) {
+    if let inner = Machine._ownedTurns(of: model) {
+        for turn in inner {
+            try visit(_OwnedTurn(number: number, box: box, turn: turn.number, copy: copy, inner: [turn]))
+            number += 1
+        }
+        return
+    }
+    let count = Machine._systemInsideStepCount
+    guard count > 0 else { return }
+    for turn in 1...count {
+        try visit(_OwnedTurn(number: number, box: box, turn: turn, copy: copy))
+        number += 1
+    }
+}
+
+/// Lists the turns of each copy in `copies`, box `box` of its holder, the copies in the order of their ids.
+@_documentation(visibility: internal)
+@inlinable
+public func _visitOwnedCopyTurns<Machine: SystemMemberMachine, E: Error>(
+    _: Machine.Type, _ copies: [MemberID<Machine.SystemModel>: Machine.SystemModel], box: Int, number: inout Int,
+    _ visit: (_OwnedTurn) throws(E) -> Void
+) throws(E) {
+    for id in _sortedCopyIDs(copies.keys) {
+        try _visitOwnedTurns(Machine.self, copies[id]!, box: box, copy: id.number, number: &number, visit)
+    }
+}
+
+/// Takes `turn` on the member `model` in place: true when it ran, false when it cannot run here, nil when it is not
+/// in place.
+@_documentation(visibility: internal)
+@inlinable
+public func _takeOwnedTurn<Machine: SystemMemberMachine>(_: Machine.Type, _ turn: _OwnedTurn,
+                                                         on model: inout Machine.SystemModel) throws -> Bool? {
+    if let inner = turn.inner.first { return Machine._ownedTake(inner, on: &model) }
+    return try Machine._authoredTurn(turn.turn, on: &model)
+}
+
+/// Takes `turn` on its copy in `copies` in place: false when the copy is gone or cannot take it, nil when it is not
+/// in place.
+@_documentation(visibility: internal)
+@inlinable
+public func _takeOwnedCopyTurn<Machine: SystemMemberMachine>(
+    _: Machine.Type, _ turn: _OwnedTurn, on copies: inout [MemberID<Machine.SystemModel>: Machine.SystemModel]
+) throws -> Bool? {
+    guard let number = turn.copy else { return nil }
+    let id = MemberID<Machine.SystemModel>(number: number)
+    guard copies[id] != nil else { return false }
+    return try _takeOwnedTurn(Machine.self, turn, on: &copies[id]!)
 }
