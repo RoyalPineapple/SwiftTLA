@@ -133,6 +133,10 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
     private let traversal: LivenessTraversal<State, Action>
     private let fairness: [(scope: Scope, isStrong: Bool)]
     private let enabled: [Scope: [State: Bool]]
+    /// For each source state, whether each of its explicit edges takes each fairness condition's action: edge by edge
+    /// in `transitions` order, and within an edge condition by condition in `fairness` order. Every component verdict
+    /// and every fair-cycle search reads these, so they are worked out once here rather than on every pass.
+    private let takes: [State: [Bool]]
 
     package init(
         states: Set<State>,
@@ -158,6 +162,14 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         }
         self.edgeOrder = edgeOrder
         traversal = .init(states: states, transitions: transitions, orderedBy: edgeOrder)
+        takes = fairness.isEmpty ? [:] : transitions.mapValues { edges in
+            edges.flatMap { edge in
+                fairness.map { condition in
+                    guard let action = edge.action else { return false }
+                    return matches(action, condition.scope) && changes(edge.source, edge.target, condition.scope)
+                }
+            }
+        }
         enabled = enabledness ?? Dictionary(uniqueKeysWithValues: Set(fairness.map(\.scope)).map { scope in
             let values = Dictionary(uniqueKeysWithValues: states.map { state in
                 let isEnabled = (transitions[state] ?? []).contains { edge in
@@ -456,9 +468,19 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         transitions.values.allSatisfy { $0.allSatisfy { $0.action != nil } }
     }
 
-    private func matches(_ edge: GraphEdge<State, Action>, _ scope: Scope) -> Bool {
-        guard let action = edge.action else { return false }
-        return matches(action, scope) && changes(edge.source, edge.target, scope)
+    /// The explicit edges from `state` that `keep` keeps, in `transitions` order, each with whether it takes each
+    /// fairness condition's action.
+    private func explicitEdges(
+        from state: State, keeping keep: (GraphEdge<State, Action>) -> Bool
+    ) -> [(edge: GraphEdge<State, Action>, takes: ArraySlice<Bool>)] {
+        let edges = explicitEdges(from: state)
+        let conditions = fairness.count
+        let row = takes[state] ?? []
+        return edges.indices.compactMap { index in
+            guard keep(edges[index]) else { return nil }
+            let start = index * conditions
+            return (edges[index], row.isEmpty ? ArraySlice(repeating: false, count: conditions) : row[start..<start + conditions])
+        }
     }
 
     private func fairComponents(
@@ -522,16 +544,16 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         nodes.reserveCapacity(ordered.count)
         for (position, state) in ordered.enumerated() { nodes[state] = position + 1 }
         let edgeLists = ordered.map { state in
-            explicitEdges(from: state).filter { component.contains($0.target) && allowsEdge($0) }
+            explicitEdges(from: state) { component.contains($0.target) && allowsEdge($0) }
         }
         let listed = Array(edgeLists.joined())
         let result = try FairComponentVerdict.run(.init(
             nodeCount: ordered.count,
             offsets: edgeLists.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
-            targets: listed.map { nodes[$0.target] ?? 0 },
+            targets: listed.map { nodes[$0.edge.target] ?? 0 },
             conditionCount: fairness.count,
             strong: fairness.map(\.isStrong),
-            takes: listed.flatMap { edge in fairness.map { matches(edge, $0.scope) } },
+            takes: Array(listed.map(\.takes).joined()),
             enabled: ordered.flatMap { state in fairness.map { enabled[$0.scope]?[state] == true } }))
         switch result.verdict {
         case .fair: return .fair
@@ -637,24 +659,28 @@ extension LivenessChecker {
         var nodes: [State: Int] = [:]
         nodes.reserveCapacity(ordered.count)
         for (position, state) in ordered.enumerated() { nodes[state] = position + 1 }
+        let stutter = ArraySlice(repeating: false, count: fairness.count)
         let edgeLists = ordered.map { state in
-            edges(from: state).sorted(by: edgeOrder).filter { component.contains($0.target) && allowsEdge($0) }
+            let stutterEdge = GraphEdge<State, Action>(source: state, action: nil, target: state)
+            let explicit = explicitEdges(from: state) { _ in true } + [(stutterEdge, stutter)]
+            return explicit.sorted { edgeOrder($0.edge, $1.edge) }
+                .filter { component.contains($0.edge.target) && allowsEdge($0.edge) }
         }
         let listed = Array(edgeLists.joined())
-        let actionRanks = listed.map { ranks.actionRank($0.action) }
+        let actionRanks = listed.map { ranks.actionRank($0.edge.action) }
         let state = try FairCycleSearch.run(.init(
             nodeCount: ordered.count,
             offsets: edgeLists.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
-            targets: listed.map { nodes[$0.target] ?? 0 },
+            targets: listed.map { nodes[$0.edge.target] ?? 0 },
             ranks: actionRanks,
             conditionCount: fairness.count,
             strong: fairness.map(\.isStrong),
-            takes: listed.flatMap { edge in fairness.map { matches(edge, $0.scope) } },
+            takes: Array(listed.map(\.takes).joined()),
             enabled: ordered.flatMap { state in fairness.map { enabled[$0.scope]?[state] == true } },
             required: ordered.map { requiredStates.contains($0) },
             root: nodes[root] ?? 0))
         guard state.found else { return nil }
-        return (state.cycle.map { ordered[$0 - 1] }, state.cycleEdges.map { listed[$0 - 1] })
+        return (state.cycle.map { ordered[$0 - 1] }, state.cycleEdges.map { listed[$0 - 1].edge })
     }
 
     /// The strongly connected components of the allowed states over the allowed edges, in the order
