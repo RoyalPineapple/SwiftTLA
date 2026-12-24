@@ -376,7 +376,7 @@ enum ComposedFirstRun {
         let only = ProcessInfo.processInfo.environment["ONLY"]
         // The validation models the parity corpus registers (ModelValidationCorpus.swift), in its order.
         let corpus: [(String, () throws -> Void)] = [
-            // LOCAL ONLY: set aside
+            ("OrderedCallChecks", { for each in [OrderedCallChecks.complete] { try scenario(each, port: "OrderedCallChecks") } }),
             ("ConfiguredCounter", { for each in try ConfiguredCounter.scenarios() { try scenario(each, port: "ConfiguredCounter") } }),
             ("ConfiguredProcessMachine", { for each in try ConfiguredProcessMachine.scenarios() { try scenario(each, port: "ConfiguredProcessMachine") } }),
             ("WeaklyFairConfiguredProcessMachine", { for each in try WeaklyFairConfiguredProcessMachine.scenarios() { try scenario(each, port: "WeaklyFairConfiguredProcessMachine") } }),
