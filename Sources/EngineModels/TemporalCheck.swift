@@ -16,6 +16,12 @@ import SwiftTLAMacros
 ///   where its condition holds (then) or not (else).
 ///
 /// A part with no fair behavior to judge says nothing (vacuous).
+///
+/// A broken claim comes with a behavior that breaks it, found in the part that decided it: the shortest path from a
+/// start to the bad state or move, and for a liveness part, or an `always` inside a conditional, on to a state of a
+/// fair group, then a loop in that group back to it. The loop passes a state where the goal is false when the part
+/// needs one, and for each promise, a move that keeps it or (for a weak one) a state where its action can't run.
+/// The path ends where the loop starts and ends; a loop of that one state alone is the behavior stopping there.
 @TLAModel
 struct TemporalCheck {
     @Outputs enum Output: Hashable, Sendable {
@@ -23,15 +29,22 @@ struct TemporalCheck {
         case fairness(graph: StateGraph)
         case claim(number: ClaimID)
         /// The answers: one per claim, in order, then done.
-        case verdict(claim: ClaimID, status: TemporalStatus)
+        case verdict(claim: ClaimID, status: TemporalStatus, trace: Trace)
         case done
     }
 
     enum Phase: String, CaseIterable, Sendable {
-        case idle, promises, behaviors, claim, looping
+        case idle, promises, behaviors, claim, looping, tracing, reporting
+    }
+
+    /// Where the search for the behavior that breaks a claim is: the way into the loop from where it sets out, the
+    /// way from a start to there, then the loop, one stop at a time.
+    enum Leg: String, CaseIterable, Sendable {
+        case toLoop, fromStart, around
     }
 
     @Owned private(set) var loops = FairLoopSearch()
+    @Owned private(set) var paths = PathSearch()
 
     private(set) var phase: Phase = .idle
     private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
@@ -44,6 +57,19 @@ struct TemporalCheck {
     /// For each part judged so far, the states of the fair groups a behavior that breaks it could loop in; empty for
     /// a part that is not a liveness part.
     private(set) var homes: [Set<Int>] = []
+    /// The fair groups behind `fairHomes`, and behind each part's `homes`.
+    private(set) var fairGroups: [StateSet] = []
+    private(set) var homeGroups: [[StateSet]] = []
+
+    /// The behavior that breaks the claim, while it is found: `leg`, the path so far, the loop so far, the group
+    /// the loop stays in, the states the loop still has to reach (its own first state last), and for each of them
+    /// the move to take after it, zero for none.
+    private(set) var leg = Leg.toLoop
+    private(set) var path: [Int] = []
+    private(set) var loop: [Int] = []
+    private(set) var group: Set<Int> = []
+    private(set) var stops: [Int] = []
+    private(set) var moves: [Int] = []
 
     /// Only the holder asks, after exploring went through every state.
     @Action mutating func check(@In([StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1]),
@@ -53,7 +79,9 @@ struct TemporalCheck {
         self.claims = claims
         number = 0
         fairHomes = []
+        fairGroups = []
         homes = []
+        homeGroups = []
         phase = .promises
         outputs.fairness(graph: graph)
     }
@@ -88,6 +116,7 @@ struct TemporalCheck {
         try #when(phase == .claim && Self.fits(claim, graph: graph))
         current = claim
         homes = []
+        homeGroups = []
         phase = .looping
         searchNextPart()
     }
@@ -105,9 +134,11 @@ struct TemporalCheck {
             let found = Set((1..<graph.count + 1).filter { state in groups.contains { group in group.members[state - 1] } })
             if phase == .behaviors {
                 fairHomes = found
+                fairGroups = groups
                 nextClaim()
             } else {
                 homes.append(found)
+                homeGroups.append(groups)
                 searchNextPart()
             }
         }
@@ -128,15 +159,191 @@ struct TemporalCheck {
     private mutating func searchNextPart() {
         let later = (homes.count..<current.parts.count).filter { part in isLiveness(part) }
         if later.isEmpty {
-            homes += Array(repeating: Set<Int>(), count: current.parts.count - homes.count)
-            outputs.verdict(claim: ClaimID(number: number),
-                            status: current.brokenOutside ? .violated : status(of: 0, rounds: current.parts.count))
-            nextClaim()
+            homes.append(contentsOf: Array(repeating: Set<Int>(), count: current.parts.count - homes.count))
+            homeGroups.append(contentsOf: Array(repeating: [StateSet](), count: current.parts.count - homeGroups.count))
+            if current.brokenOutside || status(of: 0, rounds: current.parts.count) != .violated {
+                outputs.verdict(claim: ClaimID(number: number),
+                                status: current.brokenOutside ? .violated : status(of: 0, rounds: current.parts.count),
+                                trace: Trace(path: [], loop: []))
+                nextClaim()
+            } else {
+                trace(culprit(0, rounds: current.parts.count))
+            }
         } else {
-            homes += Array(repeating: Set<Int>(), count: later[0] - homes.count)
+            homes.append(contentsOf: Array(repeating: Set<Int>(), count: later[0] - homes.count))
+            homeGroups.append(contentsOf: Array(repeating: [StateSet](), count: later[0] - homeGroups.count))
             loops.search(graph: stuttering(), fairness: stutteringPromises(), within: loopRegion(later[0]),
                          meeting: StateSet(members: (1..<graph.count + 1).map { state in !holds(later[0], state) }))
         }
+    }
+
+    // MARK: - The behavior that breaks a claim
+
+    /// Starts finding the behavior that breaks `part`, the part that decided the claim.
+    private mutating func trace(_ part: Int) {
+        phase = .tracing
+        path = []
+        loop = []
+        group = []
+        stops = []
+        moves = []
+        if Self.route(current.parts[part].kind, safetyPrefixes: prefixesCount(part, rounds: current.parts.count),
+                      fairnessAvailable: true) == .safetyPrefix {
+            leg = .fromStart
+            paths.find(graph: graph, from: states(starts(of: part, rounds: current.parts.count)),
+                       to: states(Set((1..<graph.count + 1).filter { state in
+                           !holds(part, state) || !badMoves(part, from: state).isEmpty
+                       })),
+                       within: everywhere())
+        } else {
+            leg = .toLoop
+            paths.find(graph: graph, from: states(setsOut(part)),
+                       to: states(Self.lassoShape(current.parts[part].kind) == .none ? fairHomes : homes[part]),
+                       within: states(Self.lassoShape(current.parts[part].kind) == .none
+                                          ? Set(1..<graph.count + 1) : approach(part)))
+        }
+    }
+
+    @Outputs(of: \Self.paths)
+    private mutating func pathFound(_ output: PathSearch.Output) {
+        switch output {
+        case .unreachable:
+            // The judge saw the way; finding none is a contradiction, so the claim is reported without a behavior.
+            finishTrace(Trace(path: [], loop: []))
+        case .path(let trace):
+            if leg == .toLoop {
+                path = trace.path
+                leg = .fromStart
+                paths.find(graph: graph, from: states(starts(of: culprit(0, rounds: current.parts.count),
+                                                             rounds: current.parts.count)
+                                                         .intersection(firstLeg(culprit(0, rounds: current.parts.count)))),
+                           to: states(entries(culprit(0, rounds: current.parts.count), into: trace.path[0])),
+                           within: states(firstLeg(culprit(0, rounds: current.parts.count))))
+            } else if leg == .fromStart && path.isEmpty {
+                // A broken `always` outside any conditional: the path to the bad state, or over the bad move.
+                finishTrace(Trace(path: holds(culprit(0, rounds: current.parts.count), trace.path[trace.path.count - 1])
+                                      ? trace.path + [badMoves(culprit(0, rounds: current.parts.count),
+                                                               from: trace.path[trace.path.count - 1])[0]]
+                                      : trace.path,
+                                  loop: []))
+            } else if leg == .fromStart {
+                path = (trace.path[trace.path.count - 1] == path[0] ? trace.path : trace.path + [path[0]])
+                    + Array(path.dropFirst())
+                leg = .around
+                planLoop(culprit(0, rounds: current.parts.count), home: path[path.count - 1])
+            } else {
+                loop.append(contentsOf: Array(trace.path.dropFirst()) + (moves[0] == 0 ? [] : [moves[0]]))
+                stops = Array(stops.dropFirst())
+                moves = Array(moves.dropFirst())
+                if stops.isEmpty {
+                    finishTrace(Trace(path: path, loop: loop.isEmpty ? [path[path.count - 1]] : loop))
+                } else {
+                    paths.find(graph: graph, from: states([loop.isEmpty ? path[path.count - 1] : loop[loop.count - 1]]),
+                               to: states([stops[0]]), within: states(group))
+                }
+            }
+        }
+    }
+
+    /// Lays out the loop from `home`, in the fair group that holds it, and sets out for its first stop.
+    private mutating func planLoop(_ part: Int, home: Int) {
+        let groups = Self.lassoShape(current.parts[part].kind) == .none ? fairGroups : homeGroups[part]
+        let held = groups.filter { candidate in candidate.members[home - 1] }
+        group = Set((1..<graph.count + 1).filter { state in held[0].members[state - 1] })
+        let meet = Self.lassoShape(current.parts[part].kind) == .none || !holds(part, home) ? [Int]()
+            : [(1..<graph.count + 1).filter { state in group.contains(state) && !holds(part, state) }[0]]
+        let kept = (0..<promises.strong.count).filter { promise in needsMove(promise) }
+            .map { promise in (0..<graph.targets.count).filter { edge in keeps(edge, promise) }[0] }
+        let rests = (0..<promises.strong.count).filter { promise in !needsMove(promise) && needsRest(promise) }
+            .map { promise in resting(promise) }
+        stops = meet + kept.map { edge in source(of: edge) } + rests + [home]
+        moves = meet.map { _ in 0 } + kept.map { edge in graph.targets[edge] } + rests.map { _ in 0 } + [0]
+        paths.find(graph: graph, from: states([home]), to: states([stops[0]]), within: states(group))
+    }
+
+    /// Reports the broken claim and its behavior, and waits for the holder to have the behavior confirmed.
+    private mutating func finishTrace(_ trace: Trace) {
+        phase = .reporting
+        outputs.verdict(claim: ClaimID(number: number), status: .violated, trace: trace)
+    }
+
+    /// The holder has had the broken claim's behavior confirmed by the author's code. Never refuses: the holder
+    /// says this from an output method.
+    @Action mutating func reported() {
+        if phase == .reporting { nextClaim() }
+    }
+
+    /// The part whose result decided `part`'s: itself, or for a conjunction or a conditional, its first broken part.
+    func culprit(_ part: Int, rounds: Int) -> Int {
+        rounds == 0 || (current.parts[part].kind != .conjunction && current.parts[part].kind != .conditional) ? part
+            : culprit(current.parts[part].parts.filter { inner in
+                status(of: inner, rounds: rounds - 1) == .violated
+            }[0], rounds: rounds - 1)
+    }
+
+    /// The moves from `state` that break the `always` part, as the states they end in.
+    func badMoves(_ part: Int, from state: Int) -> [Int] {
+        (graph.offsets[state - 1]..<graph.offsets[state]).filter { edge in !current.parts[part].steps[edge] }
+            .map { edge in graph.targets[edge] }
+    }
+
+    /// Where the behavior that breaks the part sets out for its loop. For a liveness part: a start, or a state where
+    /// the trigger holds, from which it stays where the goal is false when its shape says so. For an `always` inside
+    /// a conditional: a state the bad move ends in.
+    func setsOut(_ part: Int) -> Set<Int> {
+        Self.lassoShape(current.parts[part].kind) == .none
+            ? broken(part, from: reachable(starts(of: part, rounds: current.parts.count)))
+            : (Self.lassoShape(current.parts[part].kind) == .negativeThroughout
+                ? starts(of: part, rounds: current.parts.count).intersection(negative(part))
+                : (Self.lassoShape(current.parts[part].kind) == .afterTrigger
+                    ? reachable(starts(of: part, rounds: current.parts.count)).intersection(negative(part))
+                        .filter { state in current.parts[part].trigger.members[state - 1] }
+                    : (Self.lassoShape(current.parts[part].kind) == .triggeredThroughout
+                        ? unanswered(starts(of: part, rounds: current.parts.count), part)
+                            .filter { state in current.parts[part].trigger.members[state - 1] }
+                        : starts(of: part, rounds: current.parts.count))))
+    }
+
+    /// The states the way from a start to where the behavior sets out may pass.
+    func firstLeg(_ part: Int) -> Set<Int> {
+        Self.lassoShape(current.parts[part].kind) == .triggeredThroughout ? negative(part) : Set(1..<graph.count + 1)
+    }
+
+    /// The states the way from a start ends in, just before `state` where the behavior sets out: `state` itself, or
+    /// for an `always` part whose condition holds there, the sources of the bad moves into it.
+    func entries(_ part: Int, into state: Int) -> Set<Int> {
+        Self.lassoShape(current.parts[part].kind) != .none || !holds(part, state) ? [state]
+            : Set((1..<graph.count + 1).filter { source in badMoves(part, from: source).contains(state) })
+    }
+
+    /// The state an edge leaves.
+    func source(of edge: Int) -> Int { (1..<graph.count + 1).filter { state in graph.offsets[state] > edge }[0] }
+
+    /// The edge stays in the loop's group and takes the promise's action.
+    func keeps(_ edge: Int, _ promise: Int) -> Bool {
+        group.contains(source(of: edge)) && group.contains(graph.targets[edge])
+            && promises.takes[edge * promises.strong.count + promise]
+    }
+
+    func enabledIn(_ promise: Int) -> Set<Int> {
+        group.filter { state in promises.enabled[(state - 1) * promises.strong.count + promise] }
+    }
+
+    /// The loop must take the promise's action: strong and enabled somewhere in the group, or weak and enabled all
+    /// through it.
+    func needsMove(_ promise: Int) -> Bool {
+        promises.strong[promise] ? !enabledIn(promise).isEmpty : enabledIn(promise).count == group.count
+    }
+
+    /// A weak promise the loop keeps by passing a state where its action can't run.
+    func needsRest(_ promise: Int) -> Bool { !promises.strong[promise] }
+
+    func resting(_ promise: Int) -> Int {
+        (1..<graph.count + 1).filter { state in group.contains(state) && !enabledIn(promise).contains(state) }[0]
+    }
+
+    func states(_ members: Set<Int>) -> StateSet {
+        StateSet(members: (1..<graph.count + 1).map { state in members.contains(state) })
     }
 
     /// The claim's parts describe this graph: a value for every state and move, and every part after its holder.

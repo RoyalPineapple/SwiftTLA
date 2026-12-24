@@ -19,6 +19,8 @@ struct ClaimTable: Equatable, CustomStringConvertible {
     var trace: [String]?
     /// How many moves Replay confirmed with the author's code. Composed only.
     var confirms: Int?
+    /// For each broken temporal claim, the length of its behavior: path + loop. Composed only.
+    var lassos: [String: String] = [:]
 
     var undecided: [String] { claims.filter { $0.value == "undecided" }.map(\.key).sorted() }
 
@@ -30,6 +32,7 @@ struct ClaimTable: Equatable, CustomStringConvertible {
             parts.append(trace.count <= 6 ? "trace \(trace)" : "trace of \(trace.count) ending \(trace.last!)")
         }
         if let confirms { parts.append("\(confirms) replayed moves") }
+        if !lassos.isEmpty { parts.append("behaviors \(lassos.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" })") }
         return parts.joined(separator: ", ")
     }
 
@@ -40,6 +43,7 @@ struct ClaimTable: Equatable, CustomStringConvertible {
             && (expected.edges == nil || edges == expected.edges)
             && (expected.trace == nil || trace == expected.trace)
             && (expected.confirms == nil || confirms == expected.confirms)
+            && (expected.lassos.isEmpty || lassos == expected.lassos)
     }
 }
 
@@ -109,6 +113,23 @@ func composedTable<Machine: StateMachine>(_ machines: [Machine], checking: Model
         let claim = name(property, of: Machine.self)
         if let status = run.temporal[property] {
             table.claims[claim] = status == .satisfied ? "held" : status == .violated ? "violated" : "undecided"
+            if let trace = run.temporalTraces[property] {
+                // The behavior must be one the graph has: from a start, move by move, and the loop back to its start.
+                let graph = run.temporalGraph
+                let moves = { (from: Int, to: Int) in
+                    (graph.offsets[from - 1]..<graph.offsets[from]).contains { graph.targets[$0] == to }
+                }
+                let walk = trace.path + trace.loop
+                let follows = (1..<walk.count).allSatisfy { step in
+                    moves(walk[step - 1], walk[step]) || (step == walk.count - 1 && trace.loop.count == 1
+                                                          && walk[step] == walk[step - 1])
+                }
+                let closes = trace.loop.isEmpty || trace.loop.last == trace.path.last
+                if !graph.initial.contains(trace.path[0]) || !follows || !closes {
+                    table.claims[claim] = "violated with a behavior the graph doesn't have"
+                }
+                table.lassos[claim] = "\(trace.path.count) + \(trace.loop.count)"
+            }
         } else if let goal = goals.firstIndex(of: property), let report = run.goals {
             table.claims[claim] = report.reached.members[goal] ? "reached" : report.searchedAll ? "unreached" : "undecided"
         } else {
@@ -519,6 +540,7 @@ struct StrictTally {
         let composedOK = (composedExpected ?? expected).map(composed.meets) ?? true
         var agreed = composed
         agreed.confirms = nil
+        agreed.lassos = [:]
         let mark: String
         if !todayOK || !composedOK || agreed != today {
             differ += 1

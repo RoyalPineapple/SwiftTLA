@@ -144,6 +144,11 @@ struct ComposedRun<Machine: StateMachine> {
     var goals: GoalReport?
     /// Each temporal claim's result, once the graph is judged.
     var temporal: [Machine.Property: TemporalStatus] = [:]
+    /// For each broken temporal claim with a behavior inside the graph: the path, then the loop (empty for a broken
+    /// `always` outside any conditional).
+    var temporalTraces: [Machine.Property: Trace] = [:]
+    /// The graph the temporal claims were judged on.
+    var temporalGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
 
     /// `identify` gives a state's identity under the check's view, at a level; without one, a state is its snapshot.
     /// `freeze` names the fields a global freeze watches and the value that freezes them.
@@ -345,6 +350,7 @@ struct ComposedRun<Machine: StateMachine> {
                 try send(.probed)
             case .fairness(let graph):
                 explored = graph
+                temporalGraph = graph
                 searchingLoops = true
                 let count = promises.count
                 var takes = Array(repeating: false, count: graph.targets.count * count)
@@ -372,8 +378,11 @@ struct ComposedRun<Machine: StateMachine> {
                 var list: [TemporalPart] = []
                 _ = try parts(of: conditions[property]!, over: explored, into: &list)
                 try send(.answered(claim: TemporalClaim(parts: list, brokenOutside: brokenOutside.contains(property))))
-            case .temporalVerdict(let claim, let status):
+            case .temporalVerdict(let claim, let status, let trace):
                 temporal[temporalOrder[claim.number - 1]] = status
+                if status == .violated && !trace.path.isEmpty {
+                    temporalTraces[temporalOrder[claim.number - 1]] = trace
+                }
             case .reachability:
                 let met = try current!.matchedReachabilityProperties(checking: properties)
                 try send(.observedGoals(found: GoalSet(members: Machine.reachabilityProperties.map(met.contains))))

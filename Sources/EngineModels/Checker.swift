@@ -7,8 +7,8 @@ import SwiftTLAMacros
 /// it, have the author's code replay it, and report it. A path that does not replay is a bug in the checker. Every
 /// verdict comes with the goals some state met; the others are unreached only if every state was explored.
 ///
-/// Once every state is explored, `TemporalCheck` judges each temporal claim on the graph, and the verdict follows.
-/// [dent] A broken temporal claim is reported without its looping behavior yet.
+/// Once every state is explored, `TemporalCheck` judges each temporal claim on the graph; a broken one's behavior is
+/// replayed by the author's code like any other, and the verdict follows.
 @TLAModel
 struct Checker {
     @Outputs enum Output: Hashable, Sendable {
@@ -25,7 +25,7 @@ struct Checker {
         /// The temporal check's questions for the outer edge, and its answer for each claim.
         case fairness(graph: StateGraph)
         case temporalClaim(number: ClaimID)
-        case temporalVerdict(claim: ClaimID, status: TemporalStatus)
+        case temporalVerdict(claim: ClaimID, status: TemporalStatus, trace: Trace)
         /// The verdict. A broken claim's trace ends at the state before the arrival that broke it (at the stuck state
         /// for a deadlock), and is empty when an initial arrival broke it. The outer edge knows which claim it answered.
         case verdict(verdict: Verdict, goals: GoalReport)
@@ -48,6 +48,8 @@ struct Checker {
     @Owned private(set) var paths = PathSearch()
     @Owned private(set) var replay = Replay()
     @Owned private(set) var temporal = TemporalCheck()
+    /// The temporal claim whose behavior is being replayed, zero while none is.
+    private(set) var temporalBroken = 0
 
     init(budget: Int, goals: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool, temporalClaims: Int) {
         self.budget = budget
@@ -159,7 +161,14 @@ struct Checker {
         switch output {
         case .confirm(let from, let to): outputs.confirm(from: from, to: to)
         case .diverged: outputs.checkerBug()
-        case .confirmed(let trace): outputs.verdict(verdict: .broken(trace: trace), goals: goalReport(searchedAll: false))
+        case .confirmed(let trace):
+            if temporalBroken > 0 {
+                outputs.temporalVerdict(claim: ClaimID(number: temporalBroken), status: .violated, trace: trace)
+                temporalBroken = 0
+                temporal.reported()
+            } else {
+                outputs.verdict(verdict: .broken(trace: trace), goals: goalReport(searchedAll: false))
+            }
         }
     }
 
@@ -168,7 +177,13 @@ struct Checker {
         switch output {
         case .fairness(let graph): outputs.fairness(graph: graph)
         case .claim(let number): outputs.temporalClaim(number: number)
-        case .verdict(let claim, let status): outputs.temporalVerdict(claim: claim, status: status)
+        case .verdict(let claim, let status, let trace):
+            if trace.path.isEmpty {
+                outputs.temporalVerdict(claim: claim, status: status, trace: trace)
+            } else {
+                temporalBroken = claim.number
+                replay.replay(trace: trace)
+            }
         case .done: outputs.verdict(verdict: .holds, goals: goalReport(searchedAll: true))
         }
     }
