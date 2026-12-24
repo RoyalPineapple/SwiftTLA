@@ -48,13 +48,14 @@ struct OrderDeskTests {
     }
 
     @Test("the app runs the desk with its mailbox specialized for dishes")
-    func runs() throws {
-        var desk = try OrderDesk.Machine.makeMachine()
-        try desk.send(.order(dish: .soup))
-        try desk.send(.order(dish: .salad))
-        #expect(throws: (any Error).self) { try desk.send(.order(dish: .soup)) }
-        try desk.send(.serve)
-        #expect(desk.state.served == [.soup])
-        #expect(desk.state.orders.messages == [.salad])
+    func runs() async throws {
+        let desk = try await OrderDesk.Machine.Actor()
+        try await desk.send(.order(dish: .soup))
+        try await desk.send(.order(dish: .salad))
+        await #expect(throws: (any Error).self) { try await desk.send(.order(dish: .soup)) }
+        try await desk.send(.serve)
+        let model = try await desk.model
+        #expect(model.served == [.soup])
+        #expect(model.orders.messages == [.salad])
     }
 }
