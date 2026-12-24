@@ -116,6 +116,17 @@ Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
   `SWIFTTLA_FULL_DIAGNOSTICS=1` for the original exhaustion and expectation
   checks on these five inputs. The independent TLC comparison is unchanged.
 
+The product tests run on three Linux runners, each building only what it tests from the shared dependency
+cache: `ordinary` (SwiftTLATests, SwiftTLAGateTests, SwiftTLAExportTests and SwiftTLACheckedModelTests, then
+the semantic probes), `ordinary-testing` (SwiftTLATestingTests and CompositionShapeTests), and
+`linked-run-tests` (LinkedRunTests alone, one test at a time, because the parallel suite starves its linked
+runs). Each test product runs in exactly one of them, and each must pass at least one test.
+
+A draft pull request runs only the cheap checks: documentation, SwiftLint, `portable-spec` and the engine
+machines. The three test jobs, `portable-clients` and `apple-platform-examples` start when it is marked
+ready (or when `ci.yml` is dispatched by hand on its branch). `swift-tests` fails while any of them is
+skipped, so a draft can never pass the required checks.
+
 Other client checks include the following.
 
 - `portable-spec`: two tests of `Tests/Fixtures/GeneratedMachineDocumentation` on Ubuntu.
