@@ -259,7 +259,7 @@ package struct ExactExplorationVerdict {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1310,7 +1310,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("71b1db01d0a6152fc736e73b21c6320518c3b92ad62f45189eb6f5900ec699b7", _build, [])
+        return ("4c99779f2f99209f62419348a2af5e0c55a2aa6dac67da7884f65404395f8768", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

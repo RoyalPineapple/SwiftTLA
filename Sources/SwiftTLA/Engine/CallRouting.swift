@@ -131,7 +131,7 @@ struct CallRouting {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1727,7 +1727,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("366c34e7ca22a4860ed4005414b229d900e8262c881fd837f357ebc28bcfda0e", _build, [CallSlot.self, CallSlot.self])
+        return ("c0b111e38a2fa6a1ce97178c0c5b9ddf3c971588bc5191fc4a21d0fc6d0314ff", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -391,7 +391,7 @@ struct BipartiteMatching {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1443,7 +1443,8 @@ struct BipartiteMatching {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2179,7 +2180,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("e07fc54b7fe61d7242e1ecf9024f81b91e0318200fda68fcbbe41075a3fd4d7e", _build, [])
+        return ("7bc3fc0eb7c3031e17feda4b8df5ecd830d37adb61ed0b157bc8f87f1276f2e9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

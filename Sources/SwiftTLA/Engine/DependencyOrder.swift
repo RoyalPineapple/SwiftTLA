@@ -347,7 +347,7 @@ package struct DependencyOrder {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1317,7 +1317,8 @@ package struct DependencyOrder {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2066,7 +2067,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("1de36895bd1f002fe5a02afda836482362438d65eaf786923262465db6e4cde4", _build, [])
+        return ("e9451999056a765e671ae27ab707bff5b4874c1415e76be4d44a16aa241f0e8f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

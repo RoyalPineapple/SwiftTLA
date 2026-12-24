@@ -445,7 +445,7 @@ package struct VisibleSymbols {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1451,7 +1451,8 @@ package struct VisibleSymbols {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2173,7 +2174,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("3bb2cc98658b84462ab855d840e9df43a665b92de8f5f68d963b8e2c2969b119", _build, [])
+        return ("01f7f1a41400f54899a1e5523054da65ccaad1ca58f3d963d951073077f1f267", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

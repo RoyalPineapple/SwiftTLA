@@ -806,7 +806,7 @@ struct SystemScheduling {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -2786,6 +2786,13 @@ struct SystemScheduling {
                 try SwiftTLA._authoredStep(_model.`refuse`(wire: _0))
                 return true
             }
+            if case .routeReturn(let _0, let _1, let _2, let _3) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`routeReturn`(wire: _0, retired: _1, operationMatches: _2, recipientMatches: _3))
+                return true
+            }
             if case .answer(let _0, let _1) = _input {
                 guard _admits(_input, on: _model) else {
                     return false
@@ -3284,7 +3291,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("c62a0690862f92983e586ad336771eb1123f6e1ecd62e0d6d8e62e14f3502a41", _build, [])
+        return ("b8702ce58d7ebf8175fa5482c4a983aa92ef65a85d7312d182d6490a5ca44600", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

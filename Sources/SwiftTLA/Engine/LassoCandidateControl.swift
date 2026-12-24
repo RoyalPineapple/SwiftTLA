@@ -392,7 +392,7 @@ package struct LassoCandidateControl {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1948,7 +1948,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("7d1ba7e2792a1fa80fcb855272c4eb3332ee388444cf7f95b15202338ed6cc16", _build, [])
+        return ("878cd49192aa03ffca55d362f31cf8ac88562dc101d343969c97a23a664958c3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

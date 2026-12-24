@@ -154,7 +154,7 @@ struct ClaimResolution {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1063,7 +1063,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("10b31cc67976a5971217d7a0831f98cc661e5a0a8b6d3c8e807c76a2b2fd1243", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("82c5c133abdf9d77ada316bdc9f3807a273307702e52a7ed1e912b5a423fcd86", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

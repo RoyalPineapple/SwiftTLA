@@ -415,7 +415,7 @@ package struct ReplayControl {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -2124,7 +2124,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("6a4a6cf93b0a99cea15c8b0f158a35644adfc81a8b24faa7484bde4f6fe6bc8c", _build, [])
+        return ("e7d0d898d8679d3e12469b0fa8563113c519aab0876d78bdf8807fe8d3c71c1e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

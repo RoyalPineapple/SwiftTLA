@@ -36,7 +36,8 @@ struct EndlessAssertion {
     }
 }
 
-/// A run to completion holds the author's struct. A step that asserts after it writes runs on a copy.
+/// A run to completion holds the author's struct. A step that asserts after it writes runs in place, and its false
+/// assertion stops the program.
 @TLAModel
 struct InPlaceAssertion {
     private(set) var log: [Int] = []
@@ -49,6 +50,22 @@ struct InPlaceAssertion {
     @Step private mutating func write() {
         log.append(1)
         assert(log.isEmpty)
+    }
+}
+
+/// A step that asserts after it writes runs in place, and its assertion holds.
+@TLAModel
+struct TrueAssertion {
+    private(set) var log: [Int] = []
+
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await write()
+    }
+
+    @Step private mutating func write() {
+        log.append(1)
+        assert(log == [1])
     }
 }
 
