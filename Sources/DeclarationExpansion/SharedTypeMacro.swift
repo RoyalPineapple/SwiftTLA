@@ -101,9 +101,9 @@ extension SharedTypeExpansion {
                 of: node, attachedTo: declaration, providingExtensionsOf: type, conformingTo: protocols, in: context)
         case .valueEnum, nil: break
         }
-        // Swift leaves a conformance the macro lists to the macro: a record or finite enum is a value through the
-        // protocols above, which refine `TLAValueType`, and says so here when Swift asks.
-        if !isVariant(declaration), NestedValueMacro(declaration) != nil,
+        // Swift leaves a conformance the macro lists to the macro, even one the declaration implies by naming a protocol
+        // that refines it (`FiniteTLAValueDomain`), so the macro states it whenever Swift asks.
+        if !isVariant(declaration),
            protocols.contains(where: { $0.trimmedDescription.split(separator: ".").last == "TLAValueType" }) {
             extensions.append(try ExtensionDeclSyntax("extension \(type.trimmed): SwiftTLA.TLAValueType {}"))
         }
