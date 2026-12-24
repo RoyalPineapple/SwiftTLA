@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLA
 
 /// The text of a `CheckReport`: the report's `description` and the issue `#check` records.
@@ -51,9 +52,12 @@ enum CheckReportText {
             if report.replayedLinkedWitnesses == true { reached.append("Witnesses replayed on the concrete model") }
             sections.append(lines("Reached", reached))
         } else if let states = report.distinctStates, let transitions = report.transitions, let depth = report.depth {
-            sections.append(lines("Reached", [
-                "Distinct states: \(states)", "Transitions: \(transitions)", "Depth: \(depth)"
-            ]))
+            var reached = ["Distinct states: \(states)", "Transitions: \(transitions)", "Depth: \(depth)"]
+            if let odds = report.viewFingerprintCollisionOdds {
+                reached.append("VIEW fingerprints: about " + String(format: "%.1e", odds) + " chance that two of the \(states) "
+                    + "states' 64-bit fingerprints are equal, which would merge two different VIEW values")
+            }
+            sections.append(lines("Reached", reached))
         } else {
             sections.append(lines("Reached", ["Not counted: the check crashed before the search finished"]))
         }

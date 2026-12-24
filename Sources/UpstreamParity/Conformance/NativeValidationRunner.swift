@@ -28,7 +28,8 @@ package struct NativeValidationSearch: Codable, Equatable, Sendable {
         for scenario: Scenario, stateComparison: NativeStateComparison?
     ) -> Self {
         .init(identity: scenario.usesView ? .view : .fullSnapshot,
-            comparison: .effective(for: Scenario.Machine.self,
+            // A scenario's VIEW is read by the generated machine's own code, like its full snapshot.
+            comparison: .effective(generatedIdentity: Scenario.Machine.self is any GeneratedModelMachine.Type,
                 requested: stateComparison ?? scenario.checking.stateComparison))
     }
 }

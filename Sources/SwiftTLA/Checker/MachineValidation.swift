@@ -1,7 +1,7 @@
 import Dispatch
 
-/// Generated snapshots may use 64-bit fingerprints. Caller-defined identities
-/// also compare values because Hashable permits unequal values to share a hash.
+/// Identities SwiftTLA generates (a generated snapshot or a generated VIEW value) may use 64-bit fingerprints.
+/// Caller-defined identities always compare values because Hashable permits unequal values to share a hash.
 private struct SeenIdentities<Identity: Hashable> {
     private static var pageSize: Int { 16_384 }
     private let compareValues: Bool
@@ -86,10 +86,9 @@ private struct SeenIdentities<Identity: Hashable> {
 }
 
 extension NativeStateComparison {
-    package static func effective<Machine>(
-        for machine: Machine.Type, requested: NativeStateComparison?
-    ) -> NativeStateComparison {
-        AdmissionPolicy.usesFingerprints(generated: machine is any GeneratedModelMachine.Type,
+    /// `generatedIdentity` says the search identity is one SwiftTLA generated, whose hash covers what `==` compares.
+    package static func effective(generatedIdentity: Bool, requested: NativeStateComparison?) -> NativeStateComparison {
+        AdmissionPolicy.usesFingerprints(generated: generatedIdentity,
                                          word64: Int.bitWidth == 64, requestedExact: requested == .exact)
             ? .fingerprint64 : .exact
     }
@@ -109,8 +108,8 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
 
     var state: ExplorationControl.State { control.state }
 
-    init(maximumStates: Int, usesView: Bool = false, stateComparison requested: NativeStateComparison? = nil) throws {
-        stateComparison = .effective(for: Machine.self, requested: requested)
+    init(maximumStates: Int, generatedIdentity: Bool, stateComparison requested: NativeStateComparison? = nil) throws {
+        stateComparison = .effective(generatedIdentity: generatedIdentity, requested: requested)
         seen = SeenIdentities(compareValues: stateComparison == .exact)
         self.maximumStates = maximumStates
         control = try ExplorationControl.Machine.makeMachine(configuration: .init(budget: maximumStates))
@@ -182,7 +181,8 @@ package struct ExplorationPrefix<Machine: StateMachine> {
         guard let initial = initialMachines.first else { throw ExplorationError.noInitialStates }
         self.initial = initial
         context = CheckingContext(registers: try initial.initialCheckingRegisters())
-        frontier = try ExplorationFrontier(maximumStates: maximumStates)
+        frontier = try ExplorationFrontier(maximumStates: maximumStates,
+            generatedIdentity: Machine.self is any GeneratedModelMachine.Type)
         for machine in initialMachines {
             guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
             try discover(machine, initial: true)
@@ -524,6 +524,8 @@ public enum MachineValidator {
 
     /// The checking level is the BFS depth exposed by TLCGet("level"): initial
     /// states have level one, and a successor has its source level plus one.
+    /// `generatedView` is true only from a generated machine's own VIEW search: that identity's hash covers
+    /// everything its `==` compares, so it may be fingerprinted. Every other identity is compared exactly.
     public static func run<Machine: StateMachine, Identity: Hashable & Sendable>(
         initialOutcomes: InitialEvaluationOutcomes<Machine>,
         maximumStates: Int,
@@ -532,13 +534,14 @@ public enum MachineValidator {
         stopOnReachability: Bool = false,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
         identity: (Machine, Int) throws -> Identity,
+        generatedView: Bool = false,
         emit: (MachineValidationEvent<Machine>) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
         try runWithIdentity(initialMachines: initialOutcomes.states,
             initialFailure: initialOutcomes.firstFailure, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
             stopOnReachability: stopOnReachability, fairness: fairness, identity: identity,
-            usesView: true, emit: { event, _, _ in try emit(event) })
+            usesView: true, generatedView: generatedView, emit: { event, _, _ in try emit(event) })
     }
 
     public static func run<Machine: StateMachine, Identity: Hashable & Sendable>(
@@ -575,12 +578,13 @@ public enum MachineValidator {
         stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         identity: (Machine, Int) throws -> Identity,
+        generatedView: Bool = false,
         project: (Identity) throws -> ValidationCaptureIdentity,
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
         try runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-            fairness: fairness, identity: identity, usesView: true) { event, level, value in
+            fairness: fairness, identity: identity, usesView: true, generatedView: generatedView) { event, level, value in
             try observe(.init(event: event, checkingLevel: level, identity: try value.map(project)))
         }
     }
@@ -642,6 +646,7 @@ public enum MachineValidator {
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         identity: (Machine, Int) throws -> Identity,
         usesView: Bool,
+        generatedView: Bool = false,
         searchIdentity identityKind: NativeSearchIdentity? = nil,
         capture: LinkedCapture<Machine>? = nil,
         emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
@@ -656,8 +661,11 @@ public enum MachineValidator {
             throw ExplorationError.unsupportedValidationProperty(unsupported)
         }
 
-        var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates, usesView: usesView,
-            stateComparison: checking.stateComparison)
+        // A full snapshot of a generated machine, or a VIEW value its generated code reads, has a generated hash.
+        // Any other identity is the caller's, and its hash may cover less than its `==` does.
+        let generatedIdentity = Machine.self is any GeneratedModelMachine.Type && (!usesView || generatedView)
+        var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates,
+            generatedIdentity: generatedIdentity, stateComparison: checking.stateComparison)
         let searchIdentity: NativeSearchIdentity = identityKind ?? (usesView ? .view : .fullSnapshot)
         let stateComparison = frontier.stateComparison
         if initialFailure != nil { try frontier.send(.recordEvaluationFailure) }

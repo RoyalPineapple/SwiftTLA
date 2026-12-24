@@ -18,8 +18,10 @@ struct NativeReportCommandTests {
         let view = try report("diagnostic-report-history-byphase", limit: 3, comparison: "fingerprint64")
         #expect(view.contains("Search identity · VIEW\n"))
         #expect(view.contains("State comparison · 64-bit fingerprints\n"))
+        #expect(view.contains("Fingerprint collision odds · about "))
         let exactView = try report("diagnostic-report-history-byphase", limit: 3, comparison: "exact")
         #expect(exactView.contains("State comparison · exact equality\n"))
+        #expect(!exactView.contains("Fingerprint collision odds"))
     }
 
     @Test("Invalid comparison options cannot silently select the default search")

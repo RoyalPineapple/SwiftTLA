@@ -282,8 +282,7 @@ package func nativeComparisonDescription(_ report: NativeValidationReport) -> St
     case .fingerprint64:
         // The retained count is an illustration, not a bound on how many states were missed.
         let count = report.states
-        let n = Double(count)
-        let estimate = String(format: "%.1e", -expm1(-n * (n - 1) / 0x1p65))
+        let estimate = String(format: "%.1e", NativeStateComparison.fingerprintCollisionEstimate(storedIdentities: count))
         return "identity=\(identity) comparison=fingerprint64 fingerprint-collision-estimate=\(estimate) "
             + "(sample=\(count) retained identities, assuming uniform independent 64-bit hashes)"
     }
