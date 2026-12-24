@@ -130,6 +130,14 @@ struct StmtReader {
         _ body: [Stmt], _ progress: inout Progress, knownTrue: Expr? = nil, inPlace: Bool = false, choices: Bool = true
     ) -> Refusal? {
         for (index, statement) in body.enumerated() {
+            // `isEnabled` asks about the state the step started in. After a write Swift would ask about the
+            // half-changed one, so the question comes before the first write, like a `#when`.
+            if progress.assigned {
+                let own: [Expr] = if case .branch(let test, _, _, _) = statement { [test] } else { statement.expressions }
+                if own.contains(where: { !$0.queriedActions.isEmpty }) {
+                    return Refusal(message: enabledAfterAssignment, span: statement.span)
+                }
+            }
             switch statement {
             case .pick(_, let values, let at):
                 if inPlace { return Refusal(message: "A choice requires separate successors.", span: at) }
@@ -185,6 +193,10 @@ struct StmtReader {
         return false
     }
 
+    static let enabledAfterAssignment =
+        "`isEnabled` here comes after the step has changed the model, so it would ask about a half-made state. Ask it "
+        + "above the first change, `let open = isEnabled(.action(.step))`, and use the `let` below."
+
     static let choiceAfterAssignment =
         "This `#oneOf` can have nothing to pick from, and then the step says no after it has changed the model. Pick "
         + "into a `let` above the first change, `let next = try #oneOf(values)`, and assign it below; a choice from a "
@@ -218,7 +230,8 @@ struct StmtReader {
     func statement(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         let at = expressions.span(item)
         // A `#oneOf` inside an assignment or a call picks before the statement: the pick is not a write.
-        if let expression = item.item.as(ExprSyntax.self), !expression.is(IfExprSyntax.self), !expression.is(SwitchExprSyntax.self) {
+        if let expression = item.item.as(ExprSyntax.self), !expression.is(IfExprSyntax.self), !expression.is(SwitchExprSyntax.self),
+           !Self.decidesWhatRuns(Syntax(expression)) {
             let picks = try nestedChoices(in: Syntax(expression), &scope)
             if !picks.isEmpty { return picks + (try statement(item, &scope)) }
         }
@@ -369,6 +382,17 @@ struct StmtReader {
             } catch { throw expressions.refuse(call, "This statement is not in the subset.") }
         }
         throw expressions.refuse(item, "This kind of statement is not in the subset.")
+    }
+
+    /// Whether `node` holds a part that runs only on some paths: `? :`, an `if` or `switch` value, or the right side
+    /// of `&&`, `||` or `??`. A `#oneOf` there is not picked before the statement, and stays refused.
+    static func decidesWhatRuns(_ node: Syntax) -> Bool {
+        if node.is(TernaryExprSyntax.self) || node.is(UnresolvedTernaryExprSyntax.self) || node.is(IfExprSyntax.self)
+            || node.is(SwitchExprSyntax.self) {
+            return true
+        }
+        if let token = node.as(BinaryOperatorExprSyntax.self)?.operator.text, ["&&", "||", "??"].contains(token) { return true }
+        return node.children(viewMode: .sourceAccurate).contains { decidesWhatRuns($0) }
     }
 
     /// The picks of the `#oneOf`s written in `node`, in the order written, outside closures, each read once.

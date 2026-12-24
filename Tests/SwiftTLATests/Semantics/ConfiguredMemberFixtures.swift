@@ -30,8 +30,9 @@ struct TickTally {
         seen = 0
     }
 
-    @Action mutating func note() throws {
-        try #when(seen < cap)
+    /// Its holder calls it when the ticker ticks, after the tick: it cannot say no there, and the ticker's limit keeps
+    /// it within its cap.
+    @Action mutating func note() {
         seen += 1
     }
 
@@ -56,9 +57,9 @@ struct CountedTicks {
     }
 
     @Outputs(of: \Self.ticker)
-    private mutating func tickerSaid(_ output: TickSource.Output) throws {
+    private mutating func tickerSaid(_ output: TickSource.Output) {
         switch output {
-        case .ticked: try tally.note()
+        case .ticked: tally.note()
         }
     }
 
@@ -76,9 +77,9 @@ struct LiteralTicks {
     }
 
     @Outputs(of: \Self.ticker)
-    private mutating func tickerSaid(_ output: TickSource.Output) throws {
+    private mutating func tickerSaid(_ output: TickSource.Output) {
         switch output {
-        case .ticked: try tally.note()
+        case .ticked: tally.note()
         }
     }
 }

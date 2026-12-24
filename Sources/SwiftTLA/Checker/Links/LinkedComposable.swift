@@ -196,17 +196,9 @@ extension LinkedMember {
         self.outputsHandler = outputsHandler
         func keyed(_ model: Model) -> AnyHashable { AnyHashable(LinkedKeyed(model, key: model._linkedKey)) }
         initial = keyed(model)
-        let boxes = ports.map { $0.box?.index }
-        self.ports = boxes
+        self.ports = ports.map(\.lead)
         func taken(_ model: inout Model, most: LinkSlots) -> Taken {
-            var used: [Int: Int] = [:]
-            let said = model._said.compactMap { said -> (box: Int, message: LinkedMessage)? in
-                let port = Model._port(said)
-                used[port, default: 0] += 1
-                precondition(used[port, default: 0] <= most[port], "A step sent more than its send sites allow.")
-                guard let box = boxes[port] else { return nil }
-                return (box, ports[port].route(said))
-            }
+            let said = LinkedMember.routed(model._said, ports: ports, port: Model._port, most: most)
             model._said.removeAll()
             return (keyed(model), said)
         }

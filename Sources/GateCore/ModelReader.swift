@@ -1584,7 +1584,11 @@ struct ModelReader {
                             let key = handlerScope.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
                             bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
                         }
-                        return bound + (try statements.read(method.body.statements, &handlerScope))
+                        let read = bound + (try statements.read(method.body.statements, &handlerScope))
+                        // A refusal leaves the output in the outbox, so it comes before the method's first write.
+                        var progress = StmtReader.Progress()
+                        if let late = StmtReader.lateWhen(read, &progress, choices: false) { throw late }
+                        return read
                     }
                 }
                 let (message, taken) = try next(outbox, of: held, called: "reply", at: at, &inner)
