@@ -78,7 +78,7 @@ struct ChildProcessCheckTests {
     @Test("#check throws only CheckReportUnavailable, which a catch reads without a cast")
     func checkThrowsItsOneError() async {
         await withKnownIssue {
-            do {
+            do throws(CheckReportUnavailable) {
                 _ = try await #check(DividingCounter.self, claims: \.value)
             } catch {
                 let unavailable: CheckReportUnavailable = error
