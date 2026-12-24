@@ -3,7 +3,8 @@ import SwiftTLA
 @attached(member, names: named(defaultValue), named(finiteValues), named(_formalSetIndex), named(equal), named(hash), named(==),
           named(_formalHashInputs), named(_formalHash), named(_formalEqualityClasses), named(_formallyEqual), named(_formalKind),
           named(tlaValue), named(init(formalValue:)))
-@attached(extension, conformances: FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum)
+@attached(extension, conformances: FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum, _QueuedValue,
+          names: named(_queuedEncode), named(_queuedDecode))
 public macro _TLAFiniteEnum() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "FiniteEnumMacro")
 
 @attached(member, names: named(defaultValue))

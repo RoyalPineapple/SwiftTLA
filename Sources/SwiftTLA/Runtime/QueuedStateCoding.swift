@@ -174,6 +174,41 @@ public protocol _QueuedStateCoding {
 
 // MARK: - Dispatch
 
+/// A value whose type writes itself: chosen at compile time, so no cast at run time.
+@_documentation(visibility: internal)
+@inline(__always)
+public func _queuedEncode<T: _QueuedValue>(_ value: T, into writer: inout _QueuedStateWriter) throws {
+    try value._queuedEncode(into: &writer)
+}
+
+@_documentation(visibility: internal)
+@inline(__always)
+public func _queuedDecode<T: _QueuedValue>(from reader: inout _QueuedStateReader) throws -> T {
+    try T._queuedDecode(from: &reader)
+}
+
+@_documentation(visibility: internal)
+@inline(__always)
+public func _queuedDecode<T: _QueuedValue>(_ type: T.Type, from reader: inout _QueuedStateReader) throws -> T {
+    try T._queuedDecode(from: &reader)
+}
+
+/// A raw-value enum the compiler declares, such as where a process stands, writes its raw value.
+extension _QueuedValue where Self: RawRepresentable, RawValue: _QueuedValue {
+    public func _queuedEncode(into writer: inout _QueuedStateWriter) throws {
+        try rawValue._queuedEncode(into: &writer)
+    }
+    public static func _queuedDecode(from reader: inout _QueuedStateReader) throws -> Self {
+        guard let value = Self(rawValue: try RawValue._queuedDecode(from: &reader)) else {
+            throw _QueuedStateDecodingError.malformed
+        }
+        return value
+    }
+}
+
+/// Any other value: found at run time by what it is. Slower; a type the compiler or a macro declares should conform
+/// to `_QueuedValue` instead.
+
 /// Writes any value of a state. The order of the tries is the order of `_queuedDecode`.
 @_documentation(visibility: internal)
 public func _queuedEncode<T>(_ value: T, into writer: inout _QueuedStateWriter) throws {
@@ -354,48 +389,48 @@ extension String: _QueuedValue {
     public static func _queuedDecode(from reader: inout _QueuedStateReader) throws -> String { try reader.sharedString() }
 }
 
-extension Optional: _QueuedValue {
+extension Optional: _QueuedValue where Wrapped: _QueuedValue {
     public func _queuedEncode(into writer: inout _QueuedStateWriter) throws {
         switch self {
         case .none: writer.byte(0)
         case .some(let wrapped):
             writer.byte(1)
-            try SwiftTLA._queuedEncode(wrapped, into: &writer)
+            try wrapped._queuedEncode(into: &writer)
         }
     }
     public static func _queuedDecode(from reader: inout _QueuedStateReader) throws -> Self {
         switch try reader.byte() {
         case 0: return .none
-        case 1: return .some(try SwiftTLA._queuedDecode(Wrapped.self, from: &reader))
+        case 1: return .some(try Wrapped._queuedDecode(from: &reader))
         default: throw _QueuedStateDecodingError.malformed
         }
     }
 }
 
-extension Array: _QueuedValue {
+extension Array: _QueuedValue where Element: _QueuedValue {
     public func _queuedEncode(into writer: inout _QueuedStateWriter) throws {
         writer.unsigned(UInt(count))
-        for element in self { try SwiftTLA._queuedEncode(element, into: &writer) }
+        for element in self { try element._queuedEncode(into: &writer) }
     }
     public static func _queuedDecode(from reader: inout _QueuedStateReader) throws -> Self {
         let count = try reader.count()
         var result: Self = []
         result.reserveCapacity(count)
-        for _ in 0..<count { result.append(try SwiftTLA._queuedDecode(Element.self, from: &reader)) }
+        for _ in 0..<count { result.append(try Element._queuedDecode(from: &reader)) }
         return result
     }
 }
 
-extension Set: _QueuedValue {
+extension Set: _QueuedValue where Element: _QueuedValue {
     public func _queuedEncode(into writer: inout _QueuedStateWriter) throws {
         writer.unsigned(UInt(count))
-        for element in self { try SwiftTLA._queuedEncode(element, into: &writer) }
+        for element in self { try element._queuedEncode(into: &writer) }
     }
     public static func _queuedDecode(from reader: inout _QueuedStateReader) throws -> Self {
         let count = try reader.count()
         var result = Self(minimumCapacity: count)
         for _ in 0..<count {
-            guard result.insert(try SwiftTLA._queuedDecode(Element.self, from: &reader)).inserted else {
+            guard result.insert(try Element._queuedDecode(from: &reader)).inserted else {
                 throw _QueuedStateDecodingError.malformed
             }
         }
@@ -403,20 +438,20 @@ extension Set: _QueuedValue {
     }
 }
 
-extension Dictionary: _QueuedValue {
+extension Dictionary: _QueuedValue where Key: _QueuedValue, Value: _QueuedValue {
     public func _queuedEncode(into writer: inout _QueuedStateWriter) throws {
         writer.unsigned(UInt(count))
         for (key, value) in self {
-            try SwiftTLA._queuedEncode(key, into: &writer)
-            try SwiftTLA._queuedEncode(value, into: &writer)
+            try key._queuedEncode(into: &writer)
+            try value._queuedEncode(into: &writer)
         }
     }
     public static func _queuedDecode(from reader: inout _QueuedStateReader) throws -> Self {
         let count = try reader.count()
         var result = Self(minimumCapacity: count)
         for _ in 0..<count {
-            let key = try SwiftTLA._queuedDecode(Key.self, from: &reader)
-            guard result.updateValue(try SwiftTLA._queuedDecode(Value.self, from: &reader), forKey: key) == nil else {
+            let key = try Key._queuedDecode(from: &reader)
+            guard result.updateValue(try Value._queuedDecode(from: &reader), forKey: key) == nil else {
                 throw _QueuedStateDecodingError.malformed
             }
         }

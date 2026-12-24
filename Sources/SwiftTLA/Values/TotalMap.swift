@@ -168,7 +168,7 @@ where Step.RawValue == String {
     formalProjection(labels.storage)
 }
 
-extension TotalMap: _QueuedValue {
+extension TotalMap: _QueuedValue where Key: _QueuedValue, Value: _QueuedValue {
     public func _queuedEncode(into writer: inout _QueuedStateWriter) throws {
         try storage._queuedEncode(into: &writer)
     }
