@@ -1,3 +1,5 @@
+import SwiftTLAFormalStrings
+
 public enum TLAStateProjectionDiagnostic: Error, Sendable, Equatable, CustomStringConvertible {
     case invalidKey(path: String)
     case invalidConstant(path: String)
@@ -34,7 +36,7 @@ public struct TLAStateProjection: Sendable, Hashable, CustomStringConvertible {
         fileprivate let identifier: String
 
         public init?(validating identifier: String) {
-            if Self.isASCIIIdentifier(identifier) {
+            if DeclarationNames.isFormalIdentifier(identifier) {
                 self.identifier = identifier
                 return
             }
@@ -46,20 +48,6 @@ public struct TLAStateProjection: Sendable, Hashable, CustomStringConvertible {
                 return nil
             }
             self.identifier = identifier
-        }
-
-        private static func isASCIIIdentifier(_ name: String) -> Bool {
-            name.utf8.withContiguousStorageIfAvailable { bytes in
-                guard !bytes.isEmpty else { return false }
-                for (index, byte) in bytes.enumerated() {
-                    switch byte {
-                    case 65...90, 97...122, 95: continue
-                    case 48...57 where index > 0: continue
-                    default: return false
-                    }
-                }
-                return true
-            } ?? false
         }
 
         public var description: String { identifier }

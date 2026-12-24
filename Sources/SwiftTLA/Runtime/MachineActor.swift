@@ -24,6 +24,10 @@
 /// now. `@TLAModel` gives the conformance to every model with an input; a model with members (`SystemMachine`) has it
 /// from the library.
 public protocol ActorMachine: LiveMachine where Action: Sendable {
+    /// What the app passes to start the actor so the model's service calls get replies: `any Model.Services` for a
+    /// model with `@Service` properties, `NoServices` for any other. Swift offers the initializers without
+    /// `services:` only for `NoServices`, so a model with services can't start without a gateway.
+    associatedtype Gateway: Sendable = NoServices
     /// Whether `action` has a successor now.
     func isEnabled(_ action: Action) throws -> Bool
     /// The inputs with a successor now.
@@ -37,6 +41,9 @@ extension ActorMachine {
         try actionCandidates().contains(action)
     }
 }
+
+/// The gateway of a model that makes no service calls: there is none to pass.
+public enum NoServices: Sendable {}
 
 /// A machine with no configuration: it starts from its declared state, or one of its initial states.
 public protocol UnconfiguredActorMachine: ActorMachine, PublicDispatchMachine {
@@ -61,8 +68,6 @@ public enum MachineActorError: Error, Equatable, Sendable {
 
     /// The input is not one the model's domains allow, so the check never tried it. Nothing changed.
     case outOfDomain
-    /// The model makes service calls, and the actor was started without the app's gateway: start it with `services:`.
-    case noServices
     /// A run stopped after it had committed a step. Those steps and their outputs stand. The actor takes no more
     /// input: every later `send` throws this again.
     case stopped(StopReason)
@@ -107,13 +112,12 @@ public actor MachineActor<Machine: ActorMachine> {
     /// A step with several outcomes takes one at random, each equally likely, drawn from `generator`. A test that
     /// must repeat a run passes a seeded one.
     public init(machine: Machine, using generator: some RandomNumberGenerator = SystemRandomNumberGenerator(),
-                handler: Handler?) async throws {
+                handler: Handler?) async throws where Machine.Gateway == NoServices {
         try await self.init(machine: machine, gateway: nil, using: generator, handler: handler)
     }
 
     init(machine: Machine, gateway: (any Sendable)?,
          using generator: some RandomNumberGenerator = SystemRandomNumberGenerator(), handler: Handler?) async throws {
-        if gateway == nil, Machine.self is any ServiceMachine.Type { throw MachineActorError.noServices }
         var generator = generator
         let shared = SharedMachine(machine, picker: ChoicePicker(using: &generator))
         self.shared = shared
@@ -384,14 +388,14 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
     }
 }
 
-extension MachineActor where Machine.Output == Never {
+extension MachineActor where Machine.Output == Never, Machine.Gateway == NoServices {
     /// Makes the actor of a machine with no outputs: it needs no handler.
     public init(machine: Machine) async throws {
         try await self.init(machine: machine, handler: nil)
     }
 }
 
-extension MachineActor where Machine: UnconfiguredActorMachine, Machine.Output == Never {
+extension MachineActor where Machine: UnconfiguredActorMachine, Machine.Output == Never, Machine.Gateway == NoServices {
     /// Starts the model from its declared state.
     public init() async throws {
         try await self.init(machine: Machine.makeMachine(), handler: nil)
@@ -403,7 +407,7 @@ extension MachineActor where Machine: UnconfiguredActorMachine, Machine.Output =
     }
 }
 
-extension MachineActor where Machine: UnconfiguredActorMachine {
+extension MachineActor where Machine: UnconfiguredActorMachine, Machine.Gateway == NoServices {
     /// Starts the model from its declared state; `handler` receives its outputs.
     public init(_ handler: @escaping Handler) async throws {
         try await self.init(machine: Machine.makeMachine(), handler: handler)
@@ -415,7 +419,7 @@ extension MachineActor where Machine: UnconfiguredActorMachine {
     }
 }
 
-extension MachineActor where Machine: ConfiguredActorMachine, Machine.Output == Never {
+extension MachineActor where Machine: ConfiguredActorMachine, Machine.Output == Never, Machine.Gateway == NoServices {
     /// Starts the model with `configuration` from its declared state.
     public init(configuration: Machine.Configuration) async throws {
         try await self.init(machine: Machine.makeMachine(configuration: configuration), handler: nil)
@@ -427,7 +431,7 @@ extension MachineActor where Machine: ConfiguredActorMachine, Machine.Output == 
     }
 }
 
-extension MachineActor where Machine: ConfiguredActorMachine {
+extension MachineActor where Machine: ConfiguredActorMachine, Machine.Gateway == NoServices {
     /// Starts the model with `configuration` from its declared state; `handler` receives its outputs.
     public init(configuration: Machine.Configuration, _ handler: @escaping Handler) async throws {
         try await self.init(machine: Machine.makeMachine(configuration: configuration), handler: handler)

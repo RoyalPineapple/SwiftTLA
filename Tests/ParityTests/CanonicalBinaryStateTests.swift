@@ -190,7 +190,7 @@ struct CanonicalBinaryStateTests {
     func projectionFailureOrder() throws {
         let field = try #require(TLAStateProjection.Token(validating: "ledger"))
         func visit<S: _NativeProjectionSink>(_ sink: inout S, duplicate: String?) throws -> Bool {
-            try sink.field(field, "1invalid") { name, out in
+            try sink.field(field, "1-invalid") { name, out in
                 try out.record(_NativeProjectionRecord(["account"])) { _, child in try child.projected(.constant(name)) }
             }
             if duplicate == "set" {
@@ -340,12 +340,12 @@ struct CanonicalBinaryStateTests {
         #expect(try Data(key.bytes) == CanonicalBinaryState.encode(witness, viewed: true))
         struct InvalidLiteral: _NativeFormalValue {
             func _visitFormalValue<Sink: _NativeProjectionSink>(into sink: inout Sink) throws {
-                try sink.literal(_NativeFormalLiteral(.constant("1invalid")))
+                try sink.literal(_NativeFormalLiteral(.constant("1-invalid")))
             }
         }
         #expect(throws: TLAStateProjectionDiagnostic.invalidConstant(path: "View")) {
             try key.encode(view: InvalidLiteral(), projection: {
-                try TLAStateProjection(validating: [.init(token: view, value: .constant("1invalid"))])
+                try TLAStateProjection(validating: [.init(token: view, value: .constant("1-invalid"))])
             })
         }
     }

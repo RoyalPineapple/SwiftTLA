@@ -896,7 +896,10 @@ struct ModelReader {
         processes.several = processFunctions.count > 1
         do {
             processes.serviceCalls = try Gate.serviceCalls(in: declaration)
-            for call in processes.serviceCalls.values { serviceSteps[call.checked.name.text] = call.executable }
+            for call in processes.serviceCalls.values {
+                serviceSteps[call.checked.name.text] = call.executable
+                if let failure = call.failure { serviceSteps[failure.checked.name.text] = failure.executable }
+            }
         } catch {
             refusals.append(expressions.refuse(error.source, error.message))
         }

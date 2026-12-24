@@ -119,8 +119,9 @@ Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
 Other client checks include the following.
 
 - `portable-spec`: two tests of `Tests/Fixtures/GeneratedMachineDocumentation` on Ubuntu.
-- `apple-client`: the whole `GeneratedMachineDocumentation` package through
-  `xcodebuild` on macOS.
+- `apple-platform-examples`: after the Apple demos, the whole `GeneratedMachineDocumentation` package
+  through `xcodebuild` on macOS, and the external Swift 6 client under both isolation defaults, on the
+  same runner.
 
 Each test leg fails if its filter selects no tests. The suites build the valid
 and invalid external-consumer targets that the tests exercise. The ordinary job then
