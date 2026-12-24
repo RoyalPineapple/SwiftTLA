@@ -26,6 +26,13 @@ struct MailboxTests {
         let three = try await #check(Mailbox<TwoMessages>.self, configuration: .init(capacity: 3))
         #expect(three.outcome == .held && three.distinctStates == mailboxStates(capacity: 3, values: 2))
     }
+
+    @Test("the report says the result is bounded by the stand-in's values")
+    func boundedByTheStandIn() async throws {
+        let report = try await #check(Mailbox<TwoMessages>.self, configuration: .init(capacity: 3))
+        #expect(report.typeParameters == ["Message": 2])
+        #expect(report.bounds == ["2 distinct Message values"])
+    }
 }
 
 @Suite("A model holding a generic mailbox")
@@ -36,6 +43,8 @@ struct OrderDeskTests {
         let report = try await #check(OrderDesk.self)
         #expect(report.outcome == .held)
         #expect(report.distinctStates == mailboxStates(capacity: 2, values: 2) * mailboxStates(capacity: 3, values: 2))
+        // Dish is the desk's own type, not a stand-in: the check is exhaustive.
+        #expect(report.bounds.isEmpty)
     }
 
     @Test("the app runs the desk with its mailbox specialized for dishes")

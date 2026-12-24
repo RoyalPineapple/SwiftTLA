@@ -118,6 +118,12 @@ public func _nativeIntegerSet() throws -> Set<Int> { try _NativeMachineOperation
 @_documentation(visibility: internal)
 public func _nativeStringSet<Element: Hashable>() throws -> Set<Element> { try _NativeMachineOperations.stringSet() }
 
+/// How many values the type a check names for a type parameter has, when it lists them.
+@_documentation(visibility: internal)
+public func _typeArgumentValueCount<Key: TLAKey>(of type: Key.Type) -> Int? {
+    try? _NativeMachineOperations.typeParameterValues(of: type).count
+}
+
 @_documentation(visibility: internal)
 public func _nativeTypeParameterValues<Key: TLAKey>(of type: Key.Type) throws -> Set<Key> {
     try _NativeMachineOperations.typeParameterValues(of: type)

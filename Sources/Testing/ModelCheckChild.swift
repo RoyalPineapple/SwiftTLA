@@ -310,7 +310,8 @@ extension CheckReport {
                       ? coverage.context.traversalFairness.map(\.reportDescription) : [],
                   maximumStates: search.maximumStates,
                   distinctStates: traversal?.distinctStates, transitions: traversal?.retainedTransitions,
-                  depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses, copies: machine.copyBounds)
+                  depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses, copies: machine.copyBounds,
+                  typeParameters: machine.typeParameterBounds)
         if case .violated(let claim) = outcome, let property = named[claim] { violatedId = try traces.violatedId(property) }
     }
 }
