@@ -136,3 +136,47 @@ struct ServicePoll {
 
     @Temporal var eventuallyMarked: TemporalProperty { .eventually(marks == 1) }
 }
+
+/// A poll whose service can fail: a failure gives up, a `false` reply asks again. A gateway that always says no leaves
+/// the model as it was, so the claim rests on a reply the service does not promise.
+@TLAModel
+struct ThrowingPoll {
+    protocol Probe: Sendable {
+        func ready() async throws(ProbeError) -> Bool
+    }
+    enum ProbeError: Error, Hashable, Sendable, CaseIterable { case busy }
+
+    @Service @Fair var probe: any Probe
+    private(set) var marks = 0
+    private(set) var gaveUp = false
+
+    @Action mutating func clear() throws {
+        try #when(marks > 0)
+        marks = 0
+    }
+
+    @Process private mutating func run() async throws {
+        while true {
+            let ok: Bool
+            do {
+                ok = try await probe.ready()
+            } catch {
+                try await giveUp()
+                return
+            }
+            if ok {
+                try await mark()
+            }
+        }
+    }
+
+    @Step private mutating func giveUp() {
+        gaveUp = true
+    }
+
+    @Step private mutating func mark() {
+        marks = marks == 0 ? 1 : 0
+    }
+
+    @Temporal var eventuallyDone: TemporalProperty { .eventually(marks == 1 || gaveUp) }
+}

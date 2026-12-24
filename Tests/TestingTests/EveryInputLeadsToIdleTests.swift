@@ -99,4 +99,15 @@ struct EveryInputLeadsToIdleTests {
         #expect(checked.claims["eventuallyMarked"] == .undetermined)
         #expect(checked.claimsNotJudged?.contains("eventuallyMarked") == true)
     }
+
+    @Test("The same holds for a service that can fail")
+    func throwingServiceReplyMayChangeNothing() async throws {
+        var report: CheckReport?
+        await withKnownIssue {
+            report = try await #check(ThrowingPoll.self)
+        }
+        let checked = try #require(report)
+        #expect(checked.claims["eventuallyDone"] == .undetermined)
+        #expect(checked.claimsNotJudged?.contains("eventuallyDone") == true)
+    }
 }

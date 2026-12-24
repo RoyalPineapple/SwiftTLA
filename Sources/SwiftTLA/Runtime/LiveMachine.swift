@@ -106,6 +106,8 @@ struct MachineRun<Machine: LiveMachine> {
     /// Some of them may have been turns that are no step, so they do not count against the guard once it is reached:
     /// the run then asks each turn and counts again.
     var unasked = 0
+    /// Steps taken before the guard was reached and no longer counted: added back when the run is stopped.
+    var recounted = 0
 
     init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls = ServiceCalls(),
          guarded: Bool = true) {
@@ -203,8 +205,8 @@ struct MachineRun<Machine: LiveMachine> {
                 // The guard counts steps. Those taken unasked may include turns that are no step: from here each
                 // turn is asked, and only the steps asked count, so a run whose steps stop within the guard is not
                 // stopped by its waiting turns.
-                guard unasked > 0 else { throw MachineRunError.stillRunning(steps: taken) }
-                (askEachTurn, taken, unasked) = (true, taken - unasked, 0)
+                guard unasked > 0 else { throw MachineRunError.stillRunning(steps: taken + recounted) }
+                (askEachTurn, taken, unasked, recounted) = (true, taken - unasked, 0, recounted + unasked)
             }
             let outcome = try pick(outcomes, missing: .noMatchingSuccessor(reason: RefusalReasons.unexplained))
             services.taken(number + 1)

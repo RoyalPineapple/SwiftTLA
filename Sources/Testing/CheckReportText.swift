@@ -98,7 +98,7 @@ enum CheckReportText {
                 + "there may never return."
         case .runsPastGuard(let steps, let limit):
             return "\(model) runs too long: after the steps below, one run takes \(steps) inside steps, and a running "
-                + "model stops after \(limit)."
+                + "model may stop a run once it has taken \(limit)."
         case .crashed(let crash):
             let place = crash.during.map { " in " + $0 } ?? ""
             return "\(model) crashed\(place)" + (crash.message.map { ": " + $0 } ?? "") + "."
