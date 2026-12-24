@@ -197,6 +197,10 @@ struct ModelReader {
                                     }
                                 }
                                 bindings[name] = routes
+                                if let indirect = Gate.indirectCopyWrites(in: declaration, copies: name).first {
+                                    throw expressions.refuse(indirect, "Put a copy into `\(name)` by calling its constructor in place, "
+                                        + "so its service bindings are the ones checked.")
+                                }
                             }
                         } else {
                             let assigned = initialization.members[Name.unescaped(name)]

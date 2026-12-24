@@ -497,6 +497,10 @@ package enum WiredSystemSyntax {
                 previous = links
                 result.bindings = references
             }
+            if previous?.isEmpty == false, let indirect = Gate.indirectCopyWrites(in: system, copies: name).first {
+                throw SourceParseDiagnostic(message: "Put a copy into \(name) by calling its constructor in place, so its "
+                    + "service bindings are the ones checked.", source: indirect)
+            }
             return result
         }
         // The member's type is the type its initial value is built with. Swift checks that the type is a model.

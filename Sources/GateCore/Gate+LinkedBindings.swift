@@ -27,9 +27,18 @@ extension Gate {
         return visitor.calls
     }
 
+    /// The values put into `role` that are not a constructor call written in place: `let made = M(...); ms[id] = made`.
+    /// The routes of a copy come from the constructor calls, so such a value's own key paths would go unread.
+    package static func indirectCopyWrites(in owner: StructDeclSyntax, copies role: String) -> [ExprSyntax] {
+        let visitor = CopyConstructors(role: role)
+        visitor.walk(owner.memberBlock)
+        return visitor.indirect
+    }
+
     private final class CopyConstructors: SyntaxVisitor {
         let role: String
         var calls: [FunctionCallExprSyntax] = []
+        var indirect: [ExprSyntax] = []
 
         init(role: String) {
             self.role = role
@@ -46,11 +55,25 @@ extension Gate {
 
         override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
 
+        /// A value put into the role: a constructor call, in parentheses or not, or else an indirect value.
+        /// `nil` removes a copy.
+        private func put(_ value: ExprSyntax) {
+            var value = value
+            while let tuple = value.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
+                  only.label == nil {
+                value = only.expression
+            }
+            if let call = value.as(FunctionCallExprSyntax.self) {
+                calls.append(call)
+            } else if !value.is(NilLiteralExprSyntax.self) {
+                indirect.append(value)
+            }
+        }
+
         override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
             guard let access = node.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "insert",
-                  let base = access.base, let constructor = node.arguments.first?.expression.as(FunctionCallExprSyntax.self)
-            else { return .visitChildren }
-            if names(base, "$" + role) { calls.append(constructor) }
+                  let base = access.base, let value = node.arguments.first?.expression else { return .visitChildren }
+            if names(base, "$" + role) { put(value) }
             return .visitChildren
         }
 
@@ -58,18 +81,18 @@ extension Gate {
         override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
             let elements = Array(node.elements)
             guard elements.count == 3, elements[1].is(AssignmentExprSyntax.self),
-                  let target = elements[0].as(SubscriptCallExprSyntax.self), names(target.calledExpression, role),
-                  let constructor = elements[2].as(FunctionCallExprSyntax.self) else { return .visitChildren }
-            calls.append(constructor)
+                  let target = elements[0].as(SubscriptCallExprSyntax.self), names(target.calledExpression, role)
+            else { return .visitChildren }
+            put(elements[2])
             return .visitChildren
         }
 
         /// The same assignment once operators are folded.
         override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
             guard node.operator.is(AssignmentExprSyntax.self),
-                  let target = node.leftOperand.as(SubscriptCallExprSyntax.self), names(target.calledExpression, role),
-                  let constructor = node.rightOperand.as(FunctionCallExprSyntax.self) else { return .visitChildren }
-            calls.append(constructor)
+                  let target = node.leftOperand.as(SubscriptCallExprSyntax.self), names(target.calledExpression, role)
+            else { return .visitChildren }
+            put(node.rightOperand)
             return .visitChildren
         }
     }

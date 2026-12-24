@@ -461,20 +461,23 @@ extension StmtReader {
                 throw expressions.refuse(made, "Use the checked service bindings of this copy role.")
             }
             change = (.dictSetting, [whole, address, fresh])
-            // A copy's process is the state a new copy must not inherit (`CopyLifetime`).
-            if !held.member.model.processes.isEmpty {
+            // A copy's process, and the messages queued inside it, are the state a new copy must not inherit
+            // (`CopyLifetime`): the room check reads the queue the id had before the step as the new copy's.
+            let inner = held.member.model
+            if !inner.processes.isEmpty || !inner.takes.isEmpty {
+                let kept = inner.processes.isEmpty ? (what: "queues", state: "queued messages") : (what: "a process", state: "process")
                 let target = "\(name)[\(only.expression.trimmedDescription)]"
                 switch CopyLifetime.before(infix, target: .init(collection: name, key: only.expression)) {
                 case .free: break
                 case .removed:
                     throw expressions.refuse(infix, "Removing a copy from `\(name)` and making one in the same step could hand the removed "
-                        + "copy's process to the new one. Make the new copy in a later step.")
+                        + "copy's \(kept.state) to the new one. Make the new copy in a later step.")
                 case .helper:
-                    throw expressions.refuse(infix, "Make a copy with a process in the action, after requiring its id free: "
+                    throw expressions.refuse(infix, "Make a copy with \(kept.what) in the action, after requiring its id free: "
                         + "`try #when(\(target) == nil)`. A helper does not show what its callers did before.")
                 case .unknown:
-                    throw expressions.refuse(infix, "Make a copy with a process only under a free id: a live copy would keep its "
-                        + "process. Require it on this path first, with nothing assigning `\(name)` or the key in between: "
+                    throw expressions.refuse(infix, "Make a copy with \(kept.what) only under a free id: a live copy would keep its "
+                        + "\(kept.state). Require it on this path first, with nothing assigning `\(name)` or the key in between: "
                         + "`try #when(\(target) == nil)`.")
                 }
             }
