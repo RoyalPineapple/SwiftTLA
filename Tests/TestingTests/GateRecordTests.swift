@@ -83,7 +83,7 @@ struct UnrecordedLamp {
 @TLAModel
 struct UnrecordedHolder {
     @Owned private(set) var lamp = UnrecordedLamp()
-    @Action mutating func press() throws { try lamp.toggle() }
+    @Action mutating func press() { lamp.toggle() }
 }
 
 extension GateRecordTests {
