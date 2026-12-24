@@ -642,9 +642,9 @@ extension ModelExpansion {
         if Gate.hasMembers(declaration) {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
             let system = try? WiredSystemSyntax.read(declaration)
-            // The member macro writes the protocol's members for the same answer (`SwiftBackend.linkedModelSource`).
+            // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedModelSource`).
             if linkedModel, system?.holdsOnlyOwned == true {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel {}"))
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedHolderSource`).
             if linkedModel, system?.holdsOnlyLinked == true {
