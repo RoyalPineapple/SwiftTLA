@@ -2,10 +2,16 @@ import struct SwiftTLACheckedModel.Model
 import SwiftSyntax
 
 extension Gate {
-    /// The macro sees the same signatures after plain `throws` has been stripped.
+    /// The macro sees the same signatures after plain `throws` or `throws(Refusal)` has been stripped.
     static func hasPlainThrows(_ method: FunctionDeclSyntax) -> Bool {
         guard let clause = method.signature.effectSpecifiers?.throwsClause else { return true }
-        return clause.type == nil && clause.throwsSpecifier.tokenKind == .keyword(.throws)
+        return clause.throwsSpecifier.tokenKind == .keyword(.throws) && throwsRefusal(clause)
+    }
+
+    /// Whether `clause` throws the library's refusal: plain `throws`, or `throws(Refusal)`.
+    package static func throwsRefusal(_ clause: ThrowsClauseSyntax) -> Bool {
+        guard let type = clause.type?.trimmedDescription else { return true }
+        return type == "Refusal" || type == "SwiftTLA.Refusal"
     }
 
     enum AwaitedMethod { case step, procedure }
@@ -13,7 +19,7 @@ extension Gate {
     static func awaitedBody(_ method: FunctionDeclSyntax, as kind: AwaitedMethod) throws(HeaderError) -> CodeBlockSyntax {
         let isAsync = method.signature.effectSpecifiers?.asyncSpecifier != nil
         if let clause = method.signature.effectSpecifiers?.throwsClause, !hasPlainThrows(method) {
-            throw HeaderError(message: "Use plain `throws` on a step or procedure that can throw.", source: clause)
+            throw HeaderError(message: "Write `throws(Refusal)` on a step or procedure that can say no.", source: clause)
         }
         guard let body = method.body, isAsync == (kind == .procedure),
               method.genericParameterClause == nil, method.genericWhereClause == nil,

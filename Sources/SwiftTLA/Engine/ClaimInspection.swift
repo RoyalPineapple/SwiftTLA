@@ -1245,6 +1245,28 @@ struct ClaimInspection {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin(let _0, let _1) = _input {
+                try SwiftTLA._authoredStep(_model.`begin`(excluded: _0, redirected: _1))
+                return true
+            }
+            if case .goal(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`goal`(found: _0))
+                return true
+            }
+            if case .safety(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
+                return true
+            }
+            if case .probed = _input {
+                try SwiftTLA._authoredStep(_model.`probed`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1399,7 +1421,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("7f77eb7e814c14b7f7e92800b7382e18665c2f60abd5fecc3fbd413febebe61b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("014eef3f90fc6ce0f121b37184f7f4b6aa610676240f963f441042ed383a0e3a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
