@@ -415,11 +415,11 @@ package struct ReplayControl {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = ReplayControl.State
         public typealias Action = ReplayControl.Action
         public typealias Configuration = ReplayControl.Configuration
@@ -1093,6 +1093,26 @@ package struct ReplayControl {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .answerShape(hasAction: let _hasAction_1) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasAction_1)
+            }
+            if case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasEvidence_7) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matchesArm_8)
+            }
+            if case .answerDispatch(succeeded: let _succeeded_15) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_succeeded_15)
+            }
+            if case .answerConfiguration(matches: let _matches_21) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_21)
+            }
+            if case .answerSnapshot(matches: let _matches_27) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_27)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1651,13 +1671,26 @@ package struct ReplayControl {
             Self(execution: Snapshot(state: State(phase: _model.phase, verdict: _model.verdict, step: _model.step, dispatched: _model.dispatched, matched: _model.matched, shapesAccepted: _model.shapesAccepted, branchesAccepted: _model.branchesAccepted, configurationsAccepted: _model.configurationsAccepted, observedAction: _model.observedAction, observedBranchEvidence: _model.observedBranchEvidence, observedBranchMatch: _model.observedBranchMatch, observedDispatch: _model.observedDispatch, observedConfiguration: _model.observedConfiguration, observedSnapshot: _model.observedSnapshot)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
-                    Self._heldMachine($0)
-                }, deliver: _deliver)
+        public func _heldLoaded() throws -> ReplayControl {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout ReplayControl) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldSaid(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1676,22 +1709,37 @@ package struct ReplayControl {
         public static func _heldApply(_ _input: Action, on _model: inout ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .answerShape(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answerShape`(hasAction: _0))
                 return true
             }
             if case .answerBranch(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answerBranch`(hasEvidence: _0, matchesArm: _1))
                 return true
             }
             if case .answerDispatch(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answerDispatch`(succeeded: _0))
                 return true
             }
             if case .answerConfiguration(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answerConfiguration`(matches: _0))
                 return true
             }
             if case .answerSnapshot(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answerSnapshot`(matches: _0))
                 return true
             }
@@ -1704,6 +1752,14 @@ package struct ReplayControl {
                 try $0._systemSteps(for: _input)
             }
         }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
         private static func _heldStep(
             _ _model: inout ReplayControl,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
@@ -1711,10 +1767,8 @@ package struct ReplayControl {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else { return false }
+let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2067,7 +2121,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("e0b623412b7053f451260b25a0014de05378e1f71ecd8b57f8eacd9b5de1e281", _build, [])
+        return ("e7d0d898d8679d3e12469b0fa8563113c519aab0876d78bdf8807fe8d3c71c1e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

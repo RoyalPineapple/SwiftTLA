@@ -1,0 +1,214 @@
+/// What a holder's step said on its copies link: a message for the copy `id`, or the copy's removal
+/// (`$ms.removeValue(forKey:)`), in its place among the step's sends.
+public enum LinkCopyCarry<ID: Hashable & Sendable, Input: Sendable>: Sendable {
+    case send(ID, Input)
+    case remove(ID)
+}
+
+/// What became of one thing a step said on its copies link.
+@usableFromInline enum LinkCopyPut {
+    /// Put `message` on the copy's inbox, `mailbox`.
+    case put(mailbox: ObjectIdentifier, message: any Sendable)
+    case removed
+    /// The copy's inbox has no room. The check reads room in the inbox of the copy a step sends to, once the step has
+    /// run; the runtime can't, with no undo. Until the gate requires a send to a copy the step did not insert to come
+    /// before the step's first write, where it waits for room like a `#when`, the run stops here.
+    case noRoom
+}
+
+/// One holder's copies link at run time (`@Linked var ms: [MemberID<M>: M]`): each copy runs on an actor of its own,
+/// with an inbox and an outbox, from the step in which the holder inserts it to the step that removes it, as the
+/// composer composes it (`LinkedComposition.linkCopies`). The holder takes from every copy's outbox through one
+/// delivery (`outboxes`). Only the holder's actor touches it: its steps put and remove holding the system's publishing
+/// lock, and its deliveries take.
+public final class LinkCopies<Holder: _LinkedModel>: Sendable {
+    /// The holder's link the copies are on.
+    @usableFromInline let port: Int
+    @usableFromInline let outboxes: LinkCopyOutboxes<Holder._Input>
+    /// Puts what a step said on the link: a send into its copy's inbox, starting the copy if the step inserted it.
+    @usableFromInline let put: @Sendable (Holder._Said, Holder, inout LinkWoken) -> LinkCopyPut
+    /// After a step: starts each copy the holder holds that does not run yet.
+    @usableFromInline let start: @Sendable (Holder, inout LinkWoken) -> Void
+    /// The copies running now, each with its id and its model, for a test that reads the state.
+    public let running: @Sendable () async -> [(id: AnyHashable, value: any Sendable)]
+    /// Every copy started so far, removed ones too, with its mailboxes, for an observer that names them.
+    public let mailboxes: @Sendable () -> [(id: AnyHashable, inbox: ObjectIdentifier, outbox: ObjectIdentifier)]
+
+    /// The copies link on the holder's link `port`. `held` reads the copies a value of the holder holds, each as
+    /// inserted; `carries` reads a thing the holder said on the link; `delivers` makes a copy's output the holder's
+    /// input (its `@Outputs(of:)` method with the copy's id). Each copy's inbox and outbox hold `capacity` messages.
+    public init<ID: Hashable & Sendable, Copy: _LinkedModel>(
+        port: Int, role: String, capacity: Int, in system: LinkSystem,
+        held: @escaping @Sendable (Holder) -> [ID: Copy],
+        carries: @escaping @Sendable (Holder._Said) -> LinkCopyCarry<ID, Copy._Input>,
+        delivers: @escaping @Sendable (ID, Copy._Said) -> Holder._Input
+    ) {
+        typealias Live = LinkCopiesLive<ID, Copy>
+        let outboxes = LinkCopyOutboxes<Holder._Input>(system: system)
+        let live = LinkLock(Live())
+        self.port = port
+        self.outboxes = outboxes
+        let started: @Sendable (ID, Copy, inout LinkWoken) -> Live.Copy = { id, value, woken in
+            let inbox = Mailbox<Copy._Input>(capacity: capacity, in: system)
+            let outbox = Mailbox<Holder._Input>(capacity: capacity, in: system)
+            let actor = LinkedActor(value, name: "\(role)[\(id)]", system: system, inboxes: [LinkInbox(inbox)],
+                                    ports: [LinkPort(outbox) { delivers(id, $0) }])
+            outboxes.add(outbox)
+            let copy = Live.Copy(actor: actor, inbox: inbox, outbox: outbox.id)
+            live.withLock { live in
+                live.copies[id] = copy
+                live.started.append((id, inbox.id, outbox.id))
+            }
+            woken.add(actor.waker)
+            return copy
+        }
+        put = { said, holder, woken in
+            switch carries(said) {
+            case .remove(let id):
+                let removed = live.withLock { live in
+                    live.puts[id] = nil
+                    return live.copies.removeValue(forKey: id)
+                }
+                guard let removed else { return .removed }
+                removed.actor.retire()
+                outboxes.remove(removed.outbox)
+                return .removed
+            case .send(let id, let input):
+                let copy: Live.Copy
+                if let running = live.withLock({ $0.copies[id] }) {
+                    copy = running
+                } else {
+                    guard let value = held(holder)[id] else { preconditionFailure("A holder sent to a copy it does not hold.") }
+                    copy = started(id, value, &woken)
+                }
+                // Room as the check reads it: the step's sends to this copy, against its inbox before the step.
+                let waiting = copy.inbox.messages.count
+                let admits = live.withLock { live in
+                    let before = live.puts[id]?.before ?? waiting
+                    let sent = (live.puts[id]?.sent ?? 0) + 1
+                    live.puts[id] = (before, sent)
+                    return linkAdmits(before: before, after: before + sent, capacity: capacity)
+                }
+                guard admits else { return .noRoom }
+                copy.inbox.commit(input, into: &woken)
+                return .put(mailbox: copy.inbox.id, message: input)
+            }
+        }
+        start = { holder, woken in
+            let running = live.withLock { live in
+                live.puts.removeAll(keepingCapacity: true)
+                return Set(live.copies.keys)
+            }
+            for (id, value) in held(holder) where !running.contains(id) { _ = started(id, value, &woken) }
+        }
+        mailboxes = { live.withLock { $0.started.map { (AnyHashable($0.id), $0.inbox, $0.outbox) } } }
+        running = {
+            var result: [(id: AnyHashable, value: any Sendable)] = []
+            for (id, copy) in live.withLock({ $0.copies }) { result.append((AnyHashable(id), await copy.actor.model)) }
+            return result
+        }
+    }
+}
+
+/// The copies of one link that run now, by id, and what the step in progress has sent each.
+struct LinkCopiesLive<ID: Hashable & Sendable, Model: _LinkedModel>: Sendable {
+    struct Copy: Sendable {
+        let actor: LinkedActor<Model>
+        let inbox: Mailbox<Model._Input>
+        let outbox: ObjectIdentifier
+    }
+    var copies: [ID: Copy] = [:]
+    var puts: [ID: (before: Int, sent: Int)] = [:]
+    var started: [(id: ID, inbox: ObjectIdentifier, outbox: ObjectIdentifier)] = []
+}
+
+/// The outboxes of one holder's copies, taken as one delivery: the front of the first outbox with a message, from the
+/// one after the outbox taken from last, so every copy's output is taken in turn.
+@usableFromInline final class LinkCopyOutboxes<Input: Sendable>: LinkTaken, Sendable {
+    @usableFromInline struct Boxes: Sendable {
+        @usableFromInline var boxes: [Mailbox<Input>] = []
+        @usableFromInline var next = 0
+        /// The outbox `front` read from.
+        @usableFromInline var chosen = 0
+        @usableFromInline var receiver: LinkWaker?
+    }
+    @usableFromInline let state = LinkLock(Boxes())
+    @usableFromInline let system: LinkSystem
+    /// The outbox `front` read from, as a delivery names the mailbox it takes from.
+    @usableFromInline var id: ObjectIdentifier {
+        state.withLock { $0.chosen < $0.boxes.count ? $0.boxes[$0.chosen].id : ObjectIdentifier(self) }
+    }
+
+    init(system: LinkSystem) { self.system = system }
+
+    func attach(_ waker: LinkWaker) {
+        let boxes = state.withLock { state in
+            state.receiver = waker
+            return state.boxes
+        }
+        for box in boxes { box.setReceiver(waker) }
+    }
+
+    func add(_ box: Mailbox<Input>) {
+        let receiver = state.withLock { state in
+            state.boxes.append(box)
+            return state.receiver
+        }
+        if let receiver { box.setReceiver(receiver) }
+    }
+
+    func remove(_ outbox: ObjectIdentifier) {
+        state.withLock { state in
+            guard let index = state.boxes.firstIndex(where: { $0.id == outbox }) else { return }
+            state.boxes.remove(at: index)
+            if state.next > index { state.next -= 1 }
+            if state.next >= state.boxes.count { state.next = 0 }
+        }
+    }
+
+    @inlinable func front() -> Input? {
+        state.withLock { state in
+            var offset = 0
+            while offset < state.boxes.count {
+                let index = (state.next + offset) % state.boxes.count
+                if let message = state.boxes[index].front() {
+                    state.chosen = index
+                    return message
+                }
+                offset += 1
+            }
+            return nil
+        }
+    }
+
+    @inlinable func pop(into woken: inout LinkWoken) {
+        let box = state.withLock { state in
+            defer { state.next = (state.chosen + 1) % state.boxes.count }
+            return state.boxes[state.chosen]
+        }
+        box.pop(into: &woken)
+    }
+
+    @inlinable func popNumbered(into woken: inout LinkWoken, by numbering: LinkCounter) -> Int {
+        let box = state.withLock { state in
+            defer { state.next = (state.chosen + 1) % state.boxes.count }
+            return state.boxes[state.chosen]
+        }
+        return box.popNumbered(into: &woken, by: numbering)
+    }
+}
+
+extension LinkPort {
+    /// A holder's copies link (`LinkCopies`): its room is read on the copy each send names, as the step publishes.
+    public static func copies(in system: LinkSystem) -> LinkPort { LinkPort(copiesIn: system) }
+
+    @usableFromInline init(copiesIn system: LinkSystem) {
+        hasRoom = { _, _, _, _ in true }
+        commit = { _, _ in preconditionFailure("A send to a copy is put through its LinkCopies.") }
+        commitObserved = { _, _ in preconditionFailure("A send to a copy is put through its LinkCopies.") }
+        mailbox = ObjectIdentifier(LinkCopiesMark.self)
+        self.system = system
+    }
+}
+
+private enum LinkCopiesMark {}

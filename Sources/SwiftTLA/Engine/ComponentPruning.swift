@@ -353,11 +353,11 @@ package struct ComponentPruning {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = ComponentPruning.State
         public typealias Action = ComponentPruning.Action
         public typealias Configuration = ComponentPruning.Configuration
@@ -945,6 +945,17 @@ package struct ComponentPruning {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .partitioned(count: let _count_1) = _input {
+                return _model._swiftTLADomain_partitioned_0(contains: _count_1)
+            }
+            if case .classify(size: let _size_18, verdict: let _verdict_19, remaining: let _remaining_20) = _input {
+                return _model._swiftTLADomain_classify_0(contains: _size_18) && SwiftTLA._authoredDomain([Verdict.`fair`, Verdict.`reducible`, Verdict.`unfair`] as [Verdict]).contains(_verdict_19) && _model._swiftTLADomain_classify_2(contains: _remaining_20)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1378,13 +1389,26 @@ package struct ComponentPruning {
             Self(execution: Snapshot(state: State(phase: _model.phase, requested: _model.requested, budget: _model.budget, pending: _model.pending, position: _model.position, partitionCounts: _model.partitionCounts, lastVerdict: _model.lastVerdict, lastRemaining: _model.lastRemaining, reductionPending: _model.reductionPending, classified: _model.classified, accepted: _model.accepted, fairCount: _model.fairCount, rejectedCount: _model.rejectedCount)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
-                    Self._heldMachine($0)
-                }, deliver: _deliver)
+        public func _heldLoaded() throws -> ComponentPruning {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout ComponentPruning) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldSaid(_ _model: ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1403,6 +1427,9 @@ package struct ComponentPruning {
         public static func _heldApply(_ _input: Action, on _model: inout ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .partitioned(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`partitioned`(count: _0))
                 return true
             }
@@ -1411,6 +1438,9 @@ package struct ComponentPruning {
                 return true
             }
             if case .classify(let _0, let _1, let _2) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`classify`(size: _0, verdict: _1, remaining: _2))
                 return true
             }
@@ -1427,6 +1457,14 @@ package struct ComponentPruning {
                 try $0._systemSteps(for: _input)
             }
         }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
         private static func _heldStep(
             _ _model: inout ComponentPruning,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
@@ -1434,10 +1472,8 @@ package struct ComponentPruning {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else { return false }
+let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1754,7 +1790,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("ae7fe0f79afdfba34f5cc373b3b85f0bc413fc9aeadb110697110c959c7541b0", _build, [])
+        return ("26e209f5dc15f60d2e10b91c66512189053834c1edc8740a162ed7ea807a50a1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

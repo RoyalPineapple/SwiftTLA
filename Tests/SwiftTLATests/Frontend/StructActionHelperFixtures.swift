@@ -7,16 +7,16 @@ struct ActionHelperMachine {
     private(set) var output = 0
 
     @TLAName("Repeat") @Action mutating func twice() throws {
+        try #when(input == 0)
         input += 1
         let input = 10
         output = input
-        try accumulate()
-        try self.accumulate()
+        accumulate()
+        self.accumulate()
     }
 
-    private mutating func accumulate() throws {
+    private mutating func accumulate() {
         let prior = output
-        try #when(input < 3)
         output = prior + input
         input += 1
     }

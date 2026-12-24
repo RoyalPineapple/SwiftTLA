@@ -35,6 +35,8 @@ struct Scope {
     var forwarded: [String: (HelperID, Helper)] = [:]
     /// A `#oneOf` written inside a statement, picked before the statement runs: `count = try #oneOf(values)`.
     var picked: [SyntaxIdentifier: Expr] = [:]
+    /// Where a send to a linked copy waits for room: a refusal, so the step's rule puts it before the first write.
+    var roomWaits: Set<SourceSpan> = []
 
     func functions(_ name: String, membersOnly: Bool = false) -> [(HelperID, Helper)] {
         if !membersOnly, let local = localFunctions.first(where: { $0.function.name == name }) {

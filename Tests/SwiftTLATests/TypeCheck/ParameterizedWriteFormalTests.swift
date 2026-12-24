@@ -91,7 +91,7 @@ extension ExecutableFieldIdentityTests {
         return String(decoding: bytes, as: UTF8.self)
     }
 
-    @Test("Pinned TLC observes ordered parameterized writes before overflow and a false guard",
+    @Test("Pinned TLC observes ordered parameterized writes before overflow",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredParameterizedHistory() throws {
         let turn = try CheckedTurn(machine: ParameterizedWrites.Machine.self, in: "ParameterizedWriteIdentityFixtures.swift")
@@ -99,7 +99,6 @@ extension ExecutableFieldIdentityTests {
         try #require(bundle.usesConfiguredInt64)
         let advance = try turn.action("advance")
         let overflow = try turn.action("overflow")
-        let disabled = try turn.action("disabled")
         func reports(_ action: String, argument: String) throws -> String {
             try [turn.sites(action), turn.failure(action), turn.before(action)]
                 .map { "\($0)(\(argument))" }.joined(separator: ", ")
@@ -126,11 +125,8 @@ extension ExecutableFieldIdentityTests {
                 /\ z = \#(zero)
                 /\ IF x = \#(zero) THEN y = \#(zero) ELSE x = \#(two) /\ y = \#(one)
                 /\ ~ENABLED \#(overflow)(\#(max))
-                /\ ~ENABLED \#(disabled)(\#(max))
                 /\ ~\#(try turn.safety("overflow"))(\#(max))
-                /\ ~\#(try turn.safety("disabled"))(\#(max))
                 /\ CorrectPrefix(\#(try reports("overflow", argument: max)))
-                /\ CorrectPrefix(\#(try reports("disabled", argument: max)))
             ExpectedTotal == TLCGet("stats").distinct = 2
             ====
             """#

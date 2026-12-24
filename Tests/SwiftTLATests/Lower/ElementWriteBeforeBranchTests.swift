@@ -70,7 +70,7 @@ struct ElementWriteBeforeBranchTests {
                 plain = next
             case nil:
                 #expect(try stepped.successors(for: .tally).isEmpty)
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "counts[input[cursor - 1] - 1] <= limit does not hold")) { try stepped.step(.tally) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "counts[input[cursor] - 1] + 1 <= limit does not hold")) { try stepped.step(.tally) }
                 finished = false
             }
             #expect(PlainTally(stepped.state) == plain)
@@ -90,8 +90,8 @@ struct ElementWriteBeforeBranchTests {
         #expect(PlainTally(run.state) == plain)
     }
 
-    @Test("A disabled step restores the written element while a Swift copy shares its buffer")
-    func restoresAliasedBufferAfterRejectedWrite() throws {
+    @Test("A disabled step leaves the element and a Swift copy that shares its buffer as they were")
+    func keepsAliasedBufferOnRefusal() throws {
         var machine = try ElementWriteBeforeBranch.Machine.makeMachine(configuration: .init(width: 2, input: [1, 1, 1], limit: 2))
         try machine.step(.tally)
         try machine.step(.tally)
@@ -99,9 +99,9 @@ struct ElementWriteBeforeBranchTests {
         let before = machine.snapshot
         #expect(alias == [2, 0])
         #expect(bufferAddress(machine.state.counts) == bufferAddress(alias))
-        // The third step writes 3 and then fails the late guard at limit 2.
+        // The third step would write 3, so its guard at limit 2 says no before it writes.
         #expect(try machine.successors(for: .tally).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "counts[input[cursor - 1] - 1] <= limit does not hold")) { try machine.step(.tally) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "counts[input[cursor] - 1] + 1 <= limit does not hold")) { try machine.step(.tally) }
         #expect(machine.snapshot == before)
         #expect(machine.state.counts == [2, 0])
         #expect(alias == [2, 0])

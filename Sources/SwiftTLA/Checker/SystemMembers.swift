@@ -65,6 +65,14 @@ public protocol SystemMemberMachine: StateMachine {
     /// process is not at the turn or the turn refuses, nil when the turn runs on a copy (`_runOnModel`).
     @_documentation(visibility: internal)
     static func _authoredTurn(_ number: Int, on model: inout SystemModel) throws -> Bool?
+    /// The turns of `model`, a model whose turns change from state to state (it holds copies), as it lists them in this
+    /// state; nil for a model whose turns are 1 through `_systemInsideStepCount` in every state.
+    @_documentation(visibility: internal)
+    static func _ownedTurns(of model: SystemModel) -> [_OwnedTurn]?
+    /// Takes `turn`, one of `_ownedTurns(of:)`, on `model` in place: true when it ran, false when it cannot run here,
+    /// nil when it is not in place.
+    @_documentation(visibility: internal)
+    static func _ownedTake(_ turn: _OwnedTurn, on model: inout SystemModel) -> Bool?
     /// The author's struct at this state, for the claims of a system.
     @_documentation(visibility: internal)
     func _systemModel() throws -> SystemModel
@@ -157,6 +165,10 @@ extension SystemMemberMachine {
     public mutating func _systemTakeInPlace(_: Int) throws -> Bool? { nil }
 
     public static func _authoredTurn(_: Int, on _: inout SystemModel) throws -> Bool? { nil }
+
+    public static func _ownedTurns(of _: SystemModel) -> [_OwnedTurn]? { nil }
+
+    public static func _ownedTake(_: _OwnedTurn, on _: inout SystemModel) -> Bool? { nil }
 
     /// The steps of one turn of the model's process: each of the machine's candidates that `isTurn` selects, taken
     /// where the process stands at that turn. A model with a process declares its inside steps with it.
@@ -262,12 +274,19 @@ public protocol SystemSpecification: Sendable {
     /// Takes the model's turn `number` on `model` in place, when the model is held by another: true when it ran, false
     /// when it cannot run here, nil when the turn runs on a copy (`SystemMemberMachine._authoredTurn`).
     static func _authoredTurn(_ number: Int, on model: inout Model) -> Bool?
+    /// The model's turns in the state `model` holds, when they change from state to state; nil when they are the same
+    /// in every state (`SystemMemberMachine._ownedTurns`).
+    static func _ownedTurns(of model: Model) -> [_OwnedTurn]?
+    /// Takes one of `_ownedTurns(of:)` on `model` in place (`SystemMemberMachine._ownedTake`).
+    static func _ownedTake(_ turn: _OwnedTurn, on model: inout Model) -> Bool?
 }
 
 extension SystemSpecification {
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation]) { (0, []) }
     public static func _authoredTurn(_: Int, on _: inout Model) -> Bool? { nil }
+    public static func _ownedTurns(of _: Model) -> [_OwnedTurn]? { nil }
+    public static func _ownedTake(_: _OwnedTurn, on _: inout Model) -> Bool? { nil }
     public static var _bindings: [SystemLinkReference] { [] }
     public static var _requirements: [String] { [] }
     public static var _links: [SystemLink] { [] }
