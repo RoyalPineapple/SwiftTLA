@@ -1,5 +1,6 @@
 @_spi(AssumptionComparison) import SwiftTLA
 import SwiftTLAMacros
+import UpstreamParity
 
 @TLAModel
 struct AssumptionOnlyFixture: Sendable {

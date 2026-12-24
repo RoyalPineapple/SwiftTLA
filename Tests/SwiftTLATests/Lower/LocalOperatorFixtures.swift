@@ -1,5 +1,6 @@
 import SwiftTLA
 import SwiftTLAMacros
+import UpstreamParity
 
 /// An assumption that calls a recursive helper with no bound on its argument: the checker evaluates the plain Swift
 /// recursion, and the export declares the helper `RECURSIVE`.
