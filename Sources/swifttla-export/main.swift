@@ -169,6 +169,7 @@ if let record, let module {
     }.joined(separator: ",\n        ")
     let text = """
         \(recordHeader)
+        \(Gate.recordGuard(module: module))
         import SwiftTLA
         extension SwiftTLAGateRecord {
             nonisolated var _record_\(module): [Swift.String] { [\(names)] }

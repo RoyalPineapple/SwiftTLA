@@ -32,6 +32,6 @@ let package = Package(
             "SharedPhasePlugin",
             .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLAMacros", package: "SwiftTLA")
-        ], plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")])
+        ], swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")], plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")])
     ]
 )

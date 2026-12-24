@@ -27,6 +27,7 @@ let package = Package(
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
             exclude: excludedViews,
+            swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .testTarget(
@@ -37,6 +38,7 @@ let package = Package(
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
                 .product(name: "SwiftTLATesting", package: "SwiftTLA")
             ],
+            swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         )
     ]

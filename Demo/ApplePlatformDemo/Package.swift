@@ -51,6 +51,7 @@ let package = Package(
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
             exclude: accessoryResetViews,
+            swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
@@ -59,6 +60,7 @@ let package = Package(
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
+            swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
@@ -67,6 +69,7 @@ let package = Package(
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
+            swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
@@ -76,6 +79,7 @@ let package = Package(
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
             exclude: ticketBookingViews,
+            swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
@@ -84,6 +88,7 @@ let package = Package(
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
+            swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
@@ -92,6 +97,7 @@ let package = Package(
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
+            swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .testTarget(

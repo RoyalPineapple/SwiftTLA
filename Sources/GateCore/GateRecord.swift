@@ -23,4 +23,20 @@ extension Gate {
             key = "\(filename):\(name):\(digest)"
         }
     }
+
+    /// The opening lines of the record file the build plugin compiles into a gated target. The plugin cannot see a
+    /// target's settings, but this file is compiled with them. Without MemberImportVisibility, a member that any module
+    /// imported by any file of the target adds to a standard type (`extension Array { var isEmpty }`) is visible in every
+    /// file, also in a model's file that imports only SwiftTLA, and the gate, which reads only the target, would read the
+    /// standard word where Swift calls that member.
+    package static func recordGuard(module: String) -> String {
+        """
+        #if !hasFeature(MemberImportVisibility)
+        #error("SwiftTLAGate: add .enableUpcomingFeature(\\"MemberImportVisibility\\") to the swiftSettings of the target of \
+        module \(module) (Swift 6.1 or later). Without it, a member another module adds to a standard type, such as \
+        `extension Array { var isEmpty }`, replaces the standard one in every file of the target, also in a model's file that \
+        does not import that module, and the gate reads the standard meaning.")
+        #endif
+        """
+    }
 }

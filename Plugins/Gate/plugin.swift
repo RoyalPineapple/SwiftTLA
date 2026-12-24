@@ -4,7 +4,13 @@ import PackagePlugin
 /// Runs the gate on every Swift file of the target at each build, and writes each model's TLA+
 /// module and configuration into the build folder.
 ///
-///     .target(name: "MyModels", plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")])
+///     .target(name: "MyModels", swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
+///             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")])
+///
+/// The plugin API does not show a target's settings, so the record file it adds checks
+/// `hasFeature(MemberImportVisibility)` itself and stops the build without it: the gate reads only
+/// this target, and without the feature a member another module adds to a standard type reaches
+/// every file of it.
 ///
 /// A refusal fails the build at the authored line. All the work is done by `swifttla-export`, a
 /// plain command-line tool, so a build system without package plugins can run the same command.

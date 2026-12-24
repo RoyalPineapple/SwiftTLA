@@ -725,6 +725,8 @@ One line in a test checks the whole model: every start, every action, every clai
 Rules
 
 - Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to the Swift package target that declares the models. The plugin checks the whole target and writes its TLA+ files at build time.
+- Add `swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")]` to the same target. Without it, a member that another module adds to a standard type reaches every file of the target, and the build stops.
+- An extension of a type from another module may not declare a member named like a standard word a model reads (`filter`, `count`, `isEmpty`, ...), an `init` or a `subscript`, and may not have a `where` clause. The gate cannot tell whether `Array` or `Set` adopt that type. Give the member a name of your own, or move the extension to a target without the plugin.
 - If the record is missing or out of date, `#check` warns you and sets `report.gateNotice`. The check still runs. The warning alone does not fail the test. Check the plugin on the target that declares the model, then rebuild it.
 - `let report = try await #check(Model.self)` goes in a Swift Testing test (add the `SwiftTLATesting` product). It runs in a child process, so if an action crashes, the test fails with the action, its arguments, the state and the trace, and your test run keeps going.
 - All claims are checked by default. `claims: \.a, \.b` narrows the check to the claims you name; the others are not evaluated, and the report lists them as left out.

@@ -6,6 +6,9 @@ import CompilerPluginSupport
 
 // Every target builds in Swift 6 language mode (the tools-version default), so strict concurrency is always on.
 let settings: [SwiftSetting] = []
+// A target with the SwiftTLAGate plugin sees only the members of modules its file imports; the gate record refuses to compile
+// otherwise. Without it, another module's `extension Array { var isEmpty }` reaches a model's file that never imports it.
+let gated: [SwiftSetting] = settings + [.enableUpcomingFeature("MemberImportVisibility")]
 
 let crypto: Target.Dependency = .product(name: "Crypto", package: "swift-crypto")
 
@@ -85,7 +88,7 @@ let package = Package(
         // Runs the gate on a whole target at each build; a thin wrapper around the same tool.
         .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"], path: "Plugins/Gate"),
         .target(name: "GateRecordFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
-            path: "Tests/GateRecordFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
+            path: "Tests/GateRecordFixtures", swiftSettings: gated, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Every way of composing models (scripts/composition-shapes.py): its graph is TLC's, or it is a listed gap.
         .testTarget(name: "CompositionShapeTests", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLACompiler"],
             path: "Tests/CompositionShapeTests", exclude: ["Refused", "shapes.json"], swiftSettings: settings),
@@ -165,14 +168,14 @@ let package = Package(
         ], path: "Sources/ModelPlugin", swiftSettings: settings),
         // Models of the engine's own state machines. The current version generates the next version's machines from them.
         .target(name: "SwiftTLAEngineModels", dependencies: ["SwiftTLA", "SwiftTLADeclarations", "SwiftTLAMacros"],
-            path: "Sources/EngineModels", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
+            path: "Sources/EngineModels", swiftSettings: gated, plugins: [.plugin(name: "SwiftTLAGate")]),
         // The sorted-merge example's model, built here so that its exported TLA+ can be compared with TLC.
         .target(name: "SortedMergeExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Demo/ApplePlatformDemo/Sources/MergeAlgorithm", exclude: ["MergeSession.swift"],
-            swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
+            swiftSettings: gated, plugins: [.plugin(name: "SwiftTLAGate")]),
         // The sort visualizer's four models and the frames its window draws, built here so that the main tests run them.
         .target(name: "SortAlgorithmsExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
-            path: "Demo/ApplePlatformDemo/Sources/SortAlgorithms", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
+            path: "Demo/ApplePlatformDemo/Sources/SortAlgorithms", swiftSettings: gated, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Expands a model source file to plain Swift, the way the compiler plugin does.
         .executableTarget(name: "swifttla-generate", dependencies: [
             "SwiftTLAModelExpansion", "SwiftTLA",
@@ -185,7 +188,7 @@ let package = Package(
         // The comparison tools use Foundation and their own graph equality. Keep them outside
         // the model target so the plugin checks every declaration with the same Swift rules.
         .target(name: "ParityModels", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
-            path: "Sources/UpstreamParity/ValidationModels", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
+            path: "Sources/UpstreamParity/ValidationModels", swiftSettings: gated, plugins: [.plugin(name: "SwiftTLAGate")]),
         .target(
             name: "UpstreamParity",
             dependencies: [
@@ -219,7 +222,7 @@ if hasPorts {
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Examples/Plugins/UpstreamModelPlugin", swiftSettings: settings),
         .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "GermanProtocolTypes", "UpstreamModelPlugin"],
-            path: "Examples/Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings,
+            path: "Examples/Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: gated,
             plugins: [.plugin(name: "SwiftTLAGate")]),
         .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "GermanProtocolTypes", "UpstreamParity"],
             path: "Examples/Sources/PortRegistry", swiftSettings: settings),

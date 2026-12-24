@@ -22,17 +22,91 @@ struct ClosedWorld {
         "UInt8", "UInt16", "UInt32", "UInt64", "Double", "Float"
     ]
     /// Names the compiler asks for when it gives a literal its type.
-    static let literalTypes: Set<String> = [
-        "IntegerLiteralType", "BooleanLiteralType", "StringLiteralType", "FloatLiteralType", "ExtendedGraphemeClusterLiteralType",
-        "UnicodeScalarLiteralType"
+    static let literalTypes: [String: String] = [
+        "IntegerLiteralType": "Int", "BooleanLiteralType": "Bool", "StringLiteralType": "String", "FloatLiteralType": "Double",
+        "ExtendedGraphemeClusterLiteralType": "String", "UnicodeScalarLiteralType": "String"
     ]
     static let freeWords: Set<String> = ["min", "max", "abs", "assert"]
     /// What Swift writes itself for a value type; a hand-written one may disagree with the mathematics.
     static let synthesized: Set<String> = ["==", "<", "hash", "hashValue", "allCases", "~="]
     static let modules: Set<String> = ["SwiftTLA", "SwiftTLATesting", "SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries"]
 
+    /// Member names an extension of a type the module does not declare may not use, besides the ones the
+    /// module's own sources write: the words the subset reads, and what Swift calls without the word being
+    /// written (`for` calls `makeIterator`, interpolation calls `appendInterpolation`).
+    static let standardWords: Set<String> = [
+        "count", "isEmpty", "contains", "filter", "allSatisfy", "map", "compactMap", "flatMap", "reduce", "sorted", "min", "max",
+        "first", "last", "keys", "values", "insert", "remove", "removeValue", "removeFirst", "removeLast", "removeAll", "append",
+        "toggle", "union", "intersection", "subtracting", "symmetricDifference", "isSubset", "isSuperset", "isDisjoint",
+        "isStrictSubset", "isStrictSuperset", "formUnion", "formIntersection", "formSymmetricDifference", "subtract", "prefix",
+        "suffix", "dropFirst", "dropLast", "reversed", "randomElement", "random", "indices", "enumerated", "mapValues",
+        "updateValue", "swapAt", "shuffled", "shuffle", "lowerBound", "upperBound", "rawValue", "allCases", "hash", "hashValue",
+        "description", "debugDescription", "makeIterator", "next", "underestimatedCount", "startIndex", "endIndex", "index",
+        "formIndex", "distance", "lazy", "firstIndex", "lastIndex", "elementsEqual", "starts", "forEach", "joined", "split",
+        "popFirst", "popLast", "magnitude", "negate", "signum", "isMultiple", "quotientAndRemainder", "appendInterpolation",
+        "appendLiteral", "callAsFunction", "subscript", "init", "some", "none", "unsafelyUnwrapped", "Element", "Index",
+        "Iterator", "SubSequence", "Indices", "Keys", "Values"
+    ]
+
+    /// What every Swift file of the module (and of the libraries it may import) declares and writes, so that an
+    /// extension in one file is judged by what the others read.
+    struct Module {
+        /// The types the gated target declares at file scope; a nested one is reached through one of these. A dependency's
+        /// types are not among them: a dependency the gate does not admit can make `Array` adopt its protocol.
+        var types: Set<String> = []
+        /// Every `typealias` by its bare name, in any file.
+        var aliases: [String: TypeSyntax] = [:]
+        /// `standardWords` and every member name written in the sources.
+        var words = ClosedWorld.standardWords
+
+        mutating func add(_ tree: SourceFileSyntax, declaring: Bool) {
+            func top(_ item: some SyntaxProtocol) {
+                if let conditional = item.as(IfConfigDeclSyntax.self) {
+                    for clause in conditional.clauses {
+                        switch clause.elements {
+                        case .statements(let items): for inner in items { top(inner.item) }
+                        case .decls(let members): for member in members { top(member.decl) }
+                        default: break
+                        }
+                    }
+                } else if let named = item.asProtocol(NamedDeclSyntax.self),
+                    item.is(StructDeclSyntax.self) || item.is(EnumDeclSyntax.self) || item.is(ClassDeclSyntax.self)
+                        || item.is(ActorDeclSyntax.self) || item.is(ProtocolDeclSyntax.self) {
+                    types.insert(Name.unescaped(named.name.text))
+                }
+            }
+            if declaring { for statement in tree.statements { top(statement.item) } }
+            let written = Written(viewMode: .sourceAccurate)
+            written.walk(tree)
+            aliases.merge(written.aliases) { first, _ in first }
+            words.formUnion(written.words)
+        }
+
+        private final class Written: SyntaxVisitor {
+            var aliases: [String: TypeSyntax] = [:]
+            var words: Set<String> = []
+            override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
+                aliases[node.name.text] = node.initializer.value
+                return .visitChildren
+            }
+            override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+                words.insert(Name.unescaped(node.declName.baseName.text))
+                return .visitChildren
+            }
+            override func visit(_ node: KeyPathPropertyComponentSyntax) -> SyntaxVisitorContinueKind {
+                words.insert(Name.unescaped(node.declName.baseName.text))
+                return .visitChildren
+            }
+            override func visit(_ node: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
+                words.insert(Name.unescaped(node.name.text))
+                return .visitChildren
+            }
+        }
+    }
+
     let file: String
     let hasModel: Bool
+    var module = Module()
     var libraries: Set<String> = []
     var modelNames = Gate.builtInModels
     private(set) var refusals: [Refusal] = []
@@ -118,9 +192,12 @@ struct ClosedWorld {
             }
         }
         if names.last == "Swift" { return names.first }
+        // `IntegerLiteralType` and the others are Swift's own aliases of standard types.
+        if names.count == 1, let name = names.first, let literal = Self.literalTypes[name] { return literal }
         for name in names {
             if Self.standardTypes.contains(name) { return name }
-            if !seen.contains(name), let target = aliases[name], let reached = standard(target, seen.union([name])) { return reached }
+            if !seen.contains(name), let target = aliases[name] ?? module.aliases[name],
+               let reached = standard(target, seen.union([name])) { return reached }
         }
         return nil
     }
@@ -137,7 +214,7 @@ struct ClosedWorld {
             }
         } else if let alias = node.as(TypeAliasDeclSyntax.self) {
             let name = alias.name.text
-            if Self.standardTypes.contains(name) || Self.literalTypes.contains(name) {
+            if Self.standardTypes.contains(name) || Self.literalTypes[name] != nil {
                 refuse(alias.name, "`typealias \(name)` changes what a standard name means for every model in the module.")
             }
         } else if let fileImport = node.as(ImportDeclSyntax.self) {
@@ -173,6 +250,7 @@ struct ClosedWorld {
             } else if !named {
                 refuse(extended.extendedType, "An extension names the type it extends, in the subset.")
             } else {
+                if !declaredHere(extended.extendedType) { foreign(extended, name: name) }
                 members(of: extended.memberBlock, owner: name)
             }
         } else if let type = node.as(StructDeclSyntax.self) {
@@ -186,6 +264,65 @@ struct ClosedWorld {
             }
             members(of: type.memberBlock, owner: type.name.text)
         }
+    }
+
+    /// Whether the module itself declares the extended type, at file scope or inside one it declares there.
+    private func declaredHere(_ type: TypeSyntax) -> Bool {
+        var root = type
+        while let member = root.as(MemberTypeSyntax.self) { root = member.baseType }
+        guard let name = root.as(IdentifierTypeSyntax.self)?.name.text, name != "Swift" else { return false }
+        return module.types.contains(Name.unescaped(name))
+    }
+
+    /// An extension of a type from another module. The gate cannot see whether that type is a protocol that `Array`, `Set`,
+    /// `Bool` or `Int` adopt (`CustomDebugStringConvertible`, `Encodable`, ...) or an alias of one (`CBool`), so it treats it
+    /// as one: a member Swift would pick over the standard one where a model writes the word is refused, and so is a
+    /// `where` clause, whose only use is to reach particular adopters.
+    private mutating func foreign(_ extended: ExtensionDeclSyntax, name: String) {
+        let elsewhere = "is not declared in this module, so the gate cannot tell whether `Array`, `Set`, `Dictionary`, `Bool` or `Int` "
+            + "adopt it, as they adopt `CustomDebugStringConvertible`"
+        let instead = "Write a function of your own with a name the subset does not use, or move the extension to a target "
+            + "that the SwiftTLAGate plugin does not check."
+        if let clause = extended.genericWhereClause {
+            refuse(clause, "`\(name)` \(elsewhere); this `where` clause picks out the types that get the extension's members, "
+                + "and the gate would still read their standard words with the standard meaning. \(instead)")
+            return
+        }
+        if let generic = extended.extendedType.as(IdentifierTypeSyntax.self)?.genericArgumentClause {
+            refuse(generic, "`\(name)` \(elsewhere); these generic arguments pick out the types that get the extension's members. "
+                + instead)
+            return
+        }
+        func check(_ list: MemberBlockItemListSyntax) {
+            for member in list {
+                if let conditional = member.decl.as(IfConfigDeclSyntax.self) {
+                    for clause in conditional.clauses {
+                        if case .decls(let inner)? = clause.elements { check(inner) }
+                    }
+                    continue
+                }
+                var names: [(String, Syntax)] = []
+                if let function = member.decl.as(FunctionDeclSyntax.self) {
+                    names = [(function.name.text, Syntax(function.name))]
+                } else if let variable = member.decl.as(VariableDeclSyntax.self) {
+                    names = variable.bindings.compactMap { binding in
+                        binding.pattern.as(IdentifierPatternSyntax.self).map { ($0.identifier.text, Syntax($0.identifier)) }
+                    }
+                } else if let initializer = member.decl.as(InitializerDeclSyntax.self) {
+                    names = [("init", Syntax(initializer.initKeyword))]
+                } else if let script = member.decl.as(SubscriptDeclSyntax.self) {
+                    names = [("subscript", Syntax(script.subscriptKeyword))]
+                } else if let type = member.decl.asProtocol(NamedDeclSyntax.self) {
+                    names = [(type.name.text, Syntax(type.name))]
+                }
+                for (word, place) in names where module.words.contains(Name.unescaped(word)) {
+                    let what = word == "init" || word == "subscript" ? "an `\(word)`" : "`\(Name.unescaped(word))`"
+                    refuse(place, "`\(name)` \(elsewhere); if it does, Swift can call this extension's \(what) where a model "
+                        + "writes that standard word, while the gate reads the standard meaning. \(instead)")
+                }
+            }
+        }
+        check(extended.memberBlock.members)
     }
 
     /// The model marks on an extension's members. Nothing reads them there.
