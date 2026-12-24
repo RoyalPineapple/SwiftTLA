@@ -2188,7 +2188,6 @@ package struct TemporalPolicy {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2213,7 +2212,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("8d8c7110b338ec1f8bba27884e6927660b0569252d00fe4ce4d3af405ca38fdc", _build, [])
+        return ("0e655162e7904d25f4d646a3994aae3c7b1b60491299b1a8db42bdbaa73a8c98", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

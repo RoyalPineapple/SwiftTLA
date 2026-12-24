@@ -2448,7 +2448,6 @@ struct ExplorationControl {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2473,7 +2472,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("8ac5fb4d2a6e468eb5de4de43b1a5542bd1102751da4d68939abd648c903bd2a", _build, [])
+        return ("b620632dd058f815549e6c518da9a81bba787378d760f523506ef5c11547cc4f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

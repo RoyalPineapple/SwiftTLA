@@ -2506,7 +2506,6 @@ package struct RefinementSearch {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2531,7 +2530,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("56c6c276ede5ec5d18710d0ab1238435687637ef01fdd489ed41553f54b76841", _build, [])
+        return ("e63a61f162f4ddebb9c0bea3f98fefb0421f512eb521ffa0339b81fd55b523ca", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

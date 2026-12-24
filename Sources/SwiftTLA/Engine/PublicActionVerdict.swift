@@ -1333,7 +1333,6 @@ package struct PublicActionVerdict {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1358,7 +1357,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("8f6832be38f5f69b471e82505948ab97244b3ca53776774b635af4a13e5b2730", _build, [])
+        return ("a62e510cf19b32c8873bcdccc6fed5b085ab4d50f305df89ea40d15a71ddaa17", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

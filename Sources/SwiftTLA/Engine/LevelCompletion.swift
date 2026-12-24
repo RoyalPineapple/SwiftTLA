@@ -1290,7 +1290,6 @@ struct LevelCompletion {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1347,7 +1346,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("a473ab683316253d6c048a07490a68f32da3db070476cc77d0ef758b86959bf2", _build, [])
+        return ("4833e6434d7c4303ced98fa862d3bcd6d88d91e49b2a25793d08d135c776a78c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
