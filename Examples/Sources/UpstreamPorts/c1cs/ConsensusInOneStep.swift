@@ -49,10 +49,9 @@ package struct ConsensusInOneStepModel {
 
     var processes: Set<Int> { Set(1...processCount) }
 
-    var messages: Set<Message> {
-        Set(processes.flatMap { sender in
-            values.flatMap { value in [Message.proposed(value: value, sndr: sender), Message.decision(value: value, sndr: sender)] }
-        })
+    /// Upstream `msg \in Msg`: a proposal or decision of a configured value from some process.
+    func isMessage(_ message: Message) -> Bool {
+        values.contains(payload(of: message)) && processes.contains(sender(of: message))
     }
 
     func proposalsReceived(at process: Int) -> Int {
@@ -130,8 +129,8 @@ package struct ConsensusInOneStepModel {
     var wellTyped: Bool {
         Set(preference.keys) == processes && preference.values.allSatisfy { value in values.contains(value) }
             && Set(location.keys) == processes
-            && broadcast.isSubset(of: messages)
-            && Set(received.keys) == processes && received.values.allSatisfy { inbox in inbox.isSubset(of: messages) }
+            && broadcast.allSatisfy { message in isMessage(message) }
+            && Set(received.keys) == processes && received.values.allSatisfy { inbox in inbox.allSatisfy { message in isMessage(message) } }
             && Set(decided.keys) == processes && decided.values.allSatisfy { value in value == .bottom || values.contains(value) }
     }
 
