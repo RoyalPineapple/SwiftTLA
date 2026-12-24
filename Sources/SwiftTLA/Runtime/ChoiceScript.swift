@@ -125,6 +125,16 @@ final class ChoiceScript: Sendable {
         }
     }
 
+    /// The values this run has chosen so far, each as its index into its choice's values, as a check numbers them: a
+    /// random pick's shuffle undone.
+    var valueIndices: [Int] {
+        run.withLock { run in
+            run.taken.enumerated().map { position, index in
+                position < run.shuffles.count ? run.shuffles[position][index] : index
+            }
+        }
+    }
+
     /// Starts this run again with the same choices. The orders it gave its choices so far still hold: the run asks
     /// the same questions in the same order.
     func replay() {
@@ -273,27 +283,37 @@ struct Refused: Error, Sendable {
     init(reason: StaticString) { self.reason = reason }
 }
 
-/// The first reason a refused run gave while one application step was being worked out. A check installs none, so
-/// its runs only pay for reading the task local when a `#when` with a reason says no.
+/// The reason a refused run gave while one application step was being worked out: the reason of the run that comes
+/// first in the check's order of the choices, so it never depends on the order a random pick tried them. A check
+/// installs none, so its runs only pay for reading the task local when a `#when` with a reason says no.
 @usableFromInline
 final class RefusalReasons: Sendable {
     @TaskLocal private static var current: RefusalReasons?
-    private let first = Locked<String?>(nil)
+    /// The reason kept so far, with the values the run that gave it chose, as indices into each choice's values.
+    private let kept = Locked<(choices: [Int], reason: String)?>(nil)
 
     private init() {}
 
-    /// Keeps `reason` when it is the first one given while reasons are being collected.
+    /// Keeps `reason` when no reason is kept yet, or when its run comes before the kept one in the check's order. A
+    /// check tries its runs in that order, so its first reason is the one kept; a random pick tries them shuffled.
     @usableFromInline
     static func note(_ reason: StaticString) {
-        current?.first.withLock { if $0 == nil { $0 = "\(reason)" } }
+        guard let current else { return }
+        let script = ChoiceScript.current
+        let choices = script?.picker == nil ? nil : script?.valueIndices
+        let text = "\(reason)"
+        current.kept.withLock { kept in
+            guard let held = kept else { kept = (choices ?? [], text); return }
+            if let choices, choices.lexicographicallyPrecedes(held.choices) { kept = (choices, text) }
+        }
     }
 
-    /// Runs `body` and gives its result with the first reason a run inside it gave.
+    /// Runs `body` and gives its result with the reason a refused run inside it gave, as `note` keeps it.
     @usableFromInline
     static func collecting<Result>(_ body: () throws -> Result) rethrows -> (Result, reason: String) {
         let reasons = RefusalReasons()
         let result = try $current.withValue(reasons, operation: body)
-        return (result, reasons.first.withLock { $0 } ?? unexplained)
+        return (result, reasons.kept.withLock { $0?.reason } ?? unexplained)
     }
 
     /// The reason when no run gave one.

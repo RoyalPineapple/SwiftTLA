@@ -74,6 +74,25 @@ struct RandomChoiceTests {
         #expect(strict.snapshot == start.snapshot)
     }
 
+    /// The reason is the one the check's first run gives, whatever order a random pick tried the values in.
+    @Test("when every value refuses, the reason does not depend on the order the pick tried them")
+    func refusalReasonIgnoresPickOrder() throws {
+        let start = try ClosedRoad.Machine.makeMachine()
+        for seed in UInt64(0)..<50 {
+            var generator = SeededGenerator(state: seed)
+            var sent = start
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "stop 1 is closed")) {
+                try sent.send(.drive, using: &generator)
+            }
+            var stepped = start
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "stop 1 is closed")) {
+                try stepped.step(.drive, using: &generator)
+            }
+        }
+        var strict = start
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "stop 1 is closed")) { try strict._step(.drive) }
+    }
+
     @Test("a seeded step repeats its pick")
     func seededStepRepeats() throws {
         let start = try RandomStop.Machine.makeMachine()

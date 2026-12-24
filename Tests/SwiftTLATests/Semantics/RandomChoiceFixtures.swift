@@ -64,3 +64,17 @@ struct RandomHour {
         hour = hour % 12 + 1
     }
 }
+
+/// Every value of the `#oneOf` refuses, each for its own reason.
+@TLAModel
+struct ClosedRoad {
+    private(set) var stop = 0
+
+    @Action mutating func drive() throws {
+        let next = try #oneOf(1...3)
+        try #when(next != 1, "stop 1 is closed")
+        try #when(next != 2, "stop 2 is closed")
+        try #when(next != 3, "stop 3 is closed")
+        stop = next
+    }
+}

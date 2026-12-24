@@ -36,6 +36,9 @@ struct SimpleAllocatorCorpusFairnessTests {
         try machine.send(.allocate(client: .c1, granted: [.r1]))
         #expect(machine.state.sched == [.c1, .c2])
         let waiting = machine.snapshot
+        // Every `#oneOf` index refuses: index 0 because `sched[0]` is c1, index 1 because c1 still waits for r2. `send`
+        // picks the indices in a random order, and reports the reason of the check's first run, index 0's, whatever
+        // that order was.
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "sched[index] == client does not hold")) { try machine.send(.allocate(client: .c2, granted: [.r2])) }
         #expect(machine.snapshot == waiting)
         try machine.send(.allocate(client: .c1, granted: [.r2]))
