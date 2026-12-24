@@ -1,0 +1,32 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+struct T_O1_POA {
+    @Outputs enum Output: Hashable, Sendable { case heard }
+    @Linked var svc = Svc()
+    @Owned private(set) var m = M_POA(svc: \Self.$svc)
+    private(set) var sent = false
+    private(set) var heard = false
+    @Fair @Action mutating func ring() throws {
+        try #when(!sent)
+        m.ring()
+        sent = true
+    }
+    @Outputs(of: \Self.m)
+    private mutating func memberSaid(_ output: M_POA.Output) {
+        switch output {
+        case .done:
+            heard = true
+            outputs.heard()
+        }
+    }
+    @Outputs(of: \Self.$svc)
+    private mutating func svcSaid(_ output: Svc.Output) {
+        switch output {
+        case .pong: break
+        }
+    }
+    @Reachable var done: Bool { heard }
+    @Eventually var settles: Bool { heard }
+}
