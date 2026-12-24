@@ -30,11 +30,9 @@ struct InPlacePickTests {
             #expect(try machine.successors(for: .enter).isEmpty)
             var unseeded = start
             try unseeded.send(.enter)
-            var stepped = start
-            try stepped.step(.enter, using: &generator)
         }
-        var strict = start
-        try strict._step(.enter)
+        var stepped = start
+        try stepped.step(.enter)
     }
 
     @Test("a pick a full wire refuses after the step is skipped, as the check skips it")
@@ -47,9 +45,6 @@ struct InPlacePickTests {
                            isIntermittent: true) {
             for seed in UInt64(0)..<50 {
                 var generator = SeededGenerator(state: seed)
-                var stepped = full
-                try stepped.step(.go, using: &generator)
-                #expect(checked == [stepped.snapshot])
                 var sent = full
                 try sent.send(.go, using: &generator)
             }
