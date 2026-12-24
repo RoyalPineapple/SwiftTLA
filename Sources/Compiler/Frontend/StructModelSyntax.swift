@@ -600,7 +600,7 @@ package struct StructModelSyntax {
             }
             var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
             /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-            /// actions (`_systemRequesting`). A trace names the `@Outputs` method that took each output by it.
+            /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
             var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
             """
         }

@@ -40,7 +40,7 @@ struct LinkedStorageExpansionTests {
     @Test("An escaped member name gives plain storage, accessor and role names", arguments: [
         ("@Linked var `class` = Chime()", ["private var _class: SwiftTLA.LinkedDoor<Chime>",
             "var $class: SwiftTLA.LinkedDoor<Chime> { _class }"], "_class = SwiftTLA.LinkedDoor(initialValue, role: \"class\")"),
-        ("@Owned private(set) var `class` = Bell()", ["private var _class: Bell"], "_swiftTLATakeOutputs_class(since: _start)")
+        ("@Owned private(set) var `class` = Bell()", ["private var _class: Bell"], "_swiftTLATakeOutputs_class()")
     ])
     func escapedMemberName(source: String, peers: [String], accessor: String) throws {
         let variable = try #require(Parser.parse(source: source).statements.first?.item.as(VariableDeclSyntax.self))
