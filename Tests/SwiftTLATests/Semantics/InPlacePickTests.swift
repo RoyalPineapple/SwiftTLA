@@ -35,6 +35,25 @@ struct InPlacePickTests {
         try stepped.step(.enter)
     }
 
+    @Test("a member's process turn that picks runs in place: every run ends in a state the check reaches")
+    func memberTurnPicks() throws {
+        let start = try DiceDesk.Machine.makeMachine()
+        var reached: Set<DiceDesk.Machine.Snapshot> = [start.snapshot]
+        var frontier = [start]
+        while let machine = frontier.popLast() {
+            for next in try machine.successors() where reached.insert(next.machine.snapshot).inserted {
+                frontier.append(next.machine)
+            }
+        }
+        #expect(reached.count == 6)
+        for seed in UInt64(0)..<100 {
+            var generator = SeededGenerator(state: seed)
+            var machine = start
+            try machine.send(.ring, using: &generator)
+            #expect(reached.contains(machine.snapshot))
+        }
+    }
+
     @Test("a pick a full wire refuses after the step is skipped, as the check skips it")
     func fullWireRefusesAPick() throws {
         let start = try WireFeeder.Machine.makeMachine()

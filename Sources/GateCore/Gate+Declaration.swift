@@ -36,7 +36,7 @@ extension Gate {
         /// the first write. A running model takes one in place and, when a run is refused, tries the next value, since
         /// the refused run wrote nothing (`_pickInPlace`).
         package var pickingSteps: Set<String> {
-            guard let model else { return [] }
+            guard let model = model ?? shapeModel else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
             func authored(_ body: [Stmt]) -> [Stmt] {

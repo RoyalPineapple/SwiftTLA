@@ -260,6 +260,8 @@ extension SwiftEmitter {
     struct InPlaceTurn {
         let method: String
         let turn: (index: Int, returnsBoolean: Bool)?
+        /// The step makes a choice: it runs through `_pickInPlace`, which tries the next value when a run is refused.
+        var picks = false
     }
 
     /// Whether a run can hold the author's struct between its steps: every step is a call of the author's method, the
@@ -302,6 +304,9 @@ extension SwiftEmitter {
         guard !turnAsserts(.init(process: 0, index: turn.index)) else { throw unsupported("an in-place process turn that asserts") }
         let call = "_model.`\(step.method)`()"
         let paths = checked.turns[turn.index]
+        func take(_ statement: String) -> String {
+            run(step.picks ? "try SwiftTLA._pickInPlace({ \(statement) })" : statement)
+        }
         func destination(_ statements: [Stmt]?) throws -> String {
             guard let statements, statements.count == 1, case .assign(let field, let value, _) = statements[0],
                   field == process.position else { throw unsupported("an in-place step without one destination") }
@@ -309,13 +314,13 @@ extension SwiftEmitter {
         }
         guard turn.returnsBoolean else {
             return """
-            \(run("try SwiftTLA._authoredStep(\(call))"))
+            \(take("try SwiftTLA._authoredStep(\(call))"))
             _at = \(try destination(paths.completed))
             """
         }
         return """
         var _turn = false
-        \(run("_turn = try SwiftTLA._authoredResult(\(call))"))
+        \(take("_turn = try SwiftTLA._authoredResult(\(call))"))
         _at = _turn ? \(try destination(paths.completed)) : \(try destination(paths.otherwise))
         """
     }
@@ -409,9 +414,15 @@ extension SwiftEmitter {
         guard let authored = model.surface.authoredStruct, authored.processes.count == 1,
               let checked = authored.processes[0].plan, !checked.storesFrames, checked.turns.indices.contains(index),
               action.bindings.isEmpty, let (name, labels, place) = authoredMethod(of: action.compiledAction), labels.isEmpty,
-              place?.process == 0, place?.index == index, authored.inPlaceSteps.contains(name),
+              place?.process == 0, place?.index == index,
               !quiet || authored.quietSteps.contains(name),
               !asksEnabledness(action.compiledAction), !turnAsserts(.init(process: 0, index: index)) else { return nil }
+        // A turn that makes a choice runs in place only on a held struct, where the run has a picker or a check's script,
+        // and only when no pick is a still step: a still step reads as refused, though another pick might run.
+        let picks = !authored.inPlaceSteps.contains(name)
+        guard !picks || (!quiet && authored.pickingSteps.contains(name) && !authored.stillSteps.contains(name)) else {
+            return nil
+        }
         // Each way out of the turn only moves the process, so its destination is resolved (`inPlaceTake`).
         func moves(_ statements: [Stmt]?) -> Bool {
             guard let statements, statements.count == 1, case .assign(let field, _, _) = statements[0] else { return false }
@@ -419,8 +430,9 @@ extension SwiftEmitter {
         }
         let paths = checked.turns[index]
         switch authored.processes[0].turns[index].resultKind {
-        case .unit where moves(paths.completed): return InPlaceTurn(method: name, turn: (index, false))
-        case .boolean where moves(paths.completed) && moves(paths.otherwise): return InPlaceTurn(method: name, turn: (index, true))
+        case .unit where moves(paths.completed): return InPlaceTurn(method: name, turn: (index, false), picks: picks)
+        case .boolean where moves(paths.completed) && moves(paths.otherwise):
+            return InPlaceTurn(method: name, turn: (index, true), picks: picks)
         default: return nil
         }
     }

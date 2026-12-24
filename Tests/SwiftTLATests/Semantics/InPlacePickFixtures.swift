@@ -77,3 +77,31 @@ struct WireFeeder {
         }
     }
 }
+
+/// A worker whose one process turn rolls, and refuses a 2: a holder takes the turn on the worker's struct in place.
+@TLAModel
+struct DiceWorker {
+    private(set) var rolled = 0
+
+    @Process private static func run() async throws {
+        try await roll()
+    }
+
+    @Step private mutating func roll() throws {
+        let next = try #oneOf(1...3)
+        try #when(next != 2, "two is refused")
+        rolled = next
+    }
+}
+
+/// Holds a dice worker; its own action leaves the worker alone.
+@TLAModel
+struct DiceDesk {
+    @Owned private(set) var worker = DiceWorker()
+    private(set) var rings = 0
+
+    @Action mutating func ring() throws {
+        try #when(rings == 0)
+        rings += 1
+    }
+}
