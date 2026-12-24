@@ -66,4 +66,10 @@ struct DependencyOrderModelTests {
             #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }
         }
     }
+
+    @Test("a run whose offsets go back down fails the assumption instead of reading past the targets")
+    func refusesOffsetsThatGoBack() throws {
+        let machine = try DependencyOrder.Machine.makeMachine(configuration: .init(count: 2, offsets: [0, 5, 0], targets: []))
+        #expect(try !machine.assumptionsHold())
+    }
 }

@@ -65,12 +65,12 @@ package struct DependencyOrder {
     var validConfiguration: Bool {
         count >= 0 && offsets.count == count + 1
             && offsets[0] == 0 && offsets[count] == targets.count
+            && (0..<count).allSatisfy { number in offsets[number] <= offsets[(number + 1)] }
             && (0..<count).allSatisfy { number in
-                offsets[number] <= offsets[(number + 1)]
-                    && (offsets[number] == offsets[(number + 1)]
-                        || (offsets[number] + 1..<offsets[(number + 1)]).allSatisfy { dependency in
-                            targets[dependency - 1] < targets[dependency]
-                        })
+                offsets[number] == offsets[(number + 1)]
+                    || (offsets[number] + 1..<offsets[(number + 1)]).allSatisfy { dependency in
+                        targets[dependency - 1] < targets[dependency]
+                    }
             }
             && (0..<targets.count).allSatisfy { dependency in
                 targets[dependency] >= 1 && targets[dependency] <= count
@@ -392,7 +392,7 @@ package struct DependencyOrder {
         public typealias Action = DependencyOrder.Action
         public typealias Configuration = DependencyOrder.Configuration
         fileprivate static var _configurationIdentity: String {
-            "d5c071f60604987bcafae4f29685b9121494352580a9533d42ac585a705e430e"
+            "a6076a43f80b2ff313b0b6ce5a2082791bea151ae046147740c8ceb101e333d8"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -474,7 +474,7 @@ package struct DependencyOrder {
             "DependencyOrder"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "d5c071f60604987bcafae4f29685b9121494352580a9533d42ac585a705e430e"
+            "a6076a43f80b2ff313b0b6ce5a2082791bea151ae046147740c8ceb101e333d8"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1982,7 +1982,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("59bff26783bde8ce5121bfe0853cf2645771d94d8f0261ec8f2c99974377e460", _build, [])
+        return ("56710dd1ddd2934bbd264adb56dcb4c68499624cb43f1f3bd4ad3f9006c6bcd6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1999,18 +1999,18 @@ package struct DependencyOrder {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("DependencyOrder.swift:DependencyOrder:58175c6d7df489ec")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("DependencyOrder.swift:DependencyOrder:b3fbac85248c91eb")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["DependencyOrder.swift:DependencyOrder:58175c6d7df489ec"]
+        return records["DependencyOrder.swift:DependencyOrder:b3fbac85248c91eb"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("DependencyOrder", "58175c6d7df489ec")
+        ("DependencyOrder", "b3fbac85248c91eb")
     }
 }
 

@@ -86,9 +86,15 @@ package struct LinkedPartition {
             && (pc != .done || (next.isEmpty && representatives.keys.count == 0))
     }
 
+    /// When done, two states share a block exactly when they observe the same and their moves lead to the
+    /// same blocks by the same labels. One way makes the partition stable; the other way rules out a finer one,
+    /// since joining two blocks whose states all look alike would still be stable.
     @Invariant var stable: Bool {
         pc != .done || (0..<blocks.count).allSatisfy { i in
-            observations[i] == observations[blocks[i]] && continuations(i) == continuations(blocks[i])
+            (0..<blocks.count).allSatisfy { j in
+                (blocks[i] == blocks[j])
+                    == (observations[i] == observations[j] && continuations(i) == continuations(j))
+            }
         }
     }
 

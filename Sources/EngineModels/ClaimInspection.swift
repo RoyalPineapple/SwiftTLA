@@ -18,6 +18,8 @@ struct ClaimInspection {
     private(set) var probe = false
     private(set) var reached = false
     private(set) var failed = false
+    /// The temporal safety probe ran for this arrival.
+    private(set) var probeRan = false
 
     @Action mutating func begin(@In([false, true]) excluded: Bool, @In([false, true]) redirected: Bool) throws {
         try #when(phase == .idle)
@@ -25,6 +27,7 @@ struct ClaimInspection {
         probe = AdmissionRules.temporalProbeRequired(excluded: excluded, collision: redirected)
         reached = false
         failed = false
+        probeRan = false
         outputs.reachability()
     }
 
@@ -49,10 +52,13 @@ struct ClaimInspection {
 
     @Action mutating func probed() throws {
         try #when(phase == .temporal)
+        probeRan = true
         phase = .idle
         outputs.complete(reached: reached, failed: failed)
     }
 
     @Invariant var probeWasRequested: Bool { phase != .temporal || probe }
+    /// A finished arrival that needed the probe got it.
+    @Invariant var requiredProbeRan: Bool { phase != .idle || !probe || probeRan }
     @Invariant var noEarlyFailure: Bool { phase == .idle || phase == .temporal || !failed }
 }

@@ -777,7 +777,8 @@ public enum MachineValidator {
             }
         }
 
-        guard let first = initialMachines.first else {
+        /// No initial state was admitted: a failure in an initial state is the result, else there is nothing to check.
+        func noAdmittedInitialState() throws -> MachineValidationSummary<Machine.Property> {
             if let initialFailure {
                 try frontier.send(.initialEvaluationFailure)
                 return summary(.evaluationFailure(initialFailure))
@@ -785,6 +786,7 @@ public enum MachineValidator {
             try frontier.send(.noInitialStates)
             throw ExplorationError.noInitialStates
         }
+        guard let first = initialMachines.first else { return try noAdmittedInitialState() }
         var freeze = try checking.globalFreeze.map { try FreezeTraversal($0, observations: observations) }
         let initialRegisters = try first.initialCheckingRegisters()
         let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil
@@ -1005,10 +1007,7 @@ public enum MachineValidator {
                     level: 1, initial: true, predecessor: nil, action: nil)
             }
         }
-        guard frontier.state.discovered > 0 else {
-            try frontier.send(.noInitialStates)
-            throw ExplorationError.noInitialStates
-        }
+        guard frontier.state.discovered > 0 else { return try noAdmittedInitialState() }
         try frontier.send(.finishAdmission)
 
         do {

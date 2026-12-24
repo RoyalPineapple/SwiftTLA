@@ -133,9 +133,15 @@ package struct LinkedPartition {
             && (pc != .done || (next.isEmpty && representatives.keys.count == 0))
     }
 
+    /// When done, two states share a block exactly when they observe the same and their moves lead to the
+    /// same blocks by the same labels. One way makes the partition stable; the other way rules out a finer one,
+    /// since joining two blocks whose states all look alike would still be stable.
     var stable: Bool {
         pc != .done || (0..<blocks.count).allSatisfy { i in
-            observations[i] == observations[blocks[i]] && continuations(i) == continuations(blocks[i])
+            (0..<blocks.count).allSatisfy { j in
+                (blocks[i] == blocks[j])
+                    == (observations[i] == observations[j] && continuations(i) == continuations(j))
+            }
         }
     }
 
@@ -232,7 +238,7 @@ package struct LinkedPartition {
         public typealias Action = LinkedPartition.Action
         public typealias Configuration = LinkedPartition.Configuration
         fileprivate static var _configurationIdentity: String {
-            "b5866b880bf7c81b4a337dff59e1fbb8f4f608ae0912c792207d26eae5ad5404"
+            "86b58e7a44137fec2fae9fc4ef6daf0c327d30f630785fc97d587e32a92eab12"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`observations`: .init(swiftName: "observations", formalName: "observations"),
@@ -280,13 +286,13 @@ package struct LinkedPartition {
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.phaseMatchesRows: .init(file: "LinkedPartition.swift", line: 83, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
-                .stable: .init(file: "LinkedPartition.swift", line: 89, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
+                .stable: .init(file: "LinkedPartition.swift", line: 92, column: 5, endLine: 99, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "LinkedPartition"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "b5866b880bf7c81b4a337dff59e1fbb8f4f608ae0912c792207d26eae5ad5404"
+            "86b58e7a44137fec2fae9fc4ef6daf0c327d30f630785fc97d587e32a92eab12"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1287,7 +1293,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("b091e25255af18d54f09efbe2165592deac02693554669a0b4da6d6976ed49d7", _build, [])
+        return ("bf59d1485433b7f26d417b38ec06fca9e2e73149bee42b8378bef2a6a7dd6dc0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1304,18 +1310,18 @@ package struct LinkedPartition {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("LinkedPartition.swift:LinkedPartition:b148b142d4d4f58c")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("LinkedPartition.swift:LinkedPartition:5cd41a3ee9c6df62")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["LinkedPartition.swift:LinkedPartition:b148b142d4d4f58c"]
+        return records["LinkedPartition.swift:LinkedPartition:5cd41a3ee9c6df62"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("LinkedPartition", "b148b142d4d4f58c")
+        ("LinkedPartition", "5cd41a3ee9c6df62")
     }
 
     func _swiftTLAChecks_classify() throws {

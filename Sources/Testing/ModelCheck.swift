@@ -26,7 +26,8 @@ import Testing
 ///   are left out: they are not evaluated at all, and the report lists them. Without `claims:`, every claim is checked.
 /// - `failing:` names the claims you expect to fail: an invariant or `@Temporal` claim that is violated, a `@Reachable`
 ///   claim that is not reached. They are checked too. The report says what happened as always; `#check` records an
-///   issue only when a claim it was not told about fails, or a claim in `failing:` does not.
+///   issue when a claim it was not told about fails or is left undecided, or a claim in `failing:` does not fail. The
+///   search stops at the first failure, so the other claims of such a check are often undecided: check them on their own.
 /// - `fairness:` names a `@Fairness` group, which the search assumes instead of the model's own fairness.
 /// - `maximumStates:` is the state limit, one million when left out. The report names it.
 ///

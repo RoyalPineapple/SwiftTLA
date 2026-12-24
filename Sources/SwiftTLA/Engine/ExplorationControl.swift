@@ -37,7 +37,7 @@
 /// ## What the invariants check
 ///
 /// The invariants check the ordering of source and level boundaries and the state budget. They also check that a visiting source belongs to a nonempty active level.
-/// A state-limit outcome requires a full budget. A no-initial-states outcome requires zero admissions. An exhausted result requires that no source remains pending.
+/// A state-limit outcome requires a full budget. A no-initial-states outcome requires zero admissions and no recorded failure: a failure in an initial state is the result instead. An exhausted result requires that no source remains pending.
 /// `exhaustedMeansNoRecordedFailure` distinguishes normal exhaustion from an earlier evaluation failure. The terminal state cannot have an active source.
 /// With `@Fair`, `terminates` requires that every run of the bounded control model eventually ends. The driver supplies every external observation.
 struct ExplorationControl {
@@ -197,7 +197,7 @@ struct ExplorationControl {
     }
 
     mutating func noInitialStates() throws {
-        try SwiftTLA._when(phase == .admitting && discovered == 0, "phase == .admitting && discovered == 0 does not hold")
+        try SwiftTLA._when(phase == .admitting && discovered == 0 && !failureRecorded, "phase == .admitting && discovered == 0 && !failureRecorded does not hold")
         phase = .done
         outcome = .noInitialStates
     }
@@ -308,7 +308,7 @@ struct ExplorationControl {
     }
 
     var initialAbsenceHasNoAdmissions: Bool {
-        outcome != .noInitialStates || (discovered == 0 && head == 0 && level == 0)
+        outcome != .noInitialStates || (discovered == 0 && head == 0 && level == 0 && !failureRecorded)
     }
 
     var stateLimitRequiresFullBudget: Bool {
@@ -460,7 +460,7 @@ struct ExplorationControl {
         public typealias Action = ExplorationControl.Action
         public typealias Configuration = ExplorationControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "66f869ac2fa2fced972dee3f76387cb675b7049471b56c7e16bd3b64777bca55"
+            "39c6b5ac6c6ef238464d5f6f78d286ca88ae8642b3b26125ad9daaa1350723f1"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget")]
@@ -558,7 +558,7 @@ struct ExplorationControl {
             "ExplorationControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "66f869ac2fa2fced972dee3f76387cb675b7049471b56c7e16bd3b64777bca55"
+            "39c6b5ac6c6ef238464d5f6f78d286ca88ae8642b3b26125ad9daaa1350723f1"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -2266,7 +2266,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("c2ab2f1e614c0af2ca5710f68913ec2040333dd87a32834c4cd18bc176ddd463", _build, [])
+        return ("80a39f7dac8840c7f46b04147669af69addcee3cdbe5add4a855b57747b4327f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2283,18 +2283,18 @@ struct ExplorationControl {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ExplorationControl.swift:ExplorationControl:22065560f638a29")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ExplorationControl.swift:ExplorationControl:f17434b143e7d535")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["ExplorationControl.swift:ExplorationControl:22065560f638a29"]
+        return records["ExplorationControl.swift:ExplorationControl:f17434b143e7d535"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ExplorationControl", "22065560f638a29")
+        ("ExplorationControl", "f17434b143e7d535")
     }
 
     func _swiftTLAChecks_admitInitial() throws {
@@ -2322,7 +2322,7 @@ struct ExplorationControl {
     }
 
     func _swiftTLAChecks_noInitialStates() throws {
-        try SwiftTLA._when(phase == .admitting && discovered == 0, "phase == .admitting && discovered == 0 does not hold")
+        try SwiftTLA._when(phase == .admitting && discovered == 0 && !failureRecorded, "phase == .admitting && discovered == 0 && !failureRecorded does not hold")
     }
 
     func _swiftTLAChecks_startLayer() throws {

@@ -108,8 +108,10 @@ package struct VisibleSymbols {
             && (0..<moduleCount).allSatisfy { module in
                 localOffsets[module] <= localOffsets[(module + 1)]
                     && edgeOffsets[module] <= edgeOffsets[(module + 1)]
-                    && (edgeOffsets[module]..<edgeOffsets[(module + 1)])
-                        .allSatisfy { edge in edgeTargets[edge] >= 1 && edgeTargets[edge] < (module + 1) }
+            }
+            && (0..<moduleCount).allSatisfy { module in
+                (edgeOffsets[module]..<edgeOffsets[(module + 1)])
+                    .allSatisfy { edge in edgeTargets[edge] >= 1 && edgeTargets[edge] < (module + 1) }
             }
             && (0..<locals.count).allSatisfy { slot in
                 locals[slot] >= 1 && locals[slot] < chainOffsets.count
@@ -490,7 +492,7 @@ package struct VisibleSymbols {
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
         fileprivate static var _configurationIdentity: String {
-            "b33a7b7f8eb75eb044e362d662b786d967b2da4241b72cd18f11934158919d05"
+            "f629ab486082c99bca17322514cfd17fa102b0ce59fb2aac2475b45150f57bc1"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`atomCount`: .init(swiftName: "atomCount", formalName: "atomCount"),
@@ -563,18 +565,18 @@ package struct VisibleSymbols {
             settings: [])], texts: ["Done", "insert", "nextModule", "nextSymbol", "qualify"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 243, column: 5, endLine: 258, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 261, column: 5, endLine: 270, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 273, column: 5, endLine: 290, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: .init(file: "VisibleSymbols.swift", line: 294, column: 5, endLine: 315, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .clashIsFirstDuplicate: .init(file: "VisibleSymbols.swift", line: 319, column: 5, endLine: 323, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 339, column: 5, endLine: 341, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
+            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 245, column: 5, endLine: 260, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 263, column: 5, endLine: 272, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 275, column: 5, endLine: 292, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: .init(file: "VisibleSymbols.swift", line: 296, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .clashIsFirstDuplicate: .init(file: "VisibleSymbols.swift", line: 321, column: 5, endLine: 325, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 341, column: 5, endLine: 343, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "VisibleSymbols"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "b33a7b7f8eb75eb044e362d662b786d967b2da4241b72cd18f11934158919d05"
+            "f629ab486082c99bca17322514cfd17fa102b0ce59fb2aac2475b45150f57bc1"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -773,10 +775,10 @@ package struct VisibleSymbols {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["insert": .init(file: "VisibleSymbols.swift", line: 234, column: 5, endLine: 241, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "nextModule": .init(file: "VisibleSymbols.swift", line: 137, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "nextSymbol": .init(file: "VisibleSymbols.swift", line: 192, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "qualify": .init(file: "VisibleSymbols.swift", line: 219, column: 5, endLine: 231, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
+            ["insert": .init(file: "VisibleSymbols.swift", line: 236, column: 5, endLine: 243, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "nextModule": .init(file: "VisibleSymbols.swift", line: 139, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "nextSymbol": .init(file: "VisibleSymbols.swift", line: 194, column: 5, endLine: 217, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "qualify": .init(file: "VisibleSymbols.swift", line: 221, column: 5, endLine: 233, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -2089,7 +2091,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("2b6f8cb5405c83da5670b0e16bdc4c75c59cfc237828dbeea83ec69f18527a9f", _build, [])
+        return ("db8f31f9e1535674844576e7d44e2edda187a8f215b7afc79f3fdff96f668d87", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2106,18 +2108,18 @@ package struct VisibleSymbols {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("VisibleSymbols.swift:VisibleSymbols:97eeb1d52e7ec153")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("VisibleSymbols.swift:VisibleSymbols:283c8bf4bb68cd54")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["VisibleSymbols.swift:VisibleSymbols:97eeb1d52e7ec153"]
+        return records["VisibleSymbols.swift:VisibleSymbols:283c8bf4bb68cd54"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("VisibleSymbols", "97eeb1d52e7ec153")
+        ("VisibleSymbols", "283c8bf4bb68cd54")
     }
 }
 
@@ -2142,14 +2144,24 @@ extension VisibleSymbols.Configuration {
     /// last `nextSymbol`, and one more `nextModule` ends the fold. Each symbol takes a `nextSymbol`, a `qualify`
     /// for each atom it is qualified with, which is at most every atom of every chain, a last `qualify` and an
     /// `insert`.
+    /// The sums stop at `Int.max`: modules that relate to the same module more than once can show more
+    /// symbols than an `Int` counts, and a run that large never ends within the bound anyway.
     package var stepBound: Int {
+        func add(_ left: Int, _ right: Int) -> Int {
+            let (sum, overflow) = left.addingReportingOverflow(right)
+            return overflow ? .max : sum
+        }
+        func multiply(_ left: Int, _ right: Int) -> Int {
+            let (product, overflow) = left.multipliedReportingOverflow(by: right)
+            return overflow ? .max : product
+        }
         var sizes = [0]
         for module in 1..<(moduleCount + 1) {
-            sizes.append(localOffsets[module] - localOffsets[module - 1]
-                + (edgeOffsets[module - 1]..<edgeOffsets[module]).reduce(0) { $0 + sizes[edgeTargets[$1]] })
+            sizes.append((edgeOffsets[module - 1]..<edgeOffsets[module])
+                .reduce(localOffsets[module] - localOffsets[module - 1]) { add($0, sizes[edgeTargets[$1]]) })
         }
-        let symbols = sizes.reduce(0, +)
-        return 2 * moduleCount + symbols * (chainAtoms.count + 3) + 2
+        let symbols = sizes.reduce(0, add)
+        return add(add(2 * moduleCount, multiply(symbols, chainAtoms.count + 3)), 2)
     }
 }
 

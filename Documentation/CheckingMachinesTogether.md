@@ -471,10 +471,11 @@ count appeared. Each turn links to the Swift declarations that ran.
 
 `#check` records a Swift Testing issue and returns the report. For a test
 that deliberately reproduces the bug, name the expected violation with
-`failing:` and [check the recorded turns](../Tests/TestingTests/ComposedCounterexampleTests.swift).
+`failing:`, name it alone in `claims:` too (the search stops at it, so other
+claims would be left undecided), and [check the recorded turns](../Tests/TestingTests/ComposedCounterexampleTests.swift).
 
 ```swift
-let report = try await #check(BrokenDoorbell.self, failing: \.oneChimePerRing)
+let report = try await #check(BrokenDoorbell.self, claims: \.oneChimePerRing, failing: \.oneChimePerRing)
 let steps = try #require(report.trace).steps
 #expect(steps.map { $0.state["chime.heard"] } == ["0", "0", "2", "2"])
 ```
