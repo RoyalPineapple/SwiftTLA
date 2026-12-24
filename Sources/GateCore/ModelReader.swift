@@ -8,6 +8,7 @@ import SwiftTLAOutputGraph
 /// One `@TLAModel` struct to a checked model. A member that is refused is reported and left out;
 /// the model is returned only when nothing was refused.
 struct ModelReader {
+    static let nestedCopies = "Copies whose own members are copies are not exported to TLA+ yet."
     let file: String
     var declarationOnly = false
     /// Read a call on a type no visible declaration names as a placeholder (`ExprReader.opaqueTypeCalls`).
@@ -185,16 +186,16 @@ struct ModelReader {
                             guard let found = members[held.name.text] else {
                                 throw expressions.refuse(held, "'\(held.name.text)' is not a model the gate accepted.")
                             }
-                            guard found.model.takes.isEmpty, found.ownedRoles.isEmpty else {
-                                throw expressions.refuse(variable, "A copy cannot hold members of its own.")
-                            }
                             member = found
                             key = .identifier(held.name.text)
                             guard found.model.settings.isEmpty else {
                                 throw expressions.refuse(variable, "Configured copies require their settings at each insertion.")
                             }
                             if !found.requirements.isEmpty {
-                                let constructors = Gate.linkedConstructors(in: declaration, copies: name)
+                                if let indirect = Gate.indirectCopyWrites(in: declaration, copies: name, of: held.name.text).first {
+                                    throw expressions.refuse(indirect, Gate.inPlaceCopies(name, of: held.name.text))
+                                }
+                                let constructors = Gate.linkedConstructors(in: declaration, copies: name, of: held.name.text)
                                 guard let first = constructors.first else {
                                     throw expressions.refuse(variable, "Insert copies with each of their required @Linked arguments.")
                                 }
@@ -1415,13 +1416,20 @@ struct ModelReader {
                     let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                         try statements.carry(action, of: held, arguments: nil, &inner)
                     }
-                    actions.append(.init(name: Name("\(name).\(action.name.swift)", tla: "\(name)_\(action.name.tla ?? action.name.swift)"),
+                    // A step of a copy's own linked member runs for one copy: it takes the copy's id first.
+                    let label = Name("\(name).\(action.name.swift)", tla: "\(name)_\(action.name.tla ?? action.name.swift)")
+                    let step = try held.addressed(.init(name: label,
                         parameters: action.parameters, fairness: action.fairness, body: body, span: action.span))
+                    actions.append(step)
                     guard let position = held.member.positions[take.field.index] else {
                         throw Refusal(message: "A member's queue is not in its state.", span: take.span)
                     }
+                    guard held.copies == nil || take.address == nil else {
+                        throw Refusal(message: Self.nestedCopies, span: fields[held.field.index].span)
+                    }
                     takes.append(.init(name: Name("\(name).\(take.name.swift)", tla: "\(name)_\(take.name.tla ?? take.name.swift)"),
-                        field: held.field, path: [position] + take.path, address: take.address, body: body, span: take.span))
+                        field: held.field, path: [position] + take.path,
+                        address: held.copies == nil ? take.address : step.parameters.first, body: step.body, span: take.span))
                 }
             } catch { refusals.append(error) }
         }
@@ -1698,6 +1706,62 @@ struct ModelReader {
                         return try .apply(.or, [empty, fits], at: at)
                     }
                 }
+                // The dictionary of copies on the way to a queue inside each copy, if there is one: the path through
+                // records to it, and from each copy on to the queue.
+                // The dictionary of copies on the way to a queue inside each copy, if there is one: the path through
+                // records to it, and from each copy on to the queue.
+                func copiesOnTheWay(_ field: FieldID, _ path: [Int]) -> (to: [Int], key: ModelType, from: [Int])? {
+                    var type = fields[field.index].type
+                    for (step, position) in path.enumerated() {
+                        if case .dictionary(let key, _) = type { return (Array(path.prefix(step)), key, Array(path.dropFirst(step))) }
+                        guard case .record(let record) = type, record.fields.indices.contains(position) else { return nil }
+                        type = record.fields[position].type
+                    }
+                    return nil
+                }
+                // A queue behind two dictionaries, inside copies inside copies: its take is refused (`nestedCopies`), so
+                // it has no room to check.
+                func nested(_ field: FieldID, _ path: [Int]) -> Bool {
+                    var type = fields[field.index].type
+                    var dictionaries = 0
+                    for position in path {
+                        if case .dictionary(_, let value) = type { dictionaries += 1; type = value }
+                        guard case .record(let record) = type, record.fields.indices.contains(position) else { return false }
+                        type = record.fields[position].type
+                    }
+                    return dictionaries > 1
+                }
+                // A queue inside each copy of a member: checked in every copy present after the step. A copy that
+                // was not there before had no messages.
+                func checkCopiesRoom(_ field: FieldID, _ path: [Int], previous: Expr?, capacity: Int) throws(Refusal) -> Expr? {
+                    guard let (to, key, from) = copiesOnTheWay(field, path) else { return nil }
+                    let id = scope.block { $0.bind("copy", key, at: at) }
+                    let address = Expr.local(id, key, at: at)
+                    func walk(_ value: Expr, _ positions: [Int]) throws(Refusal) -> Expr {
+                        var value = value
+                        for position in positions {
+                            let record = value
+                            value = try built(at) { () throws(Expr.Malformed) in try .recordField(record, position, at: at) }
+                        }
+                        return value
+                    }
+                    func inside(_ copies: Expr) throws(Refusal) -> Expr {
+                        let copy = try built(at) { () throws(Expr.Malformed) in try Expr.apply(.dictValue, [copies, address], at: at) }
+                        return try walk(copy, from)
+                    }
+                    let copies = try walk(.field(field, fields[field.index].type, at: at), to)
+                    let old = try previous.map { whole throws(Refusal) in try walk(whole, to) }
+                    let fits = try checkRoom(try inside(copies), previous: try old.map { list throws(Refusal) in try inside(list) },
+                        capacity: capacity)
+                    return try built(at) { () throws(Expr.Malformed) -> Expr in
+                        var condition = fits
+                        if let old {
+                            let was = try Expr.apply(.setContains, [try .apply(.dictKeys, [old], at: at), address], at: at)
+                            condition = try .apply(.or, [try .apply(.not, [was], at: at), fits], at: at)
+                        }
+                        return try .quantified(.allSatisfy, id, over: try .apply(.dictKeys, [copies], at: at), body: condition, at: at)
+                    }
+                }
                 admitted = try actions.map { (action: Model.Action) throws(Refusal) -> Model.Action in
                     let changed = Stmt.assigned(in: action.body)
                     let most = Stmt.mostMessages(in: action.body)
@@ -1705,7 +1769,16 @@ struct ModelReader {
                     var waits: [Stmt] = []
                     var before: [Stmt] = []
                     var checks: [Stmt] = []
-                    for (field, path, room, _) in rooms where changed.contains(field) {
+                    for (field, path, room, _) in rooms where changed.contains(field) && !nested(field, path) {
+                        if copiesOnTheWay(field, path) != nil {
+                            let type = fields[field.index].type
+                            let id = scope.bind("\(fields[field.index].name.tla ?? fields[field.index].name.swift)_before", type, at: at)
+                            before.append(.local(id, .field(field, type, at: at), at))
+                            if let check = try checkCopiesRoom(field, path, previous: .local(id, type, at: at), capacity: room) {
+                                checks.append(.when(check, at))
+                            }
+                            continue
+                        }
                         let list = try queue(field, path)
                         if case .array = list.type {
                             let destination = MessageDestination.queue(field, path: path)

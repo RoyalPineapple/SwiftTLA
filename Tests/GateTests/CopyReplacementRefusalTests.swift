@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
 
@@ -89,9 +91,11 @@ struct CopyReplacementRefusalTests {
         #expect(found.map(\.message) == [Self.helper], "\(found)")
     }
 
-    /// An owned copy makes no linked calls: the gate refuses owned copies of a model that needs a linked service.
-    @Test("An owned copy with a linked service is refused before its lifetime matters")
-    func ownedCopyWithLinkedCallsRefused() {
+    /// An owned copy made with its required link: taking it out retires its outstanding calls, as for a linked copy.
+    /// `OwnedCallerHall` holds the export's graph to TLC's; the Swift checker is held to it once the one runtime runs
+    /// owned copies.
+    @Test("An owned copy with a linked service is read, and taking it out retires its calls")
+    func ownedCopyWithLinkedCallsRetires() throws {
         let source = """
             @TLAModel struct Desk {
                 private(set) var issued = 0
@@ -109,10 +113,164 @@ struct CopyReplacementRefusalTests {
                     try #when(callers[id] == nil)
                     callers[id] = Caller(desk: \\Self.$desk)
                 }
+                @Action mutating func close(_ id: MemberID<Caller>) throws {
+                    try #when(callers[id] != nil)
+                    callers[id] = nil
+                }
+            }
+            """
+        let result = Gate.check(source: source, file: "Hall.swift", copies: ["callers": 1])
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let hall = try #require(result.models.first { $0.name.swift == "Hall" })
+        // Closing marks the caller's queued call and answer retired, so the answer goes to nobody.
+        let tla = try hall.exported().tla
+        let start = try #require(tla.range(of: "close(id) =="))
+        let end = try #require(tla.range(of: "close_defined ==", range: start.upperBound..<tla.endIndex))
+        let close = tla[start.upperBound..<end.lowerBound]
+        #expect(close.contains("retired |-> TRUE"), "\(tla)")
+    }
+
+    /// A copy's routes come from the constructor calls the reader sees, so a copy built elsewhere could name another
+    /// service than the one checked.
+    @Test("A copy with links put into its dictionary other than by a constructor call is refused", arguments: [
+        ("let made = Caller(desk: \\Self.$back)\n        callers[id] = made", 21),
+        ("callers[id] = (Caller(desk: \\Self.$back))", -1),
+        ("callers[id] = callers[id] ?? Caller(desk: \\Self.$back)", 20),
+        ("callers.updateValue(Caller(desk: \\Self.$back), forKey: id)", 20),
+        ("callers = [id: Caller(desk: \\Self.$back)]", 20)
+    ])
+    func indirectCopyWithLinksRefused(_ body: String, line: Int) {
+        let source = """
+            @TLAModel struct Desk {
+                private(set) var issued = 0
+                @Action mutating func issue() { issued = 1 }
+            }
+            @TLAModel struct Caller {
+                @Linked var desk: Desk
+                private(set) var got = 0
+                @Action mutating func ask() throws { try $desk.send(.issue) }
+            }
+            @TLAModel struct Hall {
+                @Linked var desk = Desk()
+                @Linked var back = Desk()
+                @Owned private(set) var callers: [MemberID<Caller>: Caller] = [:]
+                @Action mutating func open(_ id: MemberID<Caller>) throws {
+                    try #when(callers[id] == nil)
+                    callers[id] = Caller(desk: \\Self.$desk)
+                }
+                @Action mutating func reopen(_ id: MemberID<Caller>) throws {
+                    try #when(callers[id] == nil)
+                    \(body)
+                }
             }
             """
         let found = Gate.check(source: source, file: "Hall.swift", copies: ["callers": 1]).diagnostics
-        #expect(found.contains { $0.message == "Insert copies with each of their required @Linked arguments." }, "\(found)")
+        if line < 0 {
+            // In parentheses the call is still read, and its other service is refused.
+            #expect(found.map(\.message).contains("Every copy of `callers` uses the same service bindings."), "\(found)")
+        } else {
+            #expect(found.map(\.message).contains { $0.hasPrefix("Put a copy into `callers` only by calling `Caller(...)` in place") },
+                "\(found)")
+            #expect(found.contains { $0.line == line }, "\(found)")
+        }
+    }
+
+    /// A copy whose linked member has a queue, made again under an id it was just taken from: the room check would read
+    /// the old copy's queue as the new one's (review of PR 625, B2), so the gate refuses the step.
+    @Test("A copy with queues is not made again in the step that took it out")
+    func copyWithQueuesNotRemade() {
+        let source = """
+            @TLAModel struct Bell {
+                @Outputs enum Output: Hashable, Sendable { case rang }
+                private(set) var rang = false
+                @Action mutating func ring() { rang = true; outputs.rang() }
+            }
+            @TLAModel struct Ringer {
+                @Outputs enum Output: Hashable, Sendable { case done }
+                @Linked var inner = Bell()
+                @Action mutating func ring() throws { try $inner.send(.ring) }
+                @Outputs(of: \\Self.$inner)
+                private mutating func innerSaid(_ output: Bell.Output) {
+                    switch output { case .rang: outputs.done() }
+                }
+            }
+            @TLAModel struct Top {
+                @Owned private(set) var ms: [MemberID<Ringer>: Ringer] = [:]
+                @Action mutating func add(_ id: MemberID<Ringer>) throws {
+                    try #when(ms[id] == nil)
+                    ms[id] = Ringer()
+                    try ms[id]?.ring()
+                }
+                @Action mutating func renew(_ id: MemberID<Ringer>) throws {
+                    try #when(ms[id] != nil)
+                    ms[id] = nil
+                    ms[id] = Ringer()
+                    try ms[id]?.ring()
+                }
+                @Outputs(of: \\Self.ms)
+                private mutating func memberSaid(_ output: Ringer.Output, from id: MemberID<Ringer>) {
+                    switch output { case .done: break }
+                }
+            }
+            """
+        let found = Gate.check(source: source, file: "Top.swift", copies: ["ms": 2]).diagnostics.filter { $0.severity == .error }
+        #expect(found.map(\.message) == ["Removing a copy from `ms` and making one in the same step could hand the removed copy's "
+            + "queued messages to the new one. Make the new copy in a later step."], "\(found)")
+        #expect(found.map(\.line) == [25], "\(found)")
+    }
+
+    /// Copies that hold copies with a queue (review of PR 625, B3): one refusal, at the holder's copies role, and no
+    /// defect from the room check walking into the inner dictionary.
+    @Test("Copies whose copies have queues are refused once, at the role")
+    func nestedCopiesRefusedAtRole() {
+        let source = """
+            @TLAModel struct Bell {
+                @Outputs enum Output: Hashable, Sendable { case rang }
+                private(set) var rang = false
+                @Action mutating func ring() { rang = true; outputs.rang() }
+            }
+            @TLAModel struct Leaf {
+                @Outputs enum Output: Hashable, Sendable { case done }
+                @Linked var inner = Bell()
+                @Action mutating func ring() throws { try $inner.send(.ring) }
+                @Outputs(of: \\Self.$inner)
+                private mutating func innerSaid(_ output: Bell.Output) {
+                    switch output { case .rang: outputs.done() }
+                }
+            }
+            @TLAModel struct Mid {
+                @Outputs enum Output: Hashable, Sendable { case done }
+                @Owned private(set) var ns: [MemberID<Leaf>: Leaf] = [:]
+                @Action mutating func add(_ id: MemberID<Leaf>) throws {
+                    try #when(ns[id] == nil)
+                    ns[id] = Leaf()
+                    try ns[id]?.ring()
+                }
+                @Outputs(of: \\Self.ns)
+                private mutating func leafSaid(_ output: Leaf.Output, from id: MemberID<Leaf>) {
+                    switch output { case .done: outputs.done() }
+                }
+            }
+            @TLAModel struct Top {
+                @Owned private(set) var ms: [MemberID<Mid>: Mid] = [:]
+                @Action mutating func make(_ id: MemberID<Mid>) throws {
+                    try #when(ms[id] == nil)
+                    ms[id] = Mid()
+                }
+                @Action mutating func add(_ id: MemberID<Mid>, _ leaf: MemberID<Leaf>) throws {
+                    try #when(ms[id] != nil)
+                    try ms[id]?.add(leaf)
+                }
+                @Outputs(of: \\Self.ms)
+                private mutating func midSaid(_ output: Mid.Output, from id: MemberID<Mid>) {
+                    switch output { case .done: break }
+                }
+            }
+            """
+        let found = Gate.check(source: source, file: "Top.swift", copies: ["ms": 2, "ns": 2]).diagnostics
+            .filter { $0.severity == .error }
+        #expect(found.map(\.message) == ["Copies whose own members are copies are not exported to TLA+ yet."], "\(found)")
+        #expect(found.map(\.line) == [29], "\(found)")
     }
 
     @Test("A copy with no process or linked calls has nothing to carry over")
