@@ -1,4 +1,5 @@
-@testable import Bluetooth
+import Bluetooth
+@testable import BluetoothCentral
 import Foundation
 import XCTest
 

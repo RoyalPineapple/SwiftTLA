@@ -3,4 +3,4 @@ import ProjectDescriptionHelpers
 
 let project = Project.demoApp(
     "SortedMerge", displayName: "Sorted Merge", identifier: "sorted-merge",
-    sources: "SortedMergeDemo", library: "MergeAlgorithm")
+    sources: "SortedMergeDemo", libraries: ["MergeAlgorithm"])
