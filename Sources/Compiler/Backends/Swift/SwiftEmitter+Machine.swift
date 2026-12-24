@@ -19,7 +19,7 @@ extension SwiftEmitter {
         model.surface.authoredStruct?.actions.values.contains(where: { $0.resultType != nil }) == true
     }
 
-    private func returnsValue(_ name: String) -> Bool {
+    func returnsValue(_ name: String) -> Bool {
         model.surface.authoredStruct?.actions[name]?.resultType != nil
     }
 
@@ -240,10 +240,11 @@ extension SwiftEmitter {
             released = "self"
         }
         let effects = model.effectsType ?? "SwiftTLA.NoWiredEffects"
-        // A member whose turns run on its struct stores where its process stands from the struct's `position`, which
-        // those turns move; every other step leaves it as the machine has it.
+        // A member whose struct says where its process stands stores it from the struct's `position`: the struct was
+        // loaded from a machine, and a turn taken on the struct moves it. The holder's machine for the member is only a
+        // template, so its own position can be stale.
         let authoredTurn = try authoredTurnSource()
-        let moved = authoredTurn.isEmpty ? nil : counter(of: 0)?.id
+        let moved = !authoredTurn.isEmpty || (authoredProcesses.count == 1 && locatesPosition) ? counter(of: 0)?.id : nil
         let stored = hidden.map { field in
             ", \(variable(field.id)): " + (field.id == slot?.id ? "[]"
                 : field.id == moved ? "Self._authoredLocation(_model._swiftTLAPosition)" : "_execution.\(variable(field.id))")

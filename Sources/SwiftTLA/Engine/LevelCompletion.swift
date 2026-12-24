@@ -1091,6 +1091,24 @@ struct LevelCompletion {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .reserve(let _0, let _1) = _input {
+                try SwiftTLA._authoredStep(_model.`reserve`(source: _0, target: _1))
+                return true
+            }
+            if case .complete(let _0, let _1) = _input {
+                try SwiftTLA._authoredStep(_model.`complete`(source: _0, violation: _1))
+                return true
+            }
+            if case .publish = _input {
+                try SwiftTLA._authoredStep(_model.`publish`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1290,7 +1308,6 @@ struct LevelCompletion {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1347,7 +1364,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("a473ab683316253d6c048a07490a68f32da3db070476cc77d0ef758b86959bf2", _build, [])
+        return ("5280906af3112acf3aee33d014d3c8c237681c5087d196e29a3109e40f6c549b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

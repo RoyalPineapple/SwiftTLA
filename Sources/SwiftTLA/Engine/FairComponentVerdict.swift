@@ -1867,7 +1867,7 @@ package struct FairComponentVerdict {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1903,7 +1903,6 @@ package struct FairComponentVerdict {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1942,7 +1941,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("d2216c11bfe6310953a0f74277f217812cced7ba3dfa1e7a7089221ea8b6a7ba", _build, [])
+        return ("479405cddc07d5f562a03c2e91017fc296506f3e9ee16d5494e9c573166a7ef7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

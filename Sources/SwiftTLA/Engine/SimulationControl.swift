@@ -2706,6 +2706,88 @@ struct SimulationControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout SimulationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .admitInitial = _input {
+                try SwiftTLA._authoredStep(_model.`admitInitial`())
+                return true
+            }
+            if case .initialViolation = _input {
+                try SwiftTLA._authoredStep(_model.`initialViolation`())
+                return true
+            }
+            if case .initialFailure = _input {
+                try SwiftTLA._authoredStep(_model.`initialFailure`())
+                return true
+            }
+            if case .finishAdmission = _input {
+                try SwiftTLA._authoredStep(_model.`finishAdmission`())
+                return true
+            }
+            if case .noInitialStates = _input {
+                try SwiftTLA._authoredStep(_model.`noInitialStates`())
+                return true
+            }
+            if case .startTrace = _input {
+                try SwiftTLA._authoredStep(_model.`startTrace`())
+                return true
+            }
+            if case .inspectAction(let _0, let _1, let _2) = _input {
+                try SwiftTLA._authoredStep(_model.`inspectAction`(raw: _0, violation: _1, hasEligible: _2))
+                return true
+            }
+            if case .step = _input {
+                try SwiftTLA._authoredStep(_model.`step`())
+                return true
+            }
+            if case .successorViolation = _input {
+                try SwiftTLA._authoredStep(_model.`successorViolation`())
+                return true
+            }
+            if case .deadlock = _input {
+                try SwiftTLA._authoredStep(_model.`deadlock`())
+                return true
+            }
+            if case .deadEnd = _input {
+                try SwiftTLA._authoredStep(_model.`deadEnd`())
+                return true
+            }
+            if case .reachMaximumDepth = _input {
+                try SwiftTLA._authoredStep(_model.`reachMaximumDepth`())
+                return true
+            }
+            if case .walkFailure = _input {
+                try SwiftTLA._authoredStep(_model.`walkFailure`())
+                return true
+            }
+            if case .finishInconclusive = _input {
+                try SwiftTLA._authoredStep(_model.`finishInconclusive`())
+                return true
+            }
+            if case .temporalViolation = _input {
+                try SwiftTLA._authoredStep(_model.`temporalViolation`())
+                return true
+            }
+            if case .finishFailure = _input {
+                try SwiftTLA._authoredStep(_model.`finishFailure`())
+                return true
+            }
+            if case .reportFailure = _input {
+                try SwiftTLA._authoredStep(_model.`reportFailure`())
+                return true
+            }
+            if case .continueRun = _input {
+                try SwiftTLA._authoredStep(_model.`continueRun`())
+                return true
+            }
+            if case .returnResult = _input {
+                try SwiftTLA._authoredStep(_model.`returnResult`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -3277,7 +3359,6 @@ struct SimulationControl {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -3302,7 +3383,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("a34bd1330300a128c26fb85103798e5a72bdf5092395852d00897fb56f71b8bd", _build, [])
+        return ("dd9803a407234d6ffb978b99311cab7f176d41e1c19149c3b94175f132c7590e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -330,6 +330,10 @@ public final actor LinkedActor<Model: _LinkedModel> {
     /// Runs step `step` (from 1) if it can run. True: it ran.
     @inlinable mutating func run<Observing: LinkObserving>(_ step: Int, _: Observing.Type) -> Bool {
         if step <= turns.count { return runTurn(turns[step - 1], index: step - 1, Observing.self) }
+        // A model that waits for idle takes a turn instead while one can run: the run does less than the check allows.
+        if Model._inputsWaitForIdle {
+            for index in turns.indices where runTurn(turns[index], index: index, Observing.self) { return true }
+        }
         let delivery = step - 1 - turns.count
         if delivery < inboxes.count { return deliver(from: inboxes[delivery], Observing.self) }
         return deliver(from: shared[delivery - inboxes.count], Observing.self)

@@ -1,3 +1,5 @@
+import Synchronization
+
 // What a generated machine calls to take a step with the author's own compiled method.
 
 /// Runs `body` on a copy of `model` once for each combination of its choices and gives each state it leaves to `visit`.
@@ -335,6 +337,16 @@ public protocol _OutputBinding {
 /// checker installs a watcher while it explains a trace, so that the trace names the method that took each output.
 enum _TakenOutputs {
     @TaskLocal static var observer: (@Sendable (TransitionEffectObservation, Int) -> Void)?
+    /// How many watchers are installed now, in any task. While none is, an accessor reads no task-local value.
+    static let watchers = Atomic<Int>(0)
+
+    /// Runs `body` with `watch` installed.
+    static func watching<R>(_ watch: @escaping @Sendable (TransitionEffectObservation, Int) -> Void,
+                            _ body: () throws -> R) rethrows -> R {
+        watchers.add(1, ordering: .relaxed)
+        defer { watchers.subtract(1, ordering: .relaxed) }
+        return try $observer.withValue(watch, operation: body)
+    }
 }
 
 /// An `@Owned` member's accessor hands `output`, said by the member marked `requester`, to the model's method.
@@ -345,4 +357,8 @@ public func _observeTakenOutput<Binding: _OutputBinding>(_ output: Binding.Outpu
 }
 
 @usableFromInline
-func _takenOutputObserver() -> (@Sendable (TransitionEffectObservation, Int) -> Void)? { _TakenOutputs.observer }
+func _takenOutputObserver() -> (@Sendable (TransitionEffectObservation, Int) -> Void)? {
+    // The same task counts its watcher before it reads, so a count of 0 means no watcher in this task.
+    guard _TakenOutputs.watchers.load(ordering: .relaxed) > 0 else { return nil }
+    return _TakenOutputs.observer
+}

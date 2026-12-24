@@ -1594,7 +1594,7 @@ package struct NumericFold {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1628,7 +1628,6 @@ package struct NumericFold {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1664,7 +1663,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("ef9cfc0ba2e9a74175444548d3e14f13a9a8da2f72d1229eed31a4bcc138815f", _build, [])
+        return ("14ebf7d3d789aa7e1a3ddd3646e75fe8ef4ca3bae019dfb63bf3b77b4ffaeeeb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

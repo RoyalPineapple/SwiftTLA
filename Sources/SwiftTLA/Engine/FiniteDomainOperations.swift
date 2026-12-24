@@ -1424,6 +1424,36 @@ package struct FiniteDomainOperations {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin = _input {
+                try SwiftTLA._authoredStep(_model.`begin`())
+                return true
+            }
+            if case .enumerate = _input {
+                try SwiftTLA._authoredStep(_model.`enumerate`())
+                return true
+            }
+            if case .finishEnumeration = _input {
+                try SwiftTLA._authoredStep(_model.`finishEnumeration`())
+                return true
+            }
+            if case .draw(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`draw`(choice: _0))
+                return true
+            }
+            if case .finishSample = _input {
+                try SwiftTLA._authoredStep(_model.`finishSample`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1695,7 +1725,6 @@ package struct FiniteDomainOperations {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1728,7 +1757,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("4c12c44d408dca986c5de49026f7a9ceda3afd8c6173674407b24bcb4211eb8e", _build, [])
+        return ("64fb4444b6920637bd07eab3dc142a798d868529186429dc97a4bd05dc63fb7d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

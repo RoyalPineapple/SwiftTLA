@@ -65,6 +65,7 @@ where Spec.Model: _LinkedModel, Spec.Model._Input == SystemMachine<Spec>.Action,
 
         func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) { try model._turns(visit) }
         static var _strong: Bool { Spec.Model._strong }
+        static var _inputsWaitForIdle: Bool { Spec.Model._inputsWaitForIdle }
         static func _sends(_ turn: _Turn) -> LinkSlots { Spec.Model._sends(turn) }
         static func _sends(_ input: Input) -> LinkSlots { Spec.Model._sends(input.action) }
         static func _port(_ said: _Said) -> Int { Spec.Model._port(said) }

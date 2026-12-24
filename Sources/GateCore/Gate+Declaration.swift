@@ -28,6 +28,31 @@ extension Gate {
             })
         }
 
+        /// Methods that change no field and say nothing: every write in their bodies is to where the process stands, or
+        /// the step's own emptying of its requests. A turn of such a method that leaves the process where it stood is a
+        /// stutter, no step: it changes nothing a check can see.
+        package var stillSteps: Set<String> {
+            guard let model else { return [] }
+            let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
+            let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
+            let positions = Set(model.fields.indices.filter { model.fields[$0].storage == .position }.map(FieldID.init))
+            func still(_ body: [Stmt]) -> Bool {
+                body.allSatisfy { statement in
+                    switch statement {
+                    case .assign(let field, _, _): positions.contains(field)
+                    case .send: false
+                    case .branch(_, let then, let otherwise, _): still(then) && still(otherwise)
+                    case .when, .assertion, .local, .pick: true
+                    }
+                }
+            }
+            func authored(_ body: [Stmt]) -> [Stmt] {
+                guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
+                return Array(body.dropFirst())
+            }
+            return Set(methods.compactMap { name, actions in actions.allSatisfy { still(authored($0.body)) } ? name : nil })
+        }
+
         /// Authored member ordinal to checked claim index, including any preceding member claims.
         package let claimIndices: [Int: Int]
         /// The model's own processes in reading order.

@@ -1595,6 +1595,36 @@ package struct LassoCandidateControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .advanceRoot = _input {
+                try SwiftTLA._authoredStep(_model.`advanceRoot`())
+                return true
+            }
+            if case .answerCycle(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerCycle`(found: _0))
+                return true
+            }
+            if case .answerPrefix(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerPrefix`(found: _0))
+                return true
+            }
+            if case .answerContinuation(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerContinuation`(found: _0))
+                return true
+            }
+            if case .advancePrefix = _input {
+                try SwiftTLA._authoredStep(_model.`advancePrefix`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1871,7 +1901,6 @@ package struct LassoCandidateControl {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1896,7 +1925,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("f9b36f7f09246379385c1578c40fae9d96a3558089abbbc32f05c60a73a59cf6", _build, [])
+        return ("2f27b3458635dbca0dcfe5d553c78ad9efcc8b2a4016502b6df0ac631b030057", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
