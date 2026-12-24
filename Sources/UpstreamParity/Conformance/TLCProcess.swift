@@ -892,12 +892,21 @@ extension TLCProcessRequest {
 extension TLAModuleBundle {
   /// TLC evaluates `A \cdot B` only with `-Dtlc2.tool.impl.Tool.cdot=true`. tlaplus/Examples' own CI sets the property
   /// for every module that uses `\cdot` (`.github/scripts/tla_utils.py`), and the specs that use it assume it is set.
-  /// A `\cdot` after `\*` on its line is a comment. Block comments are not read, so one there sets the flag too.
+  /// `\cdot` inside a comment, `(* ... *)` (which nests) or after `\*`, does not count.
   var usesActionComposition: Bool {
     files.contains { file in
-      file.tla.split(separator: "\n").contains { line in
-        (line.range(of: "\\*").map { line[..<$0.lowerBound] } ?? line[...]).contains("\\cdot")
+      var depth = 0
+      var code = ""
+      var rest = Substring(file.tla)
+      while let first = rest.first {
+        if rest.hasPrefix("(*") { depth += 1; rest = rest.dropFirst(2); continue }
+        if depth > 0, rest.hasPrefix("*)") { depth -= 1; rest = rest.dropFirst(2); continue }
+        if depth == 0, rest.hasPrefix("\\*") { rest = rest.drop { $0 != "\n" }; continue }
+        if depth == 0 { code.append(first) }
+        rest = rest.dropFirst()
       }
+      return code.contains("\\cdot")
     }
   }
+
 }
