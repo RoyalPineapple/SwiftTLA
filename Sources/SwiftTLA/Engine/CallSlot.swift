@@ -819,6 +819,24 @@ struct CallSlot {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CallSlot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`begin`(at: _0))
+                return true
+            }
+            if case .receive(let _0, let _1, let _2) = _input {
+                try SwiftTLA._authoredStep(_model.`receive`(from: _0, recipient: _1, value: _2))
+                return true
+            }
+            if case .remove = _input {
+                try SwiftTLA._authoredStep(_model.`remove`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -905,7 +923,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("8a3cd04bc90980086de66b7feae667f15f292d23e8e99537c741ca2ef98fe7b7", _build, [])
+        return ("45c1bb86684dcb996379b823f01b2538879d111fcd5249aca7f76314542eb999", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
