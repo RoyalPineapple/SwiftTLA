@@ -2704,9 +2704,18 @@ struct SystemScheduling {
             []
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+        public static func _heldSaid(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2719,12 +2728,7 @@ struct SystemScheduling {
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout SystemScheduling)
             -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return _heldStep(&_model) {
-                try $0._systemInsideSteps(_turn).map {
-                    ($0.member, $0.requests)
-                }
-            }
+            false
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3196,7 +3200,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("235cd92f89f5172c276cea96477099b99e406d5d7f9cabba51fc611ec8676096", _build, [])
+        return ("d3ccb2dc0eb8679cab033a90877e81bc2b4e37746c212e60d1264b86ab284312", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1879,9 +1879,18 @@ package struct StronglyConnectedComponents {
             []
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+        public static func _heldSaid(_ _model: StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2151,7 +2160,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("da5eaf208d2620cacfe02b975fc6bde07cee2a1a63dedf25534a3e548893668d", _build, [])
+        return ("af084346b101783603960285a350f411a11938570acc147a92777e7b0f21dd87", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -177,3 +177,31 @@ struct TwoGates {
         outputs.second()
     }
 }
+
+/// A process that waits for the door by returning `.pending`, as the guide's handoff does: waiting changes nothing.
+@TLAModel
+struct Doorman {
+    fileprivate(set) var knocks = 0
+    fileprivate(set) var open = false
+    fileprivate(set) var entered = false
+
+    @Action mutating func knock() throws {
+        try #when(knocks < 3)
+        knocks += 1
+    }
+
+    @Action mutating func openDoor() throws {
+        try #when(!open)
+        open = true
+    }
+
+    @Process private static func run() async throws {
+        try await enter()
+    }
+
+    @Step private mutating func enter() -> Progress<Void> {
+        guard open else { return .pending }
+        entered = true
+        return .completed()
+    }
+}

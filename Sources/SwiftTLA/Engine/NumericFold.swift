@@ -1366,9 +1366,18 @@ package struct NumericFold {
             []
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+        public static func _heldSaid(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1554,7 +1563,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("05bc746cc3a939793341898eba2e9617a8db818fb29068d69750a49ddfb44952", _build, [])
+        return ("474350c46f6fc32230820e4b31fa7aa7730f405d43c30a2d7db505759235ef78", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

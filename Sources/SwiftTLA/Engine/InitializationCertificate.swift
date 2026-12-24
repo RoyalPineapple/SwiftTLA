@@ -1729,9 +1729,18 @@ package struct InitializationCertificate {
             []
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+        public static func _heldSaid(_ _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1930,7 +1939,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("e8fabee5a0e9139a24bf6229505d8236bd14a60c53a607374cc54482b10921b7", _build, [])
+        return ("64119203c85ecdac8e1828b2787563a330fa5f1587c4958218b23a69187b8da3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

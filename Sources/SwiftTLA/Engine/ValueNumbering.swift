@@ -2290,9 +2290,18 @@ package struct ValueNumbering {
             []
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+        public static func _heldSaid(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2554,7 +2563,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("acb9bed7df0994bcdac2e23608cceb04f9d6f91e119eca0c7157d3eaa086cff8", _build, [])
+        return ("ec07037412a246a55597e92f1d175632d7d17d6878bcafa2e3b2dbd04976720d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

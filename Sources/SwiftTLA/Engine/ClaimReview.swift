@@ -1014,9 +1014,18 @@ struct ClaimReview {
             }()
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+        public static func _heldSaid(_ _model: ClaimReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            !_model._swiftTLAOutputs._said.isEmpty
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1024,17 +1033,12 @@ struct ClaimReview {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ClaimReview) -> Self {
-            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: []))
+            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ClaimReview)
             -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return _heldStep(&_model) {
-                try $0._systemInsideSteps(_turn).map {
-                    ($0.member, $0.requests)
-                }
-            }
+            false
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ClaimReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1865,7 +1869,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("97b614b5d8e0ca39f090e8333f683cc1106230fc8032bc45ed561d7072eebef4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("2c24cdc80bde97d59231ad87ca4436f6d6c19e9db3db2dbaff0cc96ff952b0a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

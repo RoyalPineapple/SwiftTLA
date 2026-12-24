@@ -1041,9 +1041,18 @@ package struct WitnessSelection {
             []
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+        public static func _heldSaid(_ _model: WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1056,12 +1065,7 @@ package struct WitnessSelection {
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout WitnessSelection)
             -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return _heldStep(&_model) {
-                try $0._systemInsideSteps(_turn).map {
-                    ($0.member, $0.requests)
-                }
-            }
+            false
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1185,7 +1189,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("aa94a8e267652822671605a5a4420be3d18631401386f7f8b1d2c93d236293db", _build, [])
+        return ("534283aa62fd7c35286e5faefedb70373602f1db8d1ce5abcb82d2f1ec3cd28f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

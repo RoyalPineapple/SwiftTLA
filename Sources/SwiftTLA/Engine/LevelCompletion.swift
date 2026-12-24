@@ -1063,9 +1063,18 @@ struct LevelCompletion {
             []
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+        public static func _heldSaid(_ _model: LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1078,12 +1087,7 @@ struct LevelCompletion {
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LevelCompletion)
             -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return _heldStep(&_model) {
-                try $0._systemInsideSteps(_turn).map {
-                    ($0.member, $0.requests)
-                }
-            }
+            false
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1245,7 +1249,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("9c8709f81ca00e2ac04a3c94d1edf382cb44d6a8a216050542539055e4c6350f", _build, [])
+        return ("ab471acdccc1331b241d878c1dfa4ebca874cb8f37c91bfdec88f561866a6b21", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

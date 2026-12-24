@@ -14,7 +14,9 @@ extension SwiftEmitter {
         var stored = ""
         for field in hidden {
             if field.declaration.origin == .compiler && field.declaration.name == TransitionEffectCall.root {
-                stored += ", \(variable(field.id)): []"
+                // What the struct's last step said, as the check's state after that step holds it.
+                stored += model.effectsType == nil ? ", \(variable(field.id)): []"
+                    : ", \(variable(field.id)): _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)"
             } else if field.id == counter, locatesPosition {
                 stored += ", \(variable(field.id)): Self._authoredLocation(_model._swiftTLAPosition)"
             } else {
@@ -36,7 +38,10 @@ extension SwiftEmitter {
 
     func heldSource(fields: String, stored: String, turns: Int, inPlace: Bool) -> String {
         let type = model.typeName
-        let configuration = program.layout.parameters.isEmpty ? "" : ", configuration: Configuration("
+        // The struct's configuration passed `Configuration`'s checks when the model started, so they cannot fail here.
+        // An authored configuration's initializer throws only when it has checks.
+        let checks = model.authoredHeader?.configuration == nil || !model.constrainedConfigurationFields.isEmpty
+        let configuration = program.layout.parameters.isEmpty ? "" : ", configuration: \(checks ? "try! " : "")Configuration("
             + program.layout.parameters.map { "\($0.reference.name): _model.`\($0.reference.name)`" }.joined(separator: ", ") + ")"
         let numbers = turns == 0 ? "[]" : "Array(1...\(turns))"
         let fast = inPlace ? """
@@ -46,6 +51,16 @@ extension SwiftEmitter {
                 return false
             }
             """ : ""
+        // A model with no inside steps or no inputs takes none: the slow path would never run.
+        let take = turns == 0 ? "false" : """
+            \(fast)
+            return _heldStep(&_model) { try $0._systemInsideSteps(_turn).map { ($0.member, $0.requests) } }
+            """
+        // An `Action` with no case is never passed, and the body of a function taking one is empty.
+        let modeled = Set(model.api.actions.map(\.swiftIdentifier))
+        let uninhabited = !model.surface.actionCases.values.contains { !modeled.contains($0.identifier) }
+        let apply = !model.api.actions.isEmpty ? "_heldStep(&_model) { try $0._systemSteps(for: _input) }"
+            : uninhabited ? "" : "false"
         var says = ""
         if let effects = model.effectsType {
             says = """
@@ -72,9 +87,18 @@ extension SwiftEmitter {
                 \(outputs)
             }
             @_documentation(visibility: internal)
-            public mutating func _liveRunHeld(_ _action: Action, committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+            public static func _heldSaid(_ _model: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                \(model.effectsType == nil ? "false" : "!_model._swiftTLAOutputs._said.isEmpty")
+            }
+            @_documentation(visibility: internal)
+            public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                _execution == _other._execution
+            }
+            @_documentation(visibility: internal)
+            public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                               deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                try SwiftTLA._runHeld(&self, input: _action, committed: &_committed, deliver: _deliver)
+                try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
             }
             """
         return """
@@ -88,12 +112,11 @@ extension SwiftEmitter {
             @_documentation(visibility: internal)
             public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout \(type))
                 -> SwiftTLA.TLAValue.BooleanLiteralType {
-                \(fast)
-                return _heldStep(&_model) { try $0._systemInsideSteps(_turn).map { ($0.member, $0.requests) } }
+                \(take)
             }
             @_documentation(visibility: internal)
             public static func _heldApply(_ _input: Action, on _model: inout \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                _heldStep(&_model) { try $0._systemSteps(for: _input) }
+                \(apply)
             }
             @_documentation(visibility: internal)
             public static func _heldIsQuiet(_ _model: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
