@@ -1529,11 +1529,10 @@ extension SwiftEmitter {
         """
     }
 
-    /// `read` on `_model`. A claim that asks `isEnabled(.action(...))` or `isEnabled(.next)` gets the machine's answer for
-    /// the same state.
+    /// `read` on `_model`. A claim that asks `isEnabled(.action(...))` gets the machine's answer for the same state.
     private func authoredModelValue(_ read: String, needsEnabledness: Bool, machine: String) -> String {
         !needsEnabledness ? read : "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
-            + "try \(machine).isEnabled(_action) }, next: { try !\(machine).enabledActions().isEmpty }) { \(read) }"
+            + "try \(machine).isEnabled(_action) }) { \(read) }"
     }
 
     /// The author's `Position` for each location each process can stand at: a step or `.finished`.
