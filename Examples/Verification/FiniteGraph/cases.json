@@ -3873,6 +3873,88 @@
       "timeoutSeconds": 120
     },
     {
+      "id": "byzpaxos-pconproof",
+      "sourceModel": "byzpaxos-pconproof",
+      "scenario": "published",
+      "module": "byzpaxos-consensus/PConProof.tla",
+      "configuration": "byzpaxos-consensus/PConProof.cfg",
+      "imports": [
+        "byzpaxos-consensus/VoteProof.tla",
+        "byzpaxos-consensus/Consensus.tla",
+        "loop-invariance/FiniteSetTheorems.tla",
+        "boulanger/TLAPS.tla",
+        "kvsnap/Functions.tla",
+        "loop-invariance/WellFoundedInduction.tla",
+        "loop-invariance/NaturalsInduction.tla",
+        "kvsnap/Folds.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "PConProof",
+          "importedModule": "VoteProof"
+        },
+        {
+          "importingModule": "PConProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "Consensus"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "WellFoundedInduction",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byzpaxos/PConProof.tla",
+        "sha256": "c78bd085b8e5ec696034d8a259d6d00df1576cf6c553c2c0d89a78d3198fe659"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "c78bd085b8e5ec696034d8a259d6d00df1576cf6c553c2c0d89a78d3198fe659",
+      "cfgSHA256": "2a7babeb2de479796d6dd1eb4b27197f438024216f14e2389a2f5541ac680096",
+      "timeoutSeconds": 3600
+    },
+    {
       "id": "ap-german-control",
       "sourceModel": "ap-german-control",
       "scenario": "Upstream",
@@ -6242,6 +6324,114 @@
       },
       "moduleSHA256": "ee222e8a5a7defc2d449ec30ee24053036560b6b7f1107ab2ab115427fb53af0",
       "cfgSHA256": "f4360ba2e532bbecbaf05a13047bad4f1afb6a05ad90f0ad0747c1d3cf8ba563",
+      "timeoutSeconds": 3600
+    },
+    {
+      "id": "simplifiedfastpaxos-fastpaxos",
+      "sourceModel": "simplifiedfastpaxos-fastpaxos",
+      "scenario": "FastPaxos",
+      "module": "simplified-fast-paxos/FastPaxos.tla",
+      "configuration": "simplified-fast-paxos/FastPaxos.cfg",
+      "imports": [
+        "simplified-fast-paxos/Paxos.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "FastPaxos",
+          "importedModule": "Paxos"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SimplifiedFastPaxos/FastPaxos.tla",
+        "sha256": "a02b8b22a53640ad5184b0c6cc7484f2aeb5ce5f91c1b05c4753bf4909446687"
+      },
+      "exploration": {
+        "maximumStateLimit": 4000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "a02b8b22a53640ad5184b0c6cc7484f2aeb5ce5f91c1b05c4753bf4909446687",
+      "cfgSHA256": "23b65559fc120ae9bda1ee97148677505d293ec77016083852b9006e0f0c6c16",
+      "timeoutSeconds": 3600
+    },
+    {
+      "id": "transitive-closure",
+      "sourceModel": "transitive-closure",
+      "scenario": "TransitiveClosure",
+      "comparisonMode": "assumptions-only",
+      "assumptionExpectation": "satisfied",
+      "module": "transitive-closure/TransitiveClosure.tla",
+      "configuration": "transitive-closure/TransitiveClosure.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/TransitiveClosure/TransitiveClosure.tla",
+        "sha256": "c84ff1f8cd40e03953ff190cc2708359ec139268d035df31d7dd701ba26ffddb"
+      },
+      "exploration": {
+        "maximumStateLimit": 1,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "c84ff1f8cd40e03953ff190cc2708359ec139268d035df31d7dd701ba26ffddb",
+      "cfgSHA256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "timeoutSeconds": 1800
+    },
+    {
+      "id": "huang",
+      "referenceCommunityModules": true,
+      "sourceModel": "huang",
+      "scenario": "Huang",
+      "module": "huang/Huang.tla",
+      "configuration": "huang/Huang.cfg",
+      "imports": [
+        "yoyo/SequencesExt.tla",
+        "kvsnap/Folds.tla",
+        "kvsnap/Functions.tla",
+        "die-hardest/FiniteSetsExt.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "Huang",
+          "importedModule": "SequencesExt"
+        },
+        {
+          "importingModule": "Huang",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "FiniteSetsExt"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Functions"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Huang/Huang.tla",
+        "sha256": "4d42886bd6e5b42346611c254d209fbfb9ea102b058f98d9857f3567c004950c"
+      },
+      "exploration": {
+        "maximumStateLimit": 10000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "4d42886bd6e5b42346611c254d209fbfb9ea102b058f98d9857f3567c004950c",
+      "cfgSHA256": "6a92c263b04a68fd728b7e8efb8c6507173811ffd04b3bdb84ee0842a53e71dd",
       "timeoutSeconds": 3600
     },
     {

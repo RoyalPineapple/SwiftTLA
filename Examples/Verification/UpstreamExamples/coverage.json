@@ -1236,7 +1236,7 @@
       "path": "specifications/byzpaxos",
       "name": "Byzantizing Paxos by Refinement",
       "audit": "reference update pending validation",
-      "gap": "Changed reference inputs require fresh comparisons. See the configuration rows for remaining coverage.",
+      "gap": "Changed reference inputs require fresh comparisons. BPConProof.cfg is not ported: SwiftTLA cannot declare the TLA+ variable name 2avSent, because a declaration name cannot start with a digit. Its state space is also unbounded, because the fake acceptor can forge any of 2,316 messages and bmsgs can hold any subset of them. Native machines cannot hold an optional of a plain enum, so PConProof keeps the model value None as an enum case.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -1259,7 +1259,9 @@
           "path": "specifications/byzpaxos/PConProof.tla",
           "role": "configured root",
           "reason": "The configuration binds two values, three acceptors, all four majority quorums, ballots 0 through 2, and None. It selects Spec, TypeOK, PAccInv, P1bInv, P1cInv, and P2aInv. Deadlock checking remains enabled by default.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/byzpaxos/PConProof.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -1303,10 +1305,16 @@
           "module": "specifications/byzpaxos/PConProof.tla",
           "configuration": "specifications/byzpaxos/PConProof.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/byzpaxos/PConProof.swift",
+              "scenario": "published",
+              "caseID": "byzpaxos-pconproof"
+            }
+          ],
           "evidence": []
         },
         {
@@ -4361,16 +4369,16 @@
     {
       "path": "specifications/Huang",
       "name": "Huang's Algorithm",
-      "audit": "Pinned Huang.tla, Huang.cfg, and the published manifest inspected; the sole declared TLC configuration has no Swift implementation or retained parity evidence.",
-      "gap": "Port the direct TLA+ transition relation without changing its state: active, weight, and msgs are total per-process functions, with dyadic-rational weight and in-flight message values. Preserve SendMsg's arbitrary recipient (including the sender), the separate nonleader and leader receive/idle actions, ordered message sequences, the recursive Sum and fold-based TypeOK conservation check, the Safe and Live temporal properties, and the explicit weak-fairness obligations. The configured model binds five distinct model values, selects Spec, TypeOK, Safe, Live, StateConstraint (weight denominator at most 8), Alias for trace presentation, and CHECK_DEADLOCK FALSE. The 40-second upstream manifest runtime is not evidence of native or generated-TLA parity. Resolve the DyadicRationals, SequencesExt, and Functions module dependencies and obtain complete hosted graph/property evidence before crediting this configuration; do not treat the state constraint as an exploration resource limit or infer a deadlock verdict.",
+      "audit": "Pinned Huang.tla, Huang.cfg and the published manifest inspected; Swift port implemented; hosted parity pending.",
+      "gap": "HuangModel ports the direct transition relation: active, weight and msgs are TotalMaps over the five model values, weights are a num/den record reduced as DyadicRationals reduces it, and messages are ordered arrays. SendMsg keeps its arbitrary recipient (including the sender); RcvMsg and Idle are per-worker actions with @Fair(.each), RcvLdr and IdleLdr are @Fair. TypeOK keeps the recursive CHOOSE-based Sum. Live is @LeadsTo(from: terminated). Safe is stated as [](TerminationDetected => Terminated), not upstream's [](TerminationDetected => []Terminated): every step needs an active process or a waiting message, so no step leaves a Terminated state and the two are equivalent on this spec. StateConstraint is a @Constraint; Alias is presentation only and not ported. Hosted native, generated-TLC and upstream-TLC parity are pending.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/Huang/Huang.tla",
           "role": "configured root",
           "reason": "The only published root defines the direct TLA+ state, five action families, dyadic-rational conservation invariant, explicit fairness, Safe and Live temporal checks, a denominator state constraint, and an output-only Alias. It extends DyadicRationals, SequencesExt, and Functions in addition to standard modules.",
-          "implementations": [],
-          "dispositionComplete": false
+          "implementations": ["Sources/UpstreamPorts/Huang/Huang.swift"],
+          "dispositionComplete": true
         }
       ],
       "configurations": [
@@ -4378,10 +4386,10 @@
           "module": "specifications/Huang/Huang.tla",
           "configuration": "specifications/Huang/Huang.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [{"file": "Sources/UpstreamPorts/Huang/Huang.swift", "scenario": "Huang", "caseID": "huang"}],
           "evidence": []
         }
       ],
@@ -6710,14 +6718,16 @@
       "path": "specifications/SimplifiedFastPaxos",
       "name": "Simplified Fast Paxos",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "FastPaxos.cfg is ported as Sources/UpstreamPorts/SimplifiedFastPaxos/FastPaxos.swift (case simplifiedfastpaxos-fastpaxos). Upstream publishes 25,617 states under SYMMETRY PaxosSymmetry. The hosted comparison runs with symmetry off: 3,043,684 states, exact against generated and upstream TLC (run 51464690177 on af204276). Module dispositions and legacy cleanup remain open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/SimplifiedFastPaxos/FastPaxos.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/SimplifiedFastPaxos/FastPaxos.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -6735,10 +6745,16 @@
           "module": "specifications/SimplifiedFastPaxos/FastPaxos.tla",
           "configuration": "specifications/SimplifiedFastPaxos/FastPaxos.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SimplifiedFastPaxos/FastPaxos.swift",
+              "scenario": "FastPaxos",
+              "caseID": "simplifiedfastpaxos-fastpaxos"
+            }
+          ],
           "evidence": []
         },
         {
@@ -9146,8 +9162,8 @@
     {
       "path": "specifications/TransitiveClosure",
       "name": "Transitive Closure",
-      "audit": "pinned source, empty configuration, and published zero-state manifest inspected; implementation and hosted assumption parity pending",
-      "gap": "The sole TLC configuration is empty and checks two ASSUME claims without Init, Next, or a state graph. The first compares TC1, TC2, TC3, and TC4 for every relation over 0..3 nodes; the second compares operator-parameter TC5 with TC1. An equivalent SwiftTLA port must preserve bounded sequence enumeration, relation composition, recursive operator definitions, and the operator-valued TC5 parameter. No Swift implementation or independent native/generated-TLC/upstream-TLC assumption evidence exists; do not substitute a finite transition graph or credit the mathematical definitions from a smaller sample.",
+      "audit": "pinned source, empty configuration and published zero-state manifest inspected; Swift assumption module implemented; hosted assumption parity pending",
+      "gap": "The sole TLC configuration is empty and checks two ASSUME claims without Init, Next or a state graph. TransitiveClosureModel states both over every relation on 1..N for N in 0..3, the full published domain: TC1 (bounded paths), TC2 (repeated composition), TC3 (squaring), TC4 (Warshall, CHOOSE as #choose) and TC5 (the relation passed as a Swift closure). Hosted native, generated-TLC and upstream-TLC assumption verdicts are pending.",
       "sourceAudit": {
         "upstreamCommit": "ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10",
         "configurationEmpty": true,
@@ -9165,8 +9181,8 @@
           "path": "specifications/TransitiveClosure/TransitiveClosure.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
-          "dispositionComplete": false
+          "implementations": ["Sources/UpstreamPorts/TransitiveClosure/TransitiveClosure.swift"],
+          "dispositionComplete": true
         }
       ],
       "configurations": [
@@ -9174,10 +9190,10 @@
           "module": "specifications/TransitiveClosure/TransitiveClosure.tla",
           "configuration": "specifications/TransitiveClosure/TransitiveClosure.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [{"file": "Sources/UpstreamPorts/TransitiveClosure/TransitiveClosure.swift", "scenario": "TransitiveClosure", "caseID": "transitive-closure"}],
           "evidence": []
         }
       ],
