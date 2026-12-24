@@ -1952,7 +1952,7 @@ struct BipartiteMatching {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1983,7 +1983,10 @@ struct BipartiteMatching {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2231,6 +2234,13 @@ struct BipartiteMatching {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(leftCount: Int, rightCount: Int, offsets: [Int], targets: [Int], partner: [Int], owner: [Int], seen: [Int], from: [Int], via: [Int], cursor: [Int], root: Int, current: Int, candidate: Int, walker: Int, gift: Int, failed: Bool) {
         self.leftCount = leftCount
         self.rightCount = rightCount
@@ -2269,7 +2279,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("825a91874edcb8c02b86f03095e29d3d709e5a3e27b4bfb9c5effef849c8e459", _build, [])
+        return ("87a4b3eaa95cf1bb5c11212780a36f09d456ef52ddcfc6f68e49e97eb7cec95b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

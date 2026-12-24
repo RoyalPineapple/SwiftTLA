@@ -19,6 +19,16 @@ public protocol _LinkedComposable: _LinkedModel {
     /// Each link the model declares, in declaration order: link `k` is the model's port `k + 1`, after port 0, its
     /// outputs.
     func _compose(_ wiring: inout _LinkWiring<Self>)
+    /// One of the model's public actions, as its holder sends it.
+    associatedtype _Action
+    /// One of the model's own `@Outputs`, as its holder's `@Outputs(of:)` method takes it.
+    associatedtype _Output
+    /// The model's input for an action its holder sends it.
+    static func _linkedInput(_ action: _Action) -> _Input
+    /// The output, if `said` is one of the model's own outputs, which go to its holder.
+    static func _linkedOutput(_ said: _Said) -> _Output?
+    /// An output in its holder's mailbox, as the export writes it.
+    static func _linkedOutputFormal(_ output: _Output) -> TLAValue
 }
 
 /// The links one model declares, as the checker composes them. Built by the model's `_compose`.
@@ -26,28 +36,45 @@ public protocol _LinkedComposable: _LinkedModel {
 public struct _LinkWiring<Holder: _LinkedComposable> {
     struct Link {
         /// Adds the member, held by `holder`, with its own links, and returns its number.
-        let add: (_ composition: inout LinkedComposition, _ holder: Int) -> Int
+        let add: (_ composition: inout LinkedComposition, _ holder: Int, _ unread: inout [String]) -> Int
         /// What the holder said on this link, as the member's message.
         let carries: (Holder._Said) -> AnyHashable?
     }
 
     var links: [Link] = []
+    /// The roles of links to members the composer cannot read yet: they are not `_LinkedComposable`.
+    var unread: [String] = []
 
     /// Declares the link `role` to `member`, with mailboxes of `capacity`. The holder's `@Outputs(of:)` method `handler`
     /// takes what the member's outbox carries, which `delivers` makes the holder's input; `carries` gives the member's
     /// message for what the holder sends on this link.
     public mutating func link<Member: _LinkedComposable>(
         _ member: Member, role: String, capacity: Int, handler: String,
-        delivers: @escaping (Member._Said) -> Holder._Input?, carries: @escaping (Holder._Said) -> Member._Input?
+        delivers: @escaping (Member._Output) -> Holder._Input, carries: @escaping (Holder._Said) -> Member._Action?
     ) {
         links.append(Link(
-            add: { composition, holder in
-                composition.compose(member, role: role, heldBy: holder, capacity: capacity, outputsHandler: handler) { said in
-                    guard let input = delivers(said) else { preconditionFailure("A member's outbox carries only its outputs.") }
+            add: { composition, holder, unread in
+                composition.compose(member, role: role, heldBy: holder, capacity: capacity, outputsHandler: handler,
+                                    unread: &unread) { said in
+                    guard let output = Member._linkedOutput(said) else {
+                        preconditionFailure("A member's outbox carries only its outputs.")
+                    }
+                    let input = delivers(output)
                     return LinkedMessage(to: holder, LinkedKeyed(input, key: Holder._linkedKey(input)))
                 }
             },
-            carries: { said in carries(said).map { AnyHashable(LinkedKeyed($0, key: Member._linkedKey($0))) } }))
+            carries: { said in
+                carries(said).map(Member._linkedInput).map { AnyHashable(LinkedKeyed($0, key: Member._linkedKey($0))) }
+            }))
+    }
+
+    /// A link to a member the composer cannot read yet. The holder still compiles and runs; the composer names the
+    /// link instead of composing it (`LinkedComposition(composing:)`).
+    public mutating func link<Member, Output, Action>(
+        _ member: Member, role: String, capacity: Int, handler: String,
+        delivers: @escaping (Output) -> Holder._Input, carries: @escaping (Holder._Said) -> Action?
+    ) {
+        unread.append(role)
     }
 }
 
@@ -67,21 +94,25 @@ struct LinkedKeyed<Value>: Hashable {
 
 extension LinkedComposition {
     /// The composition of `top` and every member it links, at any depth, as their own wiring declares them.
-    init<Top: _LinkedComposable>(composing top: Top, inputs: [Top._Input]) {
+    /// Nil while some member, at any depth, is one the composer cannot read yet (`_LinkWiring.unread`).
+    init?<Top: _LinkedComposable>(composing top: Top, inputs: [Top._Input]) {
         self.init(members: [], inputs: inputs.map { AnyHashable(LinkedKeyed($0, key: Top._linkedKey($0))) })
-        compose(top, role: nil, heldBy: nil, capacity: 0, outputsHandler: nil) { _ in
+        var unread: [String] = []
+        compose(top, role: nil, heldBy: nil, capacity: 0, outputsHandler: nil, unread: &unread) { _ in
             preconditionFailure("Nothing is routed out of the system.")
         }
+        guard unread.isEmpty else { return nil }
     }
 
     /// Adds `model` and then its links, depth first, and returns its number. `toHolder` routes what its outbox carries.
     @discardableResult
     mutating func compose<Model: _LinkedComposable>(
         _ model: Model, role: String?, heldBy holder: Int?, capacity: Int, outputsHandler: String?,
-        toHolder: @escaping (Model._Said) -> LinkedMessage
+        unread: inout [String], toHolder: @escaping (Model._Said) -> LinkedMessage
     ) -> Int {
         var wiring = _LinkWiring<Model>()
         model._compose(&wiring)
+        unread += wiring.unread
         let number = members.count
         func member(_ ports: [LinkedPort<Model._Said>]) -> LinkedMember {
             LinkedMember(composable: model, role: role, holder: holder, capacity: capacity, outputsHandler: outputsHandler,
@@ -91,7 +122,7 @@ extension LinkedComposition {
         members.append(member([]))
         var ports: [LinkedPort<Model._Said>] = [holder == nil ? .leaves : .to(.outbox(of: number), toHolder)]
         for link in wiring.links {
-            let linked = link.add(&self, number)
+            let linked = link.add(&self, number, &unread)
             ports.append(.to(.inbox(of: linked)) { said in
                 guard let message = link.carries(said) else { preconditionFailure("A message is said on its own link.") }
                 return LinkedMessage(to: linked, message)
@@ -167,6 +198,19 @@ extension LinkedMember {
 /// The export's spelling of what the macro hands the composer.
 @_documentation(visibility: internal)
 public enum _LinkedFormal {
+    /// A member's output in its holder's mailbox, as the export writes it.
+    public static func delivery<Member: _LinkedComposable>(_ output: Member._Output, from _: Member.Type) -> TLAValue {
+        Member._linkedOutputFormal(output)
+    }
+
+    // swiftlint:disable unavailable_function
+    /// An output of a member the composer cannot read yet: never composed (`_LinkWiring.unread`). Generated holders
+    /// call it, so it cannot be unavailable.
+    public static func delivery<Member, Output>(_ output: Output, from _: Member.Type) -> TLAValue {
+        preconditionFailure("The composer never composes a member it cannot read.")
+    }
+    // swiftlint:enable unavailable_function
+
     static let effectsVariable = "requestedEffects"
 
     /// A model's state: the record of its formal variables.

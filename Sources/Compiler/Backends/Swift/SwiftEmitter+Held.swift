@@ -76,9 +76,11 @@ extension SwiftEmitter {
         // An `Action` with no case is never passed, and the body of a function taking one is empty.
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
         let uninhabited = !model.surface.actionCases.values.contains { !modeled.contains($0.identifier) }
+        // An inside step named as an input is refused the other way, which says why (`inputGuard`).
+        let admits = model.inputActions.count == model.api.actions.count ? "" : "guard _isInput(_input) else { return false }\n"
         let slowApply = "_heldStep(&_model) { try $0._systemSteps(for: _input) }"
         let direct = inPlaceInputs()
-        let apply = !model.api.actions.isEmpty ? (direct.isEmpty ? slowApply : """
+        let apply = !model.api.actions.isEmpty ? admits + (direct.isEmpty ? "return " + slowApply : """
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
                 \(direct.joined(separator: "\n"))
                 return nil
@@ -120,7 +122,7 @@ extension SwiftEmitter {
                 _execution == _other._execution
             }
             @_documentation(visibility: internal)
-            public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+            public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                               committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                               deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
