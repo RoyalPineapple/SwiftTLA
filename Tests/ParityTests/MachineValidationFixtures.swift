@@ -37,8 +37,7 @@ struct CollidingReachabilityMachine: StateMachine {
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
         try base.matchedReachabilityProperties(checking: checking)
     }
-    func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>) throws
-        -> [Property: RefinementFailure<Snapshot, Action>] { [:] }
+    func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func successors() throws -> [(action: Action, machine: Self)] {
         try base.successors().map { ($0.action, Self(base: $0.machine)) }
     }
