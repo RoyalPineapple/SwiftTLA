@@ -692,6 +692,7 @@ Rules
 - On an action with parameters, plain `@Fair` is one promise for the whole action: if `deliver` stays possible, some `deliver` happens. That could be `deliver(to: 1)` every time while `deliver(to: 2)` waits forever. `@Fair(.each)` makes a separate promise foreach value in the parameter’s domain, so every recipient that can be delivered to eventually is. Use it when each argument stands for someone who must not be starved.
 - A mark covers one action, step or process. To promise something about a group, like “one of `send` or `retry` keeps happening”, declare a `@Fairness` property on the model that lists them.
 - Wires need no fairness annotation: every queued delivery is fair, and the runtime owns that promise.
+- `@Fair(.strong)` can't cover a step that sends to another model’s mailbox, with `$member.send` or an awaited linked call. Another sender can take the freed room each time, so the runtime keeps only weak fairness there, and the compiler refuses the mark. Sending your own outputs to your holder is fine.
 - When a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests `@Fair`.
 
 Example
@@ -731,7 +732,6 @@ Rules
 - A stop is a finding only when some process has not finished and no step can run. A model with no process never stops this way, and a finished process is never stuck.
 - Pass `configuration:` for a model with inputs, and `maximumStates:` to change the limit (one million by default).
 - `failing: \.c` names a claim you expect to fail, such as a defect a test keeps on purpose. The claim is checked, and the test passes when it is violated (or, for `@Reachable`, not reached) and everything else holds. The report still shows the failure.
-- `view: \.v` searches by a `@StateView`: two states with the same view count as one. The result covers only the states the view keeps, so it is not a proof about the rest.
 - `fairness: \.g` assumes a `@Fairness` group instead of the model's own fairness.
 - `#check` returns the full report: the outcome (`.held`, `.violated(claim)`, `.stopped`, `.crashed`, `.stateLimitReached` or `.undetermined`), each claim’s result, the counts (`distinctStates`, `transitions`, `depth`), the trace to a finding as numbered steps (each step’s action, its arguments and the state after it), and the witnesses that reach each `@Reachable` claim. A test asserts on the report with `#expect`. A finding already fails the test; the report still comes back.
 - The outcome says what you actually know: **held** (every reachable state seen, every checked claim true), **state limit reached** (bounded, so not a proof), or a finding with its trace, which you can replay through the same `send` your app uses.

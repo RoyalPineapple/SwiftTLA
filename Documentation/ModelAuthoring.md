@@ -517,6 +517,11 @@ infinitely often.
   `preserving:`, a rule quantified over a method parameter, a projection
   that is not one model property, or a selectable profile
   (`.excluding([...])`).
+- Strong fairness is refused for a step that can send to another model's
+  mailbox (a `$member.send` or an awaited linked call), whether the mark is
+  on the step's action, its process, the model or a `.strong` rule. That
+  model runs on its own actor, so another sender can take the freed room each
+  time, and the runtime keeps only weak fairness for the step. Use `@Fair`.
 
 The compiler rejects a `fairness:` argument on `@Action` or `@Process`. It
 also rejects a `@Fairness` property that only restates the fairness of the

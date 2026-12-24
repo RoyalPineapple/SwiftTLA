@@ -112,6 +112,7 @@ for diagnostic in result.diagnostics {
     print(diagnostic)
     refused += 1
 }
+for warning in result.warnings { print(warning) }
 // Independent models can share a formal name, as the fairness variants of a spec do.
 // Keep them in separate plugin folders. A refinement needs an unambiguous module beside it.
 let groups = Dictionary(grouping: result.declarations) { $0.model.name.tla ?? $0.model.name.swift }

@@ -29,8 +29,9 @@ struct Member {
     var requirements: [String: String] = [:]
     /// Invocations whose required link is bound by an enclosing model.
     var pendingCalls: [LinkedCalls.Invocation] = []
-    /// Every queue in its state, at any depth: the path through its record, and the room.
-    var queues: [(path: [Int], room: Int)] = []
+    /// Every queue in its state, at any depth: the path through its record, the room, and for a mailbox of another
+    /// model, that model as this one's code names it.
+    var queues: [(path: [Int], room: Int, link: String?)] = []
     /// What its actions say and its owned members' outputs cause, for the loop check of a model holding it.
     let outputGraph: OwnedOutputGraph
 

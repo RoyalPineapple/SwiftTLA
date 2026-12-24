@@ -210,7 +210,7 @@ A check covers the starts, the configuration and the state limit it was given, a
 | `.stateLimitReached` | "The search stopped with work left." Nothing is established. |
 | `.undetermined(claim)` | "The search finished, but the checker could not decide this claim." |
 
-A `@Reachable` claim is `.reached` when the search reached it, with its trace in `witnesses`; one the finished search did not reach is `.notReached` and does not change the outcome. Claims that `claims:` left out establish nothing. A `@StateView` merges snapshots it treats as the same, so a result over those representatives can miss a difference that matters to your rule. Constraints and fairness limit what was explored: the report lists both.
+A `@Reachable` claim is `.reached` when the search reached it, with its trace in `witnesses`; one the finished search did not reach is `.notReached` and does not change the outcome. Claims that `claims:` left out establish nothing. Constraints and fairness limit what was explored: the report lists both.
 
 ## Next steps
 
