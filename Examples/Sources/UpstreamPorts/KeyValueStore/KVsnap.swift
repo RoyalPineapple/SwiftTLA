@@ -237,10 +237,10 @@ package struct KVsnapModel {
 
     @TLAName("START")
     @Step private mutating func start(_ id: Transaction) throws {
-        tx.insert(id)
-        snapshotStore[id] = store
         let reads = try #oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
         let writes = try #oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
+        tx.insert(id)
+        snapshotStore[id] = store
         readKeys[id] = reads
         writeKeys[id] = writes
     }

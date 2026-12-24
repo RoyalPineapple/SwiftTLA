@@ -490,10 +490,6 @@ extension DeclarationGateTests {
                 }
 
                 @Action mutating func begin() throws { try add(1) }
-                @Action mutating func rollback() throws {
-                    if value == 0 { value = 1 }
-                    try add(value)
-                }
                 @Action mutating func fork() throws {
                     let n = try #oneOf([1, 2])
                     value = n
