@@ -395,7 +395,7 @@ package struct LiveExecution {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -893,6 +893,14 @@ package struct LiveExecution {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .begin(inDomain: let _inDomain_2) = _input {
+                return _model._swiftTLADomain_begin_0(contains: _inDomain_2)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1343,6 +1351,31 @@ package struct LiveExecution {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`begin`(inDomain: _0))
+                return true
+            }
+            if case .commit = _input {
+                try SwiftTLA._authoredStep(_model.`commit`())
+                return true
+            }
+            if case .finish = _input {
+                try SwiftTLA._authoredStep(_model.`finish`())
+                return true
+            }
+            if case .fail = _input {
+                try SwiftTLA._authoredStep(_model.`fail`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1588,7 +1621,6 @@ package struct LiveExecution {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1621,7 +1653,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("1ddf71bd1b3305a1df9ea5102cf107dc81efbfe698e35d9cd83089f1833af514", _build, [])
+        return ("4f1705790b9d6a04d0a14a071b087ab43a03860348c069adc5b09270121dd93c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1650,23 +1682,6 @@ package struct LiveExecution {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LiveExecution", "78398a0bf70c0352")
-    }
-
-    func _swiftTLAChecks_begin(inDomain: @autoclosure () -> Bool) throws {
-        let inDomain = inDomain()
-        try SwiftTLA._when(phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit, "phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit does not hold")
-    }
-
-    func _swiftTLAChecks_commit() throws {
-        try SwiftTLA._when(phase == .running && committed < stepLimit, "phase == .running && committed < stepLimit does not hold")
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(phase == .running, "phase == .running does not hold")
-    }
-
-    func _swiftTLAChecks_fail() throws {
-        try SwiftTLA._when(phase == .running, "phase == .running does not hold")
     }
 }
 

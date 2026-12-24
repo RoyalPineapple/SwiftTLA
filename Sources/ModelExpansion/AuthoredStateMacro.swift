@@ -255,10 +255,11 @@ extension FormalNameExpansion {
 
     static func isModelStruct(_ syntax: Syntax?) -> Bool { isTLAModelStruct(syntax) }
 
-    /// A model method may be written `throws`, which the model is read without. A thrown type or `rethrows` is refused.
+    /// A model method may be written `throws` or `throws(Refusal)`, which the model is read without. Another thrown
+    /// type or `rethrows` is refused.
     private static func throwsPlainlyOrNot(_ function: FunctionDeclSyntax) -> Bool {
         guard let thrown = function.signature.effectSpecifiers?.throwsClause else { return true }
-        return thrown.type == nil && thrown.throwsSpecifier.tokenKind == .keyword(.throws)
+        return thrown.throwsSpecifier.tokenKind == .keyword(.throws) && SourceDeclarationTypes.throwsRefusal(thrown)
     }
 
     private static func hasAuthoredModelOwner(_ context: some MacroExpansionContext) -> Bool {

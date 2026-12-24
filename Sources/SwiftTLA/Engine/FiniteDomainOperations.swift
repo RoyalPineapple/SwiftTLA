@@ -413,7 +413,7 @@ package struct FiniteDomainOperations {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -968,6 +968,14 @@ package struct FiniteDomainOperations {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .draw(choice: let _choice_13) = _input {
+                return _model._swiftTLADomain_draw_0(contains: _choice_13)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1424,6 +1432,39 @@ package struct FiniteDomainOperations {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin = _input {
+                try SwiftTLA._authoredStep(_model.`begin`())
+                return true
+            }
+            if case .enumerate = _input {
+                try SwiftTLA._authoredStep(_model.`enumerate`())
+                return true
+            }
+            if case .finishEnumeration = _input {
+                try SwiftTLA._authoredStep(_model.`finishEnumeration`())
+                return true
+            }
+            if case .draw(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`draw`(choice: _0))
+                return true
+            }
+            if case .finishSample = _input {
+                try SwiftTLA._authoredStep(_model.`finishSample`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1695,7 +1736,6 @@ package struct FiniteDomainOperations {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1728,7 +1768,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("4c12c44d408dca986c5de49026f7a9ceda3afd8c6173674407b24bcb4211eb8e", _build, [])
+        return ("547a519d23ad5657b10ea4529480932e635f5dae38d6dc649caa37bc6589f9ba", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1757,32 +1797,6 @@ package struct FiniteDomainOperations {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("FiniteDomainOperations", "f40c18b0bf3c9bca")
-    }
-
-    func _swiftTLAChecks_begin() throws {
-        try SwiftTLA._when(phase == .start, "phase == .start does not hold")
-    }
-
-    func _swiftTLAChecks_enumerate() throws {
-        try SwiftTLA._when(phase == .enumerating && rank < cardinality, "phase == .enumerating && rank < cardinality does not hold")
-    }
-
-    func _swiftTLAChecks_finishEnumeration() throws {
-        try SwiftTLA._when(phase == .enumerating && rank == cardinality, "phase == .enumerating && rank == cardinality does not hold")
-    }
-
-    func _swiftTLAChecks_draw(choice: @autoclosure () -> Int) throws {
-        let choice = choice()
-        try SwiftTLA._when(phase == .sampling && Self.needsSample(requested: requested, picked: picked.count), "phase == .sampling && Self.needsSample(requested: requested, picked: picked.count) does not hold")
-        try SwiftTLA._when(!picked.contains(choice), "!picked.contains(choice) does not hold")
-    }
-
-    func _swiftTLAChecks_finishSample() throws {
-        try SwiftTLA._when(phase == .sampling && !Self.needsSample(requested: requested, picked: picked.count), "phase == .sampling && !Self.needsSample(requested: requested, picked: picked.count) does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

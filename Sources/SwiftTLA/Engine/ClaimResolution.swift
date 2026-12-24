@@ -154,7 +154,7 @@ struct ClaimResolution {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -536,6 +536,17 @@ struct ClaimResolution {
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ClaimResolution) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .start(violations: let _violations_1, goals: let _goals_3) = _input {
+                return _model._swiftTLADomain_start_0(contains: _violations_1) && _model._swiftTLADomain_start_1(contains: _goals_3)
+            }
+            if case .resolve(reached: let _reached_9, failed: let _failed_11) = _input {
+                return _model._swiftTLADomain_resolve_0(contains: _reached_9) && _model._swiftTLADomain_resolve_1(contains: _failed_11)
+            }
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -935,6 +946,26 @@ struct ClaimResolution {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ClaimResolution) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .start(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`start`(violations: _0, goals: _1))
+                return true
+            }
+            if case .resolve(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`resolve`(reached: _0, failed: _1))
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1032,7 +1063,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("4bd4174a61e92145f4bfd7b472d014073ca13370c318011f006a53141af6de92", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("82c5c133abdf9d77ada316bdc9f3807a273307702e52a7ed1e912b5a423fcd86", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1061,14 +1092,6 @@ struct ClaimResolution {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ClaimResolution", "cf2bfdeb56b5d49a")
-    }
-
-    func _swiftTLAChecks_start(violations: @autoclosure () -> Bool, goals: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(!pending, "!pending does not hold")
-    }
-
-    func _swiftTLAChecks_resolve(reached: @autoclosure () -> Bool, failed: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(pending, "pending does not hold")
     }
 }
 

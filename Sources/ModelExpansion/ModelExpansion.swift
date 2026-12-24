@@ -212,7 +212,6 @@ extension ModelExpansion {
             }
             """
         return [DeclSyntax(stringLiteral: source), record, symmetry, witness]
-            + MovedChecksSyntax.declarations(of: model, header: header, system: system, line: line).map { DeclSyntax(stringLiteral: $0) }
     }
 
     private static func emitMembers(
@@ -656,9 +655,9 @@ extension ModelExpansion {
         if Gate.hasMembers(declaration) {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
             let system = try? WiredSystemSyntax.read(declaration)
-            // The member macro writes the protocol's members for the same answer (`SwiftBackend.linkedModelSource`).
+            // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedModelSource`).
             if linkedModel, system?.holdsOnlyOwned == true {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel {}"))
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedHolderSource`).
             if linkedModel, system?.holdsOnlyLinked == true {
@@ -715,16 +714,26 @@ extension ModelExpansion {
     /// turns its process turns, numbered as the machine numbers them (`_heldTurns`), and what it says is its own
     /// `@Outputs` enum, all on its one link, to its holder. Each step is the author's method on the struct, as the one
     /// runtime takes it (`_heldTake`, `_heldApply`). The most each step says is the gate's count of its sends
-    /// (`Stmt.mostMessages`), so the checker and the actors wait for the same room. Nil for a model this does not cover
-    /// yet: one whose actions return a value to an awaiting caller, or with more than one process.
+    /// (`Stmt.mostMessages`), so the checker and the actors wait for the same room. An action's answer to an awaiting
+    /// caller is not composed yet: a holder that awaits one is not a `_LinkedComposable`, so the composer never reads
+    /// it here. Nil for a model with more than one process.
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> [String]? {
-        guard !Gate.hasMembers(model), checked.diagnostics.isEmpty, let formal = checked.model, checked.processes.count <= 1,
-              checked.processes.allSatisfy({ $0.family == nil }), !formal.actions.contains(where: { $0.result != nil })
+        // A refinement target's machine is no system member (`MacroCompilation.isSystemMember`): it has no `_held*`.
+        guard !Gate.hasMembers(model), !ModelSourceCompiler.isParameterlessRefinementTarget(model), checked.loadsFromStruct,
+              !WiredSystemSyntax.declaresProcedures(model),
+              let formal = checked.model
         else { return nil }
         func most(_ action: Model.Action) -> Int { Stmt.mostMessages(in: action.body).values.reduce(0, +) }
+        // The machine keeps its process's position as `pc`; the export names it as the gate does.
+        let positionName = formal.processes.first.map { process in
+            let field = formal.fields[process.position.index].name
+            return ", position: " + String(reflecting: field.tla ?? field.unescapedSwift)
+        } ?? ""
         let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
         let stepNames = Set(turns.map(\.name.unescapedSwift))
         let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
+        // A model that takes no input has no `Action` to send it: nothing can be linked to it.
+        guard !inputs.isEmpty else { return nil }
         let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
         let turnSends = turns.enumerated().map { "case \($0.offset + 1): SwiftTLA.LinkSlots([\(most($0.element))])" }
         let turnNames = turns.enumerated().map { turn in
@@ -746,7 +755,7 @@ extension ModelExpansion {
         return [
             "public typealias _Input = Machine.Action",
             "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
-            "public typealias _Said = \(says ? "Output" : "Never")",
+            "public typealias _Said = \(says ? "_Outputs.Output" : "Never")",
             "public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType { false }",
             said,
             """
@@ -783,7 +792,7 @@ extension ModelExpansion {
             """
             public var _linkedFormal: SwiftTLA.TLAValue {
                 let _machine = Machine._heldMachine(self)
-                return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+                return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot)\(positionName))
             }
             """,
             "public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }",
@@ -808,14 +817,15 @@ extension ModelExpansion {
             // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
             "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
         ] + (says ? [
-            "public static func _linkedOutput(_ _said: _Said) -> Output? { _said }",
+            // Its outputs are what it says: the author names the `@Outputs` enum.
+            "public static func _linkedOutput(_ _said: _Said) -> _Said? { _said }",
             """
-            public static func _linkedOutputFormal(_ _output: Output) -> SwiftTLA.TLAValue {
+            public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
                 SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
             }
             """
         ] : [
-            "public static func _linkedOutput(_ _said: _Said) -> Swift.Never? { nil }",
+            "public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {}",
             "public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}"
         ])
     }

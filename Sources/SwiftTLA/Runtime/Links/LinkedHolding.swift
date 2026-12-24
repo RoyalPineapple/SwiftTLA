@@ -4,6 +4,11 @@
 /// members onto the author's struct and calls these.
 @_documentation(visibility: internal)
 public enum _LinkedHolding {
+    /// A turn of the model's own process that cannot run from where the process stands.
+    public struct Declined: Error {
+        public init() {}
+    }
+
     /// One message a step sent through a door: the link's role, and the member's action it carries.
     public struct Sent: Sendable {
         public let role: String

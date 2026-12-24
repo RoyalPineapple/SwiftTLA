@@ -89,10 +89,11 @@ struct AccessoryResetPair {
     }
 
     @Action mutating func connect() throws {
+        try #when(hub.powered, "The hub is off")
         try accessory.connect()
     }
 
-    /// The accessory's request reaches the hub inside the connect: a hub without power refuses it, and so the connect.
+    /// The accessory's request reaches the hub inside the connect, which has already checked that the hub has power.
     @Outputs(of: \Self.accessory)
     private mutating func accessorySaid(_ output: Accessory.Output) throws {
         switch output {

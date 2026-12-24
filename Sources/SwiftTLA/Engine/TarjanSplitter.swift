@@ -359,7 +359,7 @@ struct TarjanSplitter {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1186,6 +1186,14 @@ struct TarjanSplitter {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .split(nodes: let ___binder_4_1_20_0_4_0_1_0_s0_3) = _input {
+                return _model._swiftTLADomain_split_0(contains: ___binder_4_1_20_0_4_0_1_0_s0_3)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1330,7 +1338,8 @@ struct TarjanSplitter {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             switch action {
             case .split:
                 return true
@@ -1855,6 +1864,19 @@ struct TarjanSplitter {
             guard _isInput(_input) else {
                 return false
             }
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+                if case .split(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`split`(_0))
+                return true
+            }
+                return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -2006,7 +2028,7 @@ struct TarjanSplitter {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Output
+    public typealias _Said = _Outputs.Output
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -2067,7 +2089,7 @@ struct TarjanSplitter {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2104,11 +2126,11 @@ struct TarjanSplitter {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Output? {
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
         _said
     }
 
-    public static func _linkedOutputFormal(_ _output: Output) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
@@ -2159,7 +2181,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("1c3839a9a7b70a2098a1ebc553a7613bd687dbd3b06a4adfc0a70c58bd46cbdb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8d827a36d65d82face283a003286ef133426e98895276d70c5e50f0585c4b45f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2188,10 +2210,6 @@ struct TarjanSplitter {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("TarjanSplitter", "9068d9812714c4f9")
-    }
-
-    func _swiftTLAChecks_split(_ nodes: @autoclosure () -> Set<Int>) throws {
-        try SwiftTLA._when(!asked, "!asked does not hold")
     }
 }
 

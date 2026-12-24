@@ -260,6 +260,10 @@ package struct BoundedBTree {
         let parentKey = wasLast ? pivot : #choose(from: keysOf[parent]) { key in
             childOf[Index(node: parent, key: key)] == .node(left)
         }
+        switch args {
+        case .entry(let k, _): focus = .node(k < pivot ? left : right)
+        default: try #when(false)
+        }
         if wasLast {
             lastOf[parent] = .node(right)
         } else {
@@ -271,10 +275,6 @@ package struct BoundedBTree {
         keysOf[right] = oldKeys.filter { k in k >= pivot }
         childOf[Index(node: parent, key: pivot)] = .node(left)
         valOf = splitValues(oldKeys, left, right, pivot)
-        switch args {
-        case .entry(let k, _): focus = .node(k < pivot ? left : right)
-        default: try #when(false)
-        }
         phase = .addToLeaf
     }
 
@@ -285,6 +285,10 @@ package struct BoundedBTree {
         let parent = #choose(from: free.subtracting([right])) { _ in true }
         let oldKeys = keysOf[left]
         let pivot = Self.pivotKey(oldKeys)
+        switch args {
+        case .entry(let k, _): focus = .node(k < pivot ? left : right)
+        default: try #when(false)
+        }
         root = parent
         isLeaf[parent] = false
         lastOf[parent] = .node(right)
@@ -294,10 +298,6 @@ package struct BoundedBTree {
         keysOf[right] = oldKeys.filter { k in k >= pivot }
         childOf[Index(node: parent, key: pivot)] = .node(left)
         valOf = splitValues(oldKeys, left, right, pivot)
-        switch args {
-        case .entry(let k, _): focus = .node(k < pivot ? left : right)
-        default: try #when(false)
-        }
         phase = .addToLeaf
     }
 

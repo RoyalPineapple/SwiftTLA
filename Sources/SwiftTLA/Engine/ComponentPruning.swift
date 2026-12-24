@@ -353,7 +353,7 @@ package struct ComponentPruning {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -945,6 +945,17 @@ package struct ComponentPruning {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .partitioned(count: let _count_1) = _input {
+                return _model._swiftTLADomain_partitioned_0(contains: _count_1)
+            }
+            if case .classify(size: let _size_18, verdict: let _verdict_19, remaining: let _remaining_20) = _input {
+                return _model._swiftTLADomain_classify_0(contains: _size_18) && SwiftTLA._authoredDomain([Verdict.`fair`, Verdict.`reducible`, Verdict.`unfair`] as [Verdict]).contains(_verdict_19) && _model._swiftTLADomain_classify_2(contains: _remaining_20)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1418,6 +1429,34 @@ package struct ComponentPruning {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .partitioned(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`partitioned`(count: _0))
+                return true
+            }
+            if case .advance = _input {
+                try SwiftTLA._authoredStep(_model.`advance`())
+                return true
+            }
+            if case .classify(let _0, let _1, let _2) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`classify`(size: _0, verdict: _1, remaining: _2))
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1689,7 +1728,6 @@ package struct ComponentPruning {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1755,7 +1793,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("dabfd92d5a4cfaa93dab3db543c563b71096ca1b1662b86ba3050af2408bfafc", _build, [])
+        return ("26e209f5dc15f60d2e10b91c66512189053834c1edc8740a162ed7ea807a50a1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1784,30 +1822,6 @@ package struct ComponentPruning {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ComponentPruning", "8f2e486ca73f7f24")
-    }
-
-    func _swiftTLAChecks_partitioned(count: @autoclosure () -> Int) throws {
-        let count = count()
-        try SwiftTLA._when(phase == .partition && count <= requested && (count == 0) == (requested == 0), "phase == .partition && count <= requested && (count == 0) == (requested == 0) does not hold")
-    }
-
-    func _swiftTLAChecks_advance() throws {
-        try SwiftTLA._when(phase == .advance, "phase == .advance does not hold")
-    }
-
-    func _swiftTLAChecks_classify(size: @autoclosure () -> Int, verdict: @autoclosure () -> Verdict, remaining: @autoclosure () -> Int) throws {
-        let size = size()
-        let verdict = verdict()
-        let remaining = remaining()
-        try SwiftTLA._when(phase == .component, "phase == .component does not hold")
-        let last = pending.count - 1
-        try SwiftTLA._when(size > 0 && size <= budget[last] - pending[last] + 1
-                    && (pending[last] != 1 || size == budget[last]), "size > 0 && size <= budget[last] - pending[last] + 1 && (pending[last] != 1 || size == budget[last]) does not hold")
-        try SwiftTLA._when(verdict == .reducible ? remaining < size : remaining == 0, "verdict == .reducible ? remaining < size : remaining == 0 does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

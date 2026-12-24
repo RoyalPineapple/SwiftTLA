@@ -240,10 +240,11 @@ extension SwiftEmitter {
             released = "self"
         }
         let effects = model.effectsType ?? "SwiftTLA.NoWiredEffects"
-        // A member whose turns run on its struct stores where its process stands from the struct's `position`, which
-        // those turns move; every other step leaves it as the machine has it.
+        // A member whose struct says where its process stands stores it from the struct's `position`: the struct was
+        // loaded from a machine, and a turn taken on the struct moves it. The holder's machine for the member is only a
+        // template, so its own position can be stale.
         let authoredTurn = try authoredTurnSource()
-        let moved = authoredTurn.isEmpty ? nil : counter(of: 0)?.id
+        let moved = try storesPositionFromStruct() ? counter(of: 0)?.id : nil
         let stored = hidden.map { field in
             ", \(variable(field.id)): " + (field.id == slot?.id ? "[]"
                 : field.id == moved ? "Self._authoredLocation(_model._swiftTLAPosition)" : "_execution.\(variable(field.id))")
@@ -408,7 +409,8 @@ extension SwiftEmitter {
         let cases = model.inputActions.map { "case .\($0.action.swiftIdentifier): return true" }
         let match = cases.isEmpty ? "false" : "switch action {\n" + cases.joined(separator: "\n") + "\ndefault: return false\n}"
         return """
-        private static func _isInput(_ action: Action) -> \(nativeBoolType) {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> \(nativeBoolType) {
             \(match)
         }
         @_documentation(visibility: internal)
@@ -1527,11 +1529,10 @@ extension SwiftEmitter {
         """
     }
 
-    /// `read` on `_model`. A claim that asks `isEnabled(.action(...))` or `isEnabled(.next)` gets the machine's answer for
-    /// the same state.
+    /// `read` on `_model`. A claim that asks `isEnabled(.action(...))` gets the machine's answer for the same state.
     private func authoredModelValue(_ read: String, needsEnabledness: Bool, machine: String) -> String {
         !needsEnabledness ? read : "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
-            + "try \(machine).isEnabled(_action) }, next: { try !\(machine).enabledActions().isEmpty }) { \(read) }"
+            + "try \(machine).isEnabled(_action) }) { \(read) }"
     }
 
     /// The author's `Position` for each location each process can stand at: a step or `.finished`.
@@ -1550,7 +1551,8 @@ extension SwiftEmitter {
             }
             // A member whose turns run on its struct (`_authoredTurn`), and the one runtime (`_heldMachine`), store where
             // the process stands from the struct.
-            let onStruct = try !authoredTurnSource().isEmpty || heldStored() != nil
+            // A member stored from its struct reads it too (`_systemStored`, `storesPositionFromStruct`).
+            let onStruct = try storesPositionFromStruct() || heldStored() != nil
             let back = ordinal == 0 && process.family == nil && Set(positions.map(\.1)).count == positions.count
                 && onStruct ? """
 
@@ -1849,6 +1851,9 @@ extension SwiftEmitter {
         expressionFragments = fragments
         defer { expressionFragments = nil }
         var visitorCases: [String] = []
+        // The in-place input (`_heldApply`, a holder's `_apply`) calls the author's method with the sent arguments, so it
+        // asks the same `@In` membership as the visitor first: the app takes no input the check would refuse.
+        var admitCases: [String] = []
         var replyCases: [String] = []
         var resultTypes: [String] = []
         var formalCases: [String] = []
@@ -1900,6 +1905,12 @@ extension SwiftEmitter {
                 candidatesLoadModel = true
             }
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
+            if !pattern.isEmpty {
+                let checks = try action.bindings.filter { api[$0.binder].isPublic }.map { binding in
+                    try authoredDomain(binding, of: action, loaded: "_model").membership(binder(binding.binder))
+                }
+                admitCases.append("if case \(label) = _input { return \(checks.joined(separator: " && ")) }")
+            }
             let formalName = action.renderedName
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")
             let visitorArguments = invocation.isEmpty ? "" : ", " + invocation.joined(separator: ", ")
@@ -2021,6 +2032,12 @@ extension SwiftEmitter {
         }
         public func isEnabled(_ action: Action) throws -> \(nativeBoolType) {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: \(model.surface.typeName)) -> \(nativeBoolType) {
+            \(admitCases.joined(separator: "\n"))
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in

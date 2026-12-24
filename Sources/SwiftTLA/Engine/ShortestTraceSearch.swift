@@ -489,7 +489,7 @@ package struct ShortestTraceSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1430,6 +1430,12 @@ package struct ShortestTraceSearch {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1641,7 +1647,8 @@ package struct ShortestTraceSearch {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2553,116 +2560,6 @@ package struct ShortestTraceSearch {
         }
     }
 
-    public typealias _Input = Machine.Action
-
-    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
-
-    public typealias _Said = Never
-
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
-    public var _said: [_Said] {
-        get {
-            []
-        }
-        // A model without an `@Outputs` enum says nothing.
-        set {
-        }
-    }
-
-    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
-            try _visit(_turn)
-        }
-    }
-
-    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([1])
-        case 2:
-            SwiftTLA.LinkSlots([0])
-        case 3:
-            SwiftTLA.LinkSlots([1])
-        case 4:
-            SwiftTLA.LinkSlots([0])
-        case 5:
-            SwiftTLA.LinkSlots([0])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
-    }
-
-    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-
-        return SwiftTLA.LinkSlots([0])
-    }
-
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
-    }
-
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
-    }
-
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
-    }
-
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
-    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-        switch _turn {
-        case 1:
-            "admit"
-        case 2:
-            "take"
-        case 3:
-            "scan"
-        case 4:
-            "startTrace"
-        case 5:
-            "extendTrace"
-        default:
-            "\(_turn)"
-        }
-    }
-
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
-        _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
-    }
-
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
-    }
-
     init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int, level: [Int], parent: [Int], parentEdge: [Int], queue: [Int], admitted: Int, head: Int, current: Int, edge: Int, candidate: Int, found: Bool, walker: Int, trace: [Int], traceEdges: [Int]) {
         self.stateCount = stateCount
         self.offsets = offsets
@@ -2703,7 +2600,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("9f87056bfe85c6a41561837d03c9bebccdfec1b2c313771f59f1c79a771443be", _build, [])
+        return ("22fff9fe5dd99a441ca251bf3b3889eb6cd97dd2b2518df5a042d37b92e82f8a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2775,7 +2672,4 @@ extension ShortestTraceSearch {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }
     }
-}
-
-extension ShortestTraceSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

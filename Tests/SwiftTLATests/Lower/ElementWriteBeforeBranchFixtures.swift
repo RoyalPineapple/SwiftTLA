@@ -1,8 +1,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Counts how often each value of `input` occurs, one element a step. Each `tally` adds one to the
-/// count of the next value before a guard and the branches, and both read the element it wrote.
+/// Counts how often each value of `input` occurs, one element a step. Each `tally` checks the next count against
+/// `limit`, then adds one to the count of the next value before the branches, which read the element it wrote.
 /// A count above `limit` disables the step and leaves every variable as it was. A repeat that reaches a count of
 /// three divides by zero, which traps in the authored method, so the tests keep every count of three above `limit`.
 @Fair
@@ -42,9 +42,10 @@ struct ElementWriteBeforeBranch {
     // Swift indexes from 0 and the values start at 1, so the value `v` counts at `counts[v - 1]`.
     @Step private mutating func tally() throws -> Bool {
         if cursor < input.count {
+            // The guard comes before the first write, so it reads the count the write will make.
+            try #when(counts[input[cursor] - 1] + 1 <= limit)
             cursor += 1
             counts[input[cursor - 1] - 1] += 1
-            try #when(counts[input[cursor - 1] - 1] <= limit)
             if counts[input[cursor - 1] - 1] == 1 {
                 firsts += 1
             } else {

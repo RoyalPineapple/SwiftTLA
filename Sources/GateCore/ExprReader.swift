@@ -17,6 +17,11 @@ struct ExprReader {
     /// field i. The model reader swaps the two states afterwards, so the claim reads like an action constraint.
     var readsPrevious = false
     var readsInitialChoices = false
+    /// The macro's one-declaration read can't see a type another file declares, such as a rules enum whose static
+    /// functions a step calls. For the facts that need only the shape of a step (`Gate.DeclarationResult.shapeModel`:
+    /// which fields it writes, where it can refuse), such a call without `try` reads as a placeholder of the type the
+    /// place expects. A call without `try` can't refuse, and its arguments write nothing.
+    var opaqueTypeCalls = false
     var declarationFiles: [SyntaxIdentifier: String] = [:]
     /// The requests on the model's `@Service` properties that the service answers in place, by property and name.
     var requests: [String: [String: Gate.InPlaceRequest]] = [:]
@@ -80,6 +85,7 @@ struct ExprReader {
                     return try construct(family, member.declName.baseName.text, call, &scope)
                 }
             }
+            if let placeholder = opaqueTypeCall(call, scope, expecting: expecting) { return placeholder }
             return try self.call(call, &scope, expecting: expecting)
         }
         if let tuple = node.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first, only.label == nil {
@@ -295,6 +301,55 @@ struct ExprReader {
         let field: FieldID
         let list: Expr
         let value: Expr
+    }
+
+    /// `Type.function(...)`, without `try`, on a type no visible declaration names, as a placeholder value of the
+    /// expected type, when `opaqueTypeCalls` (see there). Nil: read the call as usual.
+    private func opaqueTypeCall(_ call: FunctionCallExprSyntax, _ scope: Scope, expecting: ModelType?) -> Expr? {
+        guard opaqueTypeCalls, let callee = call.calledExpression.as(MemberAccessExprSyntax.self),
+              let base = callee.base?.as(DeclReferenceExprSyntax.self) else { return nil }
+        let name = base.baseName.text
+        guard name.first?.isUppercase == true, name != "Self", enums[name] == nil, records[name] == nil, aliases[name] == nil,
+              scope.reference(name, at: span(base)) == nil else { return nil }
+        var parent = call.parent
+        // A `try` around a `#when` or `#oneOf` marks the macro's refusal, not the call inside it.
+        while let node = parent, !node.is(CodeBlockItemSyntax.self), !node.is(MacroExpansionExprSyntax.self) {
+            if node.is(TryExprSyntax.self) { return nil }
+            parent = node.parent
+        }
+        switch expecting ?? Self.contextType(of: call) {
+        case .bool?: return .bool(false, at: span(call))
+        case .int?: return .int(0, at: span(call))
+        default: return nil
+        }
+    }
+
+    /// The type a place gives the expression `node` by its syntax alone: a test is a `Bool`.
+    private static func contextType(of node: some SyntaxProtocol) -> ModelType? {
+        var current = Syntax(node)
+        // Parentheses around the call give the same place.
+        while let parent = current.parent,
+              parent.is(TupleExprSyntax.self) || parent.is(LabeledExprSyntax.self) && parent.parent?.parent?.is(TupleExprSyntax.self) == true {
+            current = parent
+        }
+        guard let parent = current.parent else { return nil }
+        if let prefix = parent.as(PrefixOperatorExprSyntax.self), prefix.operator.text == "!" { return .bool }
+        if let ternary = parent.as(TernaryExprSyntax.self), ternary.condition.id == current.id { return .bool }
+        if let ternary = parent.as(UnresolvedTernaryExprSyntax.self), ternary.id == current.id { return nil }
+        if parent.is(ConditionElementSyntax.self) { return .bool }
+        if let list = parent.as(ExprListSyntax.self) {
+            // Before operators are folded: `a ? b : c` and `a && b` are lists of elements and operators.
+            let items = Array(list)
+            guard let index = items.firstIndex(where: { $0.id == current.id }) else { return nil }
+            let next = index + 1 < items.count ? items[index + 1] : nil
+            let previous = index > 0 ? items[index - 1] : nil
+            if next?.is(UnresolvedTernaryExprSyntax.self) == true { return .bool }
+            for neighbour in [previous, next].compactMap({ $0?.as(BinaryOperatorExprSyntax.self) })
+            where ["&&", "||"].contains(neighbour.operator.text) { return .bool }
+        }
+        if let infix = parent.as(InfixOperatorExprSyntax.self), let op = infix.operator.as(BinaryOperatorExprSyntax.self),
+           ["&&", "||"].contains(op.operator.text) { return .bool }
+        return nil
     }
 
     func output(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Output? {
@@ -1063,6 +1118,7 @@ struct ExprReader {
     }
 
     private func macro(_ macro: MacroExpansionExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
+        if let picked = scope.picked[macro.id] { return picked }
         guard macro.macroName.text == Vocabulary.choose else {
             throw refuse(macro, "`#\(macro.macroName.text)` is not a value in the subset.")
         }

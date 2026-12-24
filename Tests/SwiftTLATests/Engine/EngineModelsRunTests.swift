@@ -23,14 +23,11 @@ struct EngineModelsRunTests {
         "WitnessSelection": "helpers only; becomes plain functions in the checker model",
         "TemporalPolicy": "helpers only; becomes plain functions in the checker model",
         "CandidateIndex": "helpers only; becomes part of the seen table",
+        "PublicActionVerdict": "helpers only; PublicActionExpectation reads its decision",
         // Nothing in the product runs them yet.
-        "PublicActionVerdict": "tests only; to be deleted",
         "FairGroupSearch": "replaces the liveness loop (map step 7)",
         "TarjanSplitter": "FairGroupSearch member (map step 7)",
         "GroupJudge": "FairGroupSearch member (map step 7)",
-        "LevelCompletion": "parallel workers (map step 11)",
-        "CallRouting": "composition fixture; moves to the tests (map step 1)",
-        "CallSlot": "composition fixture; moves to the tests (map step 1)",
     ]
 
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

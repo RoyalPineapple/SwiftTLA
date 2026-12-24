@@ -317,7 +317,7 @@ package struct ChoiceEnumeration {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -809,6 +809,12 @@ package struct ChoiceEnumeration {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1213,6 +1219,24 @@ package struct ChoiceEnumeration {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .ask = _input {
+                try SwiftTLA._authoredStep(_model.`ask`())
+                return true
+            }
+            if case .endRun = _input {
+                try SwiftTLA._authoredStep(_model.`endRun`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1429,7 +1453,6 @@ package struct ChoiceEnumeration {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1467,7 +1490,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("1730932cd780ea95541ec2ef67f9972882e60176bcef4417a59a65620d7d0b73", _build, [])
+        return ("2a6e0be1855b7c9c0a69f84054b8b9089374adf7c48b792a719052903f517c2b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1496,18 +1519,6 @@ package struct ChoiceEnumeration {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ChoiceEnumeration", "13179eeb8d17a58a")
-    }
-
-    func _swiftTLAChecks_ask() throws {
-        try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]), "phase == .running && Self.offersChoice(count: offered[node - 1]) does not hold")
-    }
-
-    func _swiftTLAChecks_endRun() throws {
-        try SwiftTLA._when(phase == .running && offered[node - 1] == 0, "phase == .running && offered[node - 1] == 0 does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

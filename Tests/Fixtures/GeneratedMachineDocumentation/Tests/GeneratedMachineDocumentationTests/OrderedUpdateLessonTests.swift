@@ -16,8 +16,8 @@ struct OrderedUpdateLessonTests {
         }
     }
 
-    @Test("Two enabled alternatives differ from priority and a late guard refuses the entire step")
-    func priorityAndRollback() throws {
+    @Test("Two enabled alternatives differ from priority and a guard that says no leaves the state unchanged")
+    func priorityAndRefusal() throws {
         var machine = try OrderedUpdateLesson.Machine.makeMachine()
         let before = machine.snapshot
         let choices = try machine.successors(for: .alternatives)
@@ -25,7 +25,7 @@ struct OrderedUpdateLessonTests {
         var stepped = machine
         #expect(throws: GeneratedMachineError.ambiguousAction) { try stepped.step(.alternatives) }
         #expect(stepped.snapshot == before)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "left < right does not hold")) { try machine.send(.refused) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "right < left does not hold")) { try machine.send(.refused) }
         #expect(machine.snapshot == before)
         try machine.send(.priority)
         #expect(machine.state.left == 3 && machine.state.right == 2)

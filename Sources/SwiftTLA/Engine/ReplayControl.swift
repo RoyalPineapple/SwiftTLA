@@ -415,7 +415,7 @@ package struct ReplayControl {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1093,6 +1093,26 @@ package struct ReplayControl {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .answerShape(hasAction: let _hasAction_1) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasAction_1)
+            }
+            if case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasEvidence_7) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matchesArm_8)
+            }
+            if case .answerDispatch(succeeded: let _succeeded_15) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_succeeded_15)
+            }
+            if case .answerConfiguration(matches: let _matches_21) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_21)
+            }
+            if case .answerSnapshot(matches: let _matches_27) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_27)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1691,6 +1711,47 @@ package struct ReplayControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .answerShape(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerShape`(hasAction: _0))
+                return true
+            }
+            if case .answerBranch(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerBranch`(hasEvidence: _0, matchesArm: _1))
+                return true
+            }
+            if case .answerDispatch(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerDispatch`(succeeded: _0))
+                return true
+            }
+            if case .answerConfiguration(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerConfiguration`(matches: _0))
+                return true
+            }
+            if case .answerSnapshot(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerSnapshot`(matches: _0))
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -2039,7 +2100,6 @@ package struct ReplayControl {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2064,7 +2124,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("29a7ea8ed655ccf68c6e9a8163465460e804f40e493c7d3bbdd1debd56ecb16f", _build, [])
+        return ("e7d0d898d8679d3e12469b0fa8563113c519aab0876d78bdf8807fe8d3c71c1e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2093,26 +2153,6 @@ package struct ReplayControl {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ReplayControl", "5333d3cbd4735a79")
-    }
-
-    func _swiftTLAChecks_answerShape(hasAction: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .shape, "phase == .shape does not hold")
-    }
-
-    func _swiftTLAChecks_answerBranch(hasEvidence: @autoclosure () -> Bool, matchesArm: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .branch, "phase == .branch does not hold")
-    }
-
-    func _swiftTLAChecks_answerDispatch(succeeded: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .dispatch, "phase == .dispatch does not hold")
-    }
-
-    func _swiftTLAChecks_answerConfiguration(matches: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .configuration, "phase == .configuration does not hold")
-    }
-
-    func _swiftTLAChecks_answerSnapshot(matches: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .snapshot, "phase == .snapshot does not hold")
     }
 }
 

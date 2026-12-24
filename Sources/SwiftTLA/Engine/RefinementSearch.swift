@@ -654,7 +654,7 @@ package struct RefinementSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1415,6 +1415,20 @@ package struct RefinementSearch {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .answerTransition(allowed: let _allowed_22) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_allowed_22)
+            }
+            if case .answerFairness(holds: let _holds_30) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_holds_30)
+            }
+            if case .answerFairBehavior(exists: let _exists_39) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_exists_39)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -2049,6 +2063,45 @@ package struct RefinementSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .scanInitial = _input {
+                try SwiftTLA._authoredStep(_model.`scanInitial`())
+                return true
+            }
+            if case .scanEdge = _input {
+                try SwiftTLA._authoredStep(_model.`scanEdge`())
+                return true
+            }
+            if case .answerTransition(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerTransition`(allowed: _0))
+                return true
+            }
+            if case .answerFairness(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerFairness`(holds: _0))
+                return true
+            }
+            if case .answerFairBehavior(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerFairBehavior`(exists: _0))
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -2506,7 +2559,6 @@ package struct RefinementSearch {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2531,7 +2583,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("56c6c276ede5ec5d18710d0ab1238435687637ef01fdd489ed41553f54b76841", _build, [])
+        return ("a6a0ecb425501d554268cc2d482942d0c929da1e19c8eb3e3cd292995f638295", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2560,30 +2612,6 @@ package struct RefinementSearch {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("RefinementSearch", "c1a34a6b266956a1")
-    }
-
-    func _swiftTLAChecks_scanInitial() throws {
-        try SwiftTLA._when(phase == .initials, "phase == .initials does not hold")
-    }
-
-    func _swiftTLAChecks_scanEdge() throws {
-        try SwiftTLA._when(phase == .edges, "phase == .edges does not hold")
-    }
-
-    func _swiftTLAChecks_answerTransition(allowed: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .probing, "phase == .probing does not hold")
-    }
-
-    func _swiftTLAChecks_answerFairness(holds: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .fairness && condition < fairnessCount, "phase == .fairness && condition < fairnessCount does not hold")
-    }
-
-    func _swiftTLAChecks_answerFairBehavior(exists: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .fairBehavior, "phase == .fairBehavior does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

@@ -168,6 +168,7 @@ struct Doorbell {
     @Owned private(set) var lamp = DoorbellLamp()
 
     @Action mutating func press() throws {
+        try #when(!lamp.lit)
         try button.press()
     }
 

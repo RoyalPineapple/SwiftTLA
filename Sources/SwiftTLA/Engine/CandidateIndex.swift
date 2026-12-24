@@ -381,7 +381,7 @@ package struct CandidateIndex {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -986,6 +986,12 @@ package struct CandidateIndex {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1446,6 +1452,40 @@ package struct CandidateIndex {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin = _input {
+                try SwiftTLA._authoredStep(_model.`begin`())
+                return true
+            }
+            if case .scan = _input {
+                try SwiftTLA._authoredStep(_model.`scan`())
+                return true
+            }
+            if case .probe = _input {
+                try SwiftTLA._authoredStep(_model.`probe`())
+                return true
+            }
+            if case .append = _input {
+                try SwiftTLA._authoredStep(_model.`append`())
+                return true
+            }
+            if case .rebuild = _input {
+                try SwiftTLA._authoredStep(_model.`rebuild`())
+                return true
+            }
+            if case .place = _input {
+                try SwiftTLA._authoredStep(_model.`place`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1733,7 +1773,6 @@ package struct CandidateIndex {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1758,7 +1797,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("49e3c132c950101d817cd71382fd9c72bcec8babab4d7486829f272533f9bafd", _build, [])
+        return ("cf2d58cda87ffdccf5c6b59b5ebebfd1b99c9a567c020030e6823baf34151520", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1787,34 +1826,6 @@ package struct CandidateIndex {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CandidateIndex", "f0d6967149326fa0")
-    }
-
-    func _swiftTLAChecks_begin() throws {
-        try SwiftTLA._when(phase == .start, "phase == .start does not hold")
-    }
-
-    func _swiftTLAChecks_scan() throws {
-        try SwiftTLA._when(phase == .scan, "phase == .scan does not hold")
-    }
-
-    func _swiftTLAChecks_probe() throws {
-        try SwiftTLA._when(phase == .probe, "phase == .probe does not hold")
-    }
-
-    func _swiftTLAChecks_append() throws {
-        try SwiftTLA._when(phase == .append, "phase == .append does not hold")
-    }
-
-    func _swiftTLAChecks_rebuild() throws {
-        try SwiftTLA._when(phase == .rebuild, "phase == .rebuild does not hold")
-    }
-
-    func _swiftTLAChecks_place() throws {
-        try SwiftTLA._when(phase == .place, "phase == .place does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

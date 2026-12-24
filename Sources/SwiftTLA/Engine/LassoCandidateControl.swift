@@ -392,7 +392,7 @@ package struct LassoCandidateControl {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1065,6 +1065,20 @@ package struct LassoCandidateControl {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .answerCycle(found: let _found_8) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_8)
+            }
+            if case .answerPrefix(found: let _found_21) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_21)
+            }
+            if case .answerContinuation(found: let _found_39) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_39)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1595,6 +1609,45 @@ package struct LassoCandidateControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .advanceRoot = _input {
+                try SwiftTLA._authoredStep(_model.`advanceRoot`())
+                return true
+            }
+            if case .answerCycle(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerCycle`(found: _0))
+                return true
+            }
+            if case .answerPrefix(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerPrefix`(found: _0))
+                return true
+            }
+            if case .answerContinuation(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerContinuation`(found: _0))
+                return true
+            }
+            if case .advancePrefix = _input {
+                try SwiftTLA._authoredStep(_model.`advancePrefix`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1871,7 +1924,6 @@ package struct LassoCandidateControl {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1896,7 +1948,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("f9b36f7f09246379385c1578c40fae9d96a3558089abbbc32f05c60a73a59cf6", _build, [])
+        return ("878cd49192aa03ffca55d362f31cf8ac88562dc101d343969c97a23a664958c3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1925,30 +1977,6 @@ package struct LassoCandidateControl {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LassoCandidateControl", "4e3b872ebf616bca")
-    }
-
-    func _swiftTLAChecks_advanceRoot() throws {
-        try SwiftTLA._when(phase == .advanceRoot, "phase == .advanceRoot does not hold")
-    }
-
-    func _swiftTLAChecks_answerCycle(found: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .cycle, "phase == .cycle does not hold")
-    }
-
-    func _swiftTLAChecks_answerPrefix(found: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .directPrefix || phase == .prefixToRequired, "phase == .directPrefix || phase == .prefixToRequired does not hold")
-    }
-
-    func _swiftTLAChecks_answerContinuation(found: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .continuation, "phase == .continuation does not hold")
-    }
-
-    func _swiftTLAChecks_advancePrefix() throws {
-        try SwiftTLA._when(phase == .advancePrefix, "phase == .advancePrefix does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

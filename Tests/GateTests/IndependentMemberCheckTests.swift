@@ -4,8 +4,8 @@ import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
 
-/// Member calls one after another in a step: the later call's checks run before the earlier call's body when
-/// they read nothing it writes and it cannot trap. Otherwise the gate refuses the later call, at the call.
+/// Member calls one after another in a step, and own writes before them, read as written. Every refusal comes before
+/// the step's first write; a holder tests a later member's condition at the top.
 struct IndependentMemberCheckTests {
     static let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("SwiftTLATests/Semantics/IndependentMemberCheckFixtures.swift")
@@ -34,7 +34,8 @@ struct IndependentMemberCheckTests {
         }
     }
 
-    @Test func bothChecksComeBeforeEitherBody() throws {
+    /// The press reads as written: its check of the counter, the lamp's check and flip, then the counter's check and count.
+    @Test func callsKeepTheOrderTheyAreWrittenIn() throws {
         let press = try #require(try Self.model("LampAndCounter").actions.first { $0.name.swift == "press" })
         let kinds = press.body.map { statement -> String in
             switch statement {
@@ -48,69 +49,55 @@ struct IndependentMemberCheckTests {
             case .branch: "if"
             }
         }
-        #expect(kinds == ["when", "when", "assign", "assign"], "\(press.body)")
+        #expect(kinds == ["when", "when", "assign", "when", "assign"], "\(press.body)")
         let tla = try Self.model("LampAndCounter").exported().tla
         #expect(tla.contains("lamp.flips < 3"), "\(tla)")
         #expect(tla.contains("counter.count < 2"), "\(tla)")
     }
 
-    /// Mutation: the second call checks the field the first call writes. Its checks cannot move.
-    @Test func aCheckOfWhatAnEarlierCallWritesIsRefusedAtTheCall() throws {
-        let found = try Self.refusals(replacing: "try counter.add()", with: "try lamp.flip()")
-        #expect(found.count == 1, "\(found)")
-        #expect(found.first?.message == "`lamp.flip()` checks `lamp`, which `lamp.flip()` changes before it, so its checks "
-            + "cannot run first. Call `lamp.flip()` first, or check it in two steps.")
-        #expect(found.first?.at == "lamp.flip()")
+    /// Without the test at the top, the counter's check would come after the lamp's flip: a compile error at the call.
+    @Test func aMemberCheckAfterAWriteIsRefusedAtTheCall() throws {
+        let refusals = try Self.refusals(replacing: "try #when(counter.count < 2)\n        try lamp.flip()", with: "try lamp.flip()")
+        #expect(refusals.map(\.at) == ["try counter.add()"], "\(refusals)")
+        #expect(refusals.first?.message.hasPrefix("This call can say no") == true)
     }
 
-    /// Mutation: the first call's body can trap, so moving the second call's checks ahead of it could turn a crash
-    /// into a refusal.
-    @Test func anEarlierCallThatCanTrapIsRefusedAtTheLaterCall() throws {
-        let found = try Self.refusals(replacing: "flips += 1", with: "flips += 3 / (3 - flips)")
-        #expect(found.map(\.message) == ["`lamp.flip()` can stop the program after its checks, so the checks of "
-            + "`counter.add()` cannot run before it. Call `counter.add()` first."], "\(found)")
-        #expect(found.first?.at == "counter.add()")
+    /// The counter's check is the press's own top test, on a field the press has not written since, so each is read.
+    @Test(arguments: [
+        // The first call's body can trap.
+        ("flips += 1", "flips += 3 / (3 - flips)"),
+        // The later call decides inside an `if` whether to say no.
+        ("try #when(count < 2)\n        count += 1", "if count > 0 { try #when(count < 2) }\n        count += 1"),
+        // The calls sit inside an `if`.
+        ("        try lamp.flip()\n        try counter.add()\n",
+         "        if lamp.flips >= 0 {\n            try lamp.flip()\n            try counter.add()\n        }\n")
+    ])
+    func aCheckAfterAWriteIsRead(original: String, mutant: String) throws {
+        let refusals = try Self.refusals(replacing: original, with: mutant)
+        #expect(refusals.isEmpty, "\(refusals)")
     }
 
-    /// Mutation: the later call decides inside an `if` whether to say no; that check cannot be taken out of it.
-    @Test func aCheckInsideAnIfIsRefusedAtTheCall() throws {
-        let found = try Self.refusals(replacing: "try #when(count < 2)\n        count += 1",
-                                      with: "if count > 0 { try #when(count < 2) }\n        count += 1")
-        #expect(found.map(\.message) == ["`counter.add()` can say no after its first lines (inside an `if`, or in the "
-            + "method that takes its outputs), so its checks cannot run before `lamp.flip()`. Call `counter.add()` first."],
-            "\(found)")
-        #expect(found.first?.at == "counter.add()")
-    }
-
-    /// Mutation: the calls sit inside an `if`. Running code moves checks only at the top of an action, so the gate
-    /// does too, and the one-body rule holds.
-    @Test func callsInsideAnIfKeepTheOneBodyRule() throws {
-        let found = try Self.refusals(replacing: "        try lamp.flip()\n        try counter.add()\n",
-                                      with: "        if lamp.flips >= 0 {\n            try lamp.flip()\n            try counter.add()\n        }\n")
-        #expect(found.map(\.message) == ["`try #when` comes before the first assignment: an action that says no must leave "
-            + "the model unchanged."], "\(found)")
-    }
-
-    /// Mutation: an assignment of the holder between the calls ends the run of calls; the rule for one body holds.
-    @Test func anAssignmentBetweenTheCallsKeepsTheOneBodyRule() throws {
-        let source = try String(contentsOf: Self.file, encoding: .utf8)
-        let mutant = source
-            .replacingOccurrences(of: "    @Owned private(set) var counter = CheckedCounter()\n",
-                                  with: "    @Owned private(set) var counter = CheckedCounter()\n    private(set) var presses = 0\n")
-            .replacingOccurrences(of: "        try counter.add()\n", with: "        presses += 1\n        try counter.add()\n")
-        try #require(mutant.components(separatedBy: "presses").count == 3, "the mutation did not apply")
-        let messages = Gate.check(source: mutant, file: Self.file.path).diagnostics.map(\.message)
-        #expect(messages == ["`try #when` comes before the first assignment: an action that says no must leave the model unchanged."],
-                "\(messages)")
+    /// The holder tests the member's condition, writes its own field, then calls the member.
+    @Test func anOwnWriteBeforeAMemberCallIsRead() throws {
+        let press = try #require(try Self.model("CountedPress").actions.first { $0.name.swift == "press" })
+        #expect(press.body.count == 4, "\(press.body)")
     }
 }
 
 extension CheckedOutputTLCTests {
     /// Hand-derived: a press flips and counts, or does neither; at count 2 the counter says no and nothing changes.
-    @Test func independentMemberChecksComeFirst() throws {
+    @Test func aRefusedPressChangesNothing() throws {
         let model = try IndependentMemberCheckTests.model("LampAndCounter")
         let state = { (n: Int) in "counter=[count|->\(n)],lamp=[flips|->\(n)]" }
         #expect(try graph(model, count: 3) == Set([state(0), "\(state(0)) -press-> \(state(1))", "\(state(1)) -press-> \(state(2))"]))
-        print("Semantic probe · independent-member-checks-first · TLC=three states, exact labeled edges")
+        print("Semantic probe · refused-press-changes-nothing · TLC=three states, exact labeled edges")
+    }
+
+    /// Hand-derived: a press counts itself and the counter, or does neither; at count 2 the press says no first.
+    @Test func aPressChecksTheCounterBeforeCountingItself() throws {
+        let model = try IndependentMemberCheckTests.model("CountedPress")
+        let state = { (n: Int) in "counter=[count|->\(n)],presses=\(n)" }
+        #expect(try graph(model, count: 3) == Set([state(0), "\(state(0)) -press-> \(state(1))", "\(state(1)) -press-> \(state(2))"]))
+        print("Semantic probe · own-write-before-refusing-member · TLC=three states, exact labeled edges")
     }
 }

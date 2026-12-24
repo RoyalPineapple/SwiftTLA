@@ -27,13 +27,20 @@ extension SwiftEmitter {
     }
 
     /// Whether each place the one process can stand at is one case of its `Position`, so the struct says where it stands.
-    private var locatesPosition: Bool {
+    var locatesPosition: Bool {
         guard let process = authoredProcesses.first, authoredProcesses.count == 1, process.family == nil,
               let positions = try? process.turns.indices.map({ index in
                   (try location(ofTurn: .init(process: 0, index: index)).ordinal, process.turns[index].name)
               }) else { return false }
         let all = positions + (model.finishedLocations[0].map { [($0.id.ordinal, "finished")] } ?? [])
         return Set(all.map(\.1)).count == all.count
+    }
+
+    /// Whether a member's machine stored from its struct (`_systemStored`) takes where its process stands from the
+    /// struct's `position` (`_authoredLocation`): when turns run on the struct, which move it, or whenever the struct
+    /// tells every place apart. The holder's machine for the member is only a template, so its own position can be stale.
+    func storesPositionFromStruct() throws -> Bool {
+        try !authoredTurnSource().isEmpty || locatesPosition
     }
 
     /// The cases of `_heldApply` that call the author's action once on the struct, in place: actions whose every
@@ -48,8 +55,14 @@ extension SwiftEmitter {
             let values = action.bindings.indices.map { "_\($0)" }
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n"
-                + "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))\nreturn true\n}"
+            let admits = values.isEmpty ? "" : "guard _admits(_input, on: _model) else { return false }\n"
+            var step = "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))"
+            // It asks before its first write (`inPlaceSteps`), so the struct it asks about holds the state it started in.
+            if asksEnabledness(action.compiledAction) {
+                step = "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: Action, _start: \(model.typeName)) in "
+                    + "try _heldMachine(_start).isEnabled(_action) }) { \(step) }"
+            }
+            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n" + admits + "\(step)\nreturn true\n}"
         }
     }
 
