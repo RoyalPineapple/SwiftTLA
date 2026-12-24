@@ -32,9 +32,7 @@ package struct SlidingPuzzlesModel {
         [Position(x: 3, y: 4)]
     ])
 
-    var positions: Set<Position> {
-        Set((0...3).flatMap { x in (0...4).map { y in Position(x: x, y: y) } })
-    }
+    static let positions = Set((0...3).flatMap { x in (0...4).map { y in Position(x: x, y: y) } })
 
     static let directions = Set<Position>([
         Position(x: 1, y: 0), Position(x: 0, y: 1),
@@ -42,11 +40,11 @@ package struct SlidingPuzzlesModel {
     ])
 
     @TLAName("Next") @Action mutating func slidePieceOneCell() throws {
-        let empty = positions.subtracting(Set(board.flatMap { $0 }))
+        let empty = Self.positions.subtracting(Set(board.flatMap { $0 }))
         let emptySquare = try #oneOf(empty)
         let offsetToPiece = try #oneOf(Self.directions)
         let occupiedSquare = Position(x: emptySquare.x + offsetToPiece.x, y: emptySquare.y + offsetToPiece.y)
-        try #when(positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
+        try #when(Self.positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
         let piece = #choose(from: board) { candidate in
             candidate.contains(occupiedSquare) && board.allSatisfy { other in
                 !other.contains(occupiedSquare) || other == candidate
@@ -56,16 +54,16 @@ package struct SlidingPuzzlesModel {
             Position(x: point.x - offsetToPiece.x, y: point.y - offsetToPiece.y)
         })
         let others = board.subtracting([piece])
-        try #when(movedPiece.isSubset(of: positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
+        try #when(movedPiece.isSubset(of: Self.positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
         board = others.union([movedPiece])
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        board.allSatisfy { piece in piece.isSubset(of: positions) }
+        board.allSatisfy { piece in piece.isSubset(of: Self.positions) }
     }
 
     @TLAName("KlotskiGoal") @Invariant var klotskiGoal: Bool {
-        let exit = positions.filter { square in (1...2).contains(square.x) && square.y >= 3 }
+        let exit = Self.positions.filter { square in (1...2).contains(square.x) && square.y >= 3 }
         return !board.contains(exit)
     }
 }
