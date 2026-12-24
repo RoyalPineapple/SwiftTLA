@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import SwiftTLA
 
 /// The gateways the actor tests start the models with.

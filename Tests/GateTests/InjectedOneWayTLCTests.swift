@@ -19,7 +19,7 @@ struct InjectedOneWayTLCTests {
 
     static func model(_ owner: Owner) throws -> Model {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("TestingTests")
+            .appendingPathComponent("CheckFixtures")
         let fixture = folder.appendingPathComponent("InjectedOneWayFixtures.swift")
         let service = try String(contentsOf: folder.appendingPathComponent("MixedServiceFixtures.swift"), encoding: .utf8)
         let source = service + "\n" + (try String(contentsOf: fixture, encoding: .utf8))

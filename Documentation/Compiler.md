@@ -229,7 +229,7 @@ The compiler also runs some engine machines (dependency order, strongly connecte
 
 ## Diagnostics
 
-`CompilationDiagnostic` reports a model error with a path into the model and, where one is known, a source offset. `SourceParseDiagnostic` reports a parse error with a source range. Gate diagnostics use the file and UTF-8 range of the source expression or declaration. A missing plugin record appears in `report.gateNotice` and lets the test continue.
+`CompilationDiagnostic` reports a model error with a path into the model and, where one is known, a source offset. `SourceParseDiagnostic` reports a parse error with a source range. Gate diagnostics use the file and UTF-8 range of the source expression or declaration. A missing or stale plugin record stops `#check`: it records an issue that shows the `plugins:` line to add, and gives no report.
 
 ## Entry points
 

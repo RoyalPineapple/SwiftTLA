@@ -9,7 +9,7 @@ extension CheckedOutputTLCTests {
     @Test(arguments: [("CallingTill", 28, nil), ("StuckTill", 17, "kitchen_everyTicketIsCalled")] as [(String, Int, String?)])
     func aLinkedMembersTemporalClaim(name: String, states: Int, violated: String?) throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("TestingTests/MemberTemporalFixtures.swift")
+            .appendingPathComponent("CheckFixtures/MemberTemporalFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         let model = try #require(result.models.first { $0.name.swift == name }, "\(result.diagnostics)")
         #expect(try model.exported().tla.contains("kitchen_everyTicketIsCalled == \\A buzzer \\in 1..2 : []<>~("))

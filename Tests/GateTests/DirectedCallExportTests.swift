@@ -5,7 +5,7 @@ import Testing
 
 struct DirectedCallExportTests {
     static let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("TestingTests/DirectedCallsFixtures.swift")
+        .appendingPathComponent("CheckFixtures/DirectedCallsFixtures.swift")
 
     @Test func oneOwner() throws {
         let input = try String(contentsOf: Self.source, encoding: .utf8)

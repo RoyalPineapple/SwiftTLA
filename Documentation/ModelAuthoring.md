@@ -484,8 +484,13 @@ run each time, so a part that traps, such as a division by zero, is a finding
 even where another part decides the answer. A step part,
 `.alwaysStep(on: v) { before, after in ... }`, runs its closure only for a
 step that changes `v`. `isEnabled(.next)` in a claim asks whether some action
-can step from the claim's state. A temporal property cannot read
-`wasOnlyRequest`: it is checked on whole behaviors.
+can step from the claim's state. An `@Invariant` can read `lastOutputs`, what
+the move into its state said, in order: `lastOutputs == [.sent]`. Only the
+checker knows it, so nothing else can read it, and a temporal property cannot
+read it or `wasOnlyRequest`: it is checked on whole behaviors. A model with members keeps no
+outputs in its state, so it has no `lastOutputs`, and a model whose claim reads
+`lastOutputs` cannot be held as a member yet: Swift refuses both, with the
+reason.
 
 ### Constraints
 

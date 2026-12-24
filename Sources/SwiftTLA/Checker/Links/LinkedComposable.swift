@@ -1,0 +1,191 @@
+/// What the checker reads of a model it composes with linked members, beside the one model protocol: the model's
+/// state and messages as values it can tell apart and as the export writes them, its steps' names, and, for a model
+/// that declares links, its wiring. The macro writes it on every model that is a `_LinkedModel`. The running actors
+/// never read it.
+@_documentation(visibility: internal)
+public protocol _LinkedComposable: _LinkedModel {
+    /// The model's state, for telling states apart: two values with the same key are the same state.
+    var _linkedKey: AnyHashable { get }
+    /// The model's own state as the export writes it: a record of its fields, without its linked members.
+    var _linkedFormal: TLAValue { get }
+    /// A message the model takes, for telling messages apart.
+    static func _linkedKey(_ input: _Input) -> AnyHashable
+    /// A message the model takes, as the export writes it in a mailbox.
+    static func _linkedFormal(_ input: _Input) -> TLAValue
+    /// The export's name of a step that takes `input` from outside the system.
+    static func _linkedName(_ input: _Input) -> String
+    /// The export's name of a turn.
+    static func _linkedName(_ turn: _Turn) -> String
+    /// Each link the model declares, in declaration order: link `k` is the model's port `k + 1`, after port 0, its
+    /// outputs.
+    func _compose(_ wiring: inout _LinkWiring<Self>)
+}
+
+/// The links one model declares, as the checker composes them. Built by the model's `_compose`.
+@_documentation(visibility: internal)
+public struct _LinkWiring<Holder: _LinkedComposable> {
+    struct Link {
+        /// Adds the member, held by `holder`, with its own links, and returns its number.
+        let add: (_ composition: inout LinkedComposition, _ holder: Int) -> Int
+        /// What the holder said on this link, as the member's message.
+        let carries: (Holder._Said) -> AnyHashable?
+    }
+
+    var links: [Link] = []
+
+    /// Declares the link `role` to `member`, with mailboxes of `capacity`. The holder's `@Outputs(of:)` method `handler`
+    /// takes what the member's outbox carries, which `delivers` makes the holder's input; `carries` gives the member's
+    /// message for what the holder sends on this link.
+    public mutating func link<Member: _LinkedComposable>(
+        _ member: Member, role: String, capacity: Int, handler: String,
+        delivers: @escaping (Member._Said) -> Holder._Input?, carries: @escaping (Holder._Said) -> Member._Input?
+    ) {
+        links.append(Link(
+            add: { composition, holder in
+                composition.compose(member, role: role, heldBy: holder, capacity: capacity, outputsHandler: handler) { said in
+                    guard let input = delivers(said) else { preconditionFailure("A member's outbox carries only its outputs.") }
+                    return LinkedMessage(to: holder, LinkedKeyed(input, key: Holder._linkedKey(input)))
+                }
+            },
+            carries: { said in carries(said).map { AnyHashable(LinkedKeyed($0, key: Member._linkedKey($0))) } }))
+    }
+}
+
+/// A value the composer stores in a state, told apart by its key: a model's state or a message.
+struct LinkedKeyed<Value>: Hashable {
+    let value: Value
+    let key: AnyHashable
+
+    init(_ value: Value, key: AnyHashable) {
+        self.value = value
+        self.key = key
+    }
+
+    static func == (left: Self, right: Self) -> Bool { left.key == right.key }
+    func hash(into hasher: inout Hasher) { hasher.combine(key) }
+}
+
+extension LinkedComposition {
+    /// The composition of `top` and every member it links, at any depth, as their own wiring declares them.
+    init<Top: _LinkedComposable>(composing top: Top, inputs: [Top._Input]) {
+        self.init(members: [], inputs: inputs.map { AnyHashable(LinkedKeyed($0, key: Top._linkedKey($0))) })
+        compose(top, role: nil, heldBy: nil, capacity: 0, outputsHandler: nil) { _ in
+            preconditionFailure("Nothing is routed out of the system.")
+        }
+    }
+
+    /// Adds `model` and then its links, depth first, and returns its number. `toHolder` routes what its outbox carries.
+    @discardableResult
+    mutating func compose<Model: _LinkedComposable>(
+        _ model: Model, role: String?, heldBy holder: Int?, capacity: Int, outputsHandler: String?,
+        toHolder: @escaping (Model._Said) -> LinkedMessage
+    ) -> Int {
+        var wiring = _LinkWiring<Model>()
+        model._compose(&wiring)
+        let number = members.count
+        func member(_ ports: [LinkedPort<Model._Said>]) -> LinkedMember {
+            LinkedMember(composable: model, role: role, holder: holder, capacity: capacity, outputsHandler: outputsHandler,
+                         ports: ports)
+        }
+        // A stand-in until the members it links are numbered, which its ports name.
+        members.append(member([]))
+        var ports: [LinkedPort<Model._Said>] = [holder == nil ? .leaves : .to(.outbox(of: number), toHolder)]
+        for link in wiring.links {
+            let linked = link.add(&self, number)
+            ports.append(.to(.inbox(of: linked)) { said in
+                guard let message = link.carries(said) else { preconditionFailure("A message is said on its own link.") }
+                return LinkedMessage(to: linked, message)
+            })
+        }
+        members[number] = member(ports)
+        return number
+    }
+}
+
+extension LinkedMember {
+    /// A model the macro wrote the composer's view of (`_LinkedComposable`): its values and messages are stored keyed.
+    init<Model: _LinkedComposable>(
+        composable model: Model, role: String?, holder: Int?, capacity: Int, outputsHandler: String?,
+        ports: [LinkedPort<Model._Said>]
+    ) {
+        precondition(model._said.isEmpty, "A model starts with nothing said.")
+        self.role = role
+        self.holder = holder
+        within = []
+        self.capacity = capacity
+        self.outputsHandler = outputsHandler
+        func keyed(_ model: Model) -> AnyHashable { AnyHashable(LinkedKeyed(model, key: model._linkedKey)) }
+        initial = keyed(model)
+        let boxes = ports.map { $0.box?.index }
+        self.ports = boxes
+        func taken(_ model: inout Model, most: LinkSlots) -> Taken {
+            var used: [Int: Int] = [:]
+            let said = model._said.compactMap { said -> (box: Int, message: LinkedMessage)? in
+                let port = Model._port(said)
+                used[port, default: 0] += 1
+                precondition(used[port, default: 0] <= most[port], "A step sent more than its send sites allow.")
+                guard let box = boxes[port] else { return nil }
+                return (box, ports[port].route(said))
+            }
+            model._said.removeAll()
+            return (keyed(model), said)
+        }
+        func value(_ stored: AnyHashable) -> Model {
+            guard let keyed = stored.base as? LinkedKeyed<Model> else { preconditionFailure("A member's value is of its own type.") }
+            return keyed.value
+        }
+        func input(_ stored: AnyHashable) -> Model._Input {
+            guard let keyed = stored.base as? LinkedKeyed<Model._Input> else {
+                preconditionFailure("A message is routed to a member of another type.")
+            }
+            return keyed.value
+        }
+        turns = { stored in
+            let model = value(stored)
+            return model._turnList.map { turn in
+                LinkedTurn(name: Model._linkedName(turn), sends: Model._sends(turn)) {
+                    var model = model
+                    guard model._take(turn) else { return nil }
+                    return taken(&model, most: Model._sends(turn))
+                }
+            }
+        }
+        apply = { stored, message in
+            var model = value(stored)
+            let input = input(message)
+            guard model._apply(input) else { return nil }
+            return taken(&model, most: Model._sends(input))
+        }
+        sendsOfInput = { Model._sends(input($0)) }
+        formal = { value($0)._linkedFormal }
+        inputFormal = { Model._linkedFormal(input($0)) }
+        inputName = { Model._linkedName(input($0)) }
+    }
+}
+
+/// The export's spelling of what the macro hands the composer.
+@_documentation(visibility: internal)
+public enum _LinkedFormal {
+    static let effectsVariable = "requestedEffects"
+
+    /// A model's state: the record of its formal variables.
+    public static func record(_ projection: TLAStateProjection?) -> TLAValue {
+        guard let projection else { preconditionFailure("A model's state has a formal projection.") }
+        // What the last step said is the checker's bookkeeping, not a variable of the export: the composer keeps it in
+        // the mailboxes instead.
+        return .record(TLARecord(projection.entries.filter { $0.token.description != effectsVariable }
+            .map { TLARecord.Field($0.token.description, $0.value) }))
+    }
+
+    /// A message that calls an action: `[action |-> <<arguments>>]`.
+    public static func message(_ call: FormalActionCall?) -> TLAValue {
+        guard let call else { preconditionFailure("A model's action has a formal call.") }
+        return .record(TLARecord([.init(call.name, .tuple(call.arguments))]))
+    }
+
+    /// A message that carries an output: `[output |-> <<>>]`, or its fields.
+    public static func message(_ output: TransitionEffectObservation) -> TLAValue {
+        guard let value = try? output.formalValue else { preconditionFailure("A model's output has a formal value.") }
+        return value
+    }
+}
