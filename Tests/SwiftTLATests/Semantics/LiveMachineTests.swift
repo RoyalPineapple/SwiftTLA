@@ -44,6 +44,28 @@ struct LiveMachineTests {
         #expect(received.map(\.boiling) == [false, true])
     }
 
+    @Test("The one runtime keeps a process's place on the author's struct between sends")
+    func processKeepsItsPlaceBetweenSends() async throws {
+        // The model runs on its own struct, which says where its process stands.
+        #expect(TwoGates.Machine.self is any _HeldRunning.Type)
+        var machine = try TwoGates.Machine.makeMachine()
+        // The first opening lets the process past its first step, and it stops at the second.
+        #expect(try machine.send(.open) == [.first])
+        #expect(machine.state.passed == 1)
+        // Losing the place would pass the first step again.
+        #expect(try machine.send(.open) == [.second])
+        #expect(machine.state.passed == 2)
+
+        let received = Locked<[TwoGates.Output]>([])
+        let actor = try await MachineActor<TwoGates.Machine> { output, _, _ in
+            received.withLock { $0.append(output) }
+        }
+        try await actor.send(.open)
+        try await actor.send(.open)
+        #expect(received.withLock { $0 } == [.first, .second])
+        #expect(await actor.state.passed == 2)
+    }
+
     @Test("A full door refuses the input that would write to it, and nothing changes")
     func fullWireRefuses() throws {
         var machine = try Doorbell.Machine.makeMachine()

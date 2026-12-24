@@ -321,7 +321,7 @@ extension SwiftEmitter {
         public func _systemStored(_ _model: \(model.typeName)) throws -> Self {
             Self(execution: Snapshot(state: State(\(fields))\(stored))\(configured))
         }
-        \(heldSource(fields: fields, stored: stored, turns: turns.count, inPlace: !authoredTurn.isEmpty))
+        \(heldStored().map { heldSource(fields: fields, stored: $0, turns: turns.count, inPlace: !authoredTurn.isEmpty) } ?? "")
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: \(model.typeName), as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> \(model.typeName) {
             \(marking)return _model
@@ -1548,10 +1548,11 @@ extension SwiftEmitter {
             if Set(positions.map(\.0)).count < program.layout.controlLocations.count {
                 arms.append(#"default: Swift.preconditionFailure("The process stands at a location that is no step of its function.")"#)
             }
-            // A member whose turns run on its struct (`_authoredTurn`) stores where its process stands from the struct.
-            let turnsOnStruct = try !authoredTurnSource().isEmpty
+            // A member whose turns run on its struct (`_authoredTurn`), and the one runtime (`_heldMachine`), store where
+            // the process stands from the struct.
+            let onStruct = try !authoredTurnSource().isEmpty || heldStored() != nil
             let back = ordinal == 0 && process.family == nil && Set(positions.map(\.1)).count == positions.count
-                && turnsOnStruct ? """
+                && onStruct ? """
 
                     private static func _authoredLocation(_ position: \(model.surface.typeName).\(process.positions.name))
                         -> _ControlLocation {

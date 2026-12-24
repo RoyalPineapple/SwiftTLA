@@ -143,3 +143,37 @@ struct ReasonDeli {
 
     @Invariant var collectedWereMade: Bool { collected.isSubset(of: made) }
 }
+
+/// A process that stops between its two steps until a second input opens the way: the one runtime keeps its place there.
+@TLAModel
+struct TwoGates {
+    @Outputs enum Output: Hashable, Sendable {
+        case first
+        case second
+    }
+
+    fileprivate(set) var opened = 0
+    fileprivate(set) var passed = 0
+
+    @Action mutating func open() throws {
+        try #when(opened < 2)
+        opened += 1
+    }
+
+    @Process private static func run() async throws {
+        try await passFirst()
+        try await passSecond()
+    }
+
+    @Step private mutating func passFirst() throws {
+        try #when(opened >= 1)
+        passed = 1
+        outputs.first()
+    }
+
+    @Step private mutating func passSecond() throws {
+        try #when(opened >= 2)
+        passed = 2
+        outputs.second()
+    }
+}

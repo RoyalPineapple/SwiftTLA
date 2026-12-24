@@ -5,6 +5,35 @@ extension SwiftEmitter {
     /// struct. A turn that runs in place (`_authoredTurn`) is the author's method called on the struct; any other step
     /// is taken on a machine stored from the struct, whose result is loaded back with what the step said in the
     /// struct's outbox.
+    /// The fields outside State of the machine stored from the author's struct `_model`, or nil when the struct does not
+    /// hold them all: where the one process stands, from its `Position` (`_authoredLocation`), and the requests of the
+    /// last step, which a step on the struct leaves empty.
+    func heldStored() -> String? {
+        let hidden = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
+        let counter = authoredProcesses.count == 1 ? counter(of: 0)?.id : nil
+        var stored = ""
+        for field in hidden {
+            if field.declaration.origin == .compiler && field.declaration.name == TransitionEffectCall.root {
+                stored += ", \(variable(field.id)): []"
+            } else if field.id == counter, locatesPosition {
+                stored += ", \(variable(field.id)): Self._authoredLocation(_model._swiftTLAPosition)"
+            } else {
+                return nil
+            }
+        }
+        return stored
+    }
+
+    /// Whether each place the one process can stand at is one case of its `Position`, so the struct says where it stands.
+    private var locatesPosition: Bool {
+        guard let process = authoredProcesses.first, authoredProcesses.count == 1, process.family == nil,
+              let positions = try? process.turns.indices.map({ index in
+                  (try location(ofTurn: .init(process: 0, index: index)).ordinal, process.turns[index].name)
+              }) else { return false }
+        let all = positions + (model.finishedLocations[0].map { [($0.id.ordinal, "finished")] } ?? [])
+        return Set(all.map(\.1)).count == all.count
+    }
+
     func heldSource(fields: String, stored: String, turns: Int, inPlace: Bool) -> String {
         let type = model.typeName
         let configuration = program.layout.parameters.isEmpty ? "" : ", configuration: Configuration("
