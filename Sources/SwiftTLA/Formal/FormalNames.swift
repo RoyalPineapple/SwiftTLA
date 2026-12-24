@@ -1,5 +1,4 @@
 import Foundation
-import Crypto
 import SwiftTLAFormalStrings
 
 package func isFormalIdentifier(_ name: String) -> Bool { DeclarationNames.isFormalIdentifier(name) }

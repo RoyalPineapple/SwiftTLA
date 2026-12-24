@@ -956,8 +956,14 @@ package struct PostOrderClosure {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -2006,7 +2012,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("ca3e1589f17e32f47d278a5706f89325b887b41be06eae34e6bf8c91800395b7", _build, [])
+        return ("996260fc90718b762efda08507e4b6e796a43ee0d316c177b2bba00be37f3f9a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

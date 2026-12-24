@@ -943,8 +943,14 @@ struct BipartiteMatching {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -2089,7 +2095,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("a59b433c0cdee60496beb801619c0a09e7a59c900f004f73e75c042700c24267", _build, [])
+        return ("c7f0a2ab90244de948d8311c7a6e71521035163a2606fea019c34b9b4be63638", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

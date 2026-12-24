@@ -240,14 +240,31 @@ public typealias TemporalProperty = TemporalCondition<Bool>
 extension Dictionary where Value: Hashable {
     /// Every dictionary that maps each of `keys` to one of `values`: TLA+ `[keys -> values]`.
     /// `#anyOf(Dictionary.all(from: nodes, to: [true, false]))` starts a model in each of them.
+    /// Inlinable, so a model's call specializes for its own key and value types: TotalMap.all runs inside `#choose`
+    /// and `#oneOf`, where unspecialized generic code spent most of its time looking up type metadata.
+    @inlinable
     public static func all<Keys: Sequence, Values: Sequence>(from keys: Keys, to values: Values) -> Set<Self>
     where Keys.Element == Key, Values.Element == Value {
+        let domain = Array(Set(keys))
         let choices = Array(Set(values))
-        return Set(keys).reduce(into: [Self()]) { partial, key in
-            partial = partial.flatMap { dictionary in
-                choices.map { value in dictionary.merging([key: value]) { _, new in new } }
+        // An odometer over the choice index of each key: every mapping once, each built at its final size.
+        guard !domain.isEmpty else { return [Self()] }
+        guard !choices.isEmpty else { return [] }
+        var digits = [Int](repeating: 0, count: domain.count)
+        var result = Set<Self>()
+        while true {
+            var mapping = Self(minimumCapacity: domain.count)
+            for (position, key) in domain.enumerated() { mapping[key] = choices[digits[position]] }
+            result.insert(mapping)
+            var position = 0
+            while position < digits.count {
+                digits[position] += 1
+                if digits[position] < choices.count { break }
+                digits[position] = 0
+                position += 1
             }
-        }.reduce(into: Set<Self>()) { $0.insert($1) }
+            if position == digits.count { return result }
+        }
     }
 }
 
