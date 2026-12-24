@@ -110,16 +110,50 @@ where Key: TLAValueType, Value: TLAValueType {
     }
 }
 
+// These two overloads carry the same `TLAValueType` requirements as the general
+// `_nativeCheckedProjection<Source, Target>`, so Swift ranks them as more specific and picks them for a total map.
+// Without the requirements neither overload is more specific than the other, Swift picks the general one, and
+// every generated step converted each total map through its formal value and back.
+// Each overload keeps the general overload's refusal of a map with a `sourceIssue`, such as two distinct Swift keys
+// with one formal value, and skips only the formal round trip, which cannot change storage that is handed over as is.
+
 /// The same entries as the Swift dictionary the generated machine computes with.
 @_documentation(visibility: internal)
-public func _nativeCheckedProjection<Key, Value>(_ source: TotalMap<Key, Value>) throws -> [Key: Value] {
-    source.storage
+public func _nativeCheckedProjection<Key, Value>(_ source: TotalMap<Key, Value>) throws -> [Key: Value]
+where Key: TLAValueType, Value: TLAValueType {
+    try _refuseSourceIssue(source.storage)
+    return source.storage
 }
 
 /// The total map on the keys of the Swift dictionary the generated machine computes with.
 @_documentation(visibility: internal)
-public func _nativeCheckedProjection<Key, Value>(_ source: [Key: Value]) throws -> TotalMap<Key, Value> {
-    TotalMap(storage: source)
+public func _nativeCheckedProjection<Key, Value>(_ source: [Key: Value]) throws -> TotalMap<Key, Value>
+where Key: TLAValueType, Value: TLAValueType {
+    try _refuseSourceIssue(source)
+    return TotalMap(storage: source)
+}
+
+/// The Swift dictionaries the generated machine computes with, for an array of total maps, such as a configuration
+/// field `[TotalMap<String, Int>]`.
+@_documentation(visibility: internal)
+public func _nativeCheckedProjection<Key, Value>(_ source: [TotalMap<Key, Value>]) throws -> [[Key: Value]]
+where Key: TLAValueType, Value: TLAValueType {
+    try source.map { try _refuseSourceIssue($0.storage); return $0.storage }
+}
+
+/// The total maps on the keys of an array of the Swift dictionaries the generated machine computes with.
+@_documentation(visibility: internal)
+public func _nativeCheckedProjection<Key, Value>(_ source: [[Key: Value]]) throws -> [TotalMap<Key, Value>]
+where Key: TLAValueType, Value: TLAValueType {
+    try source.map { try _refuseSourceIssue($0); return TotalMap(storage: $0) }
+}
+
+/// Throws what the general `_nativeCheckedProjection` throws for a dictionary with a `sourceIssue`.
+private func _refuseSourceIssue<Key, Value>(_ storage: [Key: Value]) throws
+where Key: TLAValueType, Value: TLAValueType {
+    guard storage.sourceIssue == nil else {
+        throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: [Key: Value].self))
+    }
 }
 
 /// Sums a total map over a finite domain, as `sum` does for a dictionary.

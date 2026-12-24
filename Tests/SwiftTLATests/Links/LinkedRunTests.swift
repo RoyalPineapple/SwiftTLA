@@ -3,7 +3,7 @@ import Testing
 
 /// Linked models running on actors of their own end only where the check has no step, never lose a wake-up, and
 /// stop with a named reason when the step budget runs out.
-@Suite struct LinkedRunTests {
+@Suite(.timeLimit(.minutes(2))) struct LinkedRunTests {
     private static func court<Rule: RallyRule>(_: Rule.Type, capacity: Int) -> ExploredSystem {
         // Mailboxes: 0 is Pong's (Ping sends to it), 1 is Ping's.
         ExploredSystem(
@@ -67,10 +67,10 @@ import Testing
                 }])
             }
             for actor in actors { actor.start() }
-            let answer = await settled(system, within: 5)
-            #expect(answer != nil, "the relays did not settle")
-            guard answer != nil else {
-                system.stop(.stillRunning(model: "test"))
+            let answer = await settled(system, showing:
+                (0..<3).map { shown("r\($0)", actors[$0]) } + (0..<3).map { shown("box \($0)", boxes[$0]) })
+            guard case .success = answer else {
+                Issue.record("the relays did not settle cleanly: \(answer)")
                 return
             }
             var values: [AnyHashable] = []
@@ -110,9 +110,12 @@ import Testing
         filler.start()
         first.start()
         second.start()
-        let answer = await settled(system, within: 2)
-        if answer == nil { system.stop(.stillRunning(model: "test")) }
-        #expect(answer != nil, "the system did not settle, though the check has no step")
+        let answer = await settled(system, showing:
+            [shown("fill", filler), shown("a", first), shown("b", second), shown("a's box", firstBox), shown("b's box", secondBox)])
+        guard case .success = answer else {
+            Issue.record("the system did not settle cleanly, though the check has no step: \(answer)")
+            return
+        }
         #expect(firstBox.messages.count == 1 && secondBox.messages.count == 1)
     }
 
@@ -140,9 +143,9 @@ import Testing
         await second.connect(inboxes: [secondBox], ports: [LinkPort(firstBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         first.start()
         second.start()
-        let answer = await settled(system, within: 10)
-        guard case .failure(.stillRunning)? = answer else {
-            system.stop(.stillRunning(model: "test"))
+        let answer = await settled(system, showing:
+            [shown("a", first), shown("b", second), shown("a's box", firstBox), shown("b's box", secondBox)])
+        guard case .failure(.stillRunning) = answer else {
             Issue.record("a rally that never goes quiet was not stopped: \(String(describing: answer))")
             return
         }
@@ -167,8 +170,12 @@ import Testing
         await second.connect(inboxes: [secondBox], ports: [LinkPort(thirdBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         await third.connect(inboxes: [thirdBox], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(firstBox) { _ in .ball }])
         first.start()
-        _ = await settled(system, within: 10)
-        #expect(system.stopReason != nil, "the rally ran past the budget")
+        let answer = await settled(system, showing:
+            [shown("a", first), shown("b", second), shown("c", third), shown("a's box", firstBox), shown("b's box", secondBox), shown("c's box", thirdBox)])
+        guard case .failure(.stillRunning) = answer else {
+            Issue.record("a rally that never goes quiet was not stopped by the budget: \(answer)")
+            return
+        }
         let firstHits = await first.model.hits
         #expect(firstHits > 0 || firstBox.messages.isEmpty, "the first actor has a message it can take and never took it")
     }
@@ -221,9 +228,10 @@ import Testing
             tail.start()
             middle.start()
             head.start()
-            let answer = await settled(system, within: 5)
+            let answer = await settled(system, showing:
+                [shown("head", head), shown("middle", middle), shown("tail", tail), shown("middle's box", middleBox), shown("tail's box", tailBox)])
             guard case .success = answer else {
-                Issue.record("the chain did not settle cleanly: \(String(describing: answer))")
+                Issue.record("the chain did not settle cleanly: \(answer)")
                 return
             }
             let ended = await tail.model
@@ -247,9 +255,10 @@ import Testing
             tail.start()
             batch.start()
             lone.start()
-            let answer = await settled(system, within: 5)
+            let answer = await settled(system, showing:
+                [shown("batch", batch), shown("lone", lone), shown("tail", tail), shown("tail's box", tailBox)])
             guard case .success = answer else {
-                Issue.record("the batch did not settle cleanly: \(String(describing: answer))")
+                Issue.record("the batch did not settle cleanly: \(answer)")
                 return
             }
             let ended = await tail.model
