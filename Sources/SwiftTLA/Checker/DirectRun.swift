@@ -13,8 +13,8 @@ public struct DirectRun<Spec: SystemSpecification>: Sendable {
     let ownAction: @Sendable (Spec.Action) -> Spec.OwnAction?
     /// Runs the own action on the struct in place. False when it runs on a copy.
     let perform: @Sendable (Spec.OwnAction, inout Spec.Model) throws -> Bool
-    /// Takes turn `number` of the member in box `box` on the struct: true when it ran, false when the member is not at
-    /// that turn or the turn refuses, nil when the turn runs on a copy.
+    /// Takes turn `number` of the member in box `box` on the struct: true when it moved, false when the member is not at
+    /// that turn, the turn refuses, or it stuttered (changed nothing and said nothing), nil when the turn runs on a copy.
     let turn: @Sendable (Int, Int, inout Spec.Model) throws -> Bool?
 
     public init(ownAction: @escaping @Sendable (Spec.Action) -> Spec.OwnAction?,
@@ -129,15 +129,15 @@ extension SystemMachine {
             }
             preconditionFailure("No member has the inside step \(position).")
         }
-        // A turn that changes nothing and says nothing is no step (`SystemScheduling.isMove`), but a turn taken in
-        // place cannot tell without a copy. So while turns say nothing, the run compares the members at checkpoints
-        // spaced ever further apart: when two match, it hands the run to the system machine, which asks each turn
-        // whether it is a step. A loop that says nothing and changes something pays one comparison per doubling.
-        let turns = max(counts.reduce(0, +), 1)
-        var silent = 0, checkpoint = turns
-        var mark: [SystemMemberState]?
+        // Each turn answers whether it moved: a turn that changes nothing and says nothing is no step
+        // (`SystemScheduling.isMove`), and the turn itself tells so (`_authoredTurn`). So `taken` counts steps only,
+        // and at the guard the system machine goes on, asking each turn on a copy, and stops the run if one can move.
         running: while true {
             for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) {
+                guard SystemScheduling.continuesRun(taken: taken, guarded: guarded) else {
+                    try store()
+                    return .handOver(order: order, taken: taken)
+                }
                 let (box, turn) = place(position)
                 let taking = try step { try direct.turn(box, turn, &model) }
                 switch taking.ran {
@@ -146,23 +146,6 @@ extension SystemMachine {
                     taken += 1
                     committed += 1
                     try flush(taking.outputs)
-                    guard SystemScheduling.continuesRun(taken: taken, guarded: guarded) else {
-                        // Some turns taken here may have been no step: the system machine asks each turn from here.
-                        try store()
-                        return .handOver(order: order, taken: taken)
-                    }
-                    guard taking.outputs.isEmpty else {
-                        (silent, checkpoint, mark) = (0, turns, nil)
-                        continue running
-                    }
-                    silent += 1
-                    if silent == checkpoint {
-                        try store()
-                        if snapshot.members == mark { return .handOver(order: order, taken: taken) }
-                        mark = snapshot.members
-                        snapshot.members = templates
-                        checkpoint *= 2
-                    }
                     continue running
                 case false?:
                     continue

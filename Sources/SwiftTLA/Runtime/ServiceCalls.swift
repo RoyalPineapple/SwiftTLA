@@ -139,6 +139,8 @@ final class ServiceCalls: Sendable {
         /// The inside step whose outcomes are being worked out, and the answers each step read.
         var reading = 0
         var read: [Int: Set<String>] = [:]
+        /// How many answers steps have read, so a run can tell whether one step read any.
+        var answersRead = 0
     }
 
     @TaskLocal static var current: ServiceCalls?
@@ -149,6 +151,7 @@ final class ServiceCalls: Sendable {
         try state.withLock { state in
             if let answer = state.answers[site] {
                 state.read[state.reading, default: []].insert(site)
+                state.answersRead += 1
                 guard let answer = answer as? Answer else { preconditionFailure("A service call's answer has another type.") }
                 return answer
             }
@@ -163,6 +166,9 @@ final class ServiceCalls: Sendable {
     func reading(_ number: Int) {
         state.withLock { $0.reading = number }
     }
+
+    /// How many answers steps have read so far.
+    var answersRead: Int { state.withLock(\.answersRead) }
 
     /// Whether working out inside step `number` read an answer.
     func readAnswer(_ number: Int) -> Bool {

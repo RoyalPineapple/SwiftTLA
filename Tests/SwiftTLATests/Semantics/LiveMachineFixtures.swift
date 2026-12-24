@@ -482,3 +482,81 @@ struct SlowHost {
         try waiter.arm()
     }
 }
+
+/// A member that counts past a third of the step guard, then keeps writing the same value back: from there each turn
+/// is a stutter, no step, so its runs end.
+@TLAModel
+struct CappedCounter {
+    private(set) var armed = false
+    private(set) var count = 0
+
+    @Action mutating func arm() throws {
+        try #when(!armed)
+        armed = true
+    }
+
+    @Process private static func run() async throws {
+        while try await counting() {}
+    }
+
+    @Step private mutating func counting() throws -> Bool {
+        try #when(armed)
+        if count < 33_000 {
+            count += 1
+        } else {
+            count = 33_000
+        }
+        return true
+    }
+}
+
+/// Its holder arms it: the holder's run takes the member's turns in place and compares the value written.
+@TLAModel
+struct CappedHost {
+    @Owned private(set) var counter = CappedCounter()
+    private(set) var pokes = 0
+
+    @Action mutating func poke() throws {
+        try #when(pokes == 0)
+        pokes = 1
+        try counter.arm()
+    }
+}
+
+/// The same with a collection: keeping its old value would copy it, so its turn runs on a copy that the run compares.
+@TLAModel
+struct CappedCollector {
+    private(set) var armed = false
+    private(set) var seen: Set<Int> = []
+
+    @Action mutating func arm() throws {
+        try #when(!armed)
+        armed = true
+    }
+
+    @Process private static func run() async throws {
+        while try await collecting() {}
+    }
+
+    @Step private mutating func collecting() throws -> Bool {
+        try #when(armed)
+        if seen.count < 3 {
+            seen.insert(seen.count)
+        } else {
+            seen.insert(0)
+        }
+        return true
+    }
+}
+
+@TLAModel
+struct CollectorHost {
+    @Owned private(set) var collector = CappedCollector()
+    private(set) var pokes = 0
+
+    @Action mutating func poke() throws {
+        try #when(pokes == 0)
+        pokes = 1
+        try collector.arm()
+    }
+}

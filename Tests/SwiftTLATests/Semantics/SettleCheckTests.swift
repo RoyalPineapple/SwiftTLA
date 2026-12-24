@@ -124,4 +124,17 @@ struct SettleCheckTests {
         var host = try SlowHost.Machine.makeMachine()
         #expect(throws: Never.self) { try host.send(.poke) }
     }
+
+    @Test("A turn that writes back the values it found is no step, in place or on a copy, so the run ends")
+    func sameValueWrites() throws {
+        var counter = try CappedCounter.Machine.makeMachine()
+        try counter.send(.arm)
+        var host = try CappedHost.Machine.makeMachine()
+        try host.send(.poke)
+        var collector = try CollectorHost.Machine.makeMachine()
+        try collector.send(.poke)
+        guard case .settles = try CappedHost.Machine._checkSettling(from: [try CappedHost.Machine.makeMachine()],
+                                                                   maximumStates: 40_000)
+        else { Issue.record("CappedHost did not settle"); return }
+    }
 }

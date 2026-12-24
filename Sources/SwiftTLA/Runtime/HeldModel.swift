@@ -41,8 +41,6 @@ public protocol _HeldRunning: _HeldMachine, LiveMachine {
     static func _heldTakeOutputs(_ model: inout HeldModel) -> [Output]
     /// Whether `model` said something since its outputs were last taken.
     static func _heldSaid(_ model: HeldModel) -> Bool
-    /// Whether this machine and `other` are at the same state.
-    func _heldSame(as other: Self) -> Bool
 }
 
 /// The run loop on the author's struct: the input, if any, as one step in place, then the inside steps round robin, as
@@ -51,7 +49,7 @@ public protocol _HeldRunning: _HeldMachine, LiveMachine {
 /// place: the caller then runs it the other way, which explains a refusal.
 @_documentation(visibility: internal)
 public func _runHeld<Machine: _HeldRunning>(
-    _ machine: inout Machine, input: Machine.Action?, everyStep: Bool = false, committed: inout Int,
+    _ machine: inout Machine, input: Machine.Action?, everyStep: Bool = false, guarded: Bool = true, committed: inout Int,
     deliver: ([Machine.Output], Machine) throws -> Void
 ) throws -> Bool {
     var model = try machine._heldLoaded()
@@ -64,49 +62,46 @@ public func _runHeld<Machine: _HeldRunning>(
     // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
     // The machine left at the end is the state after the last step, with what that step said, as the check's is.
     var last: Machine?
-    func publish() throws -> Bool {
+    func publish() throws {
         let said = Machine._heldSaid(model)
         let after = said || everyStep ? Machine._heldMachine(model) : nil
         last = said ? after : nil
         let outputs = Machine._heldTakeOutputs(&model)
         if let after { try deliver(outputs, after) }
-        return !outputs.isEmpty
     }
-    if input != nil { _ = try publish() }
+    if input != nil { try publish() }
     var order = SystemScheduling.firstOrder(count: turns.count)
     var taken = 0
-    // A turn that changes nothing and says nothing is no step: the checker sees it as stuttering. The struct cannot
-    // tell what a step changed without a copy, so the run looks only when steps keep saying nothing: once a whole
-    // round of them leaves the state as it was, it stops there. Steps that change the state and change it back stop
-    // there too: the app may do less than the check allows.
-    var silent: (since: Machine, steps: Int)?
+    // Each turn takes only a move: a turn that changes nothing and says nothing is no step, and its in-place entry
+    // and its copy both say so (`_authoredTurn`, `_heldStep`). So `taken` counts steps, and at the guard the run stops
+    // only when a turn could still move, which it tries on a copy of the struct.
     running: while true {
-        // At the budget the run stops before taking another step, so the steps it took stand and no more.
-        if !SystemScheduling.continuesRun(taken: taken) {
-            if Machine._heldIsQuiet(model) { break }
-            machine = last ?? Machine._heldMachine(model)
-            throw MachineRunError.stillRunning(steps: taken)
+        if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
+            var probe = model
+            guard !turns.contains(where: { Machine._heldTake($0, on: &probe) }) else {
+                machine = last ?? Machine._heldMachine(model)
+                throw MachineRunError.stillRunning(steps: taken)
+            }
+            break
         }
         for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false)
         where Machine._heldTake(turns[position - 1], on: &model) {
             order = SystemScheduling.afterRunning(position, in: order)
             taken += 1
             committed += 1
-            if try publish() {
-                silent = nil
-            } else if let round = silent, round.steps >= turns.count {
-                let now = Machine._heldMachine(model)
-                if now._heldSame(as: round.since) { break running }
-                silent = (now, 1)
-            } else {
-                silent = silent.map { ($0.since, $0.steps + 1) } ?? (Machine._heldMachine(model), 1)
-            }
+            try publish()
             continue running
         }
         break
     }
     machine = last ?? Machine._heldMachine(model)
     return true
+}
+
+/// Whether a turn that ran is a step (`SystemScheduling.isMove`): it changed the state or said something.
+@_documentation(visibility: internal)
+public func _isMove(changed: Bool, said: Bool) -> Bool {
+    SystemScheduling.isMove(changed: changed, said: said)
 }
 
 /// Which of `count` outcomes a step that runs on a machine takes: the run's random pick (`ChoicePicker`). A run without
