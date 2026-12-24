@@ -666,6 +666,26 @@ package struct DependencyOrder {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.rank, DependencyOrder.Machine._nativeFormalVisit2)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: DependencyOrder) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: DependencyOrder, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.candidate, DependencyOrder.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.cursor, DependencyOrder.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.cycle, DependencyOrder.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.edge, DependencyOrder.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.lowest, DependencyOrder.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.onPath, DependencyOrder.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.order, DependencyOrder.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.path, DependencyOrder.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), Self._authoredLocation(_model._swiftTLAPosition), DependencyOrder.Machine._nativeFormalVisit8)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.rank, DependencyOrder.Machine._nativeFormalVisit2)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["copy": .init(file: "DependencyOrder.swift", line: 153, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
                 "extendPath": .init(file: "DependencyOrder.swift", line: 140, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
@@ -2067,7 +2087,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("e9451999056a765e671ae27ab707bff5b4874c1415e76be4d44a16aa241f0e8f", _build, [])
+        return ("ec056f77cf3a92e1766191badc2eb63de335946be0920623a47fde1287220ea4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

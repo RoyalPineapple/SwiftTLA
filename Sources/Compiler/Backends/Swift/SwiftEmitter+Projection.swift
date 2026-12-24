@@ -89,12 +89,20 @@ extension SwiftEmitter {
             return model.effectsType == nil ? "[SwiftTLA.TransitionEffectObservation]()"
                 : "_model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)"
         }
+        var sinkType = "__SwiftTLAProjectionSink"
+        while fields.contains(where: { field in (try? swiftType(field.type))?.contains(sinkType) ?? false }) { sinkType += "_" }
         return [DeclSyntax(stringLiteral: """
         @_documentation(visibility: internal)
         public static func _heldFormal(_ _model: \(model.typeName)) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
-            \(visits.joined(separator: "\n"))
+            _ = try _heldVisitFormal(_model, into: &sink)
             return try sink.projection()
+        }
+        """), DeclSyntax(stringLiteral: """
+        private static func _heldVisitFormal<\(sinkType): SwiftTLA._NativeProjectionSink>(
+            _ _model: \(model.typeName), into sink: inout \(sinkType)) throws -> \(nativeBoolType) {
+            \(visits.joined(separator: "\n"))
+            return true
         }
         """)]
     }

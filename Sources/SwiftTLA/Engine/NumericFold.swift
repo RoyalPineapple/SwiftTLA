@@ -506,6 +506,22 @@ package struct NumericFold {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.total, NumericFold.Machine._nativeFormalVisit1)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: NumericFold) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: NumericFold, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.accumulated, NumericFold.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.negative, NumericFold.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.nonnegative, NumericFold.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.overflow, NumericFold.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), Self._authoredLocation(_model._swiftTLAPosition), NumericFold.Machine._nativeFormalVisit7)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.total, NumericFold.Machine._nativeFormalVisit1)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["accumulate": .init(file: "NumericFold.swift", line: 97, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
                 "cancel": .init(file: "NumericFold.swift", line: 83, column: 5, endLine: 94, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift")]
@@ -1573,7 +1589,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("a931cdb8f3ee400693ea88840565321dec89c35faebb2bd04d34478648a05b19", _build, [])
+        return ("8faebad7a12dcf63307de1cb6dd344fe868e12590ec5d1830928b181d136fa9d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

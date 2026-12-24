@@ -713,6 +713,29 @@ struct BipartiteMatching {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.walker, BipartiteMatching.Machine._nativeFormalVisit1)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: BipartiteMatching) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: BipartiteMatching, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.candidate, BipartiteMatching.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.current, BipartiteMatching.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.cursor, BipartiteMatching.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), _model.failed, BipartiteMatching.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.from, BipartiteMatching.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), _model.gift, BipartiteMatching.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.owner, BipartiteMatching.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.partner, BipartiteMatching.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), Self._authoredLocation(_model._swiftTLAPosition), BipartiteMatching.Machine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.root, BipartiteMatching.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.seen, BipartiteMatching.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.via, BipartiteMatching.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), _model.walker, BipartiteMatching.Machine._nativeFormalVisit1)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["augment": .init(file: "BipartiteMatching.swift", line: 173, column: 5, endLine: 185, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
                 "foundPath": .init(file: "BipartiteMatching.swift", line: 164, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
@@ -2180,7 +2203,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("7bc3fc0eb7c3031e17feda4b8df5ecd830d37adb61ed0b157bc8f87f1276f2e9", _build, [])
+        return ("f06d5761639f99aeb3eb61ef936f4a03b33a22824cbce77eb45717845e8803a0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

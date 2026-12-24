@@ -674,6 +674,30 @@ package struct ReplayControl {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.verdict, ReplayControl.Machine._nativeFormalVisit18)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: ReplayControl) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: ReplayControl, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.branchesAccepted, ReplayControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.configurationsAccepted, ReplayControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.dispatched, ReplayControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.matched, ReplayControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.observedAction, ReplayControl.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), _model.observedBranchEvidence, ReplayControl.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), _model.observedBranchMatch, ReplayControl.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), _model.observedConfiguration, ReplayControl.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), _model.observedDispatch, ReplayControl.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), _model.observedSnapshot, ReplayControl.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, ReplayControl.Machine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.shapesAccepted, ReplayControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.step, ReplayControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.verdict, ReplayControl.Machine._nativeFormalVisit18)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["answerBranch": .init(file: "ReplayControl.swift", line: 82, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
                 "answerConfiguration": .init(file: "ReplayControl.swift", line: 107, column: 5, endLine: 117, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
@@ -1055,35 +1079,35 @@ package struct ReplayControl {
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .answerShape(hasAction: let _hasAction_1):
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasAction_1) else {
+            guard Self._domain_answerShape_0.contains(_hasAction_1) else {
             SwiftTLA._noteRefusal("hasAction is not one of its @In values")
             return []
             }
             return try Self._visitSuccessors0(from: _execution, _hasAction_1: _hasAction_1, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasEvidence_7) else {
+                guard Self._domain_answerBranch_0.contains(_hasEvidence_7) else {
                 SwiftTLA._noteRefusal("hasEvidence is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matchesArm_8) else {
+            guard Self._domain_answerBranch_1.contains(_matchesArm_8) else {
                 SwiftTLA._noteRefusal("matchesArm is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors1(from: _execution, _hasEvidence_7: _hasEvidence_7, _matchesArm_8: _matchesArm_8, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerDispatch(succeeded: let _succeeded_15):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_succeeded_15) else {
+                guard Self._domain_answerDispatch_0.contains(_succeeded_15) else {
                 SwiftTLA._noteRefusal("succeeded is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _succeeded_15: _succeeded_15, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerConfiguration(matches: let _matches_21):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_21) else {
+                guard Self._domain_answerConfiguration_0.contains(_matches_21) else {
                 SwiftTLA._noteRefusal("matches is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors3(from: _execution, _matches_21: _matches_21, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerSnapshot(matches: let _matches_27):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_27) else {
+                guard Self._domain_answerSnapshot_0.contains(_matches_27) else {
                 SwiftTLA._noteRefusal("matches is not one of its @In values")
                 return []
             }
@@ -1097,19 +1121,19 @@ package struct ReplayControl {
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
             if case .answerShape(hasAction: let _hasAction_1) = _input {
-                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasAction_1)
+                return Self._domain_answerShape_0.contains(_hasAction_1)
             }
             if case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8) = _input {
-                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasEvidence_7) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matchesArm_8)
+                return Self._domain_answerBranch_0.contains(_hasEvidence_7) && Self._domain_answerBranch_1.contains(_matchesArm_8)
             }
             if case .answerDispatch(succeeded: let _succeeded_15) = _input {
-                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_succeeded_15)
+                return Self._domain_answerDispatch_0.contains(_succeeded_15)
             }
             if case .answerConfiguration(matches: let _matches_21) = _input {
-                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_21)
+                return Self._domain_answerConfiguration_0.contains(_matches_21)
             }
             if case .answerSnapshot(matches: let _matches_27) = _input {
-                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_27)
+                return Self._domain_answerSnapshot_0.contains(_matches_27)
             }
             return true
         }
@@ -1139,33 +1163,33 @@ package struct ReplayControl {
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ReplayControl>, _ visit: (Action) throws -> Void) throws {
 
             do {
-                for _hasAction_1 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _hasAction_1 in Self._domain_answerShape_0 {
                     try visit(.answerShape(hasAction: _hasAction_1))
                 }
             }
 
             do {
-                for _hasEvidence_7 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
-                    for _matchesArm_8 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _hasEvidence_7 in Self._domain_answerBranch_0 {
+                    for _matchesArm_8 in Self._domain_answerBranch_1 {
                         try visit(.answerBranch(hasEvidence: _hasEvidence_7, matchesArm: _matchesArm_8))
                     }
                 }
             }
 
             do {
-                for _succeeded_15 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _succeeded_15 in Self._domain_answerDispatch_0 {
                     try visit(.answerDispatch(succeeded: _succeeded_15))
                 }
             }
 
             do {
-                for _matches_21 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _matches_21 in Self._domain_answerConfiguration_0 {
                     try visit(.answerConfiguration(matches: _matches_21))
                 }
             }
 
             do {
-                for _matches_27 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _matches_27 in Self._domain_answerSnapshot_0 {
                     try visit(.answerSnapshot(matches: _matches_27))
                 }
             }
@@ -1783,6 +1807,12 @@ package struct ReplayControl {
         public static func _systemRequesting(_ _model: ReplayControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ReplayControl {
             return _model
         }
+        static let _domain_answerBranch_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_answerBranch_1: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_answerConfiguration_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_answerDispatch_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_answerShape_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_answerSnapshot_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -2064,13 +2094,52 @@ package struct ReplayControl {
         Machine._heldApply(_input, on: &self)
     }
 
+    @_documentation(visibility: internal)
+    public struct _SwiftTLAStateKey: Swift.Hashable {
+        let _model: ReplayControl
+        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _lhs._model.`phase` == _rhs._model.`phase`
+            && _lhs._model.`verdict` == _rhs._model.`verdict`
+            && _lhs._model.`step` == _rhs._model.`step`
+            && _lhs._model.`dispatched` == _rhs._model.`dispatched`
+            && _lhs._model.`matched` == _rhs._model.`matched`
+            && _lhs._model.`shapesAccepted` == _rhs._model.`shapesAccepted`
+            && _lhs._model.`branchesAccepted` == _rhs._model.`branchesAccepted`
+            && _lhs._model.`configurationsAccepted` == _rhs._model.`configurationsAccepted`
+            && _lhs._model.`observedAction` == _rhs._model.`observedAction`
+            && _lhs._model.`observedBranchEvidence` == _rhs._model.`observedBranchEvidence`
+            && _lhs._model.`observedBranchMatch` == _rhs._model.`observedBranchMatch`
+            && _lhs._model.`observedDispatch` == _rhs._model.`observedDispatch`
+            && _lhs._model.`observedConfiguration` == _rhs._model.`observedConfiguration`
+            && _lhs._model.`observedSnapshot` == _rhs._model.`observedSnapshot`
+            && _lhs._model.`traceCount` == _rhs._model.`traceCount`
+        }
+        public func hash(into _hasher: inout Swift.Hasher) {
+            _hasher.combine(_model.`phase`)
+            _hasher.combine(_model.`verdict`)
+            _hasher.combine(_model.`step`)
+            _hasher.combine(_model.`dispatched`)
+            _hasher.combine(_model.`matched`)
+            _hasher.combine(_model.`shapesAccepted`)
+            _hasher.combine(_model.`branchesAccepted`)
+            _hasher.combine(_model.`configurationsAccepted`)
+            _hasher.combine(_model.`observedAction`)
+            _hasher.combine(_model.`observedBranchEvidence`)
+            _hasher.combine(_model.`observedBranchMatch`)
+            _hasher.combine(_model.`observedDispatch`)
+            _hasher.combine(_model.`observedConfiguration`)
+            _hasher.combine(_model.`observedSnapshot`)
+            _hasher.combine(_model.`traceCount`)
+        }
+    }
+
+    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2124,7 +2193,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("e7d0d898d8679d3e12469b0fa8563113c519aab0876d78bdf8807fe8d3c71c1e", _build, [])
+        return ("349ab16f28130faca7f6c85fe20d3cdfb670c852be5652faf9ff96749615c390", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

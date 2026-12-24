@@ -552,6 +552,23 @@ package struct OutcomeDispatch {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.visited, OutcomeDispatch.Machine._nativeFormalVisit3)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: OutcomeDispatch) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: OutcomeDispatch, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.failures, OutcomeDispatch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.firstFailure, OutcomeDispatch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.observations, OutcomeDispatch.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.outcome, OutcomeDispatch.Machine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.phase, OutcomeDispatch.Machine._nativeFormalVisit13)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.successes, OutcomeDispatch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.visited, OutcomeDispatch.Machine._nativeFormalVisit3)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "OutcomeDispatch.swift", line: 91, column: 5, endLine: 91, endColumn: 77, fileID: "SwiftTLA/OutcomeDispatch.swift"),
                 "finish": .init(file: "OutcomeDispatch.swift", line: 84, column: 5, endLine: 88, endColumn: 6, fileID: "SwiftTLA/OutcomeDispatch.swift"),
@@ -1542,13 +1559,38 @@ package struct OutcomeDispatch {
         Machine._heldApply(_input, on: &self)
     }
 
+    @_documentation(visibility: internal)
+    public struct _SwiftTLAStateKey: Swift.Hashable {
+        let _model: OutcomeDispatch
+        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _lhs._model.`visited` == _rhs._model.`visited`
+            && _lhs._model.`observations` == _rhs._model.`observations`
+            && _lhs._model.`successes` == _rhs._model.`successes`
+            && _lhs._model.`failures` == _rhs._model.`failures`
+            && _lhs._model.`firstFailure` == _rhs._model.`firstFailure`
+            && _lhs._model.`outcome` == _rhs._model.`outcome`
+            && _lhs._model.`phase` == _rhs._model.`phase`
+            && _lhs._model.`alternatives` == _rhs._model.`alternatives`
+        }
+        public func hash(into _hasher: inout Swift.Hasher) {
+            _hasher.combine(_model.`visited`)
+            _hasher.combine(_model.`observations`)
+            _hasher.combine(_model.`successes`)
+            _hasher.combine(_model.`failures`)
+            _hasher.combine(_model.`firstFailure`)
+            _hasher.combine(_model.`outcome`)
+            _hasher.combine(_model.`phase`)
+            _hasher.combine(_model.`alternatives`)
+        }
+    }
+
+    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1610,7 +1652,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("630108ef872ceed165b2f97af976a718ce5606fa770499a3ea138cccd36db237", _build, [])
+        return ("23d51c19cd5a0040c7169ba16a363776bcad3c04db56abb3e94ee2fab74edceb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

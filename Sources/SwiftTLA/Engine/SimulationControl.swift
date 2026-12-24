@@ -1151,6 +1151,25 @@ struct SimulationControl {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.tracesDone, SimulationControl.Machine._nativeFormalVisit4)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: SimulationControl) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: SimulationControl, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.depth, SimulationControl.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.eligible, SimulationControl.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.inspection, SimulationControl.Machine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.observedRawSinceLastStep, SimulationControl.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.outcome, SimulationControl.Machine._nativeFormalVisit14)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, SimulationControl.Machine._nativeFormalVisit21)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.rawSuccessorSeen, SimulationControl.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.result, SimulationControl.Machine._nativeFormalVisit27)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.tracesDone, SimulationControl.Machine._nativeFormalVisit4)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["admitInitial": .init(file: "SimulationControl.swift", line: 104, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
                 "continueRun": .init(file: "SimulationControl.swift", line: 238, column: 5, endLine: 241, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
@@ -1903,15 +1922,15 @@ struct SimulationControl {
 
                 return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_raw_16) else {
+                guard Self._domain_inspectAction_0.contains(_raw_16) else {
                 SwiftTLA._noteRefusal("raw is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_violation_17) else {
+            guard Self._domain_inspectAction_1.contains(_violation_17) else {
                 SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasEligible_18) else {
+            guard Self._domain_inspectAction_2.contains(_hasEligible_18) else {
                 SwiftTLA._noteRefusal("hasEligible is not one of its @In values")
                 return []
             }
@@ -1961,7 +1980,7 @@ struct SimulationControl {
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: SimulationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
             if case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18) = _input {
-                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_raw_16) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_violation_17) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasEligible_18)
+                return Self._domain_inspectAction_0.contains(_raw_16) && Self._domain_inspectAction_1.contains(_violation_17) && Self._domain_inspectAction_2.contains(_hasEligible_18)
             }
             return true
         }
@@ -2015,9 +2034,9 @@ struct SimulationControl {
             }
 
             do {
-                for _raw_16 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
-                    for _violation_17 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
-                        for _hasEligible_18 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _raw_16 in Self._domain_inspectAction_0 {
+                    for _violation_17 in Self._domain_inspectAction_1 {
+                        for _hasEligible_18 in Self._domain_inspectAction_2 {
                             try visit(.inspectAction(raw: _raw_16, violation: _violation_17, hasEligible: _hasEligible_18))
                         }
                     }
@@ -2830,6 +2849,9 @@ struct SimulationControl {
         public static func _systemRequesting(_ _model: SimulationControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SimulationControl {
             return _model
         }
+        static let _domain_inspectAction_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_inspectAction_1: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_inspectAction_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -3334,13 +3356,44 @@ struct SimulationControl {
         Machine._heldApply(_input, on: &self)
     }
 
+    @_documentation(visibility: internal)
+    public struct _SwiftTLAStateKey: Swift.Hashable {
+        let _model: SimulationControl
+        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _lhs._model.`phase` == _rhs._model.`phase`
+            && _lhs._model.`outcome` == _rhs._model.`outcome`
+            && _lhs._model.`result` == _rhs._model.`result`
+            && _lhs._model.`eligible` == _rhs._model.`eligible`
+            && _lhs._model.`tracesDone` == _rhs._model.`tracesDone`
+            && _lhs._model.`depth` == _rhs._model.`depth`
+            && _lhs._model.`inspection` == _rhs._model.`inspection`
+            && _lhs._model.`rawSuccessorSeen` == _rhs._model.`rawSuccessorSeen`
+            && _lhs._model.`observedRawSinceLastStep` == _rhs._model.`observedRawSinceLastStep`
+            && _lhs._model.`traceCount` == _rhs._model.`traceCount`
+            && _lhs._model.`maximumDepth` == _rhs._model.`maximumDepth`
+        }
+        public func hash(into _hasher: inout Swift.Hasher) {
+            _hasher.combine(_model.`phase`)
+            _hasher.combine(_model.`outcome`)
+            _hasher.combine(_model.`result`)
+            _hasher.combine(_model.`eligible`)
+            _hasher.combine(_model.`tracesDone`)
+            _hasher.combine(_model.`depth`)
+            _hasher.combine(_model.`inspection`)
+            _hasher.combine(_model.`rawSuccessorSeen`)
+            _hasher.combine(_model.`observedRawSinceLastStep`)
+            _hasher.combine(_model.`traceCount`)
+            _hasher.combine(_model.`maximumDepth`)
+        }
+    }
+
+    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -3394,7 +3447,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("22552c2a29b699ba4f00a05d2798b9e1240792d1bf3b04b1080c8184402f9de3", _build, [])
+        return ("af4549b5577b6ebbcca6f7b87e1ac0eaeaf16a3905bd1cdf3c7801bd895df82c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

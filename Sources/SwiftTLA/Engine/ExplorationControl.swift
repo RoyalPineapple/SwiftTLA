@@ -711,6 +711,25 @@ struct ExplorationControl {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.visiting, ExplorationControl.Machine._nativeFormalVisit3)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: ExplorationControl) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: ExplorationControl, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.discovered, ExplorationControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.failureRecorded, ExplorationControl.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.head, ExplorationControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.layerEnd, ExplorationControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.layerStart, ExplorationControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.level, ExplorationControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.outcome, ExplorationControl.Machine._nativeFormalVisit11)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, ExplorationControl.Machine._nativeFormalVisit15)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.visiting, ExplorationControl.Machine._nativeFormalVisit3)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["admitInitial": .init(file: "ExplorationControl.swift", line: 75, column: 5, endLine: 78, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
                 "discoverSuccessor": .init(file: "ExplorationControl.swift", line: 129, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
@@ -2496,13 +2515,42 @@ struct ExplorationControl {
         Machine._heldApply(_input, on: &self)
     }
 
+    @_documentation(visibility: internal)
+    public struct _SwiftTLAStateKey: Swift.Hashable {
+        let _model: ExplorationControl
+        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _lhs._model.`phase` == _rhs._model.`phase`
+            && _lhs._model.`outcome` == _rhs._model.`outcome`
+            && _lhs._model.`discovered` == _rhs._model.`discovered`
+            && _lhs._model.`head` == _rhs._model.`head`
+            && _lhs._model.`layerStart` == _rhs._model.`layerStart`
+            && _lhs._model.`layerEnd` == _rhs._model.`layerEnd`
+            && _lhs._model.`level` == _rhs._model.`level`
+            && _lhs._model.`visiting` == _rhs._model.`visiting`
+            && _lhs._model.`failureRecorded` == _rhs._model.`failureRecorded`
+            && _lhs._model.`budget` == _rhs._model.`budget`
+        }
+        public func hash(into _hasher: inout Swift.Hasher) {
+            _hasher.combine(_model.`phase`)
+            _hasher.combine(_model.`outcome`)
+            _hasher.combine(_model.`discovered`)
+            _hasher.combine(_model.`head`)
+            _hasher.combine(_model.`layerStart`)
+            _hasher.combine(_model.`layerEnd`)
+            _hasher.combine(_model.`level`)
+            _hasher.combine(_model.`visiting`)
+            _hasher.combine(_model.`failureRecorded`)
+            _hasher.combine(_model.`budget`)
+        }
+    }
+
+    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2556,7 +2604,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("818bc4dfc47f15115f706d67954db7b39f5f8bb2df7becc8fc0a60d98f784821", _build, [])
+        return ("e72db0332b3f258bc9902a7a5275957d66e43d0d511d97d74d7450748da9a33e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

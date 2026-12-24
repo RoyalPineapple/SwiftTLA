@@ -1057,6 +1057,33 @@ package struct FairCycleSearch {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.state.walker, FairCycleSearch.Machine._nativeFormalVisit3)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: FairCycleSearch) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: FairCycleSearch, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), _model.bestEdge, FairCycleSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), _model.bestParent, FairCycleSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.current, FairCycleSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), _model.cycle, FairCycleSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), _model.cycleEdges, FairCycleSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), _model.edge, FairCycleSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), _model.found, FairCycleSearch.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.head, FairCycleSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.level, FairCycleSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.node, FairCycleSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.numbered, FairCycleSearch.Machine._nativeFormalVisit6)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.parent, FairCycleSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.parentEdge, FairCycleSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), Self._authoredLocation(_model._swiftTLAPosition), FairCycleSearch.Machine._nativeFormalVisit13)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.status, FairCycleSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.visited, FairCycleSearch.Machine._nativeFormalVisit14)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), _model.walker, FairCycleSearch.Machine._nativeFormalVisit3)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["extendCycle": .init(file: "FairCycleSearch.swift", line: 300, column: 5, endLine: 307, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
                 "scan": .init(file: "FairCycleSearch.swift", line: 251, column: 5, endLine: 281, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
@@ -2755,7 +2782,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("2959be6658f04ff8d08e6257eee1ee2c950ef057b4a80f69f3f45dad73d3f4b5", _build, [])
+        return ("23f9a129aafcfe238b5491e65c9fd6e7f4ff4c1d6c7db2b40cc77c215204322e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

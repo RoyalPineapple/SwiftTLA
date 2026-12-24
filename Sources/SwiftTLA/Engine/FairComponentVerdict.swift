@@ -632,6 +632,21 @@ package struct FairComponentVerdict {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.verdict, FairComponentVerdict.Machine._nativeFormalVisit15)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: FairComponentVerdict) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: FairComponentVerdict, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.condition, FairComponentVerdict.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.failing, FairComponentVerdict.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), Self._authoredLocation(_model._swiftTLAPosition), FairComponentVerdict.Machine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.remaining, FairComponentVerdict.Machine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.verdict, FairComponentVerdict.Machine._nativeFormalVisit15)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["findFailingStrong": .init(file: "FairComponentVerdict.swift", line: 123, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
                 "judge": .init(file: "FairComponentVerdict.swift", line: 142, column: 5, endLine: 151, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
@@ -1847,7 +1862,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("494703017ad64af6d4711f00f40665a5cb3473c5293f331e96b73e927046450a", _build, [])
+        return ("7290dfa2fde20493b311ed89d5328d155e221e1e6f0dbe009f58122fa21c9ee3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

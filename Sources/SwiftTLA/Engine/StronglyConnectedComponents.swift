@@ -812,6 +812,29 @@ package struct StronglyConnectedComponents {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.top, StronglyConnectedComponents.Machine._nativeFormalVisit1)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: StronglyConnectedComponents) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: StronglyConnectedComponents, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), _model.candidate, StronglyConnectedComponents.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.component, StronglyConnectedComponents.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.components, StronglyConnectedComponents.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), _model.current, StronglyConnectedComponents.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.cursor, StronglyConnectedComponents.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.discovered, StronglyConnectedComponents.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.index, StronglyConnectedComponents.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.lowlink, StronglyConnectedComponents.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.parent, StronglyConnectedComponents.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), Self._authoredLocation(_model._swiftTLAPosition), StronglyConnectedComponents.Machine._nativeFormalVisit6)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), _model.root, StronglyConnectedComponents.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.stack, StronglyConnectedComponents.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.top, StronglyConnectedComponents.Machine._nativeFormalVisit1)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["nextRoot": .init(file: "StronglyConnectedComponents.swift", line: 139, column: 5, endLine: 147, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
                 "walk": .init(file: "StronglyConnectedComponents.swift", line: 152, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
@@ -2170,7 +2193,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("02a57bfd7bc72582e4656ad5be96f444256d92267a55c5bd7a86202c88981a89", _build, [])
+        return ("82220a8d3cfd4a9250252be78bf00b210501b871adeb61e10a7ff392eeb489e1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

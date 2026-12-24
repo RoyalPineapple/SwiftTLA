@@ -307,6 +307,24 @@ struct ClaimResolution {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.stopOnViolation, ClaimResolution.Machine._nativeFormalVisit0)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: ClaimResolution) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: ClaimResolution, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.pending, ClaimResolution.Machine._nativeFormalVisit0)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)) {
+                try $1.projected(.tuple(try $0.map {
+                            try $0.formalValue
+                        }))
+            }
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.stopOnReachability, ClaimResolution.Machine._nativeFormalVisit0)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.stopOnViolation, ClaimResolution.Machine._nativeFormalVisit0)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["resolve": .init(file: "ClaimResolution.swift", line: 23, column: 5, endLine: 33, endColumn: 6, fileID: "SwiftTLA/ClaimResolution.swift"),
                 "start": .init(file: "ClaimResolution.swift", line: 16, column: 5, endLine: 21, endColumn: 6, fileID: "SwiftTLA/ClaimResolution.swift")]
@@ -1063,7 +1081,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("82c5c133abdf9d77ada316bdc9f3807a273307702e52a7ed1e912b5a423fcd86", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("f1ca19c4e5ebee84a18b764d534799ad4f38b03c616ee371346aa5ea5fb09204", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -626,6 +626,20 @@ package struct FiniteDomainOperations {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.rank, FiniteDomainOperations.Machine._nativeFormalVisit9)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: FiniteDomainOperations) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: FiniteDomainOperations, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, FiniteDomainOperations.Machine._nativeFormalVisit8)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.picked, FiniteDomainOperations.Machine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.points, FiniteDomainOperations.Machine._nativeFormalVisit12)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.rank, FiniteDomainOperations.Machine._nativeFormalVisit9)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "FiniteDomainOperations.swift", line: 151, column: 5, endLine: 151, endColumn: 77, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
                 "begin": .init(file: "FiniteDomainOperations.swift", line: 121, column: 5, endLine: 126, endColumn: 6, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
@@ -1700,13 +1714,40 @@ package struct FiniteDomainOperations {
         Machine._heldApply(_input, on: &self)
     }
 
+    @_documentation(visibility: internal)
+    public struct _SwiftTLAStateKey: Swift.Hashable {
+        let _model: FiniteDomainOperations
+        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _lhs._model.`phase` == _rhs._model.`phase`
+            && _lhs._model.`rank` == _rhs._model.`rank`
+            && _lhs._model.`points` == _rhs._model.`points`
+            && _lhs._model.`picked` == _rhs._model.`picked`
+            && _lhs._model.`dimensions` == _rhs._model.`dimensions`
+            && _lhs._model.`radix` == _rhs._model.`radix`
+            && _lhs._model.`bound` == _rhs._model.`bound`
+            && _lhs._model.`requested` == _rhs._model.`requested`
+            && _lhs._model.`sample` == _rhs._model.`sample`
+        }
+        public func hash(into _hasher: inout Swift.Hasher) {
+            _hasher.combine(_model.`phase`)
+            _hasher.combine(_model.`rank`)
+            _hasher.combine(_model.`points`)
+            _hasher.combine(_model.`picked`)
+            _hasher.combine(_model.`dimensions`)
+            _hasher.combine(_model.`radix`)
+            _hasher.combine(_model.`bound`)
+            _hasher.combine(_model.`requested`)
+            _hasher.combine(_model.`sample`)
+        }
+    }
+
+    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1768,7 +1809,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("547a519d23ad5657b10ea4529480932e635f5dae38d6dc649caa37bc6589f9ba", _build, [])
+        return ("8812a1a55f3a30c0f8266b0296a274d6e62de44f170ce698ce64ddbbe791d7bf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

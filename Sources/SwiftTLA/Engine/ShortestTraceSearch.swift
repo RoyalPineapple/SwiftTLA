@@ -891,6 +891,30 @@ package struct ShortestTraceSearch {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.walker, ShortestTraceSearch.Machine._nativeFormalVisit1)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: ShortestTraceSearch) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: ShortestTraceSearch, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.admitted, ShortestTraceSearch.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.candidate, ShortestTraceSearch.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.current, ShortestTraceSearch.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.edge, ShortestTraceSearch.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), _model.found, ShortestTraceSearch.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.head, ShortestTraceSearch.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.level, ShortestTraceSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.parent, ShortestTraceSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.parentEdge, ShortestTraceSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), Self._authoredLocation(_model._swiftTLAPosition), ShortestTraceSearch.Machine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.queue, ShortestTraceSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), _model.trace, ShortestTraceSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), _model.traceEdges, ShortestTraceSearch.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), _model.walker, ShortestTraceSearch.Machine._nativeFormalVisit1)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["admit": .init(file: "ShortestTraceSearch.swift", line: 144, column: 5, endLine: 156, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
                 "extendTrace": .init(file: "ShortestTraceSearch.swift", line: 199, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
@@ -2600,7 +2624,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("22fff9fe5dd99a441ca251bf3b3889eb6cd97dd2b2518df5a042d37b92e82f8a", _build, [])
+        return ("0ea38cd6ed9e9a850f1d32638e8ffc4b7c094f1369cbfe806cdc9e643c860d8b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -411,6 +411,25 @@ struct ClaimInspection {
             }
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: ClaimInspection) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: ClaimInspection, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.failed, ClaimInspection.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, ClaimInspection.Machine._nativeFormalVisit6)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.probe, ClaimInspection.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.reached, ClaimInspection.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)) {
+                try $1.projected(.tuple(try $0.map {
+                            try $0.formalValue
+                        }))
+            }
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["begin": .init(file: "ClaimInspection.swift", line: 22, column: 5, endLine: 29, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
                 "goal": .init(file: "ClaimInspection.swift", line: 31, column: 5, endLine: 36, endColumn: 6, fileID: "SwiftTLA/ClaimInspection.swift"),
@@ -1444,7 +1463,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("26a92419358e131e00f209f57db34277f3047c5e3ac4143841563a153a9b4610", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e4f6cb20a4652b215ba02416fa2027b31205da509550dd084086bfcf690283a1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

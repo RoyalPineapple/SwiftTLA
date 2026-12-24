@@ -962,6 +962,24 @@ package struct TemporalPolicy {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.shape, TemporalPolicy.Machine._nativeFormalVisit38)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: TemporalPolicy) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: TemporalPolicy, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.behaviorRequest, TemporalPolicy.Machine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.failure, TemporalPolicy.Machine._nativeFormalVisit16)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.finished, TemporalPolicy.Machine._nativeFormalVisit17)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.nonviolating, TemporalPolicy.Machine._nativeFormalVisit22)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.plan, TemporalPolicy.Machine._nativeFormalVisit28)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.result, TemporalPolicy.Machine._nativeFormalVisit22)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.selection, TemporalPolicy.Machine._nativeFormalVisit32)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.shape, TemporalPolicy.Machine._nativeFormalVisit38)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "TemporalPolicy.swift", line: 171, column: 5, endLine: 171, endColumn: 71, fileID: "SwiftTLA/TemporalPolicy.swift"),
                 "decide": .init(file: "TemporalPolicy.swift", line: 158, column: 5, endLine: 168, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift")]
@@ -2172,13 +2190,64 @@ package struct TemporalPolicy {
         Machine._heldApply(_input, on: &self)
     }
 
+    @_documentation(visibility: internal)
+    public struct _SwiftTLAStateKey: Swift.Hashable {
+        let _model: TemporalPolicy
+        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _lhs._model.`plan` == _rhs._model.`plan`
+            && _lhs._model.`failure` == _rhs._model.`failure`
+            && _lhs._model.`selection` == _rhs._model.`selection`
+            && _lhs._model.`shape` == _rhs._model.`shape`
+            && _lhs._model.`nonviolating` == _rhs._model.`nonviolating`
+            && _lhs._model.`result` == _rhs._model.`result`
+            && _lhs._model.`behaviorRequest` == _rhs._model.`behaviorRequest`
+            && _lhs._model.`finished` == _rhs._model.`finished`
+            && _lhs._model.`kind` == _rhs._model.`kind`
+            && _lhs._model.`safetyPrefixes` == _rhs._model.`safetyPrefixes`
+            && _lhs._model.`fairnessAvailable` == _rhs._model.`fairnessAvailable`
+            && _lhs._model.`complete` == _rhs._model.`complete`
+            && _lhs._model.`initialsValid` == _rhs._model.`initialsValid`
+            && _lhs._model.`topologyValid` == _rhs._model.`topologyValid`
+            && _lhs._model.`actionsValid` == _rhs._model.`actionsValid`
+            && _lhs._model.`previous` == _rhs._model.`previous`
+            && _lhs._model.`child` == _rhs._model.`child`
+            && _lhs._model.`hasBehavior` == _rhs._model.`hasBehavior`
+            && _lhs._model.`hasWitness` == _rhs._model.`hasWitness`
+            && _lhs._model.`rootsExist` == _rhs._model.`rootsExist`
+            && _lhs._model.`fairnessEmpty` == _rhs._model.`fairnessEmpty`
+        }
+        public func hash(into _hasher: inout Swift.Hasher) {
+            _hasher.combine(_model.`plan`)
+            _hasher.combine(_model.`failure`)
+            _hasher.combine(_model.`selection`)
+            _hasher.combine(_model.`shape`)
+            _hasher.combine(_model.`nonviolating`)
+            _hasher.combine(_model.`result`)
+            _hasher.combine(_model.`behaviorRequest`)
+            _hasher.combine(_model.`finished`)
+            _hasher.combine(_model.`kind`)
+            _hasher.combine(_model.`safetyPrefixes`)
+            _hasher.combine(_model.`fairnessAvailable`)
+            _hasher.combine(_model.`complete`)
+            _hasher.combine(_model.`initialsValid`)
+            _hasher.combine(_model.`topologyValid`)
+            _hasher.combine(_model.`actionsValid`)
+            _hasher.combine(_model.`previous`)
+            _hasher.combine(_model.`child`)
+            _hasher.combine(_model.`hasBehavior`)
+            _hasher.combine(_model.`hasWitness`)
+            _hasher.combine(_model.`rootsExist`)
+            _hasher.combine(_model.`fairnessEmpty`)
+        }
+    }
+
+    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2232,7 +2301,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("b6fee97d108ce8fcc7c309da387f9b94939aca67e2b139567529f4ebc5c6dc08", _build, [])
+        return ("3fba406d10fdb9711df6f6c700f2047e2edd2b6bc2fb5e203378f14b88667023", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -613,6 +613,20 @@ package struct LiveExecution {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, LiveExecution.Machine._nativeFormalVisit6)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: LiveExecution) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: LiveExecution, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.committed, LiveExecution.Machine._nativeFormalVisit1)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.everStopped, LiveExecution.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.failed, LiveExecution.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, LiveExecution.Machine._nativeFormalVisit6)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["begin": .init(file: "LiveExecution.swift", line: 77, column: 5, endLine: 82, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
                 "commit": .init(file: "LiveExecution.swift", line: 84, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
@@ -1585,13 +1599,32 @@ package struct LiveExecution {
         Machine._heldApply(_input, on: &self)
     }
 
+    @_documentation(visibility: internal)
+    public struct _SwiftTLAStateKey: Swift.Hashable {
+        let _model: LiveExecution
+        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _lhs._model.`phase` == _rhs._model.`phase`
+            && _lhs._model.`committed` == _rhs._model.`committed`
+            && _lhs._model.`failed` == _rhs._model.`failed`
+            && _lhs._model.`everStopped` == _rhs._model.`everStopped`
+            && _lhs._model.`stepLimit` == _rhs._model.`stepLimit`
+        }
+        public func hash(into _hasher: inout Swift.Hasher) {
+            _hasher.combine(_model.`phase`)
+            _hasher.combine(_model.`committed`)
+            _hasher.combine(_model.`failed`)
+            _hasher.combine(_model.`everStopped`)
+            _hasher.combine(_model.`stepLimit`)
+        }
+    }
+
+    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1653,7 +1686,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("4f1705790b9d6a04d0a14a071b087ab43a03860348c069adc5b09270121dd93c", _build, [])
+        return ("64c247a948bd374e7b7448444401000d5cff0eb50ed02354f86e90359924a7ee", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

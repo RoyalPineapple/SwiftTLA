@@ -397,6 +397,20 @@ package struct LinkedPartition {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.representatives, LinkedPartition.Machine._nativeFormalVisit17)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: LinkedPartition) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: LinkedPartition, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.blocks, LinkedPartition.Machine._nativeFormalVisit7)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.next, LinkedPartition.Machine._nativeFormalVisit7)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.pc, LinkedPartition.Machine._nativeFormalVisit11)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.representatives, LinkedPartition.Machine._nativeFormalVisit17)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "LinkedPartition.swift", line: 79, column: 5, endLine: 81, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
                 "classify": .init(file: "LinkedPartition.swift", line: 58, column: 5, endLine: 68, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
@@ -1401,13 +1415,38 @@ package struct LinkedPartition {
         Machine._heldApply(_input, on: &self)
     }
 
+    @_documentation(visibility: internal)
+    public struct _SwiftTLAStateKey: Swift.Hashable {
+        let _model: LinkedPartition
+        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _lhs._model.`blocks` == _rhs._model.`blocks`
+            && _lhs._model.`next` == _rhs._model.`next`
+            && _lhs._model.`representatives` == _rhs._model.`representatives`
+            && _lhs._model.`pc` == _rhs._model.`pc`
+            && _lhs._model.`observations` == _rhs._model.`observations`
+            && _lhs._model.`offsets` == _rhs._model.`offsets`
+            && _lhs._model.`labels` == _rhs._model.`labels`
+            && _lhs._model.`targets` == _rhs._model.`targets`
+        }
+        public func hash(into _hasher: inout Swift.Hasher) {
+            _hasher.combine(_model.`blocks`)
+            _hasher.combine(_model.`next`)
+            _hasher.combine(_model.`representatives`)
+            _hasher.combine(_model.`pc`)
+            _hasher.combine(_model.`observations`)
+            _hasher.combine(_model.`offsets`)
+            _hasher.combine(_model.`labels`)
+            _hasher.combine(_model.`targets`)
+        }
+    }
+
+    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1472,7 +1511,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("ccc979558a7b52c2c51af0e0730c014de3dcea65433249e2ae1ea67e2230c760", _build, [])
+        return ("cb65ac6695c08711e4fb2c5a1bce59136b1186eb208a6040588fe0afe5d8f65f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

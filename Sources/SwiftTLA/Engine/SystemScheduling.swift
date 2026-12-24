@@ -1073,6 +1073,32 @@ struct SystemScheduling {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.sent, SystemScheduling.Machine._nativeFormalVisit7)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: SystemScheduling) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: SystemScheduling, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.accepting, SystemScheduling.Machine._nativeFormalVisit6)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.lastRemoved, SystemScheduling.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.length, SystemScheduling.Machine._nativeFormalVisit7)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.order, SystemScheduling.Machine._nativeFormalVisit7)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), _model.outcome, SystemScheduling.Machine._nativeFormalVisit11)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), _model.overtaken, SystemScheduling.Machine._nativeFormalVisit7)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), _model.progress, SystemScheduling.Machine._nativeFormalVisit13)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.queueIDs, SystemScheduling.Machine._nativeFormalVisit14)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), _model.ran, SystemScheduling.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), _model.ranAccepted, SystemScheduling.Machine._nativeFormalVisit12)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), _model.ranAdmitted, SystemScheduling.Machine._nativeFormalVisit12)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), _model.ranSent, SystemScheduling.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.ready, SystemScheduling.Machine._nativeFormalVisit6)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.removed, SystemScheduling.Machine._nativeFormalVisit7)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.replies, SystemScheduling.Machine._nativeFormalVisit7)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.sent, SystemScheduling.Machine._nativeFormalVisit7)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["accept": .init(file: "SystemScheduling.swift", line: 367, column: 5, endLine: 370, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
                 "answer": .init(file: "SystemScheduling.swift", line: 396, column: 5, endLine: 400, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
@@ -1743,15 +1769,15 @@ struct SystemScheduling {
                 SwiftTLA._noteRefusal("wire is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_retired_43) else {
+            guard Self._domain_routeReturn_1.contains(_retired_43) else {
                 SwiftTLA._noteRefusal("retired is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_operationMatches_44) else {
+            guard Self._domain_routeReturn_2.contains(_operationMatches_44) else {
                 SwiftTLA._noteRefusal("operationMatches is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_recipientMatches_45) else {
+            guard Self._domain_routeReturn_3.contains(_recipientMatches_45) else {
                 SwiftTLA._noteRefusal("recipientMatches is not one of its @In values")
                 return []
             }
@@ -1802,7 +1828,7 @@ struct SystemScheduling {
                 return _model._swiftTLADomain_refuse_0(contains: _wire_39)
             }
             if case .routeReturn(wire: let _wire_42, retired: let _retired_43, operationMatches: let _operationMatches_44, recipientMatches: let _recipientMatches_45) = _input {
-                return _model._swiftTLADomain_routeReturn_0(contains: _wire_42) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_retired_43) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_operationMatches_44) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_recipientMatches_45)
+                return _model._swiftTLADomain_routeReturn_0(contains: _wire_42) && Self._domain_routeReturn_1.contains(_retired_43) && Self._domain_routeReturn_2.contains(_operationMatches_44) && Self._domain_routeReturn_3.contains(_recipientMatches_45)
             }
             if case .answer(step: let _step_49, sending: let _sending_50) = _input {
                 return _model._swiftTLADomain_answer_0(contains: _step_49) && _model._swiftTLADomain_answer_1(contains: _sending_50)
@@ -1864,9 +1890,9 @@ struct SystemScheduling {
 
             do {
                 for _wire_42 in _model._swiftTLADomain_routeReturn_0() {
-                    for _retired_43 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
-                        for _operationMatches_44 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
-                            for _recipientMatches_45 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                    for _retired_43 in Self._domain_routeReturn_1 {
+                        for _operationMatches_44 in Self._domain_routeReturn_2 {
+                            for _recipientMatches_45 in Self._domain_routeReturn_3 {
                                 try visit(.routeReturn(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45))
                             }
                         }
@@ -2854,6 +2880,9 @@ struct SystemScheduling {
         public static func _systemRequesting(_ _model: SystemScheduling, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SystemScheduling {
             return _model
         }
+        static let _domain_routeReturn_1: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_routeReturn_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_routeReturn_3: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private final class _OperatorDepth {
             var value = 0
         }
@@ -3291,7 +3320,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("b8702ce58d7ebf8175fa5482c4a983aa92ef65a85d7312d182d6490a5ca44600", _build, [])
+        return ("4b2fb609011ef5a871871a9a960cc182e8e1c82d60e6d7d3ca89b7f13ba75bda", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

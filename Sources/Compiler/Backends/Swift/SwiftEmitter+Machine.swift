@@ -1377,7 +1377,7 @@ extension SwiftEmitter {
 
     /// The name of the one generated domain of parameter `index` of the author's method `method`.
     private func finiteDomainName(_ method: String, index: Int) -> String {
-        "_domain_\(Name.unescaped(method))_\(index)"
+        "_domain_\(method.filter { $0 != "`" })_\(index)"
     }
 
     /// Every value of a Bool or finite enum parameter written without `@In`, in the canonical order of

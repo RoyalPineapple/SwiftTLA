@@ -741,7 +741,7 @@ extension ModelExpansion {
                 set {}
             }
             """
-        return [
+        var members: [String] = [
             "public typealias _Input = Machine.Action",
             "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
             "public typealias _Said = \(says ? "_Outputs.Output" : "Never")",
@@ -777,7 +777,9 @@ extension ModelExpansion {
             }
             """
         // What the checker reads to compose the model (`_LinkedComposable`).
-        ] + key + [
+        ]
+        members += key
+        members += [
             """
             public var _linkedFormal: SwiftTLA.TLAValue {
                 SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self)\(positionName))
@@ -804,7 +806,8 @@ extension ModelExpansion {
             "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}",
             // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
             "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
-        ] + (says ? [
+        ]
+        return members + (says ? [
             // Its outputs are what it says: the author names the `@Outputs` enum.
             "public static func _linkedOutput(_ _said: _Said) -> _Said? { _said }",
             """

@@ -637,6 +637,23 @@ package struct InitializationCertificate {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.reason, InitializationCertificate.Machine._nativeFormalVisit2)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: InitializationCertificate) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _heldVisitFormal(_model, into: &sink)
+            return try sink.projection()
+        }
+        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            _ _model: InitializationCertificate, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.admitted, InitializationCertificate.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.cursor, InitializationCertificate.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.initializedBy, InitializationCertificate.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.offender, InitializationCertificate.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.offendingEntry, InitializationCertificate.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), Self._authoredLocation(_model._swiftTLAPosition), InitializationCertificate.Machine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.reason, InitializationCertificate.Machine._nativeFormalVisit2)
+            return true
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["admit": .init(file: "InitializationCertificate.swift", line: 138, column: 5, endLine: 154, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
                 "certify": .init(file: "InitializationCertificate.swift", line: 168, column: 5, endLine: 181, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
@@ -1949,7 +1966,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("eaa90b7d4f825ecf9dad89a1784c9044b715c2a28b4d09d7108f748914ae3204", _build, [])
+        return ("fb77e69daef4116f496b0d973e03c46e2215ce2d26edaeafbebb32cd2db2d1e7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
