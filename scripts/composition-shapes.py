@@ -233,7 +233,9 @@ def compiles(s):
     return gap(s) not in ("ownProcessBesideOwnedMember", "awaitedActionOfModelWithMembers")
 
 def copies_key(s):
-    return "ms" if s["count"] == "C" else None
+    """The path `#check(copies:)` names the copies by: `ms`, or `p.ms` for copies the wrapped member holds."""
+    if s["count"] != "C": return None
+    return "ms" if s["kind"] == "T" else "p.ms"
 
 IMPORTS = "import SwiftTLA\nimport SwiftTLAMacros\n\n"
 
@@ -260,11 +262,6 @@ def main():
         M = mname(s["p"], s["i"], s["k"]) + ("_Q" if s["kind"] == "AW" else "")
         g = gap(s)
         entry = {"name": s["name"], "member": M, "copies": copies_key(s), "gap": g}
-        if s["kind"] in ("WO", "WL") and s["count"] == "C":
-            # The runtime takes the bound by the copies' own name, but `#check(copies:)` cannot name a
-            # dictionary below the top model (a key path through a member). Not detected by the test:
-            # it is a compile error in a `#check` call.
-            entry["checkGap"] = "checkCannotNameCopiesBelowTop"
         manifest.append(entry)
         if compiles(s):
             used.add(M)
@@ -286,7 +283,7 @@ def main():
     for e in manifest:
         if not os.path.exists(os.path.join(OUT, "Shapes", e["name"] + ".swift")): continue
         args = [f'{e["name"]}.Machine.self', f'"{e["name"]}"']
-        if e["copies"]: args.append("copies: 2")
+        if e["copies"]: args.append(f'copies: ["{e["copies"]}": 2]')
         if e["gap"]: args.append(f'gap: .{e["gap"]}')
         lines.append(f'    .init({", ".join(args)}),')
     lines += ["]", "", "/// Every shape whose Swift the macro refuses: its source is Refused/<name>.swift.",

@@ -4,17 +4,6 @@ import os
 import Synchronization
 #endif
 
-/// A reached checked addition that stopped an ordered assignment.
-public struct NativeOrderedIntAssignmentFailure: Equatable, Sendable {
-    /// Zero-based ordinal of the generated action.
-    public let actionOrdinal: Int
-    /// One-based ordinal of the assignment within the action.
-    public let assignmentOrdinal: Int
-    /// Values of earlier assignments in evaluation order, including repeated targets.
-    public let preceding: [Int]
-    public let reason: NativeMachineEvaluationError
-}
-
 package struct NativeAlternativeFailure: Equatable, Sendable {
     package struct Binding: Equatable, Sendable {
         package let binding: Int
@@ -36,7 +25,6 @@ package struct NativeAlternativeFailure: Equatable, Sendable {
 }
 
 private enum AssignmentFailureObservation: Sendable {
-    case addition(NativeOrderedIntAssignmentFailure)
     case alternative(NativeAlternativeFailure)
 }
 
@@ -169,19 +157,6 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
     private var recordsArrivalEvaluationFailure = false
     fileprivate private(set) var recordsAlternativeFailures = false
 
-    /// Reached addition failures retained during checked execution, if enabled.
-    public var orderedIntAssignmentFailures: [NativeOrderedIntAssignmentFailure]? {
-        guard !recordsAlternativeFailures else { return nil }
-        return assignmentFailures?.compactMap {
-            guard case .addition(let failure) = $0 else { return nil }
-            return failure
-        }
-    }
-
-    fileprivate var recordsOrderedIntAssignmentFailures: Bool {
-        !recordsAlternativeFailures && assignmentFailures != nil
-    }
-
     public init(registers: Registers) {
         self.init(registers: registers, observations: nil)
     }
@@ -192,12 +167,6 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
         self.observations = observations
         self.arrivalRegisters = arrivalRegisters
         currentLevel = level
-    }
-
-    public mutating func startRecordingOrderedIntAssignmentFailures() {
-        recordsAlternativeFailures = false
-        assignmentFailures = []
-        reachedWrites = []
     }
 
     package mutating func startRecordingActionFailureHistory() {

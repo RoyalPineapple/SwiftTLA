@@ -374,28 +374,6 @@ extension ModelValidationScenario {
         try simulate(initialMachines: initialMachines(), using: &generator)
     }
 
-    /// Samples this scenario with its configured limits and returns the actual invocation settings.
-    package func simulationReport<Generator: RandomNumberGenerator>(
-        using generator: inout Generator
-    ) throws -> NativeSimulationReport<Machine> {
-        let limits = try configuredSimulationLimits()
-        let initial = try initialMachines()
-        let behavior = self.behavior
-        let checking = self.checking
-        let fairness = behavior == .specification ? try initial.first.map { try fairnessConditions(on: $0) } ?? [] : []
-        var completion = (traces: 0, exclusions: NativeConstraintExclusions())
-        let outcome = try MachineSimulator.runConfigured(initialMachines: initial, maximumDepth: limits.maximumDepth,
-            traceCount: limits.traces, checking: checking, behavior: behavior, fairness: fairness,
-            onCompletion: { completion = ($0, $1) }, using: &generator)
-        return NativeSimulationReport(outcome: outcome, startingSnapshots: initial.map(\.snapshot), checking: checking,
-            behavior: behavior, startingSelection: startingSelection, configuredViewName: selectedViewName,
-            configuredViewOperator: selectedViewOperator, hasActionConstraint: Machine.hasActionConstraint,
-            hasStateConstraint: Machine.hasStateConstraintForReport, exclusions: completion.exclusions,
-            maximumTraces: limits.traces, maximumDepth: limits.maximumDepth,
-            completedTraces: completion.traces,
-            suppliedFairness: fairness.map(CheckReport<Machine>.FairnessScope.init))
-    }
-
     private var startingSelection: NativeStartingSelection {
         usesSampledInitialStates ? .sampledCandidates : .configuredCandidates
     }
