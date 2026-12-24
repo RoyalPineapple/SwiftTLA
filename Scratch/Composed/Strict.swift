@@ -79,8 +79,8 @@ func todaysTable<Machine: StateMachine>(_ machines: [Machine], checking: ModelCh
     return table
 }
 
-/// The composed Checker's verdict, claim by claim. It decides only invariants and deadlock; every temporal claim and
-/// goal is undecided until the Checker searches for them.
+/// The composed Checker's verdict, claim by claim: invariants, goals and deadlock. Every temporal claim is undecided
+/// until the Checker searches for them.
 func composedTable<Machine: StateMachine>(_ machines: [Machine], checking: ModelChecks<Machine.Property>, budget: Int,
                                          describe: (Machine.Snapshot) -> String) throws -> ClaimTable {
     let run = try ComposedRun(machines, properties: checking.properties, budget: budget,
@@ -99,9 +99,14 @@ func composedTable<Machine: StateMachine>(_ machines: [Machine], checking: Model
     case "deadlock": deadlock = "present"
     default: break
     }
+    let goals = Machine.reachabilityProperties
     for property in checking.properties {
         let claim = name(property, of: Machine.self)
-        table.claims[claim] = invariants.contains(property) ? invariantVerdict(claim) : "undecided"
+        if let goal = goals.firstIndex(of: property), let report = run.goals {
+            table.claims[claim] = report.reached.members[goal] ? "reached" : report.searchedAll ? "unreached" : "undecided"
+        } else {
+            table.claims[claim] = invariants.contains(property) ? invariantVerdict(claim) : "undecided"
+        }
     }
     if checking.checkDeadlock { table.claims["deadlock"] = deadlock }
     if !run.trace.isEmpty { table.trace = run.trace.map(describe) }
@@ -324,7 +329,6 @@ enum PlantedCases {
                     describe: { "\($0.state.count)" })
         try compare("PlantedUnreachedGoal", [try PlantedUnreachedGoal.Machine.makeMachine()], checkDeadlock: false,
                     expected: ClaimTable(claims: ["seven": "unreached"], states: 4, edges: 3),
-                    composedExpected: ClaimTable(claims: ["seven": "undecided"], states: 4, edges: 3),
                     describe: { "\($0.state.count)" })
     }
 }

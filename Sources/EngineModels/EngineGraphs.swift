@@ -30,6 +30,21 @@ package struct ClaimID: Hashable, Sendable {
     package let number: Int
 }
 
+/// Some goals (`@Reachable` claims) of the author's model, numbered from one in declaration order:
+/// `members[g - 1]` says whether goal `g` is in the set.
+@TLAShared
+package struct GoalSet: Hashable, Sendable {
+    package let members: [Bool]
+}
+
+/// What a check says about each goal: the goals some state met are reached. Any other goal is unreached when the
+/// search went through every state it could reach, and undecided when it stopped early.
+@TLAShared
+package struct GoalReport: Hashable, Sendable {
+    package let reached: GoalSet
+    package let searchedAll: Bool
+}
+
 /// A run of the author's model: a path from an initial state, and the loop at its end when it goes on forever.
 @TLAShared
 package struct Trace: Hashable, Sendable {

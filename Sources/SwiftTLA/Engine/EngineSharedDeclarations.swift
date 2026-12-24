@@ -2,5 +2,5 @@
 
 /// The engine models' `@TLAShared` types and `@TLALibrary` enums, which the built-in model plugin links.
 package var engineSharedDeclarations: [any TLALinked.Type] {
-    [AdmissionRules.self, StateID.self, StateSet.self, StateGraph.self, ClaimID.self, Trace.self, Fairness.self, Reason.self, Verdict.self, NumberedGraph.self, EngineGraphs.self]
+    [AdmissionRules.self, StateID.self, StateSet.self, StateGraph.self, ClaimID.self, GoalSet.self, GoalReport.self, Trace.self, Fairness.self, Reason.self, Verdict.self, NumberedGraph.self, EngineGraphs.self]
 }

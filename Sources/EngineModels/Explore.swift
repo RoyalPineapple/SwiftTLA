@@ -35,8 +35,10 @@ struct Explore {
         case idle, admitting, expanding, done
     }
 
-    /// The most states the check admits, and whether a violation or a goal ends it.
+    /// The most states the check admits, how many goals the author's model has, and whether a violation or a goal
+    /// ends it.
     let budget: Int
+    let goals: Int
     let stopOnViolation: Bool
     let stopOnReachability: Bool
 
@@ -48,9 +50,12 @@ struct Explore {
     private(set) var initial: [Int] = []
     private(set) var offsets: [Int] = [0]
     private(set) var targets: [Int] = []
+    /// The goals some arrival has met so far. A goal past the end of `reached` has not been met.
+    private(set) var reached = GoalSet(members: [])
 
-    init(budget: Int, stopOnViolation: Bool, stopOnReachability: Bool) {
+    init(budget: Int, goals: Int, stopOnViolation: Bool, stopOnReachability: Bool) {
         self.budget = budget
+        self.goals = goals
         self.stopOnViolation = stopOnViolation
         self.stopOnReachability = stopOnReachability
         exploration = ExplorationControl(budget: budget)
@@ -82,8 +87,16 @@ struct Explore {
         try arrival.probed()
     }
 
-    @Action mutating func observedGoal(@In([false, true]) found: Bool) throws {
-        try arrival.observedGoal(found: found)
+    /// The goals the arrival meets. Each one is reached from now on, whatever happens to the arrival.
+    @Action mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
+        try #when(found.members.count == goals)
+        try arrival.observedGoal(found: found.members.contains(true))
+        reached = GoalSet(members: (0..<goals).map { goal in met.members[goal] || found.members[goal] })
+    }
+
+    /// Each goal, and whether some arrival has met it.
+    var met: GoalSet {
+        GoalSet(members: (0..<goals).map { goal in goal < reached.members.count && reached.members[goal] })
     }
 
     @Action mutating func safety(@In([false, true]) violation: Bool) throws {

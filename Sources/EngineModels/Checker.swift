@@ -4,7 +4,8 @@ import SwiftTLAMacros
 /// A check of an author's model, made of the engine's own models.
 ///
 /// Out loud: explore every state the model can reach. If a state breaks a safety claim, find the shortest path to
-/// it, have the author's code replay it, and report it. A path that does not replay is a bug in the checker.
+/// it, have the author's code replay it, and report it. A path that does not replay is a bug in the checker. Every
+/// verdict comes with the goals some state met; the others are unreached only if every state was explored.
 ///
 /// A model with temporal claims is undecided unless a safety claim breaks: liveness (FairLoopSearch) is not wired
 /// yet [dent], and nothing may say "holds" beyond what was checked.
@@ -21,13 +22,15 @@ struct Checker {
         case confirm(from: StateID, to: StateID)
         /// The verdict. A broken claim's trace ends at the state before the arrival that broke it (at the stuck state
         /// for a deadlock), and is empty when an initial arrival broke it. The outer edge knows which claim it answered.
-        case verdict(verdict: Verdict)
+        case verdict(verdict: Verdict, goals: GoalReport)
         case noInitialStates
         /// The checker contradicted itself: a path it found does not exist, or the author's code does not take it.
         case checkerBug
     }
 
     let budget: Int
+    /// How many goals (`@Reachable` claims) the model has.
+    let goals: Int
     /// Whether the model has temporal claims, which this check does not decide yet.
     let temporalClaims: Bool
 
@@ -35,10 +38,11 @@ struct Checker {
     @Owned private(set) var paths = PathSearch()
     @Owned private(set) var replay = Replay()
 
-    init(budget: Int, temporalClaims: Bool) {
+    init(budget: Int, goals: Int, temporalClaims: Bool) {
         self.budget = budget
+        self.goals = goals
         self.temporalClaims = temporalClaims
-        explore = Explore(budget: budget, stopOnViolation: true, stopOnReachability: false)
+        explore = Explore(budget: budget, goals: goals, stopOnViolation: true, stopOnReachability: false)
     }
 
     @Action mutating func start() throws { try explore.start() }
@@ -50,7 +54,9 @@ struct Checker {
         try explore.identity(seen: seen, moved: moved)
     }
     @Action mutating func probed() throws { try explore.probed() }
-    @Action mutating func observedGoal(@In([false, true]) found: Bool) throws { try explore.observedGoal(found: found) }
+    @Action mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
+        try explore.observedGoals(found: found)
+    }
     @Action mutating func safety(@In([false, true]) violation: Bool) throws { try explore.safety(violation: violation) }
     @Action mutating func initialsDone() throws { try explore.initialsDone() }
     @Action mutating func expanded(@In([false, true]) stopped: Bool) throws { try explore.expanded(stopped: stopped) }
@@ -70,8 +76,10 @@ struct Checker {
         case .admitted(let state): outputs.admitted(state: state)
         case .retained: outputs.retained()
         case .skipped: outputs.skipped()
-        case .explored: outputs.verdict(verdict: temporalClaims ? .undecided(reason: .temporalClaimsUnchecked) : .holds)
-        case .stateLimit: outputs.verdict(verdict: .undecided(reason: .stateLimit))
+        case .explored:
+            outputs.verdict(verdict: temporalClaims ? .undecided(reason: .temporalClaimsUnchecked) : .holds,
+                            goals: goalReport(searchedAll: true))
+        case .stateLimit: outputs.verdict(verdict: .undecided(reason: .stateLimit), goals: goalReport(searchedAll: false))
         case .noInitialStates: outputs.noInitialStates()
         case .broken(let from, let graph), .goal(let from, let graph): try search(to: from, in: graph)
         case .deadlock(let at, let graph): try search(to: at.number, in: graph)
@@ -81,7 +89,7 @@ struct Checker {
     /// Finds the shortest path to `state`. A finding at an initial arrival (`state` zero) has an empty path.
     private mutating func search(to state: Int, in graph: StateGraph) throws {
         if state == 0 {
-            outputs.verdict(verdict: .broken(trace: Trace(path: [], loop: [])))
+            outputs.verdict(verdict: .broken(trace: Trace(path: [], loop: [])), goals: goalReport(searchedAll: false))
         } else {
             let states = 1..<graph.count + 1
             try paths.find(graph: graph, from: StateSet(members: states.map { graph.initial.contains($0) }),
@@ -103,7 +111,12 @@ struct Checker {
         switch output {
         case .confirm(let from, let to): outputs.confirm(from: from, to: to)
         case .diverged: outputs.checkerBug()
-        case .confirmed(let trace): outputs.verdict(verdict: .broken(trace: trace))
+        case .confirmed(let trace): outputs.verdict(verdict: .broken(trace: trace), goals: goalReport(searchedAll: false))
         }
+    }
+
+    /// The goals some state met. The rest are unreached only after a search of every state.
+    private func goalReport(searchedAll: Bool) -> GoalReport {
+        GoalReport(reached: explore.met, searchedAll: searchedAll)
     }
 }

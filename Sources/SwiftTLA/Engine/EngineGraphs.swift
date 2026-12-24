@@ -49,6 +49,31 @@ package struct ClaimID: Hashable, Sendable {
     }
 }
 
+/// Some goals (`@Reachable` claims) of the author's model, numbered from one in declaration order:
+/// `members[g - 1]` says whether goal `g` is in the set.
+package struct GoalSet: Hashable, Sendable {
+    package let members: [Bool]
+
+    package static let _tlaSource: Swift.String = "struct GoalSet: Hashable, Sendable {\n    package let members: [Bool]\n}"
+
+    package static func expression(`members` _field0: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
+        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "members", value: _field0.stateExpr)])))
+    }
+}
+
+/// What a check says about each goal: the goals some state met are reached. Any other goal is unreached when the
+/// search went through every state it could reach, and undecided when it stopped early.
+package struct GoalReport: Hashable, Sendable {
+    package let reached: GoalSet
+    package let searchedAll: Bool
+
+    package static let _tlaSource: Swift.String = "struct GoalReport: Hashable, Sendable {\n    package let reached: GoalSet\n    package let searchedAll: Bool\n}"
+
+    package static func expression(`reached` _field0: some SwiftTLA.TypedExpression<GoalSet>, `searchedAll` _field1: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Self> {
+        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "reached", value: _field0.stateExpr), .init(name: "searchedAll", value: _field1.stateExpr)])))
+    }
+}
+
 /// A run of the author's model: a path from an initial state, and the loop at its end when it goes on forever.
 package struct Trace: Hashable, Sendable {
     package let path: [Int]
@@ -476,6 +501,135 @@ extension ClaimID: SwiftTLA.TLAValueType {
 extension ClaimID: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "ClaimID"
+    }
+    package static var tlaLinkage: SwiftTLA.TLALinkage {
+        .source(_tlaSource)
+    }
+}
+
+extension GoalSet: SwiftTLA._GeneratedRecordValue {
+    package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    SwiftTLA._formalValuesEqual(lhs.`members`, rhs.`members`)
+    }
+    package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.record(namesWord: 0x4346f184312dae8f, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`members`, into: &hasher)
+    }
+    package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _formallyEqual(lhs, rhs)
+    }
+    package static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        _formalHash(value, into: &hasher)
+    }
+    package static var _formalKind: SwiftTLA._FormalKind {
+        .record(namesWord: 0x4346f184312dae8f)
+    }
+    package static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+        if keyPath == \Self.`members` {
+        return "members"
+    }
+        return nil
+    }
+    package static var defaultValue: Self {
+        Self(members: Self._formalRecordDefault(for: \Self.`members`))
+    }
+    package static var formalValueShape: SwiftTLA.FormalValueShape {
+        .record([.init(name: "members", shape: Self._formalRecordShape(for: \Self.`members`))])
+    }
+    package var tlaValue: SwiftTLA.TLAValue {
+        .record(SwiftTLA.TLARecord([.init("members", self.`members`.tlaValue)]))
+    }
+    package init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue,
+    record.fields.count == 1,
+    record.fields[0].name.utf8.elementsEqual("members".utf8),
+    let raw0 = record.value(named: "members"), let value0 = Self._formalRecordValue(raw0, for: \Self.`members`) else {
+        return nil
+    }
+        self.init(members: value0)
+    }
+    package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs.`members` == rhs.`members`
+    }
+    package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(`members`)
+    }
+}
+
+extension GoalSet: SwiftTLA.TLAValueType {
+}
+
+extension GoalSet: SwiftTLA.TLALinked {
+    package static var tlaSwiftName: Swift.String {
+        "GoalSet"
+    }
+    package static var tlaLinkage: SwiftTLA.TLALinkage {
+        .source(_tlaSource)
+    }
+}
+
+extension GoalReport: SwiftTLA._GeneratedRecordValue {
+    package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    SwiftTLA._formalValuesEqual(lhs.`reached`, rhs.`reached`) && SwiftTLA._formalValuesEqual(lhs.`searchedAll`, rhs.`searchedAll`)
+    }
+    package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.record(namesWord: 0x6952c4b1f734631c, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`reached`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`searchedAll`, into: &hasher)
+    }
+    package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _formallyEqual(lhs, rhs)
+    }
+    package static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        _formalHash(value, into: &hasher)
+    }
+    package static var _formalKind: SwiftTLA._FormalKind {
+        .record(namesWord: 0x6952c4b1f734631c)
+    }
+    package static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+        if keyPath == \Self.`reached` {
+        return "reached"
+    }
+    if keyPath == \Self.`searchedAll` {
+        return "searchedAll"
+    }
+        return nil
+    }
+    package static var defaultValue: Self {
+        Self(reached: Self._formalRecordDefault(for: \Self.`reached`), searchedAll: Self._formalRecordDefault(for: \Self.`searchedAll`))
+    }
+    package static var formalValueShape: SwiftTLA.FormalValueShape {
+        .record([.init(name: "reached", shape: Self._formalRecordShape(for: \Self.`reached`)), .init(name: "searchedAll", shape: Self._formalRecordShape(for: \Self.`searchedAll`))])
+    }
+    package var tlaValue: SwiftTLA.TLAValue {
+        .record(SwiftTLA.TLARecord([.init("reached", self.`reached`.tlaValue), .init("searchedAll", self.`searchedAll`.tlaValue)]))
+    }
+    package init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue,
+    record.fields.count == 2,
+    record.fields[0].name.utf8.elementsEqual("reached".utf8),
+    record.fields[1].name.utf8.elementsEqual("searchedAll".utf8),
+    let raw0 = record.value(named: "reached"), let value0 = Self._formalRecordValue(raw0, for: \Self.`reached`),
+    let raw1 = record.value(named: "searchedAll"), let value1 = Self._formalRecordValue(raw1, for: \Self.`searchedAll`) else {
+        return nil
+    }
+        self.init(reached: value0, searchedAll: value1)
+    }
+    package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs.`reached` == rhs.`reached` && lhs.`searchedAll` == rhs.`searchedAll`
+    }
+    package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(`reached`)
+    hasher.combine(`searchedAll`)
+    }
+}
+
+extension GoalReport: SwiftTLA.TLAValueType {
+}
+
+extension GoalReport: SwiftTLA.TLALinked {
+    package static var tlaSwiftName: Swift.String {
+        "GoalReport"
     }
     package static var tlaLinkage: SwiftTLA.TLALinkage {
         .source(_tlaSource)
