@@ -48,7 +48,9 @@ struct Sequencer {
 
     func step(_ body: [Stmt], _ scope: Translator.Scope, action: Int = 0) throws(ExportDefect) -> Step {
         // Keep physical bindings for repeated assignments and direct copies.
-        // Equal values alone cannot identify which write a later read used.
+        // Equal values alone cannot identify which write a later read used. Outside a comparison
+        // a field written twice is named too: copying each write into the next doubles the text
+        // at every write, as a member's record does when its action is inlined into its owner's.
         func needsBindings(_ statements: [Stmt], written: inout Set<Int>) -> Bool {
             for statement in statements {
                 switch statement {
@@ -65,7 +67,7 @@ struct Sequencer {
             return false
         }
         var fields: Set<Int> = []
-        let bindWrites = translate.reportingFailures && needsBindings(body, written: &fields)
+        let bindWrites = needsBindings(body, written: &fields)
         func hasChoice(_ statement: Stmt) -> Bool {
             switch statement {
             case .pick: true
@@ -117,7 +119,21 @@ struct Sequencer {
         case .assign(let field, let value, _):
             var next = scope
             let assigned = try translate.expression(value, scope)
-            let name = path.bindWrites ? translate.fresh("__write") : nil
+            // A comparison names every write. Otherwise a write is named only when the field is written again later,
+            // so the later write would copy it, and its value is more than a name or a literal.
+            func writtenAgain(_ statements: [Stmt]) -> Bool {
+                statements.contains { statement in
+                    switch statement {
+                    case .assign(let other, _, _): other.index == field.index
+                    case .branch(_, let yes, let no, _): writtenAgain(yes) || writtenAgain(no)
+                    default: false
+                    }
+                }
+            }
+            let token = assigned.tla.text.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "\"" }
+                || ["<<>>", "{}"].contains(assigned.tla.text)
+            let named = path.bindWrites && (translate.reportingFailures || (!token && writtenAgain(rest)))
+            let name = named ? translate.fresh("__write") : nil
             let saved = name.map(TLA.name) ?? assigned.tla
             next.assigned[field.index] = saved
             var prefix = path

@@ -169,8 +169,9 @@ struct DictionaryKeyInsertionAndRemovalTests {
     func chainedChangesBindDistinctNames() throws {
         let turn = try CheckedTurn(machine: DictionaryKeySteps.Machine.self, in: fixtures)
         let source = try turn.checked.exported().tla
-        #expect(source.contains("LET value == table[cursor] IN table' = cursor + 1 :> value @@ SwiftRemovingKey(table, cursor)"))
-        #expect(source.contains("table' = cursor + 1 :> 1 @@ (cursor :> 0 @@ table)"))
+        // The first write is named once rather than copied into the second.
+        #expect(source.contains("LET value == table[cursor] IN LET __write == SwiftRemovingKey(table, cursor) IN table' = cursor + 1 :> value @@ __write"))
+        #expect(source.contains("LET __write2 == cursor :> 0 @@ table IN table' = cursor + 1 :> 1 @@ __write2"))
 
         // Comparison keeps both writes so it can report the state before a failure.
         let cases = [("shift", "SwiftRemovingKey(table, cursor)", "value"), ("pair", "cursor :> 0 @@ table", "1")]
