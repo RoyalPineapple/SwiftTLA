@@ -171,3 +171,30 @@ struct LibraryBranch {
     @Reachable var canFind: Bool { visit.found }
     @Reachable var canMiss: Bool { visit.missed }
 }
+
+/// A member whose action returns a value: the number it gives what it admits.
+@TLAModel
+struct AdmittedCount {
+    private(set) var count = 0
+
+    @Action mutating func admit() throws -> Int {
+        try #when(count < 2)
+        count += 1
+        return count
+    }
+}
+
+/// A holder that keeps the value its member's action returns, in the same step.
+@TLAModel
+struct AdmittingHolder {
+    @Owned private(set) var seen = AdmittedCount()
+    private(set) var last = 0
+
+    @Action mutating func step() throws {
+        let id = try seen.admit()
+        last = id
+    }
+
+    @Invariant var follows: Bool { last == seen.count }
+    @Reachable var reachesTwo: Bool { last == 2 }
+}

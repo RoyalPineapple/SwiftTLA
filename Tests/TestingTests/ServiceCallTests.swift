@@ -109,4 +109,16 @@ struct ServiceCallTests {
         try await actor.send(.go)
         #expect(gateway.calls == ["note 1", "open", "shelf", "note 2", "open", "shelf"])
     }
+
+    @Test("A holder keeps the value its owned member's action returns, in the same step, in a check and in an app")
+    func memberValue() async throws {
+        let report = try await #check(AdmittingHolder.self)
+        #expect(report.claims["follows"] == .held, "\(report)")
+        #expect(report.claims["reachesTwo"] == .reached, "\(report)")
+        let actor = try await AdmittingHolder.Machine.Actor()
+        try await actor.send(.step)
+        try await actor.send(.step)
+        let model = try await actor.model
+        #expect(model.last == 2 && model.seen.count == 2)
+    }
 }
