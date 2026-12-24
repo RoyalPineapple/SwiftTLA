@@ -992,6 +992,9 @@ struct ProcessReader {
                     }
                 } ?? true))
             guard let body else { continue }
+            // A turn keeps the step rule: every refusal comes before its first write (`StmtReader.lateWhen`).
+            var progress = StmtReader.Progress()
+            if let late = StmtReader.lateWhen(body, &progress, choices: false) { throw late }
             // The machine checks the sites read from syntax; the export checks the resolved statements. Both ask
             // `Gate.runsAsStatement` and `Gate.Assertion`. A turn the sites refuse is reported by the authoring pass.
             guard sites.refused != nil || Set(body.flatMap(\.assertionSites)) == sites.assertions else {

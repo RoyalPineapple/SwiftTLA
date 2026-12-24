@@ -591,6 +591,11 @@ extension StmtReader {
             let carried = try scope.block { (inner: inout Scope) throws(Refusal) -> (statements: [Stmt], values: [Expr]) in
                 try carry(action, of: held, arguments: nil, returning: invocation?.arguments ?? [], &inner)
             }
+            // The member's turn has passed the rule on its own, so a late refusal here comes from an `@Outputs(of:)` method.
+            var progress = StmtReader.Progress()
+            if let late = StmtReader.lateWhen(carried.statements, &progress, choices: false) {
+                throw Refusal(message: StmtReader.refusingOutputs, span: late.span)
+            }
             if let invocation {
                 func move(_ body: [Stmt]) throws(Refusal) -> [Stmt] {
                     let completion = Model.Action(name: action.name, parameters: action.parameters, fairness: .none,
@@ -741,20 +746,7 @@ extension StmtReader {
             throw Refusal(message: "`\(answer.call)` can end without saying an output, so a process awaiting it would "
                 + "never get an answer. Say one output on every path.", span: answer.span)
         }
-        // An owned handler can refuse the entire attempted turn. A leading check independent
-        // of the output payload may run first under the same rules as two consecutive calls.
-        if let index = pending.firstIndex(where: { $0.refuses }), case .when = pending[index],
-            Stmt.locals(in: [pending[index]]).isEmpty {
-            let check = pending[index]
-            // Earlier handlers can emit before the first guard. Include those statements in
-            // the dependency and trap checks, and keep their original order after the guard.
-            let order = CallOrder(reader: self, fields: scope.fields.map(\.name))
-            let checked = try order.order([
-                .init(statements: result + pending[..<index], text: held.name, span: result.first?.span ?? check.span),
-                .init(statements: [check], text: "output handler", span: check.span)
-            ])
-            return checked + pending.dropFirst(index + 1)
-        }
+        // The outputs run after the member's step; the step rule keeps every refusal ahead of the first write (`StmtReader.lateWhen`).
         return result + pending
     }
 

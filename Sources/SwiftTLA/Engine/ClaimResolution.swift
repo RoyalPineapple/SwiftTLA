@@ -1062,14 +1062,6 @@ struct ClaimResolution {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ClaimResolution", "cf2bfdeb56b5d49a")
     }
-
-    func _swiftTLAChecks_start(violations: @autoclosure () -> Bool, goals: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(!pending, "!pending does not hold")
-    }
-
-    func _swiftTLAChecks_resolve(reached: @autoclosure () -> Bool, failed: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(pending, "pending does not hold")
-    }
 }
 
 extension ClaimResolution.State: SwiftTLA._AuthoredModelState {
