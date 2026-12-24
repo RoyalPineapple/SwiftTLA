@@ -1130,6 +1130,13 @@ package struct GlobalFreezePolicy {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, firstHits _field0: (()) throws -> [Int], successorLevel _field1: (()) throws -> Int, changed _field2: (()) throws -> [Bool], containsGoal _field3: (()) throws -> [Bool], admitted _field4: @escaping (_Source) throws -> Bool, result _field5: @escaping (_Source) throws -> [Int], finished _field6: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1149,7 +1156,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("c42fc169a074fa494eb0b16df2b4cce9442f5cb8050ee2b87882a923d4c132ca", _build, [])
+        return ("d81f6c746ce46aad1fc764dca05dd746e5a1a88d94423de04b7157f61b5ef308", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

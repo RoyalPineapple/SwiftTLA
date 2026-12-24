@@ -1694,6 +1694,13 @@ package struct FiniteDomainOperations {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, dimensions _field0: (()) throws -> Int, radix _field1: (()) throws -> Int, bound _field2: (()) throws -> Int, requested _field3: (()) throws -> Int, sample _field4: (()) throws -> Bool, phase _field5: @escaping (_Source) throws -> Phase, rank _field6: @escaping (_Source) throws -> Int, points _field7: @escaping (_Source) throws -> Set<[Int]>, picked _field8: @escaping (_Source) throws -> Set<Int>,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1721,7 +1728,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("dad28c852c02d9274f4d1d42f9c91a2dc58a577dd58ff734a478c567c476b8e8", _build, [])
+        return ("4c12c44d408dca986c5de49026f7a9ceda3afd8c6173674407b24bcb4211eb8e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

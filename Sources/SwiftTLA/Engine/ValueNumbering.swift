@@ -2634,6 +2634,13 @@ package struct ValueNumbering {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(count: Int, code: [Int], offsets: [Int], targets: [Int], roots: [Int], visited: [Bool], value: [Int], frames: [Int], cursors: [Int], admitted: Int, classes: [[Int]: Int], counts: [Int], costs: [Int], order: [Int], node: Int, number: Int, edge: Int) {
         self.count = count
         self.code = code
@@ -2673,7 +2680,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("18376a117b9f97d253faff1c051e7c1389d2cd6a3971522ad4a3758fc2970838", _build, [])
+        return ("904770538c94d4cdd60990d4ba011259468cbaf45b8484c703a784d90f2331d4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

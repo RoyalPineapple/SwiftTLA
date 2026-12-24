@@ -2803,6 +2803,13 @@ package struct FairCycleSearch {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(nodeCount: Int, offsets: [Int], targets: [Int], ranks: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], required: [Bool], root: Int, node: [Int], visited: [Bool], status: [Int], level: [Int], parent: [Int], parentEdge: [Int], numbered: [[Int]: Int], head: Int, current: Int, edge: Int, bestParent: Int, bestEdge: Int, found: Bool, walker: Int, cycle: [Int], cycleEdges: [Int]) {
         self.nodeCount = nodeCount
         self.offsets = offsets
@@ -2851,7 +2858,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("e4b86993f38b6f8250aa79f54b8e459d15b41d2ca26a578a45acc1feaff26172", _build, [])
+        return ("7f58d0c64b5e936e508f5df89c1fd8f5ad2c4527f2e0b013b98f20685ef30928", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

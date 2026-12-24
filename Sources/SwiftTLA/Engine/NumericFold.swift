@@ -1627,6 +1627,13 @@ package struct NumericFold {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(operands: [Int], minimum: Int, maximum: Int, negative: [Int], nonnegative: [Int], total: Int, accumulated: Int, overflow: Bool) {
         self.operands = operands
         self.minimum = minimum
@@ -1657,7 +1664,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("8745db45e9981b2dc638629001048723b72ba9314c4b895bbf379151d086fd1b", _build, [])
+        return ("ef9cfc0ba2e9a74175444548d3e14f13a9a8da2f72d1229eed31a4bcc138815f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

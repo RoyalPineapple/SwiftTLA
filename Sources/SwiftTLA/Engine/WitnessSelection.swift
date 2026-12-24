@@ -1261,6 +1261,13 @@ package struct WitnessSelection {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, keys _field0: (()) throws -> [[Int]], considered _field1: @escaping (_Source) throws -> Int, selected _field2: @escaping (_Source) throws -> Int, finished _field3: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1280,7 +1287,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("f52368bd9d627130efdb12ddb576455127b1486ef03f9a003e52c7b9f00dbaea", _build, [])
+        return ("26e2ba8b9936e403649db484cb246a85ffa4b37e92b8c1e86f0ec95237006ba1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2006,6 +2006,13 @@ package struct InitializationCertificate {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(count: Int, declared: Int, entries: [Int], offsets: [Int], reads: [Int], complete: [Bool], independent: [Bool], initializedBy: [Int], admitted: Int, cursor: Int, reason: Int, offendingEntry: Int, offender: Int) {
         self.count = count
         self.declared = declared
@@ -2041,7 +2048,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("45b2203e4ac3d152b57d6647d0000e50103fd472b8d18ef4273562787fac8140", _build, [])
+        return ("427027729af4a2e866a95a9c9e5bff6877b94aa0c0d3f5eacfda5866cfbb345c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

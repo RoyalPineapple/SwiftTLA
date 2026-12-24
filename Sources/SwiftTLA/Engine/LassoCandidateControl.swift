@@ -1870,6 +1870,13 @@ package struct LassoCandidateControl {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, componentSizes _field0: (()) throws -> [Int], initialCount _field1: (()) throws -> Int, requiresPrefix _field2: (()) throws -> Bool, requiredPrefixCount _field3: (()) throws -> Int, phase _field4: @escaping (_Source) throws -> Phase, component _field5: @escaping (_Source) throws -> Int, root _field6: @escaping (_Source) throws -> Int, initial _field7: @escaping (_Source) throws -> Int, required _field8: @escaping (_Source) throws -> Int, cyclesAnswered _field9: @escaping (_Source) throws -> Int, prefixesAnswered _field10: @escaping (_Source) throws -> Int, producedCandidate _field11: @escaping (_Source) throws -> Bool, candidateCount _field12: @escaping (_Source) throws -> Int, cycleFound _field13: @escaping (_Source) throws -> Bool, prefixFound _field14: @escaping (_Source) throws -> Bool, continuationFound _field15: @escaping (_Source) throws -> Bool, continuationAnswered _field16: @escaping (_Source) throws -> Bool, successfulAnswers _field17: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1889,7 +1896,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("c78cda53dcc1257dd6fcf2bb982a5e86c31be89ef5ba35cae8bc24275eba2b41", _build, [])
+        return ("f9b36f7f09246379385c1578c40fae9d96a3558089abbbc32f05c60a73a59cf6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

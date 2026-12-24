@@ -2125,6 +2125,13 @@ package struct DependencyOrder {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(count: Int, offsets: [Int], targets: [Int], rank: [Int], onPath: [Int], order: [Int], lowest: Int, candidate: Int, edge: Int, path: [Int], cursor: Int, cycle: [Int]) {
         self.count = count
         self.offsets = offsets
@@ -2159,7 +2166,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("6a15f1f89246541f1154d7aeb710fe1e13f6c019070c3c85dfbbeecde9f143ae", _build, [])
+        return ("aac6cd4516de5793b3c97b642a9c14d7fd4171d03f8d0e94cb65c3ac17a8b78e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

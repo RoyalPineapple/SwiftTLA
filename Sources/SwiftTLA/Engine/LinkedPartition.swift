@@ -1412,6 +1412,13 @@ package struct LinkedPartition {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(observations: [Int], offsets: [Int], labels: [Int], targets: [Int], blocks: [Int], next: [Int], representatives: [Signature: Int], pc: Location) {
         self.observations = observations
         self.offsets = offsets
@@ -1442,7 +1449,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("abcac93c1b1c6c9fcc55a060adf5f5f1a6ef4be77472e0c5406586181f59fb4c", _build, [])
+        return ("06e32c6e0dde20ba6dc4351e1178c2ad33d046d5e972f4cc653194cddf0ba411", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

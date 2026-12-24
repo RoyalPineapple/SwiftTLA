@@ -1260,6 +1260,13 @@ package struct ExactExplorationVerdict {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, projected _field0: (()) throws -> Bool, fingerprints _field1: (()) throws -> Bool, exhaustiveStarts _field2: (()) throws -> Bool, configuredStarts _field3: (()) throws -> Bool, startsMatch _field4: (()) throws -> Bool, exhausted _field5: (()) throws -> Bool, excluded _field6: (()) throws -> Bool, traversalDependent _field7: (()) throws -> Bool, traversalAvailable _field8: (()) throws -> Bool, missingProperties _field9: (()) throws -> Bool, unknownProperties _field10: (()) throws -> Bool, needsDeadlock _field11: (()) throws -> Bool, deadlockSelected _field12: (()) throws -> Bool, deadlockDefinite _field13: (()) throws -> Bool, limit _field14: @escaping (_Source) throws -> Limit, applies _field15: @escaping (_Source) throws -> Bool, finished _field16: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1279,7 +1286,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b49a374bbb3d628d0cbe0479340659736b414631040bad187df899bcfbec0938", _build, [])
+        return ("e0de74473a536c636eced712db0841c937bb9c3b26bdc0f3fe17a1baa0def468", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

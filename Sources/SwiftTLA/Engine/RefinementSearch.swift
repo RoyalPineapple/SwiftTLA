@@ -2505,6 +2505,13 @@ package struct RefinementSearch {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, initialAllowed _field0: (()) throws -> [Bool], offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], projections _field3: (()) throws -> [Int], fairnessCount _field4: (()) throws -> Int, scope _field5: (()) throws -> Scope, fairnessUnavailable _field6: (()) throws -> Bool, phase _field7: @escaping (_Source) throws -> Phase, verdict _field8: @escaping (_Source) throws -> Verdict, initial _field9: @escaping (_Source) throws -> Int, source _field10: @escaping (_Source) throws -> Int, edge _field11: @escaping (_Source) throws -> Int, condition _field12: @escaping (_Source) throws -> Int, approvedEdges _field13: @escaping (_Source) throws -> Int, approvedConditions _field14: @escaping (_Source) throws -> Int, approvedProbes _field15: @escaping (_Source) throws -> Int, rejectedEdge _field16: @escaping (_Source) throws -> Int, rejectedCondition _field17: @escaping (_Source) throws -> Int, behaviorAnswer _field18: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -2524,7 +2531,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("0e454d64d3404b8604ce1d29467d1e07d71e230ea69c269b77624b481054dcd5", _build, [])
+        return ("56c6c276ede5ec5d18710d0ab1238435687637ef01fdd489ed41553f54b76841", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

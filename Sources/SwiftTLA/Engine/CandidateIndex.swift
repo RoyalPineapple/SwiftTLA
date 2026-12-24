@@ -1732,6 +1732,13 @@ package struct CandidateIndex {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, hashes _field0: (()) throws -> [Int], identities _field1: (()) throws -> [Int], linearLimit _field2: (()) throws -> Int, phase _field3: @escaping (_Source) throws -> Phase, consumed _field4: @escaping (_Source) throws -> Int, kept _field5: @escaping (_Source) throws -> [Int], slots _field6: @escaping (_Source) throws -> [Int], position _field7: @escaping (_Source) throws -> Int, rebuilding _field8: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1751,7 +1758,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("abd407cf924e190492935e658ced36e19b654850c0b505dd40bc2eaf778b9edb", _build, [])
+        return ("49e3c132c950101d817cd71382fd9c72bcec8babab4d7486829f272533f9bafd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2077,6 +2077,13 @@ package struct CheckVerdict {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, maximumRequirements _field0: (()) throws -> Int, claims _field1: (()) throws -> [Claim], deadlock _field2: (()) throws -> Deadlock, stateLimit _field3: (()) throws -> Bool, recorded _field4: @escaping (_Source) throws -> Int, selectedRequirements _field5: @escaping (_Source) throws -> Int, lastObservation _field6: @escaping (_Source) throws -> Observation, lastExplicit _field7: @escaping (_Source) throws -> Observation, lastWasGoal _field8: @escaping (_Source) throws -> Bool, lastExpectation _field9: @escaping (_Source) throws -> Observation, lastClaim _field10: @escaping (_Source) throws -> Claim, firstViolation _field11: @escaping (_Source) throws -> Int, firstUndetermined _field12: @escaping (_Source) throws -> Int, mismatches _field13: @escaping (_Source) throws -> Int, unknown _field14: @escaping (_Source) throws -> Int, summary _field15: @escaping (_Source) throws -> Summary, report _field16: @escaping (_Source) throws -> Report,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -2096,7 +2103,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("555b66e8b8c43e032c217e69366df1a14bee3f1e26b3d97a24e81f3faecc52f2", _build, [])
+        return ("8e8d3b3a52c69c0172b46b4df9fc71f6ccfca2011f2b13359cdcebd23abf504c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2234,6 +2234,13 @@ struct BipartiteMatching {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(leftCount: Int, rightCount: Int, offsets: [Int], targets: [Int], partner: [Int], owner: [Int], seen: [Int], from: [Int], via: [Int], cursor: [Int], root: Int, current: Int, candidate: Int, walker: Int, gift: Int, failed: Bool) {
         self.leftCount = leftCount
         self.rightCount = rightCount
@@ -2272,7 +2279,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("1f8c3ad4907022c779234fe71147e2608665bfa6a712e3da7e71e42325cf7d4f", _build, [])
+        return ("87a4b3eaa95cf1bb5c11212780a36f09d456ef52ddcfc6f68e49e97eb7cec95b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

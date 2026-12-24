@@ -1587,6 +1587,13 @@ package struct LiveExecution {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, stepLimit _field0: (()) throws -> Int, phase _field1: @escaping (_Source) throws -> Phase, committed _field2: @escaping (_Source) throws -> Int, failed _field3: @escaping (_Source) throws -> Bool, everStopped _field4: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1614,7 +1621,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("27e33434cd26e76b2140d1592d1cc5d31a3fe62e6abdcae9dd29ef82d8bc873d", _build, [])
+        return ("1ddf71bd1b3305a1df9ea5102cf107dc81efbfe698e35d9cd83089f1833af514", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

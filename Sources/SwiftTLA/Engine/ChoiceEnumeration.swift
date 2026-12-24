@@ -1428,6 +1428,13 @@ package struct ChoiceEnumeration {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(offered: [Int], first: [Int], script: [Int], taken: [Int], sizes: [Int], orderCount: Int, orderNodes: [Int], node: Int, ended: [Int], phase: Phase) {
         self.offered = offered
         self.first = first
@@ -1460,7 +1467,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("441cf9f08d45bc2bb9ad2d7ac4d3d7d2c706c85c12849fcef13c15a64c77f740", _build, [])
+        return ("1730932cd780ea95541ec2ef67f9972882e60176bcef4417a59a65620d7d0b73", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

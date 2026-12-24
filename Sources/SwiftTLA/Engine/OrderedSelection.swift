@@ -1069,6 +1069,13 @@ package struct OrderedSelection {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, matches _field0: (()) throws -> [Bool], position _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, selected _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, finished _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1088,7 +1095,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("4edfa4f0548d5cbc5e3dfc1cf3540586e50a1573e59bc329787c583428cbcfa1", _build, [])
+        return ("478bbe500f3ceb555887a2bab32c0fb5815ec7f936a2e055ac8557b70d1a6ba6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

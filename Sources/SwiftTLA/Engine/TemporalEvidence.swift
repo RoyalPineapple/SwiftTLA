@@ -1508,6 +1508,13 @@ package struct TemporalEvidence {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, traversal _field0: (()) throws -> Bool, viewOmitted _field1: (()) throws -> Bool, fingerprintOmitted _field2: (()) throws -> Bool, hasBoundary _field3: (()) throws -> Bool, boundaryLength _field4: (()) throws -> Int, hasRetainedSafety _field5: (()) throws -> Bool, retainedLength _field6: (()) throws -> Int, satisfiedOrVacuous _field7: (()) throws -> Bool, requiresIdentity _field8: (()) throws -> Bool, identityAvailable _field9: (()) throws -> Bool, missing _field10: @escaping (_Source) throws -> MissingGoal, request _field11: @escaping (_Source) throws -> Request, decision _field12: @escaping (_Source) throws -> Decision, validIdentity _field13: @escaping (_Source) throws -> Bool, finished _field14: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1527,7 +1534,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("539d5d1301c288e0e83fa018e9ba7ef0421eeb316d9b790d90cc015291bf4231", _build, [])
+        return ("124ff33a94ffe11e50a859f94a8fb2b5c94fb4104df925e575fa1e128c9ced7c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

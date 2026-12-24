@@ -2146,6 +2146,13 @@ package struct PostOrderClosure {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(count: Int, offsets: [Int], targets: [Int], roots: [Int], discovered: [Int], onStack: [Int], cursor: [Int], foundBy: [Int], stack: [Int], depth: Int, preorder: [Int], order: [Int], edges: [Int], rootsRead: Int, candidate: Int, copied: Int, cycle: [Int]) {
         self.count = count
         self.offsets = offsets
@@ -2185,7 +2192,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("e7d68975f4bcc5714945157fae13abb3a9ba9a19b6245d62e9921a98caa61e75", _build, [])
+        return ("3638c17a929690efcb685c8d29e62863e941a052a455e4c08f041278392c9110", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

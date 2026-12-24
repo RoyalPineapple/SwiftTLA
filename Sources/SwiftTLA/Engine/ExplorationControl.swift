@@ -2447,6 +2447,13 @@ struct ExplorationControl {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, budget _field0: (()) throws -> Int, phase _field1: @escaping (_Source) throws -> Phase, outcome _field2: @escaping (_Source) throws -> Outcome, discovered _field3: @escaping (_Source) throws -> Int, head _field4: @escaping (_Source) throws -> Int, layerStart _field5: @escaping (_Source) throws -> Int, layerEnd _field6: @escaping (_Source) throws -> Int, level _field7: @escaping (_Source) throws -> Int, visiting _field8: @escaping (_Source) throws -> Bool, failureRecorded _field9: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -2466,7 +2473,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("7db476a74aed1f442367fa7ab278197aa3a6f7119158124cc9963bb34ba1a147", _build, [])
+        return ("8ac5fb4d2a6e468eb5de4de43b1a5542bd1102751da4d68939abd648c903bd2a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

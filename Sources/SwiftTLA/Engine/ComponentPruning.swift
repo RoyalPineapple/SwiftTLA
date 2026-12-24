@@ -1688,6 +1688,13 @@ package struct ComponentPruning {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(nodeCount: Int, phase: Phase, requested: Int, budget: [Int], pending: [Int], position: [Int], partitionCounts: [Int], lastVerdict: Verdict, lastRemaining: Int, reductionPending: Bool, classified: Int, accepted: Bool, fairCount: Int, rejectedCount: Int) {
         self.nodeCount = nodeCount
         self.phase = phase
@@ -1748,7 +1755,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("a0b2d3f705f40563d00c6dddddda423da0949685e208b304c5cf487531353076", _build, [])
+        return ("dabfd92d5a4cfaa93dab3db543c563b71096ca1b1662b86ba3050af2408bfafc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
