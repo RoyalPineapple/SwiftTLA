@@ -240,6 +240,7 @@ extension LinkedMember {
         formal = { value($0)._linkedFormal }
         inputFormal = { Model._linkedFormal(input($0)) }
         inputName = { Model._linkedName(input($0)) }
+        waitsForIdle = Model._inputsWaitForIdle
     }
 }
 

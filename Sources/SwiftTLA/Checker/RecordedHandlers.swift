@@ -150,7 +150,7 @@ extension SystemMachine: RecordedSystem {
             observed = ObservedOutputs()
             let taken = observed.taken
             try ObservedOutputs.$current.withValue(observed) {
-                try _TakenOutputs.$observer.withValue({ output, requester in
+                try _TakenOutputs.watching({ output, requester in
                     taken.withLock { $0.append(_AuthoredRequest(requester: requester, output: output)) }
                 }) { try body(&model) }
             }

@@ -271,12 +271,16 @@ public protocol SystemSpecification: Sendable {
     /// How a running model takes its steps on its own struct, without the system machine; nil for a model that runs
     /// on it (`DirectRun`).
     static var _direct: DirectRun<Self>? { get }
+    /// Takes the model's turn `number` on `model` in place, when the model is held by another: true when it ran, false
+    /// when it cannot run here, nil when the turn runs on a copy (`SystemMemberMachine._authoredTurn`).
+    static func _authoredTurn(_ number: Int, on model: inout Model) -> Bool?
 }
 
 extension SystemSpecification {
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation]) { (0, []) }
     public static var _direct: DirectRun<Self>? { nil }
+    public static func _authoredTurn(_: Int, on _: inout Model) -> Bool? { nil }
     public static var _bindings: [SystemLinkReference] { [] }
     public static var _requirements: [String] { [] }
     public static var _links: [SystemLink] { [] }

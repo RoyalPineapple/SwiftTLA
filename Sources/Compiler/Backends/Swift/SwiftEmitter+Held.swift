@@ -27,13 +27,37 @@ extension SwiftEmitter {
     }
 
     /// Whether each place the one process can stand at is one case of its `Position`, so the struct says where it stands.
-    private var locatesPosition: Bool {
+    var locatesPosition: Bool {
         guard let process = authoredProcesses.first, authoredProcesses.count == 1, process.family == nil,
               let positions = try? process.turns.indices.map({ index in
                   (try location(ofTurn: .init(process: 0, index: index)).ordinal, process.turns[index].name)
               }) else { return false }
         let all = positions + (model.finishedLocations[0].map { [($0.id.ordinal, "finished")] } ?? [])
         return Set(all.map(\.1)).count == all.count
+    }
+
+    /// Whether a member's machine stored from its struct (`_systemStored`) takes where its process stands from the
+    /// struct's `position` (`_authoredLocation`): when turns run on the struct, which move it, or whenever the struct
+    /// tells every place apart. The holder's machine for the member is only a template, so its own position can be stale.
+    func storesPositionFromStruct() throws -> Bool {
+        try !authoredTurnSource().isEmpty || locatesPosition
+    }
+
+    /// The cases of `_heldApply` that call the author's action once on the struct, in place: actions whose every
+    /// refusal comes before their first write and that choose nothing (`inPlaceSteps`), ask no service and answer no
+    /// caller. Each returns true; a refusal is false (`_stepInPlace`). Any other input takes a step on a machine.
+    func inPlaceInputs() -> [String] {
+        guard let inPlace = model.surface.authoredStruct?.inPlaceSteps, !inPlace.isEmpty,
+              model.authoredHeader?.serviceNeeds.isEmpty != false else { return [] }
+        return model.api.actions.compactMap { action -> String? in
+            guard let method = authoredMethod(of: action.compiledAction), method.turn == nil, inPlace.contains(method.name),
+                  !returnsValue(method.name) else { return nil }
+            let values = action.bindings.indices.map { "_\($0)" }
+            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
+            let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
+            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n"
+                + "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))\nreturn true\n}"
+        }
     }
 
     func heldSource(fields: String, stored: String, turns: Int, inPlace: Bool) -> String {
@@ -61,8 +85,16 @@ extension SwiftEmitter {
         let uninhabited = !model.surface.actionCases.values.contains { !modeled.contains($0.identifier) }
         // An inside step named as an input is refused the other way, which says why (`inputGuard`).
         let admits = model.inputActions.count == model.api.actions.count ? "" : "guard _isInput(_input) else { return false }\n"
-        let apply = !model.api.actions.isEmpty ? admits + "return _heldStep(&_model) { try $0._systemSteps(for: _input) }"
-            : uninhabited ? "" : "false"
+        let slowApply = "_heldStep(&_model) { try $0._systemSteps(for: _input) }"
+        let direct = inPlaceInputs()
+        let apply = !model.api.actions.isEmpty ? admits + (direct.isEmpty ? "return " + slowApply : """
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+                \(direct.joined(separator: "\n"))
+                return nil
+            }
+            if let _ran { return _ran }
+            return \(slowApply)
+            """) : uninhabited ? "" : "false"
         var says = ""
         if let effects = model.effectsType {
             says = """
