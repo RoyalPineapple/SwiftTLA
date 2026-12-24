@@ -92,15 +92,6 @@ public indirect enum FormalValueShape: Hashable, Sendable {
         }
     }
 
-    package func checksSequenceElements(of source: CompiledValueType) -> Bool {
-        guard case .sequence(let element) = self else { return false }
-        switch source {
-        case .named, .finite: return false // The finite-domain membership test is already compact.
-        case .array(let item): return item.canHaveOuterShape(element)
-        default: return source.canHaveOuterShape(self)
-        }
-    }
-
     package func predicate(
         for value: String,
         sourceType: CompiledValueType? = nil,

@@ -1037,8 +1037,14 @@ package struct ValueNumbering {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -2482,7 +2488,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("1c294b9ae9993c44108027f0919cefcfdd53019fc4c2ff5440cd0c4be9d6dae0", _build, [])
+        return ("47388e0bc9295cd55a82cf27fc15afa2a37325bff94ea697e24459f777b21846", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
