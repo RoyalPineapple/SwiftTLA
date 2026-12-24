@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+import Testing
 
 // Hand-written conformances to `_LinkedRunnable`, written as the macro would write them, and a small independent
 // explorer of linked systems that the actors' runs are compared with. The explorer is a witness, not the product's
@@ -447,30 +448,56 @@ struct ExploredSystem {
     }
 }
 
-/// What `settle()` answered, once it has.
-private actor SettleAnswer {
-    var answer: Result<Void, LinkStop>?
-    func set(_ answer: Result<Void, LinkStop>) { self.answer = answer }
+/// One line of a running system's state, for a test that has waited too long.
+typealias Shown = @Sendable () async -> String
+
+/// An actor's model and how many wake-ups it has not yet run.
+func shown<Model>(_ name: String, _ actor: LinkedActor<Model>) -> Shown {
+    { "\(name): model \(await actor.model), wake-ups pending \(actor.waker.pending.load())" }
 }
 
-/// Waits for `settle()` until `seconds` pass. Nil: it did not return in time (the system still runs, or hangs).
-func settled(_ system: LinkSystem, within seconds: Double) async -> Result<Void, LinkStop>? {
-    let box = SettleAnswer()
-    Task {
-        do throws(LinkStop) {
-            try await system.settle()
-            await box.set(.success(()))
-        } catch {
-            await box.set(.failure(error))
+/// A mailbox's messages, the room reserved in it and the senders waiting for room.
+func shown<Message>(_ name: String, _ box: Mailbox<Message>) -> Shown {
+    {
+        let (reserved, blocked) = box.state.withLock { ($0.reserved, $0.blocked.count) }
+        return "\(name): \(box.messages), reserved \(reserved), senders waiting for room \(blocked)"
+    }
+}
+
+/// What `settle()` answers: the system went quiet, or why it stopped. It waits for that condition, not for a short
+/// fixed time, so a slow machine only makes it slower. If the system has not settled after `watchdog` seconds, which
+/// no test here comes near, it records the state of every actor and mailbox in `showing` (what a stall waits on), stops
+/// the system and fails.
+func settled(_ system: LinkSystem, showing: [Shown] = [], watchdog: Double = 90) async -> Result<Void, LinkStop> {
+    enum Ended: Sendable { case settled(Result<Void, LinkStop>), timedOut }
+    let first = await withTaskGroup(of: Ended.self) { group -> Ended in
+        group.addTask {
+            do throws(LinkStop) {
+                try await system.settle()
+                return .settled(.success(()))
+            } catch {
+                return .settled(.failure(error))
+            }
         }
+        group.addTask {
+            try? await Task.sleep(for: .seconds(watchdog))
+            return .timedOut
+        }
+        let first = await group.next() ?? .timedOut
+        if case .settled = first { group.cancelAll() }
+        else {
+            var lines: [String] = []
+            for show in showing { lines.append(await show()) }
+            Issue.record("the system did not settle in \(Int(watchdog)) s; what it waits on:\n\(lines.joined(separator: "\n"))")
+            system.stop(.stillRunning(model: "watchdog"))
+        }
+        while let rest = await group.next() { if case .settled = rest, case .timedOut = first { return rest } }
+        return first
     }
-    let clock = ContinuousClock()
-    let deadline = clock.now.advanced(by: .milliseconds(Int(seconds * 1000)))
-    while clock.now < deadline {
-        if let answer = await box.answer { return answer }
-        try? await Task.sleep(for: .milliseconds(2))
+    switch first {
+    case .settled(let answer): return answer
+    case .timedOut: return .failure(.stillRunning(model: "watchdog"))
     }
-    return await box.answer
 }
 
 // MARK: - A step's sends land together (Chain and Batch, from the soundness review)
