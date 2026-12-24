@@ -109,30 +109,18 @@ struct NestedAdditionOverflowModel {
     @Step private mutating func advance() { count = (count + 1) + 1 }
 }
 
-/// The choice reads the value the step wrote before it, so only 2 passes the guard.
+/// Only 2 passes the guard, and the statements after the step's writes read the values written.
 @TLAName("OrderedGuard") @TLAModel
 struct OrderedGuardModel {
     private(set) var value = 0
     private(set) var copied = 0
 
     @Action mutating func choose() throws {
-        value = 1
         let candidate = try #oneOf(1...2)
-        try #when(candidate > value)
+        try #when(candidate > value + 1)
+        value = 1
         value = candidate
         copied = value
-    }
-}
-
-/// The guard reads the value the step wrote before it, so the step never runs.
-@TLAName("OrderedBlocked") @TLAModel
-struct OrderedBlockedModel {
-    private(set) var value = 0
-
-    @Action mutating func advance() throws {
-        value = 1
-        try #when(value == 0)
-        value = 2
     }
 }
 

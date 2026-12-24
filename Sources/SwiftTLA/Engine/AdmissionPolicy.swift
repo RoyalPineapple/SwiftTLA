@@ -963,6 +963,12 @@ package struct AdmissionPolicy {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1366,6 +1372,16 @@ package struct AdmissionPolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .decide = _input {
+                try SwiftTLA._authoredStep(_model.`decide`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1651,7 +1667,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("72849ae5c73b260f7bf699c6c23f868b83c6cc19c2860900c4abeb5289ecb2d4", _build, [])
+        return ("46d694d6c846b7fc2eed0c2635d7a3f8e15403f544af0d4d1310f5ab4f788e39", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -137,7 +137,8 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
         case .nonEnumerableStringDomain:
             return "The mathematical string domain cannot be exhaustively enumerated"
         case .nonEnumerableKeyDomain:
-            return "Every value of a key type cannot be enumerated: check with a `CaseIterable` type for the parameter, or bind the keys in the configuration"
+            return "Every value of a key type cannot be enumerated: "
+                + "check with a `CaseIterable` type for the parameter, or bind the keys in the configuration"
         case .divisionByZero: return "Division by zero"
         case .negativeModuloDivisor(let divisor): return "Modulo requires a positive divisor; received \(divisor)"
         case .indexOutOfBounds(let index, let count): return "Index \(index) out of bounds (1..\(count))"

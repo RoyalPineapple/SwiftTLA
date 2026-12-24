@@ -34,4 +34,15 @@ struct LateRefusalCaseTests {
         #expect(String(decoding: bytes[first.span.utf8], as: UTF8.self).hasPrefix(line), "\(first)")
         #expect(first.message.hasPrefix(message), "\(first)")
     }
+
+    /// Four holders whose output methods say no, which ran in place and trapped: the attached macro refuses each one,
+    /// so a target without the module gate cannot build them either. The chain's refusal sits in its own method.
+    @Test func everyRefusingOutputMethodIsRefused() throws {
+        let file = "RefusingHandlers"
+        let source = try String(contentsOf: Self.cases.appendingPathComponent(file + ".swift"), encoding: .utf8)
+        let refused = Gate.check(source: source, file: file + ".swift").diagnostics.filter { $0.message.hasPrefix(Self.inOutputs) }
+        let bytes = Array(source.utf8)
+        #expect(refused.map { String(decoding: bytes[$0.span.utf8], as: UTF8.self) }
+            == ["try #when(open)", "try #when(open)", "try #when(value == 1)", "try #when(open)"], "\(refused)")
+    }
 }

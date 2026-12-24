@@ -10,6 +10,8 @@ import SwiftTLAOutputGraph
 struct ModelReader {
     let file: String
     var declarationOnly = false
+    /// Read a call on a type no visible declaration names as a placeholder (`ExprReader.opaqueTypeCalls`).
+    var opaqueTypeCalls = false
     private(set) var refusals: [Refusal] = []
     /// What an accepted model will do that its author may not mean, where it is.
     private(set) var warnings: [Refusal] = []
@@ -70,6 +72,7 @@ struct ModelReader {
         assertionMethods = []
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
+        expressions.opaqueTypeCalls = opaqueTypeCalls
         for parameter in header.keyParameters { expressions.aliases[parameter] = typeArguments[parameter] ?? .key(parameter) }
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
@@ -433,7 +436,8 @@ struct ModelReader {
                     domain = .wholeType
                 } else {
                     throw expressions.refuse(
-                        parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool, a `CaseIterable` enum and a type parameter need none.")
+                        parameter,
+                        "Say which values `\(name)` can take with `@In(...)`; only Bool, a `CaseIterable` enum and a type parameter need none.")
                 }
                 parameters.append(.init(name: Name(name), type: type, domain: domain, span: expressions.span(parameter)))
                 scope.parameters.append((name, type))
@@ -1618,7 +1622,11 @@ struct ModelReader {
                             let key = handlerScope.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
                             bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
                         }
-                        return bound + (try statements.read(method.body.statements, &handlerScope))
+                        let read = bound + (try statements.read(method.body.statements, &handlerScope))
+                        // A refusal leaves the output in the outbox, so it comes before the method's first write.
+                        var progress = StmtReader.Progress()
+                        if let late = StmtReader.lateWhen(read, &progress, choices: false) { throw late }
+                        return read
                     }
                 }
                 let (message, taken) = try next(outbox, of: held, called: "reply", at: at, &inner)
@@ -1847,6 +1855,17 @@ struct ModelReader {
                                 span: expressions.span(declared.node))
                         }
                     } else { pools.append(pool) }
+                }
+            }
+            // Read alone, a model does not see the copies whose ids it takes (an own part's are blanked out with its
+            // members, or another model holds them): each id parameter gets a pool of no bound, as an app's ids have.
+            if declarationOnly {
+                for action in actions {
+                    for parameter in action.parameters {
+                        guard case .wholeType = parameter.domain, case .identifier(let model) = parameter.type,
+                              !pools.contains(where: { $0.model == model }) else { continue }
+                        pools.append(.init(model: model, size: nil))
+                    }
                 }
             }
             // Checked on its own, a model admits each step over every queue in its state. Held by

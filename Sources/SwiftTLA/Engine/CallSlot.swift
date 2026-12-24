@@ -444,6 +444,17 @@ struct CallSlot {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: CallSlot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .begin(at: let _at_1) = _input {
+                return _model._swiftTLADomain_begin_0(contains: _at_1)
+            }
+            if case .receive(from: let _from_4, recipient: let _recipient_6, value: let _value_7) = _input {
+                return _model._swiftTLADomain_receive_0(contains: _from_4) && _model._swiftTLADomain_receive_1(contains: _recipient_6) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_value_7)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution)
@@ -832,6 +843,30 @@ struct CallSlot {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CallSlot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`begin`(at: _0))
+                return true
+            }
+            if case .receive(let _0, let _1, let _2) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`receive`(from: _0, recipient: _1, value: _2))
+                return true
+            }
+            if case .remove = _input {
+                try SwiftTLA._authoredStep(_model.`remove`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -926,7 +961,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("dcc63fd74714e0a819be3eef7028b2ff2c6488e7dc5aca00230f4bfed5ff81b7", _build, [])
+        return ("5eb9ea486b8c380b2a72991e4e5b54e31cf92ef788aa818e94fe2373b537cf4f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -70,7 +70,10 @@ extension SwiftEmitter {
             let value = try formalValue(input, type: type)
             return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(name))!, value: \(value))"
         }.joined(separator: ",\n")
-        var storedConfiguration = includeStoredConfiguration ? "public let configuration: Configuration\npublic var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }" : ""
+        var storedConfiguration = includeStoredConfiguration
+            ? "public let configuration: Configuration\n"
+                + "public var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }"
+            : ""
         // A check of a generic model is bounded by the values of the types it names for the type parameters.
         let typeParameters = program.typeParameters.filter { CompiledValueType.memberIDModel(parameter: $0) == nil }
         if !typeParameters.isEmpty {

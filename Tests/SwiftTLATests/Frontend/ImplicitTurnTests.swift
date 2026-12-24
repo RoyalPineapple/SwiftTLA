@@ -35,13 +35,6 @@ struct ImplicitTurnTests {
         }
         #expect(try machine.enabledActions() == [.Terminating])
     }
-
-    @Test func refusalAfterAnInferredWritePublishesNothing() throws {
-        let start = try RefusedImplicitTransfer.Machine.makeMachine()
-        #expect(try start.enabledActions().isEmpty)
-        #expect(try start._liveInsideOutcomes(1).isEmpty)
-        #expect(start.state.balance == 0)
-    }
 }
 
 extension ImplicitTurnTests {

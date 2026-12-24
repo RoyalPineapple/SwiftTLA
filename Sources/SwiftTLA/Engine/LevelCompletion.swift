@@ -627,6 +627,17 @@ struct LevelCompletion {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .reserve(source: let _source_1, target: let _target_3) = _input {
+                return _model._swiftTLADomain_reserve_0(contains: _source_1) && _model._swiftTLADomain_reserve_1(contains: _target_3)
+            }
+            if case .complete(source: let _source_7, violation: let _violation_9) = _input {
+                return _model._swiftTLADomain_complete_0(contains: _source_7) && _model._swiftTLADomain_complete_1(contains: _violation_9)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution)
@@ -1093,10 +1104,16 @@ struct LevelCompletion {
         public static func _heldApply(_ _input: Action, on _model: inout LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .reserve(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`reserve`(source: _0, target: _1))
                 return true
             }
             if case .complete(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`complete`(source: _0, violation: _1))
                 return true
             }
@@ -1364,7 +1381,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("5280906af3112acf3aee33d014d3c8c237681c5087d196e29a3109e40f6c549b", _build, [])
+        return ("4ad98dc2072becbba7a046cc7d758d8e500713e56e94a5b593a1209f3b145fc1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

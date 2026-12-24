@@ -150,6 +150,55 @@ struct TurnReadingTests {
         #expect(checked.inPlaceSteps == ["plain"])
     }
 
+    @Test("A tried call on a type another file declares may refuse, so the model's shape stays unread")
+    func triedHelperCallLeavesTheShapeUnread() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var count = 0
+                private(set) var open = false
+                @Action mutating func bump() throws {
+                    try #when(!Rules.full(count) && Rules.allows(count, open: open))
+                    count = open ? Rules.next(count) : count + 1
+                }
+                @Action mutating func toggle() {
+                    open = Rules.flip(open) ? !open : open
+                }
+                @Action mutating func risky() throws {
+                    try Rules.check(count)
+                    count += 1
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        // The one-declaration read can't see `Rules`, so it has no model; the module gate checks the real one.
+        #expect(checked.model == nil)
+        // A placeholder of the expected type stands for each untried call; a tried one may refuse, so it stays unread.
+        #expect(checked.shapeModel == nil)
+    }
+
+    @Test("A step that calls a type another file declares runs in place when every such call is untried")
+    func untriedHelperCallsKeepTheShape() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var count = 0
+                private(set) var open = false
+                @Action mutating func bump() throws {
+                    try #when(!Rules.full(count) && Rules.allows(count, open: open))
+                    count = Rules.wraps(count) ? 0 : count + 1
+                }
+                @Action mutating func toggle() {
+                    open = Rules.flip(open) ? !open : open
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.model == nil)
+        #expect(checked.shapeModel != nil)
+        #expect(checked.inPlaceSteps == ["bump", "toggle"])
+    }
+
     @Test("The copy of a step with a raw identifier keeps its backticks")
     func rawIdentifierCopy() throws {
         let source = """
