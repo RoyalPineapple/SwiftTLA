@@ -1,4 +1,4 @@
-import Combine
+import Observation
 import SwiftTLA
 
 /// Runs the generated merge for a view.
@@ -6,7 +6,8 @@ import SwiftTLA
 /// The machine holds the algorithm's state. The session keeps only what the platform needs: the
 /// task of a run in progress and the steps to show.
 @MainActor
-public final class MergeSession: ObservableObject {
+@Observable
+public final class MergeSession {
     public enum Status: Equatable, Sendable {
         /// A machine is loaded and has taken no step.
         case ready
@@ -33,9 +34,9 @@ public final class MergeSession: ObservableObject {
         let status: Status
     }
 
-    @Published public private(set) var machine: SortedMerge.Machine?
-    @Published public private(set) var status: Status?
-    @Published public private(set) var steps: [Step] = []
+    public private(set) var machine: SortedMerge.Machine?
+    public private(set) var status: Status?
+    public private(set) var steps: [Step] = []
     private var running: Task<Completed, Never>?
 
     public init() {}

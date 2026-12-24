@@ -44,7 +44,7 @@ private func describe(_ state: SortedMerge.State) -> String {
 }
 
 private struct MergeWindow: View {
-    @StateObject private var session = MergeSession()
+    @State private var session = MergeSession()
     @State private var left = MergeInput(text: "1, 3, 3, 5, 8")
     @State private var right = MergeInput(text: "2, 3, 8, 9")
     /// The lists the session's machine was built from. An edit makes the next step start again.

@@ -1,4 +1,5 @@
 import Bluetooth
+import BluetoothCentral
 import SwiftUI
 
 @main
