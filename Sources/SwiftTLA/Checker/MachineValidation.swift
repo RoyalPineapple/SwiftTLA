@@ -87,10 +87,10 @@ private struct SeenIdentities<Identity: Hashable> {
 
 extension NativeStateComparison {
     package static func effective<Machine>(
-        for machine: Machine.Type, usesView: Bool, requested: NativeStateComparison?
+        for machine: Machine.Type, requested: NativeStateComparison?
     ) -> NativeStateComparison {
-        AdmissionPolicy.usesFingerprint(view: usesView, generated: machine is any GeneratedModelMachine.Type,
-                                        word64: Int.bitWidth == 64, requestedExact: requested == .exact)
+        AdmissionPolicy.usesFingerprints(generated: machine is any GeneratedModelMachine.Type,
+                                         word64: Int.bitWidth == 64, requestedExact: requested == .exact)
             ? .fingerprint64 : .exact
     }
 }
@@ -110,7 +110,7 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
     var state: ExplorationControl.State { control.state }
 
     init(maximumStates: Int, usesView: Bool = false, stateComparison requested: NativeStateComparison? = nil) throws {
-        stateComparison = .effective(for: Machine.self, usesView: usesView, requested: requested)
+        stateComparison = .effective(for: Machine.self, requested: requested)
         seen = SeenIdentities(compareValues: stateComparison == .exact)
         self.maximumStates = maximumStates
         control = try ExplorationControl.Machine.makeMachine(configuration: .init(budget: maximumStates))
@@ -342,6 +342,8 @@ package struct ValidationIdentityEvidence: Sendable {
     package var omittedInitial = false
     /// Zero-based positions in the emitted edge stream.
     package var redirectedEdges: Set<Int> = []
+    /// Two different search identities shared a fingerprint.
+    package var fingerprintCollided = false
 
     package var omittedSnapshots: Bool { omittedInitial || !redirectedEdges.isEmpty }
 }
@@ -418,7 +420,7 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     package let identityEvidence: ValidationIdentityEvidence?
     /// A fingerprint hit omitted a different snapshot. Nil if fingerprint hits were not compared.
     public var fingerprintOmittedSnapshots: Bool? {
-        stateComparison == .fingerprint64 ? identityEvidence?.omittedSnapshots : nil
+        stateComparison == .fingerprint64 ? identityEvidence?.fingerprintCollided : nil
     }
     package let branchEvidence: ValidationBranchEvidence?
     package let traversal: NativeTraversalCoverage?
@@ -665,6 +667,17 @@ public enum MachineValidator {
             && (retainsGraph || checking.capturesIdentityEvidence)
         var identityEvidence: ValidationIdentityEvidence? = comparesRepresentatives ? .init() : nil
         var identityRepresentatives: [Machine.Snapshot]? = identityEvidence == nil ? nil : []
+        // A VIEW merges different snapshots on purpose, so a fingerprint collision shows only as different VIEW values.
+        var representativeIdentities: [Identity]? =
+            identityEvidence != nil && usesView && stateComparison == .fingerprint64 ? [] : nil
+        // A redirect to `id` with a different snapshot is a collision unless a VIEW value matched.
+        func recordRedirect(to id: Int, identity value: Identity) {
+            if let representative = representativeIdentities?[id] {
+                if representative != value { identityEvidence?.fingerprintCollided = true }
+            } else if stateComparison == .fingerprint64 {
+                identityEvidence?.fingerprintCollided = true
+            }
+        }
         let recordsBranches = retainsGraph && stopOnViolation && !Machine.authoredBranchLocations.isEmpty
         var branchEvidence: ValidationBranchEvidence? = recordsBranches ? .init() : nil
         var maximumLevel = 0
@@ -704,7 +717,7 @@ public enum MachineValidator {
                       distinctStates: frontier.state.discovered,
                       retainedTransitions: edgeCount, maximumLevel: maximumLevel,
                       viewOmittedSnapshots: usesView ? identityEvidence?.omittedSnapshots : nil,
-                      fingerprintOmittedSnapshots: stateComparison == .fingerprint64 ? identityEvidence?.omittedSnapshots : nil,
+                      fingerprintOmittedSnapshots: stateComparison == .fingerprint64 ? identityEvidence?.fingerprintCollided : nil,
                       checkingContextAccess: observations?.observed ?? .init(), exclusions: exclusions,
                       queueCapacityRejections: Machine.wireQueueCapacity.flatMap { _ in observations?.queueCapacityRejections })
             }
@@ -958,6 +971,7 @@ public enum MachineValidator {
             let id = frontier.recordIdentity(value, at: lookup)
             seenInsertTime.finish(insertStarted)
             identityRepresentatives?.append(snapshot)
+            representativeIdentities?.append(value)
             for scope in fairness.indices { fairnessEnabledness[scope].append(false) }
             maximumLevel = max(maximumLevel, level)
             if initial { initialCount += 1 }
@@ -974,8 +988,9 @@ public enum MachineValidator {
                 let snapshot = machine.snapshot
                 let value = admitted ? try identity(machine, 1) : nil
                 let lookup = value.map(stateID)
-                if let id = lookup?.id, let representative = identityRepresentatives?[id], representative != snapshot {
+                if let id = lookup?.id, let value, let representative = identityRepresentatives?[id], representative != snapshot {
                     identityEvidence?.omittedInitial = true
+                    recordRedirect(to: id, identity: value)
                     try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil)
                 }
                 if AdmissionPolicy.initialClaimsRequired(view: usesView, admitted: admitted, known: lookup?.id != nil),
@@ -998,6 +1013,7 @@ public enum MachineValidator {
             if let target = lookup.id {
                 if let representative = identityRepresentatives?[target], representative != snapshot {
                     identityEvidence?.omittedInitial = true
+                    recordRedirect(to: target, identity: value)
                     try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil)
                 }
             } else {
@@ -1126,7 +1142,10 @@ public enum MachineValidator {
                         let lookup = stateID(value)
                         let redirected = lookup.id.flatMap { identityRepresentatives?[$0] }.map { $0 != snapshot } == true
                         func retainEdge(to target: Int) throws -> Bool {
-                            if redirected { identityEvidence?.redirectedEdges.insert(edgeCount) }
+                            if redirected {
+                                identityEvidence?.redirectedEdges.insert(edgeCount)
+                                recordRedirect(to: target, identity: value)
+                            }
                             edgeCount += 1
                             try emitEvent(.edge(source: source, action: action, target: target))
                             return true

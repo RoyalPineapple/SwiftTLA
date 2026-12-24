@@ -20,8 +20,8 @@ import SwiftTLAMacros
 /// `MachineSimulation.swift` also uses the helper for the order of its sampled claims and to decide whether to test the state constraint.
 ///
 /// A VIEW defines a search identity that can combine different complete snapshots into one representative state.
-/// A fingerprint is a 64-bit hash that the checker can use as the search identity for a complete snapshot.
-/// Two unequal snapshots can share a fingerprint.
+/// A fingerprint is a 64-bit hash of the search identity, a complete snapshot or a VIEW value.
+/// Two unequal identities can share a fingerprint.
 ///
 /// The order of evaluation depends on the search mode and the observations.
 ///
@@ -38,7 +38,7 @@ import SwiftTLAMacros
 /// `sampledClaims` gives invariant and temporal safety checks for a sample. Random sampling has no reachability obligation.
 /// `decisiveFinding` gives a violation priority over reachability when the selected stop rules apply.
 ///
-/// The fingerprint helper selects an exact comparison for a VIEW, a caller-defined machine, or a platform without 64-bit words.
+/// The fingerprint helper selects an exact comparison for a caller-defined machine or a platform without 64-bit words.
 /// `requestedExact` also selects exact comparison. Otherwise a generated machine can use fingerprints.
 /// `canAdmitIdentity` admits an identity only if the constraint passes and the search has never admitted that identity.
 ///
@@ -132,8 +132,8 @@ package struct AdmissionPolicy {
         failed ? Sampled.violation : (permitted ? Sampled.stateConstraint : Sampled.actionBoundary)
     }
 
-    static func usesFingerprint(view: Bool, generated: Bool, word64: Bool, requestedExact: Bool) -> Bool {
-        !view && generated && word64 && !requestedExact
+    static func usesFingerprints(generated: Bool, word64: Bool, requestedExact: Bool) -> Bool {
+        generated && word64 && !requestedExact
     }
 
     static func canAdmitIdentity(admitted: Bool, known: Bool) -> Bool { admitted && !known }
@@ -156,7 +156,7 @@ package struct AdmissionPolicy {
         finding = Self.decisiveFinding(failed: failed, reached: reached, stopOnViolation: stopOnViolation,
                                        stopOnReachability: stopOnReachability)
         sampled = Self.sampledAfterClaims(failed: failed, permitted: actionPermitted)
-        fingerprint = Self.usesFingerprint(view: usesView, generated: generated, word64: word64, requestedExact: requestedExact)
+        fingerprint = Self.usesFingerprints(generated: generated, word64: word64, requestedExact: requestedExact)
         finished = true
     }
 
@@ -193,7 +193,7 @@ package struct AdmissionPolicy {
     }
 
     @Invariant var fingerprintRequiresCompatibleIdentity: Bool {
-        !finished || (fingerprint == (!usesView && generated && word64 && !requestedExact))
+        !finished || (fingerprint == (generated && word64 && !requestedExact))
     }
 
     @Invariant var probesAndAdmissionsAreIndependent: Bool {
