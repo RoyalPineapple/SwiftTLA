@@ -159,8 +159,15 @@ private struct ComposedRun<Machine: StateMachine> {
             pending += model._said
             model._said.removeAll(keepingCapacity: true)
             var ran = true
+            var taken = 0
             while ran {
                 ran = false
+                taken += 1
+                if taken > 100_000 {
+                    var turns: [SwiftTLA.Checker._Turn] = []
+                    model._turns { turns.append($0) }
+                    fatalError("after \(action), turns never stop: \(turns)")
+                }
                 var turns: [SwiftTLA.Checker._Turn] = []
                 model._turns { turns.append($0) }
                 for turn in turns where model._take(turn) {

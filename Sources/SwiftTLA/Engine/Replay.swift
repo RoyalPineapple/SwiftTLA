@@ -104,8 +104,8 @@ struct Replay {
     private(set) var step: Int = 0
     private(set) var replaying = false
 
-    // [dent] The domain is a stand-in so the model can be checked alone: a holder hands any path (gap 3).
-    mutating func replay(@In([Trace(path: [1], loop: []), Trace(path: [1, 2], loop: [])]) trace: Trace) throws {
+    /// Only the holder asks, so the trace is whatever the holder sends; Replay is checked inside its holder.
+    mutating func replay(trace: Trace) throws {
         try SwiftTLA._when(!replaying, "!replaying does not hold")
         self.trace = trace
         path = trace.path + trace.loop + (trace.loop.isEmpty ? [] : [trace.loop[0]])
@@ -232,7 +232,7 @@ struct Replay {
             "Replay"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "62963bc522eca798c807df4c75064993181c8564cecec27b8005e8dd1ca83c89"
+            "408f861c224abc9ee4b9c47b8be40a34ce9c7bb3b2231520be11f4a42c88d873"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -430,7 +430,7 @@ struct Replay {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, ___binder_4_1_5_0_4_0_1_0_s0_1: Trace, model _loaded: SwiftTLA._AuthoredLoad<Replay>,
+        private static func _visitSuccessors0(from state: Snapshot, ___binder_4_1_5_0_4_0_1_0_s0_0: Trace, model _loaded: SwiftTLA._AuthoredLoad<Replay>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -442,7 +442,7 @@ struct Replay {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`replay`(trace: ___binder_4_1_5_0_4_0_1_0_s0_1))
+                    try SwiftTLA._authoredStep($0.`replay`(trace: ___binder_4_1_5_0_4_0_1_0_s0_0))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -457,7 +457,7 @@ struct Replay {
 
             return []
         }
-        private static func _visitSuccessors1(from state: Snapshot, _taken_11: SwiftTLA.TLAValue.BooleanLiteralType, model _loaded: SwiftTLA._AuthoredLoad<Replay>,
+        private static func _visitSuccessors1(from state: Snapshot, _taken_10: SwiftTLA.TLAValue.BooleanLiteralType, model _loaded: SwiftTLA._AuthoredLoad<Replay>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -469,7 +469,7 @@ struct Replay {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`stepped`(taken: _taken_11))
+                    try SwiftTLA._authoredStep($0.`stepped`(taken: _taken_10))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -515,10 +515,10 @@ struct Replay {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
             switch action {
-                case .replay(trace: let ___binder_4_1_5_0_4_0_1_0_s0_1):
-                return FormalActionCall(name: "replay", arguments: [try Replay.Machine._nativeFormalValue1(___binder_4_1_5_0_4_0_1_0_s0_1)])
-            case .stepped(taken: let _taken_11):
-                return FormalActionCall(name: "stepped", arguments: [SwiftTLA.TLAValue.bool(_taken_11)])
+                case .replay(trace: let ___binder_4_1_5_0_4_0_1_0_s0_0):
+                return FormalActionCall(name: "replay", arguments: [try Replay.Machine._nativeFormalValue1(___binder_4_1_5_0_4_0_1_0_s0_0)])
+            case .stepped(taken: let _taken_10):
+                return FormalActionCall(name: "stepped", arguments: [SwiftTLA.TLAValue.bool(_taken_10)])
             }
         }
         private func _successors(for action: Action) throws -> [Snapshot] {
@@ -540,23 +540,29 @@ struct Replay {
                 try Self._authoredModel(_execution)
             }
         }
+        /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
+        @_documentation(visibility: internal)
+        public static func _sentByHolder(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch action {
+            case .replay:
+                return true
+            default:
+                return false
+            }
+        }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<Replay>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
-                case .replay(trace: let ___binder_4_1_5_0_4_0_1_0_s0_1):
-            let _model = try _loaded.get()
-            guard _model._swiftTLADomain_replay_0(contains: ___binder_4_1_5_0_4_0_1_0_s0_1) else {
-                SwiftTLA._noteRefusal("__binder_4_1_5_0_4_0_1_0_s0 is not one of its @In values")
-                return []
-            }
-            return try Self._visitSuccessors0(from: _execution, ___binder_4_1_5_0_4_0_1_0_s0_1: ___binder_4_1_5_0_4_0_1_0_s0_1, model: _loaded, checking: &context, visit)
-            case .stepped(taken: let _taken_11):
+                case .replay(trace: let ___binder_4_1_5_0_4_0_1_0_s0_0):
+
+            return try Self._visitSuccessors0(from: _execution, ___binder_4_1_5_0_4_0_1_0_s0_0: ___binder_4_1_5_0_4_0_1_0_s0_0, model: _loaded, checking: &context, visit)
+            case .stepped(taken: let _taken_10):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_stepped_0(contains: _taken_11) else {
+            guard _model._swiftTLADomain_stepped_0(contains: _taken_10) else {
                 SwiftTLA._noteRefusal("taken is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors1(from: _execution, _taken_11: _taken_11, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors1(from: _execution, _taken_10: _taken_10, model: _loaded, checking: &context, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -588,14 +594,14 @@ struct Replay {
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<Replay>, _ visit: (Action) throws -> Void) throws {
             let _model = try _loaded.get()
             do {
-                for ___binder_4_1_5_0_4_0_1_0_s0_1 in _model._swiftTLADomain_replay_0() {
-                    try visit(.replay(trace: ___binder_4_1_5_0_4_0_1_0_s0_1))
+                for ___binder_4_1_5_0_4_0_1_0_s0_0 in ([] as [Trace]) {
+                    try visit(.replay(trace: ___binder_4_1_5_0_4_0_1_0_s0_0))
                 }
             }
 
             do {
-                for _taken_11 in _model._swiftTLADomain_stepped_0() {
-                    try visit(.stepped(taken: _taken_11))
+                for _taken_10 in _model._swiftTLADomain_stepped_0() {
+                    try visit(.stepped(taken: _taken_10))
                 }
             }
 
@@ -1139,20 +1145,17 @@ struct Replay {
         }
     }
 
-    private func _swiftTLADomain_replay_0() -> [Trace] {
-        SwiftTLA._authoredDomain([Trace(path: [1], loop: []), Trace(path: [1, 2], loop: [])])
-    }
-
-    private func _swiftTLADomain_replay_0(contains _swiftTLAValue: Trace) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([Trace(path: [1], loop: []), Trace(path: [1, 2], loop: [])]).contains(_swiftTLAValue)
-    }
-
     private func _swiftTLADomain_stepped_0() -> [Bool] {
         SwiftTLA._authoredDomain([false, true])
     }
 
     private func _swiftTLADomain_stepped_0(contains _swiftTLAValue: Bool) -> SwiftTLA.TLAValue.BooleanLiteralType {
         ([false, true]).contains(_swiftTLAValue)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLASentByHolder: SwiftTLA.TLAValue.StringLiteralType? {
+        "Replay takes values only its holder sends (`replay`'s `trace`), so it is checked inside the model that holds it: check that model. To check Replay alone, give each such parameter the values to try with `@In(...)`."
     }
 
     @_documentation(visibility: internal)
@@ -1163,7 +1166,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("c12a24ac9e6a5c05efb7ca5f9078a982c5395599c5f4b8eef966d6e68d21d249", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c3471c64459bfc5777fa04fa24d383d42ccb979758bded3d07cf37a9bfbb29f2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1180,18 +1183,18 @@ struct Replay {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Replay.swift:Replay:941ba9c357f3c787")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Replay.swift:Replay:19364b27d7bbc689")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Replay.swift:Replay:941ba9c357f3c787"]
+        return records["Replay.swift:Replay:19364b27d7bbc689"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Replay", "941ba9c357f3c787")
+        ("Replay", "19364b27d7bbc689")
     }
 
     func _swiftTLAChecks_replay(trace: @autoclosure () -> Trace) throws {

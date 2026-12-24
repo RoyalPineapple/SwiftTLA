@@ -1330,8 +1330,9 @@ extension SwiftEmitter {
     struct AuthoredDomain {
         /// The values the checker walks, in the order of `SwiftTLA._authoredDomain`.
         let values: String
-        /// Whether `value` is a member, by the collection's own `contains`.
-        let membership: (_ value: String) -> String
+        /// Whether `value` is a member, by the collection's own `contains`; `nil` when every value is, as for a value only
+        /// the holder sends.
+        let membership: ((_ value: String) -> String)?
         /// Whether either expression reads the author's struct.
         let readsModel: Bool
     }
@@ -1357,6 +1358,12 @@ extension SwiftEmitter {
         } else {
             guard let method = authored.actions[name], method.domains.count == action.bindings.count else {
                 throw unsupported("a parameter of '\(name)' without its domain")
+            }
+            if method.sentByHolder.contains(index) {
+                // Only the holder calls the action, with a value it computed: the model alone tries none, and the
+                // holder's value is the author's argument, never refused for not being one of some values.
+                let element = program.bindingTypes[binding.binder]!
+                return AuthoredDomain(values: "([] as [\(try swiftType(element))])", membership: nil, readsModel: false)
             }
             function = method.domains[index]
         }
@@ -1393,7 +1400,7 @@ extension SwiftEmitter {
             var loops = ""
             var closing = ""
             var arguments: [String] = []
-            var selectedMembership: (name: String, source: String)?
+            var selectedMembership: (name: String, source: String?)?
             // The author's struct holds the state; each `@In` domain is the author's expression evaluated on it.
             let authored = try action.bindings.map { try authoredDomain($0, of: action, loaded: "_model") }
             let projectsModel = authored.contains(where: \.readsModel)
@@ -1401,7 +1408,7 @@ extension SwiftEmitter {
                 ? ["let _model = try Self._authoredModel(state\(configurationArguments))"] : []
             if unary {
                 let name = binder(action.bindings[0].binder)
-                selectedMembership = (name, authored[0].membership(name))
+                selectedMembership = (name, authored[0].membership.map { $0(name) })
             }
             for (binding, domain) in zip(action.bindings, authored.map(\.values)) {
                 let name = binder(binding.binder)
@@ -1425,7 +1432,7 @@ extension SwiftEmitter {
             if let selectedMembership {
                 selectedStep = """
                 if let \(selectedMembership.name) = selected {
-                    guard \(selectedMembership.source) else { return false }
+                    \(selectedMembership.source.map { "guard \($0) else { return false }" } ?? "")
                     \(step)
                     return false
                 }
@@ -1852,6 +1859,7 @@ extension SwiftEmitter {
         var visitorCases: [String] = []
         var replyCases: [String] = []
         var resultTypes: [String] = []
+        var sentByHolderCases: [String] = []
         var formalCases: [String] = []
         var candidateEnumeration: [String] = []
         // Whether a candidate loop reads an `@In` domain from the author's struct.
@@ -1878,12 +1886,14 @@ extension SwiftEmitter {
                     // order the machine offers values, and a sent argument is a member when the values contain it.
                     let authored = try authoredDomain(binding, of: action, loaded: "_model")
                     loadsModel = loadsModel || authored.readsModel
-                    visitorValidations.append("""
-                        guard \(authored.membership(name)) else {
-                            SwiftTLA._noteRefusal("\(program.binderNames[binding.binder]!) is not one of its @In values")
-                            return []
-                        }
-                        """)
+                    if let membership = authored.membership {
+                        visitorValidations.append("""
+                            guard \(membership(name)) else {
+                                SwiftTLA._noteRefusal("\(program.binderNames[binding.binder]!) is not one of its @In values")
+                                return []
+                            }
+                            """)
+                    }
                     invocation.append("\(name): \(name)")
                     loops += "for \(name) in \(authored.values) {\n"
                     closing += "}\n"
@@ -1915,6 +1925,9 @@ extension SwiftEmitter {
                 resultTypes.append("public static var _LinkedOperation_\(method): String { \(String(reflecting: formalName)) }")
                 replyCases.append("if case .\(api.swiftIdentifier) = action { return true }")
             }
+            if let method = authoredMethod(of: action.id)?.name, model.surface.authoredStruct?.actions[method]?.sentByHolder.isEmpty == false {
+                sentByHolderCases.append("case .\(api.swiftIdentifier): return true")
+            }
             visitorCases.append("""
             case \(label):
                 \(visitorValidations.joined(separator: "\n"))
@@ -1929,11 +1942,21 @@ extension SwiftEmitter {
         let routedModel = routesModel ? "model _loaded: \(loadedModelType), " : ""
         let freshModel = routesModel ? "model: _loadedModel(), " : ""
         let walkedModel = routesModel ? "model: _loaded, " : ""
-        let loadedModelFunction = routesModel ? """
+        let loadedModelFunction = (routesModel ? """
         private func _loadedModel() -> \(loadedModelType) {
             SwiftTLA._authoredLoad { try Self._authoredModel(_execution\(configurationArguments)) }
         }
-        """ : ""
+        """ : "") + (sentByHolderCases.isEmpty ? "" : """
+
+        /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
+        @_documentation(visibility: internal)
+        public static func _sentByHolder(_ action: Action) -> \(nativeBoolType) {
+            switch action {
+            \(sentByHolderCases.joined(separator: "\n"))
+            default: return false
+            }
+        }
+        """)
         if hasUnmodeledCases {
             formalCases.append(#"default: throw GeneratedMachineError.noMatchingSuccessor(reason: "\(action) has no step in this model")"#)
             visitorCases.append("default: return []")

@@ -282,6 +282,11 @@ package enum ModelSourceCompiler {
             surface.actionLocations[action.swiftName] = locate?(function, function)
         }
         surface.authoredStruct = authored.generatedMachineFacts
+        for action in authored.actions {
+            guard let input = action.input, let sent = read.parsed.declarationLocations.sentByHolder[action.swiftName] else { continue }
+            surface.authoredStruct?.actions[input.name.unescapedSwift]?.sentByHolder = Set(sent)
+            surface.authoredStruct?.sentByHolder += sent.map { "`\(action.swiftName)`'s `\(action.parameters[$0].name)`" }
+        }
         surface.authoredStruct?.inPlaceSteps = inPlaceSteps.intersection(authored.actions.map(\.function.name.sourceIdentifierName))
         surface.authoredStruct?.quietSteps = quietMethods(of: declaration)
         surface.authoredStruct?.stillSteps = stillSteps.intersection(
