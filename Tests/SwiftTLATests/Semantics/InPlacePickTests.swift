@@ -54,6 +54,44 @@ struct InPlacePickTests {
         }
     }
 
+    /// Every state a check reaches from `start`.
+    func reached<Machine: StateMachine>(from start: Machine) throws -> Set<Machine.Snapshot> {
+        var reached: Set<Machine.Snapshot> = [start.snapshot]
+        var frontier = [start]
+        while let machine = frontier.popLast() {
+            for next in try machine.successors() where reached.insert(next.machine.snapshot).inserted {
+                frontier.append(next.machine)
+            }
+        }
+        return reached
+    }
+
+    @Test("a looping turn that picks and comes back to the same place with a write is a step, not a still step")
+    func loopWithWriteIsAStep() throws {
+        let start = try LoopWriterDesk.Machine.makeMachine()
+        let reached = try reached(from: start)
+        #expect(reached.count == 8)
+        for seed in UInt64(0)..<50 {
+            var generator = SeededGenerator(state: seed)
+            var machine = start
+            try machine.send(.ring, using: &generator)
+            #expect(reached.contains(machine.snapshot))
+        }
+    }
+
+    @Test("a looping turn that picks and comes back to the same place with only an output is a step")
+    func loopWithOutputIsAStep() throws {
+        let start = try LoopBellDesk.Machine.makeMachine()
+        let reached = try reached(from: start)
+        #expect(reached.count == 10)
+        for seed in UInt64(0)..<50 {
+            var generator = SeededGenerator(state: seed)
+            var machine = start
+            try machine.send(.ring, using: &generator)
+            #expect(reached.contains(machine.snapshot))
+        }
+    }
+
     @Test("runToCompletion takes a turn that picks in place, skipping the refused value")
     func runToCompletionPicks() throws {
         var rolled: Set<Int> = []
@@ -71,13 +109,14 @@ struct InPlacePickTests {
         let full = try #require(try start.successors().first { $0.action == .poke }?.machine)
         let checked = try full.successors().filter { $0.action == .go }.map(\.machine.snapshot)
         #expect(checked.count == 1)
-        try withKnownIssue("A holder with a @Linked member still steps on the system machine, which picks before routing",
-                           isIntermittent: true) {
-            for seed in UInt64(0)..<50 {
-                var generator = SeededGenerator(state: seed)
-                var sent = full
-                try sent.send(.go, using: &generator)
-            }
+        for seed in UInt64(0)..<50 {
+            var generator = SeededGenerator(state: seed)
+            var sent = full
+            try sent.send(.go, using: &generator)
+            #expect(checked == [sent.snapshot])
+            var stepped = full
+            try stepped.step(.go, using: &generator)
+            #expect(checked == [stepped.snapshot])
         }
     }
 }

@@ -105,3 +105,70 @@ struct DiceDesk {
         rings += 1
     }
 }
+
+/// A worker whose looping turn picks how much to add: each pick comes back to the same place with a write, a real step.
+@TLAModel
+struct LoopWriter {
+    private(set) var count = 0
+
+    @Process private static func run() async throws {
+        while true { try await spin() }
+    }
+
+    @Step private mutating func spin() throws {
+        let add = try #oneOf([1, 2])
+        try #when(count + add <= 3, "the count stays at most 3")
+        count += add
+    }
+}
+
+/// Holds a loop writer.
+@TLAModel
+struct LoopWriterDesk {
+    @Owned private(set) var writer = LoopWriter()
+    private(set) var rings = 0
+
+    @Action mutating func ring() throws {
+        try #when(rings == 0)
+        rings += 1
+    }
+}
+
+/// A bell whose looping turn writes nothing and only says which tone it picked: a real step back at the same place.
+@TLAModel
+struct LoopBell {
+    @Outputs enum Output: Hashable, Sendable { case rang(Int) }
+
+    @Process private static func run() async throws {
+        while true { try await ring() }
+    }
+
+    @Step private mutating func ring() throws {
+        let tone = try #oneOf([1, 2])
+        outputs.rang(tone)
+    }
+}
+
+/// Holds a loop bell and hears two tones.
+@TLAModel
+struct LoopBellDesk {
+    @Owned private(set) var bell = LoopBell()
+    private(set) var heard = 0
+    private(set) var last = 0
+    private(set) var rings = 0
+
+    @Action mutating func ring() throws {
+        try #when(rings == 0)
+        rings += 1
+    }
+
+    @Outputs(of: \Self.bell)
+    private mutating func bellSaid(_ output: LoopBell.Output) throws {
+        switch output {
+        case .rang(let tone):
+            try #when(heard < 2, "two tones are enough")
+            heard += 1
+            last = tone
+        }
+    }
+}
