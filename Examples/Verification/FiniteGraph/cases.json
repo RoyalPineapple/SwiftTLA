@@ -3873,6 +3873,88 @@
       "timeoutSeconds": 120
     },
     {
+      "id": "byzpaxos-pconproof",
+      "sourceModel": "byzpaxos-pconproof",
+      "scenario": "published",
+      "module": "byzpaxos-consensus/PConProof.tla",
+      "configuration": "byzpaxos-consensus/PConProof.cfg",
+      "imports": [
+        "byzpaxos-consensus/VoteProof.tla",
+        "byzpaxos-consensus/Consensus.tla",
+        "loop-invariance/FiniteSetTheorems.tla",
+        "boulanger/TLAPS.tla",
+        "kvsnap/Functions.tla",
+        "loop-invariance/WellFoundedInduction.tla",
+        "loop-invariance/NaturalsInduction.tla",
+        "kvsnap/Folds.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "PConProof",
+          "importedModule": "VoteProof"
+        },
+        {
+          "importingModule": "PConProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "Consensus"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "WellFoundedInduction",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byzpaxos/PConProof.tla",
+        "sha256": "c78bd085b8e5ec696034d8a259d6d00df1576cf6c553c2c0d89a78d3198fe659"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "c78bd085b8e5ec696034d8a259d6d00df1576cf6c553c2c0d89a78d3198fe659",
+      "cfgSHA256": "2a7babeb2de479796d6dd1eb4b27197f438024216f14e2389a2f5541ac680096",
+      "timeoutSeconds": 3600
+    },
+    {
       "id": "ap-german-control",
       "sourceModel": "ap-german-control",
       "scenario": "Upstream",

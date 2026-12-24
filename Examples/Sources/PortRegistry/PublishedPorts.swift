@@ -120,6 +120,7 @@ private let models: [PortModel] = [
     .init(id: "tcommit", file: "transaction_commit/TransactionCommit.swift", checks: { TransactionCommitChecks.scenarios }),
     .init(id: "byzpaxos-consensus", file: "byzpaxos/Consensus.swift", checks: { ConsensusChecks.scenarios }),
     .init(id: "byzpaxos-voteproof", file: "byzpaxos/PublishedVoteProof.swift", checks: { try [PublishedVoteProofChecks.published] }),
+    .init(id: "byzpaxos-pconproof", file: "byzpaxos/PConProof.swift", checks: { try [PConProofChecks.published] }),
     .init(id: "span-tree", file: "SpanningTree/PublishedSpanTree.swift", checks: { PublishedSpanTreeChecks.scenarios }),
     .init(id: "span-tree-test", file: "SpanningTree/AllGraphSpanTrees.swift", checks: { AllGraphSpanTreesChecks.scenarios }),
     .init(id: "sliding-puzzles", file: "SlidingPuzzles/SlidingPuzzles.swift", checks: { SlidingPuzzlesChecks.scenarios }),
