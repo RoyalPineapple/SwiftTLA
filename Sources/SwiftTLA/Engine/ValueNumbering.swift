@@ -2111,23 +2111,6 @@ package struct ValueNumbering {
             _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
-            case 3:
-                guard case .location2 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution, configuration: configuration)
-                _execution = Snapshot(state: State(visited: [], value: [], frames: [], cursors: [], admitted: _model.admitted, classes: [:], counts: [], costs: [], order: [], node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
-                defer {
-                _execution = Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`descend`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
             case 4:
                 guard case .location3 = _at else {
                 return false
@@ -2156,23 +2139,6 @@ package struct ValueNumbering {
             }
                 var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`numberNode`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location5 : _ControlLocation.location2
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 6:
-                guard case .location5 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution, configuration: configuration)
-                _execution = Snapshot(state: State(visited: [], value: [], frames: [], cursors: [], admitted: _model.admitted, classes: [:], counts: [], costs: [], order: [], node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
-                defer {
-                _execution = Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`price`())
                 }) else {
                 return false
             }
@@ -2213,19 +2179,6 @@ package struct ValueNumbering {
             _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
-            case 3:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                    return false
-                }
-                var _at = _ControlLocation.location2
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`descend`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
             case 4:
                 guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
                     return false
@@ -2246,19 +2199,6 @@ package struct ValueNumbering {
                 var _at = _ControlLocation.location4
                 var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`numberNode`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location5 : _ControlLocation.location2
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 6:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location5) else {
-                    return false
-                }
-                var _at = _ControlLocation.location5
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`price`())
                 }) else {
                 return false
             }
@@ -2294,10 +2234,6 @@ package struct ValueNumbering {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2321,7 +2257,7 @@ package struct ValueNumbering {
             } catch {
             return false
             }
-            return _heldStep(&_model) {
+            return _heldStep(&_model, moving: true) {
                 try $0._systemInsideSteps(_turn).map {
                     ($0.member, $0.requests)
                 }
@@ -2339,16 +2275,28 @@ package struct ValueNumbering {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
+            }) == true {
                 return false
             }
             return true
         }
         private static func _heldStep(
             _ _model: inout ValueNumbering,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
+                return false
+            }
+            let _outcomes = moving ? _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            } : _found
+            guard !_outcomes.isEmpty else {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
@@ -2679,7 +2627,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("95617f8d41d3c0d69300d74bb3d27837fd47bc0d49a38c8a37a1b13ac0873c98", _build, [])
+        return ("0253352110ff9a20988ae5f609300b7961961e611994d6b7c9e70208dac9ec71", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
