@@ -44,6 +44,21 @@ struct LastOutputsMemberTests {
             """), "\(expanded)")
     }
 
+    @Test("a public model's refusal is public, so a holder in another module finds it, not the library's default")
+    func publicModelRefusalIsPublic() throws {
+        let (expanded, diagnostics) = try Self.expand("""
+            @TLAModel
+            public struct LampL {
+                @Outputs public enum Output: Hashable, Sendable { case lit }
+                public private(set) var on = false
+                @Action public mutating func turnOn() throws { try #when(!on); on = true; outputs.lit() }
+                @Invariant var neverLit: Bool { lastOutputs != [.lit] }
+            }
+            """)
+        #expect(diagnostics.isEmpty, "\(diagnostics)")
+        #expect(expanded.contains("Checkitonitsown.\")publictypealias_SwiftTLAHoldable=Void"), "\(expanded)")
+    }
+
     @Test("a model without a claim on lastOutputs stays holdable")
     func plainModelWithoutTheClaimIsHoldable() throws {
         let (expanded, diagnostics) = try Self.expand(Self.lamp)

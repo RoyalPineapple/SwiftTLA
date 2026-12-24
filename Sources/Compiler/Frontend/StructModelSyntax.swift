@@ -582,9 +582,10 @@ package struct StructModelSyntax {
         }
         if let reason = notHoldableReason(typeName: typeName) {
             // A holder names each member's `_SwiftTLAHoldable`, so Swift refuses, at the holder, a member it cannot hold.
+            // It has the model's access, or a holder in another module would find the library's public default.
             source += """
                 @available(*, unavailable, message: \(String(reflecting: reason)))
-                typealias _SwiftTLAHoldable = Void
+                \(access)typealias _SwiftTLAHoldable = Void
 
                 """
         }
