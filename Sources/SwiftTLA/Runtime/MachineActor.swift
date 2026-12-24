@@ -23,7 +23,7 @@
 /// A machine the library can run as an actor: a machine an application sends to, which says which inputs it takes
 /// now. `@TLAModel` gives the conformance to every model with an input; a model with members (`SystemMachine`) has it
 /// from the library.
-public protocol ActorMachine: LiveMachine where Action: Sendable {
+public protocol ActorMachine: LiveMachine where Action: Sendable, Output: Sendable {
     /// What the app passes to start the actor so the model's service calls get replies: `any Model.Services` for a
     /// model with `@Service` properties, `NoServices` for any other. Swift offers the initializers without
     /// `services:` only for `NoServices`, so a model with services can't start without a gateway.
@@ -176,7 +176,7 @@ public actor MachineActor<Machine: ActorMachine> {
         var committed = 0
         defer { askServices() }
         // A model without `@Linked` members takes the whole run on its own struct, under the lock (`_runHeld`).
-        if let input, let held = shared.runHeld(input, by: self) {
+        if let held = shared.runHeld(input, by: self) {
             committed = held.committed
             do {
                 for step in held.steps { try deliver(step.outputs, after: step.after) }
@@ -374,7 +374,7 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
     }
 
     /// A run `runHeld` took: it passes from under the lock to the actor that asked for it, and nowhere else.
-    struct HeldRun: @unchecked Sendable {
+    struct HeldRun: Sendable {
         let steps: [(outputs: [Machine.Output], after: Machine)]
         let committed: Int
         let failure: (any Error)?
@@ -383,7 +383,7 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
     /// Takes the input and the inside steps after it on the model's own struct, under the lock, when the model has no
     /// linked member and the input runs in place (`LiveMachine._liveRunHeld`). Nil, with nothing changed, otherwise; else
     /// each step's outputs with the machine after it, the steps taken and the error that ended the run, if any.
-    func runHeld(_ input: Machine.Action, by taker: some SharedMachineDrainer) -> HeldRun? {
+    func runHeld(_ input: Machine.Action?, by taker: some SharedMachineDrainer) -> HeldRun? {
         let taker = ObjectIdentifier(taker)
         return state.withLock { state -> HeldRun? in
             // Only the actor that holds the machine is told about its steps: nobody else needs waking.

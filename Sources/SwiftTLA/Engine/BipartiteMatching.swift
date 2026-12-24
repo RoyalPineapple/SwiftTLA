@@ -1952,7 +1952,7 @@ struct BipartiteMatching {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1983,7 +1983,10 @@ struct BipartiteMatching {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2276,7 +2279,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("a5e8d0c6020dec0732139fc2a042bb5d44f53e2dacfbd1165b1d5359ebe9c0f6", _build, [])
+        return ("87a4b3eaa95cf1bb5c11212780a36f09d456ef52ddcfc6f68e49e97eb7cec95b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

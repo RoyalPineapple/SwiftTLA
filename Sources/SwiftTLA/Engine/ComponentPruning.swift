@@ -1398,7 +1398,7 @@ package struct ComponentPruning {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1418,7 +1418,7 @@ package struct ComponentPruning {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1755,7 +1755,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("4fff5a2a541034b9a60064c20780a97e649dfa307ad3ccdd1ef71c6671d625de", _build, [])
+        return ("dabfd92d5a4cfaa93dab3db543c563b71096ca1b1662b86ba3050af2408bfafc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

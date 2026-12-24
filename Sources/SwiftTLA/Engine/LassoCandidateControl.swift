@@ -1575,7 +1575,7 @@ package struct LassoCandidateControl {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1595,7 +1595,7 @@ package struct LassoCandidateControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1896,7 +1896,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("1b2f1e17d295c3bdd889fb7b97ea620ccf97225352f0c1e49fd54b6438114c39", _build, [])
+        return ("f9b36f7f09246379385c1578c40fae9d96a3558089abbbc32f05c60a73a59cf6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

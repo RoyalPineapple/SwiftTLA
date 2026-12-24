@@ -1374,7 +1374,7 @@ package struct NumericFold {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1405,7 +1405,10 @@ package struct NumericFold {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1661,7 +1664,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("41051e675d0be40e7d2e37838dc0e6459ac7c089d462cd08dfe37bd6825dff39", _build, [])
+        return ("ef9cfc0ba2e9a74175444548d3e14f13a9a8da2f72d1229eed31a4bcc138815f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

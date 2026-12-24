@@ -1671,7 +1671,7 @@ package struct ReplayControl {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1691,7 +1691,7 @@ package struct ReplayControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2064,7 +2064,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("33c2f9b0ccaadc440a30d125ac2ceb8e6ba46339c8e050ce0da9cbe037de870d", _build, [])
+        return ("29a7ea8ed655ccf68c6e9a8163465460e804f40e493c7d3bbdd1debd56ecb16f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
