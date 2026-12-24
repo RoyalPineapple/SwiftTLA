@@ -1073,13 +1073,14 @@ struct ProcessReader {
     /// A pending turn is a step only if it changes the model: a field, an output or a send. One that changes nothing
     /// is no step: the process waits, as `try #when` would make it. `waits` are the refusals `leave(.stay)` puts at each
     /// `return .pending`. Each becomes `#when(false)` on a path that writes nothing, no check on a path that surely
-    /// makes an output or a send, or otherwise `#when` some written field differs from its value when the step began.
-    /// `resets` are the fields every turn clears first; writing one is an output.
+    /// makes an output or a send or already refused, or otherwise `#when` some written field differs from its value
+    /// when the step began. `resets` are the fields every turn clears first; writing one is an output.
     private func pendingWaits(
         _ body: [Stmt], at waits: Set<SourceSpan>, resets: Set<FieldID>, _ scope: inout Scope
     ) throws(Refusal) -> [Stmt] {
         guard !waits.isEmpty else { return body }
         var before: [(field: FieldID, local: LocalID, type: ModelType, at: SourceSpan)] = []
+        // `surely`: this path has made an output or a send, or a `#when(false)` has already refused it.
         func walk(_ list: [Stmt], _ written: inout Set<FieldID>, _ surely: inout Bool) throws(Refusal) -> [Stmt] {
             var result: [Stmt] = []
             for statement in list {
@@ -1096,6 +1097,8 @@ struct ProcessReader {
                     surely = thenSurely && elseSurely
                     result.append(.branch(test, then: then, else: otherwise, at))
                     continue
+                case .when(let test, let at) where !waits.contains(at) && test.kind == .bool(false):
+                    surely = true
                 case .when(let test, let at) where waits.contains(at) && test.kind == .bool(false):
                     if surely { continue }
                     var changed: Expr?

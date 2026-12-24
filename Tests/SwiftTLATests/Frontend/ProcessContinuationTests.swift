@@ -89,7 +89,7 @@ struct ProcessContinuationTests {
             """)
         #expect(steps.map(\.label) == ["Find", "Choose", "Select", "Wait", "Release"])
         #expect(steps.map(\.body) == [
-            ["let id = id", "if flag", "else",
+            ["let id = id", "if flag", "  when false", "else",
              "  assign process.maximum = dictSetting(process.maximum, id, optionalSome(id))",
              "  assign position = dictSetting(position, id, Position.choose)"],
             ["let maximum = optionalUnwrap(dictValue(process.maximum, id))", "let id = id", "let value = maximum",
@@ -128,7 +128,7 @@ struct ProcessContinuationTests {
             ["let id = id", "assign position = dictSetting(position, id, Position.select)"],
             selectPeer(or: "enter"),
             ["let peer = optionalUnwrap(dictValue(process.peer, id))", "let id = id", "let value = peer",
-             "if flag", "else", "  if equal(value, id)", "    assign position = dictSetting(position, id, Position.select)",
+             "if flag", "  when false", "else", "  if equal(value, id)", "    assign position = dictSetting(position, id, Position.select)",
              "  else", "    assign position = dictSetting(position, id, Position.enter)"],
             ["let id = id", "assign position = dictSetting(position, id, Position.outside)"]
         ])
@@ -220,8 +220,8 @@ struct ProcessContinuationTests {
             }
             """)
         #expect(steps.last?.body == [
-            "let saved = optionalUnwrap(process.saved)", "let n = saved", "if flag", "  assign sink = 0",
-            "else", "  assign sink = n", "  assign position = Position.finished"
+            "let saved = optionalUnwrap(process.saved)", "let n = saved", "let before = sink", "if flag", "  assign sink = 0",
+            "  when notEqual(sink, before)", "else", "  assign sink = n", "  assign position = Position.finished"
         ])
     }
 

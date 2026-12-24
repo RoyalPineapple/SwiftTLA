@@ -98,7 +98,9 @@ import Testing
         var machine = try CheckedHandshake.Machine.makeMachine()
         try machine.step(.wave(process: 0))
         let waiting = machine.snapshot
-        try machine.step(.waitForOther(process: 0))
+        // Waiting changes nothing, so it is no step.
+        #expect(throws: GeneratedMachineError.self) { try machine.step(.waitForOther(process: 0)) }
+        #expect(try !machine.isEnabled(.waitForOther(process: 0)))
         #expect(machine.snapshot == waiting)
         #expect(try !machine.isEnabled(.finish(process: 0)))
         try machine.step(.wave(process: 1))

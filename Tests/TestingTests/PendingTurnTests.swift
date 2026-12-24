@@ -43,6 +43,30 @@ struct PendingTurnTests {
         #expect(machine.state.open)
     }
 
+    @Test("step refuses a lone waiting turn, as the checker has no successor for it")
+    func loneStepAgreesWithCheck() throws {
+        var machine = try PendingLoneWait.Machine.makeMachine()
+        #expect(try !machine.enabledActions().contains(.waitOpen))
+        #expect(throws: GeneratedMachineError.self) { try machine.step(.waitOpen) }
+        try machine.step(.unlock)
+        #expect(try machine.enabledActions().contains(.waitOpen))
+        try machine.step(.waitOpen)
+        #expect(try !machine.enabledActions().contains(.waitOpen))
+    }
+
+    @Test("step takes an owned member's turn only once it can complete")
+    func ownedStepAgreesWithCheck() throws {
+        var machine = try PendingOwnedMember.Machine.makeMachine()
+        #expect(try machine.successors().map(\.action) == [.unlock])
+        try machine.step(.unlock)
+        // Now the member's turn can complete, and it is the only move.
+        let turns = try machine.successors().map(\.action)
+        #expect(turns.count == 1 && !turns.contains(.unlock), "\(turns)")
+        if let turn = turns.first { try machine.step(turn) }
+        let after = try machine.successors().map(\.action)
+        #expect(!after.contains { turns.contains($0) }, "\(after)")
+    }
+
     @Test("A pending turn whose only change is an output is a step")
     func outputOnlyPendingIsAStep() async throws {
         let report = try await #check(PendingAnnouncementListener.self)
