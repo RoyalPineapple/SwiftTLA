@@ -6203,6 +6203,87 @@
       "moduleSHA256": "49de502bf9652f56c241c3194c602e1afa36de74594db78b77af290fbda43688",
       "cfgSHA256": "177f00ef1a6a043e17cef72d3412dfdd9db707b40ad023e50622cbddd8d6fb27",
       "timeoutSeconds": 3600
+    },
+    {
+      "id": "transitive-closure",
+      "sourceModel": "transitive-closure",
+      "scenario": "TransitiveClosure",
+      "comparisonMode": "assumptions-only",
+      "assumptionExpectation": "satisfied",
+      "module": "transitive-closure/TransitiveClosure.tla",
+      "configuration": "transitive-closure/TransitiveClosure.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/TransitiveClosure/TransitiveClosure.tla",
+        "sha256": "c84ff1f8cd40e03953ff190cc2708359ec139268d035df31d7dd701ba26ffddb"
+      },
+      "exploration": {
+        "maximumStateLimit": 1,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "c84ff1f8cd40e03953ff190cc2708359ec139268d035df31d7dd701ba26ffddb",
+      "cfgSHA256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "timeoutSeconds": 1800
+    },
+    {
+      "id": "huang",
+      "referenceCommunityModules": true,
+      "sourceModel": "huang",
+      "scenario": "Huang",
+      "module": "huang/Huang.tla",
+      "configuration": "huang/Huang.cfg",
+      "imports": [
+        "yoyo/SequencesExt.tla",
+        "kvsnap/Folds.tla",
+        "kvsnap/Functions.tla",
+        "die-hardest/FiniteSetsExt.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "Huang",
+          "importedModule": "SequencesExt"
+        },
+        {
+          "importingModule": "Huang",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "FiniteSetsExt"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Functions"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Huang/Huang.tla",
+        "sha256": "4d42886bd6e5b42346611c254d209fbfb9ea102b058f98d9857f3567c004950c"
+      },
+      "exploration": {
+        "maximumStateLimit": 10000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "4d42886bd6e5b42346611c254d209fbfb9ea102b058f98d9857f3567c004950c",
+      "cfgSHA256": "6a92c263b04a68fd728b7e8efb8c6507173811ffd04b3bdb84ee0842a53e71dd",
+      "timeoutSeconds": 3600
     }
   ]
 }
