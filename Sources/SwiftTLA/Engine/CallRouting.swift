@@ -1467,9 +1467,21 @@ struct CallRouting {
         SwiftTLA._stepInPlace {
             switch _turn.box {
             case 1:
-                return try CallSlot.Machine._authoredTurn(_turn.turn, on: &self.`first`)
+                return if CallSlot._swiftTLARefusesInOutputs {
+                    try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
+                        try CallSlot.Machine._authoredTurn(_turn.turn, on: &_undo.`first`)
+                    }
+                } else {
+                    try CallSlot.Machine._authoredTurn(_turn.turn, on: &self.`first`)
+                }
             case 2:
-                return try CallSlot.Machine._authoredTurn(_turn.turn, on: &self.`second`)
+                return if CallSlot._swiftTLARefusesInOutputs {
+                    try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
+                        try CallSlot.Machine._authoredTurn(_turn.turn, on: &_undo.`second`)
+                    }
+                } else {
+                    try CallSlot.Machine._authoredTurn(_turn.turn, on: &self.`second`)
+                }
             default:
                 return nil
             }
@@ -1503,6 +1515,11 @@ struct CallRouting {
         return true
     }
 
+    @_documentation(visibility: internal)
+    public static var _swiftTLARefusesInOutputs: SwiftTLA.TLAValue.BooleanLiteralType {
+        CallSlot._swiftTLARefusesInOutputs
+    }
+
     init() {
     }
 
@@ -1523,7 +1540,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("c183f556f5892de428cde0e8b711b4861db9188a25e51c10fdea5a6687d03381", _build, [CallSlot.self, CallSlot.self])
+        return ("3a0e9aa0d80ffa444969d021e3ebfd3b08bbc4da1dc328730724c9f62542e15a", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

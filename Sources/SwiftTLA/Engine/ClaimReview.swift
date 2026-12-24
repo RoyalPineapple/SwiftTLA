@@ -1843,7 +1843,13 @@ struct ClaimReview {
                     try ClaimInspection.Machine._authoredTurn(_number, on: &_undo.`inspection`)
                 }
             case 2:
-                return try ClaimResolution.Machine._authoredTurn(_number, on: &_model.`resolution`)
+                return if ClaimResolution._swiftTLARefusesInOutputs {
+                    try SwiftTLA._undoingOwnedOutputs(&_model) { _undo in
+                        try ClaimResolution.Machine._authoredTurn(_number, on: &_undo.`resolution`)
+                    }
+                } else {
+                    try ClaimResolution.Machine._authoredTurn(_number, on: &_model.`resolution`)
+                }
             default:
                 return nil
             }
@@ -1908,7 +1914,13 @@ struct ClaimReview {
                     try ClaimInspection.Machine._authoredTurn(_turn.turn, on: &_undo.`inspection`)
                 }
             case 2:
-                return try ClaimResolution.Machine._authoredTurn(_turn.turn, on: &self.`resolution`)
+                return if ClaimResolution._swiftTLARefusesInOutputs {
+                    try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
+                        try ClaimResolution.Machine._authoredTurn(_turn.turn, on: &_undo.`resolution`)
+                    }
+                } else {
+                    try ClaimResolution.Machine._authoredTurn(_turn.turn, on: &self.`resolution`)
+                }
             default:
                 return nil
             }
@@ -1970,6 +1982,11 @@ struct ClaimReview {
             }
         _said.append(contentsOf: _outputs)
         return true
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLARefusesInOutputs: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     init() {
@@ -2036,7 +2053,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("7d2bf04fe857446d7bc876664d2e69edcd6e4086d0d832792eaa0cf7e3600fca", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("40035fecd66b66aa7d1e84f445b1fcc7e6e8ca1782a3808f26a3158b0161f127", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
