@@ -7,12 +7,14 @@ import SwiftTLAMacros
 /// ## The rule
 ///
 /// `order` lists the turns, the one that ran longest ago first. The next turn is the first entry of `order` that is
-/// ready, and it moves to the back. A ready turn that `order` doesn't hold yet joins at the back before the pick, and
-/// a turn that is gone is forgotten. That one rule, oldest first, gives both kinds of fairness: a turn has at most
-/// `order.count - 1` turns ahead of it, and every pick that passes it over moves one of those behind it.
+/// ready, and it moves to the back. A ready turn that `order` doesn't hold yet joins at the back before the pick. That
+/// one rule, oldest first, gives both kinds of fairness: a turn has at most `order.count - 1` turns ahead of it, and
+/// every pick that passes it over moves one of those behind it.
 ///
-/// The order is kept by turn, never by position. Owned copies come and go while a model runs, so the number of a turn
-/// in reading order changes, and an order kept by number can pass over a strongly fair turn forever.
+/// The order is kept by turn, never by position, and a turn that is gone keeps its place. Owned copies come and go
+/// while a model runs, so the number of a turn in reading order changes, and an order kept by number can pass over a
+/// strongly fair turn forever. A copy removed and paired again under the same id is the same turn to the check, so an
+/// order that forgot it would put it at the back each time it came back, and could pass it over forever too.
 /// `SchedulerTests` replays that run (a TLC counterexample from the review of the runtime design): today's
 /// `SystemScheduling` order starves the turn, this one runs it.
 ///
@@ -37,7 +39,8 @@ struct Scheduler {
     private(set) var ready: Set<Int> = []
     /// The turn the last pick ran, or zero before the first.
     private(set) var ran = 0
-    /// For each turn, the picks since it last ran at which it was ready and another turn ran.
+    /// For each turn, the picks since it last ran at which it was ready and another turn ran, across its leaving and
+    /// joining again.
     private(set) var overtaken: [Int]
 
     init(count: Int) {
@@ -74,8 +77,6 @@ struct Scheduler {
         try #when(present.contains(turn))
         present.remove(turn)
         ready.remove(turn)
-        order = order.filter { other in other != turn }
-        overtaken[turn - 1] = 0
     }
 
     @Action mutating func offer(@In(\Self.turns) turn: Int) throws {
@@ -107,16 +108,18 @@ struct Scheduler {
 
     // MARK: Claims
 
-    @Invariant var orderHoldsEachPresentTurnOnce: Bool {
-        Set(order).isSubset(of: present) && Set(order).count == order.count
-    }
+    /// A turn that leaves keeps its place, so `order` holds every turn that was ever offered, each once.
+    @Invariant var orderHoldsEachTurnOnce: Bool { Set(order).count == order.count }
 
     @Invariant var lastToRunEndsTheOrder: Bool {
-        ran == 0 || !present.contains(ran) || order[order.count - 1] == ran
+        ran == 0 || order[order.count - 1] == ran
     }
 
     /// Each time another turn runs while this one is ready, a turn ahead of it moves behind it, and nothing joins
-    /// ahead of it. So it is passed over fewer times than there are turns: strong fairness, and weak fairness with it.
+    /// ahead of it, also while it is gone. So it is passed over fewer times than there are turns, over its whole life,
+    /// whatever the environment does between picks: strong fairness, and weak fairness with it. (A temporal claim
+    /// can't say it: strong fairness is an implication between two temporal formulas, which `TemporalProperty` has
+    /// no word for, and readiness that no pick sees is no claim on the scheduler.)
     @Invariant var overtakingUsesEarlierPlaces: Bool {
         (0..<order.count).allSatisfy { place in overtaken[order[place] - 1] + place < count }
     }
