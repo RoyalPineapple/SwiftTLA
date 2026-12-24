@@ -163,6 +163,16 @@ jobs:
       - name: Build and run an external consumer through SwiftPM
         working-directory: Tests/Fixtures/ExternalConsumerContracts
         run: swift run -j 3 GeneratedTypedSurface
+      # The Infinite Deli is a package of its own, so no other job builds it. Every chapter's
+      # models, checks and actor runs are tests there; Chapter 3's whole-deli check takes a few
+      # minutes in a debug build.
+      - name: Build The Infinite Deli and run its chapter tests
+        working-directory: Documentation/TheInfiniteDeli
+        run: |
+          set -euo pipefail
+          swift build --build-tests -j 3
+          swift test --skip-build 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
+          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/infinite-deli.log"
 
   # Everything a client of SwiftTLA writes is portable, so the demo models and the external Swift 6 client
   # build and pass their tests here. Only Demo/MacApps needs a Mac.
