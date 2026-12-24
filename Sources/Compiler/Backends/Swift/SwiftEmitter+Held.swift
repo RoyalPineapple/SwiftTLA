@@ -36,6 +36,13 @@ extension SwiftEmitter {
         return Set(all.map(\.1)).count == all.count
     }
 
+    /// Whether a member's machine stored from its struct (`_systemStored`) takes where its process stands from the
+    /// struct's `position` (`_authoredLocation`): when turns run on the struct, which move it, or whenever the struct
+    /// tells every place apart. The holder's machine for the member is only a template, so its own position can be stale.
+    func storesPositionFromStruct() throws -> Bool {
+        try !authoredTurnSource().isEmpty || locatesPosition
+    }
+
     /// The cases of `_heldApply` that call the author's action once on the struct, in place: actions whose every
     /// refusal comes before their first write and that choose nothing (`inPlaceSteps`), ask no service and answer no
     /// caller. Each returns true; a refusal is false (`_stepInPlace`). Any other input takes a step on a machine.
