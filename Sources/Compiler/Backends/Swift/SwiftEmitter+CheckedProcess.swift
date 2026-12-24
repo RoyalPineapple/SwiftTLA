@@ -305,6 +305,12 @@ extension SwiftEmitter {
                 if _present { \(try move(call.completed)) } else { \(try move(negative)) }
             } else { \(try move(absent)) }
             """
+        } else if let caught = call.caught, let otherwise = call.otherwise {
+            // (replied, reply, error) of a request in a `do`: keep the reply and go on in the `do`, or keep the error and
+            // go into the `catch`.
+            let replied = try saved.map { try write($0, "[\(result).1]") + "\n" } ?? ""
+            let failed = try write(caught, "[\(result).\(saved == nil ? 1 : 2)]") + "\n"
+            body += "if \(result).0 {\n\(replied)\(try move(call.completed))\n} else {\n\(failed)\(try move(otherwise))\n}"
         } else {
             if let field = saved {
                 let stored = call.conditional ? "\(result).map { [$0] } ?? []" : "[\(result)]"

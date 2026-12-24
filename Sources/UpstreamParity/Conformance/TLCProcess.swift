@@ -227,6 +227,11 @@ package struct TLCProcessRequest: Equatable, Sendable {
       ? ["-Dswifttla.tlc.string-encoding=utf8-v1"] : []
     let integerEncodingOptions = bundle.usesConfiguredInt64
       ? ["-Dswifttla.tlc.integer-encoding=int64-v1"] : []
+    // Exported Int64 division is long division, one TLC call per quotient bit. Evaluating Int.min / 1 nests about
+    // 64 of them and takes about 1.5 MB of Java stack, past the JVM's 1 MB default. A probe module that extends an
+    // exported model divides the same way, so every run gets the larger stack.
+    let stackOptions = ["-Xss16m"]
+    let compositionOptions = bundle.usesActionComposition ? ["-Dtlc2.tool.impl.Tool.cdot=true"] : []
     let graphOptions = invocation == .finiteGraph ? [
       "-Dswifttla.tlc.graph.path=\(graphEvents.path)",
       "-Dswifttla.tlc.graph.run-id=\(runID.uuidString.lowercased())",
@@ -240,6 +245,8 @@ package struct TLCProcessRequest: Equatable, Sendable {
     let mainClass = evaluationOutput == nil
       ? "tlc2.TLC" : "org.swifttla.conformance.TLCEvaluationOutput"
     let argumentGroups: [[String]] = [
+      stackOptions,
+      compositionOptions,
       stringEncodingOptions,
       integerEncodingOptions,
       graphOptions,
@@ -878,6 +885,28 @@ extension TLCProcessRequest {
       graphEvents: work.appendingPathComponent("events.jsonl"), traceOutput: work.appendingPathComponent("counterexample.json"),
       workingDirectory: work, finiteGraphCase: selected, runID: runID, timeout: timeout,
       invocation: invocation, referenceArtifacts: referenceArtifacts)
+  }
+
+}
+
+extension TLAModuleBundle {
+  /// TLC evaluates `A \cdot B` only with `-Dtlc2.tool.impl.Tool.cdot=true`. tlaplus/Examples' own CI sets the property
+  /// for every module that uses `\cdot` (`.github/scripts/tla_utils.py`), and the specs that use it assume it is set.
+  /// `\cdot` inside a comment, `(* ... *)` (which nests) or after `\*`, does not count.
+  var usesActionComposition: Bool {
+    files.contains { file in
+      var depth = 0
+      var code = ""
+      var rest = Substring(file.tla)
+      while let first = rest.first {
+        if rest.hasPrefix("(*") { depth += 1; rest = rest.dropFirst(2); continue }
+        if depth > 0, rest.hasPrefix("*)") { depth -= 1; rest = rest.dropFirst(2); continue }
+        if depth == 0, rest.hasPrefix("\\*") { rest = rest.drop { $0 != "\n" }; continue }
+        if depth == 0 { code.append(first) }
+        rest = rest.dropFirst()
+      }
+      return code.contains("\\cdot")
+    }
   }
 
 }

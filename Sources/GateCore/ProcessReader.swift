@@ -86,6 +86,10 @@ struct ProcessReader {
         var linked: LinkedCall?
         /// A service call: the step is the one the gate wrote for it.
         var service = false
+        /// A request in a `do` whose `catch` reads the error: the step gives the pair (reply, error), and the process keeps
+        /// the error here on the way into the `catch`.
+        var caught: Kept?
+        var caughtLocal: Int?
         /// An inferred synchronous region alone cannot yield a process loop.
         var suspends: Bool { region == nil || linked != nil }
         var captures: [Capture] = []
@@ -219,7 +223,23 @@ struct ProcessReader {
         }
         for old in order {
             var site = flow.sites[old]
-            if let kept = site.kept, let wrapped = site.linked?.returnType ?? site.result.given,
+            if let caught = site.caught {
+                // (replied, reply, error), or (returned, error) for a reply of nothing.
+                guard case .record(let parts)? = site.result.given, parts.fields.count == (site.kept == nil ? 2 : 3),
+                      let arguments = site.result.signature.payload?.as(IdentifierTypeSyntax.self)?.genericArgumentClause?.arguments
+                else {
+                    throw expressions.refuse(site.step.name, "The step of a request in a `do` gives the reply and the error.")
+                }
+                let types = arguments.compactMap { argument -> TypeSyntax? in
+                    if case .type(let type) = argument.argument { return type }
+                    return nil
+                }
+                guard types.count == parts.fields.count, let last = types.last, let error = parts.fields.last else {
+                    throw expressions.refuse(site.step.name, "The step of a request in a `do` gives the reply and the error.")
+                }
+                if let kept = site.kept { site.local = try allocate(kept, type: parts.fields[1].type, syntax: types[1]) }
+                site.caughtLocal = try allocate(caught, type: error.type, syntax: last)
+            } else if let kept = site.kept, let wrapped = site.linked?.returnType ?? site.result.given,
                let typeSyntax = (kept.conditional ? site.linked?.source.presentTypeSyntax : site.linked?.source.returnTypeSyntax)
                 ?? site.result.signature.payload {
                 site.local = try allocate(kept, type: wrapped, syntax: typeSyntax)
@@ -493,6 +513,7 @@ struct ProcessReader {
         let retained = locals.indices.filter { !immediate.contains($0) }
         for index in sites.indices {
             sites[index].local = sites[index].local.flatMap { retained.firstIndex(of: $0) }
+            sites[index].caughtLocal = sites[index].caughtLocal.flatMap { retained.firstIndex(of: $0) }
             for capture in sites[index].captures.indices {
                 sites[index].captures[capture].local = sites[index].captures[capture].local.flatMap { retained.firstIndex(of: $0) }
             }
@@ -823,6 +844,19 @@ struct ProcessReader {
                 }
                 guard case .advance(let value) = outcome else { return [] }
                 let stored = try value.map { value throws(Refusal) in try store(value) + saveCaptures(value) } ?? []
+                if let caughtLocal = site.caughtLocal, let otherwise, let value {
+                    // (replied, reply, error): keep the reply and go on in the `do`, or keep the error and go into the
+                    // `catch`. The value that did not come is a stand-in, never kept.
+                    let count = site.local == nil ? 2 : 3
+                    let parts = try built(at) { () throws(Expr.Malformed) -> [Expr] in
+                        var parts: [Expr] = []
+                        for index in 0..<count { parts.append(try Expr.recordField(value, index, at: at)) }
+                        return parts
+                    }
+                    let error = try built(at) { () throws(Expr.Malformed) in try Expr.apply(.optionalSome, [parts[count - 1]], at: at) }
+                    let replied = count == 3 ? try store(parts[1]) : []
+                    return [.branch(parts[0], then: replied + completed, else: [try write(caughtLocal, error)] + otherwise, at)]
+                }
                 guard let otherwise else { return stored + completed }
                 guard let value else {
                     throw expressions.refuse(step.name, "The process tests what this step returns, so it returns a value.")
@@ -930,9 +964,12 @@ struct ProcessReader {
                 resultKind = site.result.signature.kind
             }
             turns.append(.init(method: label, inputs: inputs, resultKind: resultKind,
-                payload: (site.linked?.source.returnTypeSyntax ?? site.result.signature.payload)?.trimmedDescription,
+                payload: site.caught == nil
+                    ? (site.linked?.source.returnTypeSyntax ?? site.result.signature.payload)?.trimmedDescription
+                    : caughtPayload(site),
                 fairness: fairness, frame: frame, bindings: bindings,
                 result: site.linked == nil ? site.local.map { kept($0).field } : nil,
+                caught: site.caughtLocal.map { kept($0).field },
                 conditional: site.kept?.conditional == true,
                 completed: completed, otherwise: otherwise, absent: absent,
                 isImplicit: site.region != nil || site.service, call: request,
@@ -1180,6 +1217,13 @@ struct ProcessReader {
             type = nil
         }
         return Result(signature: result, given: type)
+    }
+
+    /// The Swift tuple the machine's step gives for a request in a `do`: the types of the `Pair` or `Triple` the gate read.
+    private func caughtPayload(_ site: Site) -> String? {
+        guard let arguments = site.result.signature.payload?.as(IdentifierTypeSyntax.self)?.genericArgumentClause?.arguments
+        else { return nil }
+        return "(" + arguments.map { $0.argument.trimmedDescription }.joined(separator: ", ") + ")"
     }
 
     private func built<T>(_ at: SourceSpan, _ make: () throws(Expr.Malformed) -> T) throws(Refusal) -> T {
@@ -1465,9 +1509,9 @@ struct ProcessControl {
     }
 
     /// A service call waits like a step: the step the gate wrote for it, which gives any answer.
-    private mutating func serviceWait(
+    mutating func serviceWait(
         _ invocation: Gate.AwaitedCall, step: FunctionDeclSyntax, kept: ProcessReader.Kept?, exit: ProcessReader.Exit,
-        expecting expected: ModelType?
+        expecting expected: ModelType?, caught: ProcessReader.Kept? = nil
     ) throws(Refusal) -> ProcessReader.Next {
         if inFamily {
             throw expressions.refuse(invocation.call, "A process family can't make service calls yet. Give the call its own process.")
@@ -1476,7 +1520,9 @@ struct ProcessControl {
         if let expected, result.given != expected {
             throw expressions.refuse(invocation.call, "This procedure must give \(expected).")
         }
-        if let kept {
+        if caught != nil {
+            // The gate wrote the step: it gives the pair (reply, error).
+        } else if let kept {
             guard let given = result.given, kept.conditional == given.isOptional else {
                 throw expressions.refuse(invocation.call, "Keep the service's reply with `let`.")
             }
@@ -1490,6 +1536,7 @@ struct ProcessControl {
         let arguments = try reader.arguments(step, invocation.call)
         var site = ProcessReader.Site(step: step, result: result, kept: kept, calls: calls + [arguments], frame: frame, exit: exit)
         site.service = true
+        site.caught = caught
         sites.append(site)
         return .site(sites.count - 1)
     }
@@ -1599,6 +1646,10 @@ struct ProcessControl {
         guard let invocation = Gate.AwaitedCall(expression)
         else { throw expressions.refuse(expression, "A process awaits its steps: `try await step()`. Other statements are not in a process yet.") }
         if let service = reader.serviceCalls[invocation.call.id] {
+            if let failure = service.failure {
+                throw expressions.refuse(invocation.call, "`\(invocation.name)` can fail with `\(failure.type)`. Send the request "
+                    + "as the first line of a `do`, and catch the error: a process that lets the error escape is not checked yet.")
+            }
             return try serviceWait(invocation, step: service.checked, kept: kept, exit: exit, expecting: expected)
         }
         if invocation.receiver != nil { return try linkedWait(invocation, kept: kept, exit: exit, expecting: expected) }

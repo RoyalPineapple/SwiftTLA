@@ -18,15 +18,115 @@
 public func _serviceAnswer<Domain: Collection>(
     _ domain: @autoclosure () throws -> Domain, site: String,
     _ call: @escaping @Sendable (any Sendable) async -> Domain.Element
-) throws -> Domain.Element where Domain.Element: Sendable {
-    if let calls = ServiceCalls.current { return try calls.answer(site: site, call) }
+) throws -> Domain.Element where Domain.Element: Sendable & Equatable {
+    if let calls = ServiceCalls.current { return try _checked(calls.answer(site: site, call), in: domain(), site: site) }
+    ServiceReads.note()
     return try _oneOf(domain())
+}
+
+/// Notes that a step the checker works out read a service's answer.
+enum ServiceReads {
+    @TaskLocal static var current: Locked<Bool>?
+
+    static func note() { current?.withLock { $0 = true } }
+}
+
+/// A gateway's reply that the check never tried stops the actor: the model would go where no check went.
+struct ServiceReplyOutsideDomain: Error, CustomStringConvertible {
+    let site: String
+    let reply: String
+    var description: String { "The gateway replied \(reply) at `\(site)`, a value the check never tried." }
+}
+
+private func _checked<Domain: Collection>(_ reply: Domain.Element, in domain: Domain, site: String) throws -> Domain.Element
+where Domain.Element: Equatable {
+    guard domain.contains(reply) else { throw ServiceReplyOutsideDomain(site: site, reply: String(describing: reply)) }
+    return reply
 }
 
 /// A service call that gives nothing back: a step that waits for the gateway's call to return.
 @_documentation(visibility: internal)
 public func _serviceReturn(site: String, _ call: @escaping @Sendable (any Sendable) async -> Void) throws {
-    if let calls = ServiceCalls.current { try calls.answer(site: site, call) as Void }
+    if let calls = ServiceCalls.current { try calls.answer(site: site, call) as Void } else { ServiceReads.note() }
+}
+
+/// A service call that can fail with a typed error, for a `catch` that does not read the error: any element of `domain`
+/// or no reply (`nil`) in a check. On an actor, the gateway's reply, or `nil` when the gateway threw.
+@_documentation(visibility: internal)
+public func _serviceAttempt<Domain: Collection, Failure: Error & Sendable>(
+    _ domain: @autoclosure () throws -> Domain, site: String,
+    _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Domain.Element
+) throws -> Domain.Element? where Domain.Element: Sendable & Equatable {
+    guard let calls = ServiceCalls.current else {
+        ServiceReads.note()
+        guard try !_oneOf([false, true]) else { return nil }
+        return try _oneOf(domain())
+    }
+    switch try calls.attempt(site: site, call) {
+    case .success(let reply): return try _checked(reply, in: domain(), site: site)
+    case .failure: return nil
+    }
+}
+
+/// A service call that replies with nothing and can fail with a typed error: `true` when the call returned, `false`
+/// when it threw.
+@_documentation(visibility: internal)
+public func _serviceAttemptReturn<Failure: Error & Sendable>(
+    site: String, _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Void
+) throws -> Bool {
+    guard let calls = ServiceCalls.current else {
+        ServiceReads.note()
+        return try !_oneOf([false, true])
+    }
+    if case .success = try calls.attempt(site: site, call) { return true }
+    return false
+}
+
+/// A service call that can fail, for a `catch` that reads the error, in one step: whether a reply came, the reply, and the
+/// error. The value that did not come is the first element of its domain, a stand-in the process never keeps. In a
+/// check, any element of `domain` or any element of `failures`.
+@_documentation(visibility: internal)
+public func _serviceAttempt<Domain: Collection, Failures: Collection>(
+    _ domain: @autoclosure () throws -> Domain, _ failures: @autoclosure () throws -> Failures, site: String,
+    _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Domain.Element
+) throws -> (Bool, Domain.Element, Failures.Element)
+where Domain.Element: Sendable & Equatable, Failures.Element: Error & Sendable & Equatable {
+    let outcome: Result<Domain.Element, Failures.Element>
+    if let calls = ServiceCalls.current {
+        outcome = try calls.attempt(site: site, call)
+    } else {
+        ServiceReads.note()
+        outcome = try _oneOf([false, true]) ? .failure(try _oneOf(failures())) : .success(try _oneOf(domain()))
+    }
+    switch outcome {
+    case .success(let reply): return (true, try _checked(reply, in: domain(), site: site), try _first(failures()))
+    case .failure(let error): return (false, try _first(domain()), try _checked(error, in: failures(), site: site))
+    }
+}
+
+/// A service call that replies with nothing and can fail, for a `catch` that reads the error: whether the call returned,
+/// and the error.
+@_documentation(visibility: internal)
+public func _serviceAttemptReturn<Failures: Collection>(
+    _ failures: @autoclosure () throws -> Failures, site: String,
+    _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Void
+) throws -> (Bool, Failures.Element) where Failures.Element: Error & Sendable & Equatable {
+    let outcome: Result<Void, Failures.Element>
+    if let calls = ServiceCalls.current {
+        outcome = try calls.attempt(site: site, call)
+    } else {
+        ServiceReads.note()
+        outcome = try _oneOf([false, true]) ? .failure(try _oneOf(failures())) : .success(())
+    }
+    switch outcome {
+    case .success: return (true, try _first(failures()))
+    case .failure(let error): return (false, try _checked(error, in: failures(), site: site))
+    }
+}
+
+private func _first<Domain: Collection>(_ domain: Domain) throws -> Domain.Element {
+    guard let first = domain.first else { preconditionFailure("A service's reply and error types have cases.") }
+    return first
 }
 
 /// The `@Service` property itself is never read: Swift type-checks the process, and the machine runs its steps.
@@ -37,9 +137,7 @@ public func _serviceProperty<Value>() -> Value {
 }
 
 /// A model with `@Service` properties. `Gateway` is the one value an app passes to run it: `any Model.Services`.
-public protocol ServiceMachine: ActorMachine {
-    associatedtype Gateway: Sendable
-}
+public protocol ServiceMachine: ActorMachine {}
 
 /// The service calls of one running machine: the questions its processes wait on, and the answers that came back.
 /// Each service call's step has a site, its name, which stays the same while its process waits there.
@@ -82,6 +180,11 @@ final class ServiceCalls: Sendable {
         state.withLock { $0.reading = number }
     }
 
+    /// Whether working out inside step `number` read an answer.
+    func readAnswer(_ number: Int) -> Bool {
+        state.withLock { !($0.read[number] ?? []).isEmpty }
+    }
+
     /// Inside step `number` was taken: the answers it read are used up, and its process has moved on.
     func taken(_ number: Int) {
         state.withLock { state in
@@ -101,14 +204,24 @@ final class ServiceCalls: Sendable {
         }
     }
 
+    /// A call that can fail: the gateway's reply or its error.
+    func attempt<Reply: Sendable, Failure: Error & Sendable>(
+        site: String, _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Reply
+    ) throws -> Result<Reply, Failure> {
+        try answer(site: site) { gateway in
+            do throws(Failure) { return .success(try await call(gateway)) } catch { return .failure(error) }
+        }
+    }
+
     func give(_ answer: any Sendable, at site: String) {
         state.withLock { $0.answers[site] = answer }
     }
 }
 
-extension ModelDefinition {
-    /// A holder names this for each member's model. A model that makes service calls declares it unavailable, with the
-    /// reason, so that Swift refuses to hold it until a member's service calls are built.
+extension CheckableModel {
+    /// A holder names this for each member's model, a single model or one with members of its own. A model that makes
+    /// service calls declares it unavailable, with the reason, so that Swift refuses to hold it until a member's
+    /// service calls are built.
     @_documentation(visibility: internal)
     public typealias _SwiftTLAHoldable = Void
 }
