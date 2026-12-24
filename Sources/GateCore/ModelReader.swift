@@ -547,6 +547,14 @@ struct ModelReader {
                 }
                 let name = queues == nil ? name : String(name.dropFirst())
                 let at = expressions.span(node)
+                // `Member.name`: the member type's own `static let`, when its value stands alone.
+                for constant in member.model.constants where constant.value.standsAlone {
+                    let label = "\(member.model.name.swift).\(constant.name.swift)"
+                    guard scope.member(label, at: at) == nil else { continue }
+                    let tla = "\(member.model.name.tla ?? member.model.name.swift)_\(constant.name.tla ?? constant.name.swift)"
+                    constants.append(.init(name: Name(label, tla: tla), value: constant.value, span: constant.span))
+                    scope.declare(constant: label, constant.type)
+                }
                 if !member.model.settings.isEmpty {
                     guard let made = declared.constructor else {
                         throw expressions.refuse(node, "Construct the configured model with each of its settings.")
