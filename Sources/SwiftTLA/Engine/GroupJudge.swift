@@ -976,7 +976,7 @@ struct GroupJudge {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Output
+    public typealias _Said = _Outputs.Output
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -1058,11 +1058,11 @@ struct GroupJudge {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Output? {
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
         _said
     }
 
-    public static func _linkedOutputFormal(_ _output: Output) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
@@ -1093,7 +1093,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("3cb16b0d5456833ee68471c5b6d18b53d6d27edcacc46a12f0bfc5931521742a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a78a124a926970e7ea94e48b193f3582543907a318f61b5fa21794028bc201d5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

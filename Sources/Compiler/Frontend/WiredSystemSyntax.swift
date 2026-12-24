@@ -134,14 +134,17 @@ package enum WiredSystemSyntax {
                 && members.allSatisfy { !$0.isLinked && !$0.isCopies && !$0.requiresLink }
         }
         /// Whether the model is one model of the one model protocol as a holder of linked members: every member is a
-        /// single `@Linked` model with an `@Outputs(of:)` method, the model has no process, requirement or
+        /// single `@Linked` model with an `@Outputs(of:)` method or a link its holder gives it, the model has no
         /// configuration, and each step is the author's method on the struct (`SwiftBackend.linkedHolderSource`).
         package var holdsOnlyLinked: Bool {
-            own != nil && configuration.isEmpty && requirements.isEmpty && !members.isEmpty && own?.hasProcess != true
+            own != nil && configuration.isEmpty && !(members.isEmpty && requirements.isEmpty)
                 && members.allSatisfy { member in
                     member.isLinked && !member.isCopies && !member.requiresLink
                         && handlers.contains { $0.memberHandle == member.handle }
                 }
+                && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
+                // Its process's turns run on its own machine loaded from the struct.
+                && (own?.hasProcess != true || own.map { Gate.check(declaration: $0.view).loadsFromStruct } == true)
         }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]
@@ -1113,6 +1116,22 @@ package enum WiredSystemSyntax {
                 if !found.contains(name) { found.append(name) }
             }
             return .visitChildren
+        }
+    }
+}
+
+extension Gate.DeclarationResult {
+    /// Whether the model's machine loads from the author's struct alone (`SwiftEmitter.heldStored`), so that the one
+    /// runtime can take its steps on the struct: the struct's fields, the position of at most one process, each place
+    /// the process stands at one case of its `Position`, and the requests of the last step. A procedure's carried
+    /// locals, an awaited answer or a family of processes have nowhere on the struct to live.
+    package var loadsFromStruct: Bool {
+        guard diagnostics.isEmpty, let formal = model, processes.count <= 1, processes.allSatisfy({ $0.family == nil }),
+              formal.fields.allSatisfy({ [.state, .position, .effects].contains($0.storage) })
+        else { return false }
+        return processes.allSatisfy { process in
+            let names = process.steps.map { formal.actions[$0].name }.map { $0.tla ?? $0.unescapedSwift } + ["finished"]
+            return Set(names).count == names.count
         }
     }
 }

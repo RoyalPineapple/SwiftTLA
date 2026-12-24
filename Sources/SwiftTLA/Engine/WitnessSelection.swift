@@ -1262,7 +1262,6 @@ package struct WitnessSelection {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1287,7 +1286,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("26e2ba8b9936e403649db484cb246a85ffa4b37e92b8c1e86f0ec95237006ba1", _build, [])
+        return ("29c2bbf348c32e30204ed83735391b202576962e9bc15e00e3c6b6f26c1c75a0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

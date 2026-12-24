@@ -1429,7 +1429,6 @@ package struct ChoiceEnumeration {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1467,7 +1466,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("1730932cd780ea95541ec2ef67f9972882e60176bcef4417a59a65620d7d0b73", _build, [])
+        return ("f8baed19018822b238277d1285a30c10fc2a9789b35f5f16364248168abd8cf4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

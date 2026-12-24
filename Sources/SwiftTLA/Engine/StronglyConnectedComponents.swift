@@ -2184,7 +2184,7 @@ package struct StronglyConnectedComponents {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2218,7 +2218,6 @@ package struct StronglyConnectedComponents {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2261,7 +2260,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("28388dad16dc3a37401261cadc430c13a17d8f58d7b9fbc5a5f3e4b3562a0f5e", _build, [])
+        return ("2c1bf4829a2be7b538e6aba3552054f6ffe8cef3da681b5bf9669d4f8f8abc8a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

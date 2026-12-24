@@ -1733,7 +1733,6 @@ package struct CandidateIndex {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1758,7 +1757,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("49e3c132c950101d817cd71382fd9c72bcec8babab4d7486829f272533f9bafd", _build, [])
+        return ("66a849847a7163d10100c3dc69c0a4bf3da56e199e280524d8b98c9bd2d3c292", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

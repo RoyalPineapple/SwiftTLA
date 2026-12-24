@@ -2197,7 +2197,7 @@ struct BipartiteMatching {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2235,7 +2235,6 @@ struct BipartiteMatching {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2279,7 +2278,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("87a4b3eaa95cf1bb5c11212780a36f09d456ef52ddcfc6f68e49e97eb7cec95b", _build, [])
+        return ("ed195e11ff6b90318a630056e48e8fa957874c17978423243bb91d96384b9a91", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2185,7 +2185,7 @@ package struct VisibleSymbols {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2223,7 +2223,6 @@ package struct VisibleSymbols {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2273,7 +2272,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("ff596c7a7c3d732d5dd79c1a9a1a506c21a7ff7a463b89b9d6fa275ac758fe32", _build, [])
+        return ("169601234503f00af8e21700427030561776220b148e31dc038219fe514098ca", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
