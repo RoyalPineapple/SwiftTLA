@@ -3,6 +3,7 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
+import struct SwiftTLACheckedModel.SourceSpan
 
 /// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
 /// storage choices, the registered header and the diagnostic locations.
@@ -36,6 +37,8 @@ package struct GeneratedSurface: Sendable {
     package var isParameterlessRefinementTarget = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
+    /// The source location of each process assertion's call, its opening parenthesis, as the model's `assert` reports it.
+    package var assertionLocations: [SourceSpan: String] = [:]
     /// The Swift method of each action or process turn.
     package var actionLocations: [String: String] = [:]
     /// The authored location of each invariant, keyed by the source property name.

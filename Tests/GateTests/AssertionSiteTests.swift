@@ -41,7 +41,7 @@ struct AssertionSiteTests {
         #expect(checked.diagnostics.map(\.message).contains("Write `assert(condition)` with a Boolean condition."))
     }
 
-    @Test("Swift.assert and an assertion in a statement helper reached through self are both sites")
+    @Test("An assertion in the step and one in a statement helper reached through self are both sites")
     func qualifiedAndSelfHelper() throws {
         let source = """
             @TLAModel struct M {
@@ -49,7 +49,7 @@ struct AssertionSiteTests {
                 @Process private static func run() async throws { try await a() }
                 @Step private mutating func a() {
                     x = 1
-                    Swift.assert(x == 1)
+                    assert(x == 1)
                     self.check()
                 }
                 private func check() { assert(x == 1) }

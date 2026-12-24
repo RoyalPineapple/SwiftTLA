@@ -167,11 +167,18 @@ extension SwiftEmitter {
         """
     }
 
-    /// Whether assertion `site` of turn `index` holds when the turn runs from `_model`, asked of the copy of the step.
+    /// Whether assertion `site` of turn `index` holds when the turn runs from `_model`: the author's method runs under
+    /// the check's record of its asserts, and the site is found by where its call is. A site without a known place
+    /// matches any assert of the turn.
     func assertionHolds(
         turn place: MacroCompilation.ProcessTurn, site: Int, binding: BinderID?, configurationArguments: String
     ) throws -> String {
-        let check = "try SwiftTLA._assertionHolds(\(site), in: _model, { \(try assertingCall(turn: place, binding: binding)) })"
+        guard let plan = authoredProcesses[place.process].plan else { throw unsupported("an assertion outside a process") }
+        // A turn between two awaits runs as a method the macro writes, where `#line` is the expansion's, not the author's.
+        let placed = plan.assertionSites.indices.contains(site) && !plan.turns[place.index].isImplicit
+        let at = placed ? model.surface.assertionLocations[plan.assertionSites[site]] : nil
+        let site = at.map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
+        let check = "try SwiftTLA._assertionHolds(at: \(site), in: _model, { \(try turnCall(turn: place, binding: binding)) })"
         let action = model.processTurnActions[place.process][place.index].compiledAction
         return asksEnabledness(action) ? withEnabledness(check, configurationArguments: configurationArguments) : check
     }
@@ -182,25 +189,17 @@ extension SwiftEmitter {
     }
 
     /// Whether the machine marks the call of `turn`'s method with `_authoredStep`, because the method gives back
-    /// nothing the machine reads. The call and its copy both ask this.
+    /// nothing the machine reads.
     func runsAsStep(_ turn: SwiftTLACheckedModel.Model.Process.Plan.Turn, receiving: Bool = false) -> Bool {
         receiving || turn.captures.isEmpty && (turn.call != nil || turn.resultKind == .unit)
     }
 
-    /// The copy of turn `place`'s method, called on `$0` with the turn's arguments.
-    func assertingCall(turn place: MacroCompilation.ProcessTurn, binding: BinderID?) throws -> String {
+    /// The author's method of turn `place`, called on `$0` with the turn's arguments.
+    func turnCall(turn place: MacroCompilation.ProcessTurn, binding: BinderID?) throws -> String {
         guard let plan = authoredProcesses[place.process].plan else { throw unsupported("an assertion outside a process") }
         let turn = plan.turns[place.index]
-        let step = "$0.\(Gate.assertionMethod(turn.name))(\(try turnArguments(turn, slots: try processSlots(plan), binding: binding)))"
+        let step = "$0.`\(Name.unescaped(turn.name))`(\(try turnArguments(turn, slots: try processSlots(plan), binding: binding)))"
         return runsAsStep(turn) ? "try SwiftTLA._authoredStep(\(step))" : "_ = try SwiftTLA._authoredResult(\(step))"
-    }
-
-    /// `call`, the call of the author's method inside `_forEachAuthoredSuccessor`, as the machine writes it for turn
-    /// `place`. Every successor of a turn is written through here. A turn that asserts runs its copy first, on the
-    /// same choices: a false assertion removes the path it is on and no other, as the TLA+ action guards each path.
-    func authoredTurnCall(_ call: String, turn place: MacroCompilation.ProcessTurn?, binding: BinderID?) throws -> String {
-        guard let place, !call.isEmpty, turnAsserts(place) else { return call }
-        return "try SwiftTLA._assertionsHold(on: $0, { \(try assertingCall(turn: place, binding: binding)) })\n" + call
     }
 
     /// The gate has already followed the procedure calls and assigned every

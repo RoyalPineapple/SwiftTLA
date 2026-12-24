@@ -61,6 +61,24 @@ struct SoloFalseAsserter {
     }
 }
 
+/// The way people use `assert`: it guards the index the next line writes. Under the check, the turn runs on past a
+/// false assertion, and the write traps.
+@TLAModel
+struct GuardedWrite {
+    private(set) var slots: [Int] = [0, 0]
+    private(set) var index = 0
+
+    @Process private static func run() async throws {
+        while true { try await write() }
+    }
+
+    @Step private mutating func write() {
+        index += 1
+        assert(index < slots.count)
+        slots[index] = 1
+    }
+}
+
 @Suite("A member's turn that asserts runs in place, and a false assertion stops the program")
 struct AssertingMemberTests {
     /// The turn is taken on the struct, not through the system machine: the member's machine has an in-place case for it.
@@ -99,6 +117,19 @@ struct AssertingMemberTests {
             var machine = try SoloFalseAsserter.Machine.makeMachine()
             _ = try? machine.runToCompletion(maximumSteps: 4)
         }
+    }
+
+    /// The check stops at `slots[2] = 1`, after the false assertion; the assertion was written out first, so the
+    /// output names it as the cause.
+    @Test func checkNamesTheAssertBeforeALaterTrap() async throws {
+        let result = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            _ = try ReachabilityGraph.check(initialMachines: GuardedWrite.Machine.initialMachines(), maximumStates: 8)
+        }
+        let output = String(decoding: result.standardErrorContent, as: UTF8.self)
+        #expect(output.contains("SwiftTLA: assert failed at CompositionShapeTests/AssertingMemberTests.swift:"), "\(output)")
+        let named = try #require(output.range(of: "SwiftTLA: assert failed"))
+        let trapped = try #require(output.range(of: "Index out of range"))
+        #expect(named.lowerBound < trapped.lowerBound)
     }
 
     /// The check reports the assertion at the state the third turn starts from, as it does for the member alone.

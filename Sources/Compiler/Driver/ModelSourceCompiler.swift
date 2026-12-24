@@ -188,7 +188,8 @@ package enum ModelSourceCompiler {
                 surface: surface(of: read, declaration: normalized, resolver: resolver, inPlaceSteps: checked.inPlaceSteps,
                                  stillSteps: checked.stillSteps,
                                  locate: locate, arms: armLocations(checked.processes, in: model, after: read.parsed.branchLocations,
-                                     locate: armLocation))), read, compilation)
+                                     locate: armLocation),
+                                 assertions: assertionLocations(checked.processes, in: model, locate: armLocation))), read, compilation)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)
@@ -217,6 +218,25 @@ package enum ModelSourceCompiler {
             arms[first + offset] = location
         }
         return arms
+    }
+
+    /// Where each assertion of the processes is: the opening parenthesis of its `assert` call, which is where the
+    /// model's `assert` says it failed (`#line`, `#column`).
+    private static func assertionLocations(
+        _ processes: [SwiftTLACheckedModel.Model.Process], in model: StructDeclSyntax, locate: ((Syntax, Syntax) -> String?)?
+    ) -> [SourceSpan: String] {
+        guard let locate else { return [:] }
+        var locations: [SourceSpan: String] = [:]
+        for site in processes.flatMap({ $0.plan?.assertionSites ?? [] }) where locations[site] == nil {
+            let start = AbsolutePosition(utf8Offset: model.position.utf8Offset + site.utf8.lowerBound)
+            guard let token = model.token(at: start) else { continue }
+            var node: Syntax? = Syntax(token)
+            while let current = node, !current.is(FunctionCallExprSyntax.self) { node = current.parent }
+            guard let paren = node?.as(FunctionCallExprSyntax.self)?.leftParen,
+                  let location = locate(Syntax(paren), Syntax(paren)) else { continue }
+            locations[site] = location
+        }
+        return locations
     }
 
     /// The methods of `declaration` that make no request (`AuthoredStruct.quietSteps`): no method of the struct that the
@@ -257,7 +277,7 @@ package enum ModelSourceCompiler {
     /// The facts the generated Swift takes from the model's source, all read from the parse.
     private static func surface(
         of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>, stillSteps: Set<String>,
-        locate: ((Syntax, Syntax) -> String?)?, arms: [Int: String]
+        locate: ((Syntax, Syntax) -> String?)?, arms: [Int: String], assertions: [SourceSpan: String]
     ) -> GeneratedSurface {
         let facts = read.parsed, metadata = read.sourceMetadata
         var surface = GeneratedSurface(typeName: read.typeName)
@@ -311,6 +331,7 @@ package enum ModelSourceCompiler {
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
         surface.branchLocations = arms
+        surface.assertionLocations = assertions
         surface.invariantLocations = facts.invariantLocations
         surface.effectsType = read.effects
         surface.authoredHeader = read.header
