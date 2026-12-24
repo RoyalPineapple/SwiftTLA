@@ -1,0 +1,2 @@
+complete menu=bgrh plant=2: violated ["noBuzzerTwice"] at depth 13, 25440 states seen in 36.4 s
+exit 0

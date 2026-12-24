@@ -1,0 +1,2 @@
+complete menu=bgrh plant=4: violated ["rightSandwich"] at depth 18, 165507 states seen in 291.9 s
+exit 0
