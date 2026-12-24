@@ -851,6 +851,33 @@
       "timeoutSeconds": 120
     },
     {
+      "id": "allocator-implementation",
+      "sourceModel": "allocator-implementation",
+      "scenario": "Upstream",
+      "module": "scheduling-allocator/AllocatorImplementation.tla",
+      "configuration": "scheduling-allocator/AllocatorImplementation.cfg",
+      "imports": [
+        "scheduling-allocator/SchedulingAllocator.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "AllocatorImplementation",
+          "importedModule": "SchedulingAllocator"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/allocator/AllocatorImplementation.tla",
+        "sha256": "88f1e87887c3a94b616135a4cbd3c9a4c0371f745025b0dfd44ea4b2bdbfd8aa"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "88f1e87887c3a94b616135a4cbd3c9a4c0371f745025b0dfd44ea4b2bdbfd8aa",
+      "cfgSHA256": "89187ace6f8b6f743fc8bd0cdf0a7efbfdabbd992ce989f037e22b4edcc08b70",
+      "timeoutSeconds": 3600
+    },
+    {
       "id": "voucher-life-cycle",
       "sourceModel": "voucher-life-cycle",
       "scenario": "published",
@@ -6491,6 +6518,46 @@
       "timeoutSeconds": 3600
     },
     {
+      "id": "c1cs",
+      "sourceModel": "c1cs",
+      "scenario": "c1cs",
+      "module": "c1cs/c1cs.tla",
+      "configuration": "c1cs/c1cs.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/c1cs/c1cs.tla",
+        "sha256": "ee222e8a5a7defc2d449ec30ee24053036560b6b7f1107ab2ab115427fb53af0"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "ee222e8a5a7defc2d449ec30ee24053036560b6b7f1107ab2ab115427fb53af0",
+      "cfgSHA256": "0ef50a8cc706e60f6285efe627f2b34ff9a52d8dfdf9287bed2b358157c4d233",
+      "timeoutSeconds": 14400
+    },
+    {
+      "id": "c1cs-small",
+      "sourceModel": "c1cs",
+      "scenario": "c1cs_small",
+      "module": "c1cs/c1cs.tla",
+      "configuration": "c1cs/c1cs_small.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/c1cs/c1cs.tla",
+        "sha256": "ee222e8a5a7defc2d449ec30ee24053036560b6b7f1107ab2ab115427fb53af0"
+      },
+      "exploration": {
+        "maximumStateLimit": 20000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "ee222e8a5a7defc2d449ec30ee24053036560b6b7f1107ab2ab115427fb53af0",
+      "cfgSHA256": "f4360ba2e532bbecbaf05a13047bad4f1afb6a05ad90f0ad0747c1d3cf8ba563",
+      "timeoutSeconds": 3600
+    },
+    {
       "id": "simplifiedfastpaxos-fastpaxos",
       "sourceModel": "simplifiedfastpaxos-fastpaxos",
       "scenario": "FastPaxos",
@@ -6617,6 +6684,104 @@
       "moduleSHA256": "8d58bba250c826ed5655364210152c873b52f9837c5592d1a688020abe4eab6c",
       "cfgSHA256": "07d4cdd82bab8afc2055adcf3d7202ade9223e573b9fdc41e03e978601df97f2",
       "timeoutSeconds": 7200
+    },
+    {
+      "id": "finite-monotonic-mccrdt",
+      "sourceModel": "finite-monotonic-crdt",
+      "scenario": "MCCRDT",
+      "module": "finite-monotonic/MCCRDT.tla",
+      "configuration": "finite-monotonic/MCCRDT.cfg",
+      "imports": [
+        "finite-monotonic/CRDT.tla",
+        "die-hardest/FiniteSetsExt.tla",
+        "kvsnap/Functions.tla",
+        "kvsnap/Folds.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "MCCRDT",
+          "importedModule": "CRDT"
+        },
+        {
+          "importingModule": "MCCRDT",
+          "importedModule": "FiniteSetsExt"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/FiniteMonotonic/MCCRDT.tla",
+        "sha256": "cf0d1971da841fb9de709f4ea0e21042d4b60a85268bdfc7f33707b71e4928ec"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "cf0d1971da841fb9de709f4ea0e21042d4b60a85268bdfc7f33707b71e4928ec",
+      "cfgSHA256": "6a205ab4f0c8f56e7affba69420863d7bda6ea384a89be9c9c27b00923c4fc08",
+      "notCoveredChecks": [
+        "Convergence"
+      ],
+      "timeoutSeconds": 1800
+    },
+    {
+      "id": "finite-monotonic-mcreplicatedlog",
+      "sourceModel": "finite-monotonic-replicated-log",
+      "scenario": "MCReplicatedLog",
+      "module": "finite-monotonic/MCReplicatedLog.tla",
+      "configuration": "finite-monotonic/MCReplicatedLog.cfg",
+      "imports": [
+        "finite-monotonic/ReplicatedLog.tla",
+        "die-hardest/FiniteSetsExt.tla",
+        "kvsnap/Functions.tla",
+        "kvsnap/Folds.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "MCReplicatedLog",
+          "importedModule": "ReplicatedLog"
+        },
+        {
+          "importingModule": "MCReplicatedLog",
+          "importedModule": "FiniteSetsExt"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/FiniteMonotonic/MCReplicatedLog.tla",
+        "sha256": "860e55182547e9e1c730da33d66d4b5f2eb393c887f941e489af2efd80ffc4d9"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "860e55182547e9e1c730da33d66d4b5f2eb393c887f941e489af2efd80ffc4d9",
+      "cfgSHA256": "af9f2f1b38ad88d814441428d86d8439e65cb75ffaf0041f244fe15fdef94c8e",
+      "notCoveredChecks": [
+        "Convergence"
+      ],
+      "timeoutSeconds": 1800
     },
     {
       "id": "spa-attack-new-mc",
