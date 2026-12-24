@@ -66,6 +66,22 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
     }
 }
 
+/// Runs one step the struct takes in place: its answer, false when a `#when` refused it before any write, nil when the
+/// step is not in place.
+@_documentation(visibility: internal)
+@inlinable
+public func _stepInPlace(_ step: () throws -> Bool?) -> Bool? {
+    do {
+        return try step()
+    } catch let error {
+        if _isRefusal(error) { return false }
+        _failInPlaceStep(error)
+    }
+}
+
+@usableFromInline
+func _isRefusal(_ error: any Error) -> Bool { error is Refused }
+
 /// A step the struct took in place threw an error that is not a refusal: an author's `throw`, or a failed `@Outputs`
 /// method. `_LinkedModel`'s steps cannot throw yet, and the struct may be half written, so the run stops here.
 @_documentation(visibility: internal)

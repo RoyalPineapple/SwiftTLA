@@ -874,7 +874,7 @@ extension SwiftBackend {
 
 extension SwiftBackend {
     /// The cases of the in-place step of a holder of `@Owned` members: the author's own method, called on the author's
-    /// struct, with no machine around it. `take` cases switch on a turn's member box (`_place.box`) and set `_ran` to the
+    /// struct, with no machine around it. `take` cases switch on a turn's member box (`_place.box`) and return the
     /// member's answer: true when the turn ran, false when the member is not there or `#when` refused before any write.
     /// A member turn goes through the member's property, whose accessor hands what the member said to the holder's
     /// `@Outputs(of:)` method inside the same step. `apply` cases switch on the input and take an own action that runs
@@ -890,7 +890,7 @@ extension SwiftBackend {
         // path, except a step that uses a member, which the own part's machine holds with an empty body.
         let first = system.own == nil ? 0 : 1
         var take = system.members.enumerated().filter { !$0.element.isLinked && !$0.element.isCopies }.map { offset, member in
-            "case \(first + offset): _ran = try \(member.typeName).Machine._authoredTurn(_place.turn, on: &self.\(name(member.handle)))"
+            "case \(first + offset): return try \(member.typeName).Machine._authoredTurn(_place.turn, on: &self.\(name(member.handle)))"
         }
         if let own = system.own, own.hasProcess {
             let machine = host + "." + ownMachineName
@@ -899,9 +899,14 @@ extension SwiftBackend {
             take.insert(own.memberStepsRefuse ? """
                 case 0:
                     var _own = self
-                    _ran = try \(machine)._authoredTurn(_place.turn, on: &_own)
+                    let _ran = try \(machine)._authoredTurn(_place.turn, on: &_own)
                     if _ran == true { self = _own }\(notInPlace)
-                """ : "case 0: _ran = try \(machine)._authoredTurn(_place.turn, on: &self)" + notInPlace, at: 0)
+                    return _ran
+                """ : own.memberSteps.isEmpty ? "case 0: return try \(machine)._authoredTurn(_place.turn, on: &self)" : """
+                case 0:
+                    let _ran = try \(machine)._authoredTurn(_place.turn, on: &self)\(notInPlace)
+                    return _ran
+                """, at: 0)
         }
         let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))
@@ -939,14 +944,10 @@ extension SwiftBackend {
         let inPlaceTurn = cases.take.isEmpty ? "" : """
             private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
                 let _place = Self._swiftTLATurnPlaces[_turn - 1]
-                do {
-                    let _ran: SwiftTLA.TLAValue.BooleanLiteralType?
+                return SwiftTLA._stepInPlace {
                     switch _place.box {
-                    \((cases.take + ["default: _ran = nil"]).joined(separator: "\n"))
+                    \((cases.take + ["default: return nil"]).joined(separator: "\n"))
                     }
-                    return _ran
-                } catch {
-                    SwiftTLA._failInPlaceStep(error)
                 }
             }
             """
@@ -957,16 +958,13 @@ extension SwiftBackend {
         let apply = cases.apply.isEmpty || cases.take.isEmpty ? "" : """
                 if let _busy = _swiftTLAMemberTurnReady() {
                     if _busy { return false }
-                    do {
+                    let _ran = SwiftTLA._stepInPlace {
                         switch _input {
                         \(cases.apply.map { $0 + "\nreturn true" }.joined(separator: "\n"))
-                        default: break
+                        default: return nil
                         }
-                    } catch is SwiftTLA.Refused {
-                        return false
-                    } catch {
-                        SwiftTLA._failInPlaceStep(error)
                     }
+                    if let _ran { return _ran }
                 }
             """
         let ready = apply.isEmpty ? "" : """
