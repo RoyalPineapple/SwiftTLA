@@ -303,8 +303,10 @@ package enum UpstreamTLCParity {
         guard notCovered.isDisjoint(with: rendered.checkNames), notCovered.isEmpty || !decisive else {
             throw UpstreamTLCParityError.configurationMismatch(id)
         }
+        // Aliases resolve to rendered checks only, so a listed name must stand literally in INVARIANT or PROPERTY,
+        // and a check that aliases a listed one stays in the comparison and fails it.
         let configuration = try TLCReferenceConfiguration.parse(
-            parseRequest, checking: rendered.checkNames.union(notCovered)).excluding(notCovered)
+            parseRequest, checking: rendered.checkNames).excluding(notCovered)
         let names = configuration.invariants + configuration.properties
         guard Set(names).count == names.count,
               // SwiftTLA writes no POSTCONDITION, so a reference that checks one has nothing to compare with.
