@@ -79,13 +79,16 @@ public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result {
     }
     let script = ChoiceScript(picker: picker)
     return try ChoiceScript.$current.withValue(script) {
+        // When every value is refused, the refusal said is the same whatever order the values were tried in.
+        var first: Refused?
         while true {
             do {
                 // A step the author's method takes inside this one, such as a member's, is not the application's.
                 return try ChoicePicker.$current.withValue(ChoicePicker.never) { try step() }
             } catch let refusal as Refused {
                 RefusalReasons.note(refusal.reason)
-                guard script.advance() else { throw refusal }
+                if first.map({ refusal.description < $0.description }) ?? true { first = refusal }
+                guard script.advance() else { throw first ?? refusal }
             }
         }
     }
