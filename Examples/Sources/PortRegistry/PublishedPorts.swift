@@ -229,6 +229,8 @@ private let models: [PortModel] = [
     .init(id: "disruptor-mpmc", file: "Disruptor/DisruptorMPMC.swift", checks: { [DisruptorMPMCChecks.upstream, DisruptorMPMCChecks.livelinessCheck, DisruptorMPMCChecks.smallSafety, DisruptorMPMCChecks.smallLiveness] }),
     .init(id: "ap-german-control", file: "GermanProtocol/APGermanControl.swift", checks: { try APGermanControlChecks.scenarios }),
     .init(id: "ap-german-mutex", file: "GermanProtocol/GermanCMPWithMutex.swift", checks: { try GermanCMPWithMutexChecks.scenarios }),
+    .init(id: "finite-monotonic-crdt", file: "FiniteMonotonic/CRDT.swift", checks: { [CRDTChecks.mcCRDT] }),
+    .init(id: "finite-monotonic-replicated-log", file: "FiniteMonotonic/ReplicatedLog.swift", checks: { [ReplicatedLogChecks.mcReplicatedLog] }),
     .init(id: "flash-with-mutex", file: "FlashProtocol/FlashWithMutex.swift", checks: { try FlashWithMutexChecks.scenarios }),
     .init(id: "ap-german-data", file: "GermanProtocol/APGermanData.swift", checks: { try APGermanDataChecks.scenarios }),
     .init(id: "ap-span-tree", file: "SpanningTree/APSpanTree.swift", checks: { APSpanTreeChecks.scenarios }),

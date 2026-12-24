@@ -3756,7 +3756,7 @@
       "path": "specifications/FiniteMonotonic",
       "name": "Finitizing Monotonic Systems",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "MCCRDT and MCReplicatedLog are ported. Not covered: their Convergence property, which upstream checks under a fairness conjunct SwiftTLA cannot state yet (<>[][\\E n, o : Gossip(n, o)]_vars in CRDT FairSpec, \\A n, tx : <>[][WriteTx(n, tx)]_vars in ReplicatedLog WriteFairSpec). Both cases list Convergence under notCoveredChecks, so the comparison leaves it out and reports it as not covered. MCDistributedReplicatedLog is not ported here: it needs the action-level property AllExtending ([]<><<A>>_v) and a temporal verdict under a @StateView. The AP configurations (Apalache) are not ported.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -3789,9 +3789,11 @@
         },
         {
           "path": "specifications/FiniteMonotonic/CRDT.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "imported dependency",
+          "reason": "MCCRDT.tla EXTENDS this module; the port is written against MCCRDT.",
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -3805,7 +3807,9 @@
           "path": "specifications/FiniteMonotonic/MCCRDT.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -3819,14 +3823,18 @@
           "path": "specifications/FiniteMonotonic/MCReplicatedLog.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/FiniteMonotonic/ReplicatedLog.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "imported dependency",
+          "reason": "MCReplicatedLog.tla EXTENDS this module; the port is written against MCReplicatedLog.",
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -3855,10 +3863,16 @@
           "module": "specifications/FiniteMonotonic/MCCRDT.tla",
           "configuration": "specifications/FiniteMonotonic/MCCRDT.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift",
+              "scenario": "MCCRDT",
+              "caseID": "finite-monotonic-mccrdt"
+            }
+          ],
           "evidence": []
         },
         {
@@ -3875,10 +3889,16 @@
           "module": "specifications/FiniteMonotonic/MCReplicatedLog.tla",
           "configuration": "specifications/FiniteMonotonic/MCReplicatedLog.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift",
+              "scenario": "MCReplicatedLog",
+              "caseID": "finite-monotonic-mcreplicatedlog"
+            }
+          ],
           "evidence": []
         }
       ],
