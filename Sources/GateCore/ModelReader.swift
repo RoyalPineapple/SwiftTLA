@@ -251,6 +251,13 @@ struct ModelReader {
                             continue
                         }
                         slots[field.index].storage = .linked
+                        // A linked member takes each message through its own machine, which tries a holder-sent value
+                        // against values it does not have. Until that delivery carries the value as sent, refuse it.
+                        if let sent = member.model.actions.first(where: { $0.parameters.contains { $0.domain == .sentByHolder } }),
+                           let parameter = sent.parameters.first(where: { $0.domain == .sentByHolder }) {
+                            throw expressions.refuse(variable, "`\(member.model.name.swift)` is linked, so `\(sent.name.swift)` "
+                                + "needs the values of `\(parameter.name.swift)`: give them with `@In(...)`, or hold it `@Owned`.")
+                        }
                         owned.append(.init(name: door, field: field, member: member, node: variable, capacity: role.capacity,
                             copies: key != nil, constructor: constructor))
                         continue

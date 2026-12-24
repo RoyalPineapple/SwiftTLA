@@ -1858,6 +1858,7 @@ extension SwiftEmitter {
         var visitorCases: [String] = []
         var replyCases: [String] = []
         var resultTypes: [String] = []
+        var sentByHolderCases: [String] = []
         var formalCases: [String] = []
         var candidateEnumeration: [String] = []
         // Whether a candidate loop reads an `@In` domain from the author's struct.
@@ -1923,6 +1924,9 @@ extension SwiftEmitter {
                 resultTypes.append("public static var _LinkedOperation_\(method): String { \(String(reflecting: formalName)) }")
                 replyCases.append("if case .\(api.swiftIdentifier) = action { return true }")
             }
+            if let method = authoredMethod(of: action.id)?.name, model.surface.authoredStruct?.actions[method]?.sentByHolder.isEmpty == false {
+                sentByHolderCases.append("case .\(api.swiftIdentifier): return true")
+            }
             visitorCases.append("""
             case \(label):
                 \(visitorValidations.joined(separator: "\n"))
@@ -1937,11 +1941,21 @@ extension SwiftEmitter {
         let routedModel = routesModel ? "model _loaded: \(loadedModelType), " : ""
         let freshModel = routesModel ? "model: _loadedModel(), " : ""
         let walkedModel = routesModel ? "model: _loaded, " : ""
-        let loadedModelFunction = routesModel ? """
+        let loadedModelFunction = (routesModel ? """
         private func _loadedModel() -> \(loadedModelType) {
             SwiftTLA._authoredLoad { try Self._authoredModel(_execution\(configurationArguments)) }
         }
-        """ : ""
+        """ : "") + (sentByHolderCases.isEmpty ? "" : """
+
+        /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
+        @_documentation(visibility: internal)
+        public static func _sentByHolder(_ action: Action) -> \(nativeBoolType) {
+            switch action {
+            \(sentByHolderCases.joined(separator: "\n"))
+            default: return false
+            }
+        }
+        """)
         if hasUnmodeledCases {
             formalCases.append(#"default: throw GeneratedMachineError.noMatchingSuccessor(reason: "\(action) has no step in this model")"#)
             visitorCases.append("default: return []")

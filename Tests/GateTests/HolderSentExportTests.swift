@@ -45,6 +45,34 @@ struct HolderSentExportTests {
         #expect(messages.contains { $0.hasPrefix("`@Fair(.each)` makes a promise for each value of `values`") }, "\(messages)")
     }
 
+    /// Review case F4: a linked member takes each message through its own machine, which has no values for it yet.
+    @Test func aLinkedMemberStillNeedsTheValues() throws {
+        let source = """
+            @TLAModel struct Sink {
+                private(set) var last = 0
+                @Action mutating func put(_ value: Int) throws { last = value }
+            }
+            @TLAModel struct Pusher {
+                @Linked var sink = Sink()
+                private(set) var sent = 0
+                @Action mutating func push() throws {
+                    try #when(sent < 3)
+                    sent += 1
+                    try $sink.send(.put(value: sent))
+                }
+            }
+            """
+        let messages = Gate.check(source: source, file: "Pusher.swift").diagnostics.map(\.message)
+        #expect(messages.contains { $0.hasPrefix("`Sink` is linked, so `put` needs the values of `value`") }, "\(messages)")
+    }
+
+    /// Review case F1, gate side: a model held by one model and holding another takes what its holder sends, and has
+    /// no module of its own.
+    @Test func aHeldHolderTakesWhatItsHolderSends() throws {
+        #expect(try Self.model("SentMid").checkedOnlyInHolder)
+        #expect(try !Self.model("SentTop").checkedOnlyInHolder)
+    }
+
     /// Writing `@In` gives the member a check of its own again, and the holder's graph does not change: inside the
     /// holder the call takes the holder's value, whatever the stand-in says.
     @Test func aStandInGivesTheMemberItsOwnCheck() throws {

@@ -76,3 +76,37 @@ struct SumAsker {
 
     @Invariant var answersFollowAsks: Bool { heard.count <= sent.count }
 }
+
+/// Review case F1: a model that holds a member and is itself held. The macro reads `Mid` without its members, so the
+/// refusal of a check of `Mid` alone must come from the same reading that gives `put` no values.
+@TLAModel
+struct SentLeaf {
+    private(set) var on = false
+
+    @Action mutating func toggle() throws { on = !on }
+}
+
+@TLAModel
+struct SentMid {
+    @Owned private(set) var leaf = SentLeaf()
+    private(set) var last = 0
+
+    @Action mutating func put(_ value: Int) throws { last = value }
+
+    @Action mutating func flip() throws { try leaf.toggle() }
+
+    @Invariant var small: Bool { last < 3 }
+}
+
+/// Sends 1, 2, 3: the third breaks `mid.small` (TLC: violated after 4 states).
+@TLAModel
+struct SentTop {
+    @Owned private(set) var mid = SentMid()
+    private(set) var sent = 0
+
+    @Action mutating func tick() throws {
+        try #when(sent < 3)
+        try mid.put(sent + 1)
+        sent += 1
+    }
+}

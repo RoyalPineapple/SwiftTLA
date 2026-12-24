@@ -481,9 +481,13 @@ extension ParserSession {
         algorithmSourceDiagnostic = nil
         var bindings: [ActionBinding] = []
         var bodyScope = sourceScope
-        for parameter in action.parameters {
+        for (index, parameter) in action.parameters.enumerated() {
             let domain: StateExpr
             let element: CompiledValueType
+            if parameter.domain == nil, !parameter.isMemberID,
+               (try? sourceTypeResolver.resolve(parameter.type)).flatMap(wholeTypeDomain) == nil {
+                declarationLocations.sentByHolder[action.swiftName, default: []].append(index)
+            }
             do {
                 (domain, element) = try parameterDomain(parameter, model: model, holderSends: true)
             } catch {
