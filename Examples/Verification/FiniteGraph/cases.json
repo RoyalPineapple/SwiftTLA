@@ -5198,6 +5198,63 @@
       "timeoutSeconds": 3600
     },
     {
+      "id": "ewd998-pcal",
+      "referenceCommunityModules": true,
+      "sourceModel": "ewd998-bags",
+      "scenario": "Upstream",
+      "module": "ewd998/EWD998PCal.tla",
+      "configuration": "ewd998/EWD998PCal.cfg",
+      "imports": [
+        "ewd998/BagsExt.tla",
+        "ewd998/EWD998.tla",
+        "ewd998/AsyncTerminationDetection.tla",
+        "kvsnap/Functions.tla",
+        "kvsnap/Folds.tla",
+        "boulanger/TLAPS.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "EWD998PCal",
+          "importedModule": "BagsExt"
+        },
+        {
+          "importingModule": "EWD998PCal",
+          "importedModule": "EWD998"
+        },
+        {
+          "importingModule": "BagsExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "EWD998",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "EWD998",
+          "importedModule": "AsyncTerminationDetection"
+        },
+        {
+          "importingModule": "EWD998",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd998/EWD998PCal.tla",
+        "sha256": "d1622e16901edfa5b01d4e9c00779408b97483156d241c7b0f22515a1d81dc0d"
+      },
+      "exploration": {
+        "maximumStateLimit": 1000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "d1622e16901edfa5b01d4e9c00779408b97483156d241c7b0f22515a1d81dc0d",
+      "cfgSHA256": "44073c04a88dd7aa593cab099e59b7b1dd4be31ec2d5b59616b0426a3a84f892",
+      "timeoutSeconds": 3600
+    },
+    {
       "id": "keyvaluestore-mckvssafetymedium",
       "sourceModel": "transactional-key-value-store",
       "scenario": "Medium",

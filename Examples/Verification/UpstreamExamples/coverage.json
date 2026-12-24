@@ -3550,8 +3550,10 @@
         {
           "path": "specifications/ewd998/EWD998PCal.tla",
           "role": "configured root",
-          "reason": "Deferred to the EWD998 family-specific PR. Earlier focused runs are historical diagnostics, not implementation or admission evidence for this revision.",
-          "implementations": [],
+          "reason": "One fair process per node whose channel is a bag of messages. The port keeps each bag as a dictionary from message to its number of copies, and refines EWD998 without fairness as upstream does. The ALIAS only renders states.",
+          "implementations": [
+            "Sources/UpstreamPorts/ewd998/EWD998Bags.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -3671,10 +3673,16 @@
           "module": "specifications/ewd998/EWD998PCal.tla",
           "configuration": "specifications/ewd998/EWD998PCal.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/ewd998/EWD998Bags.swift",
+              "scenario": "Upstream",
+              "caseID": "ewd998-pcal"
+            }
+          ],
           "evidence": [],
           "gap": "Deferred to the EWD998 family-specific PR; prior focused results and the incomplete N=4 run do not qualify this revision."
         },

@@ -86,6 +86,7 @@ private let models: [PortModel] = [
     .init(id: "lamport-distributed-mutex", file: "lamport_mutex/LamportDistributedMutex.swift", checks: { [LamportDistributedMutexChecks.upstream, LamportDistributedMutexChecks.twoProcesses] }),
     .init(id: "safra-termination", file: "ewd998/SafraTerminationDetection.swift", checks: { try [SafraTerminationDetectionChecks.small] }),
     .init(id: "ewd998-sequence-channel", file: "ewd998/EWD998SequenceChannel.swift", checks: { try [EWD998SequenceChannelChecks.upstream] }),
+    .init(id: "ewd998-bags", file: "ewd998/EWD998Bags.swift", checks: { try [EWD998BagsChecks.upstream] }),
     .init(id: "one-step-byzantine-consensus", file: "cf1s-folklore/OneStepByzantineConsensus.swift", checks: { try [OneStepByzantineConsensusChecks.upstream] }),
     .init(id: "transactional-key-value-store", file: "KeyValueStore/TransactionalKeyValueStore.swift", checks: { try TransactionalKeyValueStoreChecks.scenarios }),
     .init(id: "fork-ordering", file: "DiningPhilosophers/ForkOrdering.swift", checks: { ForkOrderingChecks.scenarios }),
