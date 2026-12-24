@@ -1,6 +1,7 @@
 // The front door of a `@Linked` member: what a model's own code may do with a member it does not own.
 
 /// Send an action to an independent member. Replies arrive through the parent's output handler.
+@dynamicMemberLookup
 public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Sendable {
     private let instance: Member?
     var member: Member {
@@ -25,6 +26,11 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
         self.role = role
         self.sender = sender
     }
+
+    /// A property of the member, named only so that a key path can go through the door: `#check(Deli.self, copies:
+    /// [\.$kitchen.cooks: 2])` bounds the copies `cooks` that the linked member `kitchen` holds. It reads nothing, because
+    /// a model cannot read a member it does not own; Swift still checks that the member has the property.
+    public subscript<Value>(dynamicMember _: KeyPath<Member, Value>) -> LinkedMemberPath<Value> { LinkedMemberPath() }
 
     /// Sends `action` to the member. It waits on the member's wire and the member takes it later, on its own: the
     /// step that sends it does not wait for it.
@@ -55,6 +61,12 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
         guard let instance else { return Self(_requiring: role, sender: sender) }
         return Self(Member.Machine._systemRequesting(instance, as: mark), role: role, sender: sender)
     }
+}
+
+/// A property of a linked member as a step of a key path through its door, `\.$kitchen.cooks`. It holds no value and
+/// offers nothing to read.
+public struct LinkedMemberPath<Value>: Sendable {
+    init() {}
 }
 
 public enum LinkedDoorError: Error, Equatable, Sendable {

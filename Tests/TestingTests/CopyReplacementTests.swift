@@ -45,7 +45,7 @@ struct CopyReplacementTests {
     @Test("A copy reopened inside an outer model starts fresh too")
     func nestedReopenedCopyStartsFresh() throws {
         typealias Outer = NestedTicketStore.Machine
-        var frontier = try Outer.initialMachines(copies: ["clients": 1])
+        var frontier = try Outer.initialMachines(copies: ["hall.clients": 1])
         var seen = Set(frontier.map(\.snapshot))
         var early = false, late = false
         while let machine = frontier.popLast() {
