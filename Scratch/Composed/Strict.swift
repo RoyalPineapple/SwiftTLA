@@ -85,9 +85,11 @@ func todaysTable<Machine: StateMachine>(_ machines: [Machine], checking: ModelCh
 /// until the Checker searches for them.
 func composedTable<Machine: StateMachine>(_ machines: [Machine], checking: ModelChecks<Machine.Property>, budget: Int,
                                          identify: ((Machine, Int) throws -> AnyHashable)? = nil,
+                                         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]? = nil,
                                          describe: (Machine.Snapshot) -> String) throws -> ClaimTable {
     let run = try ComposedRun(machines, properties: checking.properties, budget: budget,
-                              checkDeadlock: checking.checkDeadlock, identify: identify, freeze: checking.globalFreeze)
+                              checkDeadlock: checking.checkDeadlock, identify: identify, freeze: checking.globalFreeze,
+                              fairness: fairness)
     let invariants = Set(Machine.invariantProperties)
     let violated = Set(run.violated.map { name($0, of: Machine.self) })
     var table = ClaimTable(confirms: run.confirms)
@@ -105,7 +107,9 @@ func composedTable<Machine: StateMachine>(_ machines: [Machine], checking: Model
     let goals = Machine.reachabilityProperties
     for property in checking.properties {
         let claim = name(property, of: Machine.self)
-        if let goal = goals.firstIndex(of: property), let report = run.goals {
+        if let status = run.temporal[property] {
+            table.claims[claim] = status == .satisfied ? "held" : status == .violated ? "violated" : "undecided"
+        } else if let goal = goals.firstIndex(of: property), let report = run.goals {
             table.claims[claim] = report.reached.members[goal] ? "reached" : report.searchedAll ? "unreached" : "undecided"
         } else {
             table.claims[claim] = invariants.contains(property) ? invariantVerdict(claim) : "undecided"
@@ -294,6 +298,100 @@ struct PlantedLoopNeverThree {
     @Eventually var reachesThree: Bool { count == 3 }
 }
 
+/// 0 → 1 → 2, then nothing. By hand: no fairness, so a behavior may stutter at 0 for ever: `reachesTwo` is violated.
+@TLAModel
+struct PlantedUnfairEventually {
+    private(set) var count = 0
+
+    @Action mutating func step() throws {
+        try #when(count < 2)
+        count += 1
+    }
+
+    @Eventually var reachesTwo: Bool { count == 2 }
+}
+
+/// As `PlantedUnfairEventually` with `step` fair. By hand: at 0 and 1 `step` stays on, so it must be taken; at 2 the
+/// behavior stutters with the goal true: `reachesTwo` holds.
+@TLAModel
+struct PlantedFairEventually {
+    private(set) var count = 0
+
+    @Fair @Action mutating func step() throws {
+        try #when(count < 2)
+        count += 1
+    }
+
+    @Eventually var reachesTwo: Bool { count == 2 }
+}
+
+/// `toggle` (fair) flips `phase` for ever; `finish` works only at phase 0, with weak fairness. By hand: the loop
+/// phase 0, 1, 0, ... never keeps `finish` on, so weak fairness allows it without finishing: `finishes` is violated.
+@TLAModel
+struct PlantedWeakFinish {
+    private(set) var phase = 0
+    private(set) var done = false
+
+    @Fair @Action mutating func toggle() throws {
+        phase = 1 - phase
+    }
+
+    @Fair @Action mutating func finish() throws {
+        try #when(phase == 0 && !done)
+        done = true
+    }
+
+    @Eventually var finishes: Bool { done }
+}
+
+/// As `PlantedWeakFinish` with `finish` strongly fair. By hand: on the loop `finish` is on infinitely often, so it
+/// must be taken: `finishes` holds.
+@TLAModel
+struct PlantedStrongFinish {
+    private(set) var phase = 0
+    private(set) var done = false
+
+    @Fair @Action mutating func toggle() throws {
+        phase = 1 - phase
+    }
+
+    @Fair(.strong) @Action mutating func finish() throws {
+        try #when(phase == 0 && !done)
+        done = true
+    }
+
+    @Eventually var finishes: Bool { done }
+}
+
+/// 0 → 1 → 2, fair, then stutter at 2. By hand: the goal `count == 1` is false at 0 and 2, and the only place a
+/// behavior can stay for ever is 2, which comes after 1: every behavior passes 1, so `passesOne` holds. A check that
+/// looks for the loop without asking that the way there stays away from the goal says violated.
+@TLAModel
+struct PlantedLoopAfterGoal {
+    private(set) var count = 0
+
+    @Fair @Action mutating func step() throws {
+        try #when(count < 2)
+        count += 1
+    }
+
+    @Eventually var passesOne: Bool { count == 1 }
+}
+
+/// 0 → 1, fair, then no move at all. By hand: the behavior stays at 1 for ever (stuttering), where `count == 2` is
+/// false: `reachesTwo` is violated. A check without stutter moves finds no loop and says it holds.
+@TLAModel
+struct PlantedStopShort {
+    private(set) var count = 0
+
+    @Fair @Action mutating func step() throws {
+        try #when(count < 1)
+        count += 1
+    }
+
+    @Eventually var reachesTwo: Bool { count == 2 }
+}
+
 /// 0 → 1 → 2 → 3. By hand: `.always(count < 2)` fails at 2; 4 states, 3 moves.
 @TLAModel
 struct PlantedAlwaysBroken {
@@ -412,10 +510,11 @@ struct StrictTally {
                                                  expected: ClaimTable? = nil, composedExpected: ClaimTable? = nil,
                                                  identify: ((Machine, Int) throws -> AnyHashable)? = nil,
                                                  report: (() throws -> CheckReport<Machine>)? = nil,
+                                                 fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]? = nil,
                                                  describe: (Machine.Snapshot) -> String = { "\($0)" }) throws {
         let today = try todaysTable(machines, checking: checking, budget: budget, report: report, describe: describe)
         let composed = try composedTable(machines, checking: checking, budget: budget, identify: identify,
-                                         describe: describe)
+                                         fairness: fairness, describe: describe)
         let todayOK = expected.map(today.meets) ?? true
         let composedOK = (composedExpected ?? expected).map(composed.meets) ?? true
         var agreed = composed
@@ -558,18 +657,32 @@ enum PlantedCases {
                     CheckRequest<PlantedSwappedLights.Machine>("swappedBreak", checking: [.fewerThanTwo], deadlock: nil),
                     expected: ClaimTable(claims: ["fewerThanTwo": "violated"], trace: ["0 on", "1 on", "2 on"]),
                     describe: { "\($0.state.on.count) on" })
-        // F1: claims the composed Checker does not search yet.
+        // Temporal claims (review F1), and planted liveness bugs.
+        func live<Machine: StateMachine>(_ name: String, _ machine: Machine, expected: [String: String]) throws {
+            try compare(name, [machine], checkDeadlock: false, expected: ClaimTable(claims: expected),
+                        describe: { "\($0)" })
+        }
+        // A missing fairness mark: without @Fair the count may stop at 0 for ever; with it, it reaches 2.
+        try live("PlantedUnfairEventually", try PlantedUnfairEventually.Machine.makeMachine(),
+                 expected: ["reachesTwo": "violated"])
+        try live("PlantedFairEventually", try PlantedFairEventually.Machine.makeMachine(),
+                 expected: ["reachesTwo": "held"])
+        // Ignored strong fairness: `finish` is on only every other state, so weak fairness lets the toggle loop for
+        // ever without it; strong fairness forces it.
+        try live("PlantedWeakFinish", try PlantedWeakFinish.Machine.makeMachine(), expected: ["finishes": "violated"])
+        try live("PlantedStrongFinish", try PlantedStrongFinish.Machine.makeMachine(), expected: ["finishes": "held"])
+        // A loop in the wrong component: the only loop where the goal is false comes after the goal.
+        try live("PlantedLoopAfterGoal", try PlantedLoopAfterGoal.Machine.makeMachine(), expected: ["passesOne": "held"])
+        // Stuttering at the end: the model stops at 1 and stays there for ever, so it never reaches 2.
+        try live("PlantedStopShort", try PlantedStopShort.Machine.makeMachine(), expected: ["reachesTwo": "violated"])
         try compare("PlantedLoopNeverThree", [try PlantedLoopNeverThree.Machine.makeMachine()], checkDeadlock: false,
                     expected: ClaimTable(claims: ["reachesThree": "violated"]),
-                    composedExpected: ClaimTable(claims: ["reachesThree": "undecided"]),
                     describe: { "\($0.state.count)" })
         try compare("PlantedAlwaysBroken", [try PlantedAlwaysBroken.Machine.makeMachine()], checkDeadlock: false,
                     expected: ClaimTable(claims: ["belowTwo": "violated"], states: 4, edges: 3),
-                    composedExpected: ClaimTable(claims: ["belowTwo": "undecided"]),
                     describe: { "\($0.state.count)" })
         try compare("PlantedAlwaysExcluded", [try PlantedAlwaysExcluded.Machine.makeMachine()], checkDeadlock: false,
                     expected: ClaimTable(claims: ["belowThree": "violated"], states: 3),
-                    composedExpected: ClaimTable(claims: ["belowThree": "undecided"]),
                     describe: { "\($0.state.count)" })
         try compare("PlantedUnreachedGoal", [try PlantedUnreachedGoal.Machine.makeMachine()], checkDeadlock: false,
                     expected: ClaimTable(claims: ["seven": "unreached"], states: 4, edges: 3),

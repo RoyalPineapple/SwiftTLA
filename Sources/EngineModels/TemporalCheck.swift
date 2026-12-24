@@ -1,0 +1,398 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+/// Does each temporal claim hold on the explored graph?
+///
+/// Out loud: ask once for the fairness promises, and find where any fair behavior can end up: the fair groups of the
+/// whole graph, where every state also stutters. Then, claim by claim, ask for the claim's parts. For each liveness
+/// part, find the fair groups a behavior that breaks it would have to loop in. Then judge the parts from the last to
+/// the whole claim, the way its rules below say:
+///
+/// - An `always` part outside any conditional is broken when a state the claim starts from reaches a state or a move
+///   that breaks its condition. Inside a conditional it is broken only if a fair behavior can go on after that move.
+/// - A liveness part is broken when a behavior can get from where the claim starts to one of its loops the way the
+///   part's shape allows: staying where the goal is false, or passing a trigger first.
+/// - A conjunction or a conditional combines its parts' results; a conditional's branches start only from the starts
+///   where its condition holds (then) or not (else).
+///
+/// A part with no fair behavior to judge says nothing (vacuous).
+@TLAModel
+struct TemporalCheck {
+    @Outputs enum Output: Hashable, Sendable {
+        /// Questions for the outer edge.
+        case fairness(graph: StateGraph)
+        case claim(number: ClaimID)
+        /// The answers: one per claim, in order, then done.
+        case verdict(claim: ClaimID, status: TemporalStatus)
+        case done
+    }
+
+    enum Phase: String, CaseIterable, Sendable {
+        case idle, promises, behaviors, claim, looping
+    }
+
+    @Owned private(set) var loops = FairLoopSearch()
+
+    private(set) var phase: Phase = .idle
+    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    private(set) var promises = Fairness(strong: [], takes: [], enabled: [])
+    private(set) var claims = 0
+    private(set) var number = 0
+    private(set) var current = TemporalClaim(parts: [], brokenOutside: false)
+    /// The states of the fair groups of the whole graph: where a fair behavior can end up.
+    private(set) var fairHomes: Set<Int> = []
+    /// For each part judged so far, the states of the fair groups a behavior that breaks it could loop in; empty for
+    /// a part that is not a liveness part.
+    private(set) var homes: [Set<Int>] = []
+
+    /// Only the holder asks, after exploring went through every state.
+    @Action mutating func check(@In([StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1]),
+                                     StateGraph(count: 2, offsets: [0, 1, 2], targets: [2, 1], initial: [1])]) graph: StateGraph,
+                                @In(0...2) claims: Int) {
+        self.graph = graph
+        self.claims = claims
+        number = 0
+        fairHomes = []
+        homes = []
+        phase = .promises
+        outputs.fairness(graph: graph)
+    }
+
+    /// The fairness promises over the graph, as `Fairness` lays them out.
+    @Action mutating func promised(@In([Fairness(strong: [], takes: [], enabled: []),
+                                        Fairness(strong: [false], takes: [true, false], enabled: [true, true])]) fairness: Fairness) throws {
+        try #when(phase == .promises && fairness.takes.count == graph.targets.count * fairness.strong.count
+            && fairness.enabled.count == graph.count * fairness.strong.count)
+        promises = fairness
+        phase = .behaviors
+        loops.search(graph: stuttering(), fairness: stutteringPromises(), within: everywhere(), meeting: everywhere())
+    }
+
+    /// The parts of the claim asked about.
+    @Action mutating func answered(@In([
+        TemporalClaim(parts: [TemporalPart(kind: .eventually, holds: StateSet(members: [false, true]),
+                                           trigger: StateSet(members: [false, false]), steps: [], parts: [])],
+                      brokenOutside: false),
+        TemporalClaim(parts: [TemporalPart(kind: .always, holds: StateSet(members: [true, true]),
+                                           trigger: StateSet(members: [false, false]), steps: [true, false], parts: [])],
+                      brokenOutside: false),
+        TemporalClaim(parts: [TemporalPart(kind: .conjunction, holds: StateSet(members: [true, true]),
+                                           trigger: StateSet(members: [false, false]), steps: [], parts: [1]),
+                              TemporalPart(kind: .leadsTo, holds: StateSet(members: [false, true]),
+                                           trigger: StateSet(members: [true, false]), steps: [], parts: [])],
+                      brokenOutside: false),
+        TemporalClaim(parts: [TemporalPart(kind: .eventually, holds: StateSet(members: [false]),
+                                           trigger: StateSet(members: [false]), steps: [], parts: [])],
+                      brokenOutside: true)
+    ]) claim: TemporalClaim) throws {
+        try #when(phase == .claim && Self.fits(claim, graph: graph))
+        current = claim
+        homes = []
+        phase = .looping
+        searchNextPart()
+    }
+
+    /// One turn of the loop search under way. [dent] A process cannot reach a member yet, so the holder sends this.
+    @Fair @Action mutating func search() throws {
+        try #when((phase == .behaviors || phase == .looping) && loops.searching)
+        try loops.judgeNext()
+    }
+
+    @Outputs(of: \Self.loops)
+    private mutating func looped(_ output: FairLoopSearch.Output) {
+        switch output {
+        case .found(let groups):
+            let found = Set((1..<graph.count + 1).filter { state in groups.contains { group in group.members[state - 1] } })
+            if phase == .behaviors {
+                fairHomes = found
+                nextClaim()
+            } else {
+                homes.append(found)
+                searchNextPart()
+            }
+        }
+    }
+
+    private mutating func nextClaim() {
+        if number == claims {
+            phase = .idle
+            outputs.done()
+        } else {
+            number += 1
+            phase = .claim
+            outputs.claim(number: ClaimID(number: number))
+        }
+    }
+
+    /// Looks for the next liveness part's loops, or, when every part has its loops, judges the claim.
+    private mutating func searchNextPart() {
+        let later = (homes.count..<current.parts.count).filter { part in isLiveness(part) }
+        if later.isEmpty {
+            homes += Array(repeating: Set<Int>(), count: current.parts.count - homes.count)
+            outputs.verdict(claim: ClaimID(number: number),
+                            status: current.brokenOutside ? .violated : status(of: 0, rounds: current.parts.count))
+            nextClaim()
+        } else {
+            homes += Array(repeating: Set<Int>(), count: later[0] - homes.count)
+            loops.search(graph: stuttering(), fairness: stutteringPromises(), within: loopRegion(later[0]),
+                         meeting: StateSet(members: (1..<graph.count + 1).map { state in !holds(later[0], state) }))
+        }
+    }
+
+    /// The claim's parts describe this graph: a value for every state and move, and every part after its holder.
+    static func fits(_ claim: TemporalClaim, graph: StateGraph) -> Bool {
+        !claim.parts.isEmpty && (0..<claim.parts.count).allSatisfy { part in
+            claim.parts[part].holds.members.count == graph.count && claim.parts[part].trigger.members.count == graph.count
+                && (claim.parts[part].steps.isEmpty || claim.parts[part].steps.count == graph.targets.count)
+                && claim.parts[part].parts.allSatisfy { inner in inner > part && inner < claim.parts.count }
+                && (claim.parts[part].kind != .conditional || claim.parts[part].parts.count == 2)
+                && (claim.parts[part].kind != .always || claim.parts[part].steps.count == graph.targets.count)
+        }
+    }
+
+    // MARK: - The rules (they match TemporalPolicy's, which today's checker uses until the switch)
+
+    static func route(_ kind: TemporalKind, safetyPrefixes: Bool, fairnessAvailable: Bool) -> TemporalPlan {
+        kind == TemporalKind.conjunction ? TemporalPlan.conjunction
+            : (kind == TemporalKind.always && safetyPrefixes ? TemporalPlan.safetyPrefix
+                : (!fairnessAvailable ? TemporalPlan.unavailable
+                    : (kind == TemporalKind.always ? TemporalPlan.fairTransition
+                        : (kind == TemporalKind.conditional ? TemporalPlan.conditional : TemporalPlan.lasso))))
+    }
+
+    static func select(previous: TemporalStatus, child: TemporalStatus, conditional: Bool) -> TemporalSelection {
+        child == TemporalStatus.violated || (conditional && child == TemporalStatus.unavailable) ? TemporalSelection.stop
+            : (child == TemporalStatus.unavailable || (conditional && child == TemporalStatus.satisfied)
+                || (child == TemporalStatus.vacuous && previous == TemporalStatus.none)
+                ? TemporalSelection.replace : TemporalSelection.keep)
+    }
+
+    static func lassoShape(_ kind: TemporalKind) -> TemporalLassoShape {
+        kind == TemporalKind.eventually ? TemporalLassoShape.negativeThroughout
+            : (kind == TemporalKind.alwaysEventually ? TemporalLassoShape.negativeCycle
+                : (kind == TemporalKind.eventuallyAlways ? TemporalLassoShape.visitsNegative
+                    : (kind == TemporalKind.leadsTo ? TemporalLassoShape.afterTrigger
+                        : (kind == TemporalKind.eventuallyIfEver ? TemporalLassoShape.triggeredThroughout
+                            : TemporalLassoShape.none))))
+    }
+
+    static func fairnessShape(isStrong: Bool) -> TemporalLassoShape {
+        isStrong ? TemporalLassoShape.visitsNegative : TemporalLassoShape.negativeCycle
+    }
+
+    static func conjunctionCompletion(safetyPrefixes: Bool, fairnessAvailable: Bool) -> TemporalPlan {
+        safetyPrefixes ? TemporalPlan.safetyPrefix
+            : (fairnessAvailable ? TemporalPlan.fairTransition : TemporalPlan.unavailable)
+    }
+
+    static func nonviolating(safetyPrefixes: Bool, fairnessAvailable: Bool, hasBehavior: Bool) -> TemporalStatus {
+        safetyPrefixes ? TemporalStatus.satisfied
+            : (!fairnessAvailable ? TemporalStatus.unavailable
+                : (hasBehavior ? TemporalStatus.satisfied : TemporalStatus.vacuous))
+    }
+
+    static func witnessResult(hasWitness: Bool, hasBehavior: Bool) -> TemporalStatus {
+        hasWitness ? TemporalStatus.violated : (hasBehavior ? TemporalStatus.satisfied : TemporalStatus.vacuous)
+    }
+
+    static func behavior(rootsExist: Bool, fairnessEmpty: Bool) -> TemporalBehavior {
+        !rootsExist ? TemporalBehavior.absent
+            : (fairnessEmpty ? TemporalBehavior.stuttering : TemporalBehavior.components)
+    }
+
+    // MARK: - The graph as fairness sees it
+
+    /// Every state, as a set.
+    func everywhere() -> StateSet { StateSet(members: Array(repeating: true, count: graph.count)) }
+
+    /// The graph with a stutter move from every state to itself after its own moves: a behavior may stop moving.
+    func stuttering() -> StateGraph {
+        StateGraph(count: graph.count, offsets: (0..<graph.count + 1).map { state in graph.offsets[state] + state },
+                   targets: (1..<graph.count + 1).flatMap { state in
+                       (graph.offsets[state - 1]..<graph.offsets[state]).map { edge in graph.targets[edge] } + [state]
+                   },
+                   initial: graph.initial)
+    }
+
+    /// The promises over `stuttering`: a stutter move takes no promise's action.
+    func stutteringPromises() -> Fairness {
+        Fairness(strong: promises.strong,
+                 takes: (1..<graph.count + 1).flatMap { state in
+                     (graph.offsets[state - 1] * promises.strong.count..<graph.offsets[state] * promises.strong.count)
+                         .map { slot in promises.takes[slot] } + Array(repeating: false, count: promises.strong.count)
+                 },
+                 enabled: promises.enabled)
+    }
+
+    // MARK: - Judging a claim's parts
+
+    func holds(_ part: Int, _ state: Int) -> Bool { current.parts[part].holds.members[state - 1] }
+
+    func isLiveness(_ part: Int) -> Bool {
+        Self.lassoShape(current.parts[part].kind) != .none
+    }
+
+    /// The states the liveness part's condition is false in.
+    func negative(_ part: Int) -> Set<Int> { Set((1..<graph.count + 1).filter { state in !holds(part, state) }) }
+
+    /// Where a behavior that breaks the liveness part loops: where its goal is false, or anywhere when it must only
+    /// pass such a state again and again.
+    func loopRegion(_ part: Int) -> StateSet {
+        StateSet(members: (1..<graph.count + 1).map { state in
+            Self.lassoShape(current.parts[part].kind) == .visitsNegative || !holds(part, state)
+        })
+    }
+
+    /// The states a behavior that breaks the liveness part passes on its way to its loop: where the goal is false
+    /// for a part that must stay unanswered, anywhere otherwise.
+    func approach(_ part: Int) -> Set<Int> {
+        Self.lassoShape(current.parts[part].kind) == .negativeCycle
+            || Self.lassoShape(current.parts[part].kind) == .visitsNegative
+            ? Set(1..<graph.count + 1) : negative(part)
+    }
+
+    /// The part that holds `part`, or minus one for the whole claim.
+    func holder(of part: Int) -> Int {
+        let holders = (0..<part).filter { above in current.parts[above].parts.contains(part) }
+        return holders.isEmpty ? -1 : holders[0]
+    }
+
+    /// The states a part is judged from: the model's starts, split by every conditional above it.
+    func starts(of part: Int, rounds: Int) -> Set<Int> {
+        rounds == 0 || holder(of: part) < 0 ? Set(graph.initial)
+            : split(starts(of: holder(of: part), rounds: rounds - 1), for: part, by: holder(of: part))
+    }
+
+    /// A conditional sends the starts where its condition holds to its first branch and the rest to its second.
+    func split(_ starts: Set<Int>, for part: Int, by holder: Int) -> Set<Int> {
+        current.parts[holder].kind != .conditional ? starts
+            : starts.filter { state in holds(holder, state) == (current.parts[holder].parts[0] == part) }
+    }
+
+    /// A part outside every conditional may be broken by a finite prefix; inside one, only a fair behavior counts.
+    func prefixesCount(_ part: Int, rounds: Int) -> Bool {
+        rounds == 0 || holder(of: part) < 0 ? true
+            : current.parts[holder(of: part)].kind != .conditional && prefixesCount(holder(of: part), rounds: rounds - 1)
+    }
+
+    /// The states `seen` reaches inside `allowed` by at most `rounds` moves.
+    func reach(_ seen: Set<Int>, inside allowed: Set<Int>, rounds: Int) -> Set<Int> {
+        rounds == 0 ? seen
+            : reach(seen.union(Set(seen.flatMap { source in
+                (graph.offsets[source - 1]..<graph.offsets[source]).map { edge in graph.targets[edge] }
+            }).filter { state in allowed.contains(state) }), inside: allowed, rounds: rounds - 1)
+    }
+
+    /// Every state reachable from `seen`.
+    func reachable(_ seen: Set<Int>) -> Set<Int> {
+        reach(seen, inside: Set(1..<graph.count + 1), rounds: graph.count)
+    }
+
+    /// The states reachable from `seen` while the part's condition stays false.
+    func unanswered(_ seen: Set<Int>, _ part: Int) -> Set<Int> {
+        reach(seen.intersection(negative(part)), inside: negative(part), rounds: graph.count)
+    }
+
+    /// Some behavior from the part's starts is fair.
+    func hasBehavior(_ part: Int) -> Bool {
+        Self.behavior(rootsExist: !starts(of: part, rounds: current.parts.count).isEmpty,
+                               fairnessEmpty: promises.strong.isEmpty) == .stuttering
+            || (Self.behavior(rootsExist: !starts(of: part, rounds: current.parts.count).isEmpty,
+                                       fairnessEmpty: promises.strong.isEmpty) == .components
+                && !reachable(starts(of: part, rounds: current.parts.count)).isDisjoint(with: fairHomes))
+    }
+
+    /// The moves from `sources` that break the `always` part, as the states they end in; a stutter move counts.
+    func broken(_ part: Int, from sources: Set<Int>) -> Set<Int> {
+        Set(sources.filter { state in !holds(part, state) }).union(Set(sources.flatMap { source in
+            (graph.offsets[source - 1]..<graph.offsets[source]).filter { edge in !current.parts[part].steps[edge] }
+                .map { edge in graph.targets[edge] }
+        }))
+    }
+
+    /// The `always` part is broken at a state or move some start reaches.
+    func brokenPrefix(_ part: Int) -> Bool {
+        !broken(part, from: reachable(starts(of: part, rounds: current.parts.count))).isEmpty
+    }
+
+    /// A move that breaks the `always` part is followed by a fair behavior.
+    func brokenFairly(_ part: Int) -> Bool {
+        !reachable(broken(part, from: reachable(starts(of: part, rounds: current.parts.count)))).isDisjoint(with: fairHomes)
+    }
+
+    /// The states from which a behavior that breaks the liveness part sets out for its loop.
+    func departures(_ part: Int) -> Set<Int> {
+        Self.lassoShape(current.parts[part].kind) == .negativeThroughout
+            ? unanswered(starts(of: part, rounds: current.parts.count), part)
+            : (Self.lassoShape(current.parts[part].kind) == .afterTrigger
+                ? unanswered(reachable(starts(of: part, rounds: current.parts.count))
+                    .filter { state in current.parts[part].trigger.members[state - 1] }, part)
+                : (Self.lassoShape(current.parts[part].kind) == .triggeredThroughout
+                    ? unanswered(unanswered(starts(of: part, rounds: current.parts.count), part)
+                        .filter { state in current.parts[part].trigger.members[state - 1] }, part)
+                    : reachable(starts(of: part, rounds: current.parts.count))))
+    }
+
+    /// Combines a compound part's results, the `left` last of them still to read, after `pending`, the way
+    /// `Self.select` says: a stop decides, a replacement becomes the pending result.
+    func combined(_ results: [TemporalStatus], left: Int, pending: TemporalStatus, conditional: Bool) -> TemporalStatus {
+        left == 0 ? pending
+            : (Self.select(previous: pending, child: results[results.count - left], conditional: conditional)
+                == .stop ? results[results.count - left]
+                : combined(results, left: left - 1,
+                           pending: Self.select(previous: pending, child: results[results.count - left],
+                                                         conditional: conditional) == .replace
+                               ? results[results.count - left] : pending,
+                           conditional: conditional))
+    }
+
+    /// A conditional's result from the branches that some start takes.
+    func branchesDecided(_ part: Int, results: [TemporalStatus]) -> TemporalStatus {
+        combined(taken(part, results: results), left: taken(part, results: results).count, pending: .none, conditional: true)
+    }
+
+    func taken(_ part: Int, results: [TemporalStatus]) -> [TemporalStatus] {
+        (0..<results.count).filter { branch in
+            !starts(of: current.parts[part].parts[branch], rounds: current.parts.count).isEmpty
+        }.map { branch in results[branch] }
+    }
+
+    /// A conjunction with no deciding part holds, or holds only if a fair behavior exists.
+    func completed(_ part: Int, pending: TemporalStatus) -> TemporalStatus {
+        pending != .none ? pending
+            : Self.nonviolating(safetyPrefixes: prefixesCount(part, rounds: current.parts.count),
+                                         fairnessAvailable: true, hasBehavior: hasBehavior(part))
+    }
+
+    /// The part's result, from its parts' results.
+    func status(of part: Int, rounds: Int) -> TemporalStatus {
+        rounds == 0 ? .unavailable
+            : judged(part, results: current.parts[part].parts.map { inner in status(of: inner, rounds: rounds - 1) })
+    }
+
+    func judged(_ part: Int, results: [TemporalStatus]) -> TemporalStatus {
+        switch Self.route(current.parts[part].kind,
+                                   safetyPrefixes: prefixesCount(part, rounds: current.parts.count),
+                                   fairnessAvailable: true) {
+        case .safetyPrefix: brokenPrefix(part) ? .violated : .satisfied
+        case .fairTransition: Self.witnessResult(hasWitness: brokenFairly(part), hasBehavior: hasBehavior(part))
+        case .lasso:
+            Self.witnessResult(hasWitness: !reach(departures(part), inside: approach(part), rounds: graph.count)
+                .isDisjoint(with: homes[part]), hasBehavior: hasBehavior(part))
+        case .conjunction: completed(part, pending: combined(results, left: results.count, pending: .none, conditional: false))
+        case .conditional:
+            branchesDecided(part, results: results) == .none
+                ? Self.witnessResult(hasWitness: false, hasBehavior: false) : branchesDecided(part, results: results)
+        case .unavailable: .unavailable
+        }
+    }
+
+    /// Claims are decided one at a time, in order, each once.
+    @Invariant var claimsInOrder: Bool { number <= claims }
+
+    /// Every part judged so far has its loops, and only a liveness part has any.
+    @Invariant var loopsOnlyForLiveness: Bool {
+        homes.count <= current.parts.count
+            && (0..<homes.count).allSatisfy { part in homes[part].isEmpty || isLiveness(part) }
+    }
+}
