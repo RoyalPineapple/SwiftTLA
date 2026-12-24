@@ -149,7 +149,7 @@ extension SwiftEmitter {
         switch left {
         case .named(let name) where program.enums.variants[name] != nil && left == right:
             return try ordering(left)
-        case .int, .bool, .string, .modelValue, .controlLocation:
+        case .int, .bool, .string, .modelValue, .controlLocation, .parameter:
             if left == right { return try ordering(left) }
         default: break
         }
@@ -272,7 +272,7 @@ extension SwiftEmitter {
         case .int: representative = .integer(0)
         case .bool: representative = .boolean(false)
         case .string: representative = .string("")
-        case .modelValue: representative = .constant("")
+        case .modelValue, .parameter: representative = .constant("")
         case .set: representative = .set([])
         case .array, .tuple: representative = .tuple([])
         case .dictionary: representative = .function([:])
