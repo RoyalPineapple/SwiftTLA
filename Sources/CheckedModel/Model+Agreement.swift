@@ -368,6 +368,15 @@ extension Expr {
         return result
     }
 
+    /// Whether the value needs nothing from its model: no state, constant, setting, parameter or helper. Such a
+    /// value means the same in any model that copies it.
+    package var standsAlone: Bool {
+        switch kind {
+        case .field, .constant, .setting, .parameter, .call, .enabled: false
+        default: children.allSatisfy(\.standsAlone)
+        }
+    }
+
     /// The fields this expression reads itself, by position, not counting what a helper it calls reads.
     public var readFields: Set<Int> {
         var result = Set(children.flatMap(\.readFields))
