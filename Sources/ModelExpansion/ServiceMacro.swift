@@ -16,8 +16,14 @@ extension ServiceExpansion {
             throw ServicePropertyError()
         }
         guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else { throw ServicePropertyError() }
-        // The app's gateway when the machine set one; in a check, every reply of each request answered in place.
-        return ["get { _swiftTLAGateway_\(raw: name).value ?? _SwiftTLAChoices_\(raw: name)() }"]
+        // The app's gateway: the one connected to the struct, else the run's (a struct rebuilt during the run). In a
+        // check, every reply of each request answered in place.
+        return ["""
+            get {
+                _swiftTLAGateway_\(raw: name).value ?? SwiftTLA._inPlaceGateway((\(type.trimmed)).self)
+                    ?? _SwiftTLAChoices_\(raw: name)()
+            }
+            """]
     }
 }
 

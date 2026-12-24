@@ -40,7 +40,8 @@ extension Gate {
                 body.allSatisfy { statement in
                     switch statement {
                     case .assign(let field, _, _): positions.contains(field)
-                    case .send: false
+                    // A request to a service acts outside the model, so a step that makes one is a step.
+                    case .send, .request: false
                     case .branch(_, let then, let otherwise, _): still(then) && still(otherwise)
                     case .when, .assertion, .local, .pick: true
                     }

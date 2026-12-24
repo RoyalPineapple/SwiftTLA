@@ -344,6 +344,7 @@ package struct StructModelSyntax {
             configuration: settings.isEmpty ? nil : Self.configurationTypeName,
             effects: effectDeclaration)
         header.serviceNeeds = serviceNeeds
+        header.servicesAnswerInPlace = Gate.answersEveryRequestInPlace(model)
         return header
     }
 

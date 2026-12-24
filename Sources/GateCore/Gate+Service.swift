@@ -210,7 +210,27 @@ extension Gate {
                 requests[property.name, default: [:]][name] = InPlaceRequest(reply: reply, replies: replies)
             }
         }
+        // A model's requests are answered all in place or all by await: an app runs the two on different paths, and
+        // the in-place one does not yet carry the replies a process waits for.
+        if !requests.isEmpty, let awaited = properties.lazy.compactMap({ protocols[$0.requirement] })
+            .flatMap({ $0.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) } })
+            .first(where: { $0.signature.effectSpecifiers?.asyncSpecifier != nil }) {
+            throw HeaderError(message: "A model's services answer every request inside the step that asks it, or every "
+                + "request by `await`, not both yet. `\(awaited.name.text)` is `async`; the model's other requests are not.",
+                source: awaited)
+        }
         return requests
+    }
+
+    /// Whether every request the model's services take is answered in place: the model has services, and none of their
+    /// requirements is `async`. An app runs such a model on its own struct, with the gateway connected to it.
+    package static func answersEveryRequestInPlace(_ model: StructDeclSyntax) -> Bool {
+        let needed = Set(ServiceProperty.all(in: model).map(\.requirement))
+        guard !needed.isEmpty else { return false }
+        return model.memberBlock.members.compactMap { $0.decl.as(ProtocolDeclSyntax.self) }
+            .filter { needed.contains($0.name.text) }
+            .flatMap { $0.memberBlock.members }
+            .allSatisfy { $0.decl.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier == nil }
     }
 
     /// The service calls the processes of `model` await, keyed by the awaited call, with the step written for each.

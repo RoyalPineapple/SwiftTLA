@@ -130,6 +130,12 @@ final class ServiceCalls: Sendable {
     @TaskLocal static var current: ServiceCalls?
 
     private let state = Locked(State())
+    /// The app's gateway, for the requests a step asks in place. Nil in a check and for a model with no services.
+    let gateway: (any Sendable)?
+
+    init(gateway: (any Sendable)? = nil) {
+        self.gateway = gateway
+    }
 
     func answer<Answer: Sendable>(site: String, _ call: @escaping @Sendable (any Sendable) async -> Answer) throws -> Answer {
         try state.withLock { state in
@@ -206,6 +212,13 @@ extension CheckableModel {
 public struct _ServiceGateway<Value: Sendable>: Sendable {
     public var value: Value?
     public init() {}
+}
+
+/// The gateway of the run taking a step, as the model's `Services`: what a struct loaded for the run connects to, and
+/// what a request answered in place asks when its struct was rebuilt during the run. Nil in a check.
+@_documentation(visibility: internal)
+public func _inPlaceGateway<Services>(_: Services.Type) -> Services? {
+    ServiceCalls.current?.gateway as? Services
 }
 
 /// A request answered in place, in a check: any of `replies`, each a successor of the step.

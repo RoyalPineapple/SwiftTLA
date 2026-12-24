@@ -119,7 +119,7 @@ public actor MachineActor<Machine: ActorMachine> {
     init(machine: Machine, gateway: (any Sendable)?,
          using generator: some RandomNumberGenerator = SystemRandomNumberGenerator(), handler: Handler?) async throws {
         var generator = generator
-        let shared = SharedMachine(machine, picker: ChoicePicker(using: &generator))
+        let shared = SharedMachine(machine, picker: ChoicePicker(using: &generator), gateway: gateway)
         self.shared = shared
         self.handler = handler
         self.gateway = gateway
@@ -311,15 +311,16 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
     }
 
     private let state: Locked<State>
-    /// The service calls of every actor that takes this machine's steps.
-    let services = ServiceCalls()
+    /// The service calls of every actor that takes this machine's steps, with the app's gateway.
+    let services: ServiceCalls
 
     /// Where every step of the actor and its members' actors gets its random picks.
     let picker: ChoicePicker
 
-    init(_ machine: Machine, picker: ChoicePicker) {
+    init(_ machine: Machine, picker: ChoicePicker, gateway: (any Sendable)? = nil) {
         state = Locked(State(machine: machine))
         self.picker = picker
+        services = ServiceCalls(gateway: gateway)
     }
 
     /// The actors that take the machine's steps. Each is asked to drain after any other publishes a step.
@@ -393,8 +394,11 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
             var steps: [(outputs: [Machine.Output], after: Machine)] = []
             var committed = 0
             do {
+                // A request answered in place asks the gateway the run carries.
                 let ran = try ChoicePicker.$current.withValue(picker) {
-                    try state.machine._liveRunHeld(input, everyStep: false, committed: &committed) { steps.append(($0, $1)) }
+                    try ServiceCalls.$current.withValue(services) {
+                        try state.machine._liveRunHeld(input, everyStep: false, committed: &committed) { steps.append(($0, $1)) }
+                    }
                 }
                 return ran ? HeldRun(steps: steps, committed: committed, failure: nil) : nil
             } catch {

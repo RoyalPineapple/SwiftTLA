@@ -1828,6 +1828,10 @@ struct ModelReader {
             for action in actions {
                 if let late = StmtReader.refusalAfterRequest(in: action.body) { throw late }
                 // The app asks the gateway once, so the step runs once, in place, never on a copy first.
+                if let request = StmtReader.firstRequest(in: action.body), action.result != nil {
+                    throw Refusal(message: "An action that asks a service returns nothing, for now: keep the reply in "
+                        + "the model's state, and read it there.", span: request)
+                }
                 if let request = StmtReader.firstRequest(in: action.body), let reason = StmtReader.inPlaceRefusal(action.body) {
                     throw Refusal(message: "This action asks a service, so it runs once, in place, when the app takes it. "
                         + reason.message, span: reason.span == request ? request : reason.span)

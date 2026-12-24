@@ -174,4 +174,49 @@ struct InPlaceRequestGateTests {
         #expect(found.contains("A request answered in place can't fail yet. Make the failure a case of the reply's type, "
             + "or make `borrow` `async` and await it in a process."), "\(found)")
     }
+
+    @Test("a model whose services answer some requests in place and await others is refused for now")
+    func mixed() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Visit {
+                protocol Library: Sendable {
+                    func isOpen() -> Bool
+                    func reserve() async -> Bool
+                }
+                @Service var library: any Library
+                private(set) var visits = 0
+                @Action mutating func visit() throws { visits += 1 }
+            }
+            """
+        let found = Gate.check(source: source, file: "Visit.swift").diagnostics.map(\.message)
+        #expect(found.contains("A model's services answer every request inside the step that asks it, or every request "
+            + "by `await`, not both yet. `reserve` is `async`; the model's other requests are not."), "\(found)")
+    }
+
+    @Test("an action that asks a service and returns a value is refused for now")
+    func returning() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Visit {
+                protocol Library: Sendable { func isOpen() -> Bool }
+                @Service var library: any Library
+                private(set) var visits = 0
+                @Action mutating func visit() throws -> Bool {
+                    let open = library.isOpen()
+                    visits += 1
+                    return open
+                }
+            }
+            """
+        let found = Gate.check(source: source, file: "Visit.swift").diagnostics.map(\.message)
+        #expect(found.contains("An action that asks a service returns nothing, for now: keep the reply in the model's "
+            + "state, and read it there."), "\(found)")
+    }
 }
