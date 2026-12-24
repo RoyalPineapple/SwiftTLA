@@ -44,20 +44,6 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         return .syntax(expression)
     }
 
-    /// Fragments and operands that together spell one expression.
-    package static func collapsing(_ parts: ArraySlice<TLASourceTemplate.Piece>) throws -> Self {
-        if parts.count == 1, case .operand(let only) = parts.first { return only }
-        var template = TLASourceTemplate(stringLiteral: "")
-        for part in parts {
-            switch part {
-            case .operand(let operand): template.append(operand)
-            case .literal(let fragment): template.append(fragment)
-            case .nested(let nested): template.append(nested: nested)
-            }
-        }
-        return try assembled(template)
-    }
-
     /// Field selection admits names that a record constructor in the same position
     /// rejects. Check the whole ordered list before choosing
     /// between a record and the equivalent function over string keys.
@@ -71,10 +57,6 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         }
         template.append("]")
         return ExprSyntax.assembled(template)
-    }
-
-    package static func supportsRecord(_ kind: RecordKind, names: [String]) -> Bool {
-        record(kind, names: names, values: Array(repeating: .boolean(true), count: names.count)) != nil
     }
 
     package static func tuple(_ elements: [Self]) throws -> Self {
@@ -97,17 +79,8 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         try Self.assembled("\(self) \(raw: operation.rawValue) \(rhs)")
     }
 
-    package func multiplying(_ rhs: Self) throws -> Self {
-        // SANY rejects a bare unary minus to the right of multiplication.
-        try infix(.multiply, rhs.expression.isNegation ? rhs.parenthesized() : rhs)
-    }
-
     package func prefixed(_ operation: TLAPrefixOperator, separator: String = "") throws -> Self {
         try Self.assembled("\(raw: operation.rawValue + separator)\(self)")
-    }
-
-    package func ifThen(_ yes: Self, otherwise no: Self) throws -> Self {
-        try Self.assembled("(IF \(self) THEN \(yes) ELSE \(no))")
     }
 
     package func binding(_ name: String, to value: Self) throws -> Self {
@@ -155,10 +128,6 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
 
     package var domain: Self {
         get throws { try Self.assembled("DOMAIN \(self)") }
-    }
-
-    package var rangeFromOne: Self {
-        get throws { try Self.assembled("1..\(self)") }
     }
 
     package subscript(index: Self) -> Self {
@@ -404,10 +373,6 @@ extension ExprSyntax {
         let result = filler.rewrite(Syntax(parsedSkeleton)).as(Node.self)
         guard filler.filled == operands.count else { return nil }
         return result
-    }
-
-    package var isNegation: Bool {
-        self.as(PrefixOperatorExprSyntax.self)?.operator.text == "-"
     }
 }
 
