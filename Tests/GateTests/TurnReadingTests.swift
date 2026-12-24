@@ -122,8 +122,8 @@ struct TurnReadingTests {
     }
     #endif
 
-    @Test("A step that asserts, itself or through a helper, never runs in place")
-    func assertingStepsRunOnACopy() throws {
+    @Test("A step that asserts, itself or through a helper, runs in place")
+    func assertingStepsRunInPlace() throws {
         let source = """
             @TLAModel struct M {
                 private(set) var log: [Int] = []
@@ -147,7 +147,7 @@ struct TurnReadingTests {
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: model)
         #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
-        #expect(checked.inPlaceSteps == ["plain"])
+        #expect(checked.inPlaceSteps == ["write", "check", "plain"])
     }
 
     @Test("The copy of a step with a raw identifier keeps its backticks")

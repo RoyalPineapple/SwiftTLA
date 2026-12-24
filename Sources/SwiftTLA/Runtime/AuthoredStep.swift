@@ -179,6 +179,30 @@ public func _authoredAssertion(_ site: Int, _ condition: Bool) throws {
     if !condition { throw AssertionFailure(site: site) }
 }
 
+/// Runs `step`, the asserting copy of the turn of `method`, on the author's struct in place. A false `assert` stops the
+/// program, in every build: the turn may have written the struct already, and the check, which reports the assertion
+/// at the state the turn starts from, has no step for it. A refusal or any other error passes through.
+@_documentation(visibility: internal)
+@inlinable
+public func _assertingInPlace<Result>(_ method: String, _ step: () throws -> Result) throws -> Result {
+    do {
+        return try step()
+    } catch let error where _isAssertionFailure(error) {
+        _failAssertionInPlace(method, error)
+    }
+}
+
+/// Whether `error` is a false `assert`. It compares the error's type rather than casting it, as `_isRefusal` does: a
+/// refusal passes through here on every turn that cannot run.
+@usableFromInline
+func _isAssertionFailure(_ error: any Error) -> Bool { type(of: error) == AssertionFailure.self }
+
+@usableFromInline
+func _failAssertionInPlace(_ method: String, _ error: any Error) -> Never {
+    let site = (error as? AssertionFailure).map { " (assertion \($0.site))" } ?? ""
+    preconditionFailure("An assert in `\(method)` failed\(site).")
+}
+
 /// Whether assertion `site` holds on every way through `step` that reaches it, one way for each combination of choices.
 /// Another assertion that fails first ends its way: the author's step does not reach this one either.
 @_documentation(visibility: internal)
