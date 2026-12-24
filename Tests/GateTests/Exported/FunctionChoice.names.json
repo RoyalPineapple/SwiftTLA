@@ -1,0 +1,12 @@
+{
+  "module": "FunctionChoice",
+  "variables": {
+    "lowest": "lowest",
+    "pairing": "pairing",
+    "picked": "picked",
+    "shortest": "shortest"
+  },
+  "actions": {
+    "pick": "pick"
+  }
+}
