@@ -62,7 +62,7 @@ package func publishedPorts() -> PortCatalog {
                             "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract",
-                                  "detector-chan96"])
+                                  "detector-chan96", "detector-chan96-small"])
 }
 
 private let models: [PortModel] = [

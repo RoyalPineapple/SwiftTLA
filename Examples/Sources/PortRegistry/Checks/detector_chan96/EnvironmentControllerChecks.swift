@@ -11,5 +11,12 @@ package enum EnvironmentControllerChecks {
                              messageDelay: 1, relativeSpeed: 1),
         checking: [.TypeOK, .StrongCompleteness, .EventuallyStrongAccuracy])
 
-    package static let scenarios = [published]
+    /// Not upstream's: the published constants with two processes. The published run did not finish in 4 hours, so this
+    /// smaller one is what is compared.
+    package static let small: Run = .init("EnvironmentController_small",
+        configuration: .init(processCount: 2, maximumFailures: 1, d0: 2, sendPoint: 2, predictPoint: 3,
+                             messageDelay: 1, relativeSpeed: 1),
+        checking: [.TypeOK, .StrongCompleteness, .EventuallyStrongAccuracy])
+
+    package static let scenarios = [published, small]
 }
