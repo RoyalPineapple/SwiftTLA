@@ -1475,6 +1475,18 @@ package struct OutcomeDispatch {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_visit: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
+    }
+
+    public static var _swiftTLAMostOutputs_finish: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1599,7 +1611,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("ab09e38ecbf992296701f108a6233112f58e06b0c2876782b67cb566b40be5ab", _build, [])
+        return ("f25ae610b483872f3ba65fb182becca7d3c5b5c894d5d9cddcaef880b88abb8c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

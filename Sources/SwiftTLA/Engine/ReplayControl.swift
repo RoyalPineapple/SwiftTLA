@@ -1967,6 +1967,26 @@ package struct ReplayControl {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_answerShape: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerBranch: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerDispatch: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerConfiguration: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerSnapshot: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2089,7 +2109,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("8920f11850462f0158a7176a010b3ddcff7ea223a2855d949204f7450c65efcb", _build, [])
+        return ("cc8c67f519ea06b57bf15da5518f74248e6db490c532704e5476d7238d65429c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

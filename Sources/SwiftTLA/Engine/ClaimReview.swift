@@ -1972,7 +1972,11 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+        let _machine = OwnMachine._heldMachine(self)
+        var _formal = SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.owned(self.`inspection`, role: "inspection", in: &_formal)
+        SwiftTLA._LinkedFormal.owned(self.`resolution`, role: "resolution", in: &_formal)
+        return _formal
     }
 
     @_documentation(visibility: internal)
@@ -1995,9 +1999,12 @@ struct ClaimReview {
         SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
     }
 
-    // Its members are owned: they live inside it, and it declares no link.
+    // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
+    // through it, so each must be one it can read.
     @_documentation(visibility: internal)
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+        _wiring.owned(self.`inspection`, role: "inspection")
+        _wiring.owned(self.`resolution`, role: "resolution")
     }
 
     @_documentation(visibility: internal)
@@ -2079,7 +2086,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("8ff231a2a999728363ef9fe446b966ac54314990eb76014b1c59d98e7b372b41", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("8074682e119a093c18d20454b045d8c4dec5b058115b5f029f216e3351dc379b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

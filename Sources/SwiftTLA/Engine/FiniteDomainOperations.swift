@@ -1624,6 +1624,30 @@ package struct FiniteDomainOperations {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_begin: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_enumerate: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_finishEnumeration: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_draw: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_finishSample: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1757,7 +1781,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("64fb4444b6920637bd07eab3dc142a798d868529186429dc97a4bd05dc63fb7d", _build, [])
+        return ("d24dad71d5fb5db25c67a6b104086032f8ae29e5a8ce2e4a32cb12e8c6a2295f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

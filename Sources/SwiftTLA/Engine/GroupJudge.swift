@@ -982,6 +982,10 @@ struct GroupJudge {
 
     public typealias Effects = OutputRequests.Declaration
 
+    public static var _swiftTLAMostOutputs_judge: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1103,7 +1107,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("c2ac9c237cf67a7b894243b3a3b432e9a840866a529ae76c237cdd46c27c89f8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2433237fec317d43dfc8a2ba2f52c4d17b58079fce83658edc95e56c81ffce39", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

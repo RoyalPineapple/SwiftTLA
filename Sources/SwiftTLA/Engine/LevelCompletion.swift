@@ -1216,6 +1216,18 @@ struct LevelCompletion {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_reserve: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_complete: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_publish: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1364,7 +1376,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("5280906af3112acf3aee33d014d3c8c237681c5087d196e29a3109e40f6c549b", _build, [])
+        return ("fa069bd889fa1422cfb97312f4bc87643de701daa260e925670ed89c6d53fe29", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

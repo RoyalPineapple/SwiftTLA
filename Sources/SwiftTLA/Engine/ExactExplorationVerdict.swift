@@ -1186,6 +1186,14 @@ package struct ExactExplorationVerdict {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_assess: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1299,7 +1307,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("6aef2f8ecb8f905b2f4bd04fb5918b0478bae16d2a1b882e0f86bd6bcee628fd", _build, [])
+        return ("b0dbb01f9399bb50ff397c142a9e19257bbee19866d6f983e2a15a97f6134455", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

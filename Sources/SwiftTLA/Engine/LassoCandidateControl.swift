@@ -1800,6 +1800,30 @@ package struct LassoCandidateControl {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_advanceRoot: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerCycle: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerPrefix: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerContinuation: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_advancePrefix: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1925,7 +1949,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("2f27b3458635dbca0dcfe5d553c78ad9efcc8b2a4016502b6df0ac631b030057", _build, [])
+        return ("13927f287a23e8e453035e3e0579a3d82e08c395922f9564d50a699cc11c9e7e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

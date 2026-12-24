@@ -1663,6 +1663,34 @@ package struct CandidateIndex {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_begin: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_scan: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_probe: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_append: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
+    }
+
+    public static var _swiftTLAMostOutputs_rebuild: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_place: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1791,7 +1819,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("565fb7af675d32eba4cdaf9666cf321e2169551d883a2d9ef496f7cd3d12db5a", _build, [])
+        return ("e16b1ee1894275e262d82ca50affe67eabef2659d332d4248c1379393c6fcdca", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

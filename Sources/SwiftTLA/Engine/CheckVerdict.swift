@@ -2004,6 +2004,18 @@ package struct CheckVerdict {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_record: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_finish: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2120,7 +2132,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("6bfb14777bde5bc7166b15f300267b46c008a06a0aa39c7df02b5f6ef94ec701", _build, [])
+        return ("fe5fbb8744e163887696e707587667e00fbb811806b28a71fb6ea1e054891b34", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

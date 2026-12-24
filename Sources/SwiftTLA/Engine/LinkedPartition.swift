@@ -1339,6 +1339,18 @@ package struct LinkedPartition {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_classify: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
+    }
+
+    public static var _swiftTLAMostOutputs_finishRound: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1466,7 +1478,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("fe95c7d90bf12cdf5b365a378c944f393e0a576299c33ce5497c682ac6d7f15c", _build, [])
+        return ("3cd8bcf344901cd8e8320c91dbeabf10570ddd4504a22b0cc7764944c9c0a361", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

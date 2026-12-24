@@ -1188,6 +1188,18 @@ package struct WitnessSelection {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_consider: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_finish: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1304,7 +1316,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("fa6c5e952e8aaaf2e4cc9ed25ce4653c398d0dba051cde83c8b85746c92ae411", _build, [])
+        return ("4179e99fbc8f0cc638473e7aecab998fb1faf88abebbde4521ec7d5b257a0879", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

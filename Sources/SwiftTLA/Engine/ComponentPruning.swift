@@ -1616,6 +1616,22 @@ package struct ComponentPruning {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_partitioned: SwiftTLA.TLAValue.IntegerLiteralType {
+        4
+    }
+
+    public static var _swiftTLAMostOutputs_advance: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_classify: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1776,7 +1792,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("fc16467d9d3ea90e558bd9619c809f8085be112a628e4880ecbd7828a99d53a5", _build, [])
+        return ("66c7226a2bb67f20675118dc8a9cadb96cfa5cb537462551695ddf398788cd5a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

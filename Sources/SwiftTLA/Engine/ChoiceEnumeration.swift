@@ -1355,6 +1355,18 @@ package struct ChoiceEnumeration {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_ask: SwiftTLA.TLAValue.IntegerLiteralType {
+        3
+    }
+
+    public static var _swiftTLAMostOutputs_endRun: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1484,7 +1496,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("5d31b23c57a3d1856ad87fd853417b15333e767dd4e8e62c9230b9ea08cf4b59", _build, [])
+        return ("ffeb4f3dd72b8e32291bde3b3814726e298d40c1a6356b877ae7a6326b3a5e26", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

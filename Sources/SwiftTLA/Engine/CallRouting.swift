@@ -1522,7 +1522,11 @@ struct CallRouting {
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+        let _machine = OwnMachine._heldMachine(self)
+        var _formal = SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.owned(self.`first`, role: "first", in: &_formal)
+        SwiftTLA._LinkedFormal.owned(self.`second`, role: "second", in: &_formal)
+        return _formal
     }
 
     @_documentation(visibility: internal)
@@ -1545,9 +1549,12 @@ struct CallRouting {
         SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
     }
 
-    // Its members are owned: they live inside it, and it declares no link.
+    // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
+    // through it, so each must be one it can read.
     @_documentation(visibility: internal)
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+        _wiring.owned(self.`first`, role: "first")
+        _wiring.owned(self.`second`, role: "second")
     }
 
     @_documentation(visibility: internal)
@@ -1583,7 +1590,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("fae13682f7948b4f0565fa19316f400463230e5de80a63737369a5d9cc972c57", _build, [CallSlot.self, CallSlot.self])
+        return ("0baeed2b9003ceb0fa68f99acb031a487352280d46c60fa879a3a20d84e6e4cf", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

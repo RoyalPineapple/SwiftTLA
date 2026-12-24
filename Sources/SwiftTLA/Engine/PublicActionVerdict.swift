@@ -1258,6 +1258,14 @@ package struct PublicActionVerdict {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_inspect: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1371,7 +1379,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("44aa4021df8155edbccf789f6efa03d5928c61f21cc3b801614a8f3935bf559b", _build, [])
+        return ("d2c07d30d4a810638ce361f03ba32aa9be23855f981648e03425535d1f0b7232", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

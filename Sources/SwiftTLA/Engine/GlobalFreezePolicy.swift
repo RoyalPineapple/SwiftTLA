@@ -1055,6 +1055,10 @@ package struct GlobalFreezePolicy {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_decide: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1165,7 +1169,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("35e6cdf19b8715d6162fc128b5ba8258b8652b3b044fefd7f96b05dafd2f3167", _build, [])
+        return ("7e63806a683cfe5a2a63d5bedc1de890fdb38184da3720fea8b11683263abc55", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

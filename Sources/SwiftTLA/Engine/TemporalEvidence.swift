@@ -1434,6 +1434,14 @@ package struct TemporalEvidence {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_decide: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1547,7 +1555,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("afeb1c209584f3b20f364dce22ee784a211c54f04f3869da919809ad42ffabeb", _build, [])
+        return ("5c45e0f4df9e5dd30201d4b657d387f1348258d361b84ee0d0c76fb75660ba75", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

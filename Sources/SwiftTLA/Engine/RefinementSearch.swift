@@ -2435,6 +2435,30 @@ package struct RefinementSearch {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_scanInitial: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_scanEdge: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerTransition: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerFairness: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerFairBehavior: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2560,7 +2584,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("24d375a845974d01006533bcf9f1b49e39efeb6d3c47a5317d9ce77ca42b1738", _build, [])
+        return ("35df6db7afe91ae8a26c4f2ead1c73f5939612219ced9a9f42274a0f3f2bb2a5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

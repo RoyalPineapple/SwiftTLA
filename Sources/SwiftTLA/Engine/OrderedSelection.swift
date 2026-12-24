@@ -995,6 +995,14 @@ package struct OrderedSelection {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_scan: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1108,7 +1116,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("4102bd1e08da489b6c5fc309997fce2994f8076bd84686b0226b9cb915e0438f", _build, [])
+        return ("bc51b6ed834b82ecd13604d0ece20648a88c76b056c4478c264bf3f70a601d09", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1515,6 +1515,22 @@ package struct LiveExecution {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_begin: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_commit: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_finish: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_fail: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1642,7 +1658,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("0fc3165545563e042829cfaf0f2306a182bc0459e1291bde2a214c5000d2508c", _build, [])
+        return ("2cd5a7bb35e5c443c1e671003de6bbdffc6b4c55b804172d192874699fe45cb9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
