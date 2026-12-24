@@ -34,7 +34,7 @@ extension SwiftBackend {
         let queries = SystemQueries(system, host: host, model: model, own: own)
         let calls = own?.calledOperations ?? [:]
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls,
-                                      inPlace: own?.surface.authoredStruct?.inPlaceSteps ?? [])
+                                      inPlace: own?.surface.authoredStruct?.inPlaceSteps ?? []) + linkedModelSource(system)
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember else {
             throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
@@ -866,6 +866,66 @@ extension SwiftBackend {
                     \((turns + ["default: return nil"]).joined(separator: "\n"))
                     }
                 })
+            """
+    }
+}
+
+extension SwiftBackend {
+    /// The members of the one model protocol (`_LinkedModel`) on the author's struct of a model that holds only owned
+    /// members (`WiredSystemSyntax.System.holdsOnlyOwned`): its inputs are the system's actions, its turns the system's
+    /// inside steps, what it says is its own `@Outputs` enum. Each step is `_OwnedHolding`'s. A model of owned members
+    /// sends on no link of its own: everything it says leaves by link 0, to its holder (`_OwnedHolding.sends`).
+    static func linkedModelSource(_ system: WiredSystemSyntax.System) -> String {
+        guard system.holdsOnlyOwned else { return "" }
+        let holding = "SwiftTLA._OwnedHolding<\(systemSpecificationName)>"
+        // Without an `@Outputs` enum, `_Said` has no value, and the body of a function taking one is empty.
+        let says = saysOwnOutputs(system)
+        let said = says ? """
+            @_documentation(visibility: internal)
+            public var _said: [_Said] {
+                get { _swiftTLAOutputs._said }
+                set { _swiftTLAOutputs._said = newValue }
+            }
+            """ : """
+            @_documentation(visibility: internal)
+            public var _said: [_Said] {
+                get { [] }
+                // A model without an `@Outputs` enum says nothing.
+                set {}
+            }
+            """
+        return """
+            @_documentation(visibility: internal)
+            public typealias _Input = Machine.Action
+            @_documentation(visibility: internal)
+            public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+            @_documentation(visibility: internal)
+            public typealias _Said = \(systemSpecificationName).Output
+            @_documentation(visibility: internal)
+            public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType { false }
+            @_documentation(visibility: internal)
+            public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots { \(holding).sends }
+            @_documentation(visibility: internal)
+            public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots { \(holding).sends }
+            @_documentation(visibility: internal)
+            public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType { \(says ? "0" : "") }
+            \(said)
+            @_documentation(visibility: internal)
+            public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+                try \(holding).turns(of: self, _visit)
+            }
+            @_documentation(visibility: internal)
+            public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                guard let _outputs = \(holding).take(_turn, on: &self) else { return false }
+                _said.append(contentsOf: _outputs)
+                return true
+            }
+            @_documentation(visibility: internal)
+            public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                guard let _outputs = \(holding).apply(_input, on: &self) else { return false }
+                _said.append(contentsOf: _outputs)
+                return true
+            }
             """
     }
 }

@@ -120,6 +120,13 @@ package enum WiredSystemSyntax {
         package let claims: [Claim]
         package let own: Own?
         package var loadsWholeSystem: Bool { !configuration.isEmpty && own?.hasProcess != true }
+        /// Whether the model is one model of the one model protocol (`_LinkedModel`, through `_OwnedHolding`): it holds
+        /// only single `@Owned` members, needs no link, sends on none and has no configuration. The member macro writes
+        /// the protocol's members and the extension macro the conformance from this one answer.
+        package var holdsOnlyOwned: Bool {
+            own != nil && configuration.isEmpty && requirements.isEmpty && sendSites.isEmpty && !members.isEmpty
+                && members.allSatisfy { !$0.isLinked && !$0.isCopies && !$0.requiresLink }
+        }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]
     }
