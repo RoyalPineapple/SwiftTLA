@@ -743,7 +743,8 @@ extension ModelExpansion {
                 set {}
             }
             """
-        return mostOutputs + [
+        let answers = answerSource(of: model, inputs: Set(inputs.map(\.name.unescapedSwift)))
+        return mostOutputs + (answers.isEmpty ? [] : [answers]) + [
             "public typealias _Input = Machine.Action",
             "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
             "public typealias _Said = \(says ? "_Outputs.Output" : "Never")",
@@ -805,7 +806,6 @@ extension ModelExpansion {
             }
             """,
             "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}",
-            answerSource(of: model, inputs: Set(inputs.map(\.name.unescapedSwift))),
             // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
             "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
         ] + (says ? [
