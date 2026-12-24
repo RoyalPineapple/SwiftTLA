@@ -142,11 +142,14 @@ struct ComposedRun<Machine: StateMachine> {
     var violated: [Machine.Property] = []
     /// The goals some state met, and whether the search went through every state.
     var goals: GoalReport?
+    /// Each temporal claim's result, once the graph is judged.
+    var temporal: [Machine.Property: TemporalStatus] = [:]
 
     /// `identify` gives a state's identity under the check's view, at a level; without one, a state is its snapshot.
     /// `freeze` names the fields a global freeze watches and the value that freezes them.
     init(_ initial: [Machine], properties: Set<Machine.Property>, budget: Int, checkDeadlock: Bool,
-         identify: ((Machine, Int) throws -> AnyHashable)? = nil, freeze: GlobalFreeze? = nil) throws {
+         identify: ((Machine, Int) throws -> AnyHashable)? = nil, freeze: GlobalFreeze? = nil,
+         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]? = nil) throws {
         func identity(_ machine: Machine, atLevel level: Int) throws -> AnyHashable {
             try identify?(machine, level) ?? AnyHashable(machine.snapshot)
         }
@@ -173,12 +176,63 @@ struct ComposedRun<Machine: StateMachine> {
         func stops(_ machine: Machine, hasSuccessor: Bool) throws -> Bool {
             try checkDeadlock && machine._isStopped(hasSuccessor: hasSuccessor)
         }
-        let temporalClaims = !(try initial.first?.temporalProperties(checking: properties).isEmpty ?? true)
+        let conditions = try initial.first?.temporalProperties(checking: properties) ?? [:]
+        let temporalOrder = Machine.Property.allCases.filter { conditions[$0] != nil }
+        let temporalClaims = temporalOrder.count
+        let promises = try fairness ?? initial.first?.fairnessConditions() ?? []
+        // Moves in graph order, by the action that made them.
+        var moveActions: [Machine.Action] = []
+        // Claims whose `always` part an arrival outside the graph broke.
+        var brokenOutside: Set<Machine.Property> = []
+        func holds(_ predicate: @Sendable (Machine.Snapshot, Machine.Snapshot) throws -> Bool) throws -> StateSet {
+            StateSet(members: try stored.map { try predicate($0.snapshot, $0.snapshot) })
+        }
+        /// The claim's parts over `graph`, the whole claim first, each part before its own parts.
+        func parts(of condition: TemporalCondition<@Sendable (Machine.Snapshot, Machine.Snapshot) throws -> Bool>,
+                   over graph: StateGraph, into list: inout [TemporalPart]) throws -> Int {
+            let index = list.count
+            let none = StateSet(members: stored.map { _ in false })
+            let all = StateSet(members: stored.map { _ in true })
+            list.append(TemporalPart(kind: .conjunction, holds: all, trigger: none, steps: [], parts: []))
+            let part: TemporalPart
+            switch condition {
+            case .always(let predicate):
+                let steps = try (1..<graph.count + 1).flatMap { source in
+                    try (graph.offsets[source - 1]..<graph.offsets[source]).map { edge in
+                        try predicate(stored[source - 1].snapshot, stored[graph.targets[edge] - 1].snapshot)
+                    }
+                }
+                part = TemporalPart(kind: .always, holds: try holds(predicate), trigger: none, steps: steps, parts: [])
+            case .eventually(let goal):
+                part = TemporalPart(kind: .eventually, holds: try holds(goal), trigger: none, steps: [], parts: [])
+            case .alwaysEventually(let goal):
+                part = TemporalPart(kind: .alwaysEventually, holds: try holds(goal), trigger: none, steps: [], parts: [])
+            case .eventuallyAlways(let goal):
+                part = TemporalPart(kind: .eventuallyAlways, holds: try holds(goal), trigger: none, steps: [], parts: [])
+            case .leadsTo(let trigger, let goal):
+                part = TemporalPart(kind: .leadsTo, holds: try holds(goal), trigger: try holds(trigger), steps: [], parts: [])
+            case .eventuallyIfEver(let trigger, let goal):
+                part = TemporalPart(kind: .eventuallyIfEver, holds: try holds(goal), trigger: try holds(trigger),
+                                    steps: [], parts: [])
+            case .all(let conditions):
+                let inner = try conditions.map { try parts(of: $0, over: graph, into: &list) }
+                part = TemporalPart(kind: .conjunction, holds: all, trigger: none, steps: [], parts: inner)
+            case .conditional(let predicate, let yes, let no):
+                let inner = [try parts(of: yes, over: graph, into: &list), try parts(of: no, over: graph, into: &list)]
+                part = TemporalPart(kind: .conditional, holds: try holds(predicate), trigger: none, steps: [], parts: inner)
+            }
+            list[index] = part
+            return index
+        }
+        var explored = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
         // Today's checker looks for a shorter stop only in linked models with deadlock checked and no freeze.
         let shorterStops = checkDeadlock && freeze == nil && Machine.self is any LinkedProvider.Type
         var checker = try SwiftTLA.Checker.Machine.makeMachine(configuration: .init(budget: budget,
             goals: Machine.reachabilityProperties.count, usesView: identify != nil, frozenFields: watched.count,
             shorterStops: shorterStops, temporalClaims: temporalClaims))
+        // An arrival and the action that made it (none for an initial state).
+        var arrivalActions: [Machine.Action?] = []
+        var currentAction: Machine.Action?
         var pending: [Output] = []
         var arrivals: [Machine] = []
         var current: Machine?
@@ -233,6 +287,7 @@ struct ComposedRun<Machine: StateMachine> {
                 }
             } else {
                 current = arrivals.removeFirst()
+                currentAction = arrivalActions.removeFirst()
                 var permitted = true
                 let source = expanding > 0 ? stored[expanding - 1] : nil
                 if let source {
@@ -243,20 +298,29 @@ struct ComposedRun<Machine: StateMachine> {
                 try send(.arrive(changed: fields.changed, containsGoal: fields.containsGoal, permitted: permitted))
             }
         }
+        var searchingLoops = false
         try send(.start)
-        while !pending.isEmpty {
+        while !pending.isEmpty || (verdict == nil && searchingLoops) {
+            // [dent] The temporal check's loop search takes turns only when sent.
+            if pending.isEmpty {
+                try send(.searchLoops)
+                continue
+            }
             let output = pending.removeFirst()
             if case .verdict(_, let report) = output { goals = report }
             switch output {
             case .initialStates:
                 arrivals = initial
+                arrivalActions = initial.map { _ in nil }
                 try nextArrival()
             case .expand(let id):
                 let state = id.number
                 expanding = state
                 stuck = false
                 level = levels[state - 1] + 1
-                arrivals = try stored[state - 1].successors().map(\.machine)
+                let successors = try stored[state - 1].successors()
+                arrivals = successors.map(\.machine)
+                arrivalActions = successors.map(\.action)
                 try nextArrival()
             case .checkStop(let id):
                 // The same test as a deadlock at expansion: no move at all, and the model is stopped there.
@@ -268,7 +332,48 @@ struct ComposedRun<Machine: StateMachine> {
                 // A view can make the arrival the same state as one stored with a different snapshot: it moved.
                 let seen = ids[try identity(current!, atLevel: level)] ?? 0
                 try send(.identity(seen: seen, moved: seen > 0 && stored[seen - 1].snapshot != current!.snapshot))
-            case .probeTemporal, .temporal: try send(.probed)
+            case .probeTemporal, .temporal:
+                // An arrival the graph will not keep: its `always` parts are checked here, at the state and on the move.
+                let source = expanding > 0 ? stored[expanding - 1] : nil
+                for property in temporalOrder where !brokenOutside.contains(property) {
+                    let broken = try conditions[property]!.safetyPredicates.contains { predicate in
+                        try !predicate(current!.snapshot, current!.snapshot)
+                            || (source != nil && !predicate(source!.snapshot, current!.snapshot))
+                    }
+                    if broken { brokenOutside.insert(property) }
+                }
+                try send(.probed)
+            case .fairness(let graph):
+                explored = graph
+                searchingLoops = true
+                let count = promises.count
+                var takes = Array(repeating: false, count: graph.targets.count * count)
+                var enabled = Array(repeating: false, count: graph.count * count)
+                for source in 1..<graph.count + 1 {
+                    let from = stored[source - 1]
+                    for edge in graph.offsets[source - 1]..<graph.offsets[source] {
+                        let to = stored[graph.targets[edge] - 1]
+                        for promise in 0..<count where promises[promise].matches(moveActions[edge]) {
+                            takes[edge * count + promise] = try promises[promise].changes?(from.snapshot, to.snapshot)
+                                ?? (from.snapshot != to.snapshot)
+                        }
+                    }
+                    for (action, to) in try from.successors() {
+                        for promise in 0..<count where promises[promise].matches(action) {
+                            if try promises[promise].changes?(from.snapshot, to.snapshot) ?? (from.snapshot != to.snapshot) {
+                                enabled[(source - 1) * count + promise] = true
+                            }
+                        }
+                    }
+                }
+                try send(.promised(fairness: Fairness(strong: promises.map(\.isStrong), takes: takes, enabled: enabled)))
+            case .temporalClaim(let number):
+                let property = temporalOrder[number.number - 1]
+                var list: [TemporalPart] = []
+                _ = try parts(of: conditions[property]!, over: explored, into: &list)
+                try send(.answered(claim: TemporalClaim(parts: list, brokenOutside: brokenOutside.contains(property))))
+            case .temporalVerdict(let claim, let status):
+                temporal[temporalOrder[claim.number - 1]] = status
             case .reachability:
                 let met = try current!.matchedReachabilityProperties(checking: properties)
                 try send(.observedGoals(found: GoalSet(members: Machine.reachabilityProperties.map(met.contains))))
@@ -280,10 +385,16 @@ struct ComposedRun<Machine: StateMachine> {
                 stored.append(current!)
                 ids[try identity(current!, atLevel: level)] = state
                 levels.append(level)
-                if expanding > 0 { edges += 1 }
+                if expanding > 0 {
+                    edges += 1
+                    moveActions.append(currentAction!)
+                }
                 try nextArrival()
             case .retained:
-                if expanding > 0 { edges += 1 }
+                if expanding > 0 {
+                    edges += 1
+                    moveActions.append(currentAction!)
+                }
                 try nextArrival()
             case .skipped: try nextArrival()
             case .confirm(let from, let to):
@@ -379,10 +490,11 @@ enum ComposedFirstRun {
         func compare<Machine: StateMachine>(_ name: String, _ machines: [Machine],
                                             _ checking: ModelChecks<Machine.Property>,
                                             identify: ((Machine, Int) throws -> AnyHashable)? = nil,
-                                            report: (() throws -> CheckReport<Machine>)? = nil) throws {
+                                            report: (() throws -> CheckReport<Machine>)? = nil,
+                                            fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]? = nil) throws {
             if strict != nil {
                 return try strict!.compare(name, machines, checking: checking, budget: budget, identify: identify,
-                                           report: report)
+                                           report: report, fairness: fairness)
             }
             let today = try todaysCheck(machines, checking: checking, budget: budget)
             let composed = try composedCheck(machines, checking: checking, budget: budget)
@@ -427,7 +539,8 @@ enum ComposedFirstRun {
                 AnyHashable(try scenario.formalIdentityProjection(of: machine.snapshot, using: machine, atLevel: level))
             } : nil
             try compare(name, machines, scenario.checking, identify: identify,
-                        report: { try scenario.checkReport(initial: machines, maximumStates: budget) })
+                        report: { try scenario.checkReport(initial: machines, maximumStates: budget) },
+                        fairness: try scenario.fairnessConditions(on: first))
         }
         let only = ProcessInfo.processInfo.environment["ONLY"]
         // The validation models the parity corpus registers (ModelValidationCorpus.swift), in its order.
@@ -501,7 +614,7 @@ enum SelfCheck {
                     typealias Machine = SwiftTLA.Checker.Machine
                     let machines = try Machine.initialMachines(configuration: .init(budget: budget, goals: 1,
                         usesView: false, frozenFields: frozenFields, shorterStops: frozenFields == 1,
-                        temporalClaims: temporalClaims))
+                        temporalClaims: temporalClaims ? 1 : 0))
                     let found = try todaysCheck(machines, checking: .init(properties: Set(Machine.Property.allCases),
                         checkDeadlock: false), budget: 2_000_000)
                     print("Checker budget \(budget) temporalClaims \(temporalClaims) frozenFields \(frozenFields) "

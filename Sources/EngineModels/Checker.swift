@@ -7,8 +7,8 @@ import SwiftTLAMacros
 /// it, have the author's code replay it, and report it. A path that does not replay is a bug in the checker. Every
 /// verdict comes with the goals some state met; the others are unreached only if every state was explored.
 ///
-/// A model with temporal claims is undecided unless a safety claim breaks: liveness (FairLoopSearch) is not wired
-/// yet [dent], and nothing may say "holds" beyond what was checked.
+/// Once every state is explored, `TemporalCheck` judges each temporal claim on the graph, and the verdict follows.
+/// [dent] A broken temporal claim is reported without its looping behavior yet.
 @TLAModel
 struct Checker {
     @Outputs enum Output: Hashable, Sendable {
@@ -22,6 +22,10 @@ struct Checker {
         case retained, skipped
         /// Replay's question: does the author's model take this move?
         case confirm(from: StateID, to: StateID)
+        /// The temporal check's questions for the outer edge, and its answer for each claim.
+        case fairness(graph: StateGraph)
+        case temporalClaim(number: ClaimID)
+        case temporalVerdict(claim: ClaimID, status: TemporalStatus)
         /// The verdict. A broken claim's trace ends at the state before the arrival that broke it (at the stuck state
         /// for a deadlock), and is empty when an initial arrival broke it. The outer edge knows which claim it answered.
         case verdict(verdict: Verdict, goals: GoalReport)
@@ -37,14 +41,15 @@ struct Checker {
     let usesView: Bool
     let frozenFields: Int
     let shorterStops: Bool
-    /// Whether the model has temporal claims, which this check does not decide yet.
-    let temporalClaims: Bool
+    /// How many temporal claims the model has.
+    let temporalClaims: Int
 
     @Owned private(set) var explore: Explore
     @Owned private(set) var paths = PathSearch()
     @Owned private(set) var replay = Replay()
+    @Owned private(set) var temporal = TemporalCheck()
 
-    init(budget: Int, goals: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool, temporalClaims: Bool) {
+    init(budget: Int, goals: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool, temporalClaims: Int) {
         self.budget = budget
         self.goals = goals
         self.usesView = usesView
@@ -76,6 +81,30 @@ struct Checker {
     }
     @Action mutating func stop(@In([false, true]) found: Bool) throws { try explore.stop(found: found) }
     @Action mutating func stepped(@In([false, true]) taken: Bool) throws { try replay.stepped(taken: taken) }
+    @Action mutating func promised(@In([Fairness(strong: [], takes: [], enabled: []),
+                                        Fairness(strong: [false], takes: [true, false], enabled: [true, true])]) fairness: Fairness) throws {
+        try temporal.promised(fairness: fairness)
+    }
+    /// One turn of the temporal check's loop search. [dent] Sent from outside until a process can reach a member.
+    @Action mutating func searchLoops() throws { try temporal.search() }
+    @Action mutating func answered(@In([
+        TemporalClaim(parts: [TemporalPart(kind: .eventually, holds: StateSet(members: [false, true]),
+                                           trigger: StateSet(members: [false, false]), steps: [], parts: [])],
+                      brokenOutside: false),
+        TemporalClaim(parts: [TemporalPart(kind: .always, holds: StateSet(members: [true, true]),
+                                           trigger: StateSet(members: [false, false]), steps: [true, false], parts: [])],
+                      brokenOutside: false),
+        TemporalClaim(parts: [TemporalPart(kind: .conjunction, holds: StateSet(members: [true, true]),
+                                           trigger: StateSet(members: [false, false]), steps: [], parts: [1]),
+                              TemporalPart(kind: .leadsTo, holds: StateSet(members: [false, true]),
+                                           trigger: StateSet(members: [true, false]), steps: [], parts: [])],
+                      brokenOutside: false),
+        TemporalClaim(parts: [TemporalPart(kind: .eventually, holds: StateSet(members: [false]),
+                                           trigger: StateSet(members: [false]), steps: [], parts: [])],
+                      brokenOutside: true)
+    ]) claim: TemporalClaim) throws {
+        try temporal.answered(claim: claim)
+    }
 
     @Outputs(of: \Self.explore)
     private mutating func explored(_ output: Explore.Output) {
@@ -92,9 +121,12 @@ struct Checker {
         case .admitted(let state): outputs.admitted(state: state)
         case .retained: outputs.retained()
         case .skipped: outputs.skipped()
-        case .explored:
-            outputs.verdict(verdict: temporalClaims ? .undecided(reason: .temporalClaimsUnchecked) : .holds,
-                            goals: goalReport(searchedAll: true))
+        case .explored(let graph):
+            if temporalClaims == 0 {
+                outputs.verdict(verdict: .holds, goals: goalReport(searchedAll: true))
+            } else {
+                temporal.check(graph: graph, claims: temporalClaims)
+            }
         case .stateLimit: outputs.verdict(verdict: .undecided(reason: .stateLimit), goals: goalReport(searchedAll: false))
         case .noInitialStates: outputs.noInitialStates()
         case .broken(let from, let graph), .goal(let from, let graph): search(to: from, in: graph)
@@ -128,6 +160,16 @@ struct Checker {
         case .confirm(let from, let to): outputs.confirm(from: from, to: to)
         case .diverged: outputs.checkerBug()
         case .confirmed(let trace): outputs.verdict(verdict: .broken(trace: trace), goals: goalReport(searchedAll: false))
+        }
+    }
+
+    @Outputs(of: \Self.temporal)
+    private mutating func judged(_ output: TemporalCheck.Output) {
+        switch output {
+        case .fairness(let graph): outputs.fairness(graph: graph)
+        case .claim(let number): outputs.temporalClaim(number: number)
+        case .verdict(let claim, let status): outputs.temporalVerdict(claim: claim, status: status)
+        case .done: outputs.verdict(verdict: .holds, goals: goalReport(searchedAll: true))
         }
     }
 

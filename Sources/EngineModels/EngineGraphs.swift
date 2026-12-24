@@ -76,6 +76,8 @@ package enum Reason: String, CaseIterable, Hashable, Sendable {
     case stateLimit, statesExcluded, searchStopped
     /// The model has temporal claims, and this check does not decide them yet.
     case temporalClaimsUnchecked
+    /// No fair behavior exists, so a claim about every fair behavior says nothing.
+    case noFairBehavior
 }
 
 /// What a check says about one claim. A broken claim carries a trace the author's code has replayed.

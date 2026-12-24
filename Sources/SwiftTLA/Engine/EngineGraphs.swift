@@ -119,8 +119,10 @@ package enum Reason: String, CaseIterable, Hashable, Sendable {
     case stateLimit, statesExcluded, searchStopped
     /// The model has temporal claims, and this check does not decide them yet.
     case temporalClaimsUnchecked
+    /// No fair behavior exists, so a claim about every fair behavior says nothing.
+    case noFairBehavior
 
-    package static let _tlaSource: Swift.String = "enum Reason: String, CaseIterable, Hashable, Sendable {\n    case stateLimit, statesExcluded, searchStopped\n    case temporalClaimsUnchecked\n}"
+    package static let _tlaSource: Swift.String = "enum Reason: String, CaseIterable, Hashable, Sendable {\n    case stateLimit, statesExcluded, searchStopped\n    case temporalClaimsUnchecked\n    case noFairBehavior\n}"
 
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
@@ -132,6 +134,8 @@ package enum Reason: String, CaseIterable, Hashable, Sendable {
             return 2
         case .temporalClaimsUnchecked:
             return 3
+        case .noFairBehavior:
+            return 4
         }
     }
 
@@ -152,7 +156,7 @@ package enum Reason: String, CaseIterable, Hashable, Sendable {
     }
 
     private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-        SwiftTLA._FormalHash.inputs(of: [.stateLimit, .statesExcluded, .searchStopped, .temporalClaimsUnchecked] as [Self])
+        SwiftTLA._FormalHash.inputs(of: [.stateLimit, .statesExcluded, .searchStopped, .temporalClaimsUnchecked, .noFairBehavior] as [Self])
 
     public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
@@ -163,7 +167,7 @@ package enum Reason: String, CaseIterable, Hashable, Sendable {
     }
 
     public static var finiteValues: [Self] {
-        [.stateLimit, .statesExcluded, .searchStopped, .temporalClaimsUnchecked]
+        [.stateLimit, .statesExcluded, .searchStopped, .temporalClaimsUnchecked, .noFairBehavior]
     }
 }
 
