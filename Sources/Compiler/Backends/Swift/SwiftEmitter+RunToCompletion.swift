@@ -488,13 +488,18 @@ extension SwiftEmitter {
         let cases = try direct.map { number, step in
             let entry = try location(ofTurn: .init(process: 0, index: number - 1))
             let take = try inPlaceTake(step) { "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }" }
+            // A turn that changes no field and says nothing, and leaves the process where it stood, is no step. Only a
+            // turn that can lead back to where it starts needs the test.
+            let here = "_ControlLocation.location\(entry.ordinal)"
+            let loops = take.ranges(of: here).contains { take[$0.upperBound...].first?.isNumber != true }
+            let stutter = authored.stillSteps.contains(step.method) && loops ? "\nif case .location\(entry.ordinal) = _at { return false }" : ""
             return """
             case \(number):
                 guard _model._swiftTLAPosition == Self._authoredPosition\(positionSuffix(of: 0))(.location\(entry.ordinal)) else {
                     return false
                 }
-                var _at = _ControlLocation.location\(entry.ordinal)
-                \(take)
+                var _at = \(here)
+                \(take)\(stutter)
                 _model._swiftTLAPosition = Self._authoredPosition\(positionSuffix(of: 0))(_at)
                 return true
             """

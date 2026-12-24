@@ -1343,6 +1343,28 @@ package struct LiveExecution {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`begin`(inDomain: _0))
+                return true
+            }
+            if case .commit = _input {
+                try SwiftTLA._authoredStep(_model.`commit`())
+                return true
+            }
+            if case .finish = _input {
+                try SwiftTLA._authoredStep(_model.`finish`())
+                return true
+            }
+            if case .fail = _input {
+                try SwiftTLA._authoredStep(_model.`fail`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1588,7 +1610,6 @@ package struct LiveExecution {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1621,7 +1642,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("1ddf71bd1b3305a1df9ea5102cf107dc81efbfe698e35d9cd83089f1833af514", _build, [])
+        return ("0fc3165545563e042829cfaf0f2306a182bc0459e1291bde2a214c5000d2508c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -47,9 +47,17 @@ public protocol _LinkedModel: Sendable {
     mutating func _take(_ turn: _Turn) -> Bool
     /// Takes `input` in place. False: `#when` refused it before any write, and nothing was written.
     mutating func _apply(_ input: _Input) -> Bool
+    /// Whether the model takes an input only once none of its turns can run, as a holder of owned members does: its
+    /// members run to idle between inputs (`SystemMachine.steps`). Whoever runs the model keeps to it, so `_apply`
+    /// does not look: the composer explores no input while a turn of the model can run, and an actor runs a turn
+    /// before it delivers.
+    static var _inputsWaitForIdle: Bool { get }
 }
 
 extension _LinkedModel {
+    /// A model takes its inputs between any of its turns unless it says otherwise.
+    @inlinable public static var _inputsWaitForIdle: Bool { false }
+
     /// The value's turns now, in reading order, as a list.
     @inlinable public var _turnList: [_Turn] {
         var turns: [_Turn] = []
