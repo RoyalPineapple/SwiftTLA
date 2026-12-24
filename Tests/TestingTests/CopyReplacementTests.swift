@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @testable import SwiftTLA
 import SwiftTLATesting
 import Testing

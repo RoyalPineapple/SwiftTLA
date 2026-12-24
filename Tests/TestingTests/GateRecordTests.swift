@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @testable import GateRecordFixtures
 import ParityModels
 import SwiftTLA
@@ -69,5 +70,43 @@ extension GateRecordTests {
         #expect(StronglyFairTemporalMatrix._swiftTLAGateRecorded)
         #expect(OrderedOverflowModel._swiftTLAGateRecorded)
         #expect(CheckedAdditionPrefixInitialModel._swiftTLAGateRecorded)
+    }
+}
+
+/// A model with members in this plugin-free target: its check must stop, since only the gate reads the whole module.
+@TLAModel
+struct UnrecordedLamp {
+    private(set) var on = false
+    @Action mutating func toggle() { on = !on }
+}
+
+@TLAModel
+struct UnrecordedHolder {
+    @Owned private(set) var lamp = UnrecordedLamp()
+    @Action mutating func press() throws { try lamp.toggle() }
+}
+
+extension GateRecordTests {
+    @Test func aModelWithMembersIsNotCheckedWithoutItsRecord() async throws {
+        #expect(!UnrecordedHolder._swiftTLAGateRecorded)
+        await withKnownIssue {
+            await #expect(throws: CheckReportUnavailable.self) { try await #check(UnrecordedHolder.self) }
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.contains("UnrecordedHolder holds members, so #check needs the SwiftTLAGate record") }
+                && issue.comments.contains { $0.rawValue.contains(#"plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]"#) }
+        }
+    }
+
+    @Test func aModelWithoutMembersIsStillCheckedWithAWarning() async throws {
+        let report = try await #check(UnrecordedLamp.self)
+        #expect(report.outcome == .held)
+        #expect(report.gateNotice?.contains("No current SwiftTLAGate record for UnrecordedLamp") == true)
+    }
+
+    @Test func movedFixturesCarryTheirRecord() {
+        #expect(TwoRingCascade._swiftTLAGateRecorded)
+        #expect(CommitHolder._swiftTLAGateRecorded)
+        #expect(CopiesRoom._swiftTLAGateRecorded)
+        #expect(ConfiguredNestedWriters._swiftTLAGateRecorded)
     }
 }

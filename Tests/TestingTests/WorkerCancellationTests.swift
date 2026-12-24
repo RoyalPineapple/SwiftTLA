@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Dispatch
 import Foundation
 #if canImport(os)

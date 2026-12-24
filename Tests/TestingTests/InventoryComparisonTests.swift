@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 import SwiftTLA
 import SwiftTLACheckedModel
@@ -10,7 +11,8 @@ struct InventoryComparisonTests {
     private typealias Machine = ReducedInventoryStore.Machine
 
     private func inventoryModel(_ name: String) throws -> (Gate.Result, Model) {
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ReducedInventoryFixtures.swift")
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("CheckFixtures/ReducedInventoryFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let matches = result.models.filter { $0.name.swift == name }
@@ -92,7 +94,8 @@ struct InventoryComparisonTests {
 
     @Test("Changing only the service declaration invalidates the native table before export")
     func staleService() throws {
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ReducedInventoryFixtures.swift")
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("CheckFixtures/ReducedInventoryFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         let changed = source.replacingOccurrences(of: "debugChangesReserve && debug == 1", with: "debug == 1")
         try #require(source != changed)
