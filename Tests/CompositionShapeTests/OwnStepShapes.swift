@@ -10,7 +10,7 @@ struct OS_Lamp {
     @Outputs enum Output: Hashable, Sendable { case lit }
     private(set) var on = false
     @Action mutating func toggle() {
-        on.toggle()
+        on = !on
         if on { outputs.lit() }
     }
 }
