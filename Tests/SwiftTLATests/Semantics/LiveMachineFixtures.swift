@@ -518,8 +518,8 @@ struct CappedHost {
 
     @Action mutating func poke() throws {
         try #when(pokes == 0)
-        pokes = 1
         try counter.arm()
+        pokes = 1
     }
 }
 
@@ -556,7 +556,7 @@ struct CollectorHost {
 
     @Action mutating func poke() throws {
         try #when(pokes == 0)
-        pokes = 1
         try collector.arm()
+        pokes = 1
     }
 }
