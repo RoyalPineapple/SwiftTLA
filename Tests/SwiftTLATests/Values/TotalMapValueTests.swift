@@ -74,4 +74,44 @@ struct TotalMapValueTests {
         #expect(TotalMap<Int, Bool>.all(from: [Int](), to: [true]).count == 1)
         #expect(TotalMap<Int, Bool>.all(from: [1], to: [Bool]()).isEmpty)
     }
+
+    /// The generated machine computes with a Swift dictionary where the author stores a total map, and converts
+    /// between the two on every step. The conversion must hand over the same storage, not rebuild it through the
+    /// formal value: a rebuilt dictionary has new storage.
+    @Test("Converting between a total map and the machine's dictionary keeps the same storage")
+    func projectionKeepsStorage() throws {
+        func storage(_ dictionary: [Int: Int]) -> [UInt8] { withUnsafeBytes(of: dictionary) { Array($0) } }
+        let entries = [1: 10, 2: 20, 3: 30]
+        let map = TotalMap(entries)
+        let dictionary = try SwiftTLA._nativeCheckedProjection(map) as [Int: Int]
+        #expect(dictionary == entries)
+        #expect(storage(dictionary) == storage(entries))
+        let back = try SwiftTLA._nativeCheckedProjection(dictionary) as TotalMap<Int, Int>
+        #expect(back == map)
+        #expect(storage(try SwiftTLA._nativeCheckedProjection(back) as [Int: Int]) == storage(entries))
+        let maps = try SwiftTLA._nativeCheckedProjection([map, back]) as [[Int: Int]]
+        #expect(maps.map(storage) == [storage(entries), storage(entries)])
+        #expect(try SwiftTLA._nativeCheckedProjection(maps) as [TotalMap<Int, Int>] == [map, map])
+    }
+
+    @Test("Converting a total map refuses two Swift keys with one formal value, as the general conversion does")
+    func projectionRefusesSourceIssue() {
+        let entries: [Mode: Int] = [.on: 1, .alsoOn: 2]
+        #expect(entries.sourceIssue != nil)
+        #expect(throws: TLAStateProjectionDiagnostic.self) { try SwiftTLA._nativeCheckedProjection(TotalMap(entries)) as [Mode: Int] }
+        #expect(throws: TLAStateProjectionDiagnostic.self) { try SwiftTLA._nativeCheckedProjection(entries) as TotalMap<Mode, Int> }
+        #expect(throws: TLAStateProjectionDiagnostic.self) { try SwiftTLA._nativeCheckedProjection([TotalMap(entries)]) as [[Mode: Int]] }
+        #expect(throws: TLAStateProjectionDiagnostic.self) { try SwiftTLA._nativeCheckedProjection([entries]) as [TotalMap<Mode, Int>] }
+    }
+
+    @Test("Dictionary.all(from:to:) lists each map once, as nested loops over the keys do")
+    func everyDictionaryByHand() {
+        var expected = Set<[String: Int]>()
+        for a in 0...2 { for b in 0...2 { for c in 0...2 { expected.insert(["a": a, "b": b, "c": c]) } } }
+        // Repeated keys and values name the same function space.
+        let maps = Dictionary<String, Int>.all(from: ["a", "b", "c", "a"], to: [0, 1, 2, 2])
+        #expect(maps == expected)
+        #expect(maps.count == 27)
+        #expect(Dictionary<String, Int>.all(from: [String](), to: [1]) == [[:]])
+    }
 }

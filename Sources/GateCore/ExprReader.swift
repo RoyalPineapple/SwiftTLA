@@ -405,6 +405,20 @@ struct ExprReader {
         return scope.reference(name, at: span(node)) == nil
     }
 
+    /// `left.depth` or `self.left.depth`: a held member's setting is the fixed value its constructor gave, which the
+    /// holder already declared as one constant. A local or parameter of the same name keeps its own meaning.
+    private func memberSetting(_ base: ExprSyntax, _ name: String, _ scope: Scope, at: SourceSpan) -> Expr? {
+        var handle = base
+        if let access = base.as(MemberAccessExprSyntax.self),
+            access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+            handle = ExprSyntax(DeclReferenceExprSyntax(baseName: access.declName.baseName))
+        }
+        guard let reference = handle.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil,
+            case .field? = scope.reference(reference.baseName.text, at: at)?.kind else { return nil }
+        guard let value = scope.member("\(reference.baseName.text).\(name)", at: at), case .constant = value.kind else { return nil }
+        return value
+    }
+
     private func member(_ access: MemberAccessExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let name = access.declName.baseName.text
         if readsNext, access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "next" {
@@ -462,6 +476,17 @@ struct ExprReader {
         if base.trimmedDescription == "position" || base.trimmedDescription == "self.position",
            scope.reference("position", at: span(base)) == nil, let read = Self.processPositions(scope) {
             throw refuse(access, "This model has no process named `\(name)`. Read one of \(read).")
+        }
+        if let setting = memberSetting(base, name, scope, at: span(access)) { return setting }
+        if let owner = base.as(DeclReferenceExprSyntax.self), scope.reference(owner.baseName.text, at: span(owner)) == nil,
+            let value = scope.member("\(owner.baseName.text).\(name)", at: span(access)), case .constant = value.kind {
+            return value
+        }
+        if name == "count", let filter = base.as(FunctionCallExprSyntax.self), filter.arguments.isEmpty,
+            filter.additionalTrailingClosures.isEmpty, let closure = filter.trailingClosure,
+            let named = filter.calledExpression.as(MemberAccessExprSyntax.self), named.declName.baseName.text == "filter",
+            let valuesNode = named.base, let counted = try countedValues(valuesNode, closure, &scope, whole: access) {
+            return counted
         }
         var value = try read(base, &scope)
         if name == "rawValue", case .enumeration(let family) = value.type {
@@ -833,6 +858,11 @@ struct ExprReader {
         }
         // `d.values.contains(v)`, `.allSatisfy { }` and `.contains { }` ask which values are there.
         // Anything that counts or orders them is refused: a value can be there more than once.
+        if name == "count", call.arguments.count == 1, call.arguments.first?.label?.text == "where",
+            let closure = call.arguments.first?.expression.as(ClosureExprSyntax.self),
+            let counted = try countedValues(base, closure, &scope, whole: call) {
+            return counted
+        }
         if let values = try self.values(base, &scope) {
             guard ["contains", "allSatisfy"].contains(name) else {
                 throw refuse(access.declName, Self.valuesAreAsked)
@@ -909,16 +939,44 @@ struct ExprReader {
     }
 
     static let valuesAreAsked =
-        "`.values` is asked only which values it holds: `Set(d.values)`, `.contains(v)`, `.allSatisfy { }`, `.contains { }`."
+        "`.values` is asked which values it holds, or how many keys hold a passing one: `Set(d.values)`, `.contains(v)`, "
+            + "`.allSatisfy { }`, `.contains { }`, `.count(where: { })`."
 
     /// `d.values` on a dictionary, as the set of the values. `nil` when the node is something else.
     private func values(_ node: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr? {
+        guard let receiver = try dictionary(ofValues: node, &scope) else { return nil }
+        return try apply(.dictValues, [receiver], node, span(node))
+    }
+
+    /// The dictionary `d` of `d.values`. `nil` when the node is something else.
+    private func dictionary(ofValues node: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr? {
         guard let access = node.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "values", let base = access.base,
             !["self", "Self"].contains(base.trimmedDescription), !namesModel(base, scope)
         else { return nil }
         let receiver = try read(base, &scope)
-        guard receiver.type.mapTypes != nil else { return nil }
-        return try apply(.dictValues, [receiver], node, span(node))
+        return receiver.type.mapTypes != nil ? receiver : nil
+    }
+
+    /// `d.values.count(where: { v in p })` and `d.values.filter { v in p }.count`: how many keys hold a value that
+    /// passes. A value held under two keys counts twice, as Swift counts it, so this goes over the keys and never
+    /// over the set of values.
+    private func countedValues(
+        _ valuesNode: ExprSyntax, _ closure: ClosureExprSyntax, _ scope: inout Scope, whole: some SyntaxProtocol
+    ) throws(Refusal) -> Expr? {
+        guard let dictionary = try dictionary(ofValues: valuesNode, &scope), let map = dictionary.type.mapTypes else { return nil }
+        let name = try closureParameter(closure)
+        let at = span(whole)
+        let keys = try apply(.dictKeys, [dictionary], whole, at)
+        return try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
+            let value = inner.bind(name, map.value, at: span(closure))
+            let condition = try HelperReader(expressions: self).value(of: closure.statements, &inner, giving: .bool, at: closure)
+            // Bound after the closure is read, so the closure cannot name it.
+            let key = inner.bind("key", map.key, at: at)
+            let held = try apply(.dictValue, [dictionary, .local(key, map.key, at: at)], whole, at)
+            return try malformed(whole) { () throws(Expr.Malformed) in
+                try .quantified(.countWhere, key, over: keys, body: .binding(value, value: held, body: condition, at: at), at: at)
+            }
+        }
     }
 
     /// `base.min()` or `base.max()` on a set or an array of `Int`: the operation and the members
