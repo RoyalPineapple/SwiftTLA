@@ -193,6 +193,11 @@ extension Gate {
                     throw HeaderError(message: "A request answered in place can't fail yet. Make the failure a case of the "
                         + "reply's type, or make `\(name)` `async` and await it in a process.", source: requirement)
                 }
+                for parameter in requirement.signature.parameterClause.parameters where !takesValue(parameter.type) {
+                    throw HeaderError(message: "A request answered in place takes values: the service cannot change "
+                        + "the model's state or run its code. Make `\(parameter.firstName.text)` a plain value, and "
+                        + "return what the service says.", source: parameter)
+                }
                 var reply = requirement.signature.returnClause?.type.trimmedDescription
                 var replies: String?
                 switch reply {
@@ -220,6 +225,20 @@ extension Gate {
                 source: awaited)
         }
         return requests
+    }
+
+    /// Whether a request's parameter of type `type` is a value: not `inout`, and not a function the service could call.
+    private static func takesValue(_ type: TypeSyntax) -> Bool {
+        var type = type
+        if let attributed = type.as(AttributedTypeSyntax.self) {
+            if attributed.specifiers.contains(where: { $0.trimmedDescription.hasPrefix("inout") }) { return false }
+            type = attributed.baseType
+        }
+        while let wrapped = type.as(TupleTypeSyntax.self), wrapped.elements.count == 1, let only = wrapped.elements.first {
+            type = only.type
+        }
+        if let optional = type.as(OptionalTypeSyntax.self) { type = optional.wrappedType }
+        return !type.is(FunctionTypeSyntax.self)
     }
 
     /// Whether every request the model's services take is answered in place: the model has services, and none of their

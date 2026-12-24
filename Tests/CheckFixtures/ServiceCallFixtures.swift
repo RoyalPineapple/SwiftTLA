@@ -157,3 +157,17 @@ struct LibraryVisit {
     @Reachable var canMiss: Bool { missed }
     @Invariant var notBoth: Bool { !(found && missed) }
 }
+
+/// A model holding one whose requests are answered in place: the member asks inside the holder's step, and the app's one
+/// gateway, passed to the holder, answers.
+@TLAModel
+struct LibraryBranch {
+    @Owned private(set) var visit = LibraryVisit()
+
+    @Action mutating func go() throws {
+        try visit.visit()
+    }
+
+    @Reachable var canFind: Bool { visit.found }
+    @Reachable var canMiss: Bool { visit.missed }
+}

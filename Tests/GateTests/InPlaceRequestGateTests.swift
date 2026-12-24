@@ -240,4 +240,100 @@ struct InPlaceRequestGateTests {
         #expect(found.contains("A fair action may not ask a service answered in place, for now: the check would assume "
             + "the service eventually gives the reply the claim needs. Remove `@Fair`."), "\(found)")
     }
+
+    @Test("a holder's refusal after a member call that asks a service is refused")
+    func refusalAfterMemberRequest() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Visit {
+                protocol Library: Sendable { func isOpen() -> Bool }
+                @Service var library: any Library
+                private(set) var open = false
+                @Action mutating func visit() throws { if library.isOpen() { open = true } }
+            }
+
+            @TLAModel
+            struct Branch {
+                @Owned private(set) var visit = Visit()
+                private(set) var tries = 0
+                @Action mutating func go() throws {
+                    try visit.visit()
+                    try #when(tries < 2)
+                    tries += 1
+                }
+            }
+            """
+        let found = Gate.check(source: source, file: "Branch.swift").diagnostics.map(\.message)
+        // The member's write and its request both come before the holder's refusal: either rule refuses it.
+        #expect(found.contains { $0.hasPrefix("This can say no after a request to a service")
+            || $0.hasPrefix("`try #when` comes before the first assignment") }, "\(found)")
+    }
+
+    @Test("a holder's fair action that calls a member that asks a service is refused")
+    func fairHolder() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Visit {
+                protocol Library: Sendable { func isOpen() -> Bool }
+                @Service var library: any Library
+                private(set) var open = false
+                @Action mutating func visit() throws { if library.isOpen() { open = true } }
+            }
+
+            @TLAModel
+            struct Branch {
+                @Owned private(set) var visit = Visit()
+                @Fair @Action mutating func go() throws { try visit.visit() }
+            }
+            """
+        let found = Gate.check(source: source, file: "Branch.swift").diagnostics.map(\.message)
+        #expect(found.contains { $0.hasPrefix("A fair action may not ask a service answered in place") }, "\(found)")
+    }
+
+    @Test("a request answered in place takes values: inout and function parameters are refused")
+    func valueParameters() {
+        for parameter in ["_ balance: inout Int", "_ settle: @Sendable () -> Void"] {
+            let source = """
+                import SwiftTLA
+                import SwiftTLAMacros
+
+                @TLAModel
+                struct Bank {
+                    protocol Ledger: Sendable { func record(\(parameter)) }
+                    @Service var ledger: any Ledger
+                    private(set) var balance = 0
+                    @Action mutating func pay() throws { balance += 1 }
+                }
+                """
+            let found = Gate.check(source: source, file: "Bank.swift").diagnostics.map(\.message)
+            #expect(found.contains { $0.hasPrefix("A request answered in place takes values") }, "\(parameter): \(found)")
+        }
+    }
+
+    @Test("a request's arguments are read as values of the model")
+    func arguments() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Bank {
+                protocol Ledger: Sendable { func record(_ amount: Int) -> Bool }
+                @Service var ledger: any Ledger
+                private(set) var balance = 0
+                @Action mutating func pay() throws {
+                    balance += 1
+                    if ledger.record(undeclared) { balance = 0 }
+                }
+            }
+            """
+        let found = Gate.check(source: source, file: "Bank.swift").diagnostics
+        #expect(!found.isEmpty)
+    }
 }

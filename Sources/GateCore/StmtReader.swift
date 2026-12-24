@@ -239,6 +239,7 @@ struct StmtReader {
             guard request.reply == nil else {
                 throw expressions.refuse(call, "Keep the service's reply with `let reply = \(call.trimmedDescription)`.")
             }
+            try requestArguments(call, &scope)
             return [.request(nil, nil, at)]
         }
         if let call = expression.as(FunctionCallExprSyntax.self), let body = try mutation(call, &scope) { return body }
@@ -360,6 +361,7 @@ struct StmtReader {
         guard let replies = request.replies else {
             throw expressions.refuse(call, "A check cannot list this request's replies.")
         }
+        try requestArguments(call, &scope)
         var parser = Parser(replies)
         let literal = ExprSyntax.parse(from: &parser)
         let values = try expressions.read(literal, &scope, expecting: type.map(ModelType.array))
@@ -369,6 +371,23 @@ struct StmtReader {
         let at = expressions.span(value)
         let id = scope.bind(name, element, at: at)
         return (.request(id, values, at), .local(id, element, at: at))
+    }
+
+    /// A request's arguments are values the service reads: each is an expression of the model, read as any other, so
+    /// it writes nothing and runs no code of the step's.
+    private func requestArguments(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) {
+        if let closure = call.trailingClosure {
+            throw expressions.refuse(closure, "A request's arguments are values: the service cannot run the step's code.")
+        }
+        for argument in call.arguments {
+            if argument.expression.is(InOutExprSyntax.self) {
+                throw expressions.refuse(argument.expression, "A request's arguments are values: the service cannot "
+                    + "change the model's state. Pass the value, and keep what the service says in the reply.")
+            }
+            // A case written `.poetry` names its type through the request's parameter, which Swift checks.
+            if let member = argument.expression.as(MemberAccessExprSyntax.self), member.base == nil { continue }
+            _ = try expressions.read(argument.expression, &scope)
+        }
     }
 
     private func choice(

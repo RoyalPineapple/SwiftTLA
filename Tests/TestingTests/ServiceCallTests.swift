@@ -1,3 +1,4 @@
+import Foundation
 @testable import CheckFixtures
 @testable import SwiftTLA
 import SwiftTLATesting
@@ -67,5 +68,45 @@ struct ServiceCallTests {
         func makesServiceCalls<Machine: ServiceMachine>(_: Machine.Type) -> Bool { true }
         #expect(ServicePayment.Machine.Gateway.self == (any ServicePayment.Services).self)
         #expect(makesServiceCalls(ServicePayment.Machine.self))
+    }
+
+    /// Answers a library visit's requests and records each, in order.
+    final class Shelves: LibraryVisit.Services, @unchecked Sendable {
+        private let lock = NSLock()
+        private var asked: [String] = []
+        let open: Bool
+        init(open: Bool) { self.open = open }
+        func note(visit: Int) { record("note \(visit)") }
+        func isOpen() -> Bool { record("open"); return open }
+        func shelf(for genre: LibraryVisit.Genre) -> LibraryVisit.Shelf { record("shelf"); return .top }
+        var calls: [String] { lock.lock(); defer { lock.unlock() }; return asked }
+        private func record(_ call: String) { lock.lock(); asked.append(call); lock.unlock() }
+    }
+
+    @Test("An actor asks its gateway once per request answered in place, inside the step", arguments: [true, false])
+    func actorAnswersInPlace(open: Bool) async throws {
+        let gateway = Shelves(open: open)
+        let actor = try await LibraryVisit.Machine.Actor(services: gateway)
+        try await actor.send(.visit)
+        try await actor.send(.visit)
+        let model = try await actor.model
+        #expect(model.visits == 2 && model.found == open && !model.missed)
+        #expect(gateway.calls == (open ? ["note 1", "open", "shelf", "note 2", "open", "shelf"] : ["note 1", "open", "note 2", "open"]))
+    }
+
+    @Test("A holder's check tries every reply its member's requests can get")
+    func holderCheck() async throws {
+        let report = try await #check(LibraryBranch.self)
+        #expect(report.claims["canFind"] == .reached, "\(report)")
+        #expect(report.claims["canMiss"] == .reached, "\(report)")
+    }
+
+    @Test("A holder started with the one gateway: its member asks it once per request, inside the holder's step")
+    func holderAsksTheGateway() async throws {
+        let gateway = Shelves(open: true)
+        let actor = try await LibraryBranch.Machine.Actor(services: gateway)
+        try await actor.send(.go)
+        try await actor.send(.go)
+        #expect(gateway.calls == ["note 1", "open", "shelf", "note 2", "open", "shelf"])
     }
 }
