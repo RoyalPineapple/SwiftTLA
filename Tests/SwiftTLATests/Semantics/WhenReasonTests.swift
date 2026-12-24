@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLAMacros
 import Testing
 
 /// The reason a `#when` gives reaches the application in the error `send` and `step` throw.
