@@ -161,6 +161,9 @@ public struct PortCatalog: Sendable {
     /// Cases whose reference spec names every step only by its next-state relation, as TLC reports it,
     /// so the comparison with that spec matches states and edges without action names.
     package let unnamedReferenceActions: Set<String>
+    /// Cases whose reference spec names some steps only by its next-state relation, as TLC reports it: the port
+    /// actions listed for a case, by name, compare as that one `Next`, and every other action matches by name.
+    package let mergedReferenceActions: [String: Set<String>]
     /// For an unnamed case whose next-state relation is not called `Next`, the name TLC reports for every step
     /// (HDiskSynod's `HNext`). Every reference step must carry exactly this name.
     package let referenceNextNames: [String: String]
@@ -186,7 +189,7 @@ public struct PortCatalog: Sendable {
                 referenceConstants: [String: Set<String>] = [:], referenceVariants: [String: [String: UntaggedVariant]] = [:],
                 referenceValues: [String: [String: [TLAValue: TLAValue]]] = [:],
                 referenceCounters: [String: ProcessCounter] = [:], unnamedReferenceActions: Set<String> = [],
-                referenceNextNames: [String: String] = [:]) {
+                mergedReferenceActions: [String: Set<String>] = [:], referenceNextNames: [String: String] = [:]) {
         self.modelDirectory = modelDirectory
         self.models = models
         self.assumptions = assumptions
@@ -199,6 +202,7 @@ public struct PortCatalog: Sendable {
         self.referenceValues = referenceValues
         self.referenceCounters = referenceCounters
         self.unnamedReferenceActions = unnamedReferenceActions
+        self.mergedReferenceActions = mergedReferenceActions
         self.referenceNextNames = referenceNextNames
     }
 }

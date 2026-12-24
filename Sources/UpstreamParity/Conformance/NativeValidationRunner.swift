@@ -49,6 +49,8 @@ package struct NativeValidationReport: Codable, Sendable {
     package let properties: [String: ValidationVerdict]
     package let deadlock: ValidationVerdict?
     package let deadlockSelected: Bool
+    /// Fingerprints kept for states a `@Constraint` turned away. Nil when the search kept none.
+    package var excludedFingerprints: Int?
 }
 
 package enum NativeValidationRunnerError: Error, Equatable {
@@ -259,7 +261,9 @@ package enum NativeValidationRunner {
             initialEvaluationFailure: !preparation.initialFailureChecked ? nil
                 : (preparation.initialOutcomes.firstFailure == nil ? .satisfied : .violated),
             properties: properties, deadlock: deadlock,
-            deadlockSelected: scenario.checking.checkDeadlock)
+            deadlockSelected: scenario.checking.checkDeadlock,
+            excludedFingerprints: batch.rememberedExclusions.fingerprints == 0
+                ? nil : batch.rememberedExclusions.fingerprints)
     }
 
     package static func run<Scenario: ModelValidationScenario>(

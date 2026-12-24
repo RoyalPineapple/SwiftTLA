@@ -509,8 +509,10 @@
         {
           "path": "specifications/allocator/AllocatorImplementation.tla",
           "role": "configured root",
-          "reason": "Published configuration binding.",
-          "implementations": [],
+          "reason": "Published configuration binding. The port keeps the scheduling allocator's steps, adds the clients' state and the message network, and refines the SchedulingAllocator port with its fairness.",
+          "implementations": [
+            "Sources/UpstreamPorts/allocator/AllocatorImplementation.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -560,10 +562,16 @@
           "module": "specifications/allocator/AllocatorImplementation.tla",
           "configuration": "specifications/allocator/AllocatorImplementation.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/allocator/AllocatorImplementation.swift",
+              "scenario": "Upstream",
+              "caseID": "allocator-implementation"
+            }
+          ],
           "evidence": []
         },
         {
@@ -1340,7 +1348,7 @@
       "path": "specifications/c1cs",
       "name": "Consensus in One Communication Step",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "c1cs.cfg is ported as Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift (case c1cs). Upstream publishes result unknown and no state count. Hosted run 51469366845 (19611a9b): TLC on the generated module timed out at the case's 4-hour limit after 49,800,698 distinct states, with 29,157,695 still queued at depth 18. Neither TLC on the pinned module nor the native comparison ran, so this is bounded and unfinished, not a match. As written upstream, Crash(i) needs fewer than F uncrashed processes, so with N = 4 and F = 1 no process ever crashes; the port keeps that guard. Case c1cs-small compares the port with N = 3 and T = F = 0 (fixture c1cs_small.cfg, not an upstream configuration), so both sides can finish; a match there is a match at the smaller size only.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -1354,7 +1362,9 @@
           "path": "specifications/c1cs/c1cs.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -1373,10 +1383,16 @@
           "module": "specifications/c1cs/c1cs.tla",
           "configuration": "specifications/c1cs/c1cs.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "unknown",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift",
+              "scenario": "c1cs",
+              "caseID": "c1cs"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -3766,7 +3782,7 @@
       "path": "specifications/FiniteMonotonic",
       "name": "Finitizing Monotonic Systems",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "MCCRDT and MCReplicatedLog are ported. Not covered: their Convergence property, which upstream checks under a fairness conjunct SwiftTLA cannot state yet (<>[][\\E n, o : Gossip(n, o)]_vars in CRDT FairSpec, \\A n, tx : <>[][WriteTx(n, tx)]_vars in ReplicatedLog WriteFairSpec). Both cases list Convergence under notCoveredChecks, so the comparison leaves it out and reports it as not covered. MCDistributedReplicatedLog is not ported here: it needs the action-level property AllExtending ([]<><<A>>_v) and a temporal verdict under a @StateView. The AP configurations (Apalache) are not ported.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -3799,9 +3815,11 @@
         },
         {
           "path": "specifications/FiniteMonotonic/CRDT.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "imported dependency",
+          "reason": "MCCRDT.tla EXTENDS this module; the port is written against MCCRDT.",
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -3815,7 +3833,9 @@
           "path": "specifications/FiniteMonotonic/MCCRDT.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -3829,14 +3849,18 @@
           "path": "specifications/FiniteMonotonic/MCReplicatedLog.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/FiniteMonotonic/ReplicatedLog.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "imported dependency",
+          "reason": "MCReplicatedLog.tla EXTENDS this module; the port is written against MCReplicatedLog.",
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -3865,10 +3889,16 @@
           "module": "specifications/FiniteMonotonic/MCCRDT.tla",
           "configuration": "specifications/FiniteMonotonic/MCCRDT.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift",
+              "scenario": "MCCRDT",
+              "caseID": "finite-monotonic-mccrdt"
+            }
+          ],
           "evidence": []
         },
         {
@@ -3885,10 +3915,16 @@
           "module": "specifications/FiniteMonotonic/MCReplicatedLog.tla",
           "configuration": "specifications/FiniteMonotonic/MCReplicatedLog.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift",
+              "scenario": "MCReplicatedLog",
+              "caseID": "finite-monotonic-mcreplicatedlog"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -6684,35 +6720,43 @@
       "path": "specifications/SDP_Verification",
       "name": "Software-Defined Perimeter",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "Both published configurations have typed ports, SPAAttackNew.swift and SPAAttack.swift; hosted parity evidence is not yet retained. The ports keep upstream's records, including AttackerProbeSvr refilling DataKnowledge from AuthKnowledge, so DataKnowledge holds packets or SPA messages (OneOf). The model language reads a OneOf payload only with a force unwrap and refuses a switch over one, so the ports find the chosen item in the attacker's never-shrinking capture logs to read its dIP and dPort. Bitwise XOR (Encrypt) is a doubling recursion over naturals. The two modules share no Swift types: the language shares a type between models only through a separate linked module, and the SPA message and user link records differ.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/SDP_Verification/SPAAttackNew.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/SPA_Attack_New.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "configured dependency and behavioral source",
+          "reason": "MC.tla extends SPA_Attack_New and binds its nine constants; MC.cfg selects FairSpec, SPASafeLaw, DataAccessSafeLaw and six eventually-always properties with deadlock checking off.",
+          "implementations": [
+            "Sources/UpstreamPorts/SDP_Verification/SPAAttackNew.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/SDP_Verification/SDP_Attack_Spec/MC.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/SDP_Verification/SPAAttack.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/SDP_Verification/SDP_Attack_Spec/SPA_Attack.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "configured dependency and behavioral source",
+          "reason": "MC.tla extends SPA_Attack and binds its nine constants; MC.cfg selects FairSpec, SPASafeLaw, DataAccessSafeLaw and six eventually-always properties with deadlock checking off.",
+          "implementations": [
+            "Sources/UpstreamPorts/SDP_Verification/SPAAttack.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -6721,20 +6765,32 @@
           "module": "specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.tla",
           "configuration": "specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SDP_Verification/SPAAttackNew.swift",
+              "scenario": "MC",
+              "caseID": "spa-attack-new-mc"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/SDP_Verification/SDP_Attack_Spec/MC.tla",
           "configuration": "specifications/SDP_Verification/SDP_Attack_Spec/MC.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SDP_Verification/SPAAttack.swift",
+              "scenario": "MC",
+              "caseID": "spa-attack-mc"
+            }
+          ],
           "evidence": []
         }
       ],

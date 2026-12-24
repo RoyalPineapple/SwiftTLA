@@ -117,7 +117,7 @@ struct GraphEngineClaimAuditTests {
 
     @Test("A successful first prefix must still have a continuation before emitting a required-prefix candidate")
     func candidateRejectsSkippedContinuation() throws {
-        let config = LassoCandidateControl.Configuration(componentSizes: [1], initialCount: 1,
+        let config = LassoCandidateControl.Configuration(componentSizes: [1], stateCount: 2, initialCount: 1,
             requiresPrefix: true, requiredPrefixCount: 1)
         var machine = try LassoCandidateControl.Machine.makeMachine(configuration: config)
         try machine.step(.advanceRoot)

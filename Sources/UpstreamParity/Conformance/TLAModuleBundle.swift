@@ -1,14 +1,15 @@
 import Foundation
+import SwiftTLA
 import SwiftTLAFormalStrings
 
 /// One source file in a TLA+ module bundle.
 ///
 /// The root file may own a TLC configuration. Imported files are source
 /// dependencies while root configuration remains separate.
-public struct TLAModuleFile: Sendable, Equatable {
-  public let name: String
-  public let tla: String
-  public let cfg: String?
+package struct TLAModuleFile: Sendable, Equatable {
+  package let name: String
+  package let tla: String
+  package let cfg: String?
 
   package init(name: String, tla: String, cfg: String? = nil) {
     self.name = name
@@ -48,7 +49,7 @@ package enum TLAModuleBundleIntegrityError: Error, Equatable, Sendable, CustomSt
 }
 
 /// The complete source input required to run TLC for one SwiftTLA model.
-public struct TLAModuleBundle: Sendable, Equatable {
+package struct TLAModuleBundle: Sendable, Equatable {
   /// One linked module's provenance in a module bundle.
   package struct OwnershipEntry: Sendable, Equatable, Codable {
     package let moduleName: String
@@ -89,8 +90,8 @@ public struct TLAModuleBundle: Sendable, Equatable {
     case external(dependencies: [ModuleDependency])
   }
 
-  public let root: TLAModuleFile
-  public let imports: [TLAModuleFile]
+  package let root: TLAModuleFile
+  package let imports: [TLAModuleFile]
   package let provenance: Provenance
 
   package init(
@@ -110,16 +111,16 @@ public struct TLAModuleBundle: Sendable, Equatable {
     imports: [TLAModuleFile] = [],
     dependencies: [ModuleDependency] = []
   ) -> Self {
-    return Self(
+    Self(
       root: root,
       imports: imports,
       provenance: .external(dependencies: dependencies)
     )
   }
 
-  public var tla: String { root.tla }
-  public var cfg: String { root.cfg ?? "" }
-  public var files: [TLAModuleFile] { imports + [root] }
+  package var tla: String { root.tla }
+  package var cfg: String { root.cfg ?? "" }
+  package var files: [TLAModuleFile] { imports + [root] }
 
   package var usesConfiguredInt64: Bool {
     guard case .compiled = provenance else { return false }
@@ -139,7 +140,7 @@ public struct TLAModuleBundle: Sendable, Equatable {
 
   /// Preserve the module and its declared closure while selecting a different
   /// configuration for a formal-tool invocation.
-  public func replacingConfiguration(_ configuration: String) -> Self {
+  package func replacingConfiguration(_ configuration: String) -> Self {
     Self(root: .init(name: root.name, tla: root.tla, cfg: configuration),
       imports: imports, provenance: provenance)
   }
