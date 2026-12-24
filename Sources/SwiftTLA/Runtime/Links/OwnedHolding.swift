@@ -19,10 +19,20 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
     /// The machine at the state `model` holds: the model's start, with every member stored from the struct. A holder
     /// of owned members has the same boxes in every state, so any start gives the shape.
     static func machine(_ model: Spec.Model) throws -> Machine {
-        guard let start = try Machine.initialMachines(configuration: Spec._refinementConfiguration(of: model)).first else {
+        try start(Spec._refinementConfiguration(of: model))._systemStored(model)
+    }
+
+    /// The model's first start for `configuration`, worked out once: building the starts checks the whole system's
+    /// wiring, which costs far more than a step.
+    private static func start(_ configuration: Spec.Configuration) throws -> Machine {
+        let type = ObjectIdentifier(Spec.self)
+        let cached = _ownedStarts.withLock { $0[type] } as? [(Spec.Configuration, Machine)] ?? []
+        if let found = cached.first(where: { $0.0 == configuration }) { return found.1 }
+        guard let start = try Machine.initialMachines(configuration: configuration).first else {
             preconditionFailure("A model with owned members has a start.")
         }
-        return try start._systemStored(model)
+        _ownedStarts.withLock { $0[type] = cached + [(configuration, start)] }
+        return start
     }
 
     /// Every inside step of the model, numbered as the system machine numbers them, in the order it tries them. Steps
@@ -102,6 +112,9 @@ extension _OwnedHolding {
         "\(Spec.members[turn.box].role).\(turn.turn)"
     }
 }
+
+/// Each owned holder's first start for each configuration, by its system (`_OwnedHolding.start`).
+private let _ownedStarts = Locked<[ObjectIdentifier: any Sendable]>([:])
 
 /// Runs one step the struct takes in place: its answer, false when a `#when` refused it before any write, nil when the
 /// step is not in place.

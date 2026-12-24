@@ -74,18 +74,8 @@ extension SystemMachine {
         let log = _AuthoredEffectLog()
         /// Runs `body` with the step's requests in `log`, and gives the outputs that leave the model.
         func step(_ body: () throws -> Bool?) throws -> (ran: Bool?, outputs: [Spec.Output]) {
-            // A step that is refused or fails leaves the struct as it found it, even after a write: the check has no
-            // half step (soundness review R5, R6).
-            let before = model
-            let ran: Bool?
-            do {
-                ran = try _AuthoredEffectLog.$current.withValue(log) { try body() }
-                if let failure = log.takeFailure() { throw failure }
-            } catch {
-                model = before
-                throw error
-            }
-            if ran == false { model = before }
+            let ran = try _AuthoredEffectLog.$current.withValue(log) { try body() }
+            if let failure = log.takeFailure() { throw failure }
             // The model's own outputs wait in its struct; a member's go to the model's `@Outputs` method.
             let (mark, said) = Spec._said(&model)
             let made = log.takeRequests().map { (mark: $0.requester, request: $0.output) }

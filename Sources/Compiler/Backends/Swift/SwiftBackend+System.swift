@@ -726,6 +726,14 @@ extension SwiftBackend {
             }
 
             \(direct)
+            \(system.holdsOnlyOwned ? """
+                // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
+                @_documentation(visibility: internal)
+                public static func _authoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Model)
+                    -> SwiftTLA.TLAValue.BooleanLiteralType? {
+                    _model._swiftTLAAuthoredTurn(_number)
+                }
+                """ : "")
         }
         """
     }
@@ -1017,6 +1025,18 @@ extension SwiftBackend {
             }
             """
         let take = cases.take.isEmpty ? "" : "if let _ran = _swiftTLATakeInPlace(_turn) { return _ran }"
+        // Its turn `number` as its holder numbers it, which is its own numbering: nil when the turn is not in place.
+        let authoredTurn = cases.take.isEmpty ? """
+            @_documentation(visibility: internal)
+            public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
+                -> SwiftTLA.TLAValue.BooleanLiteralType? { nil }
+            """ : """
+            @_documentation(visibility: internal)
+            public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
+                -> SwiftTLA.TLAValue.BooleanLiteralType? {
+                _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+            }
+            """
         // The model takes no input while one of its members can take a turn, as the system machine refuses it
         // (`SystemMachine.steps`). Whoever runs it keeps to that (`_inputsWaitForIdle`), so the step does not look.
         let apply = cases.apply.isEmpty ? "" : """
@@ -1051,6 +1071,7 @@ extension SwiftBackend {
                 for _turn in Self._swiftTLATurns { try _visit(_turn) }
             }
             \(inPlaceTurn)
+            \(authoredTurn)
             @_documentation(visibility: internal)
             public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType { true }
             @_documentation(visibility: internal)
