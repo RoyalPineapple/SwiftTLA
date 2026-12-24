@@ -601,7 +601,8 @@ package enum ValidationEvidenceComparison {
                 let label: String
                 if producer == 1 {
                     if unnamedActions, includeSourceNames {
-                        guard name == unnamedActionLabel, location.isEmpty || location.hasPrefix("<Next line ") else {
+                        let nextName = PortCatalog.current.referenceNextNames[caseID] ?? unnamedActionLabel
+                        guard name == nextName, location.isEmpty || location.hasPrefix("<\(nextName) line ") else {
                             throw ValidationEvidenceComparisonError.invalidEvidence(
                                 "named action \(name) in a reference listed as unnamed")
                         }

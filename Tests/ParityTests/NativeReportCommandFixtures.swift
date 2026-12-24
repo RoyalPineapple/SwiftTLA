@@ -25,7 +25,7 @@ let nativeReportCommandCatalog = withPublishedPorts {
         referenceRecords: ports.referenceRecords, referenceTuples: ports.referenceTuples,
         referenceConstants: ports.referenceConstants, referenceVariants: ports.referenceVariants,
         referenceValues: ports.referenceValues, referenceCounters: ports.referenceCounters,
-        unnamedReferenceActions: ports.unnamedReferenceActions)
+        unnamedReferenceActions: ports.unnamedReferenceActions, referenceNextNames: ports.referenceNextNames)
 }
 
 extension ReportCommandClock {
