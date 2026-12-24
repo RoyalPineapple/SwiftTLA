@@ -540,14 +540,21 @@ struct Replay {
                 try Self._authoredModel(_execution)
             }
         }
+        /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
+        @_documentation(visibility: internal)
+        public static func _sentByHolder(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch action {
+            case .replay:
+                return true
+            default:
+                return false
+            }
+        }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<Replay>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .replay(trace: let ___binder_4_1_5_0_4_0_1_0_s0_0):
-            guard SwiftTLA._authoredDomain([] as [Trace]).contains(___binder_4_1_5_0_4_0_1_0_s0_0) else {
-            SwiftTLA._noteRefusal("__binder_4_1_5_0_4_0_1_0_s0 is not one of its @In values")
-            return []
-            }
+
             return try Self._visitSuccessors0(from: _execution, ___binder_4_1_5_0_4_0_1_0_s0_0: ___binder_4_1_5_0_4_0_1_0_s0_0, model: _loaded, checking: &context, visit)
             case .stepped(taken: let _taken_10):
                 let _model = try _loaded.get()
@@ -587,7 +594,7 @@ struct Replay {
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<Replay>, _ visit: (Action) throws -> Void) throws {
             let _model = try _loaded.get()
             do {
-                for ___binder_4_1_5_0_4_0_1_0_s0_0 in SwiftTLA._authoredDomain([] as [Trace]) {
+                for ___binder_4_1_5_0_4_0_1_0_s0_0 in ([] as [Trace]) {
                     try visit(.replay(trace: ___binder_4_1_5_0_4_0_1_0_s0_0))
                 }
             }
@@ -1147,6 +1154,11 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLASentByHolder: SwiftTLA.TLAValue.StringLiteralType? {
+        "Replay takes values only its holder sends (`replay`'s `trace`), so it is checked inside the model that holds it: check that model. To check Replay alone, give each such parameter the values to try with `@In(...)`."
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
         #if DEBUG
@@ -1154,7 +1166,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("3e4ba871762f01d027f7e49c1272f3c4560d14b2923f189a01d47a59b3a4ec34", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c3471c64459bfc5777fa04fa24d383d42ccb979758bded3d07cf37a9bfbb29f2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

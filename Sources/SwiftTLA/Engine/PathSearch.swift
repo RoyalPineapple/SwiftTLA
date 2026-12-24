@@ -1080,26 +1080,21 @@ struct PathSearch {
                 try Self._authoredModel(_execution)
             }
         }
+        /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
+        @_documentation(visibility: internal)
+        public static func _sentByHolder(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch action {
+            case .find:
+                return true
+            default:
+                return false
+            }
+        }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<PathSearch>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .find(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, from: let ___binder_4_1_16_0_4_0_1_1_s0_1, to: let ___binder_4_1_16_0_4_0_1_2_s0_2, within: let ___binder_4_1_16_0_4_0_1_3_s0_3):
-            guard SwiftTLA._authoredDomain([] as [StateGraph]).contains(___binder_4_1_16_0_4_0_1_0_s0_0) else {
-            SwiftTLA._noteRefusal("__binder_4_1_16_0_4_0_1_0_s0 is not one of its @In values")
-            return []
-            }
-            guard SwiftTLA._authoredDomain([] as [StateSet]).contains(___binder_4_1_16_0_4_0_1_1_s0_1) else {
-                SwiftTLA._noteRefusal("__binder_4_1_16_0_4_0_1_1_s0 is not one of its @In values")
-                return []
-            }
-            guard SwiftTLA._authoredDomain([] as [StateSet]).contains(___binder_4_1_16_0_4_0_1_2_s0_2) else {
-                SwiftTLA._noteRefusal("__binder_4_1_16_0_4_0_1_2_s0 is not one of its @In values")
-                return []
-            }
-            guard SwiftTLA._authoredDomain([] as [StateSet]).contains(___binder_4_1_16_0_4_0_1_3_s0_3) else {
-                SwiftTLA._noteRefusal("__binder_4_1_16_0_4_0_1_3_s0 is not one of its @In values")
-                return []
-            }
+
             return try Self._visitSuccessors0(from: _execution, ___binder_4_1_16_0_4_0_1_0_s0_0: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1: ___binder_4_1_16_0_4_0_1_1_s0_1, ___binder_4_1_16_0_4_0_1_2_s0_2: ___binder_4_1_16_0_4_0_1_2_s0_2, ___binder_4_1_16_0_4_0_1_3_s0_3: ___binder_4_1_16_0_4_0_1_3_s0_3, model: _loaded, checking: &context, visit)
             case .start:
 
@@ -1147,10 +1142,10 @@ struct PathSearch {
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<PathSearch>, _ visit: (Action) throws -> Void) throws {
 
             do {
-                for ___binder_4_1_16_0_4_0_1_0_s0_0 in SwiftTLA._authoredDomain([] as [StateGraph]) {
-                    for ___binder_4_1_16_0_4_0_1_1_s0_1 in SwiftTLA._authoredDomain([] as [StateSet]) {
-                        for ___binder_4_1_16_0_4_0_1_2_s0_2 in SwiftTLA._authoredDomain([] as [StateSet]) {
-                            for ___binder_4_1_16_0_4_0_1_3_s0_3 in SwiftTLA._authoredDomain([] as [StateSet]) {
+                for ___binder_4_1_16_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
+                    for ___binder_4_1_16_0_4_0_1_1_s0_1 in ([] as [StateSet]) {
+                        for ___binder_4_1_16_0_4_0_1_2_s0_2 in ([] as [StateSet]) {
+                            for ___binder_4_1_16_0_4_0_1_3_s0_3 in ([] as [StateSet]) {
                                 try visit(.find(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, from: ___binder_4_1_16_0_4_0_1_1_s0_1, to: ___binder_4_1_16_0_4_0_1_2_s0_2, within: ___binder_4_1_16_0_4_0_1_3_s0_3))
                             }
                         }
@@ -1884,6 +1879,11 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLASentByHolder: SwiftTLA.TLAValue.StringLiteralType? {
+        "PathSearch takes values only its holder sends (`find`'s `graph`, `find`'s `from`, `find`'s `to` and `find`'s `within`), so it is checked inside the model that holds it: check that model. To check PathSearch alone, give each such parameter the values to try with `@In(...)`."
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
         #if DEBUG
@@ -1891,7 +1891,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("22b7407537a34a246e3da5be64728e1003004397691a83fca082d8565cc7760b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("20b1ca11e8cbc469ec2b9c059d2f3860e64c702842885f26020bb15e695ea258", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
