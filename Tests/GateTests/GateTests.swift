@@ -45,6 +45,23 @@ import Testing
         }
         """
 
+    @Test func aTLANameMayStartWithADigit() throws {
+        let model = try Self.model("""
+            @TLAModel struct Example {
+                @TLAName("2avSent") private(set) var twoAVSent: Set<Int> = []
+                @TLAName("1cSend") @Action mutating func send() throws {
+                    try #when(twoAVSent.isEmpty)
+                    twoAVSent.insert(1)
+                }
+                @TLAName("2avBounded") @Invariant var bounded: Bool { twoAVSent.count <= 1 }
+            }
+            """)
+        let tla = try model.exported().tla
+        #expect(tla.contains("VARIABLE 2avSent"))
+        #expect(tla.contains("1cSend =="))
+        #expect(tla.contains("2avBounded =="))
+    }
+
     @Test func aKeywordFieldIsOneNameWithOrWithoutBackticks() throws {
         let model = try Self.model("""
             @TLAModel struct Example {

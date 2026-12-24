@@ -7,6 +7,15 @@ import Testing
 @testable import SwiftTLACompiler
 
 @Suite struct ParameterDeclarationNamesTests {
+    @Test("a TLA+ name is letters, digits and underscores with a letter somewhere, so it may start with a digit")
+    func digitLeadingNames() {
+        #expect(isTLADeclarationName("2avSent"))
+        #expect(isTLADeclarationName("1b"))
+        #expect(!isTLADeclarationName("2"))
+        #expect(!isTLADeclarationName("2-av"))
+        #expect(!isTLADeclarationName("IN"))
+    }
+
     @Test("exact upstream names survive configuration, execution and formal export")
     func exactNamesAcrossGeneratedMachine() throws {
         let configuration = UpstreamDeclarationNames.Configuration(writers: [1, 2])
