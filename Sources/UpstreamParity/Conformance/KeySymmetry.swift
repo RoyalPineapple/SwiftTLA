@@ -1,3 +1,5 @@
+import SwiftTLA
+
 extension TLAValue {
     /// Swaps that leave the configuration fixed form equivalence classes.
     /// Each permutation within one class is a composition of these swaps.
@@ -28,7 +30,7 @@ extension TLAValue {
         return classes.keys.sorted().compactMap { classes[$0] }.filter { $0.count > 1 }
     }
 
-    package static func renamingModelValues(_ value: TLAValue, names: [String: String]) -> TLAValue {
+    private static func renamingModelValues(_ value: TLAValue, names: [String: String]) -> TLAValue {
         guard !names.isEmpty else { return value }
         switch value {
         case .constant(let name): return .constant(names[name] ?? name)
