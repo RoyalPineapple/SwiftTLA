@@ -159,7 +159,7 @@ struct StmtReader {
         if item.item.is(ThrowStmtSyntax.self) {
             throw expressions.refuse(item, "An action says no with `try #when(condition)`; `throw` is not in the subset.")
         }
-        guard var expression else { throw expressions.refuse(item, "This kind of statement is not in the subset.") }
+        guard var expression else { throw expressions.refuse(item, Self.unsupported(item.item)) }
         if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
 
         if let macro = expression.as(MacroExpansionExprSyntax.self), macro.macroName.text == Vocabulary.when {
@@ -286,7 +286,39 @@ struct StmtReader {
                 throw error
             } catch { throw expressions.refuse(call, "This statement is not in the subset.") }
         }
-        throw expressions.refuse(item, "This kind of statement is not in the subset.")
+        throw expressions.refuse(item, Self.unsupported(item.item))
+    }
+
+    /// The refusal of a statement the subset does not read: what it is, and what to write instead.
+    static func unsupported(_ statement: some SyntaxProtocol) -> String {
+        let syntax = Syntax(statement)
+        if syntax.is(ForStmtSyntax.self) {
+            return "A `for` loop is not in the subset here. Give the whole new value at once, such as "
+                + "`stock = stock.mapValues { $0 + 1 }`, or test every element with `allSatisfy` or `contains(where:)`."
+        }
+        if syntax.is(WhileStmtSyntax.self) || syntax.is(RepeatStmtSyntax.self) {
+            return "A loop is not in the subset here. A step runs once; to repeat a step, loop in a `@Process`."
+        }
+        if syntax.is(ReturnStmtSyntax.self) {
+            return "An early `return` is not in the subset here. Put the rest of the step in an `if` or `switch` branch."
+        }
+        if let check = syntax.as(GuardStmtSyntax.self) {
+            let binds = check.conditions.contains { !$0.condition.is(ExprSyntax.self) }
+            return binds
+                ? "`guard let` and `guard case` are not in the subset. Write a `switch` over the value, with "
+                    + "`default: try #when(false, \"reason\")` for the cases that say no."
+                : "A step says no with `try #when(condition)`, before its first change."
+        }
+        if syntax.is(DeferStmtSyntax.self) { return "`defer` is not in the subset." }
+        if syntax.is(DoStmtSyntax.self) { return "`do` is not in the subset here. A step says no with `try #when(condition)`." }
+        let expression = syntax.as(ExpressionStmtSyntax.self)?.expression ?? syntax.as(ExprSyntax.self)
+        if let call = expression?.as(FunctionCallExprSyntax.self), let name = call.calledExpression.as(DeclReferenceExprSyntax.self) {
+            return "`\(name.baseName.text)` is not a helper of this model. The model calls helpers declared in its own struct body."
+        }
+        if let expression, expression.description.contains("?.") {
+            return "Optional chaining (`?.`) is not in the subset. Test for a value with `if let`, then use it."
+        }
+        return "This statement is not in the subset."
     }
 
     private func choice(
@@ -357,7 +389,11 @@ struct StmtReader {
                 throw error
             } catch { throw expressions.refuse(binding, "This `if let` is not in the subset.") }
         default:
-            throw expressions.refuse(only, "This kind of condition is not in the subset.")
+            if case .matchingPattern = only.condition {
+                throw expressions.refuse(only, "`if case` is not in the subset. Write a `switch` over the value, with `default: break` "
+                    + "for the other cases.")
+            }
+            throw expressions.refuse(only, "This condition is not in the subset. A condition is a Bool or `let name = optional`.")
         }
     }
 
