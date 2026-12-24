@@ -5,11 +5,11 @@ import Testing
 /// the same edges with the same step names, each state compared value for value in the export's layout.
 @Suite("The composer of linked models explores TLC's graph of each linked shape")
 struct LinkedCompositionGraphTests {
-    /// Every T_L1, WL_L1 and AW shape: each top with each of the fifteen members. The list in
+    /// Every T_L1, WL_L1, WO_L1 and AW shape: each top with each of the fifteen members. The list in
     /// Tests/CompositionShapeTests/shapes.json gives the AW shapes but AW_NNN and AW_PNN the gap
     /// `awaitedActionOfModelWithMembers`, and the shapes with P_O members `ownProcessBesideOwnedMember` (the macro's
     /// gaps, not the composer's); TLC's graphs of their exports are here all the same.
-    static let shapes = ["T_L1", "WL_L1", "AW"].flatMap { top in
+    static let shapes = ["T_L1", "WL_L1", "WO_L1", "AW"].flatMap { top in
         LinkedShapes.variants.keys.sorted().map { "\(top)_\($0)" }
     }
 

@@ -314,6 +314,62 @@ struct Holder<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
     }
 }
 
+/// WO_L1_xyz: `@Owned private(set) var p = P_WO_L1_xyz()`, `@Fair @Action ring() { try #when(!sent); try p.ring();
+/// sent = true }`, `@Outputs(of: \Self.p) parentSaid(.heard) { heard = true }`. p is part of the wrapper's value: its
+/// steps are the wrapper's, its outputs go to `parentSaid` in the same step, and what it sends on its links the wrapper
+/// sends. So the wrapper's inputs and ports are p's, and nothing leaves by the wrapper's own outputs.
+struct OwnedWrapper<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
+    typealias Input = HolderInput
+    typealias Said = HolderSaid
+    private(set) var p = Holder<Shape>()
+    private(set) var heard = false
+    private(set) var sent = false
+    var _said: [HolderSaid] = []
+
+    mutating func parentSaid(_ output: Heard) {
+        switch output {
+        case .heard: heard = true
+        }
+    }
+    /// Takes what p said: its outputs go to `parentSaid`, its sends are the wrapper's.
+    mutating func drainP() {
+        for said in p._said {
+            switch said {
+            case .output(let heard): parentSaid(heard)
+            case .member: _said.append(said)
+            }
+        }
+        p._said.removeAll()
+    }
+
+    func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
+    static var _strong: Bool { false }
+    static func _sends(_ turn: Never) -> LinkSlots {}
+    static func _sends(_ input: HolderInput) -> LinkSlots {
+        switch input {
+        case .ring: LinkSlots([0, 1])
+        case .m, .svc: .none
+        }
+    }
+    static func _port(_ said: HolderSaid) -> Int { Holder<Shape>._port(said) }
+    mutating func _take(_ turn: Never) -> Bool {}
+    mutating func _apply(_ input: HolderInput) -> Bool {
+        switch input {
+        case .ring:
+            guard !sent else { return false }
+            var held = p
+            guard held._apply(.ring) else { return false }
+            p = held
+            sent = true
+        case .m, .svc:
+            guard p._apply(input) else { return false }
+        }
+        drainP()
+        return true
+    }
+    var tlaValue: TLAValue { .record(["p": p.tlaValue, "heard": .bool(heard), "sent": .bool(sent)]) }
+}
+
 /// WL_L1_xyz: `@Linked var p = P_WL_L1_xyz()`, `@Fair @Action ring() { try #when(!sent); try $p.send(.ring); sent = true }`,
 /// `@Outputs(of: \Self.$p) parentSaid(.heard) { heard = true }`. No outputs, so its one port is `p`'s inbox.
 struct Wrapper: _LinkedModel, Hashable, TLAValueConvertible {

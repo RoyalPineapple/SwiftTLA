@@ -70,12 +70,12 @@ struct ShapeSystem {
 
     @discardableResult
     mutating func link<Model: _LinkedModel & Hashable & TLAValueConvertible>(
-        _ model: Model, role: String, heldBy holder: Int, capacity: Int = 1, outputsHandler: String,
-        ports: [ShapePort<Model._Said>]
+        _ model: Model, role: String, heldBy holder: Int, within: [String] = [], capacity: Int = 1,
+        outputsHandler: String, ports: [ShapePort<Model._Said>]
     ) -> Int where Model._Input: Hashable & TLAValueConvertible {
         runners.append(Self.runner(model, inputs: [], ports: ports))
-        return composition.link(model, role: role, heldBy: holder, capacity: capacity, outputsHandler: outputsHandler,
-                                ports: ports.map(\.composed))
+        return composition.link(model, role: role, heldBy: holder, within: within, capacity: capacity,
+                                outputsHandler: outputsHandler, ports: ports.map(\.composed))
     }
 
     /// A member's actor. Its deliveries are, first, the top's inputs (the app's calls, each made once before the
