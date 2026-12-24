@@ -497,7 +497,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     needs: changes
-    if: false  # TRIAL ONLY: keep the macOS queue free for real PRs
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
     runs-on: xcode-27
     timeout-minutes: 150
     steps:
