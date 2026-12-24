@@ -402,8 +402,8 @@ struct TwoRingCascade {
 
     @Action mutating func press() throws {
         let accepted = try #oneOf(0...1)
-        try bell.press()
         try #when(accepted == 1)
+        try bell.press()
     }
 
     @Outputs(of: \Self.bell)
