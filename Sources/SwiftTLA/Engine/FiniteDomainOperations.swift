@@ -1424,6 +1424,36 @@ package struct FiniteDomainOperations {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin = _input {
+                try SwiftTLA._authoredStep(_model.`begin`())
+                return true
+            }
+            if case .enumerate = _input {
+                try SwiftTLA._authoredStep(_model.`enumerate`())
+                return true
+            }
+            if case .finishEnumeration = _input {
+                try SwiftTLA._authoredStep(_model.`finishEnumeration`())
+                return true
+            }
+            if case .draw(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`draw`(choice: _0))
+                return true
+            }
+            if case .finishSample = _input {
+                try SwiftTLA._authoredStep(_model.`finishSample`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1727,7 +1757,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("f97b29ab2c3a1ec63a98feb32ee9c837503f528b010ecaa8aab82f6e8a55bea3", _build, [])
+        return ("64fb4444b6920637bd07eab3dc142a798d868529186429dc97a4bd05dc63fb7d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

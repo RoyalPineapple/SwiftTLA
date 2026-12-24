@@ -1437,7 +1437,7 @@ struct CallRouting {
     public typealias _Input = Machine.Action
 
     @_documentation(visibility: internal)
-    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+    public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
     public typealias _Said = _SwiftTLASystem.Output
@@ -1471,14 +1471,41 @@ struct CallRouting {
         }
     }
 
+    /// The model's turns, each with the member box and member turn that take it: worked out once, since a
+    /// holder of owned members has the same turns in every state.
+    private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
+
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        try SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns(of: self, _visit)
+        for _turn in Self._swiftTLATurns {
+            try _visit(_turn)
+        }
+    }
+
+    private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        SwiftTLA._stepInPlace {
+            switch _turn.box {
+            case 1:
+                return try CallSlot.Machine._authoredTurn(_turn.turn, on: &self.`first`)
+            case 2:
+                return try CallSlot.Machine._authoredTurn(_turn.turn, on: &self.`second`)
+            default:
+                return nil
+            }
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     @_documentation(visibility: internal)
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.take(_turn, on: &self) else {
+        if let _ran = _swiftTLATakeInPlace(_turn) {
+            return _ran
+        }
+        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.take(_turn.number, on: &self) else {
             return false
         }
         _said.append(contentsOf: _outputs)
@@ -1487,6 +1514,7 @@ struct CallRouting {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
         guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.apply(_input, on: &self) else {
             return false
         }
@@ -1514,7 +1542,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("fc72d30455e80f586ee29b23515af21b5c9f0f6986dc321842609b4c07416cc6", _build, [CallSlot.self, CallSlot.self])
+        return ("11a90e8ceeee3445adf8445222999e1751ac95d962c31a40d63f5c71ac57a245", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

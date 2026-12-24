@@ -1595,6 +1595,36 @@ package struct LassoCandidateControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .advanceRoot = _input {
+                try SwiftTLA._authoredStep(_model.`advanceRoot`())
+                return true
+            }
+            if case .answerCycle(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerCycle`(found: _0))
+                return true
+            }
+            if case .answerPrefix(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerPrefix`(found: _0))
+                return true
+            }
+            if case .answerContinuation(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerContinuation`(found: _0))
+                return true
+            }
+            if case .advancePrefix = _input {
+                try SwiftTLA._authoredStep(_model.`advancePrefix`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1895,7 +1925,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("89fe1143448d36525683951d1a0bc0cd7bc50668759c51f38778707452d5ffb2", _build, [])
+        return ("2f27b3458635dbca0dcfe5d553c78ad9efcc8b2a4016502b6df0ac631b030057", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
