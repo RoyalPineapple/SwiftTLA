@@ -409,7 +409,8 @@ extension SwiftEmitter {
         let cases = model.inputActions.map { "case .\($0.action.swiftIdentifier): return true" }
         let match = cases.isEmpty ? "false" : "switch action {\n" + cases.joined(separator: "\n") + "\ndefault: return false\n}"
         return """
-        private static func _isInput(_ action: Action) -> \(nativeBoolType) {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> \(nativeBoolType) {
             \(match)
         }
         @_documentation(visibility: internal)
