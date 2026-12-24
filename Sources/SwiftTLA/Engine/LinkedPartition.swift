@@ -1053,6 +1053,24 @@ package struct LinkedPartition {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .classify = _input {
+                try SwiftTLA._authoredStep(_model.`classify`())
+                return true
+            }
+            if case .finishRound = _input {
+                try SwiftTLA._authoredStep(_model.`finishRound`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1377,6 +1395,10 @@ package struct LinkedPartition {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1402,29 +1424,6 @@ package struct LinkedPartition {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validGraph", .assumption, holds: {
-                    $0.`validGraph`
-                }),
-            SwiftTLA._LinkedClaim("phaseMatchesRows", .invariant, holds: {
-                    $0.`phaseMatchesRows`
-                }),
-            SwiftTLA._LinkedClaim("stable", .invariant, holds: {
-                    $0.`stable`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`blocks`), Swift.AnyHashable(self.`next`), Swift.AnyHashable(self.`representatives`), Swift.AnyHashable(self.`pc`), Swift.AnyHashable(self.`observations`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`labels`), Swift.AnyHashable(self.`targets`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1467,7 +1466,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("2dbbcd695d9f0d8749c1deb689c077c59294987fbe246047efa7f8fd21ff6303", _build, [])
+        return ("fe95c7d90bf12cdf5b365a378c944f393e0a576299c33ce5497c682ac6d7f15c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1496,18 +1495,6 @@ package struct LinkedPartition {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LinkedPartition", "b148b142d4d4f58c")
-    }
-
-    func _swiftTLAChecks_classify() throws {
-        try SwiftTLA._when(pc == .classify, "pc == .classify does not hold")
-    }
-
-    func _swiftTLAChecks_finishRound() throws {
-        try SwiftTLA._when(pc == .finishRound, "pc == .finishRound does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(pc == .done, "pc == .done does not hold")
     }
 }
 

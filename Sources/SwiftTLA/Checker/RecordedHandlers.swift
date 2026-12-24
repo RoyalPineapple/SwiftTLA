@@ -113,7 +113,7 @@ extension SystemMachine: RecordedSystem {
         guard let (index, input) = selected else { return [] }
         if let own = input as? Spec.OwnAction, Spec._insideAction(action) == nil {
             return try inlineHandlers(action, snapshot.queues, after) {
-                try Spec.perform(own, moving: Spec.movedChecks(of: own).count, on: &$0)
+                try Spec.perform(own, on: &$0)
             }
         }
         guard let site = Spec._outputSites.first(where: { $0.sender == index }),
@@ -150,7 +150,7 @@ extension SystemMachine: RecordedSystem {
             observed = ObservedOutputs()
             let taken = observed.taken
             try ObservedOutputs.$current.withValue(observed) {
-                try _TakenOutputs.$observer.withValue({ output, requester in
+                try _TakenOutputs.watching({ output, requester in
                     taken.withLock { $0.append(_AuthoredRequest(requester: requester, output: output)) }
                 }) { try body(&model) }
             }

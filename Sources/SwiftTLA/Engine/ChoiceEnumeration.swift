@@ -1213,6 +1213,24 @@ package struct ChoiceEnumeration {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .ask = _input {
+                try SwiftTLA._authoredStep(_model.`ask`())
+                return true
+            }
+            if case .endRun = _input {
+                try SwiftTLA._authoredStep(_model.`endRun`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1393,6 +1411,10 @@ package struct ChoiceEnumeration {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1418,35 +1440,6 @@ package struct ChoiceEnumeration {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("scriptNamesOfferedValues", .invariant, holds: {
-                    $0.`scriptNamesOfferedValues`
-                }),
-            SwiftTLA._LinkedClaim("cachedOrdersFollowTheScript", .invariant, holds: {
-                    $0.`cachedOrdersFollowTheScript`
-                }),
-            SwiftTLA._LinkedClaim("noCombinationRunsTwice", .invariant, holds: {
-                    $0.`noCombinationRunsTwice`
-                }),
-            SwiftTLA._LinkedClaim("everyCombinationRuns", .invariant, holds: {
-                    $0.`everyCombinationRuns`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`script`), Swift.AnyHashable(self.`taken`), Swift.AnyHashable(self.`sizes`), Swift.AnyHashable(self.`orderCount`), Swift.AnyHashable(self.`orderNodes`), Swift.AnyHashable(self.`node`), Swift.AnyHashable(self.`ended`), Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`offered`), Swift.AnyHashable(self.`first`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1491,7 +1484,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("69bcb4a1f8567a698a392db271556b03fe60e0c3f3b86549f890177e4de38478", _build, [])
+        return ("5d31b23c57a3d1856ad87fd853417b15333e767dd4e8e62c9230b9ea08cf4b59", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1520,18 +1513,6 @@ package struct ChoiceEnumeration {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ChoiceEnumeration", "13179eeb8d17a58a")
-    }
-
-    func _swiftTLAChecks_ask() throws {
-        try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]), "phase == .running && Self.offersChoice(count: offered[node - 1]) does not hold")
-    }
-
-    func _swiftTLAChecks_endRun() throws {
-        try SwiftTLA._when(phase == .running && offered[node - 1] == 0, "phase == .running && offered[node - 1] == 0 does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

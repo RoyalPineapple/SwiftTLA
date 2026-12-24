@@ -1272,6 +1272,24 @@ package struct OutcomeDispatch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .visit(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`visit`(succeeds: _0))
+                return true
+            }
+            if case .finish = _input {
+                try SwiftTLA._authoredStep(_model.`finish`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1513,6 +1531,10 @@ package struct OutcomeDispatch {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1538,41 +1560,6 @@ package struct OutcomeDispatch {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validAlternatives", .assumption, holds: {
-                    $0.`validAlternatives`
-                }),
-            SwiftTLA._LinkedClaim("saturatedCountIsCorrect", .invariant, holds: {
-                    $0.`saturatedCountIsCorrect`
-                }),
-            SwiftTLA._LinkedClaim("firstFailureWasVisited", .invariant, holds: {
-                    $0.`firstFailureWasVisited`
-                }),
-            SwiftTLA._LinkedClaim("visitsEveryAlternativeBeforeFinishing", .invariant, holds: {
-                    $0.`visitsEveryAlternativeBeforeFinishing`
-                }),
-            SwiftTLA._LinkedClaim("failuresPrecedeAllSuccesses", .invariant, holds: {
-                    $0.`failuresPrecedeAllSuccesses`
-                }),
-            SwiftTLA._LinkedClaim("onlyOneSuccessIsSelected", .invariant, holds: {
-                    $0.`onlyOneSuccessIsSelected`
-                }),
-            SwiftTLA._LinkedClaim("emptyOrAmbiguousAreDistinguished", .invariant, holds: {
-                    $0.`emptyOrAmbiguousAreDistinguished`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`visited`), Swift.AnyHashable(self.`observations`), Swift.AnyHashable(self.`successes`), Swift.AnyHashable(self.`failures`), Swift.AnyHashable(self.`firstFailure`), Swift.AnyHashable(self.`outcome`), Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`alternatives`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1612,7 +1599,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("c9abe6e96e7f331e497cc05835ab043f9ce946d2af2db198d231aa346b3b6552", _build, [])
+        return ("ab09e38ecbf992296701f108a6233112f58e06b0c2876782b67cb566b40be5ab", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1641,18 +1628,6 @@ package struct OutcomeDispatch {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("OutcomeDispatch", "72b682f426b833b8")
-    }
-
-    func _swiftTLAChecks_visit(succeeds: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .visiting && visited < alternatives, "phase == .visiting && visited < alternatives does not hold")
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(phase == .visiting && visited == alternatives, "phase == .visiting && visited == alternatives does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

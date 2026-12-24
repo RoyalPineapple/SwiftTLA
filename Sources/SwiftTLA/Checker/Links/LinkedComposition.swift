@@ -75,6 +75,8 @@ struct LinkedMember {
     var claims: [LinkedMemberClaim] = []
     /// Whether every process of a value of the member has finished (`_LinkedComposable._finished`).
     var finished: (AnyHashable) -> Bool = { _ in true }
+    /// Whether the member takes no input while one of its turns can run (`_LinkedModel._inputsWaitForIdle`).
+    let waitsForIdle: Bool
 
     init<Model: _LinkedModel & Hashable & TLAValueConvertible>(
         _ model: Model, role: String?, holder: Int?, within: [String] = [], capacity: Int, outputsHandler: String?,
@@ -126,6 +128,7 @@ struct LinkedMember {
         formal = { (typed($0) as Model).tlaValue }
         inputFormal = { (typed($0) as Model._Input).tlaValue }
         inputName = { "\(typed($0) as Model._Input)" }
+        waitsForIdle = Model._inputsWaitForIdle
     }
 }
 
@@ -228,22 +231,26 @@ struct LinkedComposition {
     /// its receiver refused.
     func successors(of state: LinkedState, refused: inout [Int]) -> [(step: String, to: LinkedState)] {
         var result: [(String, LinkedState)] = []
+        // The members with a turn that can run: one that waits for idle takes no input in this state.
+        var busy = Set<Int>()
         for (number, member) in members.enumerated() {
             for turn in member.turns(state.values[number]) {
                 guard roomy(state, member: number, sends: turn.sends, popping: nil), let taken = turn.take() else {
                     continue
                 }
+                busy.insert(number)
                 result.append((label(path(of: number), turn.name), after(state, member: number, taken, popping: nil)))
             }
         }
+        func waiting(_ member: Int) -> Bool { members[member].waitsForIdle && busy.contains(member) }
         let top = members[0]
-        for input in inputs {
+        for input in inputs where !waiting(0) {
             guard roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil),
                   let taken = top.apply(state.values[0], input) else { continue }
             result.append((top.inputName(input), after(state, member: 0, taken, popping: nil)))
         }
         for (box, queue) in state.queues.enumerated() {
-            guard let front = queue.first else { continue }
+            guard let front = queue.first, !waiting(front.receiver) else { continue }
             let receiver = members[front.receiver]
             guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box)
             else { continue }

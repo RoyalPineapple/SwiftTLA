@@ -1091,6 +1091,24 @@ struct LevelCompletion {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .reserve(let _0, let _1) = _input {
+                try SwiftTLA._authoredStep(_model.`reserve`(source: _0, target: _1))
+                return true
+            }
+            if case .complete(let _0, let _1) = _input {
+                try SwiftTLA._authoredStep(_model.`complete`(source: _0, violation: _1))
+                return true
+            }
+            if case .publish = _input {
+                try SwiftTLA._authoredStep(_model.`publish`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1254,6 +1272,10 @@ struct LevelCompletion {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1279,35 +1301,6 @@ struct LevelCompletion {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("noEarlyPublication", .invariant, holds: {
-                    $0.`noEarlyPublication`
-                }),
-            SwiftTLA._LinkedClaim("earliestFailureWins", .invariant, holds: {
-                    $0.`earliestFailureWins`
-                }),
-            SwiftTLA._LinkedClaim("sharedTargetKeepsBothEdges", .invariant, holds: {
-                    $0.`sharedTargetKeepsBothEdges`
-                }),
-            SwiftTLA._LinkedClaim("distinctTargetsExhaustOneSlot", .invariant, holds: {
-                    $0.`distinctTargetsExhaustOneSlot`
-                }),
-            SwiftTLA._LinkedClaim("laterSourceReservedFirst", .reachable, holds: {
-                    $0.`laterSourceReservedFirst`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self.`firstWriter`), Swift.AnyHashable(self.`returned`), Swift.AnyHashable(self.`failed`), Swift.AnyHashable(self.`published`), Swift.AnyHashable(self.`winner`), Swift.AnyHashable(self.`parent`), Swift.AnyHashable(self.`edges`), Swift.AnyHashable(self.`limited`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1371,7 +1364,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("3dbf8e8eaa18eb05c0586f3b0adfe7c251688a6a199ca4e2a8182c2986dd90ca", _build, [])
+        return ("5280906af3112acf3aee33d014d3c8c237681c5087d196e29a3109e40f6c549b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1400,20 +1393,6 @@ struct LevelCompletion {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LevelCompletion", "2515557be6a156ff")
-    }
-
-    func _swiftTLAChecks_reserve(source: @autoclosure () -> Int, target: @autoclosure () -> Int) throws {
-        let source = source()
-        try SwiftTLA._when(targets[source - 1] == 0, "targets[source - 1] == 0 does not hold")
-    }
-
-    func _swiftTLAChecks_complete(source: @autoclosure () -> Int, violation: @autoclosure () -> Bool) throws {
-        let source = source()
-        try SwiftTLA._when(targets[source - 1] != 0 && !returned[source - 1], "targets[source - 1] != 0 && !returned[source - 1] does not hold")
-    }
-
-    func _swiftTLAChecks_publish() throws {
-        try SwiftTLA._when(!published && returned[0] && returned[1], "!published && returned[0] && returned[1] does not hold")
     }
 }
 

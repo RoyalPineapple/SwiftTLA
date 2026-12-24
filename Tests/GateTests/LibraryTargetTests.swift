@@ -87,7 +87,8 @@ struct LibraryTargetTests {
         #expect(model.name.swift == "AccessoryResetPair")
         let exported = try model.exported()
         #expect(exported.tla.contains("ResetPolicy_accepts"))
-        #expect(exported.tla.contains("connect ==\n    /\\ ~accessory.connected\n    /\\ hub.powered"))
+        // The accessory's check, then its request, which the hub accepts only with power: in the order written.
+        #expect(exported.tla.contains("/\\ ~accessory.connected\n    /\\ LET output3 == [requestLink |-> <<>>] IN hub.powered"))
         #expect(exported.configuration.contains("INVARIANT installedNoticeKeepsAccessorySafe"))
         let missing = Gate.check(sources: [pair])
         #expect(missing.diagnostics.first?.message.contains("AccessoryPolicy") == true)

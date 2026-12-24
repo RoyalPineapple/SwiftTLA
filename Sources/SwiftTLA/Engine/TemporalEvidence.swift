@@ -1205,6 +1205,20 @@ package struct TemporalEvidence {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .decide = _input {
+                try SwiftTLA._authoredStep(_model.`decide`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1473,6 +1487,10 @@ package struct TemporalEvidence {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1498,35 +1516,6 @@ package struct TemporalEvidence {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("missingGoalRespectsSearchScope", .invariant, holds: {
-                    $0.`missingGoalRespectsSearchScope`
-                }),
-            SwiftTLA._LinkedClaim("traversalPrecludesGraphAnalysis", .invariant, holds: {
-                    $0.`traversalPrecludesGraphAnalysis`
-                }),
-            SwiftTLA._LinkedClaim("shortestConcreteBoundaryIsRetained", .invariant, holds: {
-                    $0.`shortestConcreteBoundaryIsRetained`
-                }),
-            SwiftTLA._LinkedClaim("omittedSnapshotsWithholdProof", .invariant, holds: {
-                    $0.`omittedSnapshotsWithholdProof`
-                }),
-            SwiftTLA._LinkedClaim("requiredIdentityMustBePresent", .invariant, holds: {
-                    $0.`requiredIdentityMustBePresent`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`missing`), Swift.AnyHashable(self.`request`), Swift.AnyHashable(self.`decision`), Swift.AnyHashable(self.`validIdentity`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`traversal`), Swift.AnyHashable(self.`viewOmitted`), Swift.AnyHashable(self.`fingerprintOmitted`), Swift.AnyHashable(self.`hasBoundary`), Swift.AnyHashable(self.`boundaryLength`), Swift.AnyHashable(self.`hasRetainedSafety`), Swift.AnyHashable(self.`retainedLength`), Swift.AnyHashable(self.`satisfiedOrVacuous`), Swift.AnyHashable(self.`requiresIdentity`), Swift.AnyHashable(self.`identityAvailable`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1558,7 +1547,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("a5b146910551deb6c237d5a41cd1213e81b2ee9f0f64c175f634e5750ddeb4fd", _build, [])
+        return ("afeb1c209584f3b20f364dce22ee784a211c54f04f3869da919809ad42ffabeb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1587,14 +1576,6 @@ package struct TemporalEvidence {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("TemporalEvidence", "db77aab29b1cb83f")
-    }
-
-    func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished, "!finished does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

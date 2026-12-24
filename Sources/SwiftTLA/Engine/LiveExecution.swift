@@ -1343,6 +1343,28 @@ package struct LiveExecution {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`begin`(inDomain: _0))
+                return true
+            }
+            if case .commit = _input {
+                try SwiftTLA._authoredStep(_model.`commit`())
+                return true
+            }
+            if case .finish = _input {
+                try SwiftTLA._authoredStep(_model.`finish`())
+                return true
+            }
+            if case .fail = _input {
+                try SwiftTLA._authoredStep(_model.`fail`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1552,6 +1574,10 @@ package struct LiveExecution {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1577,44 +1603,6 @@ package struct LiveExecution {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validLimit", .assumption, holds: {
-                    $0.`validLimit`
-                }),
-            SwiftTLA._LinkedClaim("commitWithinBudget", .invariant, holds: {
-                    $0.`commitWithinBudget`
-                }),
-            SwiftTLA._LinkedClaim("failureBeforeCommitIsRecoverable", .invariant, holds: {
-                    $0.`failureBeforeCommitIsRecoverable`
-                }),
-            SwiftTLA._LinkedClaim("committedFailureStops", .invariant, holds: {
-                    $0.`committedFailureStops`
-                }),
-            SwiftTLA._LinkedClaim("stoppingIsPermanent", .invariant, holds: {
-                    $0.`stoppingIsPermanent`
-                }),
-            SwiftTLA._LinkedClaim("rejectsStoppedOrOutOfDomainInputs", .invariant, holds: {
-                    $0.`rejectsStoppedOrOutOfDomainInputs`
-                }),
-            SwiftTLA._LinkedClaim("rejectsClosedOrReentrantSessions", .invariant, holds: {
-                    $0.`rejectsClosedOrReentrantSessions`
-                }),
-            SwiftTLA._LinkedClaim("cancellationPrecedesBudget", .invariant, holds: {
-                    $0.`cancellationPrecedesBudget`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`committed`), Swift.AnyHashable(self.`failed`), Swift.AnyHashable(self.`everStopped`), Swift.AnyHashable(self.`stepLimit`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1654,7 +1642,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("74e9dbf7040eb7e27f125946be4cf27303e3ea847d75d2b175cbf7e39fedcad1", _build, [])
+        return ("0fc3165545563e042829cfaf0f2306a182bc0459e1291bde2a214c5000d2508c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1683,23 +1671,6 @@ package struct LiveExecution {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LiveExecution", "78398a0bf70c0352")
-    }
-
-    func _swiftTLAChecks_begin(inDomain: @autoclosure () -> Bool) throws {
-        let inDomain = inDomain()
-        try SwiftTLA._when(phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit, "phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit does not hold")
-    }
-
-    func _swiftTLAChecks_commit() throws {
-        try SwiftTLA._when(phase == .running && committed < stepLimit, "phase == .running && committed < stepLimit does not hold")
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(phase == .running, "phase == .running does not hold")
-    }
-
-    func _swiftTLAChecks_fail() throws {
-        try SwiftTLA._when(phase == .running, "phase == .running does not hold")
     }
 }
 

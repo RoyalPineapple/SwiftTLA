@@ -59,10 +59,11 @@ package struct FolkloreBroadcastModel {
 
         let missing = sent.subtracting(inboxes[process])
         let arrivals = try #oneOf(Set.all(subsetsOf: missing))
-        inboxes[process].formUnion(arrivals)
+        let inbox = inboxes[process].union(arrivals)
+        try #when(move != .accept || phase == .v1 || !inbox.isEmpty)
+        inboxes[process] = inbox
         switch move {
         case .accept:
-            try #when(phase == .v1 || !inboxes[process].isEmpty)
             phases[process] = .ac
             sent.insert(Message(sender: process, kind: MessageKind.echo))
         case .crash:

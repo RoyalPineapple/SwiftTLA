@@ -1595,6 +1595,36 @@ package struct LassoCandidateControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .advanceRoot = _input {
+                try SwiftTLA._authoredStep(_model.`advanceRoot`())
+                return true
+            }
+            if case .answerCycle(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerCycle`(found: _0))
+                return true
+            }
+            if case .answerPrefix(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerPrefix`(found: _0))
+                return true
+            }
+            if case .answerContinuation(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerContinuation`(found: _0))
+                return true
+            }
+            if case .advancePrefix = _input {
+                try SwiftTLA._authoredStep(_model.`advancePrefix`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1835,6 +1865,10 @@ package struct LassoCandidateControl {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1860,41 +1894,6 @@ package struct LassoCandidateControl {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validCounts", .assumption, holds: {
-                    $0.`validCounts`
-                }),
-            SwiftTLA._LinkedClaim("rootRequestsAreInOrder", .invariant, holds: {
-                    $0.`rootRequestsAreInOrder`
-                }),
-            SwiftTLA._LinkedClaim("prefixRequestsAreInOrder", .invariant, holds: {
-                    $0.`prefixRequestsAreInOrder`
-                }),
-            SwiftTLA._LinkedClaim("candidatesMatchSearchAnswers", .invariant, holds: {
-                    $0.`candidatesMatchSearchAnswers`
-                }),
-            SwiftTLA._LinkedClaim("everyCandidateHasAPrefix", .invariant, holds: {
-                    $0.`everyCandidateHasAPrefix`
-                }),
-            SwiftTLA._LinkedClaim("eligibilityHonorsRequirements", .invariant, holds: {
-                    $0.`eligibilityHonorsRequirements`
-                }),
-            SwiftTLA._LinkedClaim("finishedAnsweredEveryRoot", .invariant, holds: {
-                    $0.`finishedAnsweredEveryRoot`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`component`), Swift.AnyHashable(self.`root`), Swift.AnyHashable(self.`initial`), Swift.AnyHashable(self.`required`), Swift.AnyHashable(self.`cyclesAnswered`), Swift.AnyHashable(self.`prefixesAnswered`), Swift.AnyHashable(self.`producedCandidate`), Swift.AnyHashable(self.`candidateCount`), Swift.AnyHashable(self.`cycleFound`), Swift.AnyHashable(self.`prefixFound`), Swift.AnyHashable(self.`continuationFound`), Swift.AnyHashable(self.`continuationAnswered`), Swift.AnyHashable(self.`successfulAnswers`), Swift.AnyHashable(self.`componentSizes`), Swift.AnyHashable(self.`initialCount`), Swift.AnyHashable(self.`requiresPrefix`), Swift.AnyHashable(self.`requiredPrefixCount`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1926,7 +1925,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("ad5cf93d3266bc97f2ac4675abe06b7156bf81821cc8dc46dda2c18e96ed0918", _build, [])
+        return ("2f27b3458635dbca0dcfe5d553c78ad9efcc8b2a4016502b6df0ac631b030057", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1955,30 +1954,6 @@ package struct LassoCandidateControl {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LassoCandidateControl", "4e3b872ebf616bca")
-    }
-
-    func _swiftTLAChecks_advanceRoot() throws {
-        try SwiftTLA._when(phase == .advanceRoot, "phase == .advanceRoot does not hold")
-    }
-
-    func _swiftTLAChecks_answerCycle(found: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .cycle, "phase == .cycle does not hold")
-    }
-
-    func _swiftTLAChecks_answerPrefix(found: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .directPrefix || phase == .prefixToRequired, "phase == .directPrefix || phase == .prefixToRequired does not hold")
-    }
-
-    func _swiftTLAChecks_answerContinuation(found: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .continuation, "phase == .continuation does not hold")
-    }
-
-    func _swiftTLAChecks_advancePrefix() throws {
-        try SwiftTLA._when(phase == .advancePrefix, "phase == .advancePrefix does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

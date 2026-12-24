@@ -1418,6 +1418,28 @@ package struct ComponentPruning {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .partitioned(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`partitioned`(count: _0))
+                return true
+            }
+            if case .advance = _input {
+                try SwiftTLA._authoredStep(_model.`advance`())
+                return true
+            }
+            if case .classify(let _0, let _1, let _2) = _input {
+                try SwiftTLA._authoredStep(_model.`classify`(size: _0, verdict: _1, remaining: _2))
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1653,6 +1675,10 @@ package struct ComponentPruning {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1678,35 +1704,6 @@ package struct ComponentPruning {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validNodes", .assumption, holds: {
-                    $0.`validNodes`
-                }),
-            SwiftTLA._LinkedClaim("framesAreConsistent", .invariant, holds: {
-                    $0.`framesAreConsistent`
-                }),
-            SwiftTLA._LinkedClaim("classificationMatchesObservation", .invariant, holds: {
-                    $0.`classificationMatchesObservation`
-                }),
-            SwiftTLA._LinkedClaim("classificationsConsumeNodes", .invariant, holds: {
-                    $0.`classificationsConsumeNodes`
-                }),
-            SwiftTLA._LinkedClaim("finishedHasNoPendingComponents", .invariant, holds: {
-                    $0.`finishedHasNoPendingComponents`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`requested`), Swift.AnyHashable(self.`budget`), Swift.AnyHashable(self.`pending`), Swift.AnyHashable(self.`position`), Swift.AnyHashable(self.`partitionCounts`), Swift.AnyHashable(self.`lastVerdict`), Swift.AnyHashable(self.`lastRemaining`), Swift.AnyHashable(self.`reductionPending`), Swift.AnyHashable(self.`classified`), Swift.AnyHashable(self.`accepted`), Swift.AnyHashable(self.`fairCount`), Swift.AnyHashable(self.`rejectedCount`), Swift.AnyHashable(self.`nodeCount`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1779,7 +1776,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("635835795d9bd039867bc39c26f8957d17b80b3e960833c759008ec353d78d60", _build, [])
+        return ("fc16467d9d3ea90e558bd9619c809f8085be112a628e4880ecbd7828a99d53a5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1808,30 +1805,6 @@ package struct ComponentPruning {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ComponentPruning", "8f2e486ca73f7f24")
-    }
-
-    func _swiftTLAChecks_partitioned(count: @autoclosure () -> Int) throws {
-        let count = count()
-        try SwiftTLA._when(phase == .partition && count <= requested && (count == 0) == (requested == 0), "phase == .partition && count <= requested && (count == 0) == (requested == 0) does not hold")
-    }
-
-    func _swiftTLAChecks_advance() throws {
-        try SwiftTLA._when(phase == .advance, "phase == .advance does not hold")
-    }
-
-    func _swiftTLAChecks_classify(size: @autoclosure () -> Int, verdict: @autoclosure () -> Verdict, remaining: @autoclosure () -> Int) throws {
-        let size = size()
-        let verdict = verdict()
-        let remaining = remaining()
-        try SwiftTLA._when(phase == .component, "phase == .component does not hold")
-        let last = pending.count - 1
-        try SwiftTLA._when(size > 0 && size <= budget[last] - pending[last] + 1
-                    && (pending[last] != 1 || size == budget[last]), "size > 0 && size <= budget[last] - pending[last] + 1 && (pending[last] != 1 || size == budget[last]) does not hold")
-        try SwiftTLA._when(verdict == .reducible ? remaining < size : remaining == 0, "verdict == .reducible ? remaining < size : remaining == 0 does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

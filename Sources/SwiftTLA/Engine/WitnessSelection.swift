@@ -1069,6 +1069,24 @@ package struct WitnessSelection {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .consider = _input {
+                try SwiftTLA._authoredStep(_model.`consider`())
+                return true
+            }
+            if case .finish = _input {
+                try SwiftTLA._authoredStep(_model.`finish`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1226,6 +1244,10 @@ package struct WitnessSelection {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1251,35 +1273,6 @@ package struct WitnessSelection {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validKeys", .assumption, holds: {
-                    $0.`validKeys`
-                }),
-            SwiftTLA._LinkedClaim("lengthAndTieHonorWitnessOrder", .invariant, holds: {
-                    $0.`lengthAndTieHonorWitnessOrder`
-                }),
-            SwiftTLA._LinkedClaim("rankingHonorsWitnessOrder", .invariant, holds: {
-                    $0.`rankingHonorsWitnessOrder`
-                }),
-            SwiftTLA._LinkedClaim("firstMinimumOfConsidered", .invariant, holds: {
-                    $0.`firstMinimumOfConsidered`
-                }),
-            SwiftTLA._LinkedClaim("finishedConsidersEveryKey", .invariant, holds: {
-                    $0.`finishedConsidersEveryKey`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`considered`), Swift.AnyHashable(self.`selected`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`keys`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1311,7 +1304,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("c2bdab82652a14b146b8af01b4aa797a18e022c74e1a3394cb65f4d45d7b8416", _build, [])
+        return ("fa6c5e952e8aaaf2e4cc9ed25ce4653c398d0dba051cde83c8b85746c92ae411", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1340,18 +1333,6 @@ package struct WitnessSelection {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("WitnessSelection", "bc19f0c6b450c677")
-    }
-
-    func _swiftTLAChecks_consider() throws {
-        try SwiftTLA._when(!finished && considered < keys.count, "!finished && considered < keys.count does not hold")
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(!finished && considered == keys.count, "!finished && considered == keys.count does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

@@ -1446,6 +1446,40 @@ package struct CandidateIndex {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin = _input {
+                try SwiftTLA._authoredStep(_model.`begin`())
+                return true
+            }
+            if case .scan = _input {
+                try SwiftTLA._authoredStep(_model.`scan`())
+                return true
+            }
+            if case .probe = _input {
+                try SwiftTLA._authoredStep(_model.`probe`())
+                return true
+            }
+            if case .append = _input {
+                try SwiftTLA._authoredStep(_model.`append`())
+                return true
+            }
+            if case .rebuild = _input {
+                try SwiftTLA._authoredStep(_model.`rebuild`())
+                return true
+            }
+            if case .place = _input {
+                try SwiftTLA._authoredStep(_model.`place`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1697,6 +1731,10 @@ package struct CandidateIndex {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1722,44 +1760,6 @@ package struct CandidateIndex {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("representativesAreUnique", .invariant, holds: {
-                    $0.`representativesAreUnique`
-                }),
-            SwiftTLA._LinkedClaim("representativesBelongToConsideredPrefix", .invariant, holds: {
-                    $0.`representativesBelongToConsideredPrefix`
-                }),
-            SwiftTLA._LinkedClaim("everyConsideredValueIsKept", .invariant, holds: {
-                    $0.`everyConsideredValueIsKept`
-                }),
-            SwiftTLA._LinkedClaim("completedIndexHasEveryValue", .invariant, holds: {
-                    $0.`completedIndexHasEveryValue`
-                }),
-            SwiftTLA._LinkedClaim("occupiedSlotsAreUnique", .invariant, holds: {
-                    $0.`occupiedSlotsAreUnique`
-                }),
-            SwiftTLA._LinkedClaim("completedTableHasRoomAndAllEntries", .invariant, holds: {
-                    $0.`completedTableHasRoomAndAllEntries`
-                }),
-            SwiftTLA._LinkedClaim("keptCandidatesHaveReachableSlots", .invariant, holds: {
-                    $0.`keptCandidatesHaveReachableSlots`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`consumed`), Swift.AnyHashable(self.`kept`), Swift.AnyHashable(self.`slots`), Swift.AnyHashable(self.`position`), Swift.AnyHashable(self.`rebuilding`), Swift.AnyHashable(self.`hashes`), Swift.AnyHashable(self.`identities`), Swift.AnyHashable(self.`linearLimit`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1791,7 +1791,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("cdb3e24782da45183fed83d43cbcce57bf68eb12915a80910b9e8712fb69d693", _build, [])
+        return ("565fb7af675d32eba4cdaf9666cf321e2169551d883a2d9ef496f7cd3d12db5a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1820,34 +1820,6 @@ package struct CandidateIndex {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CandidateIndex", "f0d6967149326fa0")
-    }
-
-    func _swiftTLAChecks_begin() throws {
-        try SwiftTLA._when(phase == .start, "phase == .start does not hold")
-    }
-
-    func _swiftTLAChecks_scan() throws {
-        try SwiftTLA._when(phase == .scan, "phase == .scan does not hold")
-    }
-
-    func _swiftTLAChecks_probe() throws {
-        try SwiftTLA._when(phase == .probe, "phase == .probe does not hold")
-    }
-
-    func _swiftTLAChecks_append() throws {
-        try SwiftTLA._when(phase == .append, "phase == .append does not hold")
-    }
-
-    func _swiftTLAChecks_rebuild() throws {
-        try SwiftTLA._when(phase == .rebuild, "phase == .rebuild does not hold")
-    }
-
-    func _swiftTLAChecks_place() throws {
-        try SwiftTLA._when(phase == .place, "phase == .place does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 

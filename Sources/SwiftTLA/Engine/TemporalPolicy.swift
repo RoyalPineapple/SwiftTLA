@@ -1672,6 +1672,20 @@ package struct TemporalPolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .decide = _input {
+                try SwiftTLA._authoredStep(_model.`decide`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -2152,6 +2166,10 @@ package struct TemporalPolicy {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -2177,47 +2195,6 @@ package struct TemporalPolicy {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("completionAndFairnessShapes", .invariant, holds: {
-                    $0.`completionAndFairnessShapes`
-                }),
-            SwiftTLA._LinkedClaim("routeHonorsFormula", .invariant, holds: {
-                    $0.`routeHonorsFormula`
-                }),
-            SwiftTLA._LinkedClaim("graphFailuresHaveFirstCause", .invariant, holds: {
-                    $0.`graphFailuresHaveFirstCause`
-                }),
-            SwiftTLA._LinkedClaim("violativeChildStops", .invariant, holds: {
-                    $0.`violativeChildStops`
-                }),
-            SwiftTLA._LinkedClaim("replacementPreservesChildPriority", .invariant, holds: {
-                    $0.`replacementPreservesChildPriority`
-                }),
-            SwiftTLA._LinkedClaim("shapeMatchesFormula", .invariant, holds: {
-                    $0.`shapeMatchesFormula`
-                }),
-            SwiftTLA._LinkedClaim("concreteWitnessIsDecisive", .invariant, holds: {
-                    $0.`concreteWitnessIsDecisive`
-                }),
-            SwiftTLA._LinkedClaim("nonviolationNeedsFairBehavior", .invariant, holds: {
-                    $0.`nonviolationNeedsFairBehavior`
-                }),
-            SwiftTLA._LinkedClaim("behaviorRequestHonorsRoots", .invariant, holds: {
-                    $0.`behaviorRequestHonorsRoots`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`plan`), Swift.AnyHashable(self.`failure`), Swift.AnyHashable(self.`selection`), Swift.AnyHashable(self.`shape`), Swift.AnyHashable(self.`nonviolating`), Swift.AnyHashable(self.`result`), Swift.AnyHashable(self.`behaviorRequest`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`kind`), Swift.AnyHashable(self.`safetyPrefixes`), Swift.AnyHashable(self.`fairnessAvailable`), Swift.AnyHashable(self.`complete`), Swift.AnyHashable(self.`initialsValid`), Swift.AnyHashable(self.`topologyValid`), Swift.AnyHashable(self.`actionsValid`), Swift.AnyHashable(self.`previous`), Swift.AnyHashable(self.`child`), Swift.AnyHashable(self.`hasBehavior`), Swift.AnyHashable(self.`hasWitness`), Swift.AnyHashable(self.`rootsExist`), Swift.AnyHashable(self.`fairnessEmpty`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -2249,7 +2226,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("071a3a3aedde799421c768ab517c3f9a9ba367ed79e4dce9d397be36ab592b88", _build, [])
+        return ("cef93a18b25d2c9e4b1f64307421d3f6ab8dbfb317f779dd92d9eaaafff235da", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2278,14 +2255,6 @@ package struct TemporalPolicy {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("TemporalPolicy", "692471881b2a95e5")
-    }
-
-    func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished, "!finished does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished, "finished does not hold")
     }
 }
 

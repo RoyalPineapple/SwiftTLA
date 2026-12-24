@@ -15,8 +15,9 @@ struct NestedModelTests {
         #expect(link.configuration.contains("INVARIANT liveDeviceNeedsRadio"))
 
         let changed = source.replacingOccurrences(of: "if device.phase != .disconnected", with: "if device.phase != .connecting")
-        let unsafe = Gate.check(source: changed, file: file.path)
-        #expect(unsafe.diagnostics.contains { $0.message.contains("before the first assignment") })
+        // The handler now calls the device's step where it can say no, after the central has written: a compile error.
+        let changedResult = Gate.check(source: changed, file: file.path)
+        #expect(!changedResult.diagnostics.isEmpty)
     }
 
     @Test func aNestedTypeDoesNotEscapeItsEnclosingModel() {

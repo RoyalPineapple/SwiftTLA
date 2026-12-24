@@ -248,6 +248,7 @@ extension LinkedMember {
         typeName = String(describing: Model.self)
         claims = Model._linkedClaims.map { LinkedMemberClaim($0, value: value) }
         finished = { value($0)._finished }
+        waitsForIdle = Model._inputsWaitForIdle
     }
 }
 
