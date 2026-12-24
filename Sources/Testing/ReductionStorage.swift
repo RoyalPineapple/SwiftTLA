@@ -55,17 +55,18 @@ struct ReductionStorage: LinkedReductionStore {
         return Self(root: build.appendingPathComponent("swifttla/reductions", isDirectory: true))
     }
 
-    /// How long a reader waits for a key another checker holds before it goes on without the store, by the clock.
-    /// The store only saves work: a check is correct with or without it.
-    private static let lockWait: Duration = .seconds(10)
     func digest(_ behavior: Data) -> String {
         SHA256.hash(data: behavior).map { String(format: "%02x", $0) }.joined()
     }
 
     private let root: URL
+    /// How long a reader waits for a key another checker holds before it goes on without the store, by the clock.
+    /// The store only saves work: a check is correct with or without it.
+    private let lockWait: Duration
 
-    init(root: URL) {
+    init(root: URL, lockWait: Duration = .seconds(10)) {
         self.root = root
+        self.lockWait = lockWait
     }
 
     /// The handle names the complete file relative to the cache root. Disk failures never repeat a build
@@ -204,7 +205,7 @@ struct ReductionStorage: LinkedReductionStore {
                 close(descriptor)
                 return -1
             }
-            guard clock.now - start < Self.lockWait else {
+            guard clock.now - start < lockWait else {
                 close(descriptor)
                 return -1
             }
