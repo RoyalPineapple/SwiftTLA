@@ -813,10 +813,6 @@ struct CallRouting {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(inbox: [], reply: _execution.state.reply, winner: _execution.state.winner, replaced: _execution.state.replaced)))
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> CallRouting {
             try Self._authoredModel(_execution)
         }
@@ -885,7 +881,10 @@ struct CallRouting {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1416,54 +1415,6 @@ struct CallRouting {
                 try _models.stored(2, as: CallSlot.Machine.self, _model.`_second`)]
         }
 
-        @_documentation(visibility: internal)
-        public static let _direct: SwiftTLA.DirectRun<Self>? = SwiftTLA.DirectRun(
-        ownAction: { _action in
-            switch _action {
-            case .`_input_askFirst`(let _own):
-                return _own
-            case .`_input_askSecond`(let _own):
-                return _own
-            case .`_input_serve`(let _own):
-                return _own
-            case .`_input_replace`(let _own):
-                return _own
-            case .`_input_deliver`(let _own):
-                return _own
-            default:
-                return nil
-            }
-        },
-        perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-            switch _action {
-            case .`askFirst`:
-                try perform(_action, on: &_model)
-                return true
-            case .`askSecond`:
-                try perform(_action, on: &_model)
-                return true
-            case .`serve`:
-                try perform(_action, on: &_model)
-                return true
-            case .`replace`:
-                try perform(_action, on: &_model)
-                return true
-            case .`deliver`:
-                try perform(_action, on: &_model)
-                return true
-            }
-        },
-        turn: { (_box: SwiftTLA.TLAValue.IntegerLiteralType, _number: SwiftTLA.TLAValue.IntegerLiteralType, _model: inout Model)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            switch _box {
-            case 1:
-                return try CallSlot.Machine._authoredTurn(_number, on: &_model.`first`)
-            case 2:
-                return try CallSlot.Machine._authoredTurn(_number, on: &_model.`second`)
-            default:
-                return nil
-            }
-        })
         // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
     @_documentation(visibility: internal)
         public static func _authoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Model)
@@ -1661,7 +1612,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("3848a1b4e9b6fc41c5027900b1f714835202e611b936713b6a29fbf9360569d9", _build, [CallSlot.self, CallSlot.self])
+        return ("29e8dafd77272e649efaec8f80bd0631436af5521056618fc4f86003f8858bed", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

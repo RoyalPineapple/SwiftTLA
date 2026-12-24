@@ -1295,10 +1295,6 @@ package struct LiveExecution {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> LiveExecution {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1363,7 +1359,10 @@ package struct LiveExecution {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1621,7 +1620,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("c0d17a15d299dd8376500c448ccb7e7bb94213330c33c4c542330fd73d0217dc", _build, [])
+        return ("df1d6e0023d92e5089477963e2ec9660b6d961befd3c91f7f8ec030e3743b91c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

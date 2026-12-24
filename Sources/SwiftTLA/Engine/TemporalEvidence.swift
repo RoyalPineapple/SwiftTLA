@@ -1157,10 +1157,6 @@ package struct TemporalEvidence {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> TemporalEvidence {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1217,7 +1213,10 @@ package struct TemporalEvidence {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1526,7 +1525,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("78f820ee4dc3d861210ddb7eb7029b635e43ec942b8fec500280ad18fb4b1d3a", _build, [])
+        return ("2ab988042edb256221abd0075a26ca3efb483ce0eee2c638f955ae8b1f3ddf28", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

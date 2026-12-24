@@ -885,10 +885,6 @@ package struct GlobalFreezePolicy {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(admitted: _execution.state.admitted, result: [], finished: _execution.state.finished)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> GlobalFreezePolicy {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -941,7 +937,10 @@ package struct GlobalFreezePolicy {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1144,7 +1143,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("57eae0b982c300daa1e3e2e9a9e92f63bc2fbd40175a29f9717c1c6734370941", _build, [])
+        return ("6771ec467f5e4054b9669256cd44767847a4272204a97464d2a0da3758f74195", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

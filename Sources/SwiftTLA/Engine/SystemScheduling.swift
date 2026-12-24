@@ -2690,10 +2690,6 @@ struct SystemScheduling {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(length: [], sent: [], removed: [], queueIDs: [], lastRemoved: _execution.state.lastRemoved, accepting: [], replies: [], ready: [], order: [], ran: _execution.state.ran, outcome: _execution.state.outcome, ranAccepted: _execution.state.ranAccepted, ranSent: _execution.state.ranSent, ranAdmitted: _execution.state.ranAdmitted, progress: [], overtaken: [])), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> SystemScheduling {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -2770,7 +2766,10 @@ struct SystemScheduling {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -3219,7 +3218,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("5d8a065093fc0049211a1ee5a2643ca98740b8dbc5b84cde1502e3d404f38f2d", _build, [])
+        return ("cd7ad8a4c92b1dd83a03051e33df313f4f12ec48c6b466e90d3cf0e59fa873e0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

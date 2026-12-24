@@ -1376,10 +1376,6 @@ package struct FiniteDomainOperations {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(phase: _execution.state.phase, rank: _execution.state.rank, points: [], picked: [])), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> FiniteDomainOperations {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1452,7 +1448,10 @@ package struct FiniteDomainOperations {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1736,7 +1735,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("69f17f35aba26fe69bc6371b8a366e786c757e279f0307fe4116716383e5ba84", _build, [])
+        return ("322a6b62d2f051cda2429744f387704b997cd3fe30c0f02978a21faa9671ac1c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

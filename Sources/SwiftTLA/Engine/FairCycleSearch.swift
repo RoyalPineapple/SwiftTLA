@@ -2411,10 +2411,6 @@ package struct FairCycleSearch {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(node: [], visited: [], status: [], level: [], parent: [], parentEdge: [], numbered: [:], head: _execution.state.head, current: _execution.state.current, edge: _execution.state.edge, bestParent: _execution.state.bestParent, bestEdge: _execution.state.bestEdge, found: _execution.state.found, walker: _execution.state.walker, cycle: [], cycleEdges: []), _value_pc_16: _execution._value_pc_16), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> FairCycleSearch {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -2471,7 +2467,10 @@ package struct FairCycleSearch {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2727,7 +2726,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("4b51be6854c615bbaf1345490b9a32bd795103b149b2d3ff2a75ba7a2da5d732", _build, [])
+        return ("c4073b57c4d84ac6c3fba8e53549c981cee0a19d8eedb8818b1a2cad0eeafd94", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

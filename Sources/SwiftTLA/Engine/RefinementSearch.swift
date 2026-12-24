@@ -2001,10 +2001,6 @@ package struct RefinementSearch {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> RefinementSearch {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -2077,7 +2073,10 @@ package struct RefinementSearch {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2539,7 +2538,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("53aa919b754a3ef9c4dc04c9ffa9a93d58766b8a8a865a0c6fae0f9228a0e598", _build, [])
+        return ("940bed05fb773dac2ff3fbc3ce5ac6423e9f21798fc5e536b8c960a862a72f6f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

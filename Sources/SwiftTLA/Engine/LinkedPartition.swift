@@ -1005,10 +1005,6 @@ package struct LinkedPartition {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(blocks: [], next: [], representatives: [:], pc: _execution.state.pc)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> LinkedPartition {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1069,7 +1065,10 @@ package struct LinkedPartition {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1445,7 +1444,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("f1250063df0bd2ba148988f874e486e9292003b558b7928563279f92e0f2e0a3", _build, [])
+        return ("0a6444d6b28e466fc996e047c03146d579214550bf6d13477d89f8ff421e8e26", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

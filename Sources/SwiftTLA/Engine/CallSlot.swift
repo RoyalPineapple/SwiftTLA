@@ -784,10 +784,6 @@ struct CallSlot {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> CallSlot {
             try Self._authoredModel(_execution)
         }
@@ -848,7 +844,10 @@ struct CallSlot {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -923,7 +922,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("45c1bb86684dcb996379b823f01b2538879d111fcd5249aca7f76314542eb999", _build, [])
+        return ("feaed862b43ecfb1b096fb464f71612d3157aac5825ea260547ac0eb597f92e5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

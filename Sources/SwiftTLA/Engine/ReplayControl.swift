@@ -1643,10 +1643,6 @@ package struct ReplayControl {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> ReplayControl {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1715,7 +1711,10 @@ package struct ReplayControl {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2068,7 +2067,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("c7ed57667360e4b4a87d1b78285271fe8d37a9cc5106c186733970fd3ff61927", _build, [])
+        return ("e0b623412b7053f451260b25a0014de05378e1f71ecd8b57f8eacd9b5de1e281", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

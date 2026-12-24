@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Case A2. As A, but the member's turn is armed by a holder action, so the value path (DirectRun) runs the input in
+/// Case A2. As A, but the member's turn is armed by a holder action, so the value path (`_runOnModel`) runs the input in
 /// place first and meets the refusing handler inside its loop of turns.
 @TLAModel
 public struct A2Ticker {

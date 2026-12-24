@@ -1370,10 +1370,6 @@ package struct ComponentPruning {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(phase: _execution.state.phase, requested: _execution.state.requested, budget: [], pending: [], position: [], partitionCounts: [], lastVerdict: _execution.state.lastVerdict, lastRemaining: _execution.state.lastRemaining, reductionPending: _execution.state.reductionPending, classified: _execution.state.classified, accepted: _execution.state.accepted, fairCount: _execution.state.fairCount, rejectedCount: _execution.state.rejectedCount)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> ComponentPruning {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1438,7 +1434,10 @@ package struct ComponentPruning {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1755,7 +1754,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("c01dc20f9f6741abfc5e0fcfda71df5dc70d675fba1814f7254a80f49aa936c1", _build, [])
+        return ("ae7fe0f79afdfba34f5cc373b3b85f0bc413fc9aeadb110697110c959c7541b0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

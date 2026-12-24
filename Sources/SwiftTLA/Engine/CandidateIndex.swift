@@ -1398,10 +1398,6 @@ package struct CandidateIndex {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(phase: _execution.state.phase, consumed: _execution.state.consumed, kept: [], slots: [], position: _execution.state.position, rebuilding: _execution.state.rebuilding)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> CandidateIndex {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1478,7 +1474,10 @@ package struct CandidateIndex {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1770,7 +1769,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("c56bde7b9b92ad69e5ee5e7e1c0edb4910f5b77a80cc030f8acf196127b177a1", _build, [])
+        return ("eaba232807c709c5a3c497ee4b058d1d4d0e2d4d666194a070d5d9afc85f3ed0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

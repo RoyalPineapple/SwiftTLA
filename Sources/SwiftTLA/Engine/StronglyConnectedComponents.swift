@@ -1859,10 +1859,6 @@ package struct StronglyConnectedComponents {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(index: [], lowlink: [], component: [], parent: [], cursor: [], stack: [], top: _execution.state.top, discovered: _execution.state.discovered, components: _execution.state.components, root: _execution.state.root, current: _execution.state.current, candidate: _execution.state.candidate), _value_pc_12: _execution._value_pc_12), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> StronglyConnectedComponents {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1919,7 +1915,10 @@ package struct StronglyConnectedComponents {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2142,7 +2141,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("11b9a8e31f98f5ec2515ed40e0f38d145c9f1b295e07cd1c5ecd474a1373e623", _build, [])
+        return ("5e5a9a0d1761144d29ba3acf7f88d9129bc5a2b21cfe41dd07846a29da37e32f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

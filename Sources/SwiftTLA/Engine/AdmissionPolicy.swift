@@ -1318,10 +1318,6 @@ package struct AdmissionPolicy {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(viewFirst: _execution.state.viewFirst, checkInitial: _execution.state.checkInitial, beforeIdentity: _execution.state.beforeIdentity, afterIdentity: _execution.state.afterIdentity, claims: [], finding: _execution.state.finding, sampled: _execution.state.sampled, fingerprint: _execution.state.fingerprint, finished: _execution.state.finished)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> AdmissionPolicy {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1374,7 +1370,10 @@ package struct AdmissionPolicy {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1640,7 +1639,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("b2f84c72feaa5518b8991b02972b1e4dae0b4f919b3402073316b9184750d4cc", _build, [])
+        return ("41e3353fd1620682f0cfffd4a4950f52b185f6fcce55eec0072cc5f490e126df", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

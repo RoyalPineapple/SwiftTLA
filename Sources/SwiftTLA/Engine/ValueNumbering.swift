@@ -2270,10 +2270,6 @@ package struct ValueNumbering {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(visited: [], value: [], frames: [], cursors: [], admitted: _execution.state.admitted, classes: [:], counts: [], costs: [], order: [], node: _execution.state.node, number: _execution.state.number, edge: _execution.state.edge), _value_pc_12: _execution._value_pc_12), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> ValueNumbering {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -2330,7 +2326,10 @@ package struct ValueNumbering {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2545,7 +2544,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("a586547d1a7274596a624e34b4a0d0167754495d6571ad9ab01f4a8b1356ff28", _build, [])
+        return ("f050a4e5a7e91e6bb850dfffe99690706ab1a3c90cb0b2fdc54a635041610f89", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

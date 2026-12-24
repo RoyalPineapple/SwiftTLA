@@ -1043,10 +1043,6 @@ struct LevelCompletion {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(targets: [], firstWriter: [], returned: [], failed: [], published: _execution.state.published, winner: _execution.state.winner, parent: _execution.state.parent, edges: _execution.state.edges, limited: _execution.state.limited)))
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> LevelCompletion {
             try Self._authoredModel(_execution)
         }
@@ -1107,7 +1103,10 @@ struct LevelCompletion {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1343,7 +1342,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("9061650c15bf42c1f0bb729c297352ea2a4386292b8f37e64ba1607526502671", _build, [])
+        return ("407da3a9d6a107fb378bc3fc789734ff3e291f8391446c889229d3c5cbd74d9e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

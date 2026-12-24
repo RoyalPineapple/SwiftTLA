@@ -1788,10 +1788,6 @@ struct TarjanSplitter {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(asked: _execution.state.asked, nodes: [], index: [], lowlink: [], next: [], slot: [], reached: _execution.state.reached, base: _execution.state.base, order: [], tried: _execution.state.tried, stack: [], height: _execution.state.height, path: [], groups: []), _value__swiftTLA_effects_14: _execution._value__swiftTLA_effects_14, _value_pc_15: _execution._value_pc_15), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> TarjanSplitter {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1858,7 +1854,10 @@ struct TarjanSplitter {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard var _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2143,7 +2142,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("f89bef6f2d073e45a0279d8f1b2969ab7f9e3cb910c3350ba52d814f6b91cb84", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c4d76b9389f56cadbd025579111ab2e972259f109016b5f9ed579bd547a62fa5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

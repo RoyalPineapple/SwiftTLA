@@ -1021,10 +1021,6 @@ package struct WitnessSelection {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> WitnessSelection {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1085,7 +1081,10 @@ package struct WitnessSelection {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1283,7 +1282,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("cacf70d19f6c5dfa697308424b2e03d402794cb9903c506d690e0835315df113", _build, [])
+        return ("e89b2ab848e29684c2bae480f7c7765b71017ec189cce8fa9ba09ae4f7b1af6b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

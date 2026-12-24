@@ -1624,10 +1624,6 @@ package struct TemporalPolicy {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> TemporalPolicy {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1684,7 +1680,10 @@ package struct TemporalPolicy {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2205,7 +2204,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("3d942cee3c555738c05df32788bfd6924ce025045fa9bf03febdeb3116d39744", _build, [])
+        return ("3d941124a5b0339caf05b8a826949cf2a848b589899f0ea1019df5c8be90867e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -861,10 +861,6 @@ struct GroupJudge {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> GroupJudge {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -917,7 +913,10 @@ struct GroupJudge {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard var _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1077,7 +1076,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("2b1373272c52d409fc93b3a8384544d02602db96dfc2796c44000f07fb32500c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("171494e2ea7b9689c832a1f02b250498f80aae11677ea4d33278a2a07ec2fba9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

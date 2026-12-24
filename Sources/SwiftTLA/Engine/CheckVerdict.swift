@@ -1612,10 +1612,6 @@ package struct CheckVerdict {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> CheckVerdict {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1676,7 +1672,10 @@ package struct CheckVerdict {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2099,7 +2098,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("67f1eaa06402ccc43e123b82752c8f3e0fbd539ae6fa404d5a3de384af142023", _build, [])
+        return ("13d7827106538ca9e59f46d44080823ac41ab3f300014961dd70e86e16b15e2f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

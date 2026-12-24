@@ -227,18 +227,6 @@ extension SwiftEmitter {
         } else {
             step = "(self, [])"
         }
-        // The machine without the buffers of its collections, while a running model's struct holds them alone.
-        let released: String
-        if let authored = model.surface.authoredStruct,
-           model.api.variables.contains(where: { authored.emptyValues[$0.argumentLabel] != nil }) {
-            let kept = model.api.variables.map { field in
-                "\(field.argumentLabel): \(authored.emptyValues[field.argumentLabel] ?? "_execution.state.\(field.swiftIdentifier)")"
-            }.joined(separator: ", ")
-            let rest = hidden.map { ", \(variable($0.id)): _execution.\(variable($0.id))" }.joined()
-            released = "Self(execution: Snapshot(state: State(\(kept))\(rest))\(configured))"
-        } else {
-            released = "self"
-        }
         let effects = model.effectsType ?? "SwiftTLA.NoWiredEffects"
         // A member whose struct says where its process stands stores it from the struct's `position`: the struct was
         // loaded from a machine, and a turn taken on the struct moves it. The holder's machine for the member is only a
@@ -310,10 +298,6 @@ extension SwiftEmitter {
         \(inside)
         \(try systemTakeInPlaceSource(hidden: hidden, slot: slot?.id, configured: configured))
         \(authoredTurn)
-        @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            \(released)
-        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> \(model.typeName) {
             try Self._authoredModel(_execution\(configured))

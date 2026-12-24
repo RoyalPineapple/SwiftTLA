@@ -1346,10 +1346,6 @@ package struct NumericFold {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(negative: [], nonnegative: [], total: _execution.state.total, accumulated: _execution.state.accumulated, overflow: _execution.state.overflow), _value_pc_5: _execution._value_pc_5), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> NumericFold {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1406,7 +1402,10 @@ package struct NumericFold {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1545,7 +1544,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("837d8faca4d2d915d906f93f3aa5501d9dc46cc21e550bd9d8970925ab8a2bba", _build, [])
+        return ("7bc46d3fe5462f4c7d02184d0eeb7e03af2fd898110e894f1f665bc3a433e4ed", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

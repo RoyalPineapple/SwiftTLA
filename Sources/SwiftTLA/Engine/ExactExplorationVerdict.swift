@@ -969,10 +969,6 @@ package struct ExactExplorationVerdict {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> ExactExplorationVerdict {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1029,7 +1025,10 @@ package struct ExactExplorationVerdict {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1278,7 +1277,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("dc6e5875fd5f35a9a90c601e432ee34fa9ea159dd601b5a2513b2939e592ea47", _build, [])
+        return ("3678180f3d8a11d39ceb1efdbc90ca84894b56726e058a63db9433d265737146", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

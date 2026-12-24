@@ -853,10 +853,6 @@ package struct OrderedSelection {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> OrderedSelection {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -913,7 +909,10 @@ package struct OrderedSelection {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1087,7 +1086,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("c3cc2de6785400bae77f7f9d20e34e922f12418fdba4dd7b95e5712e8b855c60", _build, [])
+        return ("9152c8819e77cbaa5e5b2a2d4bc551fd0c42e2cb9a8f3b8e8a1232f89237d01a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

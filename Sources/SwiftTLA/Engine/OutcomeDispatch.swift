@@ -1224,10 +1224,6 @@ package struct OutcomeDispatch {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(visited: _execution.state.visited, observations: [], successes: _execution.state.successes, failures: _execution.state.failures, firstFailure: _execution.state.firstFailure, outcome: _execution.state.outcome, phase: _execution.state.phase)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> OutcomeDispatch {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1288,7 +1284,10 @@ package struct OutcomeDispatch {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1578,7 +1577,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("1433e4b377e2dfd465dd4297c4067041ee7dff2a4a0953c20e5b4a8d5d1f26a4", _build, [])
+        return ("57007f3b58e43c1d061102aa7f287c480efdaee810cbeabcb673d8debad193e7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

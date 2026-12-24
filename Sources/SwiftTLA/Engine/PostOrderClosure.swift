@@ -1836,10 +1836,6 @@ package struct PostOrderClosure {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(discovered: [], onStack: [], cursor: [], foundBy: [], stack: [], depth: _execution.state.depth, preorder: [], order: [], edges: [], rootsRead: _execution.state.rootsRead, candidate: _execution.state.candidate, copied: _execution.state.copied, cycle: []), _value_pc_13: _execution._value_pc_13), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> PostOrderClosure {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1896,7 +1892,10 @@ package struct PostOrderClosure {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2069,7 +2068,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("85f53201d660e6bcf44d6b613eaa039ef90163eb42b52fb7cc8ee48742ba4771", _build, [])
+        return ("d35afca52dbfb770d9b3ac6ed9ec0b907e372917cc710f1ee6eecb1f9e7f7f2f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

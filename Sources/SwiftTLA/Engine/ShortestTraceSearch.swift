@@ -2264,10 +2264,6 @@ package struct ShortestTraceSearch {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(level: [], parent: [], parentEdge: [], queue: [], admitted: _execution.state.admitted, head: _execution.state.head, current: _execution.state.current, edge: _execution.state.edge, candidate: _execution.state.candidate, found: _execution.state.found, walker: _execution.state.walker, trace: [], traceEdges: []), _value_pc_13: _execution._value_pc_13), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> ShortestTraceSearch {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -2324,7 +2320,10 @@ package struct ShortestTraceSearch {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2572,7 +2571,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("aa69ebf4c91e0e35173c9c5c660da54b1fabfdd685695b5112138a5dffcf7f30", _build, [])
+        return ("c8b92516d1fb805b3db1a8bc14cdb4f1dff1241126c379e876b148aa0d0bd77a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

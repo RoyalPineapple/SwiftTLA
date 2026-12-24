@@ -2658,10 +2658,6 @@ struct SimulationControl {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> SimulationControl {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -2786,7 +2782,10 @@ struct SimulationControl {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -3362,7 +3361,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("ad24bf62c3fd0bb062bf3430a479bf51391a038cf2040d9b22e3804bd83027f7", _build, [])
+        return ("c7a62efc76febbe20ef12f37c320d5ddee7a96f005d73d94b350ba6f6cf89fc5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

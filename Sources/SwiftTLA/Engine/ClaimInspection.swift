@@ -1192,10 +1192,6 @@ struct ClaimInspection {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> ClaimInspection {
             try Self._authoredModel(_execution)
         }
@@ -1260,7 +1256,10 @@ struct ClaimInspection {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard var _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1395,7 +1394,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("3f61f99dcd311af181ba3ef68a9adbd973e21a9ecbf8c030347daff786c651d2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("faf3537b7dde2c1f4455723ddb25c87822d191a0402b149db155e6f956e23c7b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

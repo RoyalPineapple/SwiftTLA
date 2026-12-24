@@ -1808,10 +1808,6 @@ package struct DependencyOrder {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(rank: [], onPath: [], order: [], lowest: _execution.state.lowest, candidate: _execution.state.candidate, edge: _execution.state.edge, path: [], cursor: _execution.state.cursor, cycle: []), _value_pc_9: _execution._value_pc_9), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> DependencyOrder {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1868,7 +1864,10 @@ package struct DependencyOrder {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2039,7 +2038,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("b7858b65b972a43140a0b1d859b125de630ad08356adde9a061bf06255aca057", _build, [])
+        return ("cf8e9b381cf02ae62626188df4b619d28a5a82e83cb3c6ec9ae9f906474623e9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

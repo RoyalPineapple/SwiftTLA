@@ -1709,10 +1709,6 @@ package struct InitializationCertificate {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(initializedBy: [], admitted: _execution.state.admitted, cursor: _execution.state.cursor, reason: _execution.state.reason, offendingEntry: _execution.state.offendingEntry, offender: _execution.state.offender), _value_pc_6: _execution._value_pc_6), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> InitializationCertificate {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1769,7 +1765,10 @@ package struct InitializationCertificate {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1921,7 +1920,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("b4879826adca6c8f3ebd4a0579199e456b840a56cc268c2bb6a2b995495ca8f5", _build, [])
+        return ("2e319d026af9a6bcf89277a91bdf8a84d207bfa9207199b232b804cac776c191", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

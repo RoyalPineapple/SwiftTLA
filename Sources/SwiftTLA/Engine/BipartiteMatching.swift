@@ -1924,10 +1924,6 @@ struct BipartiteMatching {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(partner: [], owner: [], seen: [], from: [], via: [], cursor: [], root: _execution.state.root, current: _execution.state.current, candidate: _execution.state.candidate, walker: _execution.state.walker, gift: _execution.state.gift, failed: _execution.state.failed), _value_pc_12: _execution._value_pc_12), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> BipartiteMatching {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1984,7 +1980,10 @@ struct BipartiteMatching {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2152,7 +2151,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("9a5e4836472fddccebc9fd9c0ddbb5f6acdc9b4efa3b99f48f3012e57efe25b0", _build, [])
+        return ("4e8607113bbd8ebb44202c5ad3f363e40a96d7bd420ce8efdc0c5a93c330c376", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -882,10 +882,6 @@ struct ClaimResolution {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> ClaimResolution {
             try Self._authoredModel(_execution)
         }
@@ -942,7 +938,10 @@ struct ClaimResolution {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard var _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1020,7 +1019,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("f31312269f240de8e677315766295b92d913e57f725d97959a600c6e918f8d02", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5803ace41ab6a0e32161afca5c2f78669dc015b422d7fe16811ff51a15dbadf7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1547,10 +1547,6 @@ package struct LassoCandidateControl {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> LassoCandidateControl {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1623,7 +1619,10 @@ package struct LassoCandidateControl {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1904,7 +1903,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("f95dc02206d80e67f1b215bb8bb9c2e9d98d32e02514d1485a5454b714b43144", _build, [])
+        return ("ba3a98a34a347f7a8c50df5ae32affbc49c06b8c68bd5f7bb3b2b4d61140786a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

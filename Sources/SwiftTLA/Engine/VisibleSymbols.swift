@@ -1922,10 +1922,6 @@ package struct VisibleSymbols {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(start: [], members: [], pairAtoms: [], pairSymbols: [], module: _execution.state.module, local: _execution.state.local, edge: _execution.state.edge, member: _execution.state.member, fromEdge: _execution.state.fromEdge, value: _execution.state.value, high: _execution.state.high, low: _execution.state.low, clash: _execution.state.clash), _value_pc_13: _execution._value_pc_13), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> VisibleSymbols {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1982,7 +1978,10 @@ package struct VisibleSymbols {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2146,7 +2145,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("addbf252728cd7ef15ae59af6e04c6a996d899c50502f07034d94a0ea2e173c5", _build, [])
+        return ("5577baf9fe182c85895ba0e331b71454702ecf4fe4b117b087dd2d7acc743475", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
