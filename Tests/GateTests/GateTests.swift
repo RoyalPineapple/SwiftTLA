@@ -253,7 +253,17 @@ import Testing
         ("private(set) var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
         ("private(set) var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "n: Int"),
         ("private(set) var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
-        ("private(set) var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", "This kind of statement is not in the subset.", "while a < 3 { a += 1 }"),
+        ("private(set) var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", "A loop is not in the subset here. A step runs once; to repeat a step, loop in a `@Process`.", "while a < 3 { a += 1 }"),
+        ("private(set) var a = 0\n    @Action mutating func f() { for _ in 0..<2 { a += 1 } }",
+            "A `for` loop is not in the subset here. Give the whole new value at once, such as `stock = stock.mapValues { $0 + 1 }`, "
+                + "or test every element with `allSatisfy` or `contains(where:)`.", "for _ in 0..<2 { a += 1 }"),
+        ("private(set) var a = 0\n    @Action mutating func f() { if a > 1 { return }; a = 1 }",
+            "An early `return` is not in the subset here. Put the rest of the step in an `if` or `switch` branch.", "return"),
+        ("enum E: CaseIterable { case x, y }\n    private(set) var e = E.x\n    @Action mutating func f() { if case .x = e { e = .y } }",
+            "`if case` is not in the subset. Write a `switch` over the value, with `default: break` for the other cases.", "case .x = e"),
+        ("enum E: CaseIterable { case x, y }\n    private(set) var e = E.x\n    @Action mutating func f() throws { guard case .x = e else { return }; e = .y }",
+            "`guard let` and `guard case` are not in the subset. Write a `switch` over the value, with "
+                + "`default: try #when(false, \"reason\")` for the cases that say no.", "guard case .x = e else { return };"),
         ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
             "An action says no with `try #when(condition)`; `throw` is not in the subset.", "throw CancellationError()"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = true ? 1 : false }", "This does not type-check in the subset: the arms differ: int and bool.", "true ? 1 : false"),

@@ -199,7 +199,7 @@ struct CopyRemovalElsewhereTests {
                 private mutating func clear(_ id: MemberID<Worker>) { workers[id] = nil }
             }
             """)
-        #expect(found.map(\.message) == ["This kind of statement is not in the subset."], "\(found)")
+        #expect(found.map(\.message) == ["`clear` is not a helper of this model. The model calls helpers declared in its own struct body."], "\(found)")
         #expect(found.first?.line == 11)
     }
 
