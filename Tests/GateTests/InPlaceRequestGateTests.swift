@@ -219,4 +219,25 @@ struct InPlaceRequestGateTests {
         #expect(found.contains("An action that asks a service returns nothing, for now: keep the reply in the model's "
             + "state, and read it there."), "\(found)")
     }
+
+    @Test("a fair action that asks a service is refused for now")
+    func fairAction() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Visit {
+                protocol Library: Sendable { func isOpen() -> Bool }
+                @Service var library: any Library
+                private(set) var visits = 0
+                @Fair @Action mutating func visit() throws {
+                    if library.isOpen() { visits = 1 }
+                }
+            }
+            """
+        let found = Gate.check(source: source, file: "Visit.swift").diagnostics.map(\.message)
+        #expect(found.contains("A fair action may not ask a service answered in place, for now: the check would assume "
+            + "the service eventually gives the reply the claim needs. Remove `@Fair`."), "\(found)")
+    }
 }

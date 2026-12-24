@@ -606,7 +606,7 @@ package struct StructModelSyntax {
             source += """
                 /// The services this model sends requests to: the protocols of its `@Service` properties. The app's gateway
                 /// conforms to it, and Swift refuses a gateway that leaves out a call.
-                \(access)typealias Services = \(serviceNeeds.joined(separator: " & ")) & Sendable
+                \(holdsMembers ? "" : "\(access)typealias Services = \(serviceNeeds.joined(separator: " & ")) & Sendable")
 
                 """
             // Swift checks each service call in the process against the model's protocol, as it checks a linked call.
@@ -766,8 +766,9 @@ private final class SelfReferences: SyntaxRewriter {
 extension StructModelSyntax {
     /// Why a holder cannot hold this model yet, if it cannot: the gate refuses the same members.
     func notHoldableReason(typeName: String) -> String? {
-        if !serviceNeeds.isEmpty {
-            return "\(typeName) makes service calls, so it cannot be a member yet. Run it on its own actor, started with `services:`."
+        if !serviceNeeds.isEmpty, !Gate.answersEveryRequestInPlace(model) {
+            return "\(typeName) awaits a service's reply, so it cannot be a member yet. Run it on its own actor, started "
+                + "with `services:`."
         }
         // A holder keeps no member's outputs, so a member's claim would read an empty `lastOutputs` in every state.
         if effectDeclaration != nil, !holdsMembers,

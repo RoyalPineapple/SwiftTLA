@@ -1828,6 +1828,14 @@ struct ModelReader {
             for action in actions {
                 if let late = StmtReader.refusalAfterRequest(in: action.body) { throw late }
                 // The app asks the gateway once, so the step runs once, in place, never on a copy first.
+                // A fair action promises its step is taken. When the step asks a service, the check would also assume
+                // the service eventually answers whatever the claim needs: a reply that changes nothing is no step in
+                // TLA+, so the fair step it waits for would be the other reply.
+                if let request = StmtReader.firstRequest(in: action.body), action.fairness != .none {
+                    throw Refusal(message: "A fair action may not ask a service answered in place, for now: the check "
+                        + "would assume the service eventually gives the reply the claim needs. Remove `@Fair`.",
+                        span: request)
+                }
                 if let request = StmtReader.firstRequest(in: action.body), action.result != nil {
                     throw Refusal(message: "An action that asks a service returns nothing, for now: keep the reply in "
                         + "the model's state, and read it there.", span: request)

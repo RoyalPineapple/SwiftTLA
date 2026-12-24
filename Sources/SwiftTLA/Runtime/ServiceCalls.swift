@@ -195,6 +195,10 @@ extension CheckableModel {
     /// service calls are built.
     @_documentation(visibility: internal)
     public typealias _SwiftTLAHoldable = Void
+
+    /// The services a model asks, itself and through its members. A model with `@Service` properties or members
+    /// declares its own; any other needs none.
+    public typealias Services = Sendable
 }
 
 // A request answered in place: a requirement of the service's protocol without `async`.
