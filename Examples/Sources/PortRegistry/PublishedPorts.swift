@@ -60,7 +60,7 @@ package func publishedPorts() -> PortCatalog {
         referenceCounters: ["two-phase-btm": .init(ids: ["TManager": 0, "BTManager": 10]),
                             "slush-small": slush, "slush-medium": slush, "slush-large": slush,
                             "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
-        unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
+        unnamedReferenceActions: ["bcastfolklore", "aba-asyn-byz", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }
 

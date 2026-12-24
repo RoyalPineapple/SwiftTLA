@@ -87,9 +87,6 @@ package struct AsynchronousByzantineAgreementModel {
         location[process] = .ac
     }
 
-    /// Upstream's `UNCHANGED vars` disjunct of `Next`.
-    @TLAName("Next") @Action mutating func stutter() throws {}
-
     /// A process's location and how many of the correct senders' ECHO and READY messages it has counted.
     package struct CorrectProgress: Hashable, Sendable {
         let location: Location
