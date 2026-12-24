@@ -124,8 +124,8 @@ struct UnpromisedLock {
 }
 
 /// A reply type whose `allCases` lists only `.yes`, written in an extension. Where the SwiftTLAGate plugin runs, the
-/// build refuses it at the extension; the macro sees only the model, and this target has no gate. A check would try only
-/// `.yes`, so a gateway that answers `.no` would take the model where no check went: the actor stops.
+/// build refuses it at the extension; this target has no gate. The macro writes out the cases the enum declares, so the
+/// check still tries `.no`, and a gateway that answers `.no` takes the model only where a check went.
 @TLAModel
 struct NarrowedReply {
     protocol Oracle: Sendable {
@@ -135,7 +135,7 @@ struct NarrowedReply {
     enum Answer: Hashable, Sendable, CaseIterable { case yes, no }
 
     @Service @Fair var oracle: any Oracle
-    private(set) var heard = false
+    private(set) var heardNo = false
 
     @Process private mutating func run() async throws {
         let answer = await oracle.ask()
@@ -143,8 +143,10 @@ struct NarrowedReply {
     }
 
     @Step private mutating func record(_ answer: Answer) {
-        heard = answer == .yes
+        heardNo = answer == .no
     }
+
+    @Reachable var canHearNo: Bool { heardNo }
 }
 
 extension NarrowedReply.Answer {

@@ -72,16 +72,16 @@ struct ServiceCallTests {
         func ask() async -> NarrowedReply.Answer { .no }
     }
 
-    @Test("A gateway's reply that the check never tried stops the actor")
-    func replyOutsideTheDomainStops() async throws {
+    @Test("A check tries every case the reply's enum declares, whatever a hand-written `allCases` says")
+    func checkTriesEveryDeclaredCase() async throws {
+        let report = try await #check(NarrowedReply.self)
+        #expect(report.claims["canHearNo"] == .reached, "\(report)")
+    }
+
+    @Test("So the app may take any declared case: the gateway's `.no` is a reply the check tried")
+    func appTakesADeclaredCase() async throws {
         let actor = try await NarrowedReply.Machine.Actor(services: SaysNo())
-        var stopped = false
-        for _ in 0..<1_000 where !stopped {
-            await Task.yield()
-            do { try await actor.settle() } catch MachineActorError.stopped(.failed(let reason)) {
-                stopped = reason.contains("never tried")
-            }
-        }
-        #expect(stopped)
+        for _ in 0..<1_000 where try await !actor.model.heardNo { await Task.yield() }
+        #expect(try await actor.model.heardNo)
     }
 }
