@@ -5,13 +5,14 @@ import Testing
 @testable import SwiftTLACompiler
 
 extension ExecutableFieldIdentityTests {
-    @Test("The checked guard stops before division and retains an earlier overflow")
+    @Test("The checked guard stops before division, and a guard after a write is a compile error")
     func checkedGuardOrder() throws {
         let turn = try CheckedTurn(source: FieldIdentityGuardFixture.model, declaration: FieldIdentityGuardFixture.name)
         #expect(try turn.safety("blocked") == "TRUE")
-        #expect(try turn.arithmetic("overflowFirst") == [.intAdd])
-        #expect(try turn.safety("overflowFirst") != "TRUE")
-        #expect(try turn.before("overflowFirst") != turn.failure("overflowFirst"))
+        let late = FieldIdentityGuardFixture.model.replacingOccurrences(of: "try #when(false)\n                prefix = 19",
+            with: "prefix = 19\n                try #when(false)")
+        try #require(late != FieldIdentityGuardFixture.model)
+        #expect(gateRefusals(source: late).contains { $0.hasPrefix("`try #when` comes before the first assignment") })
     }
 
     @Test("An unconditional rejection skips its suffix")
@@ -22,20 +23,15 @@ extension ExecutableFieldIdentityTests {
         #expect(result.output.contains("one commit, one disabled guard"), "\(result.output)")
     }
 
-    @Test("Pinned TLC sees no edge or failure beyond a rejecting guard, and the actual overflow before it",
+    @Test("Pinned TLC sees no edge or failure beyond a rejecting guard",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredRejectingGuards() throws {
         let fixture = FieldIdentityGuardFixture.self
         let turn = try CheckedTurn(source: fixture.model, declaration: fixture.name)
         let bundle = turn.bundle
         let blocked = try turn.action("blocked")
-        let overflow = try turn.action("overflowFirst")
         let commit = try turn.action("commit")
         let blockedSafe = try turn.safety("blocked")
-        let safe = try turn.safety("overflowFirst")
-        try #require(try turn.arithmetic("overflowFirst") == [.intAdd])
-        let first = try turn.failure("overflowFirst")
-        let prefix = try turn.before("overflowFirst")
 
         func n(_ value: Int) -> String { bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(value) : String(value) }
 
@@ -51,11 +47,6 @@ extension ExecutableFieldIdentityTests {
             ExpectedFailure ==
                 /\ ~(ENABLED \#(blocked))
                 /\ \#(blockedSafe)
-                /\ ~(ENABLED \#(overflow))
-                /\ (~\#(safe)) = (value = \#(n(0)))
-                /\ (value = \#(n(0)) =>
-                    /\ \#(first) = <<"integerOverflow.addition", <<\#(n(Int.max)), \#(n(1))>>>>
-                    /\ \#(prefix) = <<\#(n(23))>>)
             ExpectedTotal == TLCGet("stats").distinct = 2
             ====
             """#
@@ -70,7 +61,7 @@ extension ExecutableFieldIdentityTests {
         let result = try runProbe(bundle: bundle, root: bundle.root.tla, name: name, probe: probe, cfg: cfg,
                                   id: "field-identity-constant-guard")
         try #require(result.outcome == .completed, "\(result.output)")
-        print("Semantic probe · field-identity-constant-guard · TLC=one commit, one disabled guard, one reached overflow before rejection")
+        print("Semantic probe · field-identity-constant-guard · TLC=one commit, one disabled guard")
     }
 }
 
@@ -88,17 +79,9 @@ private enum FieldIdentityGuardFixture {
 
             @Action mutating func blocked() throws {
                 try #when(value == 0)
+                try #when(false)
                 prefix = 19
-                try #when(false)
                 value = 1 / (value - value)
-            }
-
-            @Action mutating func overflowFirst() throws {
-                try #when(value == 0)
-                prefix = 23
-                value = maximum + 1
-                try #when(false)
-                value = 99
             }
 
             @Action mutating func commit() throws {

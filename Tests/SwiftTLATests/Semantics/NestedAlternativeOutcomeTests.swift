@@ -127,15 +127,15 @@ struct NestedAlternativeOutcomeTests {
                     if gate < 2 {
                         let outer = try #oneOf(0...1)
                         if outer == 0 {
+                            try #when(gate == 0)
                             unread = true
                             x = 7
                             y = 1 / divisor
-                            try #when(gate == 0)
                         } else {
                             let inner = try #oneOf(0...1)
                             if inner == 0 {
-                                x = 9
                                 try #when(gate == 0)
+                                x = 9
                                 y = 1 / divisor
                             } else {
                                 x = 4
@@ -178,10 +178,10 @@ struct NestedAlternativeOutcomeTests {
                    /\ row.before = <<[binding |-> 0, target |-> 1]>>
                    /\ row.site = 1
             ExpectedHistory == LET rows == \#(history) IN
-                IF gate = 2 THEN rows = {}
-                ELSE /\ Cardinality(rows) = (IF gate = 1 THEN 1 ELSE 2)
+                IF gate # 0 THEN rows = {}
+                ELSE /\ Cardinality(rows) = 2
                      /\ \E row \in rows : First(row)
-                     /\ gate = 0 => (\E row \in rows : Second(row))
+                     /\ \E row \in rows : Second(row)
             AllStarts == TLCGet("stats").distinct = 3
             ====
             """#
