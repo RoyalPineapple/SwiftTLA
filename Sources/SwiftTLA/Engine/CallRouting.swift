@@ -841,7 +841,7 @@ struct CallRouting {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -861,7 +861,7 @@ struct CallRouting {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CallRouting) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1466,7 +1466,7 @@ struct CallRouting {
         get {
             []
         }
-        // A model without an `@Outputs` enum says nothing.
+        // A model that declares no outputs says nothing.
         set {
         }
     }
@@ -1514,7 +1514,11 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
+<<<<<<< HEAD
         return ("7ce2db91ed579bb982b98439bdc7321308cb05df9da2389e903c4e5d9fb44224", _build, [CallSlot.self, CallSlot.self])
+=======
+        return ("fc72d30455e80f586ee29b23515af21b5c9f0f6986dc321842609b4c07416cc6", _build, [CallSlot.self, CallSlot.self])
+>>>>>>> 0d5b4a730303df0702586fe7387a47ebeaebedfc
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

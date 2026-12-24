@@ -2292,7 +2292,7 @@ package struct ShortestTraceSearch {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -2323,7 +2323,10 @@ package struct ShortestTraceSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2653,6 +2656,13 @@ package struct ShortestTraceSearch {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int, level: [Int], parent: [Int], parentEdge: [Int], queue: [Int], admitted: Int, head: Int, current: Int, edge: Int, candidate: Int, found: Bool, walker: Int, trace: [Int], traceEdges: [Int]) {
         self.stateCount = stateCount
         self.offsets = offsets
@@ -2693,7 +2703,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("41eb0feb2d188febb0298f08f512f1066694b446671d22bb666e2391b4cf270f", _build, [])
+        return ("9f87056bfe85c6a41561837d03c9bebccdfec1b2c313771f59f1c79a771443be", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

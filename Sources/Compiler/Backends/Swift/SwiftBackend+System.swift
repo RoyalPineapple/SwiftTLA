@@ -891,7 +891,7 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public var _said: [_Said] {
                 get { [] }
-                // A model without an `@Outputs` enum says nothing.
+                // A model that declares no outputs says nothing.
                 set {}
             }
             """
@@ -975,13 +975,13 @@ extension SwiftBackend {
             sends.append("if case .\(role) = _input { return \(slots(count.most(in: handler.declaration))) }")
             takes.append("case \(String(reflecting: member.handle)): "
                 + "_swiftTLALinkSaid.append(.\(role)(_message.action(as: \(type).Machine.Action.self)))")
-            formals.append("case .\(role)(let _output): \(type)._linkedOutputFormal(_output)")
+            formals.append("case .\(role)(let _output): SwiftTLA._LinkedFormal.delivery(_output, from: \(type).self)")
             names.append("case .\(role): \(String(reflecting: handler.method))")
             wiring.append("""
                 _wiring.link(_\(member.handle)._start, role: \(String(reflecting: member.handle)), capacity: \(member.capacity),
                              handler: \(String(reflecting: handler.method)),
-                             delivers: { \(type)._linkedOutput($0).map(_Input.\(role)) },
-                             carries: { if case .\(role)(let _action) = $0 { \(type)._linkedInput(_action) } else { nil } })
+                             delivers: { _Input.\(role)($0) },
+                             carries: { if case .\(role)(let _action) = $0 { _action } else { nil } })
                 """)
         }
         let ports = (says ? ["case ._output: 0"] : []) + links.enumerated().map { "case .\(name($0.element.handle)): \($0.offset + 1)" }
@@ -1006,7 +1006,10 @@ extension SwiftBackend {
             public static func _linkedOutputFormal(_ _output: Output) -> SwiftTLA.TLAValue {
                 SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
             }
-            """ : ""
+            """ : """
+            public static func _linkedOutput(_ _said: _Said) -> Swift.Never? { nil }
+            public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}
+            """
         return """
             @_documentation(visibility: internal)
             public enum _Input: Hashable, Sendable {
