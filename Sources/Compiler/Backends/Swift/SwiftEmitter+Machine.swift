@@ -19,7 +19,7 @@ extension SwiftEmitter {
         model.surface.authoredStruct?.actions.values.contains(where: { $0.resultType != nil }) == true
     }
 
-    private func returnsValue(_ name: String) -> Bool {
+    func returnsValue(_ name: String) -> Bool {
         model.surface.authoredStruct?.actions[name]?.resultType != nil
     }
 

@@ -36,6 +36,23 @@ extension SwiftEmitter {
         return Set(all.map(\.1)).count == all.count
     }
 
+    /// The cases of `_heldApply` that call the author's action once on the struct, in place: actions whose every
+    /// refusal comes before their first write and that choose nothing (`inPlaceSteps`), ask no service and answer no
+    /// caller. Each returns true; a refusal is false (`_stepInPlace`). Any other input takes a step on a machine.
+    func inPlaceInputs() -> [String] {
+        guard let inPlace = model.surface.authoredStruct?.inPlaceSteps, !inPlace.isEmpty,
+              model.authoredHeader?.serviceNeeds.isEmpty != false else { return [] }
+        return model.api.actions.compactMap { action -> String? in
+            guard let method = authoredMethod(of: action.compiledAction), method.turn == nil, inPlace.contains(method.name),
+                  !returnsValue(method.name) else { return nil }
+            let values = action.bindings.indices.map { "_\($0)" }
+            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
+            let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
+            return "case .\(action.swiftIdentifier)\(pattern):\n"
+                + "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))\nreturn true"
+        }
+    }
+
     func heldSource(fields: String, stored: String, turns: Int, inPlace: Bool) -> String {
         let type = model.typeName
         // The struct's configuration passed `Configuration`'s checks when the model started, so they cannot fail here.
@@ -59,8 +76,17 @@ extension SwiftEmitter {
         // An `Action` with no case is never passed, and the body of a function taking one is empty.
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
         let uninhabited = !model.surface.actionCases.values.contains { !modeled.contains($0.identifier) }
-        let apply = !model.api.actions.isEmpty ? "_heldStep(&_model) { try $0._systemSteps(for: _input) }"
-            : uninhabited ? "" : "false"
+        let slowApply = "_heldStep(&_model) { try $0._systemSteps(for: _input) }"
+        let direct = inPlaceInputs()
+        let apply = !model.api.actions.isEmpty ? (direct.isEmpty ? slowApply : """
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+                switch _input {
+                \((direct + ["default: return nil"]).joined(separator: "\n"))
+                }
+            }
+            if let _ran { return _ran }
+            return \(slowApply)
+            """) : uninhabited ? "" : "false"
         var says = ""
         if let effects = model.effectsType {
             says = """
