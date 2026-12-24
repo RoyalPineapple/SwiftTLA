@@ -630,6 +630,10 @@ extension ModelExpansion {
             if linkedModel, system?.holdsOnlyOwned == true {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel {}"))
             }
+            // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedHolderSource`).
+            if linkedModel, system?.holdsOnlyLinked == true {
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+            }
             // A system with a configuration is built at each state with its configuration and its members, without
             // running the author's init, which builds the members from the start.
             if let system, system.loadsWholeSystem {
@@ -670,7 +674,7 @@ extension ModelExpansion {
         var extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
         // The member macro writes the protocol's members for the same answer (`singleLinkedMembers`).
         if linkedModel, singleLinkedMembers(of: model, checked: checked) != nil {
-            extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel {}"))
+            extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
         }
         guard conforming else { return extensions }
         let member = systemMember && !ModelSourceCompiler.isParameterlessRefinementTarget(model) ? ", SwiftTLA.SystemMemberModel" : ""
@@ -693,6 +697,9 @@ extension ModelExpansion {
         let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
         let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
         let turnSends = turns.enumerated().map { "case \($0.offset + 1): SwiftTLA.LinkSlots([\(most($0.element))])" }
+        let turnNames = turns.enumerated().map { turn in
+            "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
+        }
         let says = declaresOutputs(model)
         let said = says ? """
             public var _said: [_Said] {
@@ -740,8 +747,44 @@ extension ModelExpansion {
             public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 Machine._heldApply(_input, on: &self)
             }
+            """,
+            // What the checker reads to compose the model (`_LinkedComposable`).
+            "public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(Machine._heldMachine(self).snapshot) }",
             """
-        ]
+            public var _linkedFormal: SwiftTLA.TLAValue {
+                let _machine = Machine._heldMachine(self)
+                return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+            }
+            """,
+            "public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }",
+            """
+            public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+                SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+            }
+            """,
+            """
+            public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+                (try? Machine._systemFormalCall(for: _input).name) ?? "\\(_input)"
+            }
+            """,
+            """
+            public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+                switch _turn {
+                \((turnNames + ["default: \"\\(_turn)\""]).joined(separator: "\n"))
+                }
+            }
+            """,
+            "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}",
+            // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
+            "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
+        ] + (says ? [
+            "public static func _linkedOutput(_ _said: _Said) -> Output? { _said }",
+            """
+            public static func _linkedOutputFormal(_ _output: Output) -> SwiftTLA.TLAValue {
+                SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
+            }
+            """
+        ] : [])
     }
 
     /// Whether the model declares its own `@Outputs` enum.

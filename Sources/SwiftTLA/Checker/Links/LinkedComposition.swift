@@ -168,9 +168,14 @@ struct LinkedCompositionGraph {
 /// A top model and its linked members, each a `_LinkedModel`, wired by the holders.
 struct LinkedComposition {
     /// Member 0 is the top model; the rest are linked members, each held by an earlier or later member.
-    private(set) var members: [LinkedMember]
+    var members: [LinkedMember]
     /// The top model's inputs, as the checker tries them in every state.
     let inputs: [AnyHashable]
+
+    init(members: [LinkedMember], inputs: [AnyHashable]) {
+        self.members = members
+        self.inputs = inputs
+    }
 
     init<Top: _LinkedModel & Hashable & TLAValueConvertible>(
         _ top: Top, inputs: [Top._Input], ports: [LinkedPort<Top._Said>]

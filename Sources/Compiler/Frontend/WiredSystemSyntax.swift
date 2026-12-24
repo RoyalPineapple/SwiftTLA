@@ -127,6 +127,16 @@ package enum WiredSystemSyntax {
             own != nil && configuration.isEmpty && requirements.isEmpty && sendSites.isEmpty && !members.isEmpty
                 && members.allSatisfy { !$0.isLinked && !$0.isCopies && !$0.requiresLink }
         }
+        /// Whether the model is one model of the one model protocol as a holder of linked members: every member is a
+        /// single `@Linked` model with an `@Outputs(of:)` method, the model has no process, requirement or
+        /// configuration, and each step is the author's method on the struct (`SwiftBackend.linkedHolderSource`).
+        package var holdsOnlyLinked: Bool {
+            own != nil && configuration.isEmpty && requirements.isEmpty && !members.isEmpty && own?.hasProcess != true
+                && members.allSatisfy { member in
+                    member.isLinked && !member.isCopies && !member.requiresLink
+                        && handlers.contains { $0.memberHandle == member.handle }
+                }
+        }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]
     }
