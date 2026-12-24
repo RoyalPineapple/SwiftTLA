@@ -57,7 +57,9 @@ struct StateProjectionCapabilityTests {
         ])
 
         #expect(TLAStateProjection.Token(validating: "") == nil)
-        #expect(TLAStateProjection.Token(validating: "2count") == nil)
+        // TLA+ needs a letter somewhere in a name, not first: `2count` is a name and `2` is not.
+        #expect(TLAStateProjection.Token(validating: "2") == nil)
+        #expect(TLAStateProjection.Token(validating: "2count") != nil)
         #expect(TLAStateProjection.Token(validating: "invalid-key") == nil)
         #expect(state.value(for: count) == .int(2))
         let missing = try #require(TLAStateProjection.Token(validating: "missing"))
