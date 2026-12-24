@@ -80,22 +80,6 @@ final class _AuthoredEffectLog: Sendable {
     }
 }
 
-// A live step already has an effect log. Return through it before looking for a checker scope.
-/// Where the log stands before a call into an `@Owned` member: the member's outputs are the requests after it.
-@_documentation(visibility: internal)
-public func _ownedOutputsStart() -> Int {
-    if let log = _AuthoredEffectLog.current { return log.count }
-    return ObservedOutputs.current?.log.count ?? 0
-}
-
-/// The outputs the `@Owned` member marked `requester` made since `start`, taken out of the step's requests: the model's
-/// `@Outputs` method takes them right after the call into the member returns.
-@_documentation(visibility: internal)
-public func _takeOwnedOutputs(since start: Int, requester: Int) -> [TransitionEffectObservation] {
-    if let log = _AuthoredEffectLog.current { return log.take(since: start, requester: requester) }
-    return ObservedOutputs.current?.take(since: start, requester: requester) ?? []
-}
-
 /// An `@Outputs` method of an owned member threw: the step fails with the error once the author's method returns. The
 /// method runs inside the member property's accessor, which cannot throw.
 @_documentation(visibility: internal)
@@ -121,17 +105,21 @@ public func _recordAuthoredEffect(_ request: TransitionEffectObservation, reques
     return arriving.count == 1 && arriving[0] == request
 }
 
-/// `_forEachAuthoredSuccessor` for a model with effects: `visit` also gets the requests of the run that left the state.
+/// `_forEachAuthoredSuccessor` for a model with outputs: `visit` also gets what the run said, which `said` takes from
+/// the model, after the requests it sent through doors.
 @_documentation(visibility: internal)
 public func _forEachAuthoredSuccessor<Model>(
-    of model: Model, _ body: (inout Model) throws -> Void, effects visit: (Model, [TransitionEffectObservation]) throws -> Void
+    of model: Model, _ body: (inout Model) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
+    effects visit: (Model, [TransitionEffectObservation]) throws -> Void
 ) throws {
-    try _forEachAuthoredSuccessor(of: model, body, requests: { try visit($0, $1.map(\.output)) })
+    try _forEachAuthoredSuccessor(of: model, body, said: said, requests: { try visit($0, $1.map(\.output)) })
 }
 
-/// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it.
+/// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it. What the model
+/// itself said (`said`) is the model's own, requester 0.
 func _forEachAuthoredSuccessor<Model>(
-    of model: Model, _ body: (inout Model) throws -> Void, requests visit: (Model, [_AuthoredRequest]) throws -> Void
+    of model: Model, _ body: (inout Model) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
+    requests visit: (Model, [_AuthoredRequest]) throws -> Void
 ) throws {
     let log = _AuthoredEffectLog()
     try forEachSuccessor(of: model, { model in
@@ -140,8 +128,44 @@ func _forEachAuthoredSuccessor<Model>(
         _ = log.takeFailure()
         try _AuthoredEffectLog.$current.withValue(log) { try body(&model) }
         if let failure = log.takeFailure() { throw failure }
-    }, { try visit($0, log.takeRequests()) })
+    }, { model in
+        var model = model
+        let own = said(&model).map { _AuthoredRequest(requester: 0, output: $0) }
+        try visit(model, log.takeRequests() + own)
+    })
 }
+
+/// A model with an `@Outputs` enum: what it says in a step is stored on it, typed, until the model holding it, or the
+/// machine, takes it.
+@_documentation(visibility: internal)
+public protocol _SaysOutputs {
+    associatedtype _Outputs: _OutputBinding
+    var _swiftTLAOutputs: _Outputs { get set }
+}
+
+/// Takes what `model` said, as the checker and the wires carry it.
+@_documentation(visibility: internal)
+@inlinable
+public func _takeSaid<Model: _SaysOutputs>(_ model: inout Model) -> [TransitionEffectObservation] {
+    guard !model._swiftTLAOutputs._said.isEmpty else { return [] }
+    defer { model._swiftTLAOutputs._said.removeAll(keepingCapacity: true) }
+    return model._swiftTLAOutputs._said.map(Model._Outputs._observation)
+}
+
+/// A model without an `@Outputs` enum says nothing. The generated code names the concrete model, so Swift picks
+/// this overload or the one above when it compiles, never at run time.
+@_documentation(visibility: internal)
+@inlinable
+public func _takeSaid<Model>(_ model: inout Model) -> [TransitionEffectObservation] { [] }
+
+/// Drops what an `@Owned` member said when its holder has no `@Outputs(of:)` method for it.
+@_documentation(visibility: internal)
+@inlinable
+public func _dropOwnedOutputs<Member>(_ member: inout Member) {}
+
+@_documentation(visibility: internal)
+@inlinable
+public func _dropOwnedOutputs<Member: _SaysOutputs>(_ member: inout Member) { member._swiftTLAOutputs._said.removeAll() }
 
 /// A false `assert` in the machine's copy of an author's step, which stops before the program would.
 struct AssertionFailure: Error {
@@ -163,7 +187,7 @@ public func _assertionHolds<Model>(_ site: Int, in model: Model, _ step: (inout 
             if failure.site == site { holds = false }
             throw Refused(reason: "An assert on this path fails")
         }
-    }, requests: { _, _ in })
+    }, said: { _ in [] }, requests: { _, _ in })
     return holds
 }
 
@@ -298,3 +322,27 @@ public func _authoredPositions<Locations: Sequence, Member: Hashable & RawRepres
 @inlinable
 @inline(__always)
 public func _authoredResult<Result>(_ result: Result) throws -> Result { result }
+
+/// The binding of a model's `outputs`: what it said in the current step, and how one output becomes a request.
+@_documentation(visibility: internal)
+public protocol _OutputBinding {
+    associatedtype Output
+    var _said: [Output] { get set }
+    static func _observation(_ output: Output) -> TransitionEffectObservation
+}
+
+/// Who watches the outputs that `@Owned` accessors hand to `@Outputs(of:)` methods: nobody while an app runs. The
+/// checker installs a watcher while it explains a trace, so that the trace names the method that took each output.
+enum _TakenOutputs {
+    @TaskLocal static var observer: (@Sendable (TransitionEffectObservation, Int) -> Void)?
+}
+
+/// An `@Owned` member's accessor hands `output`, said by the member marked `requester`, to the model's method.
+@_documentation(visibility: internal)
+@inlinable
+public func _observeTakenOutput<Binding: _OutputBinding>(_ output: Binding.Output, of _: Binding, requester: Int) {
+    if let observer = _takenOutputObserver() { observer(Binding._observation(output), requester) }
+}
+
+@usableFromInline
+func _takenOutputObserver() -> (@Sendable (TransitionEffectObservation, Int) -> Void)? { _TakenOutputs.observer }

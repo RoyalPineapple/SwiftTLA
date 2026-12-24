@@ -267,7 +267,7 @@ package struct NumericFold {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = NumericFold.State
         public typealias Action = NumericFold.Action
         public typealias Configuration = NumericFold.Configuration
@@ -1358,6 +1358,81 @@ package struct NumericFold {
             Self(execution: Snapshot(state: State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow), _value_pc_5: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> NumericFold {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout NumericFold) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldSaid(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            Array(1 ... 2)
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: NumericFold) -> Self {
+            Self(execution: Snapshot(state: State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow), _value_pc_5: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(operands: _model.`operands`, minimum: _model.`minimum`, maximum: _model.`maximum`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
+            do {
+            if let _ran = try _authoredTurn(_turn, on: &_model) {
+                return _ran
+            }
+            } catch {
+            return false
+            }
+            return _heldStep(&_model) {
+                try $0._systemInsideSteps(_turn).map {
+                    ($0.member, $0.requests)
+                }
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout NumericFold,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: NumericFold, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> NumericFold {
             return _model
         }
@@ -1488,7 +1563,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("c470d2feb0276f5f7c74690af5140e3e4028254d440c0e5eac39a42c43997cd2", _build, [])
+        return ("474350c46f6fc32230820e4b31fa7aa7730f405d43c30a2d7db505759235ef78", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

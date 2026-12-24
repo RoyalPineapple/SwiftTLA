@@ -321,6 +321,7 @@ extension SwiftEmitter {
         public func _systemStored(_ _model: \(model.typeName)) throws -> Self {
             Self(execution: Snapshot(state: State(\(fields))\(stored))\(configured))
         }
+        \(heldStored().map { heldSource(fields: fields, stored: $0, turns: turns.count, inPlace: !authoredTurn.isEmpty) } ?? "")
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: \(model.typeName), as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> \(model.typeName) {
             \(marking)return _model
@@ -1547,10 +1548,11 @@ extension SwiftEmitter {
             if Set(positions.map(\.0)).count < program.layout.controlLocations.count {
                 arms.append(#"default: Swift.preconditionFailure("The process stands at a location that is no step of its function.")"#)
             }
-            // A member whose turns run on its struct (`_authoredTurn`) stores where its process stands from the struct.
-            let turnsOnStruct = try !authoredTurnSource().isEmpty
+            // A member whose turns run on its struct (`_authoredTurn`), and the one runtime (`_heldMachine`), store where
+            // the process stands from the struct.
+            let onStruct = try !authoredTurnSource().isEmpty || heldStored() != nil
             let back = ordinal == 0 && process.family == nil && Set(positions.map(\.1)).count == positions.count
-                && turnsOnStruct ? """
+                && onStruct ? """
 
                     private static func _authoredLocation(_ position: \(model.surface.typeName).\(process.positions.name))
                         -> _ControlLocation {
@@ -1781,7 +1783,9 @@ extension SwiftEmitter {
         let key = reply ? "SwiftTLA._LinkedCandidate(snapshot: candidate, reply: _reply)" : "candidate"
         let keyType = reply ? "SwiftTLA._LinkedCandidate<Snapshot>" : "Snapshot"
         let visited = reply ? "candidate, _reply" : "candidate"
-        let visitor = effects == nil ? ") { _next in" : ", effects: { _next, _effects in"
+        let visitor = effects == nil ? ") { _next in" : """
+            , said: { SwiftTLA._takeSaid(&$0) }, effects: { _next, _effects in
+            """
         // A method that asks `isEnabled(.action(...))` gets the machine's answer for the state the step starts from.
         let asks = asksEnabledness(action.id) || (reply && model.surface.authoredStruct?.needsReplyContext == true)
         let opening = asks ? [enablednessScope(configurationArguments: configurationArguments)] : []

@@ -560,7 +560,7 @@ package struct CheckVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = CheckVerdict.State
         public typealias Action = CheckVerdict.Action
         public typealias Configuration = CheckVerdict.Configuration
@@ -1624,6 +1624,70 @@ package struct CheckVerdict {
             Self(execution: Snapshot(state: State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> CheckVerdict {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout CheckVerdict) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldSaid(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: CheckVerdict) -> Self {
+            Self(execution: Snapshot(state: State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)), configuration: Configuration(maximumRequirements: _model.`maximumRequirements`, claims: _model.`claims`, deadlock: _model.`deadlock`, stateLimit: _model.`stateLimit`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout CheckVerdict)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout CheckVerdict,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: CheckVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> CheckVerdict {
             return _model
         }
@@ -1941,7 +2005,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ab6be4d73abe753c12634591d1c6e711ad0833c9ff33983030f061cc6a80a2b7", _build, [])
+        return ("c773031046d23f7213b367471c7c1c27a5a8973b2b38fdcd1f3104095855c4ca", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -484,8 +484,10 @@ run each time, so a part that traps, such as a division by zero, is a finding
 even where another part decides the answer. A step part,
 `.alwaysStep(on: v) { before, after in ... }`, runs its closure only for a
 step that changes `v`. `isEnabled(.next)` in a claim asks whether some action
-can step from the claim's state. A temporal property cannot read
-`wasOnlyRequest`: it is checked on whole behaviors.
+can step from the claim's state. An `@Invariant` can read `lastOutputs`, what
+the move into its state said, in order: `lastOutputs == [.sent]`. Only the
+checker knows it, so nothing else can read it, and a temporal property cannot
+either: it is checked on whole behaviors.
 
 ### Constraints
 
@@ -549,6 +551,11 @@ infinitely often.
   `preserving:`, a rule quantified over a method parameter, a projection
   that is not one model property, or a selectable profile
   (`.excluding([...])`).
+- Strong fairness is refused for a step that can send to another model's
+  mailbox (a `$member.send` or an awaited linked call), whether the mark is
+  on the step's action, its process, the model or a `.strong` rule. That
+  model runs on its own actor, so another sender can take the freed room each
+  time, and the runtime keeps only weak fairness for the step. Use `@Fair`.
 
 The compiler rejects a `fairness:` argument on `@Action` or `@Process`. It
 also rejects a `@Fairness` property that only restates the fairness of the

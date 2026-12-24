@@ -101,7 +101,7 @@ extension LinkedExpansion {
 /// `@Owned private(set) var bell = Bell()`: a member the model owns. The model's own code calls it and reads it, and
 /// the model's `@Outputs(of: \Self.bell)` method takes each output the member makes right after the call into the
 /// member returns, before the caller's next line: the property's `_modify` accessor hands the member to the call, then
-/// passes the call's outputs to `_swiftTLATakeOutputs_bell(since:)`, which `@TLAModel` generates. The member is stored
+/// passes what the member said to `_swiftTLATakeOutputs_bell()`, which `@TLAModel` generates. The member is stored
 /// in `_bell`.
 public protocol OwnedExpansion: AccessorMacro, PeerMacro {}
 
@@ -118,9 +118,8 @@ extension OwnedExpansion {
             "set { _\(raw: name) = newValue }",
             """
             _modify {
-                \(raw: marking)let _start = SwiftTLA._ownedOutputsStart()
-                yield &_\(raw: name)
-                _swiftTLATakeOutputs_\(raw: name)(since: _start)
+                \(raw: marking)yield &_\(raw: name)
+                _swiftTLATakeOutputs_\(raw: name)()
             }
             """
         ]

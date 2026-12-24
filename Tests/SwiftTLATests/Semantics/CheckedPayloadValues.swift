@@ -42,7 +42,7 @@ struct ArrayQueue {
 
 @TLAModel
 struct ReplySender {
-    @Outputs enum Output: Sendable {
+    @Outputs enum Output: Hashable, Sendable {
         case bytes(value: [Int])
         case note(value: String)
     }
@@ -61,6 +61,6 @@ struct ReplySender {
         stage = 2
     }
 
-    @Invariant var exact: Bool { stage != 1 || outputs.bytes(value: [3, 5]).wasOnlyRequest }
-    @Invariant var dropped: Bool { stage != 1 || outputs.bytes(value: [3]).wasOnlyRequest }
+    @Invariant var exact: Bool { stage != 1 || lastOutputs == [.bytes(value: [3, 5])] }
+    @Invariant var dropped: Bool { stage != 1 || lastOutputs == [.bytes(value: [3])] }
 }

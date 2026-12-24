@@ -37,30 +37,11 @@ public struct SystemOutputSite<Spec: SystemSpecification>: Sendable {
     }
 }
 
-/// A checker run uses the same effect log. Keep the outputs taken by the owned accessors as well.
+/// A checker run that explains a trace: the requests the step made, and the outputs the owned accessors took, in order.
 final class ObservedOutputs: Sendable {
     @TaskLocal static var current: ObservedOutputs?
     let log = _AuthoredEffectLog()
     let taken = Locked<[_AuthoredRequest]>([])
-
-    func take(since start: Int, requester: Int) -> [TransitionEffectObservation] {
-        log.take(since: start, requester: requester).map { output in
-            let pending = Pending(request: .init(requester: requester, output: output), taken: taken)
-            return TransitionEffectObservation(pending, named: output.baseName, fields: output.arguments)
-        }
-    }
-
-    // One call can emit A and B. The handler for A may run other handlers before B is read.
-    struct Pending: Sendable {
-        let request: _AuthoredRequest
-        let taken: Locked<[_AuthoredRequest]>
-
-        func read<Output>(as type: Output.Type) throws -> Output {
-            let value = try request.output.value(as: type)
-            taken.withLock { $0.append(request) }
-            return value
-        }
-    }
 }
 
 private protocol RecordedSystem {
@@ -167,7 +148,12 @@ extension SystemMachine: RecordedSystem {
         var observed = ObservedOutputs()
         try forEachSuccessor(of: Spec.requesting(Spec.load(models), base: 0), { model in
             observed = ObservedOutputs()
-            try ObservedOutputs.$current.withValue(observed) { try body(&model) }
+            let taken = observed.taken
+            try ObservedOutputs.$current.withValue(observed) {
+                try _TakenOutputs.$observer.withValue({ output, requester in
+                    taken.withLock { $0.append(_AuthoredRequest(requester: requester, output: output)) }
+                }) { try body(&model) }
+            }
             if let failure = observed.log.takeFailure() { throw failure }
         }, { model in
             guard match == nil else { return }

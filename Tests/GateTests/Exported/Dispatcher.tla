@@ -10,16 +10,23 @@ Init ==
     /\ worker_inbox = <<>>
     /\ position = "start"
 
-worker_receive == LET worker_inbox_before == worker_inbox IN Len(worker_inbox) > 0 /\ (LET message == worker_inbox[0 + 1] IN ~worker.ready /\ (Len(worker_inbox_before) = 0 \/ (Len(Tail(worker_inbox)) <= Len(worker_inbox_before) \/ Len(Tail(worker_inbox)) <= 1)) /\ worker' = [worker EXCEPT !.ready = TRUE] /\ worker_inbox' = Tail(worker_inbox) /\ UNCHANGED position)
+worker_receive ==
+    /\ Len(worker_inbox) > 0
+    /\ LET message == worker_inbox[0 + 1] IN ~worker.ready /\ worker' = [worker EXCEPT !.ready = TRUE] /\ worker_inbox' = Tail(worker_inbox) /\ UNCHANGED position
 
-worker_receive_defined == LET worker_inbox_before == worker_inbox IN Len(worker_inbox) > 0 => 0 \in 0..Len(worker_inbox) - 1 /\ (LET message == worker_inbox[0 + 1] IN worker_inbox /= <<>>)
+worker_receive_defined == Len(worker_inbox) > 0 => 0 \in 0..Len(worker_inbox) - 1 /\ (LET message == worker_inbox[0 + 1] IN worker_inbox /= <<>>)
 
 worker_work ==
     /\ worker.position = "work"
     /\ worker.ready
     /\ LET __write == [worker EXCEPT !.done = TRUE] IN worker' = [__write EXCEPT !.position = "Done"] /\ UNCHANGED <<worker_inbox, position>>
 
-start == LET worker_inbox_before2 == worker_inbox IN position = "start" /\ (Len(worker_inbox_before2) = 0 \/ (Len(Append(worker_inbox, [wake |-> <<>>])) <= Len(worker_inbox_before2) \/ Len(Append(worker_inbox, [wake |-> <<>>])) <= 1)) /\ worker_inbox' = Append(worker_inbox, [wake |-> <<>>]) /\ position' = "Done" /\ UNCHANGED worker
+start ==
+    /\ Len(worker_inbox) = 0 \/ Len(worker_inbox) + 1 <= 1
+    /\ position = "start"
+    /\ worker_inbox' = Append(worker_inbox, [wake |-> <<>>])
+    /\ position' = "Done"
+    /\ UNCHANGED worker
 
 Terminating ==
     /\ worker.position = "Done"
@@ -41,6 +48,8 @@ worker_inbox_takes ==
     /\ LET message == worker_inbox[0 + 1] IN ~worker.ready /\ worker' = [worker EXCEPT !.ready = TRUE] /\ worker_inbox' = Tail(worker_inbox) /\ UNCHANGED position
 
 NoUnacceptedMessage == worker_inbox = <<>> \/ ENABLED worker_inbox_takes
+
+NoStuckMailbox == worker_inbox /= <<>> => ENABLED (worker_receive \/ worker_work \/ start)
 
 TypeOK ==
     /\ worker \in [ready: BOOLEAN, done: BOOLEAN, position: {"work", "Done"}]

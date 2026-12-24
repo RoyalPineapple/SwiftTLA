@@ -15,9 +15,8 @@ struct CallRouting {
             _first = newValue
         }
         _modify {
-            let _start = SwiftTLA._ownedOutputsStart()
             yield &_first
-            _swiftTLATakeOutputs_first(since: _start)
+            _swiftTLATakeOutputs_first()
         }
     }
 
@@ -33,9 +32,8 @@ struct CallRouting {
             _second = newValue
         }
         _modify {
-            let _start = SwiftTLA._ownedOutputsStart()
             yield &_second
-            _swiftTLATakeOutputs_second(since: _start)
+            _swiftTLATakeOutputs_second()
         }
     }
 
@@ -141,7 +139,7 @@ struct CallRouting {
         _ = CallSlot._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
+    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = CallRouting.State
         public typealias Action = CallRouting.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -827,6 +825,70 @@ struct CallRouting {
             Self(execution: Snapshot(state: State(inbox: _model.inbox, reply: _model.reply, winner: _model.winner, replaced: _model.replaced)))
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> CallRouting {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout CallRouting) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldSaid(_ _model: CallRouting) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: CallRouting) -> Self {
+            Self(execution: Snapshot(state: State(inbox: _model.inbox, reply: _model.reply, winner: _model.winner, replaced: _model.replaced)))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout CallRouting)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout CallRouting) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: CallRouting) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout CallRouting,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: CallRouting, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> CallRouting {
             return _model
         }
@@ -855,10 +917,12 @@ struct CallRouting {
 
     private var _swiftTLAIsIdle = false
 
-    private mutating func _swiftTLATakeOutputs_first(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
+    private mutating func _swiftTLATakeOutputs_first() {
+        SwiftTLA._dropOwnedOutputs(&_first)
     }
 
-    private mutating func _swiftTLATakeOutputs_second(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
+    private mutating func _swiftTLATakeOutputs_second() {
+        SwiftTLA._dropOwnedOutputs(&_second)
     }
 
     /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
@@ -1323,6 +1387,8 @@ struct CallRouting {
             return _system
         }
 
+
+
         public static func perform(_ _action: OwnAction, moving _moving: Int, on _model: inout CallRouting) throws {
             switch _action {
             case .`askFirst`:
@@ -1367,6 +1433,67 @@ struct CallRouting {
 
     }
 
+    @_documentation(visibility: internal)
+    public typealias _Input = Machine.Action
+
+    @_documentation(visibility: internal)
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    @_documentation(visibility: internal)
+    public typealias _Said = _SwiftTLASystem.Output
+
+    @_documentation(visibility: internal)
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+    }
+
+    @_documentation(visibility: internal)
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    }
+
+    @_documentation(visibility: internal)
+    public var _said: [_Said] {
+        get {
+            []
+        }
+        // A model without an `@Outputs` enum says nothing.
+        set {
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        try SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns(of: self, _visit)
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.take(_turn, on: &self) else {
+            return false
+        }
+        _said.append(contentsOf: _outputs)
+        return true
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.apply(_input, on: &self) else {
+            return false
+        }
+        _said.append(contentsOf: _outputs)
+        return true
+    }
+
     init() {
     }
 
@@ -1387,7 +1514,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("b7feb20d4665ef444ac398a5c368ba48ba116d87508db7a8db2e8e1de4d2bbaa", _build, [CallSlot.self, CallSlot.self])
+        return ("288fc439709cad7f00f4acba3b7f007fc9da6d62e14dc8b1e8a0ebc8b389bdd1", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1478,6 +1605,9 @@ extension CallRouting.State: SwiftTLA._AuthoredModelState {
 }
 
 extension CallRouting: SwiftTLA.SystemMemberModel {
+}
+
+extension CallRouting: SwiftTLA._LinkedModel {
 }
 
 extension CallRouting {

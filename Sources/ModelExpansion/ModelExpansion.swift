@@ -598,8 +598,13 @@ extension ModelExpansion {
         guard let declaration = try? AuthoredSwiftSource.complete(original),
               (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
         let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
-        return try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type, conforming: !protocols.isEmpty,
-            systemMember: systemMember)
+        let says = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_SaysOutputs" }
+        let linked = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_LinkedModel" }
+        let extensions = try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type,
+            conforming: !protocols.isEmpty, systemMember: systemMember, linkedModel: linked)
+        // What a model with an `@Outputs` enum says is stored on it (`_swiftTLAOutputs`).
+        guard says, declaresOutputs(declaration) else { return extensions }
+        return extensions + [try ExtensionDeclSyntax("extension \(type): SwiftTLA._SaysOutputs {}")]
     }
 
     /// The model's conformance, when `conforming` (Swift asks for none the type already has), and the initializer the
@@ -608,13 +613,17 @@ extension ModelExpansion {
     /// it gives none.
     package static func expandModelExtensions(
         attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
-        conforming: Bool = true, systemMember: Bool = false
+        conforming: Bool = true, systemMember: Bool = false, linkedModel: Bool = false
     ) throws -> [ExtensionDeclSyntax] {
         // A wired model is a member of other models: its machine is its `Interleaving`. Its own part's machine loads
         // the author's struct like a model's of `@Action` steps.
         if Gate.hasMembers(declaration) {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
             let system = try? WiredSystemSyntax.read(declaration)
+            // The member macro writes the protocol's members for the same answer (`SwiftBackend.linkedModelSource`).
+            if linkedModel, system?.holdsOnlyOwned == true {
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel {}"))
+            }
             // A system with a configuration is built at each state with its configuration and its members, without
             // running the author's init, which builds the members from the start.
             if let system, system.loadsWholeSystem {
@@ -656,6 +665,15 @@ extension ModelExpansion {
         guard conforming else { return extensions }
         let member = systemMember && !ModelSourceCompiler.isParameterlessRefinementTarget(model) ? ", SwiftTLA.SystemMemberModel" : ""
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition\(raw: member) {}")] + extensions
+    }
+
+    /// Whether the model declares its own `@Outputs` enum.
+    private static func declaresOutputs(_ declaration: some DeclGroupSyntax) -> Bool {
+        declaration.memberBlock.members.contains { member in
+            member.decl.as(EnumDeclSyntax.self)?.attributes.contains {
+                $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Outputs"
+            } == true
+        }
     }
 
     /// The extension of the author's struct with the loading initializer and the methods that return each `@In` domain.

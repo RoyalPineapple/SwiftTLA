@@ -676,7 +676,7 @@ package struct TemporalPolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = TemporalPolicy.State
         public typealias Action = TemporalPolicy.Action
         public typealias Configuration = TemporalPolicy.Configuration
@@ -1636,6 +1636,70 @@ package struct TemporalPolicy {
             Self(execution: Snapshot(state: State(plan: _model.plan, failure: _model.failure, selection: _model.selection, shape: _model.shape, nonviolating: _model.nonviolating, result: _model.result, behaviorRequest: _model.behaviorRequest, finished: _model.finished)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> TemporalPolicy {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout TemporalPolicy) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldSaid(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: TemporalPolicy) -> Self {
+            Self(execution: Snapshot(state: State(plan: _model.plan, failure: _model.failure, selection: _model.selection, shape: _model.shape, nonviolating: _model.nonviolating, result: _model.result, behaviorRequest: _model.behaviorRequest, finished: _model.finished)), configuration: Configuration(kind: _model.`kind`, safetyPrefixes: _model.`safetyPrefixes`, fairnessAvailable: _model.`fairnessAvailable`, complete: _model.`complete`, initialsValid: _model.`initialsValid`, topologyValid: _model.`topologyValid`, actionsValid: _model.`actionsValid`, previous: _model.`previous`, child: _model.`child`, hasBehavior: _model.`hasBehavior`, hasWitness: _model.`hasWitness`, rootsExist: _model.`rootsExist`, fairnessEmpty: _model.`fairnessEmpty`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalPolicy)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout TemporalPolicy,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: TemporalPolicy, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> TemporalPolicy {
             return _model
         }
@@ -2054,7 +2118,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("5771eddc3a8b2a4126c918c3423720ae9482908a9539105505cc36822f0167da", _build, [])
+        return ("e53f3ef6eda394d3997dca117c7ec127e22bc3ad7dc9d86480a38468e80624e3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

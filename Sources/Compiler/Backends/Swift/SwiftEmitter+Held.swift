@@ -1,0 +1,140 @@
+import SwiftTLA
+
+extension SwiftEmitter {
+    /// The model's entries for the one runtime (`_HeldMachine`): each inside step and each input taken on the author's
+    /// struct. A turn that runs in place (`_authoredTurn`) is the author's method called on the struct; any other step
+    /// is taken on a machine stored from the struct, whose result is loaded back with what the step said in the
+    /// struct's outbox.
+    /// The fields outside State of the machine stored from the author's struct `_model`, or nil when the struct does not
+    /// hold them all: where the one process stands, from its `Position` (`_authoredLocation`), and the requests of the
+    /// last step, which a step on the struct leaves empty.
+    func heldStored() -> String? {
+        let hidden = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
+        let counter = authoredProcesses.count == 1 ? counter(of: 0)?.id : nil
+        var stored = ""
+        for field in hidden {
+            if field.declaration.origin == .compiler && field.declaration.name == TransitionEffectCall.root {
+                // What the struct's last step said, as the check's state after that step holds it.
+                stored += model.effectsType == nil ? ", \(variable(field.id)): []"
+                    : ", \(variable(field.id)): _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)"
+            } else if field.id == counter, locatesPosition {
+                stored += ", \(variable(field.id)): Self._authoredLocation(_model._swiftTLAPosition)"
+            } else {
+                return nil
+            }
+        }
+        return stored
+    }
+
+    /// Whether each place the one process can stand at is one case of its `Position`, so the struct says where it stands.
+    private var locatesPosition: Bool {
+        guard let process = authoredProcesses.first, authoredProcesses.count == 1, process.family == nil,
+              let positions = try? process.turns.indices.map({ index in
+                  (try location(ofTurn: .init(process: 0, index: index)).ordinal, process.turns[index].name)
+              }) else { return false }
+        let all = positions + (model.finishedLocations[0].map { [($0.id.ordinal, "finished")] } ?? [])
+        return Set(all.map(\.1)).count == all.count
+    }
+
+    func heldSource(fields: String, stored: String, turns: Int, inPlace: Bool) -> String {
+        let type = model.typeName
+        // The struct's configuration passed `Configuration`'s checks when the model started, so they cannot fail here.
+        // An authored configuration's initializer throws only when it has checks.
+        let checks = model.authoredHeader?.configuration == nil || !model.constrainedConfigurationFields.isEmpty
+        let configuration = program.layout.parameters.isEmpty ? "" : ", configuration: \(checks ? "try! " : "")Configuration("
+            + program.layout.parameters.map { "\($0.reference.name): _model.`\($0.reference.name)`" }.joined(separator: ", ") + ")"
+        let numbers = turns == 0 ? "[]" : "Array(1...\(turns))"
+        let fast = inPlace ? """
+            do {
+                if let _ran = try _authoredTurn(_turn, on: &_model) { return _ran }
+            } catch {
+                return false
+            }
+            """ : ""
+        // A model with no inside steps or no inputs takes none: the slow path would never run.
+        let take = turns == 0 ? "false" : """
+            \(fast)
+            return _heldStep(&_model) { try $0._systemInsideSteps(_turn).map { ($0.member, $0.requests) } }
+            """
+        // An `Action` with no case is never passed, and the body of a function taking one is empty.
+        let modeled = Set(model.api.actions.map(\.swiftIdentifier))
+        let uninhabited = !model.surface.actionCases.values.contains { !modeled.contains($0.identifier) }
+        let apply = !model.api.actions.isEmpty ? "_heldStep(&_model) { try $0._systemSteps(for: _input) }"
+            : uninhabited ? "" : "false"
+        var says = ""
+        if let effects = model.effectsType {
+            says = """
+                for _request in _step.requests {
+                    guard let _output = try? \(effects)._output(_request) else { return false }
+                    _next._swiftTLAOutputs._said.append(_output)
+                }
+                """
+        }
+        let keeps = model.effectsType == nil ? "" : "_next._swiftTLAOutputs = _model._swiftTLAOutputs\n"
+        let outputs = model.effectsType == nil ? "[]" : """
+            {
+                defer { _model._swiftTLAOutputs._said.removeAll(keepingCapacity: true) }
+                return _model._swiftTLAOutputs._said
+            }()
+            """
+        let running = model.api.actions.isEmpty || model.authoredHeader?.serviceNeeds.isEmpty == false ? "" : """
+            @_documentation(visibility: internal)
+            public func _heldLoaded() throws -> \(type) {
+                try _systemModel()
+            }
+            @_documentation(visibility: internal)
+            public static func _heldTakeOutputs(_ _model: inout \(type)) -> [Output] {
+                \(outputs)
+            }
+            @_documentation(visibility: internal)
+            public static func _heldSaid(_ _model: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                \(model.effectsType == nil ? "false" : "!_model._swiftTLAOutputs._said.isEmpty")
+            }
+            @_documentation(visibility: internal)
+            public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                _execution == _other._execution
+            }
+            @_documentation(visibility: internal)
+            public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+            }
+            """
+        return """
+            \(running)
+            @_documentation(visibility: internal)
+            public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] { \(numbers) }
+            @_documentation(visibility: internal)
+            public static func _heldMachine(_ _model: \(type)) -> Self {
+                Self(execution: Snapshot(state: State(\(fields))\(stored))\(configuration))
+            }
+            @_documentation(visibility: internal)
+            public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout \(type))
+                -> SwiftTLA.TLAValue.BooleanLiteralType {
+                \(take)
+            }
+            @_documentation(visibility: internal)
+            public static func _heldApply(_ _input: Action, on _model: inout \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                \(apply)
+            }
+            @_documentation(visibility: internal)
+            public static func _heldIsQuiet(_ _model: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _machine = _heldMachine(_model)
+                for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false { return false }
+                return true
+            }
+            private static func _heldStep(
+                _ _model: inout \(type),
+                _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+            ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else { return false }
+                let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+                guard \(model.effectsType == nil ? "let" : "var") _next = try? _step.member._systemModel() else { return false }
+                \(keeps)\(says)
+                _model = _next
+                return true
+            }
+            """
+    }
+}

@@ -692,6 +692,7 @@ Rules
 - On an action with parameters, plain `@Fair` is one promise for the whole action: if `deliver` stays possible, some `deliver` happens. That could be `deliver(to: 1)` every time while `deliver(to: 2)` waits forever. `@Fair(.each)` makes a separate promise foreach value in the parameter’s domain, so every recipient that can be delivered to eventually is. Use it when each argument stands for someone who must not be starved.
 - A mark covers one action, step or process. To promise something about a group, like “one of `send` or `retry` keeps happening”, declare a `@Fairness` property on the model that lists them.
 - Wires need no fairness annotation: every queued delivery is fair, and the runtime owns that promise.
+- `@Fair(.strong)` can't cover a step that sends to another model’s mailbox, with `$member.send` or an awaited linked call. Another sender can take the freed room each time, so the runtime keeps only weak fairness there, and the compiler refuses the mark. Sending your own outputs to your holder is fine.
 - When a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests `@Fair`.
 
 Example

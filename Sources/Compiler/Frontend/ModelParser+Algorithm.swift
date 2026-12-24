@@ -77,11 +77,33 @@ extension ParserSession {
         return TransitionEffectCall(name, fields: fields)
     }
 
+    /// `lastOutputs == [.name(...), ...]` in a claim: what the move into the state said, in order.
     func effectObservation(_ expression: ExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
-        guard effectBinding != nil, let member = expression.as(MemberAccessExprSyntax.self),
-              member.declName.baseName.text == "wasOnlyRequest",
-              let call = member.base?.as(FunctionCallExprSyntax.self) else { return nil }
-        return parseEffectCall(call, scope: scope)?.wasOnlyRequest
+        guard let effectBinding, !scope.containsBinding(named: "lastOutputs") else { return nil }
+        let parts: (ExprSyntax, String, ExprSyntax)
+        if let infix = expression.as(InfixOperatorExprSyntax.self), let op = infix.operator.as(BinaryOperatorExprSyntax.self) {
+            parts = (infix.leftOperand, op.operator.text, infix.rightOperand)
+        } else if let sequence = expression.as(SequenceExprSyntax.self), sequence.elements.count == 3,
+                  let op = sequence.elements.dropFirst().first?.as(BinaryOperatorExprSyntax.self) {
+            parts = (sequence.elements.first!, op.operator.text, sequence.elements.last!)
+        } else {
+            return nil
+        }
+        guard ["==", "!="].contains(parts.1), parts.0.as(DeclReferenceExprSyntax.self)?.baseName.text == "lastOutputs",
+              let list = parts.2.as(ArrayExprSyntax.self) else { return nil }
+        var values: [StateExpr] = []
+        for element in list.elements {
+            // `.name(...)` is read as the call `outputs.name(...)` would be.
+            let said: ExprSyntax = element.expression.as(FunctionCallExprSyntax.self)?.calledExpression ?? element.expression
+            guard let member = said.as(MemberAccessExprSyntax.self), member.base == nil else { return nil }
+            let call = element.expression.as(FunctionCallExprSyntax.self)
+            let written: ExprSyntax = "\(raw: effectBinding).\(member.declName)(\(call?.arguments ?? []))"
+            guard let rewritten = written.as(FunctionCallExprSyntax.self),
+                  let output = parseEffectCall(rewritten, scope: scope) else { return nil }
+            values.append(output.value)
+        }
+        let equal = StateExpr.equal(.variable(TransitionEffectCall.root), .tupleLiteral(values))
+        return parts.1 == "==" ? equal : .notEqual(.variable(TransitionEffectCall.root), .tupleLiteral(values))
     }
 
     private enum AlgorithmStatementParse {

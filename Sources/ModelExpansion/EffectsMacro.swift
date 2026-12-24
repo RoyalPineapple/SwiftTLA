@@ -50,6 +50,7 @@ extension EffectsExpansion {
             modifiers.contains { ["private", "fileprivate"].contains($0.name.text) } ? "fileprivate " : ""
         var modelMethods: [String] = []
         var signatures: Set<String> = []
+        var observations: [String] = []
         for (methodName, parameters) in operations {
             let labels = parameters.map(\.label)
             guard !labels.contains("_") else { throw InvalidRequirement("Give each output argument a label.") }
@@ -60,11 +61,14 @@ extension EffectsExpansion {
             let fields = labels.enumerated().map { ".init(\(String(reflecting: $0.element)), _arg\($0.offset))" }
             let constructor = "\(name).`\(methodName)`" + (values.isEmpty ? "" : "(\(values.joined(separator: ", ")))")
             modelMethods.append("""
-            @discardableResult \(access)func `\(methodName)`(\(inputs.joined(separator: ", "))) -> _Request {
-                let request = SwiftTLA.TransitionEffectObservation(\(constructor), named: \(String(reflecting: methodName)),
-                    fields: [\(fields.joined(separator: ", "))])
-                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
+            \(access)mutating func `\(methodName)`(\(inputs.joined(separator: ", "))) {
+                _said.append(\(constructor))
             }
+            """)
+            observations.append("""
+            case \(caseBinding(name: methodName, labels: labels)):
+                return SwiftTLA.TransitionEffectObservation(\(constructor), named: \(String(reflecting: methodName)),
+                    fields: [\(fields.joined(separator: ", "))])
             """)
         }
         // A wire names an effect by its base name. Two effects with one base name share the member, and the reader
@@ -99,19 +103,21 @@ extension EffectsExpansion {
                 \(access)subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
             }
             \(access)typealias Declaration = \(name)
-            /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
-            /// action of the model holding it calls requests as itself.
-            \(access)struct _ModelBinding {
-                private let _requester: SwiftTLA.TLAValue.IntegerLiteralType
-                private let _arriving: [SwiftTLA.TransitionEffectObservation]?
-                \(access)init(_requester: SwiftTLA.TLAValue.IntegerLiteralType, arriving: [SwiftTLA.TransitionEffectObservation]?) {
-                    self._requester = _requester
-                    self._arriving = arriving
-                }
-                \(access)struct _Request {
-                    \(access)let wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType
-                }
+            /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
+            /// one takes them right after each call into it returns; the machine takes a top model's after each step.
+            \(access)struct _ModelBinding: Sendable, SwiftTLA._OutputBinding {
+                \(access)var _said: [\(name)] = []
+                \(access)init() {}
                 \(modelMethods.joined(separator: "\n"))
+                \(access)static func _observation(_ output: \(name)) -> SwiftTLA.TransitionEffectObservation {
+                    \(name)Requests._observation(output)
+                }
+            }
+            /// One output as the checker and the wires carry it.
+            \(access)static func _observation(_ output: \(name)) -> SwiftTLA.TransitionEffectObservation {
+                switch output {
+                \(observations.joined(separator: "\n"))
+                }
             }
             \(access)static func _output(_ request: SwiftTLA.TransitionEffectObservation) throws -> \(name) {
                 try request.value(as: \(name).self)
@@ -135,3 +141,8 @@ extension EffectsExpansion {
 
 /// The expansion of `@Outputs` on an enum.
 struct OutputsEnum: EffectsExpansion {}
+
+/// The pattern of one case that binds each argument in order: `.name(label: let _arg0, ...)`.
+private func caseBinding(name: String, labels: [String]) -> String {
+    labels.isEmpty ? ".`\(name)`" : ".`\(name)`(" + labels.enumerated().map { "\($0.element): let _arg\($0.offset)" }.joined(separator: ", ") + ")"
+}
