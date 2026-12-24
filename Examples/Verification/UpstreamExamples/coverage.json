@@ -1332,7 +1332,7 @@
       "path": "specifications/c1cs",
       "name": "Consensus in One Communication Step",
       "audit": "not audited",
-      "gap": "c1cs.cfg is ported as Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift (case c1cs). Upstream publishes result unknown and no state count. Hosted run 51469366845 (19611a9b): TLC on the generated module timed out at the case's 4-hour limit after 49,800,698 distinct states, with 29,157,695 still queued at depth 18. Neither TLC on the pinned module nor the native comparison ran, so this is bounded and unfinished, not a match. As written upstream, Crash(i) needs fewer than F uncrashed processes, so with N = 4 and F = 1 no process ever crashes; the port keeps that guard.",
+      "gap": "c1cs.cfg is ported as Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift (case c1cs). Upstream publishes result unknown and no state count. Hosted run 51469366845 (19611a9b): TLC on the generated module timed out at the case's 4-hour limit after 49,800,698 distinct states, with 29,157,695 still queued at depth 18. Neither TLC on the pinned module nor the native comparison ran, so this is bounded and unfinished, not a match. As written upstream, Crash(i) needs fewer than F uncrashed processes, so with N = 4 and F = 1 no process ever crashes; the port keeps that guard. Case c1cs-small compares the port with N = 3 and T = F = 0 (fixture c1cs_small.cfg, not an upstream configuration), so both sides can finish; a match there is a match at the smaller size only.",
       "legacyCleanupComplete": false,
       "modules": [
         {
