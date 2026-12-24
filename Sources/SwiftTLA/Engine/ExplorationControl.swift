@@ -32,7 +32,9 @@
 /// - If every admitted state has been expanded, `exhaust` or `exhaustAfterFailure` produces the terminal result.
 ///
 /// A violation, a reachability finding, or an evaluation failure can stop the run early. Admission stops at the budget, and a search with no initial states cannot start expansion.
-/// The driver reports the appropriate observation to the model. The action guards reject a transition out of order.
+/// The driver reports the appropriate observation to the model. No step refuses: a holder calls them from inside its own
+/// steps, where nothing may refuse after a write. A call out of order breaks the invariants below, and the holder's check
+/// (`Explore`, `MachineValidation`'s driver) catches it there.
 ///
 /// ## What the invariants check
 ///
@@ -162,113 +164,92 @@ struct ExplorationControl {
 
     var positiveBudget: Bool { budget > 0 }
 
-    mutating func admitInitial() throws {
-        try SwiftTLA._when(phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget), "phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget) does not hold")
+    mutating func admitInitial() {
         discovered += 1
     }
 
-    mutating func initialOverBudget() throws {
-        try SwiftTLA._when(phase == .admitting && discovered == budget, "phase == .admitting && discovered == budget does not hold")
+    mutating func initialOverBudget() {
         phase = .done
         outcome = .stateLimit
     }
 
-    mutating func initialViolation() throws {
-        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
+    mutating func initialViolation() {
         phase = .done
         outcome = .violation
     }
 
-    mutating func initialReachability() throws {
-        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
+    mutating func initialReachability() {
         phase = .done
         outcome = .reachability
     }
 
-    mutating func initialEvaluationFailure() throws {
-        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
+    mutating func initialEvaluationFailure() {
         phase = .done
         outcome = .evaluationFailure
     }
 
-    mutating func finishAdmission() throws {
-        try SwiftTLA._when(phase == .admitting && discovered > 0, "phase == .admitting && discovered > 0 does not hold")
+    mutating func finishAdmission() {
         phase = .expanding
     }
 
-    mutating func noInitialStates() throws {
-        try SwiftTLA._when(phase == .admitting && discovered == 0, "phase == .admitting && discovered == 0 does not hold")
+    mutating func noInitialStates() {
         phase = .done
         outcome = .noInitialStates
     }
 
-    mutating func startLayer() throws {
-        try SwiftTLA._when(phase == .expanding && !visiting
-                    && head == layerEnd && head < discovered, "phase == .expanding && !visiting && head == layerEnd && head < discovered does not hold")
+    mutating func startLayer() {
         level += 1
         layerStart = head
         layerEnd = discovered
     }
 
-    mutating func takeSource() throws {
-        try SwiftTLA._when(phase == .expanding && !visiting && head < layerEnd, "phase == .expanding && !visiting && head < layerEnd does not hold")
+    mutating func takeSource() {
         head += 1
         visiting = true
     }
 
-    mutating func discoverSuccessor() throws {
-        try SwiftTLA._when(phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget), "phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget) does not hold")
+    mutating func discoverSuccessor() {
         discovered += 1
     }
 
-    mutating func successorOverBudget() throws {
-        try SwiftTLA._when(phase == .expanding && visiting && discovered == budget, "phase == .expanding && visiting && discovered == budget does not hold")
+    mutating func successorOverBudget() {
         phase = .done
         outcome = .stateLimit
         visiting = false
     }
 
-    mutating func successorViolation() throws {
-        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
+    mutating func successorViolation() {
         phase = .done
         outcome = .violation
         visiting = false
     }
 
-    mutating func successorReachability() throws {
-        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
+    mutating func successorReachability() {
         phase = .done
         outcome = .reachability
         visiting = false
     }
 
-    mutating func successorEvaluationFailure() throws {
-        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
+    mutating func successorEvaluationFailure() {
         phase = .done
         outcome = .evaluationFailure
         visiting = false
     }
 
-    mutating func recordEvaluationFailure() throws {
-        try SwiftTLA._when(phase != .done && !failureRecorded, "phase != .done && !failureRecorded does not hold")
+    mutating func recordEvaluationFailure() {
         failureRecorded = true
     }
 
-    mutating func finishSource() throws {
-        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
+    mutating func finishSource() {
         visiting = false
     }
 
-    mutating func exhaust() throws {
-        try SwiftTLA._when(phase == .expanding && !visiting && head == discovered
-                    && !failureRecorded, "phase == .expanding && !visiting && head == discovered && !failureRecorded does not hold")
+    mutating func exhaust() {
         phase = .done
         outcome = .exhausted
     }
 
-    mutating func exhaustAfterFailure() throws {
-        try SwiftTLA._when(phase == .expanding && !visiting
-                    && head == discovered && failureRecorded, "phase == .expanding && !visiting && head == discovered && failureRecorded does not hold")
+    mutating func exhaustAfterFailure() {
         phase = .done
         outcome = .evaluationFailure
     }
@@ -460,7 +441,7 @@ struct ExplorationControl {
         public typealias Action = ExplorationControl.Action
         public typealias Configuration = ExplorationControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "66f869ac2fa2fced972dee3f76387cb675b7049471b56c7e16bd3b64777bca55"
+            "956fed8aff3ecdfa8aa5965018c76388c9734e16f646be115766fb27730196df"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget")]
@@ -542,23 +523,23 @@ struct ExplorationControl {
                         settings: [])], texts: ["admitInitial", "admitting", "discoverSuccessor", "done", "evaluationFailure", "exhaust", "exhaustAfterFailure", "exhausted", "expanding", "finishAdmission", "finishSource", "initialEvaluationFailure", "initialOverBudget", "initialReachability", "initialViolation", "noInitialStates", "reachability", "recordEvaluationFailure", "running", "startLayer", "stateLimit", "successorEvaluationFailure", "successorOverBudget", "successorReachability", "successorViolation", "takeSource", "violation"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.ordered: .init(file: "ExplorationControl.swift", line: 186, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .doneHasOutcome: .init(file: "ExplorationControl.swift", line: 191, column: 5, endLine: 193, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .everyLayerIsNonempty: .init(file: "ExplorationControl.swift", line: 195, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .exhaustedMeansNothingPending: .init(file: "ExplorationControl.swift", line: 199, column: 5, endLine: 201, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .exhaustedMeansNoRecordedFailure: .init(file: "ExplorationControl.swift", line: 203, column: 5, endLine: 205, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .visitingOnlyWhileExpanding: .init(file: "ExplorationControl.swift", line: 207, column: 5, endLine: 209, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .admissionHasNoActiveLayer: .init(file: "ExplorationControl.swift", line: 211, column: 5, endLine: 213, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .startedLayerContainsASource: .init(file: "ExplorationControl.swift", line: 215, column: 5, endLine: 218, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .initialAbsenceHasNoAdmissions: .init(file: "ExplorationControl.swift", line: 220, column: 5, endLine: 222, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .stateLimitRequiresFullBudget: .init(file: "ExplorationControl.swift", line: 224, column: 5, endLine: 226, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .completedSearchHasFinishedLayer: .init(file: "ExplorationControl.swift", line: 228, column: 5, endLine: 230, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
+            [.ordered: .init(file: "ExplorationControl.swift", line: 167, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .doneHasOutcome: .init(file: "ExplorationControl.swift", line: 172, column: 5, endLine: 174, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .everyLayerIsNonempty: .init(file: "ExplorationControl.swift", line: 176, column: 5, endLine: 178, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .exhaustedMeansNothingPending: .init(file: "ExplorationControl.swift", line: 180, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .exhaustedMeansNoRecordedFailure: .init(file: "ExplorationControl.swift", line: 184, column: 5, endLine: 186, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .visitingOnlyWhileExpanding: .init(file: "ExplorationControl.swift", line: 188, column: 5, endLine: 190, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .admissionHasNoActiveLayer: .init(file: "ExplorationControl.swift", line: 192, column: 5, endLine: 194, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .startedLayerContainsASource: .init(file: "ExplorationControl.swift", line: 196, column: 5, endLine: 199, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .initialAbsenceHasNoAdmissions: .init(file: "ExplorationControl.swift", line: 201, column: 5, endLine: 203, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .stateLimitRequiresFullBudget: .init(file: "ExplorationControl.swift", line: 205, column: 5, endLine: 207, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .completedSearchHasFinishedLayer: .init(file: "ExplorationControl.swift", line: 209, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "ExplorationControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "66f869ac2fa2fced972dee3f76387cb675b7049471b56c7e16bd3b64777bca55"
+            "956fed8aff3ecdfa8aa5965018c76388c9734e16f646be115766fb27730196df"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -712,24 +693,24 @@ struct ExplorationControl {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["admitInitial": .init(file: "ExplorationControl.swift", line: 75, column: 5, endLine: 78, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "discoverSuccessor": .init(file: "ExplorationControl.swift", line: 129, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "exhaust": .init(file: "ExplorationControl.swift", line: 172, column: 5, endLine: 177, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "exhaustAfterFailure": .init(file: "ExplorationControl.swift", line: 179, column: 5, endLine: 184, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "finishAdmission": .init(file: "ExplorationControl.swift", line: 104, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "finishSource": .init(file: "ExplorationControl.swift", line: 167, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "initialEvaluationFailure": .init(file: "ExplorationControl.swift", line: 98, column: 5, endLine: 102, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "initialOverBudget": .init(file: "ExplorationControl.swift", line: 80, column: 5, endLine: 84, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "initialReachability": .init(file: "ExplorationControl.swift", line: 92, column: 5, endLine: 96, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "initialViolation": .init(file: "ExplorationControl.swift", line: 86, column: 5, endLine: 90, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "noInitialStates": .init(file: "ExplorationControl.swift", line: 109, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "recordEvaluationFailure": .init(file: "ExplorationControl.swift", line: 162, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "startLayer": .init(file: "ExplorationControl.swift", line: 115, column: 5, endLine: 121, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "successorEvaluationFailure": .init(file: "ExplorationControl.swift", line: 155, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "successorOverBudget": .init(file: "ExplorationControl.swift", line: 134, column: 5, endLine: 139, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "successorReachability": .init(file: "ExplorationControl.swift", line: 148, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "successorViolation": .init(file: "ExplorationControl.swift", line: 141, column: 5, endLine: 146, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "takeSource": .init(file: "ExplorationControl.swift", line: 123, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
+            ["admitInitial": .init(file: "ExplorationControl.swift", line: 77, column: 5, endLine: 79, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "discoverSuccessor": .init(file: "ExplorationControl.swift", line: 121, column: 5, endLine: 123, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "exhaust": .init(file: "ExplorationControl.swift", line: 157, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "exhaustAfterFailure": .init(file: "ExplorationControl.swift", line: 162, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "finishAdmission": .init(file: "ExplorationControl.swift", line: 101, column: 5, endLine: 103, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "finishSource": .init(file: "ExplorationControl.swift", line: 153, column: 5, endLine: 155, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "initialEvaluationFailure": .init(file: "ExplorationControl.swift", line: 96, column: 5, endLine: 99, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "initialOverBudget": .init(file: "ExplorationControl.swift", line: 81, column: 5, endLine: 84, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "initialReachability": .init(file: "ExplorationControl.swift", line: 91, column: 5, endLine: 94, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "initialViolation": .init(file: "ExplorationControl.swift", line: 86, column: 5, endLine: 89, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "noInitialStates": .init(file: "ExplorationControl.swift", line: 105, column: 5, endLine: 108, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "recordEvaluationFailure": .init(file: "ExplorationControl.swift", line: 149, column: 5, endLine: 151, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "startLayer": .init(file: "ExplorationControl.swift", line: 110, column: 5, endLine: 114, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "successorEvaluationFailure": .init(file: "ExplorationControl.swift", line: 143, column: 5, endLine: 147, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "successorOverBudget": .init(file: "ExplorationControl.swift", line: 125, column: 5, endLine: 129, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "successorReachability": .init(file: "ExplorationControl.swift", line: 137, column: 5, endLine: 141, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "successorViolation": .init(file: "ExplorationControl.swift", line: 131, column: 5, endLine: 135, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "takeSource": .init(file: "ExplorationControl.swift", line: 116, column: 5, endLine: 119, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -2550,7 +2531,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("5c8eab7d1a3fcd5616cbb7a0a4dabcee9ba22e8be6c84209e9f445e0bc8d125a", _build, [])
+        return ("6da9387ec2855c4dfb788049d32158a7d781d42d97ee68924cb0002bcee88493", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2567,18 +2548,18 @@ struct ExplorationControl {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ExplorationControl.swift:ExplorationControl:22065560f638a29")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ExplorationControl.swift:ExplorationControl:89f7ecdb8e9cc792")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["ExplorationControl.swift:ExplorationControl:22065560f638a29"]
+        return records["ExplorationControl.swift:ExplorationControl:89f7ecdb8e9cc792"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ExplorationControl", "22065560f638a29")
+        ("ExplorationControl", "89f7ecdb8e9cc792")
     }
 }
 

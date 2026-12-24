@@ -35,6 +35,14 @@ package struct LinkedDeclarations: Sendable {
         static var tlaLinkage: TLALinkage { .source("") }
     }
 
+    /// The source of each `@TLAShared` declaration with one candidate, for the gate's declaration read
+    /// (`Gate.linkedShared`).
+    package var sharedSourceTexts: [String] {
+        sharedSources.keys.sorted().compactMap { name in
+            sharedSources[name].flatMap { $0.count == 1 ? $0.values.first?.text : nil }
+        }
+    }
+
     package init(_ linked: [any TLALinked.Type]) {
         var modules: [String: [ObjectIdentifier: (type: any TLALinked.Type, module: TLASpec)]] = [:]
         var libraries: [String: [ObjectIdentifier: SharedSource]] = [:]

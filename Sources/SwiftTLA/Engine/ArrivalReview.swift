@@ -2615,42 +2615,20 @@ struct ArrivalReview {
                 _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation))
         }
 
-        public static func perform(_ _action: OwnAction, moving _moving: Int, on _model: inout ArrivalReview) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout ArrivalReview) throws {
             switch _action {
             case .`arrive`(let _0, let _1):
-                try _model._swiftTLAMovedChecks_arrive(_moving, _0, _1)
                 try SwiftTLA._authoredStep(_model.`arrive`(frozen: _0, permitted: _1))
             case .`constraint`(let _0):
-                try _model._swiftTLAMovedChecks_constraint(_moving, _0)
                 try SwiftTLA._authoredStep(_model.`constraint`(holds: _0))
             case .`identity`(let _0, let _1):
-                try _model._swiftTLAMovedChecks_identity(_moving, _0, _1)
                 try SwiftTLA._authoredStep(_model.`identity`(state: _0, moved: _1))
             case .`probed`:
-                try _model._swiftTLAMovedChecks_probed(_moving)
                 try SwiftTLA._authoredStep(_model.`probed`())
             case .`observedGoal`(let _0):
-                try _model._swiftTLAMovedChecks_observedGoal(_moving, _0)
                 try SwiftTLA._authoredStep(_model.`observedGoal`(found: _0))
             case .`safety`(let _0):
-                try _model._swiftTLAMovedChecks_safety(_moving, _0)
                 try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
-            }
-        }
-        public static func movedChecks(of _action: OwnAction) -> [SwiftTLA.MovedCheck] {
-            switch _action {
-            case .`arrive`:
-                ArrivalReview._swiftTLAMovedChecks(of: "arrive")
-            case .`constraint`:
-                ArrivalReview._swiftTLAMovedChecks(of: "constraint")
-            case .`identity`:
-                ArrivalReview._swiftTLAMovedChecks(of: "identity")
-            case .`probed`:
-                ArrivalReview._swiftTLAMovedChecks(of: "probed")
-            case .`observedGoal`:
-                ArrivalReview._swiftTLAMovedChecks(of: "observedGoal")
-            case .`safety`:
-                ArrivalReview._swiftTLAMovedChecks(of: "safety")
             }
         }
 
@@ -2705,22 +2683,22 @@ struct ArrivalReview {
         perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
             switch _action {
             case .`arrive`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             case .`constraint`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             case .`identity`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             case .`probed`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             case .`observedGoal`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             case .`safety`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             }
         },
@@ -2733,6 +2711,12 @@ struct ArrivalReview {
                 return nil
             }
         })
+        // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
+    @_documentation(visibility: internal)
+        public static func _authoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Model)
+        -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _model._swiftTLAAuthoredTurn(_number)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -2797,6 +2781,12 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
+        -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+    }
+
+    @_documentation(visibility: internal)
     public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -2818,27 +2808,27 @@ struct ArrivalReview {
             // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_arrive`(let _own) = _input {
-                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_constraint`(let _own) = _input {
-                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_identity`(let _own) = _input {
-                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_probed`(let _own) = _input {
-                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_observedGoal`(let _own) = _input {
-                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_safety`(let _own) = _input {
-                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             return nil
@@ -2851,6 +2841,56 @@ struct ArrivalReview {
             }
         _said.append(contentsOf: _outputs)
         return true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self)
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
+    }
+
+    // Its members are owned: they live inside it, and it declares no link.
+    @_documentation(visibility: internal)
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
+        _said
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init(usesView: Bool, stopOnViolation: Bool, stopOnReachability: Bool, review: ClaimReview, phase: Phase, excluded: SwiftTLA.TLAValue.BooleanLiteralType, known: SwiftTLA.TLAValue.BooleanLiteralType, redirected: SwiftTLA.TLAValue.BooleanLiteralType, decision: Decision, seenState: Int) {
@@ -2930,7 +2970,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("7e6eea6a05bc79de4aedc1ad7868365e62c1406033c6ea6a5a627a7eff5f9695", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("e9a247d7c2cb7838a2c4b7b367d723dd3d40e01fa4b8606ee462a68b76274bf8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2962,63 +3002,6 @@ struct ArrivalReview {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ArrivalReview", "abf44879dfc71712")
     }
-
-    func _swiftTLAChecks_arrive(frozen: @autoclosure () -> Bool, permitted: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
-    }
-
-    func _swiftTLAChecks_constraint(holds: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .boundary || phase == .admission, "phase == .boundary || phase == .admission does not hold")
-    }
-
-    func _swiftTLAChecks_identity(state: @autoclosure () -> Int, moved: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .identity, "phase == .identity does not hold")
-    }
-
-    func _swiftTLAChecks_probed() throws {
-        try SwiftTLA._when(phase == .probing || phase == .claims, "phase == .probing || phase == .claims does not hold")
-    }
-
-    func _swiftTLAChecks_observedGoal(found: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .claims, "phase == .claims does not hold")
-    }
-
-    func _swiftTLAChecks_safety(violation: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .claims, "phase == .claims does not hold")
-    }
-
-    func _swiftTLAMovedChecks_arrive(_ _swiftTLAMoving: Int, _ frozen: Bool, _ permitted: Bool) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_constraint(_ _swiftTLAMoving: Int, _ holds: Bool) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_identity(_ _swiftTLAMoving: Int, _ state: Int, _ moved: Bool) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_probed(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_observedGoal(_ _swiftTLAMoving: Int, _ found: Bool) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_safety(_ _swiftTLAMoving: Int, _ violation: Bool) throws {
-
-    }
-
-    /// The member calls of each action whose checks run before the calls written above them, with their lines.
-    static func _swiftTLAMovedChecks(of _action: String) -> [SwiftTLA.MovedCheck] {
-        switch _action {
-
-        default:
-            []
-        }
-    }
 }
 
 extension ArrivalReview.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
@@ -3033,7 +3016,7 @@ extension ArrivalReview.State: SwiftTLA._AuthoredModelState {
 extension ArrivalReview: SwiftTLA.SystemMemberModel {
 }
 
-extension ArrivalReview: SwiftTLA._LinkedModel {
+extension ArrivalReview: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ArrivalReview {

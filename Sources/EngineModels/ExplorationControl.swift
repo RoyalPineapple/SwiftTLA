@@ -33,7 +33,9 @@ import SwiftTLAMacros
 /// - If every admitted state has been expanded, `exhaust` or `exhaustAfterFailure` produces the terminal result.
 ///
 /// A violation, a reachability finding, or an evaluation failure can stop the run early. Admission stops at the budget, and a search with no initial states cannot start expansion.
-/// The driver reports the appropriate observation to the model. The action guards reject a transition out of order.
+/// The driver reports the appropriate observation to the model. No step refuses: a holder calls them from inside its own
+/// steps, where nothing may refuse after a write. A call out of order breaks the invariants below, and the holder's check
+/// (`Explore`, `MachineValidation`'s driver) catches it there.
 ///
 /// ## What the invariants check
 ///
@@ -72,113 +74,92 @@ struct ExplorationControl {
 
     @Assumption var positiveBudget: Bool { budget > 0 }
 
-    @Action mutating func admitInitial() throws {
-        try #when(phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget))
+    @Action mutating func admitInitial() {
         discovered += 1
     }
 
-    @Action mutating func initialOverBudget() throws {
-        try #when(phase == .admitting && discovered == budget)
+    @Action mutating func initialOverBudget() {
         phase = .done
         outcome = .stateLimit
     }
 
-    @Action mutating func initialViolation() throws {
-        try #when(phase == .admitting)
+    @Action mutating func initialViolation() {
         phase = .done
         outcome = .violation
     }
 
-    @Action mutating func initialReachability() throws {
-        try #when(phase == .admitting)
+    @Action mutating func initialReachability() {
         phase = .done
         outcome = .reachability
     }
 
-    @Action mutating func initialEvaluationFailure() throws {
-        try #when(phase == .admitting)
+    @Action mutating func initialEvaluationFailure() {
         phase = .done
         outcome = .evaluationFailure
     }
 
-    @Action mutating func finishAdmission() throws {
-        try #when(phase == .admitting && discovered > 0)
+    @Action mutating func finishAdmission() {
         phase = .expanding
     }
 
-    @Action mutating func noInitialStates() throws {
-        try #when(phase == .admitting && discovered == 0)
+    @Action mutating func noInitialStates() {
         phase = .done
         outcome = .noInitialStates
     }
 
-    @Action mutating func startLayer() throws {
-        try #when(phase == .expanding && !visiting
-            && head == layerEnd && head < discovered)
+    @Action mutating func startLayer() {
         level += 1
         layerStart = head
         layerEnd = discovered
     }
 
-    @Action mutating func takeSource() throws {
-        try #when(phase == .expanding && !visiting && head < layerEnd)
+    @Action mutating func takeSource() {
         head += 1
         visiting = true
     }
 
-    @Action mutating func discoverSuccessor() throws {
-        try #when(phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget))
+    @Action mutating func discoverSuccessor() {
         discovered += 1
     }
 
-    @Action mutating func successorOverBudget() throws {
-        try #when(phase == .expanding && visiting && discovered == budget)
+    @Action mutating func successorOverBudget() {
         phase = .done
         outcome = .stateLimit
         visiting = false
     }
 
-    @Action mutating func successorViolation() throws {
-        try #when(phase == .expanding && visiting)
+    @Action mutating func successorViolation() {
         phase = .done
         outcome = .violation
         visiting = false
     }
 
-    @Action mutating func successorReachability() throws {
-        try #when(phase == .expanding && visiting)
+    @Action mutating func successorReachability() {
         phase = .done
         outcome = .reachability
         visiting = false
     }
 
-    @Action mutating func successorEvaluationFailure() throws {
-        try #when(phase == .expanding && visiting)
+    @Action mutating func successorEvaluationFailure() {
         phase = .done
         outcome = .evaluationFailure
         visiting = false
     }
 
-    @Action mutating func recordEvaluationFailure() throws {
-        try #when(phase != .done && !failureRecorded)
+    @Action mutating func recordEvaluationFailure() {
         failureRecorded = true
     }
 
-    @Action mutating func finishSource() throws {
-        try #when(phase == .expanding && visiting)
+    @Action mutating func finishSource() {
         visiting = false
     }
 
-    @Action mutating func exhaust() throws {
-        try #when(phase == .expanding && !visiting && head == discovered
-            && !failureRecorded)
+    @Action mutating func exhaust() {
         phase = .done
         outcome = .exhausted
     }
 
-    @Action mutating func exhaustAfterFailure() throws {
-        try #when(phase == .expanding && !visiting
-            && head == discovered && failureRecorded)
+    @Action mutating func exhaustAfterFailure() {
         phase = .done
         outcome = .evaluationFailure
     }

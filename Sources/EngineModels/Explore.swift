@@ -96,13 +96,13 @@ struct Explore {
     @Action mutating func initialsDone() throws {
         try #when(phase == .admitting && arrival.phase == .idle)
         if exploration.discovered == 0 {
-            try exploration.noInitialStates()
+            exploration.noInitialStates()
             phase = .done
             outputs.noInitialStates()
         } else {
-            try exploration.finishAdmission()
+            exploration.finishAdmission()
             phase = .expanding
-            try expandNext()
+            expandNext()
         }
     }
 
@@ -111,13 +111,13 @@ struct Explore {
     @Action mutating func expanded(@In([false, true]) stopped: Bool) throws {
         try #when(phase == .expanding && exploration.visiting && arrival.phase == .idle)
         if stopped {
-            try exploration.successorViolation()
+            exploration.successorViolation()
             phase = .done
             outputs.deadlock(at: StateID(number: exploration.head), graph: graph)
         } else {
-            try exploration.finishSource()
+            exploration.finishSource()
             offsets.append(targets.count)
-            try expandNext()
+            expandNext()
         }
     }
 
@@ -128,15 +128,15 @@ struct Explore {
                    targets: targets, initial: initial)
     }
 
-    private mutating func expandNext() throws {
+    private mutating func expandNext() {
         if exploration.head == exploration.layerEnd && exploration.head < exploration.discovered {
-            try exploration.startLayer()
+            exploration.startLayer()
         }
         if exploration.head < exploration.layerEnd {
-            try exploration.takeSource()
+            exploration.takeSource()
             outputs.expand(state: StateID(number: exploration.head))
         } else {
-            try exploration.exhaust()
+            exploration.exhaust()
             phase = .done
             outputs.explored(graph: graph)
         }
@@ -146,7 +146,7 @@ struct Explore {
     private var source: Int { phase == .admitting ? 0 : exploration.head }
 
     @Outputs(of: \Self.arrival)
-    private mutating func reviewed(_ output: ArrivalReview.Output) throws {
+    private mutating func reviewed(_ output: ArrivalReview.Output) {
         let initialArrival = phase == .admitting
         switch output {
         case .checkConstraint: outputs.checkConstraint()
@@ -161,21 +161,21 @@ struct Explore {
             outputs.retained()
         case .admit:
             if !ExplorationControl.hasRoom(discovered: exploration.discovered, budget: budget) {
-                if initialArrival { try exploration.initialOverBudget() } else { try exploration.successorOverBudget() }
+                if initialArrival { exploration.initialOverBudget() } else { exploration.successorOverBudget() }
                 phase = .done
                 outputs.stateLimit(graph: graph)
             } else {
-                if initialArrival { try exploration.admitInitial() } else { try exploration.discoverSuccessor() }
+                if initialArrival { exploration.admitInitial() } else { exploration.discoverSuccessor() }
                 let admitted = exploration.discovered
                 if initialArrival { initial.append(admitted) } else { targets.append(admitted) }
                 outputs.admitted(state: StateID(number: admitted))
             }
         case .violation:
-            if initialArrival { try exploration.initialViolation() } else { try exploration.successorViolation() }
+            if initialArrival { exploration.initialViolation() } else { exploration.successorViolation() }
             phase = .done
             outputs.broken(from: source, graph: graph)
         case .goal:
-            if initialArrival { try exploration.initialReachability() } else { try exploration.successorReachability() }
+            if initialArrival { exploration.initialReachability() } else { exploration.successorReachability() }
             phase = .done
             outputs.goal(from: source, graph: graph)
         }

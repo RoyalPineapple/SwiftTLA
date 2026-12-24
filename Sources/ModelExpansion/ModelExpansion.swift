@@ -112,7 +112,9 @@ extension ModelExpansion {
         of node: AttributeSyntax, providingMembersOf original: some DeclGroupSyntax,
         conformingTo _: [TypeSyntax], in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        try expandMembers(of: node, declaration: original, includeSurface: true, in: host)
+        try Gate.$linkedShared.withValue(LinkedDeclarations(linked).sharedSourceTexts) {
+            try expandMembers(of: node, declaration: original, includeSurface: true, in: host)
+        }
     }
 
     /// Initializers and the methods that read each `@In` domain belong to the author's struct so
@@ -633,16 +635,18 @@ extension ModelExpansion {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        guard let declaration = try? AuthoredSwiftSource.complete(original),
-              (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
-        let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
-        let says = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_SaysOutputs" }
-        let linked = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_LinkedModel" }
-        let extensions = try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type,
-            conforming: !protocols.isEmpty, systemMember: systemMember, linkedModel: linked)
-        // What a model with an `@Outputs` enum says is stored on it (`_swiftTLAOutputs`).
-        guard says, declaresOutputs(declaration) else { return extensions }
-        return extensions + [try ExtensionDeclSyntax("extension \(type): SwiftTLA._SaysOutputs {}")]
+        try Gate.$linkedShared.withValue(LinkedDeclarations(linked).sharedSourceTexts) {
+            guard let declaration = try? AuthoredSwiftSource.complete(original),
+                  (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
+            let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
+            let says = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_SaysOutputs" }
+            let linked = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_LinkedModel" }
+            let extensions = try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type,
+                conforming: !protocols.isEmpty, systemMember: systemMember, linkedModel: linked)
+            // What a model with an `@Outputs` enum says is stored on it (`_swiftTLAOutputs`).
+            guard says, declaresOutputs(declaration) else { return extensions }
+            return extensions + [try ExtensionDeclSyntax("extension \(type): SwiftTLA._SaysOutputs {}")]
+        }
     }
 
     /// The model's conformance, when `conforming` (Swift asks for none the type already has), and the initializer the
