@@ -113,7 +113,7 @@ public actor MachineActor<Machine: ActorMachine> {
 
     /// Makes the actor as `init(machine:using:handler:)` does, and calls `observer` with every step the actor or a
     /// `@Linked` member's actor commits, in the order they publish them, under the machine's lock. A checker reads a
-    /// run through it to confirm that each step is one the check took.
+    /// run through it to confirm that each step is one the check took. It is the checker's door, not an app API.
     @_spi(Checking)
     public init(machine: Machine, using generator: some RandomNumberGenerator = SystemRandomNumberGenerator(),
                 observing observer: @escaping @Sendable (CommittedStep<Machine>) -> Void,
