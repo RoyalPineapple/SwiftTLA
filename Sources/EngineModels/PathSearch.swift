@@ -36,9 +36,8 @@ struct PathSearch {
     private(set) var walker: Int = 0
     private(set) var path: [Int] = []
 
-    // [dent] The domains are stand-ins so the model can be checked alone: a holder hands any graph (gap 3).
-    @Action mutating func find(@In([[0, 1, 2]]) offsets: [Int], @In([[2, 2]]) targets: [Int], @In([[1]]) from: [Int],
-                               @In([[false, true]]) to: [Bool], @In([[true, true]]) within: [Bool]) throws {
+    /// Only the holder asks, so the graph is whatever the holder sends; PathSearch is checked inside its holder.
+    @Action mutating func find(offsets: [Int], targets: [Int], from: [Int], to: [Bool], within: [Bool]) throws {
         try #when(phase == .idle)
         self.offsets = offsets
         self.targets = targets

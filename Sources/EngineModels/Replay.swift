@@ -18,8 +18,8 @@ struct Replay {
     private(set) var step: Int = 0
     private(set) var replaying = false
 
-    // [dent] The domain is a stand-in so the model can be checked alone: a holder hands any path (gap 3).
-    @Action mutating func replay(@In([[1], [1, 2]]) path: [Int]) throws {
+    /// Only the holder asks, so the path is whatever the holder sends; Replay is checked inside its holder.
+    @Action mutating func replay(path: [Int]) throws {
         try #when(!replaying)
         self.path = path
         step = 0

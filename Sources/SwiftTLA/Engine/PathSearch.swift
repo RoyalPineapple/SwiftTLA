@@ -151,9 +151,8 @@ struct PathSearch {
     private(set) var walker: Int = 0
     private(set) var path: [Int] = []
 
-    // [dent] The domains are stand-ins so the model can be checked alone: a holder hands any graph (gap 3).
-    mutating func find(@In([[0, 1, 2]]) offsets: [Int], @In([[2, 2]]) targets: [Int], @In([[1]]) from: [Int],
-                               @In([[false, true]]) to: [Bool], @In([[true, true]]) within: [Bool]) throws {
+    /// Only the holder asks, so the graph is whatever the holder sends; PathSearch is checked inside its holder.
+    mutating func find(offsets: [Int], targets: [Int], from: [Int], to: [Bool], within: [Bool]) throws {
         try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
         self.offsets = offsets
         self.targets = targets
@@ -433,13 +432,13 @@ struct PathSearch {
                         settings: [])], texts: ["Done", "find", "idle", "path", "scan", "searching", "start", "starting", "take", "unreachable", "write", "writing"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.pathFollowsMoves: .init(file: "PathSearch.swift", line: 133, column: 5, endLine: 135, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
+            [.pathFollowsMoves: .init(file: "PathSearch.swift", line: 132, column: 5, endLine: 134, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "PathSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "3b260e78649d5eee3361961a29d3f22bea55e38a316a98f4df804fd79cb869bf"
+            "eaeb8075c0bababbe34b67a463d6475fb4e6367ad77d6cbffc33681eafca9a12"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -615,11 +614,11 @@ struct PathSearch {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["find": .init(file: "PathSearch.swift", line: 40, column: 5, endLine: 58, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
-                "scan": .init(file: "PathSearch.swift", line: 102, column: 5, endLine: 114, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
-                "start": .init(file: "PathSearch.swift", line: 71, column: 5, endLine: 85, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
-                "take": .init(file: "PathSearch.swift", line: 88, column: 5, endLine: 98, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
-                "write": .init(file: "PathSearch.swift", line: 117, column: 5, endLine: 130, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
+            ["find": .init(file: "PathSearch.swift", line: 40, column: 5, endLine: 57, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+                "scan": .init(file: "PathSearch.swift", line: 101, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+                "start": .init(file: "PathSearch.swift", line: 70, column: 5, endLine: 84, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+                "take": .init(file: "PathSearch.swift", line: 87, column: 5, endLine: 97, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+                "write": .init(file: "PathSearch.swift", line: 116, column: 5, endLine: 129, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -826,7 +825,7 @@ struct PathSearch {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, ___binder_4_1_17_0_4_0_1_0_s0_1: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_17_0_4_0_1_1_s0_3: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_17_0_4_0_1_2_s0_5: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_17_0_4_0_1_3_s0_7: [SwiftTLA.TLAValue.BooleanLiteralType], ___binder_4_1_17_0_4_0_1_4_s0_9: [SwiftTLA.TLAValue.BooleanLiteralType], model _loaded: SwiftTLA._AuthoredLoad<PathSearch>,
+        private static func _visitSuccessors0(from state: Snapshot, ___binder_4_1_17_0_4_0_1_0_s0_0: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_17_0_4_0_1_1_s0_1: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_17_0_4_0_1_2_s0_2: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_17_0_4_0_1_3_s0_3: [SwiftTLA.TLAValue.BooleanLiteralType], ___binder_4_1_17_0_4_0_1_4_s0_4: [SwiftTLA.TLAValue.BooleanLiteralType], model _loaded: SwiftTLA._AuthoredLoad<PathSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -838,7 +837,7 @@ struct PathSearch {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`find`(offsets: ___binder_4_1_17_0_4_0_1_0_s0_1, targets: ___binder_4_1_17_0_4_0_1_1_s0_3, from: ___binder_4_1_17_0_4_0_1_2_s0_5, to: ___binder_4_1_17_0_4_0_1_3_s0_7, within: ___binder_4_1_17_0_4_0_1_4_s0_9))
+                    try SwiftTLA._authoredStep($0.`find`(offsets: ___binder_4_1_17_0_4_0_1_0_s0_0, targets: ___binder_4_1_17_0_4_0_1_1_s0_1, from: ___binder_4_1_17_0_4_0_1_2_s0_2, to: ___binder_4_1_17_0_4_0_1_3_s0_3, within: ___binder_4_1_17_0_4_0_1_4_s0_4))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -1087,8 +1086,8 @@ struct PathSearch {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
             switch action {
-                case .find(offsets: let ___binder_4_1_17_0_4_0_1_0_s0_1, targets: let ___binder_4_1_17_0_4_0_1_1_s0_3, from: let ___binder_4_1_17_0_4_0_1_2_s0_5, to: let ___binder_4_1_17_0_4_0_1_3_s0_7, within: let ___binder_4_1_17_0_4_0_1_4_s0_9):
-                return FormalActionCall(name: "find", arguments: [try PathSearch.Machine._nativeFormalValue1(___binder_4_1_17_0_4_0_1_0_s0_1), try PathSearch.Machine._nativeFormalValue1(___binder_4_1_17_0_4_0_1_1_s0_3), try PathSearch.Machine._nativeFormalValue1(___binder_4_1_17_0_4_0_1_2_s0_5), try PathSearch.Machine._nativeFormalValue2(___binder_4_1_17_0_4_0_1_3_s0_7), try PathSearch.Machine._nativeFormalValue2(___binder_4_1_17_0_4_0_1_4_s0_9)])
+                case .find(offsets: let ___binder_4_1_17_0_4_0_1_0_s0_0, targets: let ___binder_4_1_17_0_4_0_1_1_s0_1, from: let ___binder_4_1_17_0_4_0_1_2_s0_2, to: let ___binder_4_1_17_0_4_0_1_3_s0_3, within: let ___binder_4_1_17_0_4_0_1_4_s0_4):
+                return FormalActionCall(name: "find", arguments: [try PathSearch.Machine._nativeFormalValue1(___binder_4_1_17_0_4_0_1_0_s0_0), try PathSearch.Machine._nativeFormalValue1(___binder_4_1_17_0_4_0_1_1_s0_1), try PathSearch.Machine._nativeFormalValue1(___binder_4_1_17_0_4_0_1_2_s0_2), try PathSearch.Machine._nativeFormalValue2(___binder_4_1_17_0_4_0_1_3_s0_3), try PathSearch.Machine._nativeFormalValue2(___binder_4_1_17_0_4_0_1_4_s0_4)])
             case .start:
                 return FormalActionCall(name: "start", arguments: [])
             case .take:
@@ -1123,29 +1122,9 @@ struct PathSearch {
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<PathSearch>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
-                case .find(offsets: let ___binder_4_1_17_0_4_0_1_0_s0_1, targets: let ___binder_4_1_17_0_4_0_1_1_s0_3, from: let ___binder_4_1_17_0_4_0_1_2_s0_5, to: let ___binder_4_1_17_0_4_0_1_3_s0_7, within: let ___binder_4_1_17_0_4_0_1_4_s0_9):
-            let _model = try _loaded.get()
-            guard _model._swiftTLADomain_find_0(contains: ___binder_4_1_17_0_4_0_1_0_s0_1) else {
-                SwiftTLA._noteRefusal("__binder_4_1_17_0_4_0_1_0_s0 is not one of its @In values")
-                return []
-            }
-            guard _model._swiftTLADomain_find_1(contains: ___binder_4_1_17_0_4_0_1_1_s0_3) else {
-                SwiftTLA._noteRefusal("__binder_4_1_17_0_4_0_1_1_s0 is not one of its @In values")
-                return []
-            }
-            guard _model._swiftTLADomain_find_2(contains: ___binder_4_1_17_0_4_0_1_2_s0_5) else {
-                SwiftTLA._noteRefusal("__binder_4_1_17_0_4_0_1_2_s0 is not one of its @In values")
-                return []
-            }
-            guard _model._swiftTLADomain_find_3(contains: ___binder_4_1_17_0_4_0_1_3_s0_7) else {
-                SwiftTLA._noteRefusal("__binder_4_1_17_0_4_0_1_3_s0 is not one of its @In values")
-                return []
-            }
-            guard _model._swiftTLADomain_find_4(contains: ___binder_4_1_17_0_4_0_1_4_s0_9) else {
-                SwiftTLA._noteRefusal("__binder_4_1_17_0_4_0_1_4_s0 is not one of its @In values")
-                return []
-            }
-            return try Self._visitSuccessors0(from: _execution, ___binder_4_1_17_0_4_0_1_0_s0_1: ___binder_4_1_17_0_4_0_1_0_s0_1, ___binder_4_1_17_0_4_0_1_1_s0_3: ___binder_4_1_17_0_4_0_1_1_s0_3, ___binder_4_1_17_0_4_0_1_2_s0_5: ___binder_4_1_17_0_4_0_1_2_s0_5, ___binder_4_1_17_0_4_0_1_3_s0_7: ___binder_4_1_17_0_4_0_1_3_s0_7, ___binder_4_1_17_0_4_0_1_4_s0_9: ___binder_4_1_17_0_4_0_1_4_s0_9, model: _loaded, checking: &context, visit)
+                case .find(offsets: let ___binder_4_1_17_0_4_0_1_0_s0_0, targets: let ___binder_4_1_17_0_4_0_1_1_s0_1, from: let ___binder_4_1_17_0_4_0_1_2_s0_2, to: let ___binder_4_1_17_0_4_0_1_3_s0_3, within: let ___binder_4_1_17_0_4_0_1_4_s0_4):
+
+            return try Self._visitSuccessors0(from: _execution, ___binder_4_1_17_0_4_0_1_0_s0_0: ___binder_4_1_17_0_4_0_1_0_s0_0, ___binder_4_1_17_0_4_0_1_1_s0_1: ___binder_4_1_17_0_4_0_1_1_s0_1, ___binder_4_1_17_0_4_0_1_2_s0_2: ___binder_4_1_17_0_4_0_1_2_s0_2, ___binder_4_1_17_0_4_0_1_3_s0_3: ___binder_4_1_17_0_4_0_1_3_s0_3, ___binder_4_1_17_0_4_0_1_4_s0_4: ___binder_4_1_17_0_4_0_1_4_s0_4, model: _loaded, checking: &context, visit)
             case .start:
 
                 return try Self._visitSuccessors1(from: _execution, model: _loaded, checking: &context, visit)
@@ -1190,14 +1169,14 @@ struct PathSearch {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<PathSearch>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+
             do {
-                for ___binder_4_1_17_0_4_0_1_0_s0_1 in _model._swiftTLADomain_find_0() {
-                    for ___binder_4_1_17_0_4_0_1_1_s0_3 in _model._swiftTLADomain_find_1() {
-                        for ___binder_4_1_17_0_4_0_1_2_s0_5 in _model._swiftTLADomain_find_2() {
-                            for ___binder_4_1_17_0_4_0_1_3_s0_7 in _model._swiftTLADomain_find_3() {
-                                for ___binder_4_1_17_0_4_0_1_4_s0_9 in _model._swiftTLADomain_find_4() {
-                                    try visit(.find(offsets: ___binder_4_1_17_0_4_0_1_0_s0_1, targets: ___binder_4_1_17_0_4_0_1_1_s0_3, from: ___binder_4_1_17_0_4_0_1_2_s0_5, to: ___binder_4_1_17_0_4_0_1_3_s0_7, within: ___binder_4_1_17_0_4_0_1_4_s0_9))
+                for ___binder_4_1_17_0_4_0_1_0_s0_0 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                    for ___binder_4_1_17_0_4_0_1_1_s0_1 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                        for ___binder_4_1_17_0_4_0_1_2_s0_2 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                            for ___binder_4_1_17_0_4_0_1_3_s0_3 in ([] as [[SwiftTLA.TLAValue.BooleanLiteralType]]) {
+                                for ___binder_4_1_17_0_4_0_1_4_s0_4 in ([] as [[SwiftTLA.TLAValue.BooleanLiteralType]]) {
+                                    try visit(.find(offsets: ___binder_4_1_17_0_4_0_1_0_s0_0, targets: ___binder_4_1_17_0_4_0_1_1_s0_1, from: ___binder_4_1_17_0_4_0_1_2_s0_2, to: ___binder_4_1_17_0_4_0_1_3_s0_3, within: ___binder_4_1_17_0_4_0_1_4_s0_4))
                                 }
                             }
                         }
@@ -1786,7 +1765,7 @@ struct PathSearch {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1817,7 +1796,10 @@ struct PathSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2095,46 +2077,6 @@ struct PathSearch {
         }
     }
 
-    private func _swiftTLADomain_find_0() -> [[Int]] {
-        SwiftTLA._authoredDomain([[0, 1, 2]])
-    }
-
-    private func _swiftTLADomain_find_0(contains _swiftTLAValue: [Int]) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([[0, 1, 2]]).contains(_swiftTLAValue)
-    }
-
-    private func _swiftTLADomain_find_1() -> [[Int]] {
-        SwiftTLA._authoredDomain([[2, 2]])
-    }
-
-    private func _swiftTLADomain_find_1(contains _swiftTLAValue: [Int]) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([[2, 2]]).contains(_swiftTLAValue)
-    }
-
-    private func _swiftTLADomain_find_2() -> [[Int]] {
-        SwiftTLA._authoredDomain([[1]])
-    }
-
-    private func _swiftTLADomain_find_2(contains _swiftTLAValue: [Int]) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([[1]]).contains(_swiftTLAValue)
-    }
-
-    private func _swiftTLADomain_find_3() -> [[Bool]] {
-        SwiftTLA._authoredDomain([[false, true]])
-    }
-
-    private func _swiftTLADomain_find_3(contains _swiftTLAValue: [Bool]) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([[false, true]]).contains(_swiftTLAValue)
-    }
-
-    private func _swiftTLADomain_find_4() -> [[Bool]] {
-        SwiftTLA._authoredDomain([[true, true]])
-    }
-
-    private func _swiftTLADomain_find_4(contains _swiftTLAValue: [Bool]) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([[true, true]]).contains(_swiftTLAValue)
-    }
-
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -2143,7 +2085,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("b45a08614d4df85aa621c6db1eb782bb65aa403d1d952c5997324fb1ffb43808", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9033a47ba9d3633f453911213a7554f2c68a0d15d85977d42cf094bab5b92950", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2160,22 +2102,27 @@ struct PathSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("PathSearch.swift:PathSearch:d411ee74d6d88d1d")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("PathSearch.swift:PathSearch:74374d2ee66c486")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["PathSearch.swift:PathSearch:d411ee74d6d88d1d"]
+        return records["PathSearch.swift:PathSearch:74374d2ee66c486"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("PathSearch", "d411ee74d6d88d1d")
+        ("PathSearch", "74374d2ee66c486")
     }
 
     func _swiftTLAChecks_find(offsets: @autoclosure () -> [Int], targets: @autoclosure () -> [Int], from: @autoclosure () -> [Int], to: @autoclosure () -> [Bool], within: @autoclosure () -> [Bool]) throws {
         try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLASentByHolder: SwiftTLA.TLAValue.StringLiteralType? {
+        "PathSearch takes values only its holder sends (`find`'s `offsets`, `find`'s `targets`, `find`'s `from`, `find`'s `to` and `find`'s `within`), so it is checked inside the model that holds it: check that model. To check PathSearch alone, give each such parameter the values to try with `@In(...)`."
     }
 }
 
