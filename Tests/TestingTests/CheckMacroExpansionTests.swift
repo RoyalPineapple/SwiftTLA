@@ -27,7 +27,7 @@ struct CheckMacroExpansionTests {
         #expect(expanded.ranges(of: check).count == 2)
         #expect(expanded.contains("_runCheckInChild(recovering: true,"))
         #expect(expanded.ranges(of: trace).count == 1)
-        #expect(expanded.hasPrefix("SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in"))
+        #expect(expanded.hasPrefix("SwiftTLATesting._checkReport({ () async throws(SwiftTLATesting.CheckReportUnavailable) -> SwiftTLATesting.CheckReport in"))
         #expect(expanded.contains("return try await SwiftTLATesting._checkModel("))
         let child = #"(named: "TicketOffice", claims: [], failing: [], fairness: nil, maximumStates: 1_000_000, "#
             + "{ try TicketOffice.Machine.initialMachines() })"
