@@ -41,7 +41,7 @@ struct InventoryCacheTests {
     private static func distinctChild(observable: Bool) -> Never {
         SwiftTLATesting.ReductionStorage.$overrideRoot.withValue(root(pid: getppid())) {
             SwiftTLATesting._runCheckInChild(named: "DistinctInventoryAnalysisStore", claims: [], failing: [],
-                                            view: nil, fairness: nil, maximumStates: 1_000_000) {
+                                            fairness: nil, maximumStates: 1_000_000) {
                 try DistinctInventoryAnalysisStore.Machine.initialMachines(configuration: .init(rightDebugChangesReserve: observable))
             }
         }
@@ -51,7 +51,7 @@ struct InventoryCacheTests {
         SwiftTLATesting.ReductionStorage.$overrideRoot.withValue(root(pid: getppid())) {
             SwiftTLATesting._runCheckInChild(named: "ReducedInventoryStore",
                 claims: ["noDoubleAllocation", "successRequiresAnswer", "exactlyOneAfterBothAnswers", "checkoutWins", "warehouseWins"],
-                failing: [], view: nil, fairness: nil, maximumStates: 1_000_000) {
+                failing: [], fairness: nil, maximumStates: 1_000_000) {
                 try ReducedInventoryStore.Machine.initialMachines()
             }
         }
@@ -60,7 +60,7 @@ struct InventoryCacheTests {
     private static func reserveChild() -> Never {
         SwiftTLATesting.ReductionStorage.$overrideRoot.withValue(root(pid: getppid())) {
             SwiftTLATesting._runCheckInChild(named: "ReserveOnlyCacheParent", claims: [], failing: [],
-                                            view: nil, fairness: nil, maximumStates: 1_000_000) {
+                                            fairness: nil, maximumStates: 1_000_000) {
                 try ReserveOnlyCacheParent.Machine.initialMachines()
             }
         }
@@ -69,7 +69,7 @@ struct InventoryCacheTests {
     private static func removeChild(observable: Bool) -> Never {
         SwiftTLATesting.ReductionStorage.$overrideRoot.withValue(root(pid: getppid())) {
             SwiftTLATesting._runCheckInChild(named: "RemoveOnlyCacheParent", claims: [], failing: [],
-                                            view: nil, fairness: nil, maximumStates: 1_000_000) {
+                                            fairness: nil, maximumStates: 1_000_000) {
                 try RemoveOnlyCacheParent.Machine.initialMachines(configuration: .init(debugChangesReserve: observable))
             }
         }
@@ -79,7 +79,7 @@ struct InventoryCacheTests {
         SwiftTLATesting.ReductionStorage.$overrideRoot.withValue(root(pid: getppid())) {
             SwiftTLATesting._runCheckInChild(named: "ObservableInventoryStore",
                 claims: ["bothWin", "checkoutWins", "warehouseWins"], failing: [],
-                view: nil, fairness: nil, maximumStates: 1_000_000) {
+                fairness: nil, maximumStates: 1_000_000) {
                 try ObservableInventoryStore.Machine.initialMachines()
             }
         }
