@@ -1845,6 +1845,17 @@ struct ClaimReview {
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
         _model._swiftTLAAuthoredTurn(_number)
         }
+        // Held by another model, it lists its turns when they change from state to state, and takes them in
+        // place (`SystemSpecification._ownedTurns`).
+        @_documentation(visibility: internal)
+        public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
+            Model._swiftTLAFixedShape ? nil : _model._turnList
+        }
+        @_documentation(visibility: internal)
+        public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
+            -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            _model._swiftTLAOwnedTake(_turn)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -1886,24 +1897,39 @@ struct ClaimReview {
         }
     }
 
-    /// The model's turns, each with the member box and member turn that take it: worked out once, since a
-    /// holder of owned members has the same turns in every state.
+    /// The model's turns, each with the member box and member turn that take it: worked out once for a model
+    /// that has the same turns in every state.
     private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
+
+    /// Whether the model has the same turns in every state: it holds no copies at any depth.
+    @_documentation(visibility: internal)
+    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Self._swiftTLATurns {
-            try _visit(_turn)
+        guard !Self._swiftTLAFixedShape else {
+            for _turn in Self._swiftTLATurns {
+                try _visit(_turn)
+            }
+            return
         }
+        // Each box's turns in this state, numbered as the system machine numbers them.
+        var _number = 1
+        for _turn in Self._swiftTLATurns where _turn.box == 0 {
+            try _visit(_turn);
+            _number += 1
+        }
+        try SwiftTLA._visitOwnedTurns(ClaimInspection.Machine.self, self.`_inspection`, box: 1, copy: nil, number: &_number, _visit)
+        try SwiftTLA._visitOwnedTurns(ClaimResolution.Machine.self, self.`_resolution`, box: 2, copy: nil, number: &_number, _visit)
     }
 
     private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
         SwiftTLA._stepInPlace {
             switch _turn.box {
             case 1:
-                return try ClaimInspection.Machine._authoredTurn(_turn.turn, on: &self.`inspection`)
+                return try SwiftTLA._takeOwnedTurn(ClaimInspection.Machine.self, _turn, on: &self.`inspection`)
             case 2:
-                return try ClaimResolution.Machine._authoredTurn(_turn.turn, on: &self.`resolution`)
+                return try SwiftTLA._takeOwnedTurn(ClaimResolution.Machine.self, _turn, on: &self.`resolution`)
             default:
                 return nil
             }
@@ -1913,7 +1939,19 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        guard !Self._swiftTLAFixedShape else {
+            return _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        }
+        guard let _turn = _turnList.first(where: { $0.number == _number
+            }) else {
+            return false
+        }
+        return _swiftTLATakeInPlace(_turn)
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _swiftTLAOwnedTake(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _swiftTLATakeInPlace(_turn)
     }
 
     @_documentation(visibility: internal)
@@ -2079,7 +2117,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("8ff231a2a999728363ef9fe446b966ac54314990eb76014b1c59d98e7b372b41", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("092dba5ff0023e05b471ef10a70466b9f34ad201345b4349aab51cc2a23dba7f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
