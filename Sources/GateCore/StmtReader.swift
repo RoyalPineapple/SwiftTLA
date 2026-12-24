@@ -29,6 +29,7 @@ struct StmtReader {
             for item in block.dropFirst(skipping).dropLast(type == nil ? 0 : 1) {
                 let read = try statement(item, &inner)
                 if step, let late = Self.lateWhen(read, &progress, choices: false) {
+                    if inner.roomWaits.contains(late.span) { throw Refusal(message: Self.sendAfterAssignment, span: late.span) }
                     let at = expressions.span(item)
                     guard late.span.file != at.file || !at.utf8.contains(late.span.utf8.lowerBound) else { throw late }
                     throw Refusal(message: "This call can say no, and the step has already changed the model above it: "
@@ -196,6 +197,16 @@ struct StmtReader {
     static let enabledAfterAssignment =
         "`isEnabled` here comes after the step has changed the model, so it would ask about a half-made state. Ask it "
         + "above the first change, `let open = isEnabled(.action(.step))`, and use the `let` below."
+
+    static let refusalAfterAnswer =
+        "This turn reads a service's answer, and then it can say no: the app keeps that answer, so the turn would say no "
+        + "to it again on every try, where a check tries the other answers. Decide with the answer instead, with `if`, "
+        + "and ask again in a later turn."
+
+    static let sendAfterAssignment =
+        "This send waits for room in the copy's mailbox, and the step has already changed the model above it: Swift "
+        + "makes those changes before the send waits. Send before the first change; a copy this step has just inserted "
+        + "has room for as many sends as its capacity."
 
     static let choiceAfterAssignment =
         "This `#oneOf` can have nothing to pick from, and then the step says no after it has changed the model. Pick "

@@ -59,7 +59,7 @@ struct TurnReadingTests {
             @Step private mutating func a() throws { try bump() }
             private mutating func bump() throws(Never) { count += 1 }
             """).diagnostics.map(\.message)
-        #expect(found.contains("A helper says no with `try #when`: write `throws` without an error type."), "\(found)")
+        #expect(found.contains("A helper says no with `try #when`: write `throws(Refusal)`."), "\(found)")
     }
 
     @Test("`break` with statements after it on its path is refused where it is written")
