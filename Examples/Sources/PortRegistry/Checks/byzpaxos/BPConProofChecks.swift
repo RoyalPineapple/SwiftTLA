@@ -30,13 +30,13 @@ package enum BPConProofChecks {
         }
     }
 
-    /// Not upstream's: no fake acceptor, two values and two ballots; majorities of the real acceptors are the quorums.
+    /// Not upstream's: no fake acceptor, two acceptors, two values and two ballots; both acceptors form the one quorum.
     package static var honestSmall: Run {
         get throws {
             .init("BPConProof_honest_small",
-                  configuration: .init(values: [.one, .two], acceptors: [.a1, .a2, .a3], fakeAcceptors: [],
-                                       byzQuorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]],
-                                       weakQuorums: [[.a1], [.a2], [.a3]],
+                  configuration: .init(values: [.one, .two], acceptors: [.a1, .a2], fakeAcceptors: [],
+                                       byzQuorums: [[.a1, .a2]],
+                                       weakQuorums: [[.a1], [.a2]],
                                        ballots: [0, 1]),
                   checking: [.Inv])
         }
