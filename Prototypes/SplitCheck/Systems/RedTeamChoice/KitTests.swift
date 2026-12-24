@@ -14,8 +14,7 @@ import Testing
         member: member, memberStart: try PantryHarness.Machine.initialMachines(),
         standInStart: try PantryStandIn.Machine.initialMachines(), fullStart: try Cook.Machine.initialMachines(),
         memberName: "Pantry", role: "pantry",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Pantry"))
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent())
     let table = try await split.verdicts { await PieceCheck.quietly("Cook") { try await #check(Cook.self) } }
     print("KITTABLE RedTeamChoice\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)

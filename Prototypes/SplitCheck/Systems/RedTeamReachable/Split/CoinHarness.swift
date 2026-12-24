@@ -10,6 +10,8 @@ import SwiftTLAMacros
 @TLAModel
 struct CoinHarness {
     @Linked var coin = Coin()
+    /// The harness takes outputs only while this is on; it switches it when it likes (an unfair input).
+    private(set) var takingOutputs = false
 
     @Action mutating func sendFlip() throws {
         try $coin.send(.flip)
@@ -20,11 +22,17 @@ struct CoinHarness {
         try #when(true)
     }
 
-    /// Takes the outputs Player takes (they wait in the outbox until then) and drops the ones it drops.
+    /// Starts or stops taking outputs: a waiting output may be taken late, or never.
+    @Action mutating func switchTaking() {
+        takingOutputs = !takingOutputs
+    }
+
+    /// Takes the outputs Player takes, while `takingOutputs` (they wait in the outbox until then), and drops
+    /// the ones it drops.
     @Outputs(of: \Self.$coin)
     private mutating func coinSaid(_ output: Coin.Output) throws {
         switch output {
-        case .heads: try #when(true)
+        case .heads: try #when(takingOutputs)
         case .tails: break
         }
     }

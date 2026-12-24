@@ -11,6 +11,8 @@ import SplitShared
 @TLAModel
 struct CatalogueHarness {
     @Linked(capacity: 2) var catalogue = Catalogue()
+    /// The harness takes outputs only while this is on; it switches it when it likes (an unfair input).
+    private(set) var takingOutputs = false
 
     @Action mutating func sendRequest(reader: Reader, book: Book) throws {
         try $catalogue.send(.request(reader: reader, book: book))
@@ -25,12 +27,18 @@ struct CatalogueHarness {
         try #when(true)
     }
 
-    /// Takes the outputs Desk takes (they wait in the outbox until then) and drops the ones it drops.
+    /// Starts or stops taking outputs: a waiting output may be taken late, or never.
+    @Action mutating func switchTaking() {
+        takingOutputs = !takingOutputs
+    }
+
+    /// Takes the outputs Desk takes, while `takingOutputs` (they wait in the outbox until then), and drops
+    /// the ones it drops.
     @Outputs(of: \Self.$catalogue)
     private mutating func catalogueSaid(_ reply: Catalogue.Reply) throws {
         switch reply {
-        case .lend: try #when(true)
-        case .onHold: try #when(true)
+        case .lend: try #when(takingOutputs)
+        case .onHold: try #when(takingOutputs)
         }
     }
 }

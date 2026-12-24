@@ -14,8 +14,7 @@ import Testing
         member: member, memberStart: try LampHarness.Machine.initialMachines(),
         standInStart: try LampStandIn.Machine.initialMachines(), fullStart: try Room.Machine.initialMachines(),
         memberName: "Lamp", role: "lamp",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Lamp"))
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent())
     let table = try await split.verdicts { await PieceCheck.quietly("Room") { try await #check(Room.self) } }
     print("KITTABLE RedTeamProcessChoice\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)

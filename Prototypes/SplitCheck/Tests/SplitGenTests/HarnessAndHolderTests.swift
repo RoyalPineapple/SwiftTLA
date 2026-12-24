@@ -49,6 +49,7 @@ import Testing
             @TLAModel
             struct MHarness {
                 @Linked(capacity: 2) var m = M()
+                private(set) var takingOutputs = false
 
                 @Action mutating func sendPlace(item: Item, @In(1...3) count: Int, table: Bool) throws {
                     try $m.send(.place(item, count: count, for: table))
@@ -62,10 +63,14 @@ import Testing
                     try #when(true)
                 }
 
+                @Action mutating func switchTaking() {
+                    takingOutputs = !takingOutputs
+                }
+
                 @Outputs(of: \\Self.$m)
                 private mutating func mSaid(_ output: M.Output) throws {
                     switch output {
-                    case .placed: try #when(true)
+                    case .placed: try #when(takingOutputs)
                     case .noise: break
                     }
                 }

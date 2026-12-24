@@ -14,8 +14,7 @@ import Testing
         member: member, memberStart: try FurnaceHarness.Machine.initialMachines(),
         standInStart: try FurnaceStandIn.Machine.initialMachines(), fullStart: try Thermostat.Machine.initialMachines(),
         memberName: "Furnace", role: "furnace",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Furnace"))
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent())
     let table = try await split.verdicts { await PieceCheck.quietly("Thermostat") { try await #check(Thermostat.self) } }
     print("KITTABLE ThermostatBugFanStaysOn\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)

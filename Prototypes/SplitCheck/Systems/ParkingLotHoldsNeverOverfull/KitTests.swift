@@ -14,8 +14,7 @@ import Testing
         member: member, memberStart: try LotControllerHarness.Machine.initialMachines(),
         standInStart: try LotControllerStandIn.Machine.initialMachines(), fullStart: try EntryGate.Machine.initialMachines(),
         memberName: "LotController", role: "lot",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "LotController"))
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent())
     let table = try await split.verdicts { await PieceCheck.quietly("EntryGate") { try await #check(EntryGate.self) } }
     print("KITTABLE ParkingLotHoldsNeverOverfull\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)

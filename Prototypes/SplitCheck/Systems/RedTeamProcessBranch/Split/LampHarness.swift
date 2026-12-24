@@ -10,17 +10,25 @@ import SwiftTLAMacros
 @TLAModel
 struct LampHarness {
     @Linked var lamp = Lamp()
+    /// The harness takes outputs only while this is on; it switches it when it likes (an unfair input).
+    private(set) var takingOutputs = false
 
     /// A step that changes nothing, so a refused message (NoUnacceptedMessage) does not stop the run.
     @Action mutating func afterRefusal() throws {
         try #when(true)
     }
 
-    /// Takes the outputs Room takes (they wait in the outbox until then) and drops the ones it drops.
+    /// Starts or stops taking outputs: a waiting output may be taken late, or never.
+    @Action mutating func switchTaking() {
+        takingOutputs = !takingOutputs
+    }
+
+    /// Takes the outputs Room takes, while `takingOutputs` (they wait in the outbox until then), and drops
+    /// the ones it drops.
     @Outputs(of: \Self.$lamp)
     private mutating func lampSaid(_ output: Lamp.Output) throws {
         switch output {
-        case .lit: try #when(true)
+        case .lit: try #when(takingOutputs)
         case .dark: break
         }
     }

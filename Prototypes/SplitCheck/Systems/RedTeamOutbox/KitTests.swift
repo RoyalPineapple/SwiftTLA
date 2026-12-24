@@ -14,8 +14,7 @@ import Testing
         member: member, memberStart: try BellHarness.Machine.initialMachines(),
         standInStart: try BellStandIn.Machine.initialMachines(), fullStart: try Ringer.Machine.initialMachines(),
         memberName: "Bell", role: "bell",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Bell"))
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent())
     let table = try await split.verdicts { await PieceCheck.quietly("Ringer") { try await #check(Ringer.self) } }
     print("KITTABLE RedTeamOutbox\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)

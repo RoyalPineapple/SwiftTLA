@@ -11,6 +11,8 @@ import SplitShared
 @TLAModel
 struct FurnaceHarness {
     @Linked(capacity: 1) var furnace = Furnace()
+    /// The harness takes outputs only while this is on; it switches it when it likes (an unfair input).
+    private(set) var takingOutputs = false
 
     @Action mutating func sendIgnite(level: Level, cycle: Bool) throws {
         try $furnace.send(.ignite(level: level, cycle: cycle))
@@ -25,12 +27,18 @@ struct FurnaceHarness {
         try #when(true)
     }
 
-    /// Takes the outputs Thermostat takes (they wait in the outbox until then) and drops the ones it drops.
+    /// Starts or stops taking outputs: a waiting output may be taken late, or never.
+    @Action mutating func switchTaking() {
+        takingOutputs = !takingOutputs
+    }
+
+    /// Takes the outputs Thermostat takes, while `takingOutputs` (they wait in the outbox until then), and drops
+    /// the ones it drops.
     @Outputs(of: \Self.$furnace)
     private mutating func furnaceSaid(_ report: Furnace.Report) throws {
         switch report {
-        case .reached: try #when(true)
-        case .cold: try #when(true)
+        case .reached: try #when(takingOutputs)
+        case .cold: try #when(takingOutputs)
         }
     }
 }

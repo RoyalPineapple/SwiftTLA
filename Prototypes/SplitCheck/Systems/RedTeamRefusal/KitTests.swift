@@ -14,8 +14,7 @@ import Testing
         member: member, memberStart: try TurnstileHarness.Machine.initialMachines(),
         standInStart: try TurnstileStandIn.Machine.initialMachines(), fullStart: try Walker.Machine.initialMachines(),
         memberName: "Turnstile", role: "turnstile",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Turnstile"))
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent())
     let table = try await split.verdicts { await PieceCheck.quietly("Walker") { try await #check(Walker.self) } }
     print("KITTABLE RedTeamRefusal\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)

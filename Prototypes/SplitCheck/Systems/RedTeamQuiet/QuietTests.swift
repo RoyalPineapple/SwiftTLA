@@ -4,7 +4,8 @@ import Testing
 
 // Not broken. A linked member takes a message between two of its process steps: it does not wait to be quiet. So the
 // stand-in, whose worker can always run, still takes the ping. Full: neverHearsPong violated. Caller side: violated
-// (a real finding, which replay confirms). Echo side: held.
+// (a real finding, which replay confirms). Echo side: NoUnacceptedMessage, since the harness may never take the
+// echo's output (R14); the kit's sweep of it holds NoQueueOverfill.
 
 @Test func quietFullCheck() async throws {
     let report = try await #check(Caller.self, failing: \.neverHearsPong)
@@ -19,7 +20,11 @@ import Testing
 }
 
 @Test func quietEchoSide() async throws {
-    let report = try await #check(EchoHarness.self)
+    var found: SwiftTLATesting.CheckReport?
+    await withKnownIssue("the harness never has to take the echo's output (R14), so a ping waits behind a full outbox") {
+        found = try await #check(EchoHarness.self)
+    }
+    let report = try #require(found)
     print("MSIDE\n\(report)\nENDMSIDE")
-    #expect(report.outcome == .held)
+    #expect(report.outcome == .violated("NoUnacceptedMessage"))
 }

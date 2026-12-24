@@ -10,6 +10,8 @@ import SwiftTLAMacros
 @TLAModel
 struct PantryHarness {
     @Linked var pantry = Pantry()
+    /// The harness takes outputs only while this is on; it switches it when it likes (an unfair input).
+    private(set) var takingOutputs = false
 
     @Action mutating func sendTake() throws {
         try $pantry.send(.take)
@@ -20,12 +22,18 @@ struct PantryHarness {
         try #when(true)
     }
 
-    /// Takes the outputs Cook takes (they wait in the outbox until then) and drops the ones it drops.
+    /// Starts or stops taking outputs: a waiting output may be taken late, or never.
+    @Action mutating func switchTaking() {
+        takingOutputs = !takingOutputs
+    }
+
+    /// Takes the outputs Cook takes, while `takingOutputs` (they wait in the outbox until then), and drops
+    /// the ones it drops.
     @Outputs(of: \Self.$pantry)
     private mutating func pantrySaid(_ output: Pantry.Output) throws {
         switch output {
-        case .fresh: try #when(true)
-        case .stale: try #when(true)
+        case .fresh: try #when(takingOutputs)
+        case .stale: try #when(takingOutputs)
         }
     }
 }

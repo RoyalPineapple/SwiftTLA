@@ -11,6 +11,8 @@ import SplitShared
 @TLAModel
 struct KitchenHarness {
     @Linked(capacity: 2) var kitchen = Kitchen()
+    /// The harness takes outputs only while this is on; it switches it when it likes (an unfair input).
+    private(set) var takingOutputs = false
 
     @Action mutating func sendAccept(number: Buzzer, item: MenuItem) throws {
         try $kitchen.send(.accept(number: number, item: item))
@@ -21,13 +23,19 @@ struct KitchenHarness {
         try #when(true)
     }
 
-    /// Takes the outputs Deli takes (they wait in the outbox until then) and drops the ones it drops.
+    /// Starts or stops taking outputs: a waiting output may be taken late, or never.
+    @Action mutating func switchTaking() {
+        takingOutputs = !takingOutputs
+    }
+
+    /// Takes the outputs Deli takes, while `takingOutputs` (they wait in the outbox until then), and drops
+    /// the ones it drops.
     @Outputs(of: \Self.$kitchen)
     private mutating func kitchenSaid(_ call: Kitchen.Call) throws {
         switch call {
-        case .taken: try #when(true)
-        case .eightySixed: try #when(true)
-        case .ready: try #when(true)
+        case .taken: try #when(takingOutputs)
+        case .eightySixed: try #when(takingOutputs)
+        case .ready: try #when(takingOutputs)
         }
     }
 }

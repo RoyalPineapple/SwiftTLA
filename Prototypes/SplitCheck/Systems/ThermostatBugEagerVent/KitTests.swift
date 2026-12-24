@@ -14,8 +14,7 @@ import Testing
         member: member, memberStart: try FurnaceHarness.Machine.initialMachines(),
         standInStart: try FurnaceStandIn.Machine.initialMachines(), fullStart: try Thermostat.Machine.initialMachines(),
         memberName: "Furnace", role: "furnace",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Furnace"),
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(),
         // The planted bug makes warmth fall without bound, so no exhaustive search finishes: the kit's searches stop
         // at these limits and say so (P1 and P3 fail at the limit; the sweeps are incomplete).
         replayLimit: 200_000, premiseLimit: 200_000)

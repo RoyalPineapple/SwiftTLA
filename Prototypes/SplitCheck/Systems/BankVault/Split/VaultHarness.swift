@@ -11,6 +11,8 @@ import SplitShared
 @TLAModel
 struct VaultHarness {
     @Linked(capacity: 1) var vault = Vault()
+    /// The harness takes outputs only while this is on; it switches it when it likes (an unfair input).
+    private(set) var takingOutputs = false
 
     @Action mutating func sendWithdraw(customer: Customer, amount: Amount) throws {
         try $vault.send(.withdraw(customer: customer, amount: amount))
@@ -21,12 +23,18 @@ struct VaultHarness {
         try #when(true)
     }
 
-    /// Takes the outputs Teller takes (they wait in the outbox until then) and drops the ones it drops.
+    /// Starts or stops taking outputs: a waiting output may be taken late, or never.
+    @Action mutating func switchTaking() {
+        takingOutputs = !takingOutputs
+    }
+
+    /// Takes the outputs Teller takes, while `takingOutputs` (they wait in the outbox until then), and drops
+    /// the ones it drops.
     @Outputs(of: \Self.$vault)
     private mutating func vaultSaid(_ answer: Vault.Answer) throws {
         switch answer {
-        case .paid: try #when(true)
-        case .refused: try #when(true)
+        case .paid: try #when(takingOutputs)
+        case .refused: try #when(takingOutputs)
         }
     }
 }

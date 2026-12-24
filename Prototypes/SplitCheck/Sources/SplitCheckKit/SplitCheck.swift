@@ -14,9 +14,9 @@ import SwiftTLATesting
 /// - `@Reachable`: *reached* only when replay finds the piece's witness on the full system, ending where the full
 ///   system's own claim is true; *not reached* on a piece is never final (a piece has more behaviours): full check.
 /// - Invariants, including `NoQueueOverfill`: *held (by pieces)* when every side that checks it holds it and each
-///   such side's premises held (holder side: P1, P3 and the stand-in's door promise; member side: P1, P3 and the
-///   derived promise, which is the holder side's `NoUnacceptedMessage`). The cheap P1 walks the member under the
-///   harness's environment only, so it needs P3 on either side. `NoQueueOverfill` must be checked on the holder's
+///   such side's premises held (holder side: P0, P1, P3 and the stand-in's door promise; member side: P0, P1, P3 and
+///   the derived promise, which is the holder side's `NoUnacceptedMessage`). P1 walks the member under the
+///   harness's environment only, so it needs P3 on either side; both rest on P0 (the pieces are this system's). `NoQueueOverfill` must be checked on the holder's
 ///   side, which sends into the wall (catalog S6). A piece's finding is *violated* only when replay finds a run of
 ///   the full system that ends where the full system's own claim fails; otherwise the full check.
 public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: StateMachine, Full: StateMachine> {
@@ -34,16 +34,15 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
     public var memberName: String
     /// The wall's role in the holder: `kitchen`.
     public var role: String
-    /// Claims whose names (last part) read `isIdle` or `pendingDeliveries` anywhere in the system's source.
-    public var claimsReadingTheWall: Set<String>
-    /// Output cases the holder's handler drops (and the harness's), which never reach the wall: P1 leaves them out.
-    public var droppedOutputs: Set<String>
+    /// The system's source folder: its models and `Split/`. The kit reads from it the claims that read `isIdle` or
+    /// `pendingDeliveries`, checks P0 on the declarations, and reads the harness's output arms for P1 and P3.
+    public var sourceDirectory: URL
     public var replayLimit: Int
     public var premiseLimit: Int
 
     public init(system: String, holder: PieceCheck, holderStart: [Holder], member: PieceCheck?, memberStart: [Harness],
-                standInStart: [StandIn], fullStart: [Full], memberName: String, role: String,
-                claimsReadingTheWall: Set<String> = [], droppedOutputs: Set<String> = [], replayLimit: Int = 1_000_000, premiseLimit: Int = 2_000_000) {
+                standInStart: [StandIn], fullStart: [Full], memberName: String, role: String, sourceDirectory: URL,
+                replayLimit: Int = 1_000_000, premiseLimit: Int = 2_000_000) {
         self.system = system
         self.holder = holder
         self.holderStart = holderStart
@@ -53,8 +52,7 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
         self.fullStart = fullStart
         self.memberName = memberName
         self.role = role
-        self.claimsReadingTheWall = claimsReadingTheWall
-        self.droppedOutputs = droppedOutputs
+        self.sourceDirectory = sourceDirectory
         self.replayLimit = replayLimit
         self.premiseLimit = premiseLimit
     }
@@ -71,32 +69,47 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
         Projection.shared(piece: try memberStart[0].fields, full: try fullStart[0].fields, renaming: renaming)
     }
 
+    /// P0, checked on the declarations in the source folder, with what P1 and P3 read from the harness's code.
+    func wallSource() throws -> WallSource {
+        try checkPiecesAreTheSystems(
+            sourceDirectory: sourceDirectory, holder: Full._modelDeclarationName, holderPiece: Holder._modelDeclarationName,
+            member: memberName, role: role, standIn: StandIn._modelDeclarationName,
+            harness: member != nil && !memberStart.isEmpty ? Harness._modelDeclarationName : nil)
+    }
+
     /// P1, checked over the harness's graph. Fails when there is no harness.
-    public func standInCoversMember() throws -> PremiseResult {
+    func standInCoversMember(_ source: WallSource) throws -> PremiseResult {
         guard member != nil, !memberStart.isEmpty else {
             return PremiseResult(name: .standInCoversMember, held: false, edges: 0, uncoveredEdges: 0, states: 0,
                                  seconds: 0, note: "no harness: the member's graph cannot be walked")
         }
         return try checkStandInCoversMember(harness: memberStart, standIn: standInStart, role: role,
-                                            renaming: renaming, droppedOutputs: droppedOutputs,
+                                            renaming: renaming, droppedOutputs: source.droppedOutputs,
                                             maximumStates: premiseLimit)
     }
 
-    /// P3, checked over the holder's graph against the harness's environment steps. Fails when there is no harness.
-    public func environmentCoversHolder() throws -> PremiseResult {
+    /// P3, checked over the holder's graph in step with the harness's environment. Fails when there is no harness.
+    func environmentCoversHolder(_ source: WallSource) throws -> PremiseResult {
         guard member != nil, !memberStart.isEmpty else {
             return PremiseResult(name: .environmentCoversHolder, held: false, edges: 0, uncoveredEdges: 0, states: 0,
                                  seconds: 0, note: "no harness")
         }
         return try checkEnvironmentCoversHolder(holder: holderStart, harness: memberStart, role: role,
-                                                droppedOutputs: droppedOutputs, maximumStates: premiseLimit)
+                                                drainArms: source.drainArms, drainGuards: source.drainGuards, maximumStates: premiseLimit)
+    }
+
+    /// The three premises, in order: P0, P1, P3.
+    public func premises() throws -> [PremiseResult] {
+        let source = try wallSource()
+        return [source.premise, try standInCoversMember(source), try environmentCoversHolder(source)]
     }
 
     /// Every claim's verdict. `fullCheck` is the `#check` of the full system (the test writes it); it runs once,
     /// for the claims that go to it and for the comparison column.
     public func verdicts(fullCheck: () async throws -> PieceCheck?) async throws -> VerdictTable {
-        let p1 = try standInCoversMember()
-        let p3 = try environmentCoversHolder()
+        let premises = try premises()
+        let (p0, p1, p3) = (premises[0], premises[1], premises[2])
+        let claimsReadingTheWall = try claimsReadingIdleOrPending(inDirectory: sourceDirectory)
         let full = try await fullCheck()
         var notes: [String] = []
         // A check that stopped at a finding leaves its other claims undetermined: sweep that machine's invariants.
@@ -107,10 +120,11 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
             full: (full == nil || needsSweep(full)) ? try sweepInvariants(fullStart, maximumStates: replayLimit) : nil)
 
         // What lets each side's *held* stand.
-        // The cheap P1 walks the member only under the harness's environment, so it covers the member under the holder
-        // only when that environment covers the holder: the two cheap premises stand together (ARGUMENT.md section 3,
-        // "by induction on run length"), and each side needs both.
+        // P1 walks the member only under the harness's environment, so it covers the member under the holder only when
+        // that environment covers the holder: the two premises stand together (ARGUMENT.md section 3, "by induction on
+        // run length"), and each side needs both. Both are about the pieces that ran, so both need P0.
         var holderVoid: [String] = []
+        if !p0.held { holderVoid.append("P0 failed") }
         if !p1.held { holderVoid.append("P1 failed") }
         if !p3.held { holderVoid.append("P3 failed") }
         let doorPromise = member?.report.claims[doorPromiseName]
@@ -118,6 +132,7 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
             holderVoid.append("the stand-in's door promise is \(doorPromise.rawValue) in \(member.name)")
         }
         var memberVoid: [String] = []
+        if !p0.held { memberVoid.append("P0 failed") }
         if !p1.held { memberVoid.append("P1 failed") }
         if !p3.held { memberVoid.append("P3 failed") }
         let derived = verdict(of: unacceptedName, in: holder.report, sweep: sweeps.holder)
@@ -132,7 +147,7 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
         var rows: [VerdictRow] = []
         for claim in names.sorted() {
             var row = try decide(claim, memberClaims: memberClaims, holderVoid: holderVoid, memberVoid: memberVoid, full: full,
-                                 sweeps: sweeps)
+                                 sweeps: sweeps, claimsReadingTheWall: claimsReadingTheWall)
             let reported = full?.verdict(of: claim)
             if reported == nil || reported == .undetermined, let swept = sweeps.full?.verdict(of: claim) {
                 row.fullVerdict = swept
@@ -158,7 +173,7 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
         var checks = [holder].map { (name: $0.name, states: $0.states, seconds: $0.seconds) }
         if let member { checks.append((name: member.name, states: member.states, seconds: member.seconds)) }
         if let full { checks.append((name: full.name, states: full.states, seconds: full.seconds)) }
-        return VerdictTable(system: system, rows: rows, checks: checks, premises: [p1, p3], notes: notes,
+        return VerdictTable(system: system, rows: rows, checks: checks, premises: premises, notes: notes,
                             holderVoid: holderVoid, memberVoid: memberVoid)
     }
 
@@ -184,7 +199,7 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
     }
 
     private func decide(_ claim: String, memberClaims: [String: Verdict], holderVoid: [String], memberVoid: [String],
-                        full: PieceCheck?, sweeps: Sweeps) throws -> VerdictRow {
+                        full: PieceCheck?, sweeps: Sweeps, claimsReadingTheWall: Set<String>) throws -> VerdictRow {
         func inFull(_ why: String, replay: ReplayResult? = nil) -> VerdictRow {
             fullRow(claim, why: why, full: full, sweep: sweeps.full, replay: replay)
         }
@@ -355,4 +370,61 @@ func describe(_ result: ReplayResult) -> String {
     case .notFound(let states): "found no run of the full system that ends where its claim does (\(states) states)"
     case .limitReached(let states): "reached its limit at \(states) states"
     }
+}
+
+/// The verdicts of a system the kit does not split (no wall, or a wall split-gen does not write): every claim is the
+/// full check's, or the kit sweep's where the full check stopped at another finding first. `why` says why it is not
+/// split. Nothing is decided by pieces.
+public func unsplitVerdicts<Full: StateMachine>(system: String, fullStart: [Full], why: String, replayLimit: Int = 1_000_000,
+                                                fullCheck: () async throws -> PieceCheck?) async throws -> VerdictTable {
+    let full = try await fullCheck()
+    let sweep = full.map { $0.report.outcome != .held } ?? true ? try sweepInvariants(fullStart, maximumStates: replayLimit) : nil
+    var names = Full.claimNames
+    if let full { names.formUnion(full.report.claims.keys) }
+    var rows: [VerdictRow] = []
+    let stopped = full.map { describe($0.report.outcome) } ?? "it did not run"
+    for claim in names.sorted() {
+        let reported = full?.verdict(of: claim)
+        var row: VerdictRow
+        if let full, let reported, reported != .undetermined {
+            row = VerdictRow(claim: claim, decided: .full, verdict: reported, states: full.states, seconds: full.seconds,
+                             fullVerdict: reported, note: why)
+        } else if let sweep, let swept = sweep.verdict(of: claim) {
+            row = VerdictRow(claim: claim, decided: .fullSweep, verdict: swept, states: sweep.states, seconds: sweep.seconds,
+                             fullVerdict: swept, note: "\(why); the full check \(stopped), so the kit swept every full state")
+            row.fullVerdictBySweep = true
+        } else {
+            row = VerdictRow(claim: claim, decided: .undecided, verdict: nil, states: full?.states, seconds: full?.seconds ?? 0,
+                             fullVerdict: reported, note: "\(why); the full check could not decide it (\(stopped))")
+        }
+        rows.append(row)
+    }
+    if Full.hasProcess {
+        var verdict: Verdict?
+        switch full?.report.outcome {
+        case .held: verdict = .held
+        case .stopped: verdict = .violated
+        default: verdict = nil
+        }
+        if let verdict, let full {
+            rows.append(VerdictRow(claim: "stopping (built in)", decided: .full, verdict: verdict, states: full.states,
+                                   seconds: full.seconds, fullVerdict: verdict, note: why))
+        } else if let sweep, sweep.complete, let isStopped = sweep.stopped {
+            let swept: Verdict = isStopped ? .violated : .held
+            var row = VerdictRow(claim: "stopping (built in)", decided: .fullSweep, verdict: swept, states: sweep.states,
+                                 seconds: sweep.seconds, fullVerdict: swept, note: "\(why); the kit swept every full state")
+            row.fullVerdictBySweep = true
+            rows.append(row)
+        } else {
+            rows.append(VerdictRow(claim: "stopping (built in)", decided: .undecided, verdict: nil, states: full?.states,
+                                   seconds: full?.seconds ?? 0, note: "\(why); the full check ended \(stopped)"))
+        }
+    }
+    var notes: [String] = ["not split: \(why)"]
+    if let full, full.report.outcome != .held { notes.append("full check: \(describe(full.report.outcome))") }
+    if let sweep {
+        notes.append("kit sweep of \(full?.name ?? "full"): \(sweep.states) states" + (sweep.complete ? "" : ", stopped at its limit"))
+    }
+    return VerdictTable(system: system, rows: rows,
+                        checks: full.map { [(name: $0.name, states: $0.states, seconds: $0.seconds)] } ?? [], notes: notes)
 }

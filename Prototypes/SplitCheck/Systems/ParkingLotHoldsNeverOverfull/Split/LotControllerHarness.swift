@@ -11,6 +11,8 @@ import SplitShared
 @TLAModel
 struct LotControllerHarness {
     @Linked(capacity: 1) var lot = LotController()
+    /// The harness takes outputs only while this is on; it switches it when it likes (an unfair input).
+    private(set) var takingOutputs = false
 
     @Action mutating func sendArrive(car: Car) throws {
         try $lot.send(.arrive(car: car))
@@ -25,12 +27,18 @@ struct LotControllerHarness {
         try #when(true)
     }
 
-    /// Takes the outputs EntryGate takes (they wait in the outbox until then) and drops the ones it drops.
+    /// Starts or stops taking outputs: a waiting output may be taken late, or never.
+    @Action mutating func switchTaking() {
+        takingOutputs = !takingOutputs
+    }
+
+    /// Takes the outputs EntryGate takes, while `takingOutputs` (they wait in the outbox until then), and drops
+    /// the ones it drops.
     @Outputs(of: \Self.$lot)
     private mutating func lotSaid(_ answer: LotController.Answer) throws {
         switch answer {
-        case .enter: try #when(true)
-        case .full: try #when(true)
+        case .enter: try #when(takingOutputs)
+        case .full: try #when(takingOutputs)
         }
     }
 }

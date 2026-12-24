@@ -25,10 +25,12 @@ import Testing
 
 @Test func outboxBellSide() async throws {
     var found: SwiftTLATesting.CheckReport?
-    await withKnownIssue("violated on the bell side: the linked bell takes the second press before it announces") {
+    await withKnownIssue("the harness never has to take the bell's output (R14), so a press waits behind a full outbox") {
         found = try await #check(BellHarness.self)
     }
     let report = try #require(found)
     print("MSIDE\n\(report)\nENDMSIDE")
-    #expect(report.claims["bell.announcedBeforeSecondPress"]?.rawValue == "violated")
+    // The check stops at that refusal first; the kit's sweep of the harness finds announcedBeforeSecondPress broken
+    // and replays it on the full system (KitTests.swift).
+    #expect(report.outcome == .violated("NoUnacceptedMessage"))
 }

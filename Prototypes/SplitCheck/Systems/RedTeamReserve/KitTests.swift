@@ -15,8 +15,7 @@ import Testing
         member: member, memberStart: [ShopWithStockStandIn.Machine](),
         standInStart: try StockStandIn.Machine.initialMachines(), fullStart: try Shop.Machine.initialMachines(),
         memberName: "Stock", role: "stock",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Stock"))
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent())
     let table = try await split.verdicts { await PieceCheck.quietly("Shop") { try await #check(Shop.self) } }
     print("KITTABLE RedTeamReserve\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)

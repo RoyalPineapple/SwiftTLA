@@ -14,8 +14,7 @@ import Testing
         member: member, memberStart: try CoinHarness.Machine.initialMachines(),
         standInStart: try CoinStandIn.Machine.initialMachines(), fullStart: try Player.Machine.initialMachines(),
         memberName: "Coin", role: "coin",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Coin"))
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent())
     let table = try await split.verdicts { await PieceCheck.quietly("Player") { try await #check(Player.self) } }
     print("KITTABLE RedTeamReachable\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)

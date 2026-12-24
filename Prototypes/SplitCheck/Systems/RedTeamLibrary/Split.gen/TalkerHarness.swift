@@ -10,6 +10,8 @@ import SwiftTLAMacros
 @TLAModel
 struct TalkerHarness {
     @Linked var talker = Talker()
+    /// The harness takes outputs only while this is on; it switches it when it likes (an unfair input).
+    private(set) var takingOutputs = false
 
     @Action mutating func sendTalk() throws {
         try $talker.send(.talk)
@@ -20,11 +22,17 @@ struct TalkerHarness {
         try #when(true)
     }
 
-    /// Takes the outputs OutboxFullSource takes (they wait in the outbox until then) and drops the ones it drops.
+    /// Starts or stops taking outputs: a waiting output may be taken late, or never.
+    @Action mutating func switchTaking() {
+        takingOutputs = !takingOutputs
+    }
+
+    /// Takes the outputs OutboxFullSource takes, while `takingOutputs` (they wait in the outbox until then), and drops
+    /// the ones it drops.
     @Outputs(of: \Self.$talker)
     private mutating func talkerSaid(_ output: Talker.Output) throws {
         switch output {
-        case .said: try #when(true)
+        case .said: try #when(takingOutputs)
         }
     }
 }

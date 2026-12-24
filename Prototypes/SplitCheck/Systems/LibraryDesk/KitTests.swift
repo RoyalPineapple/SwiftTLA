@@ -14,8 +14,7 @@ import Testing
         member: member, memberStart: try CatalogueHarness.Machine.initialMachines(),
         standInStart: try CatalogueStandIn.Machine.initialMachines(), fullStart: try Desk.Machine.initialMachines(),
         memberName: "Catalogue", role: "catalogue",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Catalogue"))
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent())
     let table = try await split.verdicts { await PieceCheck.quietly("Desk") { try await #check(Desk.self) } }
     print("KITTABLE LibraryDesk\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)

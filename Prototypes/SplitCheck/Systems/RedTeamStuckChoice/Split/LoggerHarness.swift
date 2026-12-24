@@ -10,6 +10,8 @@ import SwiftTLAMacros
 @TLAModel
 struct LoggerHarness {
     @Linked var logger = Logger()
+    /// The harness takes outputs only while this is on; it switches it when it likes (an unfair input).
+    private(set) var takingOutputs = false
 
     @Action mutating func sendPoke() throws {
         try $logger.send(.poke)
@@ -20,11 +22,17 @@ struct LoggerHarness {
         try #when(true)
     }
 
-    /// Takes the outputs App takes (they wait in the outbox until then) and drops the ones it drops.
+    /// Starts or stops taking outputs: a waiting output may be taken late, or never.
+    @Action mutating func switchTaking() {
+        takingOutputs = !takingOutputs
+    }
+
+    /// Takes the outputs App takes, while `takingOutputs` (they wait in the outbox until then), and drops
+    /// the ones it drops.
     @Outputs(of: \Self.$logger)
     private mutating func loggerSaid(_ output: Logger.Output) throws {
         switch output {
-        case .tick: try #when(true)
+        case .tick: try #when(takingOutputs)
         }
     }
 }

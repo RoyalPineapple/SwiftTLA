@@ -14,8 +14,7 @@ import Testing
         member: member, memberStart: try EchoHarness.Machine.initialMachines(),
         standInStart: try EchoStandIn.Machine.initialMachines(), fullStart: try Caller.Machine.initialMachines(),
         memberName: "Echo", role: "echo",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Echo"))
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent())
     let table = try await split.verdicts { await PieceCheck.quietly("Caller") { try await #check(Caller.self) } }
     print("KITTABLE RedTeamQuiet\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)

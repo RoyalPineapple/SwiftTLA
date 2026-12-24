@@ -14,8 +14,7 @@ import Testing
         member: member, memberStart: try VaultHarness.Machine.initialMachines(),
         standInStart: try VaultStandIn.Machine.initialMachines(), fullStart: try Teller.Machine.initialMachines(),
         memberName: "Vault", role: "vault",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Vault"))
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent())
     let table = try await split.verdicts { await PieceCheck.quietly("Teller") { try await #check(Teller.self) } }
     print("KITTABLE BankVaultBugShortPay\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)

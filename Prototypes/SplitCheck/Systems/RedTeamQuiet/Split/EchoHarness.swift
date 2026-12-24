@@ -10,6 +10,8 @@ import SwiftTLAMacros
 @TLAModel
 struct EchoHarness {
     @Linked var echo = Echo()
+    /// The harness takes outputs only while this is on; it switches it when it likes (an unfair input).
+    private(set) var takingOutputs = false
 
     @Action mutating func sendPing() throws {
         try $echo.send(.ping)
@@ -20,11 +22,17 @@ struct EchoHarness {
         try #when(true)
     }
 
-    /// Takes the outputs Caller takes (they wait in the outbox until then) and drops the ones it drops.
+    /// Starts or stops taking outputs: a waiting output may be taken late, or never.
+    @Action mutating func switchTaking() {
+        takingOutputs = !takingOutputs
+    }
+
+    /// Takes the outputs Caller takes, while `takingOutputs` (they wait in the outbox until then), and drops
+    /// the ones it drops.
     @Outputs(of: \Self.$echo)
     private mutating func echoSaid(_ output: Echo.Output) throws {
         switch output {
-        case .pong: try #when(true)
+        case .pong: try #when(takingOutputs)
         }
     }
 }

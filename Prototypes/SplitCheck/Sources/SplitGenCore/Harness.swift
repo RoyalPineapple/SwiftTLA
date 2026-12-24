@@ -62,6 +62,14 @@ struct HarnessWriter {
         lines.append("struct \(model.name)Harness {")
         lines.append("    \(member.decl.attributes.trimmedDescription) var \(memberName) = "
             + (member.initializer?.trimmedDescription ?? "\(model.name)()"))
+        // The holder may take a waiting output late or never (its handler may need room elsewhere): the harness takes
+        // outputs only while `takingOutputs`, which its own unfair input switches, so taking them is not fair (an output
+        // may find the mailbox full for ever). A delivery is weakly fair, so a plain `try #when(true)` arm would be.
+        let takesSome = !(outputs?.handled.isEmpty ?? true)
+        if takesSome {
+            lines.append("    /// The harness takes outputs only while this is on; it switches it when it likes (an unfair input).")
+            lines.append("    private(set) var takingOutputs = false")
+        }
 
         for size in largest > 0 ? Array(1...largest) : [] {
             for sequence in sequences(of: actions, length: size) {
@@ -93,15 +101,24 @@ struct HarnessWriter {
         lines.append("        try #when(true)")
         lines.append("    }")
 
+        if takesSome {
+            lines.append("")
+            lines.append("    /// Starts or stops taking outputs: a waiting output may be taken late, or never.")
+            lines.append("    @Action mutating func switchTaking() {")
+            lines.append("        takingOutputs = !takingOutputs")
+            lines.append("    }")
+        }
+
         if let outputs, let enumName = model.outputsEnum {
             let parameter = enumName.lowercasedFirst
             lines.append("")
-            lines.append("    /// Takes the outputs \(holder.name) takes (they wait in the outbox until then) and drops the ones it drops.")
+            lines.append("    /// Takes the outputs \(holder.name) takes, while `takingOutputs` (they wait in the outbox until then), and drops")
+            lines.append("    /// the ones it drops.")
             lines.append("    @Outputs(of: \\Self.$\(memberName))")
             lines.append("    private mutating func \(memberName)Said(_ \(parameter): \(model.name).\(enumName)) throws {")
             lines.append("        switch \(parameter) {")
             for name in outputs.all {
-                lines.append("        case .\(name): " + (outputs.handled.contains(name) ? "try #when(true)" : "break"))
+                lines.append("        case .\(name): " + (outputs.handled.contains(name) ? "try #when(takingOutputs)" : "break"))
             }
             lines.append("        }")
             lines.append("    }")

@@ -14,8 +14,7 @@ import Testing
         member: member, memberStart: try RelayHarness.Machine.initialMachines(),
         standInStart: try RelayStandIn.Machine.initialMachines(), fullStart: try Source.Machine.initialMachines(),
         memberName: "Relay", role: "relay",
-        claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Relay"))
+        sourceDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent())
     let table = try await split.verdicts { await PieceCheck.quietly("Source") { try await #check(Source.self) } }
     print("KITTABLE RedTeamPending\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)
