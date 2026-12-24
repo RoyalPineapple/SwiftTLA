@@ -37,6 +37,11 @@ package enum WiredSystemSyntax {
             package var requiresLink = false
             package var initializedInInit = false
             package var bindings: [Binding] = []
+            /// A service's stand-in (`@Service(standIn:)`): its property is the app's gateway, and the member is kept
+            /// beside it, in `_handle`.
+            package var standIn = false
+            /// Where the model keeps the member: its property, or a stand-in's storage.
+            package var place: String { standIn ? "_" + handle : handle }
         }
 
         package struct Binding {
@@ -107,7 +112,7 @@ package enum WiredSystemSyntax {
             package let outputs: [String]
         }
 
-        package let members: [Member]
+        package var members: [Member]
         package let requirements: [Member]
         /// The `@Outputs(of: \.member)` methods: each takes every output of its member, in a step of the model's own.
         package let handlers: [Handler]

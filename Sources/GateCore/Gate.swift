@@ -100,7 +100,10 @@ public enum Gate {
         }
         var imported: [String: [String]] = [:]
         for (file, source) in sources {
-            let parsed = parse(source)
+            // A check and the export answer a stand-in's service with the stand-in, held as a member.
+            let written = parse(source)
+            let lowered = StandIn.lowered(source, written)
+            let parsed = lowered == source ? written : parse(lowered)
             let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }
             let tree = folded.as(SourceFileSyntax.self) ?? parsed
             let converter = SourceLocationConverter(fileName: file, tree: tree)
