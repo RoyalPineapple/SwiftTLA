@@ -664,6 +664,13 @@ extension ModelExpansion {
     private static func assumptionExtensions(
         of model: StructDeclSyntax, type: some TypeSyntaxProtocol, conforming: Bool
     ) throws -> [ExtensionDeclSyntax] {
+        let assumption = Gate.CheckingRole.assumption.rawValue
+        let assumes = model.memberBlock.members.contains { member in
+            member.decl.as(VariableDeclSyntax.self)?.attributes.contains {
+                $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.split(separator: ".").last.map(String.init) == assumption
+            } == true
+        }
+        guard assumes else { return [] }
         let settings = model.memberBlock.members.compactMap(Gate.StoredProperty.init).filter(\.setting)
         let assignments = settings.map { "self.`\($0.name)` = try SwiftTLA._assumedSetting(_swiftTLAConfiguration.`\($0.name)`)" }
         let loader = settings.isEmpty
