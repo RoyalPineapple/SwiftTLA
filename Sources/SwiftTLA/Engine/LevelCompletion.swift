@@ -1198,6 +1198,97 @@ struct LevelCompletion {
         return _all
     }
 
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = Never
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            []
+        }
+        // A model without an `@Outputs` enum says nothing.
+        set {
+        }
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`reserve` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`complete` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`publish` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldTake(_turn, on: &self)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self)
+    }
+
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        let _machine = Machine._heldMachine(self)
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, targets _field0: @escaping (_Source) throws -> [Int], firstWriter _field1: @escaping (_Source) throws -> [Int], returned _field2: @escaping (_Source) throws -> [Bool], failed _field3: @escaping (_Source) throws -> [Bool], published _field4: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, winner _field5: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, parent _field6: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, edges _field7: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, limited _field8: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1249,7 +1340,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("ab471acdccc1331b241d878c1dfa4ebca874cb8f37c91bfdec88f561866a6b21", _build, [])
+        return ("0699d3c7b0ddfd62129ae07e4a69f6ec5d4f8c04afb52ef0673bdac786ce7ef2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1313,4 +1404,7 @@ extension LevelCompletion {
         self.`edges` = _swiftTLAState.`edges`
         self.`limited` = _swiftTLAState.`limited`
     }
+}
+
+extension LevelCompletion: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

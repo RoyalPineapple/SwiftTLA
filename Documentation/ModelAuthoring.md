@@ -487,7 +487,10 @@ step that changes `v`. `isEnabled(.next)` in a claim asks whether some action
 can step from the claim's state. An `@Invariant` can read `lastOutputs`, what
 the move into its state said, in order: `lastOutputs == [.sent]`. Only the
 checker knows it, so nothing else can read it, and a temporal property cannot
-either: it is checked on whole behaviors.
+read it or `wasOnlyRequest`: it is checked on whole behaviors. A model with members keeps no
+outputs in its state, so it has no `lastOutputs`, and a model whose claim reads
+`lastOutputs` cannot be held as a member yet: Swift refuses both, with the
+reason.
 
 ### Constraints
 
@@ -534,6 +537,12 @@ An action has no fairness promise until you mark it. Weak fairness concerns
 steps that stay enabled. Strong fairness concerns steps that are enabled
 infinitely often.
 
+Linked models each run on their own actor. Their steps are weakly fair
+across actors: a step that stays possible runs. This rests on the
+executor's fairness, which the runtime assumes and does not check. Strong
+fairness holds only for a step whose chance to run depends on its own
+model. The last rule below says which steps that excludes.
+
 - The whole model: `@Fair` on the model struct, above `@TLAModel`, makes the
   whole next step weakly fair, like TLA+ `WF_vars(Next)`. `@Fair(.strong)`
   makes it strongly fair.
@@ -553,9 +562,10 @@ infinitely often.
   (`.excluding([...])`).
 - Strong fairness is refused for a step that can send to another model's
   mailbox (a `$member.send` or an awaited linked call), whether the mark is
-  on the step's action, its process, the model or a `.strong` rule. That
-  model runs on its own actor, so another sender can take the freed room each
-  time, and the runtime keeps only weak fairness for the step. Use `@Fair`.
+  on the step's action, its process, the model or a `.strong` rule. Such a
+  step also waits for room in that mailbox, and another sender can take the
+  room each time it frees. So the step is only weakly fair. Use `@Fair`.
+  Sending your own outputs to your holder is fine.
 
 The compiler rejects a `fairness:` argument on `@Action` or `@Process`. It
 also rejects a `@Fairness` property that only restates the fairness of the

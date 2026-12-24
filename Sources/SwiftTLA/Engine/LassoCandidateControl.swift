@@ -1770,6 +1770,106 @@ package struct LassoCandidateControl {
         return _all
     }
 
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = Never
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            []
+        }
+        // A model without an `@Outputs` enum says nothing.
+        set {
+        }
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`advanceRoot` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`answerCycle` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`answerPrefix` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`answerContinuation` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`advancePrefix` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`Terminating` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldTake(_turn, on: &self)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self)
+    }
+
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        let _machine = Machine._heldMachine(self)
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, componentSizes _field0: (()) throws -> [Int], initialCount _field1: (()) throws -> Int, requiresPrefix _field2: (()) throws -> Bool, requiredPrefixCount _field3: (()) throws -> Int, phase _field4: @escaping (_Source) throws -> Phase, component _field5: @escaping (_Source) throws -> Int, root _field6: @escaping (_Source) throws -> Int, initial _field7: @escaping (_Source) throws -> Int, required _field8: @escaping (_Source) throws -> Int, cyclesAnswered _field9: @escaping (_Source) throws -> Int, prefixesAnswered _field10: @escaping (_Source) throws -> Int, producedCandidate _field11: @escaping (_Source) throws -> Bool, candidateCount _field12: @escaping (_Source) throws -> Int, cycleFound _field13: @escaping (_Source) throws -> Bool, prefixFound _field14: @escaping (_Source) throws -> Bool, continuationFound _field15: @escaping (_Source) throws -> Bool, continuationAnswered _field16: @escaping (_Source) throws -> Bool, successfulAnswers _field17: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1789,7 +1889,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("3dc9744711523ec5322af257b431b2f21aa6282c2e05be0724d1b8b543074988", _build, [])
+        return ("d7a00be7a2879e213c0a46238d51eee5db657e5efeb49a1eff0767263d40750b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1878,4 +1978,7 @@ extension LassoCandidateControl {
         self.`requiresPrefix` = _swiftTLAConfiguration.`requiresPrefix`
         self.`requiredPrefixCount` = _swiftTLAConfiguration.`requiredPrefixCount`
     }
+}
+
+extension LassoCandidateControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

@@ -127,6 +127,16 @@ package enum WiredSystemSyntax {
             own != nil && requirements.isEmpty && sendSites.isEmpty && !members.isEmpty
                 && members.allSatisfy { !$0.isLinked && !$0.isCopies && !$0.requiresLink }
         }
+        /// Whether the model is one model of the one model protocol as a holder of linked members: every member is a
+        /// single `@Linked` model with an `@Outputs(of:)` method, the model has no process, requirement or
+        /// configuration, and each step is the author's method on the struct (`SwiftBackend.linkedHolderSource`).
+        package var holdsOnlyLinked: Bool {
+            own != nil && configuration.isEmpty && requirements.isEmpty && !members.isEmpty && own?.hasProcess != true
+                && members.allSatisfy { member in
+                    member.isLinked && !member.isCopies && !member.requiresLink
+                        && handlers.contains { $0.memberHandle == member.handle }
+                }
+        }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]
     }
@@ -643,16 +653,6 @@ package enum WiredSystemSyntax {
         let actions = functions.filter { StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil }
         let process = functions.first { StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil }
         let hasProcess = process != nil
-        // Swift generation writes no turn for a named step of a process beside an owned member, nor for a turn that
-        // uses that member.
-        let owned = Set(members.filter { !$0.isLinked }.map(\.handle))
-        if let process, !owned.isEmpty {
-            let steps = functions.contains { StructModelSyntax.attribute(named: "Step", in: $0.attributes) != nil }
-            if try steps || memberUsers(in: kept, handles: owned, receivers: receivers).helpers.contains(process.id) {
-                throw SourceParseDiagnostic(message: "A model that holds an @Owned member cannot yet give its own process "
-                    + "@Step turns or a turn that uses the member. Use a @Fair @Action.", source: process.name)
-            }
-        }
         guard !actions.isEmpty || !handlers.isEmpty || hasProcess else {
             if let field = kept.compactMap({ $0.decl.as(VariableDeclSyntax.self) }).first(where: isStoredInstance) {
                 throw SourceParseDiagnostic(message: "'\(field.bindings.first?.pattern.trimmedDescription ?? "")' is state of "
@@ -661,6 +661,10 @@ package enum WiredSystemSyntax {
             }
             return nil
         }
+        // The own part runs on a struct whose members are at their starts, so own code reaches a member only by name,
+        // where the checks above see it. Code that passes `self` on, or calls or reads a name the struct does not
+        // declare (an extension's method), could reach a member unseen.
+        try refuseHiddenSelf(in: kept, model: system)
         // `pendingDeliveries` and `isIdle` are for the claims. Own code that reads them is checked by Swift, like code
         // that reads a member, and an action reads neither: a step does not depend on what waits or on what can run.
         let observing = try memberUsers(in: kept, handles: observedNames, receivers: receivers).actions
@@ -832,6 +836,111 @@ package enum WiredSystemSyntax {
                 stack.append(contentsOf: next.children(viewMode: .sourceAccurate).reversed())
             }
             return found
+        }
+    }
+
+    /// Swift's free functions that own code may call without a qualifier.
+    private static let globalFunctions: Set<String> = [
+        "abs", "assert", "assertionFailure", "fatalError", "max", "min", "precondition", "preconditionFailure",
+        "repeatElement", "stride", "swap", "type", "zip"
+    ]
+
+    /// Refuses own code of a model with members that uses `self` other than as `self.name`, or names a value or
+    /// function the struct does not declare, its locals aside.
+    private static func refuseHiddenSelf(in kept: [MemberBlockItemSyntax], model: StructDeclSyntax) throws {
+        var declared = generatedNames.union(observedNames).union(["outputs", "position", "positions"])
+        for item in model.memberBlock.members {
+            if let function = item.decl.as(FunctionDeclSyntax.self) { declared.insert(function.name.sourceIdentifierName) }
+            if let variable = item.decl.as(VariableDeclSyntax.self) {
+                for binding in variable.bindings {
+                    if let name = binding.pattern.as(IdentifierPatternSyntax.self) {
+                        declared.insert(name.identifier.sourceIdentifierName)
+                    }
+                }
+            }
+        }
+        for item in kept where !(item.decl.is(StructDeclSyntax.self) || item.decl.is(EnumDeclSyntax.self)
+            || item.decl.is(ClassDeclSyntax.self) || item.decl.is(ActorDeclSyntax.self)) {
+            let locals = LocalNames()
+            locals.walk(item)
+            let use = HiddenSelf(known: declared.union(locals.names).union(globalFunctions))
+            use.walk(item)
+            if let site = use.selfValue {
+                throw SourceParseDiagnostic(message: "'\(model.name.text)' holds members: its own code uses `self` only as "
+                    + "`self.name`, so that every use of a member is seen. Pass the fields the code needs instead.",
+                    source: site)
+            }
+            if let site = use.unknown {
+                throw SourceParseDiagnostic(message: "'\(site.baseName.text)' is not declared in '\(model.name.text)'. A model "
+                    + "that holds members calls and reads only what its own body declares, so that every use of a member "
+                    + "is seen: move it into the struct, or qualify a helper as `Helpers.\(site.baseName.text)`.", source: site)
+            }
+        }
+    }
+
+    /// Every name a function, closure, binding or pattern introduces in the code it walks.
+    private final class LocalNames: SyntaxVisitor {
+        private(set) var names: Set<String> = []
+
+        init() { super.init(viewMode: .sourceAccurate) }
+
+        override func visit(_ node: IdentifierPatternSyntax) -> SyntaxVisitorContinueKind {
+            names.insert(node.identifier.sourceIdentifierName)
+            return .visitChildren
+        }
+
+        override func visit(_ node: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
+            names.insert((node.secondName ?? node.firstName).sourceIdentifierName)
+            return .visitChildren
+        }
+
+        override func visit(_ node: ClosureParameterSyntax) -> SyntaxVisitorContinueKind {
+            names.insert((node.secondName ?? node.firstName).sourceIdentifierName)
+            return .visitChildren
+        }
+
+        override func visit(_ node: ClosureShorthandParameterSyntax) -> SyntaxVisitorContinueKind {
+            names.insert(node.name.sourceIdentifierName)
+            return .visitChildren
+        }
+
+        override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+            names.insert(node.name.sourceIdentifierName)
+            return .visitChildren
+        }
+
+        override func visit(_ node: ClosureCaptureSyntax) -> SyntaxVisitorContinueKind {
+            names.insert(node.name.sourceIdentifierName)
+            return .visitChildren
+        }
+    }
+
+    /// The first `self` used as a value, and the first bare lower-case name that `known` lacks.
+    private final class HiddenSelf: SyntaxVisitor {
+        private let known: Set<String>
+        private(set) var selfValue: Syntax?
+        private(set) var unknown: DeclReferenceExprSyntax?
+
+        init(known: Set<String>) {
+            self.known = known
+            super.init(viewMode: .sourceAccurate)
+        }
+
+        override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+            let access = node.parent?.as(MemberAccessExprSyntax.self)
+            if access?.declName.id == node.id { return .visitChildren }
+            switch node.baseName.tokenKind {
+            case .keyword(.self):
+                if selfValue == nil, access?.base?.id != ExprSyntax(node).id { selfValue = Syntax(node) }
+            case .identifier(let text):
+                let name = node.baseName.sourceIdentifierName
+                guard unknown == nil, !known.contains(name), let first = text.first, first != "$", first != "_",
+                      first.isLowercase else { break }
+                unknown = node
+            default:
+                break
+            }
+            return .visitChildren
         }
     }
 

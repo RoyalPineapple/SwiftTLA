@@ -8,7 +8,7 @@ extension CheckedOutputTLCTests {
     @Test(arguments: ["DirectAliasOwner", "ForwardedAliasOwner"])
     func sharedAliasRoutesMatchTheSevenTurnSchedule(_ owner: String) throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("TestingTests/LinkedAliasFixtures.swift")
+            .appendingPathComponent("CheckFixtures/LinkedAliasFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         let model = try #require(result.models.first { $0.name.swift == owner }, "\(result.diagnostics)")
         let module = try model.exported()

@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 #if canImport(Darwin)
 import Darwin
 #endif

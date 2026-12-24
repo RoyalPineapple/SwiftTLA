@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion

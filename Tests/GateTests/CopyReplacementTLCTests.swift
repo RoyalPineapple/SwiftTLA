@@ -7,7 +7,7 @@ import Testing
 extension CheckedOutputTLCTests {
     private func copyReplacement(_ name: String, copies: [String: Int] = [:]) throws -> Model {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("TestingTests/CopyReplacementFixtures.swift")
+            .appendingPathComponent("CheckFixtures/CopyReplacementFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path, copies: copies)
         return try #require(result.models.first { $0.name.swift == name }, "\(result.diagnostics)")
     }
