@@ -1061,6 +1061,7 @@ struct ExprReader {
     }
 
     private func macro(_ macro: MacroExpansionExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
+        if let picked = scope.picked[macro.id] { return picked }
         guard macro.macroName.text == Vocabulary.choose else {
             throw refuse(macro, "`#\(macro.macroName.text)` is not a value in the subset.")
         }

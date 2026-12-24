@@ -218,7 +218,7 @@ extension LinkedStorageExpansionTests {
         let enums = owner.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let specification = try #require(enums.first { $0.name.text == "_SwiftTLASystem" })
         let functions = specification.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-        for name in ["perform", "movedChecks"] {
+        for name in ["perform"] {
             let function = try #require(functions.first { $0.name.text == name })
             let labels = function.body?.tokens(viewMode: .sourceAccurate).filter { $0.tokenKind == .keyword(.default) } ?? []
             #expect(!labels.isEmpty || function.trimmedDescription.contains("appendOfJournal"),

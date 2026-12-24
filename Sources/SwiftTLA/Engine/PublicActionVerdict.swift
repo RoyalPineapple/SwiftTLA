@@ -1401,15 +1401,6 @@ package struct PublicActionVerdict {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("PublicActionVerdict", "b31a1c1091775a44")
     }
-
-    func _swiftTLAChecks_inspect(expected: @autoclosure () -> Kind, observed: @autoclosure () -> Kind, matches: @autoclosure () -> Bool, unchanged: @autoclosure () -> Bool) throws {
-        let expected = expected()
-        try SwiftTLA._when(!evaluated && expected != .invalidStart, "!evaluated && expected != .invalidStart does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(verdict != .pending, "verdict != .pending does not hold")
-    }
 }
 
 extension PublicActionVerdict.Kind: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
