@@ -1357,6 +1357,12 @@ extension SwiftEmitter {
             guard let method = authored.actions[name], method.domains.count == action.bindings.count else {
                 throw unsupported("a parameter of '\(name)' without its domain")
             }
+            if method.sentByHolder.contains(index) {
+                // Only the holder calls the action, with a value it computed: the model alone tries none, and the
+                // holder's value is the author's argument, never refused for not being one of some values.
+                let element = program.bindingTypes[binding.binder]!
+                return AuthoredDomain(values: "([] as [\(try swiftType(element))])", membership: { _ in "true" }, readsModel: false)
+            }
             function = method.domains[index]
         }
         if let function {

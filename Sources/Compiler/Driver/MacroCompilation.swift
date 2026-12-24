@@ -72,6 +72,9 @@ package struct GeneratedSurface: Sendable {
             /// For each parameter with `@In(values)`, the name of the methods of the author's struct the macro declares for
             /// the values and their membership (`StructModelSyntax.domainFunctions`); `nil` for a parameter without one.
             package var domains: [String?] = []
+            /// The parameters without `@In` that take what the model's holder sends: none is tried alone, and the holder's
+            /// value is never refused for not being one.
+            package var sentByHolder: Set<Int> = []
             package var resultType: String?
             package var presentType: String?
         }
