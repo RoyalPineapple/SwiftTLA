@@ -544,7 +544,7 @@ A handful of small words say where the machine could go more than one way. Every
 | `try #when(x)` | in a step | The step can run only when `x` is true. `try #when(x, "reason")` also says why not, for the app |
 | `let v = try #oneOf(s)` | in a step | Try each member, with one successor (next state) for each. If `s` is empty, there is no successor |
 | `#anyOf(s)` | in a starting value of a  state`var` | The checker starts a run from each member. The app picks one when it makes the machine: `makeMachine(hr: 7)` |
-| `#choose(from: s) { test }` | anywhere | One fixed member that passes the test, the same in each run (TLA+ `CHOOSE`) |
+| `#choose(from: s) { test }` | anywhere | The least member that passes the test, in the order of formal values, so the same in each run. Enum cases without raw values come by the spelling of their names, so renaming a case can change the pick |
 | `@In(domain)` | on an action parameter | The values that the checker tries for that argument |
 
 Rules
