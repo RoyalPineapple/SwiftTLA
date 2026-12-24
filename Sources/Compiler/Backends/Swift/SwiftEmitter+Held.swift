@@ -48,8 +48,8 @@ extension SwiftEmitter {
             let values = action.bindings.indices.map { "_\($0)" }
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            return "case .\(action.swiftIdentifier)\(pattern):\n"
-                + "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))\nreturn true"
+            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n"
+                + "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))\nreturn true\n}"
         }
     }
 
@@ -80,9 +80,8 @@ extension SwiftEmitter {
         let direct = inPlaceInputs()
         let apply = !model.api.actions.isEmpty ? (direct.isEmpty ? slowApply : """
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                switch _input {
-                \((direct + ["default: return nil"]).joined(separator: "\n"))
-                }
+                \(direct.joined(separator: "\n"))
+                return nil
             }
             if let _ran { return _ran }
             return \(slowApply)

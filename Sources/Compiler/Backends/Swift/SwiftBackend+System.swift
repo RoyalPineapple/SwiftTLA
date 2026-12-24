@@ -897,7 +897,8 @@ extension SwiftBackend {
         }
         let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))
-            return "case .\(input)(let _own): try \(specification).perform(_own, moving: \(specification).movedChecks(of: _own).count, on: &self)"
+            return "if case .\(input)(let _own) = _input {\n"
+                + "try \(specification).perform(_own, moving: \(specification).movedChecks(of: _own).count, on: &self)\nreturn true\n}"
         }
         return (take, apply)
     }
@@ -942,11 +943,10 @@ extension SwiftBackend {
         // The model takes no input while one of its members can take a turn, as the system machine refuses it
         // (`SystemMachine.steps`). Whoever runs it keeps to that (`_inputsWaitForIdle`), so the step does not look.
         let apply = cases.apply.isEmpty ? "" : """
-                let _ran = SwiftTLA._stepInPlace {
-                    switch _input {
-                    \(cases.apply.map { $0 + "\nreturn true" }.joined(separator: "\n"))
-                    default: return nil
-                    }
+                // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
+                let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+                    \(cases.apply.joined(separator: "\n"))
+                    return nil
                 }
                 if let _ran { return _ran }
             """
