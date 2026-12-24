@@ -186,6 +186,30 @@ enum RunsStayInCheck {
     }
 }
 
+/// A model without members, as the members of the shapes are: a running model may take its run on its own struct.
+struct SingleModel: Sendable, CustomTestStringConvertible {
+    let name: String
+    let confirmRuns: @Sendable (_ seeds: [UInt64], _ runtime: Runtime) async throws -> RunVerdict
+    var testDescription: String { name }
+
+    init<Machine: ActorMachine>(_ name: String, starts: @escaping @Sendable () throws -> [Machine])
+    where Machine.Property: CaseIterable {
+        self.name = name
+        confirmRuns = { seeds, runtime in
+            let starts = try starts()
+            let report = try CheckRequest<Machine>(name, checking: [], deadlock: nil,
+                starts: { _ in .init(states: starts, failures: []) }).checkReport(maximumStates: 100_000)
+            guard case .exhausted(let graph) = report.outcome else { throw Unfinished(description: "\(report)") }
+            return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds, runtime: runtime)
+        }
+    }
+}
+
+let singleModels: [SingleModel] = [
+    .init("M_NNN") { try M_NNN.Machine.initialMachines() }, .init("M_PNN") { try M_PNN.Machine.initialMachines() }, .init("M_NNN_Q") { try M_NNN_Q.Machine.initialMachines() },
+    .init("M_PNN_Q") { try M_PNN_Q.Machine.initialMachines() }, .init("Bell") { try Bell.Machine.initialMachines() }, .init("Svc") { try Svc.Machine.initialMachines() }
+]
+
 @Suite("A running model takes only steps its check took")
 struct RunsStayInCheckTests {
     /// Every shape that works: its recorded runs are paths of its check.
@@ -194,6 +218,14 @@ struct RunsStayInCheckTests {
         let verdict = try await shape.confirmRuns(RunsStayInCheck.seeds, .machineActor)
         #expect(verdict.outside.isEmpty && verdict.stopped.isEmpty, "\(shape.name): \(verdict)")
         #expect(verdict.steps > 0, "\(shape.name) took no step: the test confirmed nothing")
+    }
+
+    /// Every model without members that the shapes hold, run on its own.
+    @Test(arguments: singleModels)
+    func recordedRunsOfSingleModelsArePathsOfTheCheck(_ model: SingleModel) async throws {
+        let verdict = try await model.confirmRuns(RunsStayInCheck.seeds, .machineActor)
+        #expect(verdict.outside.isEmpty && verdict.stopped.isEmpty, "\(model.name): \(verdict)")
+        #expect(verdict.steps > 0, "\(model.name) took no step: the test confirmed nothing")
     }
 
     /// The test can fail: a runtime that loses an update, as two actors do without the machine's lock, is caught on
