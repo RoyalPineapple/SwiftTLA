@@ -7,7 +7,7 @@
 /// once.
 public struct MemberID<Model>: TLAKey, CustomStringConvertible {
     /// The id's number: the n-th id the app made, or the n-th id of a check's pool.
-    let number: Int
+    @usableFromInline let number: Int
 
     /// A new id, unequal to every id the app made before it.
     public init() {
@@ -18,7 +18,7 @@ public struct MemberID<Model>: TLAKey, CustomStringConvertible {
     }
 
     /// The id numbered `number`.
-    package init(number: Int) {
+    @usableFromInline package init(number: Int) {
         self.number = number
     }
 
