@@ -105,11 +105,13 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
     let stateComparison: NativeStateComparison
     // Admission and identity insertion share one order, and sources leave in that order, so the
     // next source is the state ID `state.head` assigned by `seen`.
-    private var pending = QueuedStates<Machine>()
+    private var pending: QueuedStates<Machine>
 
     var state: ExplorationControl.State { control.state }
 
-    init(maximumStates: Int, usesView: Bool = false, stateComparison requested: NativeStateComparison? = nil) throws {
+    init(maximumStates: Int, usesView: Bool = false, stateComparison requested: NativeStateComparison? = nil,
+         queueMemoryCeiling: Int? = nil) throws {
+        pending = QueuedStates(memoryCeiling: queueMemoryCeiling)
         stateComparison = .effective(for: Machine.self, usesView: usesView, requested: requested)
         seen = SeenIdentities(compareValues: stateComparison == .exact)
         self.maximumStates = maximumStates
@@ -132,8 +134,10 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
             try send(.initialOverBudget)
             throw ExplorationError.stateLimitExceeded(maximumStates)
         }
+        if !initial, !state.spilling, pending.passedMemoryCeiling() { try send(.startSpilling) }
         try send(initial ? .admitInitial : .discoverSuccessor)
-        pending.append(machine)
+        // The control model decides where each state waits: from `spillFrom` on, on disk.
+        try pending.append(machine, toDisk: state.spilling)
     }
 
     var queue: QueuedStates<Machine> { pending }
@@ -152,7 +156,7 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
 
     mutating func takeSource() throws -> (id: Int, machine: Machine) {
         let id = state.head
-        let machine = try pending.removeFirst()
+        let machine = try pending.removeFirst(fromDisk: state.spilling && id >= state.spillFrom)
         try send(.takeSource)
         return (id, machine)
     }
@@ -416,6 +420,8 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     package let traversal: NativeTraversalCoverage?
     package let decisiveArrivalExclusion: NativeCounterexampleAdmission?
     package let checkingContextAccess: NativeCheckingContextAccess?
+    /// States that waited on disk because the run passed its memory ceiling. Zero for a run that stayed in memory.
+    package let spilledStates: Int
 }
 
 /// Carries the observed prefix when a report requested traversal scope and reached its state budget.
@@ -647,7 +653,7 @@ public enum MachineValidator {
         }
 
         var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates, usesView: usesView,
-            stateComparison: checking.stateComparison)
+            stateComparison: checking.stateComparison, queueMemoryCeiling: checking.queueMemoryCeiling)
         defer {
             let queue = frontier.queue
             queue.removeSpillDirectory()
@@ -752,7 +758,8 @@ public enum MachineValidator {
                   orderedActionFailureHistory: orderedActionFailureHistory,
                   fairnessFailure: retainsGraph ? fairnessFailure : nil,
                   identityEvidence: identityEvidence, branchEvidence: branchEvidence, traversal: traversalCoverage(),
-                  decisiveArrivalExclusion: decisiveArrivalExclusion, checkingContextAccess: observations?.observed)
+                  decisiveArrivalExclusion: decisiveArrivalExclusion, checkingContextAccess: observations?.observed,
+                  spilledStates: frontier.queue.spilledStates)
         }
 
         func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {

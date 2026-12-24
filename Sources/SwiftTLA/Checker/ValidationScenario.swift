@@ -62,6 +62,8 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     public let globalFreeze: GlobalFreeze?
     /// A requested comparison for generated full-snapshot traversal. Nil uses the existing machine default.
     public private(set) var stateComparison: NativeStateComparison?
+    /// The resident bytes past which waiting states go to disk. Nil uses the queue's default; zero spills at once.
+    package var queueMemoryCeiling: Int?
 
     public init(properties: Set<Property>, checkDeadlock: Bool = true, globalFreeze: GlobalFreeze? = nil,
                 stateComparison: NativeStateComparison? = nil) {

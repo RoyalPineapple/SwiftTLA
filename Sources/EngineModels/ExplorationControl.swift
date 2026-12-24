@@ -31,6 +31,8 @@ import SwiftTLAMacros
 /// - `discoverSuccessor` admits a new successor and increments the count. `finishSource` ends the visit of that source.
 /// - Once `head` reaches `layerEnd`, the next level can start if unexpanded states remain.
 /// - If every admitted state has been expanded, `exhaust` or `exhaustAfterFailure` produces the terminal result.
+/// - `startSpilling` records that the waiting states passed the driver's memory ceiling. Every state discovered from then on
+///   waits on disk, from ID `spillFrom`, and the run never takes the step back. States already waiting stay in memory.
 ///
 /// A violation, a reachability finding, or an evaluation failure can stop the run early. Admission stops at the budget, and a search with no initial states cannot start expansion.
 /// The driver reports the appropriate observation to the model. The action guards reject a transition out of order.
@@ -67,6 +69,9 @@ struct ExplorationControl {
     private(set) var visiting: Bool = false
     /// An evaluation failure was recorded and the run went on. It decides how an exhausted run ends.
     private(set) var failureRecorded: Bool = false
+    /// The waiting states passed the memory ceiling, so each state discovered from `spillFrom` on waits on disk.
+    private(set) var spilling: Bool = false
+    private(set) var spillFrom: Int = 0
 
     static func hasRoom(discovered: Int, budget: Int) -> Bool { discovered < budget }
 
@@ -169,6 +174,13 @@ struct ExplorationControl {
         visiting = false
     }
 
+    /// The driver observed that the waiting states passed its memory ceiling.
+    @Action mutating func startSpilling() throws {
+        try #when(phase == .expanding && level > 0 && !spilling)
+        spilling = true
+        spillFrom = discovered
+    }
+
     @Action mutating func exhaust() throws {
         try #when(phase == .expanding && !visiting && head == discovered
             && !failureRecorded)
@@ -215,6 +227,11 @@ struct ExplorationControl {
     @Invariant var startedLayerContainsASource: Bool {
         level == 0 ? (head == 0 && layerStart == 0 && layerEnd == 0)
             : (layerStart < layerEnd && level <= layerStart + 1)
+    }
+
+    /// Spilling starts during expansion, from a state not yet discovered, so no state moves after it was queued.
+    @Invariant var spillingStartsAtADiscovery: Bool {
+        spilling ? (phase != .admitting && level > 0 && spillFrom <= discovered) : spillFrom == 0
     }
 
     @Invariant var initialAbsenceHasNoAdmissions: Bool {

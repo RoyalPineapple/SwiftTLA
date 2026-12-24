@@ -1,194 +1,207 @@
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#endif
 
 /// The states a search has admitted and not yet expanded, first in first out.
 ///
-/// A machine that writes its state compactly (`_QueuedStateCoding`) is kept as bytes in large chunks. Past
-/// `memoryCeiling` bytes held in memory, each further full chunk goes to a file and comes back when the search reaches
-/// it, so the queue's memory stays bounded however many states wait. A machine without the codec, or a state whose value
-/// has no compact form, is kept whole.
+/// States wait as Swift values. Once the process passes `memoryCeiling`, `ExplorationControl` takes its
+/// `startSpilling` step, and every state queued after that waits on disk instead: written compactly
+/// (`_QueuedStateCoding`) into chunks, each read back when the search reaches it. The states already in memory stay there,
+/// so the queue is always the values in memory followed by the states on disk. A machine without the codec, or a state
+/// whose value has no compact form, waits whole in memory even while spilling.
 struct QueuedStates<Machine: StateMachine> {
     /// One record of the byte stream: how the state that follows is kept.
     private enum Record: UInt8 { case encoded = 0, whole = 1 }
 
-    private enum Chunk {
-        case memory([UInt8])
-        case file(URL)
-    }
-
     static var chunkBytes: Int { 4 << 20 }
+    /// The resident size is read once per this many queued states.
+    private static var memoryCheckInterval: Int { 4096 }
 
-    private let coding: (any _QueuedStateCoding.Type)?
-    private let memoryCeiling: Int
+    /// The resident bytes past which the search spills. Half the physical memory unless `SWIFTTLA_QUEUE_MEMORY_MB` says
+    /// otherwise, so an ordinary check never spills; zero spills from the first expanded state, for tests.
+    let memoryCeiling: Int
     private let spillDirectory: URL
-    /// Whether each decoded state is compared with the state that was queued. For tests of the codec only.
-    private let verifies: Bool
-    private var template: Machine?
-    private var writer = _QueuedStateWriter(strings: _QueuedStrings())
-    private let readStrings = _QueuedStrings()
-    private var tail: [UInt8] = []
-    private var sealed: [Chunk] = []
-    private var sealedStart = 0
-    private var head: [UInt8] = []
-    private var headPosition = 0
-    private var wholeMachines: [Machine] = []
-    private var wholeStart = 0
-    private var verification: [Machine.Snapshot] = []
-    private var verificationStart = 0
-    private var spilledFiles = 0
+    private var memory: [Machine] = []
+    private var memoryStart = 0
+    private var spilled = Spilled()
+    private var untilMemoryCheck = 0
 
-    private(set) var count = 0
-    /// Bytes of queued states now in memory and on disk, and the most each has held.
-    private(set) var memoryBytes = 0
-    private(set) var diskBytes = 0
-    private(set) var peakMemoryBytes = 0
-    private(set) var peakDiskBytes = 0
-    private(set) var encodedStates = 0
-    private(set) var encodedBytes = 0
-    private(set) var wholeStates = 0
+    /// States queued in memory and on disk.
+    var count: Int { memory.count - memoryStart + spilled.count }
 
-    init(memoryCeiling: Int? = nil, verifies: Bool? = nil) {
-        coding = Machine.self as? any _QueuedStateCoding.Type
+    init(memoryCeiling: Int? = nil) {
         let environment = ProcessInfo.processInfo.environment
         self.memoryCeiling = memoryCeiling
-            ?? environment["SWIFTTLA_QUEUE_MEMORY_MB"].flatMap(Int.init).map { $0 << 20 } ?? (1 << 30)
-        self.verifies = verifies ?? (environment["SWIFTTLA_QUEUE_VERIFY"] == "1")
+            ?? environment["SWIFTTLA_QUEUE_MEMORY_MB"].flatMap(Int.init).map { $0 << 20 }
+            ?? Int(clamping: ProcessInfo.processInfo.physicalMemory / 2)
         spillDirectory = URL(fileURLWithPath: environment["SWIFTTLA_QUEUE_DIRECTORY"] ?? NSTemporaryDirectory())
             .appendingPathComponent("swifttla-queue-\(ProcessInfo.processInfo.processIdentifier)-\(UInt64.random(in: 0...UInt64.max))")
-        tail.reserveCapacity(Self.chunkBytes + 4096)
     }
 
-    mutating func append(_ machine: Machine) {
-        count += 1
-        if template == nil { template = machine }
-        if verifies { verification.append(machine.snapshot) }
-        if let coded = machine as? any _QueuedStateCoding {
+    /// Whether the process has passed the ceiling. Reads the resident size only once per `memoryCheckInterval` calls.
+    mutating func passedMemoryCeiling() -> Bool {
+        guard untilMemoryCheck == 0 else {
+            untilMemoryCheck -= 1
+            return false
+        }
+        untilMemoryCheck = Self.memoryCheckInterval - 1
+        guard memoryCeiling > 0 else { return true }
+        return (Self.residentBytes() ?? 0) > memoryCeiling
+    }
+
+    mutating func append(_ machine: Machine, toDisk: Bool) throws {
+        if toDisk, try spilled.append(machine, in: spillDirectory) { return }
+        precondition(spilled.isEmpty, "a state kept in memory after the queue started spilling would leave out of order")
+        memory.append(machine)
+    }
+
+    mutating func removeFirst(fromDisk: Bool) throws -> Machine {
+        if memoryStart < memory.count {
+            guard !fromDisk else { throw _QueuedStateDecodingError.malformed }
+            let machine = memory[memoryStart]
+            memoryStart += 1
+            if memoryStart >= 4096 && memoryStart * 2 >= memory.count {
+                memory.removeFirst(memoryStart)
+                memoryStart = 0
+            }
+            return machine
+        }
+        guard fromDisk else { throw _QueuedStateDecodingError.malformed }
+        return try spilled.removeFirst()
+    }
+
+    /// States that waited on disk, and the most bytes on disk at once.
+    var spilledStates: Int { spilled.spilledStates }
+    var peakDiskBytes: Int { spilled.peakBytesOnDisk }
+    var statistics: String { spilled.statistics }
+
+    func removeSpillDirectory() { spilled.removeFiles(in: spillDirectory) }
+
+    private static func residentBytes() -> Int? {
+        #if os(Linux)
+        guard let text = try? String(contentsOfFile: "/proc/self/statm", encoding: .utf8) else { return nil }
+        let fields = text.split(separator: " ")
+        guard fields.count > 1, let pages = Int(fields[1]) else { return nil }
+        return pages * Int(sysconf(Int32(_SC_PAGESIZE)))
+        #elseif canImport(Darwin)
+        var info = mach_task_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+            }
+        }
+        return result == KERN_SUCCESS ? Int(info.resident_size) : nil
+        #else
+        return nil
+        #endif
+    }
+
+    /// The states on disk: full chunks in files, the chunk being written, and the chunk being read.
+    private struct Spilled {
+        private var coding: (any _QueuedStateCoding)?
+        private var writer = _QueuedStateWriter(strings: _QueuedStrings())
+        private let readStrings = _QueuedStrings()
+        private var tail: [UInt8] = []
+        private var files: [URL] = []
+        private var filesStart = 0
+        private var head: [UInt8] = []
+        private var headPosition = 0
+        private var writtenFiles = 0
+        private(set) var count = 0
+        private var bytesOnDisk = 0
+        private(set) var peakBytesOnDisk = 0
+        private(set) var spilledStates = 0
+        private var encodedBytes = 0
+
+        var isEmpty: Bool { count == 0 }
+
+        /// Writes the state into the chunk being filled. False when the state has no compact form.
+        mutating func append(_ machine: Machine, in directory: URL) throws -> Bool {
+            guard let coded = machine as? any _QueuedStateCoding else { return false }
+            if coding == nil { coding = coded }
             let known = writer.strings.count
             do {
                 try coded._encodeQueuedState(into: &writer)
-                encodedStates += 1
-                encodedBytes += writer.bytes.count + 1
-                tail.append(Record.encoded.rawValue)
-                tail.append(contentsOf: writer.bytes)
-                writer.reset()
-                sealIfFull()
-                return
             } catch {
                 // The reader never sees this write, so it must not learn its strings either.
                 writer.strings.forget(after: known)
                 writer.reset()
+                return false
             }
+            tail.append(Record.encoded.rawValue)
+            tail.append(contentsOf: writer.bytes)
+            encodedBytes += writer.bytes.count + 1
+            writer.reset()
+            count += 1
+            spilledStates += 1
+            if tail.count >= QueuedStates.chunkBytes { try writeTail(in: directory) }
+            return true
         }
-        tail.append(Record.whole.rawValue)
-        wholeMachines.append(machine)
-        wholeStates += 1
-        sealIfFull()
-    }
 
-    mutating func removeFirst() throws -> Machine {
-        if headPosition >= head.count { try loadNextChunk() }
-        count -= 1
-        guard let kind = Record(rawValue: head[headPosition]) else { throw _QueuedStateDecodingError.malformed }
-        headPosition += 1
-        let machine: Machine
-        switch kind {
-        case .whole:
-            machine = wholeMachines[wholeStart]
-            wholeStart += 1
-            if wholeStart >= 4096 && wholeStart * 2 >= wholeMachines.count {
-                wholeMachines.removeFirst(wholeStart)
-                wholeStart = 0
-            }
-        case .encoded:
-            guard let coded = template as? any _QueuedStateCoding else { throw _QueuedStateDecodingError.malformed }
-            var reader = _QueuedStateReader(bytes: head, position: headPosition, strings: readStrings)
-            machine = try Self.decode(coded, from: &reader)
+        mutating func removeFirst() throws -> Machine {
+            if headPosition >= head.count { try readNextChunk() }
+            guard head[headPosition] == Record.encoded.rawValue, let coding else { throw _QueuedStateDecodingError.malformed }
+            var reader = _QueuedStateReader(bytes: head, position: headPosition + 1, strings: readStrings)
+            let machine = try Self.decode(coding, from: &reader)
             headPosition = reader.position
+            if headPosition >= head.count {
+                head = []
+                headPosition = 0
+            }
+            count -= 1
+            return machine
         }
-        if headPosition >= head.count { releaseHead() }
-        if verifies {
-            let expected = verification[verificationStart]
-            verificationStart += 1
-            guard machine.snapshot == expected, let template, machine.hasSameConfiguration(as: template) else {
-                throw QueuedStateMismatch(expected: String(describing: expected), decoded: String(describing: machine.snapshot))
+
+        private static func decode(_ coded: some _QueuedStateCoding, from reader: inout _QueuedStateReader) throws -> Machine {
+            guard let machine = try coded._decodingQueuedState(from: &reader) as? Machine else {
+                throw _QueuedStateDecodingError.malformed
+            }
+            return machine
+        }
+
+        private mutating func writeTail(in directory: URL) throws {
+            if writtenFiles == 0 { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
+            let url = directory.appendingPathComponent("chunk-\(writtenFiles)")
+            writtenFiles += 1
+            try Data(tail).write(to: url)
+            bytesOnDisk += tail.count
+            peakBytesOnDisk = max(peakBytesOnDisk, bytesOnDisk)
+            files.append(url)
+            tail = []
+        }
+
+        private mutating func readNextChunk() throws {
+            guard filesStart < files.count else {
+                // The search caught up with the chunk being written.
+                guard !tail.isEmpty else { throw _QueuedStateDecodingError.malformed }
+                head = tail
+                tail = []
+                headPosition = 0
+                return
+            }
+            let url = files[filesStart]
+            head = [UInt8](try Data(contentsOf: url))
+            headPosition = 0
+            bytesOnDisk -= head.count
+            try? FileManager.default.removeItem(at: url)
+            filesStart += 1
+            if filesStart >= 1024 && filesStart * 2 >= files.count {
+                files.removeFirst(filesStart)
+                filesStart = 0
             }
         }
-        return machine
-    }
 
-    private static func decode(_ coded: some _QueuedStateCoding, from reader: inout _QueuedStateReader) throws -> Machine {
-        try coded._decodingQueuedState(from: &reader) as! Machine
-    }
+        var statistics: String {
+            let perState = spilledStates == 0 ? 0 : Double(encodedBytes) / Double(spilledStates)
+            return "queue: \(spilledStates) states spilled, \(String(format: "%.1f", perState)) bytes each; "
+                + "peak \(peakBytesOnDisk >> 20) MB on disk\n"
+        }
 
-    private mutating func sealIfFull() {
-        guard tail.count >= Self.chunkBytes else { return }
-        sealTail()
-    }
-
-    private mutating func sealTail() {
-        let bytes = tail
-        tail = []
-        tail.reserveCapacity(Self.chunkBytes + 4096)
-        if memoryBytes + bytes.count > memoryCeiling, let url = try? spill(bytes) {
-            sealed.append(.file(url))
-            diskBytes += bytes.count
-            peakDiskBytes = max(peakDiskBytes, diskBytes)
-        } else {
-            sealed.append(.memory(bytes))
-            memoryBytes += bytes.count
-            peakMemoryBytes = max(peakMemoryBytes, memoryBytes)
+        func removeFiles(in directory: URL) {
+            guard writtenFiles > 0 else { return }
+            try? FileManager.default.removeItem(at: directory)
         }
     }
-
-    private mutating func spill(_ bytes: [UInt8]) throws -> URL {
-        if spilledFiles == 0 { try FileManager.default.createDirectory(at: spillDirectory, withIntermediateDirectories: true) }
-        let url = spillDirectory.appendingPathComponent("chunk-\(spilledFiles)")
-        spilledFiles += 1
-        try Data(bytes).write(to: url)
-        return url
-    }
-
-    private mutating func loadNextChunk() throws {
-        if sealedStart == sealed.count {
-            guard !tail.isEmpty else { throw _QueuedStateDecodingError.malformed }
-            sealTail()
-        }
-        switch sealed[sealedStart] {
-        case .memory(let bytes):
-            head = bytes
-            memoryBytes -= bytes.count
-        case .file(let url):
-            head = [UInt8](try Data(contentsOf: url))
-            diskBytes -= head.count
-            try? FileManager.default.removeItem(at: url)
-        }
-        sealed[sealedStart] = .memory([])
-        sealedStart += 1
-        if sealedStart >= 1024 && sealedStart * 2 >= sealed.count {
-            sealed.removeFirst(sealedStart)
-            sealedStart = 0
-        }
-        headPosition = 0
-    }
-
-    private mutating func releaseHead() {
-        head = []
-        headPosition = 0
-    }
-
-    var statistics: String {
-        let perState = encodedStates == 0 ? 0 : Double(encodedBytes) / Double(encodedStates)
-        return "queue: \(encodedStates) states encoded, \(String(format: "%.1f", perState)) bytes each, \(wholeStates) kept whole; "
-            + "peak \(peakMemoryBytes >> 20) MB in memory, \(peakDiskBytes >> 20) MB on disk\n"
-    }
-
-    func removeSpillDirectory() {
-        guard spilledFiles > 0 else { return }
-        try? FileManager.default.removeItem(at: spillDirectory)
-    }
-}
-
-struct QueuedStateMismatch: Error, CustomStringConvertible {
-    let expected: String
-    let decoded: String
-    var description: String { "queued state changed in the compact queue:\nqueued  \(expected)\ndecoded \(decoded)" }
 }
