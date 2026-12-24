@@ -1244,14 +1244,16 @@
       "path": "specifications/byzpaxos",
       "name": "Byzantizing Paxos by Refinement",
       "audit": "reference update pending validation",
-      "gap": "Changed reference inputs require fresh comparisons. BPConProof.cfg is not ported: SwiftTLA cannot declare the TLA+ variable name 2avSent, because a declaration name cannot start with a digit. Its state space is also unbounded, because the fake acceptor can forge any of 2,316 messages and bmsgs can hold any subset of them. Native machines cannot hold an optional of a plain enum, so PConProof keeps the model value None as an enum case.",
+      "gap": "Changed reference inputs require fresh comparisons. BPConProof.cfg is ported, but no exhaustive comparison is possible: the fake acceptor can forge any of 2,316 messages and bmsgs can hold any subset of them, so the state space is finite but far beyond any check, and upstream publishes no result. Native machines cannot hold an optional of a plain enum, so PConProof keeps the model value None as an enum case. Two smaller cases, neither an upstream configuration, are compared instead: byzpaxos-bpconproof-forger-small (one real acceptor, one fake acceptor, one value, one ballot; two real acceptors did not finish in an hour) and byzpaxos-bpconproof-honest-small (no fake acceptor, two acceptors, two values, two ballots). A match there is a match at those sizes only.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/byzpaxos/BPConProof.tla",
           "role": "configured root",
           "reason": "The configuration binds two values, three acceptors, one fake acceptor, four Byzantine quorums, six weak quorums, ballots 0 through 2, and None. It selects Spec and Inv. Deadlock checking remains enabled by default.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/byzpaxos/BPConProof.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -1287,10 +1289,16 @@
           "module": "specifications/byzpaxos/BPConProof.tla",
           "configuration": "specifications/byzpaxos/BPConProof.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "unknown",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/byzpaxos/BPConProof.swift",
+              "scenario": "published",
+              "caseID": "byzpaxos-bpconproof"
+            }
+          ],
           "evidence": []
         },
         {
