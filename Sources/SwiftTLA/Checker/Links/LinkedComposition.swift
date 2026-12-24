@@ -25,11 +25,14 @@ struct LinkedMessage: Hashable {
     /// A message for a copy, as its holder said it: which copy. The composer numbers the copy (`receiver`) once it has
     /// it, and the message it stores names none.
     let copy: LinkedCopyAddress?
+    /// Not a message: the holder removed the copy `copy` (`$ms.removeValue(forKey:)`), and its mailboxes go with it.
+    let removes: Bool
 
     init<Input: Hashable>(to receiver: Int, _ input: Input) {
         self.receiver = receiver
         self.input = AnyHashable(input)
         copy = nil
+        removes = false
     }
 
     /// A message for copy `id` of the holder's copies link `family`.
@@ -37,6 +40,16 @@ struct LinkedMessage: Hashable {
         receiver = -1
         self.input = AnyHashable(input)
         copy = LinkedCopyAddress(family: family, id: id)
+        removes = false
+    }
+
+    /// The removal of copy `id` of the holder's copies link `family`, in its place among what the step said: a
+    /// message sent to the copy before it leaves with it, and one sent after goes to the copy inserted again.
+    init(removing id: AnyHashable, of family: Int) {
+        receiver = -1
+        input = AnyHashable(id)
+        copy = LinkedCopyAddress(family: family, id: id)
+        removes = true
     }
 
     /// The message for copy `receiver`.
@@ -328,7 +341,6 @@ struct LinkedComposition {
     private func after(_ state: LinkedState, member: Int, _ taken: LinkedMember.Taken, popping: Int?) -> LinkedState? {
         var next = state
         next.values[member] = taken.value
-        startCopies(of: member, in: &next)
         if let popping { next.queues[popping].removeFirst() }
         var toCopies: [Int: Int] = [:]
         for (box, message) in taken.said {
@@ -337,6 +349,19 @@ struct LinkedComposition {
                 continue
             }
             guard let address = message.copy else { preconditionFailure("A send to a copy names its copy.") }
+            if message.removes {
+                // The copy leaves with its mailboxes. Inserted again in this step, it starts fresh (`startCopies`).
+                guard let copy = copies.number(address), copy < next.values.count,
+                      next.values[copy] != LinkedCopyNumbering.absent else { continue }
+                next.values[copy] = LinkedCopyNumbering.absent
+                let inbox = LinkedBox.inbox(of: copy).index
+                next.queues[inbox] = []
+                next.queues[inbox + 1] = []
+                toCopies[inbox] = nil
+                continue
+            }
+            // A copy the step inserted starts before the step's first send to it.
+            startCopies(of: member, in: &next)
             guard let copy = copies.number(address), copy < next.values.count,
                   next.values[copy] != LinkedCopyNumbering.absent else {
                 preconditionFailure("A holder sent to a copy it does not hold.")
@@ -345,6 +370,7 @@ struct LinkedComposition {
             toCopies[inbox, default: 0] += 1
             next.queues[inbox].append(message.delivered(to: copy))
         }
+        startCopies(of: member, in: &next)
         for (inbox, sent) in toCopies {
             let before = next.queues[inbox].count - sent
             guard linkAdmits(before: before, after: before + sent, capacity: capacity(of: inbox)) else { return nil }

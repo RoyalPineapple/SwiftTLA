@@ -35,12 +35,13 @@ struct LinkedCompositionGraphTests {
     }
 
     /// The linked-copies shapes with a TLC graph: each copy is a linked member of its own, from the step that inserts it.
-    @Test(arguments: ["T_LC_NNN", "WO_LC_NNN", "WL_LC_NNN"])
+    /// T_LC_Reopen also removes a copy and inserts it again in one step: the copy starts fresh, its mailboxes empty.
+    @Test(arguments: ["T_LC_NNN", "WO_LC_NNN", "WL_LC_NNN", "T_LC_Reopen"])
     func copiesGraphIsTLCs(_ name: String) throws {
         let composition = LinkedShapes.copiesComposition(name)
         let explored = composition.explore()
         let found = HeldGraph(composition, explored)
-        let expected = try HeldGraph(golden: name)
+        let expected = try HeldGraph(golden: name, in: name == "T_LC_Reopen" ? "LinkedCopies" : "CompositionShapes")
         print("\(name): composer \(found.states.count) states, \(found.edges.count) edges; " +
               "TLC \(expected.states.count) states, \(expected.edges.count) edges")
         #expect(found.starts == expected.starts, "\(name): starts differ")

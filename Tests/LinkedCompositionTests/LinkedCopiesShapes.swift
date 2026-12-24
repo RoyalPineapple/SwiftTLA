@@ -14,16 +14,20 @@ struct CopyID: Hashable, Sendable, TLAValueConvertible {
 /// What the copies holder takes: its action `add(_ id:)`, and a copy's output with the copy's id.
 enum CopiesInput: Hashable, Sendable, TLAValueConvertible, CustomStringConvertible {
     case add(CopyID)
+    /// T_LC_Reopen's `reopen(_ id:)`.
+    case reopen(CopyID)
     case ms(CopyID, Done)
     var tlaValue: TLAValue {
         switch self {
         case .add(let id): message("add", .record(["id": id.tlaValue]))
+        case .reopen(let id): message("reopen", .record(["id": id.tlaValue]))
         case .ms(_, .done): message("done")
         }
     }
     var description: String {
         switch self {
         case .add: "add"
+        case .reopen: "reopen"
         case .ms: "memberSaid"
         }
     }
@@ -33,6 +37,8 @@ enum CopiesInput: Hashable, Sendable, TLAValueConvertible, CustomStringConvertib
 enum CopiesSaid: Hashable, Sendable {
     case output(Heard)
     case ms(CopyID, MemberInput)
+    /// `$ms.removeValue(forKey: id)`: the copy leaves, with its mailboxes.
+    case removed(CopyID)
 }
 
 /// T_LC_xyz and P_WO_LC_xyz, P_WL_LC_xyz: `@Linked var ms: [MemberID<M_xyz>: M_xyz] = [:]`,
@@ -51,14 +57,14 @@ struct CopiesHolder<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvert
     static func _sends(_ turn: Never) -> LinkSlots {}
     static func _sends(_ input: CopiesInput) -> LinkSlots {
         switch input {
-        case .add: LinkSlots([0, 1])
+        case .add, .reopen: LinkSlots([0, 1])
         case .ms: LinkSlots([1])
         }
     }
     static func _port(_ said: CopiesSaid) -> Int {
         switch said {
         case .output: 0
-        case .ms: 1
+        case .ms, .removed: 1
         }
     }
     mutating func _take(_ turn: Never) -> Bool {}
@@ -68,6 +74,7 @@ struct CopiesHolder<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvert
             guard ms[id] == nil else { return false }
             ms[id] = Member()
             _said.append(.ms(id, .ring))
+        case .reopen: preconditionFailure("T_LC_NNN has no reopen.")
         case .ms(let id, .done):
             heard.insert(id)
             _said.append(.output(.heard))
@@ -75,6 +82,44 @@ struct CopiesHolder<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvert
         return true
     }
     var tlaValue: TLAValue { .record(["heard": .set(Set(heard.map(\.tlaValue)))]) }
+}
+
+/// T_LC_Reopen (Tests/Fixtures/LinkedCopies): T_LC_NNN with `reopen(_ id:)`, once: `try #when($ms[id] != nil &&
+/// !reopened); $ms.removeValue(forKey: id); $ms.insert(M_NNN(), forKey: id); try $ms[id]?.send(.ring); reopened = true`.
+struct ReopeningHolder<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
+    typealias Input = CopiesInput
+    typealias Said = CopiesSaid
+    private(set) var ms: [CopyID: Member<Shape>] = [:]
+    private(set) var heard: Set<CopyID> = []
+    private(set) var reopened = false
+    var _said: [CopiesSaid] = []
+
+    func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
+    static var _strong: Bool { false }
+    static func _sends(_ turn: Never) -> LinkSlots {}
+    static func _sends(_ input: CopiesInput) -> LinkSlots { CopiesHolder<Shape>._sends(input) }
+    static func _port(_ said: CopiesSaid) -> Int { CopiesHolder<Shape>._port(said) }
+    mutating func _take(_ turn: Never) -> Bool {}
+    mutating func _apply(_ input: CopiesInput) -> Bool {
+        switch input {
+        case .add(let id):
+            guard ms[id] == nil else { return false }
+            ms[id] = Member()
+            _said.append(.ms(id, .ring))
+        case .reopen(let id):
+            guard ms[id] != nil && !reopened else { return false }
+            ms[id] = nil
+            _said.append(.removed(id))
+            ms[id] = Member()
+            _said.append(.ms(id, .ring))
+            reopened = true
+        case .ms(let id, .done):
+            heard.insert(id)
+            _said.append(.output(.heard))
+        }
+        return true
+    }
+    var tlaValue: TLAValue { .record(["heard": .set(Set(heard.map(\.tlaValue))), "reopened": .bool(reopened)]) }
 }
 
 /// WO_LC_xyz: `@Owned private(set) var p = P_WO_LC_xyz()`, `@Fair @Action add(_ id:) { try #when(!sentIDs.contains(id));
@@ -92,7 +137,7 @@ struct OwnedCopiesWrapper<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueC
     static func _sends(_ turn: Never) -> LinkSlots {}
     static func _sends(_ input: CopiesInput) -> LinkSlots {
         switch input {
-        case .add: LinkSlots([0, 1])
+        case .add, .reopen: LinkSlots([0, 1])
         case .ms: .none
         }
     }
@@ -112,7 +157,7 @@ struct OwnedCopiesWrapper<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueC
         for said in p._said {
             switch said {
             case .output(.heard): heard = true
-            case .ms: _said.append(said)
+            case .ms, .removed: _said.append(said)
             }
         }
         p._said.removeAll()
@@ -176,21 +221,34 @@ extension LinkedShapes {
 
     /// The copies shape `name` (T_LC_xyz, WO_LC_xyz or WL_LC_xyz) as the composer composes it.
     static func copiesComposition(_ name: String) -> LinkedComposition {
-        guard let shape = variants[String(name.suffix(3))] else { preconditionFailure("No member for \(name).") }
+        // T_LC_Reopen holds M_NNN.
+        let (kind, letters) = name == "T_LC_Reopen" ? (name, "NNN") : (String(name.dropLast(4)), String(name.suffix(3)))
+        guard let shape = variants[letters] else { preconditionFailure("No member for \(name).") }
         func composed<Shape: MemberShape>(_: Shape.Type) -> LinkedComposition {
-            let model = "M_" + name.suffix(3)
+            let model = "M_" + letters
             let ids = copyIDs(model)
             /// The copies holder's port to its copies.
             let toCopies = LinkedPort<CopiesSaid>.toCopies { said in
-                guard case .ms(let id, let input) = said else { notOnThisPort() }
-                return LinkedMessage(toCopy: AnyHashable(id), of: 0, input)
+                switch said {
+                case .ms(let id, let input): return LinkedMessage(toCopy: AnyHashable(id), of: 0, input)
+                case .removed(let id): return LinkedMessage(removing: AnyHashable(id), of: 0)
+                case .output: notOnThisPort()
+                }
             }
-            switch name.dropLast(4) {
+            switch kind {
             case "T_LC":
                 var composition = LinkedComposition(CopiesHolder<Shape>(), inputs: ids.map(CopiesInput.add),
                                                     ports: [.leaves, toCopies])
                 composition.linkCopies(role: "ms", heldBy: 0, outputsHandler: "memberSaid",
                                        held: { (holder: CopiesHolder<Shape>) in holder.ms },
+                                       outbox: { id, said in Self.copyOutput(id, said, to: 0) }, formalID: \.tlaValue)
+                return composition
+            case "T_LC_Reopen":
+                var composition = LinkedComposition(ReopeningHolder<Shape>(),
+                                                    inputs: ids.map(CopiesInput.add) + ids.map(CopiesInput.reopen),
+                                                    ports: [.leaves, toCopies])
+                composition.linkCopies(role: "ms", heldBy: 0, outputsHandler: "memberSaid",
+                                       held: { (holder: ReopeningHolder<Shape>) in holder.ms },
                                        outbox: { id, said in Self.copyOutput(id, said, to: 0) }, formalID: \.tlaValue)
                 return composition
             case "WO_LC":

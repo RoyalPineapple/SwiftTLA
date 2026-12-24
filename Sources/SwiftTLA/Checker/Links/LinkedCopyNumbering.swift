@@ -118,6 +118,11 @@ extension LinkedMember {
         var used: [Int: Int] = [:]
         return said.compactMap { said in
             let link = port(said)
+            if case .copies = ports[link].lead {
+                let message = ports[link].route(said)
+                // A removal is not a send: it takes no room.
+                if message.removes { return (nil, message) }
+            }
             used[link, default: 0] += 1
             precondition(used[link, default: 0] <= most[link], "A step sent more than its send sites allow.")
             switch ports[link].lead {
