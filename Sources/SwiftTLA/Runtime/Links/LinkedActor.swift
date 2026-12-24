@@ -112,13 +112,13 @@ public final actor LinkedActor<Model: _LinkedModel> {
     /// naming its receiver), and its links, numbered as the model's `LinkSlots` number them. Its deliveries are its
     /// steps after its turns: those of the mailboxes it alone takes from, then those of the ones it shares, each in the
     /// order given.
-    public func connect(inboxes: [LinkInbox<Model.Input>], ports: [LinkPort<Model.Said>]) {
+    public func connect(inboxes: [LinkInbox<Model._Input>], ports: [LinkPort<Model._Said>]) {
         core.inboxes = inboxes.compactMap(\.own)
         core.shared = inboxes.compactMap(\.shared)
         core.ports = ports
         core.held = Array(repeating: 0, count: ports.count)
         core.used = Array(repeating: 0, count: ports.count)
-        core.count = Model._turnList.count + inboxes.count
+        core.count = core.turns.count + inboxes.count
         core.last = core.count
         core.order = Model._strong ? (0..<core.count).map { $0 + 1 } : []
         for inbox in core.inboxes { inbox.setReceiver(waker) }
@@ -167,9 +167,9 @@ public final actor LinkedActor<Model: _LinkedModel> {
     /// The model, which every step takes in place.
     @usableFromInline var model: Model
     /// The mailboxes the actor alone takes from, and those it shares with other actors.
-    @usableFromInline var inboxes: [Mailbox<Model.Input>] = []
-    @usableFromInline var shared: [LinkInbox<Model.Input>.Shared] = []
-    @usableFromInline var ports: [LinkPort<Model.Said>] = []
+    @usableFromInline var inboxes: [Mailbox<Model._Input>] = []
+    @usableFromInline var shared: [LinkInbox<Model._Input>.Shared] = []
+    @usableFromInline var ports: [LinkPort<Model._Said>] = []
     /// How many steps the actor has, numbered from 1 as `SystemScheduling` numbers them: the model's turns, then one
     /// delivery for each mailbox.
     @usableFromInline var count: Int
@@ -177,12 +177,13 @@ public final actor LinkedActor<Model: _LinkedModel> {
     @usableFromInline var last: Int
     /// For `@Fair(.strong)`, every step once, the one that ran longest ago first.
     @usableFromInline var order: [Int]
-    @usableFromInline var out: [Model.Said] = []
+    @usableFromInline var out: [Model._Said] = []
     /// For each link the step in progress reserved on, what `reserve` answered, for its release.
     @usableFromInline var held: [Int] = []
     /// For each link, what the step being published has sent there so far.
     @usableFromInline var used: [Int] = []
-    @usableFromInline let turns = Model._turnList
+    /// The model's turns, listed once from its first value.
+    @usableFromInline let turns: [Model._Turn]
     /// The actors this one's steps gave work to, woken when the pass ends.
     @usableFromInline var woken = LinkWoken()
     @usableFromInline let waker: LinkWaker
@@ -200,7 +201,8 @@ public final actor LinkedActor<Model: _LinkedModel> {
         self.system = system
         observed = system.observer != nil
         self.waker = waker
-        count = Model._turnList.count
+        turns = model._turnList
+        count = turns.count
         last = count
         order = Model._strong ? (0..<count).map { $0 + 1 } : []
         out.reserveCapacity(4)
@@ -253,7 +255,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
 
     /// Runs `turn`, the model's turn `index` (from 0), if it can run.
     @inlinable mutating func runTurn<Observing: LinkObserving>(
-        _ turn: Model.Turn, index: Int, _: Observing.Type
+        _ turn: Model._Turn, index: Int, _: Observing.Type
     ) -> Bool {
         let most = Model._sends(turn)
         if most.sendsNothing {
@@ -268,7 +270,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
             published &+= 1
             var puts: Puts = []
             let number = Observing.observed ? system.numbering.add(1) &+ 1 : 0
-            publish(most, popping: Mailbox<Model.Input>?.none, Observing.self, puts: &puts)
+            publish(most, popping: Mailbox<Model._Input>?.none, Observing.self, puts: &puts)
             if Observing.observed, let observer = system.observer {
                 observer(LinkObservedStep(sequence: number, actor: name, step: .turn(index: index, turn: turn),
                                           puts: puts))
@@ -277,7 +279,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
         }
     }
 
-    @inlinable mutating func deliver<Inbox: LinkTaken<Model.Input>, Observing: LinkObserving>(
+    @inlinable mutating func deliver<Inbox: LinkTaken<Model._Input>, Observing: LinkObserving>(
         from inbox: Inbox, _: Observing.Type
     ) -> Bool {
         // Only this actor takes the front message when it names this actor, so it stays put until this step takes it.
@@ -331,8 +333,8 @@ public final actor LinkedActor<Model: _LinkedModel> {
 
     /// A delivery that sends nothing, with an observer. It takes its number with the removal of its message, its only
     /// effect another actor can see.
-    @inlinable mutating func observedSilentDelivery<Inbox: LinkTaken<Model.Input>>(
-        _ message: Model.Input, from inbox: Inbox, _ observer: LinkObserver
+    @inlinable mutating func observedSilentDelivery<Inbox: LinkTaken<Model._Input>>(
+        _ message: Model._Input, from inbox: Inbox, _ observer: LinkObserver
     ) -> Bool {
         guard model._apply(message) else {
             system.stop(.unacceptedMessage(model: name))
@@ -350,7 +352,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
 
     /// Ends a step that ran: removes the message it took, fills the reserved slots with what it emitted, and gives back
     /// the slots it did not use. Observed, it also adds each message it put to `puts`.
-    @inlinable mutating func publish<Inbox: LinkTaken<Model.Input>, Observing: LinkObserving>(
+    @inlinable mutating func publish<Inbox: LinkTaken<Model._Input>, Observing: LinkObserving>(
         _ most: LinkSlots, popping inbox: Inbox?, _: Observing.Type, puts: inout Puts
     ) {
         if let inbox { inbox.pop(into: &woken) }
@@ -388,7 +390,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
         if most.sendsNothing { return true }
         for port in ports.indices where most[port] > 0 {
             let since = ports[port].reserve(most[port], waker, ports[port].mailbox == popped)
-            if since == Mailbox<Model.Input>.refused {
+            if since == Mailbox<Model._Input>.refused {
                 for earlier in 0..<port where most[earlier] > 0 {
                     ports[earlier].release(most[earlier], held[earlier], &woken)
                 }

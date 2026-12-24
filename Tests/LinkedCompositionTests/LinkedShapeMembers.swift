@@ -83,17 +83,17 @@ enum MemberInput: Hashable, Sendable, TLAValueConvertible {
 enum MemberSaid: Hashable, Sendable {
     case output(Done)
     case answerAsk(Caller, Bool)
-    case svc(Svc.Input)
-    case inner(Bell.Input)
+    case svc(Svc._Input)
+    case inner(Bell._Input)
 }
 
 /// M_xyz, as the macro will write it for each variant.
 struct Member<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
-    typealias Input = MemberInput
-    typealias Said = MemberSaid
+    typealias _Input = MemberInput
+    typealias _Said = MemberSaid
     /// The process's turns: `askOfSvc` sends the awaited request and waits (the await variants only); `finish` is the
     /// `@Step`.
-    enum Turn: Hashable, Sendable { case askOfSvc, finish }
+    enum _Turn: Hashable, Sendable { case askOfSvc, finish }
     enum Position: String, Hashable, Sendable { case askOfSvc, finish, Done }
 
     private(set) var rung = false
@@ -149,13 +149,13 @@ struct Member<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
 
     // The conformance.
 
-    static func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E) {
+    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
         guard Shape.process else { return }
         if Shape.svc == .await { try visit(.askOfSvc) }
         try visit(.finish)
     }
     static var _strong: Bool { false }
-    static func _sends(_ turn: Turn) -> LinkSlots {
+    static func _sends(_ turn: _Turn) -> LinkSlots {
         switch turn {
         case .askOfSvc: LinkSlots([0, 1])
         case .finish: LinkSlots([1])
@@ -178,7 +178,7 @@ struct Member<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
         case .inner: 2
         }
     }
-    mutating func _take(_ turn: Turn) -> Bool {
+    mutating func _take(_ turn: _Turn) -> Bool {
         switch turn {
         case .askOfSvc:
             guard position == .askOfSvc, !waiting else { return false }
@@ -256,8 +256,8 @@ enum HolderSaid: Hashable, Sendable {
 /// `@Outputs(of: \Self.$m) memberSaid(.done) { heard = true; outputs.heard() }`,
 /// `@Outputs(of: \Self.$svc) svcSaid(.pong) { ponged = true }` (a send) or `{ break }` (an await).
 struct Holder<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
-    typealias Input = HolderInput
-    typealias Said = HolderSaid
+    typealias _Input = HolderInput
+    typealias _Said = HolderSaid
     private(set) var sent = false
     private(set) var heard = false
     private(set) var ponged = false
@@ -282,7 +282,7 @@ struct Holder<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
         }
     }
 
-    static func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
+    func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
     static var _strong: Bool { false }
     static func _sends(_ turn: Never) -> LinkSlots {}
     static func _sends(_ input: HolderInput) -> LinkSlots {
@@ -317,7 +317,7 @@ struct Holder<Shape: MemberShape>: _LinkedModel, Hashable, TLAValueConvertible {
 /// WL_L1_xyz: `@Linked var p = P_WL_L1_xyz()`, `@Fair @Action ring() { try #when(!sent); try $p.send(.ring); sent = true }`,
 /// `@Outputs(of: \Self.$p) parentSaid(.heard) { heard = true }`. No outputs, so its one port is `p`'s inbox.
 struct Wrapper: _LinkedModel, Hashable, TLAValueConvertible {
-    enum Input: Hashable, Sendable, TLAValueConvertible {
+    enum _Input: Hashable, Sendable, TLAValueConvertible {
         case ring
         case p(Heard)
         var tlaValue: TLAValue {
@@ -331,10 +331,10 @@ struct Wrapper: _LinkedModel, Hashable, TLAValueConvertible {
     private(set) var sent = false
     var _said: [HolderInput] = []
 
-    static func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
+    func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
     static var _strong: Bool { false }
     static func _sends(_ turn: Never) -> LinkSlots {}
-    static func _sends(_ input: Input) -> LinkSlots {
+    static func _sends(_ input: _Input) -> LinkSlots {
         switch input {
         case .ring: LinkSlots([1])
         case .p: .none
@@ -342,7 +342,7 @@ struct Wrapper: _LinkedModel, Hashable, TLAValueConvertible {
     }
     static func _port(_ said: HolderInput) -> Int { 0 }
     mutating func _take(_ turn: Never) -> Bool {}
-    mutating func _apply(_ input: Input) -> Bool {
+    mutating func _apply(_ input: _Input) -> Bool {
         switch input {
         case .ring:
             guard !sent else { return false }
@@ -360,9 +360,9 @@ struct Wrapper: _LinkedModel, Hashable, TLAValueConvertible {
 /// Its process is two turns: `askOfM` sends the request and waits; the answer's delivery (from m's outbox) stores it
 /// and moves on; `afterAskOfM` writes `got`.
 struct Awaiter: _LinkedModel, Hashable, TLAValueConvertible {
-    enum Turn: Hashable, Sendable { case askOfM, afterAskOfM }
+    enum _Turn: Hashable, Sendable { case askOfM, afterAskOfM }
     enum Position: String, Hashable, Sendable { case askOfM, afterAskOfM, Done }
-    enum Input: Hashable, Sendable, TLAValueConvertible {
+    enum _Input: Hashable, Sendable, TLAValueConvertible {
         case m(Done)
         case mAnsweredAsk(Caller, Bool)
         case svc(Svc.Output)
@@ -380,15 +380,15 @@ struct Awaiter: _LinkedModel, Hashable, TLAValueConvertible {
     var waiting = false
     var _said: [MemberInput] = []
 
-    static func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E) {
+    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
         try visit(.askOfM)
         try visit(.afterAskOfM)
     }
     static var _strong: Bool { false }
-    static func _sends(_ turn: Turn) -> LinkSlots { turn == .askOfM ? LinkSlots([1]) : .none }
-    static func _sends(_ input: Input) -> LinkSlots { .none }
+    static func _sends(_ turn: _Turn) -> LinkSlots { turn == .askOfM ? LinkSlots([1]) : .none }
+    static func _sends(_ input: _Input) -> LinkSlots { .none }
     static func _port(_ said: MemberInput) -> Int { 0 }
-    mutating func _take(_ turn: Turn) -> Bool {
+    mutating func _take(_ turn: _Turn) -> Bool {
         switch turn {
         case .askOfM:
             guard position == .askOfM, !waiting else { return false }
@@ -401,7 +401,7 @@ struct Awaiter: _LinkedModel, Hashable, TLAValueConvertible {
         }
         return true
     }
-    mutating func _apply(_ input: Input) -> Bool {
+    mutating func _apply(_ input: _Input) -> Bool {
         switch input {
         case .m(.done), .svc(.pong): break
         case .mAnsweredAsk(let caller, let result):

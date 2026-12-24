@@ -61,8 +61,8 @@ struct ShapeSystem {
     var members: [LinkedMember] { composition.members }
 
     init<Top: _LinkedModel & Hashable & TLAValueConvertible>(
-        _ top: Top, inputs: [Top.Input], ports: [ShapePort<Top.Said>]
-    ) where Top.Input: Hashable & TLAValueConvertible {
+        _ top: Top, inputs: [Top._Input], ports: [ShapePort<Top._Said>]
+    ) where Top._Input: Hashable & TLAValueConvertible {
         composition = LinkedComposition(top, inputs: inputs, ports: ports.map(\.composed))
         runners = [Self.runner(top, inputs: inputs, ports: ports)]
     }
@@ -70,8 +70,8 @@ struct ShapeSystem {
     @discardableResult
     mutating func link<Model: _LinkedModel & Hashable & TLAValueConvertible>(
         _ model: Model, role: String, heldBy holder: Int, capacity: Int = 1, outputsHandler: String,
-        ports: [ShapePort<Model.Said>]
-    ) -> Int where Model.Input: Hashable & TLAValueConvertible {
+        ports: [ShapePort<Model._Said>]
+    ) -> Int where Model._Input: Hashable & TLAValueConvertible {
         runners.append(Self.runner(model, inputs: [], ports: ports))
         return composition.link(model, role: role, heldBy: holder, capacity: capacity, outputsHandler: outputsHandler,
                                 ports: ports.map(\.composed))
@@ -82,30 +82,30 @@ struct ShapeSystem {
     /// that leaves the system, or that the variant does not use, goes to a mailbox nobody takes from, with room for
     /// every message a run can put there (the composer does not check room on it).
     private static func runner<Model: _LinkedModel & Hashable>(
-        _ model: Model, inputs: [Model.Input], ports: [ShapePort<Model.Said>]
-    ) -> Runner where Model.Input: Hashable {
+        _ model: Model, inputs: [Model._Input], ports: [ShapePort<Model._Said>]
+    ) -> Runner where Model._Input: Hashable {
         { number, name, system, boxes in
             let actor = LinkedActor(model, name: name, system: system)
-            var taking: [LinkInbox<Model.Input>] = []
+            var taking: [LinkInbox<Model._Input>] = []
             if !inputs.isEmpty {
-                let app = Mailbox<Model.Input>(capacity: inputs.count)
+                let app = Mailbox<Model._Input>(capacity: inputs.count)
                 var woken = LinkWoken()
                 for input in inputs {
-                    precondition(app.reserve(1, by: actor.waker, popping: false) != Mailbox<Model.Input>.refused)
+                    precondition(app.reserve(1, by: actor.waker, popping: false) != Mailbox<Model._Input>.refused)
                     app.commit(input, into: &woken)
                 }
                 taking.append(LinkInbox(app))
             }
             for box in boxes {
                 taking.append(LinkInbox(box, as: number) { routed in
-                    guard let input = routed.input as? Model.Input else {
+                    guard let input = routed.input as? Model._Input else {
                         preconditionFailure("A message is routed to a member of another type.")
                     }
                     return input
                 })
             }
-            let away = Mailbox<Model.Said>(capacity: 16)
-            let links = ports.map { port -> LinkPort<Model.Said> in
+            let away = Mailbox<Model._Said>(capacity: 16)
+            let links = ports.map { port -> LinkPort<Model._Said> in
                 guard let box = port.box else { return LinkPort(away) { $0 } }
                 return LinkPort(boxes[box.index], port.route)
             }

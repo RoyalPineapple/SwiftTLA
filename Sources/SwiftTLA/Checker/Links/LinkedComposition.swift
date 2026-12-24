@@ -18,7 +18,7 @@ struct LinkedBox: Hashable, Sendable {
     var index: Int { (member - 1) * 2 + (side == .outbox ? 1 : 0) }
 }
 
-/// A message on its way: the member that takes it, and the message as that member's `Input`.
+/// A message on its way: the member that takes it, and the message as that member's `_Input`.
 struct LinkedMessage: Hashable {
     let receiver: Int
     let input: AnyHashable
@@ -48,6 +48,8 @@ struct LinkedMember {
     /// A step's result: the model's value after it, and what it said that stays in the system, each with the mailbox
     /// it goes to.
     typealias Taken = (value: AnyHashable, said: [(box: Int, message: LinkedMessage)])
+    /// One turn of a value: its name, the most it sends, and the step itself, taken on a copy of the value.
+    typealias TurnStep = (name: String, sends: LinkSlots, take: () -> Taken?)
 
     /// The member's role in its holder; nil for the top model.
     let role: String?
@@ -56,11 +58,10 @@ struct LinkedMember {
     /// The name of the holder's `@Outputs(of:)` method, which takes from this member's outbox.
     let outputsHandler: String?
     let initial: AnyHashable
-    let turnNames: [String]
     let ports: [Int?]
-    let take: (AnyHashable, Int) -> Taken?
+    /// The turns of the member's value in a state, in reading order: a holder of copies has different turns in each.
+    let turns: (AnyHashable) -> [TurnStep]
     let apply: (AnyHashable, AnyHashable) -> Taken?
-    let sendsOfTurn: (Int) -> LinkSlots
     let sendsOfInput: (AnyHashable) -> LinkSlots
     let formal: (AnyHashable) -> TLAValue
     let inputFormal: (AnyHashable) -> TLAValue
@@ -68,16 +69,14 @@ struct LinkedMember {
 
     init<Model: _LinkedModel & Hashable & TLAValueConvertible>(
         _ model: Model, role: String?, holder: Int?, capacity: Int, outputsHandler: String?,
-        ports: [LinkedPort<Model.Said>]
-    ) where Model.Input: Hashable & TLAValueConvertible {
+        ports: [LinkedPort<Model._Said>]
+    ) where Model._Input: Hashable & TLAValueConvertible {
         precondition(model._said.isEmpty, "A model starts with nothing said.")
         self.role = role
         self.holder = holder
         self.capacity = capacity
         self.outputsHandler = outputsHandler
         initial = AnyHashable(model)
-        let turns = Model._turnList
-        turnNames = turns.map { "\($0)" }
         let boxes = ports.map { $0.box?.index }
         self.ports = boxes
         func taken(_ model: inout Model, most: LinkSlots) -> Taken {
@@ -92,13 +91,19 @@ struct LinkedMember {
             model._said.removeAll()
             return (AnyHashable(model), said)
         }
-        take = { value, turn in
-            guard var model = value.base as? Model else { preconditionFailure("A member's value is of its own type.") }
-            guard model._take(turns[turn]) else { return nil }
-            return taken(&model, most: Model._sends(turns[turn]))
+        turns = { value in
+            guard let model = value.base as? Model else { preconditionFailure("A member's value is of its own type.") }
+            return model._turnList.map { turn in
+                let most = Model._sends(turn)
+                return ("\(turn)", most, {
+                    var model = model
+                    guard model._take(turn) else { return nil }
+                    return taken(&model, most: most)
+                })
+            }
         }
         apply = { value, input in
-            guard var model = value.base as? Model, let input = input.base as? Model.Input else {
+            guard var model = value.base as? Model, let input = input.base as? Model._Input else {
                 preconditionFailure("A message is routed to a member of another type.")
             }
             guard model._apply(input) else { return nil }
@@ -108,11 +113,10 @@ struct LinkedMember {
             guard let typed = value.base as? Value else { preconditionFailure("A value of a member is of its own type.") }
             return typed
         }
-        sendsOfTurn = { Model._sends(turns[$0]) }
-        sendsOfInput = { Model._sends(typed($0) as Model.Input) }
+        sendsOfInput = { Model._sends(typed($0) as Model._Input) }
         formal = { (typed($0) as Model).tlaValue }
-        inputFormal = { (typed($0) as Model.Input).tlaValue }
-        inputName = { "\(typed($0) as Model.Input)" }
+        inputFormal = { (typed($0) as Model._Input).tlaValue }
+        inputName = { "\(typed($0) as Model._Input)" }
     }
 }
 
@@ -157,8 +161,8 @@ struct LinkedComposition {
     let inputs: [AnyHashable]
 
     init<Top: _LinkedModel & Hashable & TLAValueConvertible>(
-        _ top: Top, inputs: [Top.Input], ports: [LinkedPort<Top.Said>]
-    ) where Top.Input: Hashable & TLAValueConvertible {
+        _ top: Top, inputs: [Top._Input], ports: [LinkedPort<Top._Said>]
+    ) where Top._Input: Hashable & TLAValueConvertible {
         members = [LinkedMember(top, role: nil, holder: nil, capacity: 0, outputsHandler: nil, ports: ports)]
         self.inputs = inputs.map { AnyHashable($0) }
     }
@@ -168,8 +172,8 @@ struct LinkedComposition {
     @discardableResult
     mutating func link<Model: _LinkedModel & Hashable & TLAValueConvertible>(
         _ model: Model, role: String, heldBy holder: Int, capacity: Int = 1, outputsHandler: String,
-        ports: [LinkedPort<Model.Said>]
-    ) -> Int where Model.Input: Hashable & TLAValueConvertible {
+        ports: [LinkedPort<Model._Said>]
+    ) -> Int where Model._Input: Hashable & TLAValueConvertible {
         members.append(LinkedMember(model, role: role, holder: holder, capacity: capacity,
                                     outputsHandler: outputsHandler, ports: ports))
         return members.count - 1
@@ -198,11 +202,9 @@ struct LinkedComposition {
     func successors(of state: LinkedState, refused: inout [Int]) -> [(step: String, to: LinkedState)] {
         var result: [(String, LinkedState)] = []
         for (number, member) in members.enumerated() {
-            for turn in member.turnNames.indices {
-                guard roomy(state, member: number, sends: member.sendsOfTurn(turn), popping: nil),
-                      let taken = member.take(state.values[number], turn) else { continue }
-                result.append((label(path(of: number), member.turnNames[turn]),
-                               after(state, member: number, taken, popping: nil)))
+            for turn in member.turns(state.values[number]) {
+                guard roomy(state, member: number, sends: turn.sends, popping: nil), let taken = turn.take() else { continue }
+                result.append((label(path(of: number), turn.name), after(state, member: number, taken, popping: nil)))
             }
         }
         let top = members[0]

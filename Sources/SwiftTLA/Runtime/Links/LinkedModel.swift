@@ -3,9 +3,11 @@
 /// methods: each step is the author's own code, taken in place on the model's value. Only the checker copies a value
 /// before a step.
 ///
-/// The macro writes the conformance. Everything in it is static data from the gate, or a call of the author's own
-/// method in place: no decision lives here. The decisions are `AdmissionRules.admitsBatch` (is there room for a step)
-/// and `SystemScheduling`'s order and budget rules (which step next, and when a run stops).
+/// The macro writes the conformance onto the author's own type, so every name in it starts with an underscore and
+/// never clashes with the author's. Everything in it is static data from the gate, a read of the model's value (its
+/// turns), or a call of the author's own method in place: no decision lives here. The decisions are
+/// `AdmissionRules.admitsBatch` (is there room for a step) and `SystemScheduling`'s order and budget rules (which step
+/// next, and when a run stops).
 ///
 /// What a step emits leaves it through one slot, `_said`, in the order the step emitted it: the model's outputs (to
 /// its holder), its sends on links (`$member.send`, a requirement's `$role.send`), its awaited requests, and its
@@ -14,14 +16,15 @@
 public protocol _LinkedModel: Sendable {
     /// The messages the model takes: its actions as other models send them (an awaited action carries its caller),
     /// and, for a holder, each member's outputs and the answers to its own awaited requests.
-    associatedtype Input: Sendable
+    associatedtype _Input: Sendable
     /// The turns of the model's own process, one per synchronous region (none for a model without a process).
-    associatedtype Turn: Sendable
+    associatedtype _Turn: Sendable
     /// One thing a step emits: an output, a send on a link, an awaited request, or an answer to one.
-    associatedtype Said: Sendable
+    associatedtype _Said: Sendable
 
-    /// Every turn, in reading order.
-    static func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E)
+    /// Every turn of this value, in reading order. A turn list can differ from value to value: a holder of copies has
+    /// a turn per copy it holds now.
+    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E)
     /// Whether the model's turns and deliveries are kept oldest first (`@Fair(.strong)`), not round robin. That keeps
     /// strong fairness only for a step whose enabledness is the actor's own. A step that waits for room in another
     /// model's mailbox can lose that room to another sender each time it frees, so across actors it is only weakly
@@ -29,25 +32,25 @@ public protocol _LinkedModel: Sendable {
     static var _strong: Bool { get }
     /// The most a step can emit on each of the model's links, from the gate's send sites (`Stmt.mostMessages`). A
     /// step runs only once every link it can use has room for that many.
-    static func _sends(_ turn: Turn) -> LinkSlots
-    static func _sends(_ input: Input) -> LinkSlots
+    static func _sends(_ turn: _Turn) -> LinkSlots
+    static func _sends(_ input: _Input) -> LinkSlots
     /// The link `said` leaves by, numbered as `LinkSlots` numbers them.
-    static func _port(_ said: Said) -> Int
+    static func _port(_ said: _Said) -> Int
 
     /// What the step in progress emitted, oldest first. Empty between steps: whoever ran the step takes it out
     /// before the next one.
-    var _said: [Said] { get set }
+    var _said: [_Said] { get set }
     /// Takes `turn` in place. False: the turn can't run (the process is elsewhere, or `#when` refused before any
     /// write), and nothing was written, `_said` included.
-    mutating func _take(_ turn: Turn) -> Bool
+    mutating func _take(_ turn: _Turn) -> Bool
     /// Takes `input` in place. False: `#when` refused it before any write, and nothing was written.
-    mutating func _apply(_ input: Input) -> Bool
+    mutating func _apply(_ input: _Input) -> Bool
 }
 
 extension _LinkedModel {
-    /// Every turn, in reading order, as a list.
-    @inlinable public static var _turnList: [Turn] {
-        var turns: [Turn] = []
+    /// Every turn of this value, in reading order, as a list.
+    @inlinable public var _turnList: [_Turn] {
+        var turns: [_Turn] = []
         _turns { turns.append($0) }
         return turns
     }

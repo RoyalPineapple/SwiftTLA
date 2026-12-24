@@ -8,8 +8,8 @@ import Testing
         // Mailboxes: 0 is Pong's (Ping sends to it), 1 is Ping's.
         ExploredSystem(
             members: [
-                ExploredMember(Pong(), name: "pong", links: [(1, { _ in AnyHashable(Ping<Rule>.Input.ack) })]),
-                ExploredMember(Ping<Rule>(), name: "ping", links: [(0, { _ in AnyHashable(Pong.Input.ball) })])
+                ExploredMember(Pong(), name: "pong", links: [(1, { _ in AnyHashable(Ping<Rule>._Input.ack) })]),
+                ExploredMember(Ping<Rule>(), name: "ping", links: [(0, { _ in AnyHashable(Pong._Input.ball) })])
             ],
             mailboxes: [(capacity, 0), (capacity, 1)])
     }
@@ -50,7 +50,7 @@ import Testing
     func relaysEndWhereTheCheckHasNoStep(targets: [Int], capacity: Int) async throws {
         let convert: (Relay.Send) -> AnyHashable = { send in
             guard case .ball(let hops) = send else { preconditionFailure("A relay sends only balls.") }
-            return AnyHashable(Relay.Input.ball(hops))
+            return AnyHashable(Relay._Input.ball(hops))
         }
         let explored = ExploredSystem(
             members: (0..<3).map { ExploredMember(Relay(), name: "r\($0)", links: [(targets[$0], convert)]) },
@@ -58,7 +58,7 @@ import Testing
         let stuck = explored.explore().stuck
         for _ in 0..<300 {
             let system = LinkSystem()
-            let boxes = (0..<3).map { _ in Mailbox<Relay.Input>(capacity: capacity) }
+            let boxes = (0..<3).map { _ in Mailbox<Relay._Input>(capacity: capacity) }
             let actors = (0..<3).map { LinkedActor(Relay(), name: "r\($0)", system: system) }
             for index in 0..<3 {
                 await actors[index].connect(inboxes: [LinkInbox(boxes[index])], ports: [LinkPort(boxes[targets[index]]) { send in
@@ -86,7 +86,7 @@ import Testing
             let system = LinkSystem()
             let sender = LinkedActor(Burst(), name: "burst", system: system)
             let sink = LinkedActor(Sink(), name: "sink", system: system)
-            let box = Mailbox<Sink.Input>(capacity: 2)
+            let box = Mailbox<Sink._Input>(capacity: 2)
             await sender.connect(inboxes: [], ports: [LinkPort(box) { _ in .m }])
             await sink.connect(inboxes: [LinkInbox(box)], ports: [])
             sender.start()
@@ -102,8 +102,8 @@ import Testing
         let filler = LinkedActor(Filler(), name: "fill", system: system)
         let first = LinkedActor(RefusingSpinner(), name: "a", system: system)
         let second = LinkedActor(RefusingSpinner(), name: "b", system: system)
-        let firstBox = Mailbox<RefusingSpinner.Input>(capacity: 2)
-        let secondBox = Mailbox<RefusingSpinner.Input>(capacity: 2)
+        let firstBox = Mailbox<RefusingSpinner._Input>(capacity: 2)
+        let secondBox = Mailbox<RefusingSpinner._Input>(capacity: 2)
         await filler.connect(inboxes: [], ports: [LinkPort(firstBox) { _ in .m }, LinkPort(secondBox) { _ in .m }])
         await first.connect(inboxes: [LinkInbox(firstBox)], ports: [LinkPort(firstBox) { _ in .m }, LinkPort(secondBox) { _ in .m }])
         await second.connect(inboxes: [LinkInbox(secondBox)], ports: [LinkPort(secondBox) { _ in .m }, LinkPort(firstBox) { _ in .m }])
@@ -120,7 +120,7 @@ import Testing
     @Test func aDeliveryMaySendIntoItsOwnMailbox() async throws {
         let system = LinkSystem()
         let actor = LinkedActor(SelfLoop(), name: "self", system: system)
-        let box = Mailbox<SelfLoop.Input>(capacity: 1)
+        let box = Mailbox<SelfLoop._Input>(capacity: 1)
         await actor.connect(inboxes: [LinkInbox(box)], ports: [LinkPort(box) { _ in .m }])
         actor.start()
         try await system.settle()
@@ -133,9 +133,9 @@ import Testing
         let system = LinkSystem()
         let first = LinkedActor(Bouncer(serves: true, tells: false), name: "a", system: system)
         let second = LinkedActor(Bouncer(serves: false, tells: false), name: "b", system: system)
-        let firstBox = Mailbox<Bouncer.Input>(capacity: 1)
-        let secondBox = Mailbox<Bouncer.Input>(capacity: 1)
-        let unused = Mailbox<Bouncer.Input>(capacity: 1)
+        let firstBox = Mailbox<Bouncer._Input>(capacity: 1)
+        let secondBox = Mailbox<Bouncer._Input>(capacity: 1)
+        let unused = Mailbox<Bouncer._Input>(capacity: 1)
         await first.connect(inboxes: [LinkInbox(firstBox)], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         await second.connect(inboxes: [LinkInbox(secondBox)], ports: [LinkPort(firstBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         first.start()
@@ -159,10 +159,10 @@ import Testing
         let third = LinkedActor(Bouncer(serves: false, tells: true), name: "c", system: system)
         // Room for the third's one message, and in the second's mailbox room for the first's ball whatever the rally
         // does, so the first's delivery stays possible (weak fairness then says it runs).
-        let firstBox = Mailbox<Bouncer.Input>(capacity: 4)
-        let secondBox = Mailbox<Bouncer.Input>(capacity: 2)
-        let thirdBox = Mailbox<Bouncer.Input>(capacity: 1)
-        let unused = Mailbox<Bouncer.Input>(capacity: 1)
+        let firstBox = Mailbox<Bouncer._Input>(capacity: 4)
+        let secondBox = Mailbox<Bouncer._Input>(capacity: 2)
+        let thirdBox = Mailbox<Bouncer._Input>(capacity: 1)
+        let unused = Mailbox<Bouncer._Input>(capacity: 1)
         await first.connect(inboxes: [LinkInbox(firstBox)], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         await second.connect(inboxes: [LinkInbox(secondBox)], ports: [LinkPort(thirdBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         await third.connect(inboxes: [LinkInbox(thirdBox)], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(firstBox) { _ in .ball }])
