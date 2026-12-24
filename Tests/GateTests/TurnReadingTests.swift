@@ -150,7 +150,7 @@ struct TurnReadingTests {
         #expect(checked.inPlaceSteps == ["write", "check", "plain"])
     }
 
-    @Test("A step that asks isEnabled runs in place only when it asks before its first write")
+    @Test("A step that asks isEnabled before its first write runs in place; asking after one is a compile error")
     func enablednessAsksBeforeWriting() throws {
         let source = """
             @TLAModel struct M {
@@ -164,17 +164,6 @@ struct TurnReadingTests {
                     try #when(!isEnabled(.action(.open)) && count < 3)
                     count += 1
                 }
-                @Action mutating func late() throws {
-                    try #when(count < 3)
-                    count += 1
-                    if isEnabled(.action(.open)) { count += 10 }
-                }
-                @Action mutating func throughHelper() throws {
-                    try #when(count < 3)
-                    count += 1
-                    if canOpen { count += 10 }
-                }
-                private var canOpen: Bool { isEnabled(.action(.open)) }
             }
             """
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
