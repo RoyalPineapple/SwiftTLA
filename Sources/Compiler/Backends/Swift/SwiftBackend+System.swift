@@ -994,6 +994,9 @@ extension SwiftBackend {
                 """)
         }
         // Its process's turns, numbered as its own machine numbers them, each the author's `@Step` method.
+        // The own machine keeps its process's position as `pc`; the export names it as the gate does.
+        let positionName = (own.hasProcess ? WiredSystemSyntax.positionName(of: own.view) : nil)
+            .map { ", position: " + String(reflecting: $0) } ?? ""
         let turnMethods = (compiled?.insideTurnActions ?? []).map { compiled?.methods[$0.compiledAction]?.name }
         let hasTurns = own.hasProcess && !turnMethods.isEmpty
         let mostAnyTurn = turnMethods.compactMap { $0.flatMap { methods[$0] } }.map(count.most(in:))
@@ -1123,7 +1126,7 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public var _linkedFormal: SwiftTLA.TLAValue {
                 let _machine = OwnMachine._heldMachine(self)
-                return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+                return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot)\(positionName))
             }
             @_documentation(visibility: internal)
             // A member's output need not be Hashable: a message is told apart by how the export writes it.

@@ -1109,3 +1109,12 @@ extension WiredSystemSyntax {
         }
     }
 }
+
+extension WiredSystemSyntax {
+    /// The formal name of the position of the model's one process, as the gate and the export name it.
+    package static func positionName(of model: StructDeclSyntax) -> String? {
+        guard let formal = Gate.check(declaration: model).model, let process = formal.processes.first else { return nil }
+        let field = formal.fields[process.position.index].name
+        return field.tla ?? field.unescapedSwift
+    }
+}
