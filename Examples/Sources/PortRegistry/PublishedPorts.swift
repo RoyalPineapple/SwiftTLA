@@ -24,6 +24,8 @@ package func publishedPorts() -> PortCatalog {
     let nanoView: [String: PortCatalog.TupleRecord] = ["View": .init(fields: ["ledgers", "received"])]
     let nanoLedgers: [String: PortCatalog.UntaggedVariant] = [
         "View": .init(at: [.field("ledgers"), .values, .values], cases: [.record: "signed", .named("NoBlockVal"): "absent"])]
+    // Upstream's board squares are <<x, y>> tuples; the port's are Position records.
+    let board: [String: PortCatalog.TupleRecord] = ["board": .init(in: [.set, .set], fields: ["x", "y"])]
     let slush = PortCatalog.ProcessCounter(ids: ["ClientRequest": "ClientRequest"])
     // Upstream's writers and readers share the labels Advance and Access; the port waits at its next step's name.
     // Upstream leaves an unwritten slot NULL and a written one its bare sequence number.
@@ -46,6 +48,7 @@ package func publishedPorts() -> PortCatalog {
                           "game-of-life-0": ["grid": .init(in: [.domain], fields: ["column", "row"])],
                           "mc-internal-memory": interface, "mc-live-internal-memory": interface,
                           "mc-write-through-cache": memoryQueue,
+                          "sliding-puzzles": board, "sliding-puzzles-animation": board,
                           "nano-small": nanoView, "nano-medium": nanoView, "nano-large": nanoView],
         referenceConstants: ["ap-acp-sb": ["yes", "no", "undecided", "commit", "abort", "waiting", "notsent"]],
         referenceVariants: ["disruptor-spmc": slots, "disruptor-mpmc": slots, "disruptor-mpmc-liveliness": slots,
@@ -60,7 +63,7 @@ package func publishedPorts() -> PortCatalog {
         referenceCounters: ["two-phase-btm": .init(ids: ["TManager": 0, "BTManager": 10]),
                             "slush-small": slush, "slush-medium": slush, "slush-large": slush,
                             "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
-        unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
+        unnamedReferenceActions: ["bcastfolklore", "aba-asyn-byz", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }
 
@@ -78,6 +81,8 @@ private let models: [PortModel] = [
     .init(id: "checkpoint-coordination", file: "CheckpointCoordination/CheckpointCoordination.swift", checks: { try CheckpointCoordinationChecks.scenarios }),
     .init(id: "raynal-atomic-commit", file: "nbacc_ray97/RaynalAtomicCommit.swift", checks: { [RaynalAtomicCommitChecks.upstream, RaynalAtomicCommitChecks.oneProcess] }),
     .init(id: "simplifiedfastpaxos-paxos", file: "SimplifiedFastPaxos/SimplifiedPaxos.swift", checks: { try SimplifiedPaxosChecks.scenarios }),
+    .init(id: "simplifiedfastpaxos-fastpaxos", file: "SimplifiedFastPaxos/FastPaxos.swift", checks: { try FastPaxosChecks.scenarios }),
+    .init(id: "aba-asyn-byz", file: "aba-asyn-byz/AsynchronousByzantineAgreement.swift", checks: { AsynchronousByzantineAgreementChecks.scenarios }),
     .init(id: "transaction-commit-paxoscommit", file: "transaction_commit/PaxosCommit.swift", checks: { try [PaxosCommitChecks.published] }),
     .init(id: "byzantine-broadcast", file: "bcastByz/ByzantineBroadcast.swift", checks: { ByzantineBroadcastChecks.scenarios }),
     .init(id: "yoyo-no-pruning", file: "YoYo/YoYoNoPruning.swift", checks: { YoYoNoPruningChecks.scenarios }),
@@ -86,6 +91,7 @@ private let models: [PortModel] = [
     .init(id: "lamport-distributed-mutex", file: "lamport_mutex/LamportDistributedMutex.swift", checks: { [LamportDistributedMutexChecks.upstream, LamportDistributedMutexChecks.twoProcesses] }),
     .init(id: "safra-termination", file: "ewd998/SafraTerminationDetection.swift", checks: { try [SafraTerminationDetectionChecks.small] }),
     .init(id: "ewd998-sequence-channel", file: "ewd998/EWD998SequenceChannel.swift", checks: { try [EWD998SequenceChannelChecks.upstream] }),
+    .init(id: "ewd998-bags", file: "ewd998/EWD998Bags.swift", checks: { try [EWD998BagsChecks.upstream] }),
     .init(id: "one-step-byzantine-consensus", file: "cf1s-folklore/OneStepByzantineConsensus.swift", checks: { try [OneStepByzantineConsensusChecks.upstream] }),
     .init(id: "transactional-key-value-store", file: "KeyValueStore/TransactionalKeyValueStore.swift", checks: { try TransactionalKeyValueStoreChecks.scenarios }),
     .init(id: "fork-ordering", file: "DiningPhilosophers/ForkOrdering.swift", checks: { ForkOrderingChecks.scenarios }),
@@ -120,6 +126,7 @@ private let models: [PortModel] = [
     .init(id: "tcommit", file: "transaction_commit/TransactionCommit.swift", checks: { TransactionCommitChecks.scenarios }),
     .init(id: "byzpaxos-consensus", file: "byzpaxos/Consensus.swift", checks: { ConsensusChecks.scenarios }),
     .init(id: "byzpaxos-voteproof", file: "byzpaxos/PublishedVoteProof.swift", checks: { try [PublishedVoteProofChecks.published] }),
+    .init(id: "byzpaxos-pconproof", file: "byzpaxos/PConProof.swift", checks: { try [PConProofChecks.published] }),
     .init(id: "span-tree", file: "SpanningTree/PublishedSpanTree.swift", checks: { PublishedSpanTreeChecks.scenarios }),
     .init(id: "span-tree-test", file: "SpanningTree/AllGraphSpanTrees.swift", checks: { AllGraphSpanTreesChecks.scenarios }),
     .init(id: "sliding-puzzles", file: "SlidingPuzzles/SlidingPuzzles.swift", checks: { SlidingPuzzlesChecks.scenarios }),
@@ -175,6 +182,7 @@ private let models: [PortModel] = [
     .init(id: "prisoners-single-switch", file: "Prisoners_Single_Switch/PrisonerSingleSwitch.swift", checks: { PrisonerSingleSwitchChecks.scenarios }),
     .init(id: "barrier", file: "barriers/Barrier.swift", checks: { [BarrierChecks.safety, BarrierChecks.twoProcessSafety, BarrierChecks.twoProcessRelease, BarrierChecks.release] }),
     .init(id: "readers-writers", file: "ReadersWriters/ReadersWriters.swift", checks: { ReadersWritersChecks.scenarios }),
+    .init(id: "huang", file: "Huang/Huang.swift", checks: { [HuangChecks.published] }),
     .init(id: "single-lane-bridge", file: "SingleLaneBridge/SingleLaneBridge.swift", checks: { [SingleLaneBridgeChecks.mc, SingleLaneBridgeChecks.adjacentLanes, SingleLaneBridgeChecks.swappedLanes, SingleLaneBridgeChecks.rightApproach, SingleLaneBridgeChecks.gappedPositions] }),
     .init(id: "game-of-life", file: "GameOfLife/GameOfLife.swift", checks: { [GameOfLifeChecks.gameOfLife] }),
     .init(id: "two-phase", file: "TwoPhase/TwoPhase.swift", checks: { TwoPhaseChecks.scenarios }),
@@ -202,6 +210,8 @@ private let assumptions: [PortAssumptions] = [
         compilationIdentity: PrintValuesModel._compilationIdentity, checks: { [PrintValuesChecks.published] }),
     .init(id: "simple-math", file: "SpecifyingSystems/SimpleMath/SimpleMath.swift", declaration: SimpleMathModel._modelDeclarationName,
         compilationIdentity: SimpleMathModel._compilationIdentity, checks: { [SimpleMathChecks.published, SimpleMathChecks.repeatedAtom] }),
+    .init(id: "transitive-closure", file: "TransitiveClosure/TransitiveClosure.swift", declaration: TransitiveClosureModel._modelDeclarationName,
+        compilationIdentity: TransitiveClosureModel._compilationIdentity, checks: { [TransitiveClosureChecks.published] }),
     .init(id: "sums-even", file: "sums_even/SumsEven.swift", declaration: SumsEvenModel._modelDeclarationName,
         compilationIdentity: SumsEvenModel._compilationIdentity, checks: { [SumsEvenChecks.published, SumsEvenChecks.small] }),
     .init(id: "stones", file: "Stones/Stones.swift", declaration: StonesModel._modelDeclarationName,
