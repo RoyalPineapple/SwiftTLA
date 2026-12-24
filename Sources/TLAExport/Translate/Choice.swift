@@ -2,6 +2,12 @@ import SwiftTLACheckedModel
 import SwiftTLAIntegerEncoding
 
 extension Translator {
+    /// A pick by the order of the cases depends on their names, so a `SYMMETRY` that permutes model-value cases
+    /// would join states that pick different members.
+    private func ordersCases(of family: ModelType.Enumeration) {
+        if family.cases.contains(where: \.isModelValue) { orderedFamilies.insert(family) }
+    }
+
     /// Swift compares formal values. A bare CHOOSE is free to pick any
     /// matching member, including a different one when a set is reordered.
     func leastChoice(_ matches: TLA, element: ModelType) -> TLA? {
@@ -11,6 +17,7 @@ extension Translator {
         case .enumeration(let family) where !family.tagged && !family.isUnion:
             let ordered = family.cases.sorted(by: Self.precedes)
             guard let last = ordered.last else { return nil }
+            ordersCases(of: family)
             let candidates = fresh("candidates")
             var result = caseValue(last, of: family)
             for item in ordered.dropLast().reversed() {
@@ -41,7 +48,11 @@ extension Translator {
             let minimal = TLA.quantified(.forAll, other, in: .name(candidates), order)
             return .letIn(candidates, matches, .choose(first, in: .name(candidates), minimal))
         case .dictionary, .totalMap:
-            guard let precedes = formalOrder(element) else { return nil }
+            let recorded = orderedFamilies
+            guard let precedes = formalOrder(element) else {
+                orderedFamilies = recorded
+                return nil
+            }
             let candidates = fresh("candidates"), first = fresh("first"), other = fresh("other")
             let lhs = TLA.name(first), rhs = TLA.name(other)
             let atMost = TLA.infix(.or, .infix(.equal, lhs, rhs), precedes(lhs, rhs))
@@ -63,6 +74,7 @@ extension Translator {
         case .enumeration(let family) where !family.tagged && !family.isUnion:
             let ordered = family.cases.sorted(by: Self.precedes)
             guard !ordered.isEmpty else { return nil }
+            ordersCases(of: family)
             func rank(_ value: TLA) -> TLA {
                 var result = TLA.int(ordered.count - 1)
                 for (index, item) in ordered.enumerated().dropLast().reversed() {

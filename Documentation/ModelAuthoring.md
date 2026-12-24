@@ -383,7 +383,7 @@ compiled method, and the compiler reads the word itself for the formal meaning.
 | `try #when(condition)` | An `@Action`, a `@Step`, or a helper func they call | A false condition refuses the step, and none of its writes lands |
 | `let x = try #oneOf(values)` | Where `#when` may stand | Any member of a finite collection; the check tries each one |
 | `#anyOf(values)` | The value of a stored state `var`, or in the model's `init` | The values the property starts from; the check starts from each one |
-| `#choose(from: members) { test }` | Any model code | One fixed member that passes the test, TLA+ `CHOOSE`, the same in every run |
+| `#choose(from: members) { test }` | Any model code | The least member that passes the test, in the order of formal values, so the same in every run |
 
 `try` stays at the call: `#when` and `#oneOf` expand to throwing calls. Each
 word refuses a place where it has no meaning, at compile time: `#when` or
@@ -410,6 +410,16 @@ the order of formal values, and the TLA+ export writes the same order for
 and a `Dictionary` or `TotalMap` whose keys and values are `Int`, `Bool` or such
 an enum. For any other member type the export has no such order yet, so TLC
 reports the step undefined unless exactly one member passes.
+
+The order of an enum's cases is the order of their formal values, not the
+order of the declaration. Cases with `Int` raw values come by value, and
+cases with `String` raw values by that text. Cases with no raw value are model
+values and come by the spelling of their names: `enum Party { case zed, alpha }`
+picks `.alpha` first. So renaming a case can change which member `#choose`
+takes. For the same reason, the TLA+ export refuses a `@Symmetry` over an
+enum's cases when a `#choose` picks by the order of those cases: a permuted
+state can pick a different member, and TLC would miss what the native check
+finds.
 
 Comma-separated conditions run from left to right. In
 `if ready, try #oneOf(choices) { … } else { … }`, a false `ready` takes the
