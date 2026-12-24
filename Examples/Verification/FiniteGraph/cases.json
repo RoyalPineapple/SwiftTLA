@@ -4050,6 +4050,196 @@
       "timeoutSeconds": 3600
     },
     {
+      "id": "byzpaxos-bpconproof-honest-small",
+      "sourceModel": "byzpaxos-bpconproof",
+      "scenario": "BPConProof_honest_small",
+      "module": "byzpaxos-consensus/BPConProof.tla",
+      "configuration": "byzpaxos-consensus/BPConProof_honest_small.cfg",
+      "imports": [
+        "byzpaxos-consensus/PConProof.tla",
+        "byzpaxos-consensus/VoteProof.tla",
+        "byzpaxos-consensus/Consensus.tla",
+        "loop-invariance/FiniteSetTheorems.tla",
+        "boulanger/TLAPS.tla",
+        "kvsnap/Functions.tla",
+        "loop-invariance/WellFoundedInduction.tla",
+        "loop-invariance/NaturalsInduction.tla",
+        "kvsnap/Folds.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "PConProof"
+        },
+        {
+          "importingModule": "PConProof",
+          "importedModule": "VoteProof"
+        },
+        {
+          "importingModule": "PConProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "Consensus"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "WellFoundedInduction",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byzpaxos/BPConProof.tla",
+        "sha256": "daa731dcadf12a892415131881d82d5b23e56c53097e90b986a24b1408a2e3c6"
+      },
+      "exploration": {
+        "maximumStateLimit": 20000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "daa731dcadf12a892415131881d82d5b23e56c53097e90b986a24b1408a2e3c6",
+      "cfgSHA256": "b7c3e93236a56b6da94ef876f055448a73a7336bdbecf2a297820c82d98062c3",
+      "timeoutSeconds": 3600
+    },
+    {
+      "id": "byzpaxos-bpconproof-forger-small",
+      "sourceModel": "byzpaxos-bpconproof",
+      "scenario": "BPConProof_forger_small",
+      "module": "byzpaxos-consensus/BPConProof.tla",
+      "configuration": "byzpaxos-consensus/BPConProof_forger_small.cfg",
+      "imports": [
+        "byzpaxos-consensus/PConProof.tla",
+        "byzpaxos-consensus/VoteProof.tla",
+        "byzpaxos-consensus/Consensus.tla",
+        "loop-invariance/FiniteSetTheorems.tla",
+        "boulanger/TLAPS.tla",
+        "kvsnap/Functions.tla",
+        "loop-invariance/WellFoundedInduction.tla",
+        "loop-invariance/NaturalsInduction.tla",
+        "kvsnap/Folds.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "PConProof"
+        },
+        {
+          "importingModule": "PConProof",
+          "importedModule": "VoteProof"
+        },
+        {
+          "importingModule": "PConProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "Consensus"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "WellFoundedInduction",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byzpaxos/BPConProof.tla",
+        "sha256": "daa731dcadf12a892415131881d82d5b23e56c53097e90b986a24b1408a2e3c6"
+      },
+      "exploration": {
+        "maximumStateLimit": 20000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "daa731dcadf12a892415131881d82d5b23e56c53097e90b986a24b1408a2e3c6",
+      "cfgSHA256": "154cfd74d4a35c62ca3d8412cd70ccdd88e8399c9aec07e10d555e230326dc70",
+      "timeoutSeconds": 3600
+    },
+    {
       "id": "ap-german-control",
       "sourceModel": "ap-german-control",
       "scenario": "Upstream",
