@@ -287,7 +287,9 @@ struct UpstreamCorpusInventoryTests {
                     #expect(declaration.scenario == implementation.scenario)
                     #expect(declaration.sourceInput?.path == "tlaplus/Examples@\(inventory.revision)/\(configuration.module)")
                     let fixtures = root.appendingPathComponent("Verification/FiniteGraph/fixtures")
-                    for (upstream, fixture) in [(configuration.module, declaration.module), (configuration.configuration, declaration.configuration)] {
+                    let published = [(configuration.module, declaration.module),
+                                     (configuration.configuration, declaration.configuration)]
+                    for (upstream, fixture) in published {
                         let pin = try #require(source.files.first { $0.path == upstream })
                         let data = try Data(contentsOf: fixtures.appendingPathComponent(fixture))
                         let blob = Data("blob \(data.count)\0".utf8) + data
