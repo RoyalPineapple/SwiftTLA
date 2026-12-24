@@ -40,7 +40,6 @@ package struct FreezeTraversal {
     private let tokens: [TLAStateProjection.Token]
     private let observations: CheckingContextObservations?
     private var hitLevels: [Int]
-    package var firstHit: [Int?] { hitLevels.map { $0 == 0 ? nil : $0 } }
 
     package init(_ policy: GlobalFreeze, observations: CheckingContextObservations? = nil) throws {
         self.policy = policy

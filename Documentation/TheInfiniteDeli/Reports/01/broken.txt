@@ -8,9 +8,9 @@ Checked
   State limit: 1000000
 
 Reached
-  Distinct states: 21
-  Transitions: 28
-  Depth: 9
+  Distinct states: 5151
+  Transitions: 10050
+  Depth: 151
 
 Trace
   0. start: lastTicket: 0, nowServing: 0
