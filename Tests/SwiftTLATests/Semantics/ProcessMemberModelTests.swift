@@ -209,6 +209,44 @@ struct ProcessMemberModelTests {
         }
     }
 
+    /// The own part runs on a struct whose members are at their starts, so own code that reaches a member other than by
+    /// name, passing `self` on or calling a method the struct does not declare, is refused where it does so. Each of
+    /// these compiled once, and the check and the app both read a lamp that was never toggled, or trapped.
+    @Test("Own code of a holder that could reach a member unseen is refused", arguments: [
+        ("FreeDesk", "@Step private mutating func t() { if litFree(self) { ticks += 1 } }", "uses `self` only as"),
+        ("LocalDesk", "@Process private mutating func run() async throws { let me = self; if me.lamp.on { ticks += 1 } }",
+         "uses `self` only as"),
+        ("ParenDesk", "@Step private mutating func t() { (self).lamp.toggle(); ticks += 1 }", "uses `self` only as"),
+        ("ExtensionDesk", "@Step private mutating func t() { poke(); ticks += 1 }", "'poke' is not declared in 'ExtensionDesk'"),
+        ("ActionDesk", "@Action mutating func press() { if litFree(self) { ticks += 1 } }", "uses `self` only as")
+    ])
+    func hiddenMemberUseIsRefused(name: String, code: String, message: String) {
+        let process = code.contains("@Step") ? "@Process private static func run() async throws { try await t() }" : ""
+        let source = """
+            @TLAModel
+            struct Lamp {
+                private(set) var on = false
+                @Action mutating func toggle() { on = !on }
+            }
+
+            @TLAModel
+            struct \(name) {
+                @Owned private(set) var lamp = Lamp()
+                private(set) var ticks = 0
+                \(process)
+                \(code)
+            }
+            func litFree(_ desk: \(name)) -> Bool { desk.lamp.on }
+            extension \(name) { mutating func poke() { lamp.toggle() } }
+            """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: name)
+            Issue.record("\(name) compiled")
+        } catch {
+            #expect(String(describing: error).contains(message), "\(error)")
+        }
+    }
+
     /// The own part's process runs on a machine without the members or their doors, so a step that sends through a
     /// linked member's door used to be left out of it, and the generated code did not compile. It is refused at the step.
     @Test("A holder's process step that sends to a linked member is refused at the step")
