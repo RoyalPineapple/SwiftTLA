@@ -575,7 +575,7 @@ struct EnumReader {
     func read(_ declaration: EnumDeclSyntax) throws(Refusal) -> Declared {
         let inherited = declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
         let known = [
-            "Int", "String", "CaseIterable", "Hashable", "Sendable", "Equatable", "NoneEncodedOptionalElement",
+            "Int", "String", "CaseIterable", "Hashable", "Sendable", "Equatable", "Error", "NoneEncodedOptionalElement",
             "FiniteTLAValueDomain", "FormalCollectionElement", "StateExprConvertible"
         ]
         if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
