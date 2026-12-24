@@ -36,3 +36,27 @@ struct CollectionExtremes {
         members = members.subtracting([members.min()!])
     }
 }
+
+/// Swift's own `min(_:_:)`, `max(_:_:)` and `abs(_:)` on Ints, in a helper and in an action, as a port writes a pour.
+///
+/// Hand count. `level` starts at 0; `Pour` adds `min(3 - level, 2)`, so 0 -> 2 -> 3 and stays at 3. `Drain` sets `level`
+/// to `max(level - 5, 0)`, which is 0. `offset` is `abs(level - 2)`. States: level 0, 2, 3; 3 states. `Pour` leaves each
+/// state (3 transitions, one of them a stutter at 3) and `Drain` each state (3 transitions); 6 transitions.
+@TLAModel
+struct StandardIntFunctions {
+    private(set) var level = 0
+
+    static func poured(into level: Int) -> Int { min(3 - level, 2) }
+
+    var offset: Int { abs(level - 2) }
+
+    @Invariant var levelInRange: Bool { level >= 0 && level <= 3 && offset <= 2 && max(level, 3) == 3 }
+
+    @TLAName("Pour") @Action mutating func pour() {
+        level += Self.poured(into: level)
+    }
+
+    @TLAName("Drain") @Action mutating func drain() {
+        level = max(level - 5, 0)
+    }
+}

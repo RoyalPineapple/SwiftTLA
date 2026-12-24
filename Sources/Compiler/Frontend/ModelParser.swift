@@ -1865,6 +1865,7 @@ package final class ParserSession {
             return .choose(domain, binder, predicate)
         }
         if let extremum = decodeExtremum(expression, scope: scope) { return extremum }
+        if let standard = decodeStandardIntFunction(expression, scope: scope) { return standard }
         if let diagnostic = unorderedFirst(expression, scope: scope) {
             unorderedFirstDiagnostic = unorderedFirstDiagnostic ?? diagnostic
             return nil
