@@ -64,7 +64,7 @@ struct CompositionShapeTLCTests {
                 #expect(found == expected, "\(shape.name): only TLC \(found.subtracting(expected).sorted())")
             }
         }
-        #expect(accepted == 126, "the gate accepts \(accepted) shapes; update the receipt in scripts/check-semantic-probes.py")
+        #expect(accepted == 195, "the gate accepts \(accepted) shapes; update the receipt in scripts/check-semantic-probes.py")
         print("Semantic probe · composition-shapes · TLC=\(accepted) of \(shapes.count) shapes accepted, each graph the held graph")
     }
 

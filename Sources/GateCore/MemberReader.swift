@@ -451,12 +451,17 @@ extension StmtReader {
         let insert = !infix.rightOperand.is(NilLiteralExprSyntax.self)
         var change: (op: Op, operands: [Expr]) = (.dictRemoving, [whole, address])
         if insert {
-            guard let made = infix.rightOperand.as(FunctionCallExprSyntax.self), made.arguments.isEmpty, made.trailingClosure == nil,
+            guard let made = infix.rightOperand.as(FunctionCallExprSyntax.self), made.trailingClosure == nil,
                 made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == model, let fresh = copies.fresh
             else { throw expressions.refuse(infix.rightOperand, form) }
+            // Every copy is made with the same required links, which the model's reading has checked.
+            let links = made.arguments.compactMap(Gate.LinkedBinding.init)
+            guard links.count == made.arguments.count, links.count == held.bindings.count,
+                  links.allSatisfy({ held.bindings[$0.label] == "$" + $0.target }) else {
+                throw expressions.refuse(made, "Use the checked service bindings of this copy role.")
+            }
             change = (.dictSetting, [whole, address, fresh])
-            // A copy's process is the state a new copy must not inherit (`CopyLifetime`). An owned copy holds no
-            // linked member, so it makes no calls of its own.
+            // A copy's process is the state a new copy must not inherit (`CopyLifetime`).
             if !held.member.model.processes.isEmpty {
                 let target = "\(name)[\(only.expression.trimmedDescription)]"
                 switch CopyLifetime.before(infix, target: .init(collection: name, key: only.expression)) {
