@@ -54,3 +54,13 @@ struct RoamingVan {
         outputs.arrived(stop: next)
     }
 }
+
+/// A clock that may start at any hour: the app gets one at random unless it names one.
+@TLAModel
+struct RandomHour {
+    private(set) var hour = #anyOf(1...12)
+
+    @Action mutating func tick() {
+        hour = hour % 12 + 1
+    }
+}

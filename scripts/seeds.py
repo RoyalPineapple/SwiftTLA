@@ -52,8 +52,10 @@ TEST_COMMAND = [
     "-Xswiftc", "-assert-config", "-Xswiftc", "Debug",
     "-Xswiftc", "-warnings-as-errors", "-j", "3", "--no-parallel",
 ]
-# The product's test target, which is what the automatic check runs.
-WHOLE_LEG = ["--filter", "SwiftTLATests"]
+# CI's ordinary test leg (`swift-test-suites`, suite `ordinary`, in ci.yml) holds the filter a seed without an
+# `expect_test` runs; `whole_leg` reads it from there.
+CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+ORDINARY_LEG = re.compile(r"^\s*ordinary\).*?selection=\(--filter '([^']+)'\)", re.M)
 RESULTS = ROOT / ".build" / "seeds"
 # The pull-request test leg takes about 50 minutes in CI.
 TIMEOUT_SECONDS = 90 * 60
@@ -66,6 +68,14 @@ CAUGHT = ("caught", "caught-at-build", "caught-by-timeout")
 def fail(message):
     print(f"seeds: {message}", file=sys.stderr)
     sys.exit(2)
+
+
+def whole_leg():
+    """The `--filter` of CI's ordinary test leg, read from ci.yml."""
+    found = ORDINARY_LEG.findall(CI_WORKFLOW.read_text(encoding="utf-8"))
+    if len(found) != 1:
+        fail(f"{CI_WORKFLOW.relative_to(ROOT)} must hold exactly one `ordinary) ... selection=(--filter '...')` line")
+    return ["--filter", found[0]]
 
 
 def load():
@@ -120,6 +130,7 @@ def occurrences(seed):
 
 
 def check(seeds):
+    whole_leg()
     stale = []
     for seed in seeds:
         _, count = occurrences(seed)
@@ -201,7 +212,7 @@ def run(seed):
         command = [str(ROOT / "scripts" / "local-validation.sh"), "swiftpm-test", seed["expect_test"], "4"]
         directory = ROOT
     else:
-        command = TEST_COMMAND + (["--filter", seed["expect_test"]] if seed["expect_test"] else WHOLE_LEG)
+        command = TEST_COMMAND + (["--filter", seed["expect_test"]] if seed["expect_test"] else whole_leg())
         directory = ROOT
     RESULTS.mkdir(parents=True, exist_ok=True)
     log = RESULTS / f"{seed['id']}.log"
