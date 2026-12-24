@@ -19,7 +19,7 @@ import Testing
 /// let report = try await #check(TicketOffice.self, claims: \.noDoubleSale, \.everySeatSells)
 /// ```
 ///
-/// The arguments come in this order, each optional: `claims:`, `failing:`, `view:`, `fairness:`, `maximumStates:`.
+/// The arguments come in this order, each optional: `claims:`, `failing:`, `fairness:`, `maximumStates:`.
 ///
 /// - `claims:` names the claims to check, as key paths to their properties (`\.noDoubleSale`, `\.phone.paired` for a
 ///   member's claim) or as the model's methods (`TicketOffice.respondsToEveryone` for a `@Temporal func`). The others
@@ -27,7 +27,6 @@ import Testing
 /// - `failing:` names the claims you expect to fail: an invariant or `@Temporal` claim that is violated, a `@Reachable`
 ///   claim that is not reached. They are checked too. The report says what happened as always; `#check` records an
 ///   issue only when a claim it was not told about fails, or a claim in `failing:` does not.
-/// - `view:` names a `@StateView` property: two states with the same view are one state to the search.
 /// - `fairness:` names a `@Fairness` group, which the search assumes instead of the model's own fairness.
 /// - `maximumStates:` is the state limit, one million when left out. The report names it.
 ///
@@ -42,14 +41,16 @@ import Testing
 /// A model with members (`@Owned` or `@Linked`) is checked the same way: the checker explores its system of members.
 @discardableResult @freestanding(expression)
 public macro check<Model: CheckableModel>(
-    _ model: Model.Type, claims: (Model) -> Any..., failing: (Model) -> Any..., view: ((Model) -> Any)? = nil,
+    _ model: Model.Type, claims: (Model) -> Any..., failing: (Model) -> Any...,
     fairness: ((Model) -> Any)? = nil, maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model that holds copies of a member, `@Owned private(set) var devices: [MemberID<Device>: Device]`.
 /// `copies:` bounds each such property: `[\.devices: 3]` lets every `MemberID<Device>` an action takes range over three
 /// ids. Ids only compare equal or not, so the check covers every run that holds at most three devices at once, and the
-/// report says so. The other arguments are those of `#check(_:)`.
+/// report says so. Copies held by a member are named by a key path through it: `[\.kitchen.cooks: 2]` for an owned
+/// `kitchen`, `[\.$kitchen.cooks: 2]` for a linked one. Every copies property at any depth needs a bound, and copies of
+/// one model need the same bound. The other arguments are those of `#check(_:)`.
 @discardableResult @freestanding(expression)
 public macro check<Model: CheckableModel>(
     _ model: Model.Type, copies: [PartialKeyPath<Model>: Int], claims: (Model) -> Any..., failing: (Model) -> Any...,
@@ -61,7 +62,7 @@ public macro check<Model: CheckableModel>(
 @discardableResult @freestanding(expression)
 public macro check<Model: ModelDefinition>(
     _ model: Model.Type, configuration: Model.Configuration, claims: (Model) -> Any..., failing: (Model) -> Any...,
-    view: ((Model) -> Any)? = nil, fairness: ((Model) -> Any)? = nil, maximumStates: Int = defaultCheckStateLimit
+    fairness: ((Model) -> Any)? = nil, maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model with members (`@Owned` or `@Linked`) with one configuration: its `let` fields without a value, from which its

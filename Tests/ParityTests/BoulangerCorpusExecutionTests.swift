@@ -50,7 +50,7 @@ struct BoulangerCorpusExecutionTests {
         }
         let before = machine.snapshot
         do {
-            try machine.step(begin)
+            try machine._step(begin)
             Issue.record("Distinct control successors must remain ambiguous")
         } catch GeneratedMachineError.ambiguousAction {}
         #expect(machine.snapshot == before)

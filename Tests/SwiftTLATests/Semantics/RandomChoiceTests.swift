@@ -1,4 +1,8 @@
+#if canImport(os)
+import os
+#else
 import Synchronization
+#endif
 import SwiftTLA
 import Testing
 
@@ -84,7 +88,12 @@ struct RandomChoiceTests {
 
     @Test("an actor's process picks its own stop and keeps running")
     func actorProcessPicks() async throws {
+        // `Mutex` needs macOS 15; the package supports macOS 14.
+        #if canImport(os)
+        let arrivals = OSAllocatedUnfairLock<[Int]>(initialState: [])
+        #else
         let arrivals = Mutex<[Int]>([])
+        #endif
         let van = try await RoamingVan.Machine.Actor(machine: RoamingVan.Machine.makeMachine(),
                                                       using: SeededGenerator(state: 5)) { output, _, _ in
             if case .arrived(let stop) = output { arrivals.withLock { $0.append(stop) } }

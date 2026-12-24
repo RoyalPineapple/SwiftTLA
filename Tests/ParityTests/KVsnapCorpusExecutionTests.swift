@@ -42,7 +42,7 @@ struct KVsnapCorpusExecutionTests {
         })
         let before = native.state
         do {
-            try native.step(.start(process: .t1))
+            try native._step(.start(process: .t1))
             Issue.record("Distinct read/write key choices must remain ambiguous")
         } catch GeneratedMachineError.ambiguousAction {}
         #expect(native.state == before)

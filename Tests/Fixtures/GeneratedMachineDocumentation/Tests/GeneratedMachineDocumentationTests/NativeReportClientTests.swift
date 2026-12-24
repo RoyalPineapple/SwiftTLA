@@ -3,31 +3,6 @@ import SwiftTLATesting
 import Testing
 
 struct NativeReportClientTests {
-    @Test("The phase view checks two representatives")
-    func viewedHistory() async throws {
-        let report = try await #check(ViewedHistoryReport.self, claims: \.historyBelowTwo, view: \.phaseIdentity,
-                                      maximumStates: 3)
-        #expect(report.outcome == .held)
-        #expect(report.claims == ["historyBelowTwo": .held])
-        #expect(report.distinctStates == 2)
-    }
-
-    @Test("A violation the view still reaches is found at the second representative")
-    func viewedViolation() async throws {
-        let report = try await #check(ViewedHistoryReport.self, claims: \.historyAtZero, failing: \.historyAtZero,
-                                      view: \.phaseIdentity, maximumStates: 3)
-        #expect(report.outcome == .violated("historyAtZero"))
-        #expect(report.trace?.steps.map(\.action) == [nil, "advance"])
-    }
-
-    @Test("A goal the view hides is not reached, and a failing claim says so")
-    func viewedGoals() async throws {
-        let report = try await #check(ViewedHistoryReport.self, claims: \.historyAtOne, failing: \.historyAtTwo,
-                                      view: \.phaseIdentity, maximumStates: 3)
-        #expect(report.claims["historyAtOne"] == .reached)
-        #expect(report.claims["historyAtTwo"] == .notReached)
-    }
-
     @Test("The full search finds history 2")
     func fullHistory() async throws {
         let report = try await #check(ViewedHistoryReport.self, claims: \.historyBelowTwo, failing: \.historyBelowTwo,

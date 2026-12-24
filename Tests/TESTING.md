@@ -119,8 +119,12 @@ Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
 Other client checks include the following.
 
 - `portable-spec`: two tests of `Tests/Fixtures/GeneratedMachineDocumentation` on Ubuntu.
-- `apple-client`: the whole `GeneratedMachineDocumentation` package through
-  `xcodebuild` on macOS.
+- `portable-clients`: every test of the demo models (`Demo/ApplePlatformDemo`), and the external Swift 6
+  client under both isolation defaults, on Ubuntu.
+- `apple-platform-examples`: the only macOS job. It builds the demo apps in `Demo/MacApps`, runs the
+  tests that need Apple's frameworks, and runs the whole `GeneratedMachineDocumentation` package, SwiftUI
+  views included, through `xcodebuild`. A draft pull request skips it, and `swift-tests` fails until a
+  run has passed it, so marking the pull request ready is what starts it.
 
 Each test leg fails if its filter selects no tests. The suites build the valid
 and invalid external-consumer targets that the tests exercise. The ordinary job then
@@ -171,8 +175,10 @@ to find the broken result and refused message in the mutated services.
   both the expected graph and rejection of the reached missing key.
 - **Train.** Run the remaining pinned-tool unit cases on the integrated
   candidate when their subsystem changes. `pinnedTLCIsInstalled` and
-  `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. The suites below
-  give the selection by responsibility.
+  `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. A manual run of
+  ci.yml with `tlc_backed_tests` runs every one of them: its `tlc-backed` leg
+  runs SwiftTLATests and SwiftTLAGateTests with the pinned TLC installed. The
+  suites below give the selection by responsibility.
   - Wide arithmetic and process scheduling: `WideIntegerArithmeticTests` compares its graph with pinned TLC.
     Overflow itself is a Swift trap now and has no probe. `SystemSchedulingModelTests` checks the exported scheduling
     model with pinned TLC.
