@@ -2219,6 +2219,13 @@ package struct VisibleSymbols {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(atomCount: Int, chainOffsets: [Int], chainAtoms: [Int], moduleCount: Int, localOffsets: [Int], locals: [Int], edgeOffsets: [Int], edgeTargets: [Int], edgeChains: [Int], start: [Int], members: [Int], pairAtoms: [Int], pairSymbols: [Int], module: Int, local: Int, edge: Int, member: Int, fromEdge: Bool, value: Int, high: Int, low: Int, clash: Int) {
         self.atomCount = atomCount
         self.chainOffsets = chainOffsets
@@ -2263,7 +2270,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("ad6572a289bd24c599ce52c406c2d756bf3291e22e0be693d810908520f6cb01", _build, [])
+        return ("c5a1b97bbdce335bf53980a41fbcd8611ad0845d0dcb15e91035ac585aa05ce1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

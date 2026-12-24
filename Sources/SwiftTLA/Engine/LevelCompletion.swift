@@ -1289,6 +1289,13 @@ struct LevelCompletion {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, targets _field0: @escaping (_Source) throws -> [Int], firstWriter _field1: @escaping (_Source) throws -> [Int], returned _field2: @escaping (_Source) throws -> [Bool], failed _field3: @escaping (_Source) throws -> [Bool], published _field4: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, winner _field5: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, parent _field6: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, edges _field7: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, limited _field8: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1340,7 +1347,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("0699d3c7b0ddfd62129ae07e4a69f6ec5d4f8c04afb52ef0673bdac786ce7ef2", _build, [])
+        return ("edcef35e29327917dfb10322d8c7fb48a26fafe9e22a5976bcebc4d49167ee6d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

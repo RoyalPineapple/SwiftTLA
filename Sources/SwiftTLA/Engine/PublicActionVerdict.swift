@@ -1332,6 +1332,13 @@ package struct PublicActionVerdict {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, expectedKind _field0: @escaping (_Source) throws -> Kind, observedKind _field1: @escaping (_Source) throws -> Kind, payloadMatches _field2: @escaping (_Source) throws -> Bool, snapshotUnchanged _field3: @escaping (_Source) throws -> Bool, evaluated _field4: @escaping (_Source) throws -> Bool, verdict _field5: @escaping (_Source) throws -> Verdict,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1351,7 +1358,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("dde8291a6e87ea2b4d8cfca6e402fc66fbb5316200a96de31bcf0e8ae1a1673d", _build, [])
+        return ("2d5ae97804b3a5da95639dcefef3ce2215b4abc182a6ad4e78f3f01158256078", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

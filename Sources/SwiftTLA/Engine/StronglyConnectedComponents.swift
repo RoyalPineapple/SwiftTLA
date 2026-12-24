@@ -2214,6 +2214,13 @@ package struct StronglyConnectedComponents {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(count: Int, offsets: [Int], targets: [Int], index: [Int], lowlink: [Int], component: [Int], parent: [Int], cursor: [Int], stack: [Int], top: Int, discovered: Int, components: Int, root: Int, current: Int, candidate: Int) {
         self.count = count
         self.offsets = offsets
@@ -2251,7 +2258,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("c0ec1a495ae4629b0c868d4e0a324ed0d86f3cfeed41478334842ed6d73cae9c", _build, [])
+        return ("5ec349c7908e85beafa5a4366dddf68cb0f33d54c930642c66f6974fe0974004", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

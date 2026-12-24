@@ -1899,6 +1899,13 @@ package struct FairComponentVerdict {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], condition: Int, failing: Int, remaining: Set<Int>, verdict: Verdict) {
         self.nodeCount = nodeCount
         self.offsets = offsets
@@ -1932,7 +1939,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("2768a6878616b85dc4661a9906d9e3edc1df16ca938b5e3d129ca3b6bfade03a", _build, [])
+        return ("9a2ebfb393188040d87a9d7c2872036733304fdd062f7b31ae5967ffce96ade0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
