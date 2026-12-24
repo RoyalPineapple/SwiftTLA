@@ -11,6 +11,8 @@ struct ModelReader {
     let file: String
     var declarationOnly = false
     private(set) var refusals: [Refusal] = []
+    /// What an accepted model will do that its author may not mean, where it is.
+    private(set) var warnings: [Refusal] = []
     /// A declaration can resolve its own process even when its refinement
     /// target is in a different file. This never grants a model a success record.
     private(set) var resolvedProcesses: [Model.Process] = []
@@ -1623,10 +1625,18 @@ struct ModelReader {
         // is a step, and `NoQueueOverfill` reports it.
         // Every queue in this model's state, its own and its members', at any depth: the field it
         // is in, the path through records to it, and its room.
-        var rooms: [(field: FieldID, path: [Int], room: Int)] = localWires.map { ($0.field, [], $0.capacity) }
-        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
-            rooms += held.member.queues.map { (held.field, $0.path, $0.room) }
+        // `link` names the model a queue is a mailbox of, as the holder's code names it; an outbox, which only its
+        // member fills, has none.
+        var rooms: [(field: FieldID, path: [Int], room: Int, link: String?)] = localWires.map { wire in
+            (wire.field, [], wire.capacity, holding.owned[wire.role]?.queues?.inbox == wire.field ? wire.role : nil)
         }
+        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
+            rooms += held.member.queues.map { (held.field, $0.path, $0.room, $0.link.map { "\(held.name).\($0)" }) }
+        }
+        let linkSends = StrongFairness.linkSends(actions, rooms: rooms.map { ($0.field, $0.path, $0.link) },
+            calls: invocations + pendingCalls)
+        refusals += StrongFairness.refusals(actions, sends: linkSends, authored: steps, ownSteps: Set(resolvedProcesses.flatMap(\.steps)),
+            next: header.nextFairness, at: expressions)
         var admitted = actions
         if !rooms.isEmpty {
             do throws(Refusal) {
@@ -1664,24 +1674,56 @@ struct ModelReader {
                         return try .quantified(.allSatisfy, id, over: keys, body: condition, at: at)
                     }
                 }
+                // A step waits until every queue it may add to has room for the most it can add (Alex, 23 Dec
+                // 2026): the running actors reserve that room before the step runs, so the check counts the same.
+                // The front a step takes from a queue leaves first. A queue of copies, keyed by id, still checks what
+                // the step actually added, until copies get the same rule.
+                func roomFirst(_ list: Expr, most: Int, taken: Int, capacity: Int) throws(Refusal) -> Expr {
+                    try built(at) { () throws(Expr.Malformed) -> Expr in
+                        let count = try Expr.apply(.arrayCount, [list], at: at)
+                        let queued = taken == 0 ? count : try Expr.apply(.intSubtract, [count, .int(taken, at: at)], at: at)
+                        let empty = try Expr.apply(.equal, [queued, .int(0, at: at)], at: at)
+                        let fits = try Expr.apply(.intLessOrEqual,
+                            [try .apply(.intAdd, [queued, .int(most, at: at)], at: at), .int(capacity, at: at)], at: at)
+                        return try .apply(.or, [empty, fits], at: at)
+                    }
+                }
                 admitted = try actions.map { (action: Model.Action) throws(Refusal) -> Model.Action in
                     let changed = Stmt.assigned(in: action.body)
+                    let most = Stmt.mostMessages(in: action.body)
+                    let taken = Stmt.takes(in: action.body)
+                    var waits: [Stmt] = []
                     var before: [Stmt] = []
                     var checks: [Stmt] = []
-                    for (field, path, room) in rooms where changed.contains(field) {
+                    for (field, path, room, _) in rooms where changed.contains(field) {
                         let list = try queue(field, path)
+                        if case .array = list.type {
+                            let destination = MessageDestination.queue(field, path: path)
+                            if let adding = most[destination], adding > 0 {
+                                let check = try roomFirst(list, most: adding, taken: taken[destination] ?? 0, capacity: room)
+                                waits.append(.when(check, at))
+                                // Only an empty queue takes more than its room, and `NoQueueOverfill` then fails.
+                                if adding > room, path.isEmpty {
+                                    let link = fields[field.index].name.swift
+                                    warnings.append(Refusal(message: "`\(action.name.swift)` can add \(adding) messages to `\(link)`, "
+                                        + "which holds \(room): it runs only when `\(link)` is empty, and then overfills it.",
+                                        span: action.span))
+                                }
+                            }
+                            continue
+                        }
                         let id = scope.bind("\(fields[field.index].name.tla ?? fields[field.index].name.swift)_before", list.type, at: at)
                         before.append(.local(id, list, at))
                         let previous = Expr.local(id, list.type, at: at)
                         checks.append(.when(try checkRoom(list, previous: previous, capacity: room), at))
                     }
                     return .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
-                        body: before + action.body + checks, span: action.span,
+                        body: waits + before + action.body + checks, span: action.span,
                         fairnessProjection: action.fairnessProjection, result: action.result)
                 }
                 // The members' queues are held by their own carried claims.
                 var within: [Expr] = []
-                for (field, path, room) in rooms where path.isEmpty {
+                for (field, path, room, _) in rooms where path.isEmpty {
                     let list = try queue(field, path)
                     within.append(try checkRoom(list, previous: nil, capacity: room))
                 }
@@ -1733,6 +1775,9 @@ struct ModelReader {
             for group in promises where group.target == .excluding && !Set(group.actions).isSubset(of: eligible) {
                 throw Refusal(message: "Exclude only actions covered by fairness for each participant.", span: group.span)
             }
+            for group in promises where group.strong {
+                if let refusal = StrongFairness.refusal(group, actions: actions, sends: linkSends) { throw refusal }
+            }
         } catch { refusals.append(error) }
         checkHelpers()
         for name in scope.specializations.templates.keys.sorted() where scope.specializations.counts[name] == nil {
@@ -1775,7 +1820,7 @@ struct ModelReader {
             member.pendingCalls = pendingCalls
             member.queues = rooms.compactMap { room in
                 guard let position = member.positions[room.field.index] else { return nil }
-                return ([position] + room.path, room.room)
+                return ([position] + room.path, room.room, room.link)
             }
             // A model that holds members keeps no outputs in its state: what it says leaves it.
             guard !owned.isEmpty, let outputs = member.outputs else { return Read(model: model, member: member, claimIndices: claimIndices) }

@@ -532,6 +532,12 @@ An action has no fairness promise until you mark it. Weak fairness concerns
 steps that stay enabled. Strong fairness concerns steps that are enabled
 infinitely often.
 
+Linked models each run on their own actor. Their steps are weakly fair
+across actors: a step that stays possible runs. This rests on the
+executor's fairness, which the runtime assumes and does not check. Strong
+fairness holds only for a step whose chance to run depends on its own
+model. The last rule below says which steps that excludes.
+
 - The whole model: `@Fair` on the model struct, above `@TLAModel`, makes the
   whole next step weakly fair, like TLA+ `WF_vars(Next)`. `@Fair(.strong)`
   makes it strongly fair.
@@ -549,6 +555,12 @@ infinitely often.
   `preserving:`, a rule quantified over a method parameter, a projection
   that is not one model property, or a selectable profile
   (`.excluding([...])`).
+- Strong fairness is refused for a step that can send to another model's
+  mailbox (a `$member.send` or an awaited linked call), whether the mark is
+  on the step's action, its process, the model or a `.strong` rule. Such a
+  step also waits for room in that mailbox, and another sender can take the
+  room each time it frees. So the step is only weakly fair. Use `@Fair`.
+  Sending your own outputs to your holder is fine.
 
 The compiler rejects a `fairness:` argument on `@Action` or `@Process`. It
 also rejects a `@Fairness` property that only restates the fairness of the

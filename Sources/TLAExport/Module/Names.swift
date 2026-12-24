@@ -54,6 +54,8 @@ struct Names {
     let terminating: TLAName
     /// `NoUnacceptedMessage`: the receiver of each nonempty queue can take its front message.
     let unaccepted: TLAName
+    /// `NoStuckMailbox`: while a queue holds a message, some step can run.
+    let stuck: TLAName
     /// Every name the module declares at its top level.
     let declared: Set<String>
 
@@ -279,6 +281,7 @@ struct Names {
         typeInvariant = own("TypeOK")
         terminating = own("Terminating")
         unaccepted = own("NoUnacceptedMessage")
+        stuck = own("NoStuckMailbox")
         position = own("i")
         refinementTargets = refinements.map { own($0.text + "_target") }
         refinementStates = refinements.map { own($0.text + "_state") }
