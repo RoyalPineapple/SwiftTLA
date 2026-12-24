@@ -140,10 +140,24 @@ struct ComposedRun<Machine: StateMachine> {
     var verdict: String?
     var trace: [Machine.Snapshot] = []
     var violated: [Machine.Property] = []
+    /// What exploring found: each finding's arrival and the invariants it broke, each one's trace to its arrival,
+    /// and the trace to each stop reported.
+    var findings: Findings?
+    var findingArrivals: [Machine.Snapshot] = []
+    var findingClaims: [[Machine.Property]] = []
+    var findingTraces: [Int: [Machine.Snapshot]] = [:]
+    var stopTraces: [Int: [Machine.Snapshot]] = [:]
+    /// Every invariant some finding broke.
+    var broken: Set<Machine.Property> { Set(findingClaims.joined()) }
     /// The goals some state met, and whether the search went through every state.
     var goals: GoalReport?
     /// Each temporal claim's result, once the graph is judged.
     var temporal: [Machine.Property: TemporalStatus] = [:]
+    /// For each broken temporal claim with a behavior inside the graph: the path, then the loop (empty for a broken
+    /// `always` outside any conditional).
+    var temporalTraces: [Machine.Property: Trace] = [:]
+    /// The graph the temporal claims were judged on.
+    var temporalGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
 
     /// `identify` gives a state's identity under the check's view, at a level; without one, a state is its snapshot.
     /// `freeze` names the fields a global freeze watches and the value that freezes them.
@@ -228,7 +242,8 @@ struct ComposedRun<Machine: StateMachine> {
         // Today's checker looks for a shorter stop only in linked models with deadlock checked and no freeze.
         let shorterStops = checkDeadlock && freeze == nil && Machine.self is any LinkedProvider.Type
         var checker = try SwiftTLA.Checker.Machine.makeMachine(configuration: .init(budget: budget,
-            goals: Machine.reachabilityProperties.count, usesView: identify != nil, frozenFields: watched.count,
+            goals: Machine.reachabilityProperties.count, invariants: Machine.invariantProperties.count,
+            usesView: identify != nil, frozenFields: watched.count,
             shorterStops: shorterStops, temporalClaims: temporalClaims))
         // An arrival and the action that made it (none for an initial state).
         var arrivalActions: [Machine.Action?] = []
@@ -239,12 +254,14 @@ struct ComposedRun<Machine: StateMachine> {
         var level = 1
         var expanding = 0
         var lastViolation: [Machine.Property] = []
-        var stuck = false
+        let invariantOrder = Machine.invariantProperties
+        var lastArrival: Machine.Snapshot?
         // DIRECT=1 drives the author's struct in place (`_LinkedModel`), as an actor of the one runtime would: apply
         // the input, then take turns until none runs. Otherwise every send goes through the generated machine.
         let direct = ProcessInfo.processInfo.environment["DIRECT"] != nil
         var model = SwiftTLA.Checker(budget: budget, goals: Machine.reachabilityProperties.count,
-                                     usesView: identify != nil, frozenFields: watched.count, shorterStops: shorterStops,
+                                     invariants: invariantOrder.count, usesView: identify != nil,
+                                     frozenFields: watched.count, shorterStops: shorterStops,
                                      temporalClaims: temporalClaims)
         func send(_ action: SwiftTLA.Checker.Machine.Action) throws {
             sends += 1
@@ -282,7 +299,6 @@ struct ComposedRun<Machine: StateMachine> {
                     let source = stored[expanding - 1]
                     let withMoves = try stops(source, hasSuccessor: true)
                     let without = try stops(source, hasSuccessor: false)
-                    stuck = withMoves || without
                     try send(.expanded(stoppedWithMoves: withMoves, stoppedWithout: without))
                 }
             } else {
@@ -316,17 +332,11 @@ struct ComposedRun<Machine: StateMachine> {
             case .expand(let id):
                 let state = id.number
                 expanding = state
-                stuck = false
                 level = levels[state - 1] + 1
                 let successors = try stored[state - 1].successors()
                 arrivals = successors.map(\.machine)
                 arrivalActions = successors.map(\.action)
                 try nextArrival()
-            case .checkStop(let id):
-                // The same test as a deadlock at expansion: no move at all, and the model is stopped there.
-                let source = stored[id.number - 1]
-                stuck = try source.successors().isEmpty && stops(source, hasSuccessor: false)
-                try send(.stop(found: stuck))
             case .checkConstraint: try send(.constraint(holds: try current!.satisfiesStateConstraint()))
             case .lookUpIdentity:
                 // A view can make the arrival the same state as one stored with a different snapshot: it moved.
@@ -345,6 +355,7 @@ struct ComposedRun<Machine: StateMachine> {
                 try send(.probed)
             case .fairness(let graph):
                 explored = graph
+                temporalGraph = graph
                 searchingLoops = true
                 let count = promises.count
                 var takes = Array(repeating: false, count: graph.targets.count * count)
@@ -372,14 +383,32 @@ struct ComposedRun<Machine: StateMachine> {
                 var list: [TemporalPart] = []
                 _ = try parts(of: conditions[property]!, over: explored, into: &list)
                 try send(.answered(claim: TemporalClaim(parts: list, brokenOutside: brokenOutside.contains(property))))
-            case .temporalVerdict(let claim, let status):
+            case .temporalVerdict(let claim, let status, let trace):
                 temporal[temporalOrder[claim.number - 1]] = status
+                if status == .violated && !trace.path.isEmpty {
+                    temporalTraces[temporalOrder[claim.number - 1]] = trace
+                }
             case .reachability:
                 let met = try current!.matchedReachabilityProperties(checking: properties)
                 try send(.observedGoals(found: GoalSet(members: Machine.reachabilityProperties.map(met.contains))))
             case .invariants:
                 lastViolation = try current!.violatedInvariants(checking: properties, atLevel: level)
-                try send(.safety(violation: !lastViolation.isEmpty))
+                lastArrival = current!.snapshot
+                try send(.safety(broken: InvariantSet(members: invariantOrder.map(lastViolation.contains))))
+            case .found:
+                // Said after the arrival's fate, so the arrival is the one whose invariants were asked last.
+                findingArrivals.append(lastArrival!)
+                findingClaims.append(lastViolation)
+            case .findings(let found):
+                findings = found
+                // A finding at an initial arrival has no path: its trace is the arrival alone.
+                for number in 1..<found.sources.count + 1 where found.sources[number - 1] == 0 {
+                    findingTraces[number] = [findingArrivals[number - 1]]
+                }
+            case .finding(let number, let path):
+                findingTraces[number] = path.path.map { stored[$0 - 1].snapshot } + [findingArrivals[number - 1]]
+            case .stopped(let at, let path):
+                stopTraces[at.number] = path.path.map { stored[$0 - 1].snapshot }
             case .admitted(let id):
                 let state = id.number
                 stored.append(current!)
@@ -403,13 +432,13 @@ struct ComposedRun<Machine: StateMachine> {
                 try send(.stepped(taken: try stored[from.number - 1].successors().contains {
                     $0.machine.snapshot == target
                 }))
-            case .verdict(.broken(let found), _) where stuck:
+            case .verdict(.broken, _) where findings!.lead == 0:
                 verdict = "deadlock"
-                trace = found.path.map { stored[$0 - 1].snapshot }
-            case .verdict(.broken(let found), _):
+                trace = stopTraces[findings!.leadStop]!
+            case .verdict(.broken, _):
                 verdict = "broken"
-                trace = found.path.map { stored[$0 - 1].snapshot } + [current!.snapshot]
-                violated = lastViolation
+                trace = findingTraces[findings!.lead]!
+                violated = findingClaims[findings!.lead - 1]
             case .verdict(.holds, _): verdict = "holds"
             case .verdict(.undecided, _): verdict = "undecided"
             case .noInitialStates: verdict = "no initial states"
@@ -613,7 +642,7 @@ enum SelfCheck {
                 for frozenFields in [0, 1] {
                     typealias Machine = SwiftTLA.Checker.Machine
                     let machines = try Machine.initialMachines(configuration: .init(budget: budget, goals: 1,
-                        usesView: false, frozenFields: frozenFields, shorterStops: frozenFields == 1,
+                        invariants: 1, usesView: false, frozenFields: frozenFields, shorterStops: frozenFields == 1,
                         temporalClaims: temporalClaims ? 1 : 0))
                     let found = try todaysCheck(machines, checking: .init(properties: Set(Machine.Property.allCases),
                         checkDeadlock: false), budget: 2_000_000)

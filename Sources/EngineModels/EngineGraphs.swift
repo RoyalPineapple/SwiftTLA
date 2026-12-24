@@ -37,6 +37,27 @@ package struct GoalSet: Hashable, Sendable {
     package let members: [Bool]
 }
 
+/// Some invariants of the author's model, numbered from one in the order the check names them:
+/// `members[i - 1]` says whether invariant `i` is in the set.
+@TLAShared
+package struct InvariantSet: Hashable, Sendable {
+    package let members: [Bool]
+}
+
+/// What exploring found that breaks a claim. A finding is an arrival that first broke one or more invariants,
+/// numbered from one in the order found; `sources[k - 1]` is the state it came from, zero for an initial arrival.
+/// `firstBreaks[i - 1]` is the finding that first broke invariant `i`, zero for none. `stop` is the first state the
+/// model stops in, zero for none. `lead` and `leadStop` are what a check that ends at its first finding reports: a
+/// finding's number, or else the state of a stop, zero for neither.
+@TLAShared
+package struct Findings: Hashable, Sendable {
+    package let sources: [Int]
+    package let firstBreaks: [Int]
+    package let stop: Int
+    package let lead: Int
+    package let leadStop: Int
+}
+
 /// Some of the fields a global freeze watches, numbered from one in the order the check names them:
 /// `members[f - 1]` says whether field `f` is in the set.
 @TLAShared

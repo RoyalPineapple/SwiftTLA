@@ -61,6 +61,37 @@ package struct GoalSet: Hashable, Sendable {
     }
 }
 
+/// Some invariants of the author's model, numbered from one in the order the check names them:
+/// `members[i - 1]` says whether invariant `i` is in the set.
+package struct InvariantSet: Hashable, Sendable {
+    package let members: [Bool]
+
+    package static let _tlaSource: Swift.String = "struct InvariantSet: Hashable, Sendable {\n    package let members: [Bool]\n}"
+
+    package static func expression(`members` _field0: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
+        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "members", value: _field0.stateExpr)])))
+    }
+}
+
+/// What exploring found that breaks a claim. A finding is an arrival that first broke one or more invariants,
+/// numbered from one in the order found; `sources[k - 1]` is the state it came from, zero for an initial arrival.
+/// `firstBreaks[i - 1]` is the finding that first broke invariant `i`, zero for none. `stop` is the first state the
+/// model stops in, zero for none. `lead` and `leadStop` are what a check that ends at its first finding reports: a
+/// finding's number, or else the state of a stop, zero for neither.
+package struct Findings: Hashable, Sendable {
+    package let sources: [Int]
+    package let firstBreaks: [Int]
+    package let stop: Int
+    package let lead: Int
+    package let leadStop: Int
+
+    package static let _tlaSource: Swift.String = "struct Findings: Hashable, Sendable {\n    package let sources: [Int]\n    package let firstBreaks: [Int]\n    package let stop: Int\n    package let lead: Int\n    package let leadStop: Int\n}"
+
+    package static func expression(`sources` _field0: some SwiftTLA.TypedExpression<[Int]>, `firstBreaks` _field1: some SwiftTLA.TypedExpression<[Int]>, `stop` _field2: some SwiftTLA.TypedExpression<Int>, `lead` _field3: some SwiftTLA.TypedExpression<Int>, `leadStop` _field4: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
+        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "sources", value: _field0.stateExpr), .init(name: "firstBreaks", value: _field1.stateExpr), .init(name: "stop", value: _field2.stateExpr), .init(name: "lead", value: _field3.stateExpr), .init(name: "leadStop", value: _field4.stateExpr)])))
+    }
+}
+
 /// Some of the fields a global freeze watches, numbered from one in the order the check names them:
 /// `members[f - 1]` says whether field `f` is in the set.
 package struct FieldSet: Hashable, Sendable {
@@ -578,6 +609,156 @@ extension GoalSet: SwiftTLA.TLAValueType {
 extension GoalSet: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "GoalSet"
+    }
+    package static var tlaLinkage: SwiftTLA.TLALinkage {
+        .source(_tlaSource)
+    }
+}
+
+extension InvariantSet: SwiftTLA._GeneratedRecordValue {
+    package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    SwiftTLA._formalValuesEqual(lhs.`members`, rhs.`members`)
+    }
+    package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.record(namesWord: 0x4346f184312dae8f, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`members`, into: &hasher)
+    }
+    package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _formallyEqual(lhs, rhs)
+    }
+    package static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        _formalHash(value, into: &hasher)
+    }
+    package static var _formalKind: SwiftTLA._FormalKind {
+        .record(namesWord: 0x4346f184312dae8f)
+    }
+    package static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+        if keyPath == \Self.`members` {
+        return "members"
+    }
+        return nil
+    }
+    package static var defaultValue: Self {
+        Self(members: Self._formalRecordDefault(for: \Self.`members`))
+    }
+    package static var formalValueShape: SwiftTLA.FormalValueShape {
+        .record([.init(name: "members", shape: Self._formalRecordShape(for: \Self.`members`))])
+    }
+    package var tlaValue: SwiftTLA.TLAValue {
+        .record(SwiftTLA.TLARecord([.init("members", self.`members`.tlaValue)]))
+    }
+    package init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue,
+    record.fields.count == 1,
+    record.fields[0].name.utf8.elementsEqual("members".utf8),
+    let raw0 = record.value(named: "members"), let value0 = Self._formalRecordValue(raw0, for: \Self.`members`) else {
+        return nil
+    }
+        self.init(members: value0)
+    }
+    package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs.`members` == rhs.`members`
+    }
+    package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(`members`)
+    }
+}
+
+extension InvariantSet: SwiftTLA.TLAValueType {
+}
+
+extension InvariantSet: SwiftTLA.TLALinked {
+    package static var tlaSwiftName: Swift.String {
+        "InvariantSet"
+    }
+    package static var tlaLinkage: SwiftTLA.TLALinkage {
+        .source(_tlaSource)
+    }
+}
+
+extension Findings: SwiftTLA._GeneratedRecordValue {
+    package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    SwiftTLA._formalValuesEqual(lhs.`sources`, rhs.`sources`) && SwiftTLA._formalValuesEqual(lhs.`firstBreaks`, rhs.`firstBreaks`) && SwiftTLA._formalValuesEqual(lhs.`stop`, rhs.`stop`) && SwiftTLA._formalValuesEqual(lhs.`lead`, rhs.`lead`) && SwiftTLA._formalValuesEqual(lhs.`leadStop`, rhs.`leadStop`)
+    }
+    package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.record(namesWord: 0x8aee9c1de0907af3, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`firstBreaks`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`lead`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`leadStop`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`sources`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`stop`, into: &hasher)
+    }
+    package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _formallyEqual(lhs, rhs)
+    }
+    package static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        _formalHash(value, into: &hasher)
+    }
+    package static var _formalKind: SwiftTLA._FormalKind {
+        .record(namesWord: 0x8aee9c1de0907af3)
+    }
+    package static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+        if keyPath == \Self.`sources` {
+        return "sources"
+    }
+    if keyPath == \Self.`firstBreaks` {
+        return "firstBreaks"
+    }
+    if keyPath == \Self.`stop` {
+        return "stop"
+    }
+    if keyPath == \Self.`lead` {
+        return "lead"
+    }
+    if keyPath == \Self.`leadStop` {
+        return "leadStop"
+    }
+        return nil
+    }
+    package static var defaultValue: Self {
+        Self(sources: Self._formalRecordDefault(for: \Self.`sources`), firstBreaks: Self._formalRecordDefault(for: \Self.`firstBreaks`), stop: Self._formalRecordDefault(for: \Self.`stop`), lead: Self._formalRecordDefault(for: \Self.`lead`), leadStop: Self._formalRecordDefault(for: \Self.`leadStop`))
+    }
+    package static var formalValueShape: SwiftTLA.FormalValueShape {
+        .record([.init(name: "sources", shape: Self._formalRecordShape(for: \Self.`sources`)), .init(name: "firstBreaks", shape: Self._formalRecordShape(for: \Self.`firstBreaks`)), .init(name: "stop", shape: Self._formalRecordShape(for: \Self.`stop`)), .init(name: "lead", shape: Self._formalRecordShape(for: \Self.`lead`)), .init(name: "leadStop", shape: Self._formalRecordShape(for: \Self.`leadStop`))])
+    }
+    package var tlaValue: SwiftTLA.TLAValue {
+        .record(SwiftTLA.TLARecord([.init("sources", self.`sources`.tlaValue), .init("firstBreaks", self.`firstBreaks`.tlaValue), .init("stop", self.`stop`.tlaValue), .init("lead", self.`lead`.tlaValue), .init("leadStop", self.`leadStop`.tlaValue)]))
+    }
+    package init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue,
+    record.fields.count == 5,
+    record.fields[0].name.utf8.elementsEqual("firstBreaks".utf8),
+    record.fields[1].name.utf8.elementsEqual("lead".utf8),
+    record.fields[2].name.utf8.elementsEqual("leadStop".utf8),
+    record.fields[3].name.utf8.elementsEqual("sources".utf8),
+    record.fields[4].name.utf8.elementsEqual("stop".utf8),
+    let raw0 = record.value(named: "sources"), let value0 = Self._formalRecordValue(raw0, for: \Self.`sources`),
+    let raw1 = record.value(named: "firstBreaks"), let value1 = Self._formalRecordValue(raw1, for: \Self.`firstBreaks`),
+    let raw2 = record.value(named: "stop"), let value2 = Self._formalRecordValue(raw2, for: \Self.`stop`),
+    let raw3 = record.value(named: "lead"), let value3 = Self._formalRecordValue(raw3, for: \Self.`lead`),
+    let raw4 = record.value(named: "leadStop"), let value4 = Self._formalRecordValue(raw4, for: \Self.`leadStop`) else {
+        return nil
+    }
+        self.init(sources: value0, firstBreaks: value1, stop: value2, lead: value3, leadStop: value4)
+    }
+    package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs.`sources` == rhs.`sources` && lhs.`firstBreaks` == rhs.`firstBreaks` && lhs.`stop` == rhs.`stop` && lhs.`lead` == rhs.`lead` && lhs.`leadStop` == rhs.`leadStop`
+    }
+    package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(`sources`)
+    hasher.combine(`firstBreaks`)
+    hasher.combine(`stop`)
+    hasher.combine(`lead`)
+    hasher.combine(`leadStop`)
+    }
+}
+
+extension Findings: SwiftTLA.TLAValueType {
+}
+
+extension Findings: SwiftTLA.TLALinked {
+    package static var tlaSwiftName: Swift.String {
+        "Findings"
     }
     package static var tlaLinkage: SwiftTLA.TLALinkage {
         .source(_tlaSource)
