@@ -13,10 +13,36 @@ import SwiftTLA
 struct ReductionStorage: LinkedReductionStore {
     @TaskLocal static var overrideRoot: URL?
 
-    /// The store under the working directory's `.build`, or nil when there is none: the check then keeps its classes
-    /// in memory and creates no build directory.
+    /// The store under the build directory that holds the running test binary, or else under the working directory's
+    /// `.build`, or nil when there is neither: the check then keeps its classes in memory and creates no build
+    /// directory. A build with `--scratch-path` elsewhere keeps its store beside its products, wherever the test runs.
     static var local: Self? {
-        local(in: URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true))
+        local(image: loadedImage, in: URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true))
+    }
+
+    /// The store in the nearest `.build` folder above `image`, or else the one `local(in:)` finds.
+    static func local(image: URL?, in directory: URL) -> Self? {
+        if let overrideRoot { return Self(root: overrideRoot) }
+        var folder = image?.deletingLastPathComponent()
+        while let current = folder, current.path != "/", !current.path.isEmpty {
+            if current.lastPathComponent == ".build" {
+                return Self(root: current.appendingPathComponent("swifttla/reductions", isDirectory: true))
+            }
+            folder = current.deletingLastPathComponent()
+        }
+        return local(in: directory)
+    }
+
+    /// The file of the binary that holds this code: on Apple platforms the loaded test bundle (the process is a
+    /// test runner), elsewhere the test executable.
+    private static var loadedImage: URL? {
+        #if canImport(Darwin)
+        var info = Dl_info()
+        guard dladdr(#dsohandle, &info) != 0, let name = info.dli_fname else { return nil }
+        return URL(fileURLWithPath: String(cString: name))
+        #else
+        return Bundle.main.executableURL
+        #endif
     }
 
     static func local(in directory: URL) -> Self? {
