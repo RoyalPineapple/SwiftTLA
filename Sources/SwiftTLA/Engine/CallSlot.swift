@@ -73,7 +73,7 @@ struct CallSlot {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
         public typealias State = CallSlot.State
         public typealias Action = CallSlot.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -796,26 +796,13 @@ struct CallSlot {
             Self(execution: Snapshot(state: State(site: _model.site, answered: _model.answered, won: _model.won)))
         }
         @_documentation(visibility: internal)
-        public func _heldLoaded() throws -> CallSlot {
-            try _systemModel()
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTakeOutputs(_ _model: inout CallSlot) -> [Output] {
-            []
-        }
-        @_documentation(visibility: internal)
-        public static func _heldSaid(_ _model: CallSlot) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+                                     loaded: try _systemModel(), store: {
+                    Self._heldMachine($0)
+                }, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -835,14 +822,6 @@ struct CallSlot {
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
-        }
-        @_documentation(visibility: internal)
-        public static func _heldIsQuiet(_ _model: CallSlot) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
-                return false
-            }
-            return true
         }
         private static func _heldStep(
             _ _model: inout CallSlot,
@@ -926,7 +905,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("dcc63fd74714e0a819be3eef7028b2ff2c6488e7dc5aca00230f4bfed5ff81b7", _build, [])
+        return ("8a3cd04bc90980086de66b7feae667f15f292d23e8e99537c741ca2ef98fe7b7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

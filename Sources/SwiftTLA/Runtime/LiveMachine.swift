@@ -52,11 +52,12 @@ public protocol LiveMachine: StateMachine {
     /// runs in place makes no request.
     @_documentation(visibility: internal)
     mutating func _liveTakeInPlace(_ number: Int) throws -> Bool?
-    /// Runs the input `action`, if any, and the inside steps after it on the author's struct (`_runHeld`). False, with
-    /// nothing changed, when the model does not run that way or the input does not run in place.
+    /// Runs the input `action`, if any, and the inside steps after it on the author's struct, through the one model
+    /// protocol (`_runOnModel`). False, with nothing changed, when the model does not run that way or the input does not
+    /// run in place.
     @_documentation(visibility: internal)
-    mutating func _liveRunHeld(_ action: Action?, everyStep: Bool, committed: inout Int,
-                               deliver: ([Output], Self) throws -> Void) throws -> Bool
+    mutating func _liveRunOnModel(_ action: Action?, everyStep: Bool, committed: inout Int,
+                                  deliver: ([Output], Self) throws -> Void) throws -> Bool
     /// Runs the input `action` and the inside steps after it on the author's struct, when the model runs so
     /// (`DirectRun`), handing each step's outputs to `deliver` with the machine after it.
     @_documentation(visibility: internal)
@@ -203,12 +204,12 @@ struct MachineRun<Machine: LiveMachine> {
         var step: Taken?
         // A model whose members are all `@Owned` runs on its own struct (`DirectRun`), and hands the run back when a
         // step it cannot take in place could be next.
-        // A model that runs on its own struct (`_runHeld`) takes the whole run there.
+        // A model that runs on its own struct (`_runOnModel`) takes the whole run there.
         // A run without a picker, as the checker runs its engine models, must see an ambiguous step, so it goes the
         // other way.
         if held.isEmpty, picker != nil,
            try ChoicePicker.$current.withValue(picker, operation: {
-               try machine._liveRunHeld(input, everyStep: false, committed: &committed, deliver: deliver)
+               try machine._liveRunOnModel(input, everyStep: false, committed: &committed, deliver: deliver)
            }) { return }
         var direct: DirectRunOutcome?
         if let input, held.isEmpty {
@@ -293,8 +294,8 @@ extension LiveMachine {
 
     /// A machine that runs every step through its machine.
     @_documentation(visibility: internal)
-    public mutating func _liveRunHeld(_: Action?, everyStep _: Bool, committed _: inout Int,
-                                      deliver _: ([Output], Self) throws -> Void) throws -> Bool {
+    public mutating func _liveRunOnModel(_: Action?, everyStep _: Bool, committed _: inout Int,
+                                         deliver _: ([Output], Self) throws -> Void) throws -> Bool {
         false
     }
 

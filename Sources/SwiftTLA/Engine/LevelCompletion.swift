@@ -141,7 +141,7 @@ struct LevelCompletion {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
         public typealias State = LevelCompletion.State
         public typealias Action = LevelCompletion.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -1055,26 +1055,13 @@ struct LevelCompletion {
             Self(execution: Snapshot(state: State(targets: _model.targets, firstWriter: _model.firstWriter, returned: _model.returned, failed: _model.failed, published: _model.published, winner: _model.winner, parent: _model.parent, edges: _model.edges, limited: _model.limited)))
         }
         @_documentation(visibility: internal)
-        public func _heldLoaded() throws -> LevelCompletion {
-            try _systemModel()
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTakeOutputs(_ _model: inout LevelCompletion) -> [Output] {
-            []
-        }
-        @_documentation(visibility: internal)
-        public static func _heldSaid(_ _model: LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+                                     loaded: try _systemModel(), store: {
+                    Self._heldMachine($0)
+                }, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1112,14 +1099,6 @@ struct LevelCompletion {
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
-        }
-        @_documentation(visibility: internal)
-        public static func _heldIsQuiet(_ _model: LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
-                return false
-            }
-            return true
         }
         private static func _heldStep(
             _ _model: inout LevelCompletion,
@@ -1364,7 +1343,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("5280906af3112acf3aee33d014d3c8c237681c5087d196e29a3109e40f6c549b", _build, [])
+        return ("9061650c15bf42c1f0bb729c297352ea2a4386292b8f37e64ba1607526502671", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
