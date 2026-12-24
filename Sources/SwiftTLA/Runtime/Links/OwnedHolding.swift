@@ -48,18 +48,22 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
     /// Takes inside step `turn` on `model`: the model after it and what left it, or nil, with `model` unchanged, when
     /// the step can't run. A step with several outcomes takes the run's pick (`ChoicePicker`).
     public static func take(_ turn: Int, on model: inout Spec.Model) -> [Spec.Output]? {
-        step(&model) { try $0._systemInsideSteps(turn).map { ($0.member, $0.requests) } }
+        step(&model, turn: true) { try $0._systemInsideSteps(turn).map { ($0.member, $0.requests) } }
     }
 
     /// Takes `input` on `model`, as a message the model is sent: it does not wait for the model's own turns.
     public static func apply(_ input: Spec.Action, on model: inout Spec.Model) -> [Spec.Output]? {
-        step(&model) { try $0._systemSteps(for: input).map { ($0.member, $0.requests) } }
+        step(&model, turn: false) { try $0._systemSteps(for: input).map { ($0.member, $0.requests) } }
     }
 
     private static func step(
-        _ model: inout Spec.Model, _ outcomes: (Machine) throws -> [(Machine, [TransitionEffectObservation])]
+        _ model: inout Spec.Model, turn: Bool, _ outcomes: (Machine) throws -> [(Machine, [TransitionEffectObservation])]
     ) -> [Spec.Output]? {
-        guard let machine = try? machine(model), let found = try? outcomes(machine), !found.isEmpty else { return nil }
+        guard let machine = try? machine(model), var found = try? outcomes(machine) else { return nil }
+        // A turn that changes nothing and says nothing, such as a finished process's, is no step: the check sees no
+        // move there either. An input that changes nothing was still taken.
+        if turn { found.removeAll { $0.1.isEmpty && $0.0.snapshot == machine.snapshot } }
+        guard !found.isEmpty else { return nil }
         let (after, requests) = found[_heldPick(below: found.count)]
         guard let next = try? after._systemModel(), let said = try? requests.map(Spec.output) else { return nil }
         model = next

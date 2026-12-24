@@ -33,9 +33,10 @@ extension SwiftBackend {
     ) throws -> [DeclSyntax] {
         let queries = SystemQueries(system, host: host, model: model, own: own)
         let calls = own?.calledOperations ?? [:]
-        let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls,
-                                      inPlace: own?.surface.authoredStruct?.inPlaceSteps ?? [])
-            + linkedModelSource(system, host: host.name.text, inPlace: own?.surface.authoredStruct?.inPlaceSteps ?? [])
+        // An own action that reaches a member whose `@Outputs(of:)` method can refuse is not in place (`refusingOutputs`).
+        let inPlace = (own?.surface.authoredStruct?.inPlaceSteps ?? []).subtracting(actions(reaching: refusingOutputs(system), in: host))
+        let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls, inPlace: inPlace)
+            + linkedModelSource(system, host: host.name.text, inPlace: inPlace)
             + linkedHolderSource(system, host: host, own: own)
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember else {
@@ -547,23 +548,33 @@ extension SwiftBackend {
                 """
             }
             // What the member said is on the member, typed: each goes to the author's method as it is.
+            let outbox = "_\(member.handle)._swiftTLAOutputs"
+            let take = """
+                SwiftTLA._observeTakenOutput(_output, of: \(outbox), requester: _\(member.handle)._swiftTLARequester)
+                do {
+                    try SwiftTLA._authoredStep(\(name(handler.method))(_output))
+                } catch {
+                    SwiftTLA._failOwnedOutputs(error)
+                }
+                """
             return """
-            // The outbox is moved out, not copied, so emptying it allocates nothing, and its buffer goes back to the
-            // member for its next step unless the method made the member say more.
+            // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
+            // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
+            // next step unless the method made the member say more.
             private mutating func _swiftTLATakeOutputs_\(member.handle)() {
-                guard !_\(member.handle)._swiftTLAOutputs._said.isEmpty else { return }
-                var _said = _\(member.handle)._swiftTLAOutputs._said
-                _\(member.handle)._swiftTLAOutputs._said = []
+                guard !\(outbox)._said.isEmpty else { return }
+                if \(outbox)._said.count == 1 {
+                    let _output = \(outbox)._said.removeLast()
+                    \(take)
+                    return
+                }
+                var _said = \(outbox)._said
+                \(outbox)._said = []
                 for _output in _said {
-                    SwiftTLA._observeTakenOutput(_output, of: _\(member.handle)._swiftTLAOutputs, requester: _\(member.handle)._swiftTLARequester)
-                    do {
-                        try SwiftTLA._authoredStep(\(name(handler.method))(_output))
-                    } catch {
-                        SwiftTLA._failOwnedOutputs(error)
-                    }
+                    \(take)
                 }
                 _said.removeAll(keepingCapacity: true)
-                if _\(member.handle)._swiftTLAOutputs._said.isEmpty { _\(member.handle)._swiftTLAOutputs._said = _said }
+                if \(outbox)._said.isEmpty { \(outbox)._said = _said }
             }
             """
         }.joined(separator: "\n")
@@ -830,6 +841,40 @@ extension SwiftBackend {
 }
 
 extension SwiftBackend {
+    /// The members whose `@Outputs(of:)` method can refuse: a `try` in it (`#when`, `#oneOf`, a call into a member). The
+    /// gate reads that refusal as coming before the member's step, so the step is not enabled; in Swift the member runs
+    /// and writes first and the method refuses after it. So a turn of such a member, and an own action that reaches
+    /// it, do not run in place: they run on the system machine, which takes the step as the check does.
+    static func refusingOutputs(_ system: WiredSystemSyntax.System) -> Set<String> {
+        Set(system.handlers.filter { handler in
+            handler.declaration.body?.tokens(viewMode: .sourceAccurate).contains { $0.tokenKind == .keyword(.try) } ?? true
+        }.map(\.memberHandle))
+    }
+
+    /// The methods of `host` that name one of `members`, directly or through the struct's other methods.
+    static func actions(reaching members: Set<String>, in host: StructDeclSyntax) -> Set<String> {
+        guard !members.isEmpty else { return [] }
+        let methods = Dictionary(grouping: host.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }) { $0.name.text }
+        var names: Set<String> = [], calls: [String: Set<String>] = [:]
+        for (name, bodies) in methods {
+            for function in bodies {
+                guard let body = function.body else { continue }
+                for token in body.tokens(viewMode: .sourceAccurate) {
+                    guard case .identifier(let text) = token.tokenKind else { continue }
+                    if members.contains(text) || (text.hasPrefix("_") && members.contains(String(text.dropFirst()))) { names.insert(name) }
+                    if methods[text] != nil { calls[name, default: []].insert(text) }
+                }
+            }
+        }
+        return Set(methods.keys.filter { name in
+            var reached: Set<String> = [name], pending = [name]
+            while let next = pending.popLast() {
+                for callee in calls[next] ?? [] where reached.insert(callee).inserted { pending.append(callee) }
+            }
+            return !reached.isDisjoint(with: names)
+        })
+    }
+
     /// How a running model with only `@Owned` members runs without the system machine (`SystemSpecification._direct`):
     /// its own actions and its members' process turns are the author's methods, called on the author's struct the run
     /// holds. A member turn goes through the member's property, whose accessor hands the turn's outputs to the model's
@@ -850,7 +895,8 @@ extension SwiftBackend {
         let performs = actions.filter(inPlace.contains).map { action in
             "case .\(name(action)): try perform(_action, moving: movedChecks(of: _action).count, on: &_model)\nreturn true"
         } + (actions.allSatisfy(inPlace.contains) ? [] : ["default: return false"])
-        let turns = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
+        let refusing = refusingOutputs(system)
+        let turns = boxes.enumerated().filter { $0.element.handle != ownRole && !refusing.contains($0.element.handle) }.map { position, member in
             "case \(position): return try \(member.machine)._authoredTurn(_number, on: &_model.\(name(member.handle)))"
         }
         return """
@@ -891,7 +937,10 @@ extension SwiftBackend {
         let specification = systemSpecificationName
         // Box 0 is the model's own part when it has one; its process turns are not in place yet.
         let first = system.own == nil ? 0 : 1
-        let owned = system.members.enumerated().filter { !$0.element.isLinked && !$0.element.isCopies }
+        let refusing = refusingOutputs(system)
+        let owned = system.members.enumerated().filter {
+            !$0.element.isLinked && !$0.element.isCopies && !refusing.contains($0.element.handle)
+        }
         let take = owned.map { offset, member in
             "case \(first + offset): return try \(member.typeName).Machine._authoredTurn(_turn.turn, on: &self.\(name(member.handle)))"
         }
