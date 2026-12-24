@@ -3238,7 +3238,7 @@
       "path": "specifications/ewd687a",
       "name": "EWD687a: Detecting Termination in Distributed Computations",
       "audit": "Counters locally compared",
-      "gap": "Counters has exact local parity. Hosted admission, the animation configuration, and disposition of the remaining modules are open.",
+      "gap": "Counters runs the published MCEWD687a configuration unchanged. Hosted admission, the animation configuration, and disposition of the remaining modules are open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -3272,7 +3272,7 @@
         {
           "path": "specifications/ewd687a/MCEWD687a.tla",
           "role": "configured root",
-          "reason": "The stock TLC adapter binds Graphs!AreConnectedIn to the published Graphs module's finite ConnectionsIn operator. It retains the published model, constants, state constraint, and all five selected checks.",
+          "reason": "Published configuration binding. The reference run uses the pinned Community Modules release, whose Graphs override evaluates AreConnectedIn as upstream TLC does.",
           "implementations": ["Sources/UpstreamPorts/ewd687a/DijkstraScholten.swift"],
           "dispositionComplete": false
         }
@@ -3566,8 +3566,10 @@
         {
           "path": "specifications/ewd998/EWD998PCal.tla",
           "role": "configured root",
-          "reason": "Deferred to the EWD998 family-specific PR. Earlier focused runs are historical diagnostics, not implementation or admission evidence for this revision.",
-          "implementations": [],
+          "reason": "One fair process per node whose channel is a bag of messages. The port keeps each bag as a dictionary from message to its number of copies, and refines EWD998 without fairness as upstream does. The ALIAS only renders states.",
+          "implementations": [
+            "Sources/UpstreamPorts/ewd998/EWD998Bags.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -3687,10 +3689,16 @@
           "module": "specifications/ewd998/EWD998PCal.tla",
           "configuration": "specifications/ewd998/EWD998PCal.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/ewd998/EWD998Bags.swift",
+              "scenario": "Upstream",
+              "caseID": "ewd998-pcal"
+            }
+          ],
           "evidence": [],
           "gap": "Deferred to the EWD998 family-specific PR; prior focused results and the incomplete N=4 run do not qualify this revision."
         },
@@ -6828,15 +6836,17 @@
     {
       "path": "specifications/SlidingPuzzles",
       "name": "Sliding Block Puzzle",
-      "audit": "Base Klotski configuration implemented and compared locally. Animation configuration remains open.",
-      "gap": "The base model preserves the published one-cell moves and the KlotskiGoal violation. The animation variant still needs its SVG trace alias. Hosted comparison remains open.",
+      "audit": "Base Klotski configuration implemented and compared locally. The animation configuration reuses the same scenario.",
+      "gap": "The base model preserves the published one-cell moves and the KlotskiGoal violation. The animation configuration's SVG alias renders counterexample states and changes no state, so the comparison runs it unchanged with the pinned Community Modules. Hosted comparison remains open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/SlidingPuzzles/SlidingPuzzles_anim.tla",
           "role": "configured root",
           "reason": "Extends the core sliding-puzzle module and adds the published SVG trace alias while checking the same Init, Next, TypeOK, and KlotskiGoal.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/SlidingPuzzles/SlidingPuzzles.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -6870,10 +6880,16 @@
           "module": "specifications/SlidingPuzzles/SlidingPuzzles_anim.tla",
           "configuration": "specifications/SlidingPuzzles/SlidingPuzzles_anim.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SlidingPuzzles/SlidingPuzzles.swift",
+              "scenario": "Upstream",
+              "caseID": "sliding-puzzles-animation"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -8904,7 +8920,7 @@
       "path": "specifications/tower_of_hanoi",
       "name": "The Tower of Hanoi Puzzle",
       "audit": "The five-disk Swift machine was compared locally with the published Toolbox model.",
-      "gap": "The Toolbox case selects NotSolved and reaches a 31-move counterexample. The separate three-disk configuration selects an SVG alias; display parity is open. HanoiSeq is a separate, unconfigured model. Hosted validation is pending.",
+      "gap": "The Toolbox case selects NotSolved and reaches a 31-move counterexample. The three-disk animation configuration runs unchanged; its SVG alias renders counterexample states and changes no state, so the comparison runs it with the pinned Community Modules and the port leaves the drawing out. HanoiSeq is a separate, unconfigured model. Hosted validation is pending.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -8917,8 +8933,10 @@
         {
           "path": "specifications/tower_of_hanoi/Hanoi_anim.tla",
           "role": "configured root",
-          "reason": "The published D=3/N=3 configuration selects Hanoi's Init, Next, NotSolved, and an SVG-producing trace alias.",
-          "implementations": [],
+          "reason": "The published D=3/N=3 configuration selects Hanoi's Init, Next, NotSolved, and an SVG-producing trace alias. The alias renders states and adds none, so the port checks the same Init, Next and NotSolved.",
+          "implementations": [
+            "Sources/UpstreamPorts/tower_of_hanoi/TowerOfHanoi.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -8984,10 +9002,16 @@
           "module": "specifications/tower_of_hanoi/Hanoi_anim.tla",
           "configuration": "specifications/tower_of_hanoi/Hanoi_anim.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/tower_of_hanoi/TowerOfHanoi.swift",
+              "scenario": "Animation",
+              "caseID": "hanoi-animation"
+            }
+          ],
           "evidence": []
         }
       ],
