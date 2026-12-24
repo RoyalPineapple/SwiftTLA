@@ -1827,6 +1827,11 @@ struct ModelReader {
             }
             for action in actions {
                 if let late = StmtReader.refusalAfterRequest(in: action.body) { throw late }
+                // The app asks the gateway once, so the step runs once, in place, never on a copy first.
+                if let request = StmtReader.firstRequest(in: action.body), let reason = StmtReader.inPlaceRefusal(action.body) {
+                    throw Refusal(message: "This action asks a service, so it runs once, in place, when the app takes it. "
+                        + reason.message, span: reason.span == request ? request : reason.span)
+                }
             }
             let model = try made(admitted)
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)

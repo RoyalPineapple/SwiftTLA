@@ -70,6 +70,24 @@ struct StmtReader {
         return lateWhen(body, &assigned, inPlace: true) == nil
     }
 
+    /// Why `body` cannot run in place, if it cannot.
+    static func inPlaceRefusal(_ body: [Stmt]) -> Refusal? {
+        var assigned = false
+        return lateWhen(body, &assigned, inPlace: true)
+    }
+
+    /// Where `body` first makes a request answered in place, on any path.
+    static func firstRequest(in body: [Stmt]) -> SourceSpan? {
+        for statement in body {
+            switch statement {
+            case .request(_, _, let at): return at
+            case .branch(_, let yes, let no, _): if let found = firstRequest(in: yes) ?? firstRequest(in: no) { return found }
+            default: continue
+            }
+        }
+        return nil
+    }
+
     /// An output handler may call a guarded step under exactly the guard the step checks.
     /// Compare resolved fields and values, so a similarly named field of another member cannot match.
     static func sameTest(_ left: Expr, _ right: Expr) -> Bool {
@@ -218,7 +236,7 @@ struct StmtReader {
             }
         }
         if let call = expression.as(FunctionCallExprSyntax.self), let request = Gate.InPlaceRequest.request(call, in: expressions.requests) {
-            guard request.replies == nil else {
+            guard request.reply == nil else {
                 throw expressions.refuse(call, "Keep the service's reply with `let reply = \(call.trimmedDescription)`.")
             }
             return [.request(nil, nil, at)]
@@ -336,8 +354,11 @@ struct StmtReader {
     ) throws(Refusal) -> (statement: Stmt, value: Expr)? {
         guard let call = value.as(FunctionCallExprSyntax.self),
               let request = Gate.InPlaceRequest.request(call, in: expressions.requests) else { return nil }
-        guard let replies = request.replies else {
+        guard let reply = request.reply else {
             throw expressions.refuse(call, "This request replies with nothing: make it a statement of its own.")
+        }
+        guard let replies = request.replies else {
+            throw expressions.refuse(call, "A check cannot list this request's replies.")
         }
         var parser = Parser(replies)
         let literal = ExprSyntax.parse(from: &parser)

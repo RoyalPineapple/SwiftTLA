@@ -408,6 +408,8 @@ package struct StructModelSyntax {
         var constants: [VariableDeclSyntax] = []
         var derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)] = []
         var actions: [ActionMethod] = []
+        // A refusal for the requests themselves comes from the gate's reading of the header.
+        let requests = (try? Gate.inPlaceRequests(in: model)) ?? [:]
         var properties: [CheckingProperty] = []
         var refinements: [Gate.RefinementDeclaration.Binding] = []
         for (index, member) in members.enumerated() {
@@ -423,7 +425,9 @@ package struct StructModelSyntax {
                         throw SourceParseDiagnostic(message: "Remove @Action from process steps. Use @TLAName for a formal label.",
                             source: actionAttribute(function).map(Syntax.init) ?? Syntax(function.name))
                     }
-                    actions.append(ActionMethod(function: function, formalName: action.name.tla ?? action.name.unescapedSwift,
+                    // The machine a check runs reads each request answered in place as a choice of its replies.
+                    let checked = InPlaceRequestRewriter.checked(function, requests: requests)
+                    actions.append(ActionMethod(function: checked, formalName: action.name.tla ?? action.name.unescapedSwift,
                         swiftName: action.name.swift, parameters: action.parameters, input: action))
                 } else if checked.procedureNames.contains(function.name.text) {
                     procedures.append(function)
@@ -606,10 +610,20 @@ package struct StructModelSyntax {
                 """
             // Swift checks each service call in the process against the model's protocol, as it checks a linked call.
             let requests = (try? Gate.inPlaceRequests(in: model)) ?? [:]
-            for property in Gate.ServiceProperty.all(in: model) {
+            let properties = Gate.ServiceProperty.all(in: model)
+            for property in properties {
                 source += "typealias _SwiftTLAService_\(property.name) = \(property.requirement)\n"
                 source += Self.serviceAnswers(for: property, requests: requests[property.name] ?? [:], in: model, access: access)
             }
+            // Whoever runs the model for an app connects it once, before its first step: each property's requests
+            // answered in place then go to the app's gateway, which conforms to `Services`.
+            source += """
+                /// Connects the model to the app's gateway: each `@Service` property's requests answered in place go to it.
+                \(access)mutating func _swiftTLAConnect(_ gateway: any Services) {
+                \(properties.map { "    _swiftTLAGateway_\($0.name).value = gateway" }.joined(separator: "\n"))
+                }
+
+                """
         }
         if let reason = notHoldableReason(typeName: typeName) {
             // A holder names each member's `_SwiftTLAHoldable`, so Swift refuses, at the holder, a member it cannot hold.
@@ -781,5 +795,49 @@ extension StructModelSyntax {
                 return _arriving.map { try! \(requests)._output($0) }
             }
             """
+    }
+}
+
+/// An action's body as the machine a check runs reads it: each request answered in place becomes `try #oneOf` of its
+/// replies, and a request that replies with nothing is no statement. The app runs the author's own body, whose call
+/// goes to the gateway. The gate reads the same calls the same way (`Stmt.request`).
+private final class InPlaceRequestRewriter: SyntaxRewriter {
+    let requests: [String: [String: Gate.InPlaceRequest]]
+
+    init(requests: [String: [String: Gate.InPlaceRequest]]) {
+        self.requests = requests
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    static func checked(_ function: FunctionDeclSyntax, requests: [String: [String: Gate.InPlaceRequest]]) -> FunctionDeclSyntax {
+        guard !requests.isEmpty, let body = function.body,
+              body.tokens(viewMode: .sourceAccurate).contains(where: { requests[$0.text] != nil }) else { return function }
+        let rewritten = function.with(\.body, InPlaceRequestRewriter(requests: requests).rewrite(body).cast(CodeBlockSyntax.self))
+        // The written `try #oneOf` is read the way every other model word is.
+        return ThrowingActionSyntax<StructDeclSyntax>.normalizedRegion(rewritten)
+    }
+
+    private func request(_ node: some SyntaxProtocol) -> Gate.InPlaceRequest? {
+        var expression = ExprSyntax(node)
+        if let attempt = expression?.as(TryExprSyntax.self) { expression = attempt.expression }
+        guard let call = expression?.as(FunctionCallExprSyntax.self) else { return nil }
+        return Gate.InPlaceRequest.request(call, in: requests)
+    }
+
+    override func visit(_ node: CodeBlockItemListSyntax) -> CodeBlockItemListSyntax {
+        let kept = node.filter { item in
+            let expression = item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
+            guard let expression, let request = request(expression) else { return true }
+            return request.replies != nil
+        }
+        return super.visit(CodeBlockItemListSyntax(kept))
+    }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> ExprSyntax {
+        guard let request = Gate.InPlaceRequest.request(node, in: requests), let replies = request.replies else {
+            return super.visit(node)
+        }
+        return ExprSyntax("try #oneOf(\(raw: replies))").with(\.leadingTrivia, node.leadingTrivia)
+            .with(\.trailingTrivia, node.trailingTrivia)
     }
 }

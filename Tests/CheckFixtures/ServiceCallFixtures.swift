@@ -145,7 +145,8 @@ struct LibraryVisit {
         try #when(visits < 2)
         visits += 1
         library.note(visit: visits)
-        if library.isOpen() {
+        let open = library.isOpen()
+        if open {
             let shelf = library.shelf(for: .poetry)
             found = shelf != .missing
             missed = shelf == .missing

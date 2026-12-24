@@ -86,8 +86,15 @@ extension Gate {
                     throw HeaderError(message: "A process family can't make service calls yet. Make the call in a process "
                         + "without a parameter.", source: call)
                 }
-                // A process and its async procedures await requests; any step may make a request answered in place.
-                // Nothing else may read the property.
+                // An @Action makes requests answered in place: it runs once, in place, when the app takes it. A step of a
+                // process and an output handler run on a copy first, so they would ask the gateway more than once.
+                if !function.attributes.has(Vocabulary.action), let body = function.body,
+                   let call = requestCall(in: body, requests: requests) {
+                    throw HeaderError(message: "Only an @Action makes a request answered in place, for now: it runs once, "
+                        + "when the app takes it. Make the request in an @Action, or make it `async` and await it in a "
+                        + "process.", source: call)
+                }
+                // A process and its async procedures await requests. Nothing else may read the property.
                 if function.signature.effectSpecifiers?.asyncSpecifier == nil, let body = function.body,
                    let read = reference(in: body, names: names, besides: requests) {
                     throw HeaderError(message: "`\(read.baseName.text)` is a service: a step calls one of its requests "
@@ -104,6 +111,15 @@ extension Gate {
 
     private static func serviceCall(in body: CodeBlockSyntax, names: Set<String>) -> FunctionCallExprSyntax? {
         AwaitedCalls(in: body).linked.first { $0.receiver.map { names.contains($0.text) } ?? false }?.call
+    }
+
+    /// The first call in `node` of a request answered in place.
+    private static func requestCall(in node: some SyntaxProtocol, requests: [String: [String: InPlaceRequest]]) -> FunctionCallExprSyntax? {
+        guard !requests.isEmpty else { return nil }
+        return node.tokens(viewMode: .sourceAccurate).lazy.compactMap { token -> FunctionCallExprSyntax? in
+            guard requests[token.text] != nil, let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return nil }
+            return InPlaceRequest.called(at: reference, in: requests)?.call
+        }.first
     }
 
     /// The first read of a service property in `node`, other than a call of one of `requests`, the requests answered in
@@ -124,12 +140,15 @@ extension Gate {
     /// A request a model makes on a `@Service` property that the service answers inside the step that asks it: a
     /// requirement without `async`. A check reads the call as a choice of every reply, in the same step.
     package struct InPlaceRequest: Sendable {
+        /// The reply's type as the protocol names it, nil for a request that replies with nothing.
+        package let reply: String?
         /// The replies a check tries, as an array literal the gate reads: `[Answer.yes, Answer.no]`. Nil for a request
-        /// that replies with nothing.
+        /// that replies with nothing, and for a reply a check cannot list, such as `[Arrival]`: a check of the model
+        /// then needs a stand-in that answers the request.
         package let replies: String?
 
         /// The request `reference` names, when it is `service.request(...)` or `self.service.request(...)`, with the call.
-        static func called(at reference: DeclReferenceExprSyntax, in requests: [String: [String: InPlaceRequest]])
+        package static func called(at reference: DeclReferenceExprSyntax, in requests: [String: [String: InPlaceRequest]])
             -> (request: InPlaceRequest, call: FunctionCallExprSyntax?)? {
             var base = ExprSyntax(reference)
             if let access = reference.parent?.as(MemberAccessExprSyntax.self), access.declName.id == reference.id,
@@ -141,7 +160,7 @@ extension Gate {
         }
 
         /// The request `call` makes, when it is a request answered in place.
-        static func request(_ call: FunctionCallExprSyntax, in requests: [String: [String: InPlaceRequest]]) -> InPlaceRequest? {
+        package static func request(_ call: FunctionCallExprSyntax, in requests: [String: [String: InPlaceRequest]]) -> InPlaceRequest? {
             guard !requests.isEmpty, let named = call.calledExpression.as(MemberAccessExprSyntax.self) else { return nil }
             var base = named.base
             if let access = base?.as(MemberAccessExprSyntax.self),
@@ -174,20 +193,21 @@ extension Gate {
                     throw HeaderError(message: "A request answered in place can't fail yet. Make the failure a case of the "
                         + "reply's type, or make `\(name)` `async` and await it in a process.", source: requirement)
                 }
-                let returned = requirement.signature.returnClause?.type.trimmedDescription
+                var reply = requirement.signature.returnClause?.type.trimmedDescription
                 var replies: String?
-                switch returned {
-                case nil, "Void", "()": replies = nil
+                switch reply {
+                case nil, "Void", "()": reply = nil
                 case "Bool": replies = "[false, true]"
-                case let type?:
-                    guard declaresFiniteEnum(type, in: model) else {
-                        throw HeaderError(message: "A request answered in place replies with `Bool`, nothing, or a "
-                            + "`CaseIterable` enum the model declares, so a check can try every reply. `\(type)` is none "
-                            + "of these.", source: requirement)
-                    }
+                case let type? where declaresFiniteEnum(type, in: model):
                     replies = try caseList(of: type, in: model, at: requirement)
+                case let type?:
+                    // A check could try such a reply only from a stand-in that answers the request, which is not built.
+                    throw HeaderError(message: "A request answered in place replies with `Bool`, nothing, or a "
+                        + "`CaseIterable` enum the model declares, so a check can try every reply. `\(type)` is none of "
+                        + "these. A reply a check cannot list needs a stand-in in the check, which is not built yet.",
+                        source: requirement)
                 }
-                requests[property.name, default: [:]][name] = InPlaceRequest(replies: replies)
+                requests[property.name, default: [:]][name] = InPlaceRequest(reply: reply, replies: replies)
             }
         }
         return requests
@@ -350,7 +370,7 @@ extension Gate {
     }
 
     /// Every case of the enum `name` as the model declares it, as an array literal: `[Receipt.approved, Receipt.declined]`.
-    static func caseList(of name: String, in model: StructDeclSyntax, at source: some SyntaxProtocol) throws(HeaderError) -> String {
+    package static func caseList(of name: String, in model: StructDeclSyntax, at source: some SyntaxProtocol) throws(HeaderError) -> String {
         "[" + (try cases(of: name, in: model, at: source)).map { "\(name).\($0)" }.joined(separator: ", ") + "]"
     }
 

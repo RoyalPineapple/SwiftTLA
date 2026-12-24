@@ -17,7 +17,6 @@ struct InPlaceRequestGateTests {
                     func isOpen() -> Bool
                     func shelf() -> Shelf
                     func note(visit: Int)
-                    func count() -> Int
                     func borrow() throws(LoanError) -> Bool
                     func reserve() async -> Bool
                 }
@@ -32,11 +31,23 @@ struct InPlaceRequestGateTests {
         return Gate.check(source: source, file: "Visit.swift").diagnostics.map(\.message)
     }
 
-    @Test("a request answered in place is not refused because of an unused requirement it does not call")
-    func acceptedUnlessCalled() {
-        // `count` and `borrow` are refused where they are declared, whether or not a step calls them.
-        let found = messages("@Action mutating func visit() throws { try #when(visits < 2); visits += 1 }")
-        #expect(found.contains { $0.hasPrefix("A request answered in place replies with `Bool`, nothing, or") }, "\(found)")
+    @Test("a reply a check cannot list is refused until stand-ins are built")
+    func unlisted() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Visit {
+                protocol Library: Sendable { func count() -> Int }
+                @Service var library: any Library
+                private(set) var books = 0
+                @Action mutating func visit() throws { books += 1 }
+            }
+            """
+        let found = Gate.check(source: source, file: "Visit.swift").diagnostics.map(\.message)
+        #expect(found.contains { $0.hasSuffix("A reply a check cannot list needs a stand-in in the check, which is not built yet.") },
+            "\(found)")
     }
 
     @Test("a step that keeps, tests and makes requests answered in place reads")
@@ -70,8 +81,7 @@ struct InPlaceRequestGateTests {
         let result = Gate.check(source: source, file: "Visit.swift")
         #expect(result.diagnostics.isEmpty, "\(result.diagnostics.map(\.message))")
         let model = result.models.first { $0.name.swift == "Visit" }
-        #expect(model?.dump.contains("= request arrayLiteral") == true || model?.dump.contains("request") == true,
-            "\(model?.dump ?? "")")
+        #expect(model?.dump.contains("= request ") == true, "\(model?.dump ?? "")")
     }
 
     @Test("a refusal after a request answered in place is refused")
