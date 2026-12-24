@@ -261,8 +261,9 @@ import Testing
         ("private(set) var a = 0\n    @Action func f() { }", "An action is a `mutating func` with a body.", "f"),
         ("private(set) var s: Set<Int> = Set(1...3)\n    @Action mutating func f() { s = s.unsupported() }", "`.unsupported(...)` on set(int) is not in the subset.",
             "unsupported"),
-        ("private(set) var d: [Int: Int] = [:]\n    var n: Int { d.values.count(where: { $0 > 0 }) }",
-            "`.values` is asked only which values it holds: `Set(d.values)`, `.contains(v)`, `.allSatisfy { }`, `.contains { }`.", "count"),
+        ("private(set) var d: [Int: Int] = [:]\n    var n: Int { d.values.sorted().count }",
+            "`.values` is asked which values it holds, or how many keys hold a passing one: `Set(d.values)`, `.contains(v)`, "
+                + "`.allSatisfy { }`, `.contains { }`, `.count(where: { })`.", "sorted"),
         ("enum E { case a }\n    private(set) var e: E = .b", "`E` has no case `b`.", ".b"),
         ("enum E { case a }\n    private(set) var e = E.a\n    @Action mutating func f(x: E) { e = x }",
             "Say which values `x` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "x: E"),

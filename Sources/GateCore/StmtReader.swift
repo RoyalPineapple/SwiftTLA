@@ -256,6 +256,7 @@ struct StmtReader {
                     let new = try expressions.read(arguments[0], &scope, expecting: value)
                     let index = try expressions.read(arguments[1], &scope, expecting: key)
                     return [try change(target, .dictSetting, [index, new], call, at)]
+                case (.bool, "toggle", []): return [try change(target, .not, [], call, at)]
                 case (.array, "removeFirst", []): return [try change(target, .arrayRemovingFirst, [], call, at)]
                 case (.array, "removeLast", []): return [try change(target, .arrayRemovingLast, [], call, at)]
                 case (.array, "remove", ["at"]):
