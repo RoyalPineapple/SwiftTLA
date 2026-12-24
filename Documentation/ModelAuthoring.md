@@ -370,6 +370,13 @@ sets can list their members in different orders, so `.first`,
 `keys` or `values`) is an error in a model body. An `Array` or a range has a
 defined order, so this error does not apply to it.
 
+When more than one member passes, `#choose` takes the one that comes first in
+the order of formal values, and the TLA+ export writes the same order for
+`Int`, `Bool`, `String`, an enum without payloads, an array of `Int` or `Bool`,
+and a `Dictionary` or `TotalMap` whose keys and values are `Int`, `Bool` or such
+an enum. For any other member type the export has no such order yet, so TLC
+reports the step undefined unless exactly one member passes.
+
 Comma-separated conditions run from left to right. In
 `if ready, try #oneOf(choices) { … } else { … }`, a false `ready` takes the
 `else` branch once, even when `choices` is empty. If `ready` is true and
