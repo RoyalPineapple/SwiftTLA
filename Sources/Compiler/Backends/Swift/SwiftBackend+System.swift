@@ -548,10 +548,12 @@ extension SwiftBackend {
             }
             // What the member said is on the member, typed: each goes to the author's method as it is.
             return """
+            // The outbox is moved out, not copied, so emptying it allocates nothing, and its buffer goes back to the
+            // member for its next step unless the method made the member say more.
             private mutating func _swiftTLATakeOutputs_\(member.handle)() {
                 guard !_\(member.handle)._swiftTLAOutputs._said.isEmpty else { return }
-                let _said = _\(member.handle)._swiftTLAOutputs._said
-                _\(member.handle)._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
+                var _said = _\(member.handle)._swiftTLAOutputs._said
+                _\(member.handle)._swiftTLAOutputs._said = []
                 for _output in _said {
                     SwiftTLA._observeTakenOutput(_output, of: _\(member.handle)._swiftTLAOutputs, requester: _\(member.handle)._swiftTLARequester)
                     do {
@@ -560,6 +562,8 @@ extension SwiftBackend {
                         SwiftTLA._failOwnedOutputs(error)
                     }
                 }
+                _said.removeAll(keepingCapacity: true)
+                if _\(member.handle)._swiftTLAOutputs._said.isEmpty { _\(member.handle)._swiftTLAOutputs._said = _said }
             }
             """
         }.joined(separator: "\n")
