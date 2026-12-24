@@ -14,18 +14,18 @@ struct Explore {
     enum Output: Hashable, Sendable {
         /// Questions for the outer edge.
         case initialStates
-        case expand(state: Int)
+        case expand(state: StateID)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         /// What happened to the arrival. A new state takes the next number.
-        case admitted(state: Int)
+        case admitted(state: StateID)
         case retained, skipped
         /// The end of exploring, with the graph explored so far.
-        /// [dent] A graph is `offsets`, `targets` and `initial` until shared types work in engine models.
-        case explored(offsets: [Int], targets: [Int], initial: [Int])
-        case broken(at: Int, offsets: [Int], targets: [Int], initial: [Int])
-        case goal(at: Int, offsets: [Int], targets: [Int], initial: [Int])
-        case deadlock(at: Int, offsets: [Int], targets: [Int], initial: [Int])
-        case stateLimit(offsets: [Int], targets: [Int], initial: [Int])
+        /// A broken claim or a goal is at an arrival from `from`, which is state zero for an initial arrival.
+        case explored(graph: StateGraph)
+        case broken(from: Int, graph: StateGraph)
+        case goal(from: Int, graph: StateGraph)
+        case deadlock(at: StateID, graph: StateGraph)
+        case stateLimit(graph: StateGraph)
         case noInitialStates
     }
 
@@ -117,7 +117,7 @@ struct Explore {
             }
             func `initialStates`() {
             }
-            func `expand`(_: Int) {
+            func `expand`(_: StateID) {
             }
             func `checkConstraint`() {
             }
@@ -131,21 +131,21 @@ struct Explore {
             }
             func `temporal`() {
             }
-            func `admitted`(_: Int) {
+            func `admitted`(_: StateID) {
             }
             func `retained`() {
             }
             func `skipped`() {
             }
-            func `explored`(_: [Int], _: [Int], _: [Int]) {
+            func `explored`(_: StateGraph) {
             }
-            func `broken`(_: Int, _: [Int], _: [Int], _: [Int]) {
+            func `broken`(_: Int, _: StateGraph) {
             }
-            func `goal`(_: Int, _: [Int], _: [Int], _: [Int]) {
+            func `goal`(_: Int, _: StateGraph) {
             }
-            func `deadlock`(_: Int, _: [Int], _: [Int], _: [Int]) {
+            func `deadlock`(_: StateID, _: StateGraph) {
             }
-            func `stateLimit`(_: [Int], _: [Int], _: [Int]) {
+            func `stateLimit`(_: StateGraph) {
             }
             func `noInitialStates`() {
             }
@@ -163,7 +163,7 @@ struct Explore {
             mutating func `initialStates`() {
         _said.append(Output.`initialStates`)
             }
-            mutating func `expand`(`state` _arg0: Int) {
+            mutating func `expand`(`state` _arg0: StateID) {
                 _said.append(Output.`expand`(state: _arg0))
             }
             mutating func `checkConstraint`() {
@@ -184,7 +184,7 @@ struct Explore {
             mutating func `temporal`() {
                 _said.append(Output.`temporal`)
             }
-            mutating func `admitted`(`state` _arg0: Int) {
+            mutating func `admitted`(`state` _arg0: StateID) {
                 _said.append(Output.`admitted`(state: _arg0))
             }
             mutating func `retained`() {
@@ -193,20 +193,20 @@ struct Explore {
             mutating func `skipped`() {
                 _said.append(Output.`skipped`)
             }
-            mutating func `explored`(`offsets` _arg0: [Int], `targets` _arg1: [Int], `initial` _arg2: [Int]) {
-                _said.append(Output.`explored`(offsets: _arg0, targets: _arg1, initial: _arg2))
+            mutating func `explored`(`graph` _arg0: StateGraph) {
+                _said.append(Output.`explored`(graph: _arg0))
             }
-            mutating func `broken`(`at` _arg0: Int, `offsets` _arg1: [Int], `targets` _arg2: [Int], `initial` _arg3: [Int]) {
-                _said.append(Output.`broken`(at: _arg0, offsets: _arg1, targets: _arg2, initial: _arg3))
+            mutating func `broken`(`from` _arg0: Int, `graph` _arg1: StateGraph) {
+                _said.append(Output.`broken`(from: _arg0, graph: _arg1))
             }
-            mutating func `goal`(`at` _arg0: Int, `offsets` _arg1: [Int], `targets` _arg2: [Int], `initial` _arg3: [Int]) {
-                _said.append(Output.`goal`(at: _arg0, offsets: _arg1, targets: _arg2, initial: _arg3))
+            mutating func `goal`(`from` _arg0: Int, `graph` _arg1: StateGraph) {
+                _said.append(Output.`goal`(from: _arg0, graph: _arg1))
             }
-            mutating func `deadlock`(`at` _arg0: Int, `offsets` _arg1: [Int], `targets` _arg2: [Int], `initial` _arg3: [Int]) {
-                _said.append(Output.`deadlock`(at: _arg0, offsets: _arg1, targets: _arg2, initial: _arg3))
+            mutating func `deadlock`(`at` _arg0: StateID, `graph` _arg1: StateGraph) {
+                _said.append(Output.`deadlock`(at: _arg0, graph: _arg1))
             }
-            mutating func `stateLimit`(`offsets` _arg0: [Int], `targets` _arg1: [Int], `initial` _arg2: [Int]) {
-                _said.append(Output.`stateLimit`(offsets: _arg0, targets: _arg1, initial: _arg2))
+            mutating func `stateLimit`(`graph` _arg0: StateGraph) {
+                _said.append(Output.`stateLimit`(graph: _arg0))
             }
             mutating func `noInitialStates`() {
                 _said.append(Output.`noInitialStates`)
@@ -251,21 +251,21 @@ struct Explore {
             case .`skipped`:
                 return SwiftTLA.TransitionEffectObservation(Output.`skipped`, named: "skipped",
                     fields: [])
-            case .`explored`(offsets: let _arg0, targets: let _arg1, initial: let _arg2):
-                return SwiftTLA.TransitionEffectObservation(Output.`explored`(offsets: _arg0, targets: _arg1, initial: _arg2), named: "explored",
-                    fields: [.init("offsets", _arg0), .init("targets", _arg1), .init("initial", _arg2)])
-            case .`broken`(at: let _arg0, offsets: let _arg1, targets: let _arg2, initial: let _arg3):
-                return SwiftTLA.TransitionEffectObservation(Output.`broken`(at: _arg0, offsets: _arg1, targets: _arg2, initial: _arg3), named: "broken",
-                    fields: [.init("at", _arg0), .init("offsets", _arg1), .init("targets", _arg2), .init("initial", _arg3)])
-            case .`goal`(at: let _arg0, offsets: let _arg1, targets: let _arg2, initial: let _arg3):
-                return SwiftTLA.TransitionEffectObservation(Output.`goal`(at: _arg0, offsets: _arg1, targets: _arg2, initial: _arg3), named: "goal",
-                    fields: [.init("at", _arg0), .init("offsets", _arg1), .init("targets", _arg2), .init("initial", _arg3)])
-            case .`deadlock`(at: let _arg0, offsets: let _arg1, targets: let _arg2, initial: let _arg3):
-                return SwiftTLA.TransitionEffectObservation(Output.`deadlock`(at: _arg0, offsets: _arg1, targets: _arg2, initial: _arg3), named: "deadlock",
-                    fields: [.init("at", _arg0), .init("offsets", _arg1), .init("targets", _arg2), .init("initial", _arg3)])
-            case .`stateLimit`(offsets: let _arg0, targets: let _arg1, initial: let _arg2):
-                return SwiftTLA.TransitionEffectObservation(Output.`stateLimit`(offsets: _arg0, targets: _arg1, initial: _arg2), named: "stateLimit",
-                    fields: [.init("offsets", _arg0), .init("targets", _arg1), .init("initial", _arg2)])
+            case .`explored`(graph: let _arg0):
+                return SwiftTLA.TransitionEffectObservation(Output.`explored`(graph: _arg0), named: "explored",
+                    fields: [.init("graph", _arg0)])
+            case .`broken`(from: let _arg0, graph: let _arg1):
+                return SwiftTLA.TransitionEffectObservation(Output.`broken`(from: _arg0, graph: _arg1), named: "broken",
+                    fields: [.init("from", _arg0), .init("graph", _arg1)])
+            case .`goal`(from: let _arg0, graph: let _arg1):
+                return SwiftTLA.TransitionEffectObservation(Output.`goal`(from: _arg0, graph: _arg1), named: "goal",
+                    fields: [.init("from", _arg0), .init("graph", _arg1)])
+            case .`deadlock`(at: let _arg0, graph: let _arg1):
+                return SwiftTLA.TransitionEffectObservation(Output.`deadlock`(at: _arg0, graph: _arg1), named: "deadlock",
+                    fields: [.init("at", _arg0), .init("graph", _arg1)])
+            case .`stateLimit`(graph: let _arg0):
+                return SwiftTLA.TransitionEffectObservation(Output.`stateLimit`(graph: _arg0), named: "stateLimit",
+                    fields: [.init("graph", _arg0)])
             case .`noInitialStates`:
                 return SwiftTLA.TransitionEffectObservation(Output.`noInitialStates`, named: "noInitialStates",
                     fields: [])
@@ -278,7 +278,7 @@ struct Explore {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "4f95618b07e181c02b572a5d3404687938b00dd2f10fd4b58e765f814cee8420"
+            "8340bb6799cca7bbdd9cffa474b0bce8d5eb4b7e45ff29c4e90587f833d4ace6"
         }
     }
 
@@ -371,8 +371,6 @@ struct Explore {
     private var _arrival: ArrivalReview
 
     private(set) var phase: Phase = .idle
-    /// The state a seen arrival is, as the outer edge looked it up.
-    private(set) var target: Int = 0
     /// The graph so far: the initial states, and for each expanded state the end of its moves in `targets`.
     private(set) var initial: [Int] = []
     private(set) var offsets: [Int] = [0]
@@ -404,8 +402,7 @@ struct Explore {
 
     /// `seen`: the state the arrival is, or zero for a new one.
     mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
-        try arrival.identity(seen: seen > 0, moved: moved)
-        target = seen
+        try arrival.identity(state: seen, moved: moved)
     }
 
     mutating func probed() throws {
@@ -441,7 +438,7 @@ struct Explore {
         if stopped {
             try exploration.successorViolation()
             phase = .done
-            outputs.deadlock(at: exploration.head, offsets: allOffsets, targets: targets, initial: initial)
+            outputs.deadlock(at: StateID(number: exploration.head), graph: graph)
         } else {
             try exploration.finishSource()
             offsets.append(targets.count)
@@ -449,9 +446,11 @@ struct Explore {
         }
     }
 
-    /// The graph's offsets so far. States not yet expanded have no moves.
-    var allOffsets: [Int] {
-        offsets + Array(repeating: targets.count, count: exploration.discovered + 1 - offsets.count)
+    /// The graph so far. States not yet expanded have no moves.
+    var graph: StateGraph {
+        StateGraph(count: exploration.discovered,
+                   offsets: offsets + Array(repeating: targets.count, count: exploration.discovered + 1 - offsets.count),
+                   targets: targets, initial: initial)
     }
 
     private mutating func expandNext() throws {
@@ -460,11 +459,11 @@ struct Explore {
         }
         if exploration.head < exploration.layerEnd {
             try exploration.takeSource()
-            outputs.expand(state: exploration.head)
+            outputs.expand(state: StateID(number: exploration.head))
         } else {
             try exploration.exhaust()
             phase = .done
-            outputs.explored(offsets: allOffsets, targets: targets, initial: initial)
+            outputs.explored(graph: graph)
         }
     }
 
@@ -480,28 +479,28 @@ struct Explore {
         case .invariants: outputs.invariants()
         case .temporal: outputs.temporal()
         case .skip: outputs.skipped()
-        case .retain:
-            if !initialArrival { targets.append(target) }
+        case .retain(let state):
+            if !initialArrival { targets.append(state) }
             outputs.retained()
         case .admit:
             if !ExplorationControl.hasRoom(discovered: exploration.discovered, budget: budget) {
                 if initialArrival { try exploration.initialOverBudget() } else { try exploration.successorOverBudget() }
                 phase = .done
-                outputs.stateLimit(offsets: allOffsets, targets: targets, initial: initial)
+                outputs.stateLimit(graph: graph)
             } else {
                 if initialArrival { try exploration.admitInitial() } else { try exploration.discoverSuccessor() }
                 let admitted = exploration.discovered
                 if initialArrival { initial.append(admitted) } else { targets.append(admitted) }
-                outputs.admitted(state: admitted)
+                outputs.admitted(state: StateID(number: admitted))
             }
         case .violation:
             if initialArrival { try exploration.initialViolation() } else { try exploration.successorViolation() }
             phase = .done
-            outputs.broken(at: source, offsets: allOffsets, targets: targets, initial: initial)
+            outputs.broken(from: source, graph: graph)
         case .goal:
             if initialArrival { try exploration.initialReachability() } else { try exploration.successorReachability() }
             phase = .done
-            outputs.goal(at: source, offsets: allOffsets, targets: targets, initial: initial)
+            outputs.goal(from: source, graph: graph)
         }
     }
 
@@ -515,14 +514,12 @@ struct Explore {
 
     struct State {
         var phase: Phase = .idle
-        var target: Int = 0
         var initial: [Int] = []
         var offsets: [Int] = [0]
         var targets: [Int] = []
 
-        public init(phase: Phase = .idle, target: Int = 0, initial: [Int] = [], offsets: [Int] = [0], targets: [Int] = []) {
+        public init(phase: Phase = .idle, initial: [Int] = [], offsets: [Int] = [0], targets: [Int] = []) {
             self.phase = phase
-            self.target = target
             self.initial = initial
             self.offsets = offsets
             self.targets = targets
@@ -531,11 +528,11 @@ struct Explore {
         public typealias Effects = OutputRequests
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.target: .init(swiftName: "target", formalName: "target"), \State.initial: .init(swiftName: "initial", formalName: "initial"), \State.offsets: .init(swiftName: "offsets", formalName: "offsets"), \State.targets: .init(swiftName: "targets", formalName: "targets")]
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.initial: .init(swiftName: "initial", formalName: "initial"), \State.offsets: .init(swiftName: "offsets", formalName: "offsets"), \State.targets: .init(swiftName: "targets", formalName: "targets")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.target: "target", \State.initial: "initial", \State.offsets: "offsets", \State.targets: "targets"]
+            [\State.phase: "phase", \State.initial: "initial", \State.offsets: "offsets", \State.targets: "targets"]
         }
     }
 
@@ -607,7 +604,7 @@ struct Explore {
         public typealias Configuration = Explore.Configuration
         public typealias Effects = Explore.Effects
         fileprivate static var _configurationIdentity: String {
-            "e6c4c347002bbad182132a3d61449cbd2390b93a37d7cfce2644460d46eb482d"
+            "30e9c376cde942357a449147e9730c133a5f2f969efa749c9e2563e380edf5cd"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget"),
@@ -636,18 +633,16 @@ struct Explore {
             [:]
         }
         public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("idle"), SwiftTLA.TLAValue.string("admitting"), SwiftTLA.TLAValue.string("expanding"), SwiftTLA.TLAValue.string("done")],
-            fixed: [0, 1],
-            claims: [:],
-            choosesAmong: false, isSymmetric: true,
-            settings: [])], texts: ["admitted", "admitting", "arrive", "broken", "checkConstraint", "constraint", "deadlock", "done", "expand", "expanded", "expanding", "explored", "goal", "identity", "idle", "initialStates", "initialsDone", "invariants", "lookUpIdentity", "noInitialStates", "observedGoal", "probeTemporal", "probed", "reachability", "retained", "safety", "skipped", "start", "stateLimit", "temporal"])
+            guard let record = Explore._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "Explore"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "e6c4c347002bbad182132a3d61449cbd2390b93a37d7cfce2644460d46eb482d"
+            "30e9c376cde942357a449147e9730c133a5f2f969efa749c9e2563e380edf5cd"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -656,7 +651,6 @@ struct Explore {
         }
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try Explore.OwnMachine._nativeFormalValue0(state.phase)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "target")!, value: SwiftTLA._nativeFormalInt(state.target)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "initial")!, value: try Explore.OwnMachine._nativeFormalValue1(state.initial)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try Explore.OwnMachine._nativeFormalValue1(state.offsets)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try Explore.OwnMachine._nativeFormalValue1(state.targets))])
@@ -695,7 +689,7 @@ struct Explore {
 
         public struct Snapshot: Hashable, Sendable {
             public let state: State
-            let _value__swiftTLA_effects_5: [SwiftTLA.TransitionEffectObservation]
+            let _value__swiftTLA_effects_4: [SwiftTLA.TransitionEffectObservation]
 
         }
         private var _execution: Snapshot
@@ -718,7 +712,7 @@ struct Explore {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "target")!, SwiftTLA._nativeFormalProjectionToken(validating: "initial")!, SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "initial")!, SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
@@ -726,28 +720,27 @@ struct Explore {
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.initial, Explore.OwnMachine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.offsets, Explore.OwnMachine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.initial, Explore.OwnMachine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.offsets, Explore.OwnMachine._nativeFormalVisit3)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, Explore.OwnMachine._nativeFormalVisit8)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot._value__swiftTLA_effects_5) {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot._value__swiftTLA_effects_4) {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             }
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.target, Explore.OwnMachine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.targets, Explore.OwnMachine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.targets, Explore.OwnMachine._nativeFormalVisit3)
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["arrive": .init(file: "Explore.swift", line: 69, column: 5, endLine: 72, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "constraint": .init(file: "Explore.swift", line: 74, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "expanded": .init(file: "Explore.swift", line: 112, column: 5, endLine: 123, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "identity": .init(file: "Explore.swift", line: 79, column: 5, endLine: 82, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "initialsDone": .init(file: "Explore.swift", line: 97, column: 5, endLine: 108, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "observedGoal": .init(file: "Explore.swift", line: 88, column: 5, endLine: 90, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "probed": .init(file: "Explore.swift", line: 84, column: 5, endLine: 86, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "safety": .init(file: "Explore.swift", line: 92, column: 5, endLine: 94, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "start": .init(file: "Explore.swift", line: 62, column: 5, endLine: 66, endColumn: 6, fileID: "SwiftTLA/Explore.swift")]
+            ["arrive": .init(file: "Explore.swift", line: 67, column: 5, endLine: 70, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "constraint": .init(file: "Explore.swift", line: 72, column: 5, endLine: 74, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "expanded": .init(file: "Explore.swift", line: 109, column: 5, endLine: 120, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "identity": .init(file: "Explore.swift", line: 77, column: 5, endLine: 79, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "initialsDone": .init(file: "Explore.swift", line: 94, column: 5, endLine: 105, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "observedGoal": .init(file: "Explore.swift", line: 85, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "probed": .init(file: "Explore.swift", line: 81, column: 5, endLine: 83, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "safety": .init(file: "Explore.swift", line: 89, column: 5, endLine: 91, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "start": .init(file: "Explore.swift", line: 60, column: 5, endLine: 64, endColumn: 6, fileID: "SwiftTLA/Explore.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -773,45 +766,36 @@ struct Explore {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Explore.OwnMachine._nativeFormalValue0(_value_phase_0))])
                     }
                     evaluatingInitializerOrdinal = 1
-                    let _value_target_1: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_initial_1: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.target, _value_target_1) else {
+                    guard _selectedInitial == nil || _selectedInitial!.initial == _value_initial_1 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_target_1] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Explore.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_target_1))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_initial_1] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Explore.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Explore.OwnMachine._nativeFormalValue1(_value_initial_1))])
                     }
                     evaluatingInitializerOrdinal = 2
-                    let _value_initial_2: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
+                    let _value_offsets_2: [SwiftTLA.TLAValue.IntegerLiteralType] = [0]
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.initial == _value_initial_2 else {
+                    guard _selectedInitial == nil || _selectedInitial!.offsets == _value_offsets_2 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_target_1, _value_initial_2] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Explore.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_target_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Explore.OwnMachine._nativeFormalValue1(_value_initial_2))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_initial_1, _value_offsets_2] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Explore.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Explore.OwnMachine._nativeFormalValue1(_value_initial_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Explore.OwnMachine._nativeFormalValue1(_value_offsets_2))])
                     }
                     evaluatingInitializerOrdinal = 3
-                    let _value_offsets_3: [SwiftTLA.TLAValue.IntegerLiteralType] = [0]
+                    let _value_targets_3: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.offsets == _value_offsets_3 else {
+                    guard _selectedInitial == nil || _selectedInitial!.targets == _value_targets_3 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_target_1, _value_initial_2, _value_offsets_3] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Explore.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_target_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Explore.OwnMachine._nativeFormalValue1(_value_initial_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Explore.OwnMachine._nativeFormalValue1(_value_offsets_3))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_initial_1, _value_offsets_2, _value_targets_3] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Explore.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Explore.OwnMachine._nativeFormalValue1(_value_initial_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Explore.OwnMachine._nativeFormalValue1(_value_offsets_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Explore.OwnMachine._nativeFormalValue1(_value_targets_3))])
                     }
                     evaluatingInitializerOrdinal = 4
-                    let _value_targets_4: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
+                    let _value__swiftTLA_effects_4: [SwiftTLA.TransitionEffectObservation] = []
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.targets == _value_targets_4 else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_target_1, _value_initial_2, _value_offsets_3, _value_targets_4] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Explore.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(_value_target_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Explore.OwnMachine._nativeFormalValue1(_value_initial_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Explore.OwnMachine._nativeFormalValue1(_value_offsets_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try Explore.OwnMachine._nativeFormalValue1(_value_targets_4))])
-                    }
-                    evaluatingInitializerOrdinal = 5
-                    let _value__swiftTLA_effects_5: [SwiftTLA.TransitionEffectObservation] = []
-                    evaluatingInitializerOrdinal = nil
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, target: _value_target_1, initial: _value_initial_2, offsets: _value_offsets_3, targets: _value_targets_4), _value__swiftTLA_effects_5: _value__swiftTLA_effects_5))
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, initial: _value_initial_1, offsets: _value_offsets_2, targets: _value_targets_3), _value__swiftTLA_effects_4: _value__swiftTLA_effects_4))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -873,7 +857,7 @@ struct Explore {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, target: _next.target, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_5: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_4: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -900,7 +884,7 @@ struct Explore {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, target: _next.target, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_5: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_4: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -927,7 +911,7 @@ struct Explore {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, target: _next.target, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_5: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_4: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -954,7 +938,7 @@ struct Explore {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, target: _next.target, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_5: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_4: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -981,7 +965,7 @@ struct Explore {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, target: _next.target, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_5: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_4: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1008,7 +992,7 @@ struct Explore {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, target: _next.target, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_5: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_4: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1035,7 +1019,7 @@ struct Explore {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, target: _next.target, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_5: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_4: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1062,7 +1046,7 @@ struct Explore {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, target: _next.target, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_5: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_4: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1089,7 +1073,7 @@ struct Explore {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, target: _next.target, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_5: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, initial: _next.initial, offsets: _next.offsets, targets: _next.targets), _value__swiftTLA_effects_4: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1101,7 +1085,7 @@ struct Explore {
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> Explore {
             var model = Explore(_swiftTLALoading: state.state, configuration: configuration)
-            model._swiftTLAArriving = state._value__swiftTLA_effects_5
+            model._swiftTLAArriving = state._value__swiftTLA_effects_4
             return model
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
@@ -1425,10 +1409,10 @@ struct Explore {
             }
         }
         public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-            try snapshot._value__swiftTLA_effects_5.map(OutputRequests.describe)
+            try snapshot._value__swiftTLA_effects_4.map(OutputRequests.describe)
         }
         private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
-            snapshot._value__swiftTLA_effects_5
+            snapshot._value__swiftTLA_effects_4
         }
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
         public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1669,14 +1653,14 @@ struct Explore {
         }
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_5: []), configuration: configuration), Self._effectObservations(in: _execution))
+            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_4: []), configuration: configuration), Self._effectObservations(in: _execution))
         }
 
 
 
         @_documentation(visibility: internal)
         public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(phase: _execution.state.phase, target: _execution.state.target, initial: [], offsets: [], targets: []), _value__swiftTLA_effects_5: _execution._value__swiftTLA_effects_5), configuration: configuration)
+            Self(execution: Snapshot(state: State(phase: _execution.state.phase, initial: [], offsets: [], targets: []), _value__swiftTLA_effects_4: _execution._value__swiftTLA_effects_4), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> Explore {
@@ -1684,7 +1668,7 @@ struct Explore {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: Explore) throws -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, target: _model.target, initial: _model.initial, offsets: _model.offsets, targets: _model.targets), _value__swiftTLA_effects_5: []), configuration: configuration)
+            Self(execution: Snapshot(state: State(phase: _model.phase, initial: _model.initial, offsets: _model.offsets, targets: _model.targets), _value__swiftTLA_effects_4: []), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public func _heldLoaded() throws -> Explore {
@@ -1719,7 +1703,7 @@ struct Explore {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: Explore) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, target: _model.target, initial: _model.initial, offsets: _model.offsets, targets: _model.targets), _value__swiftTLA_effects_5: _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)), configuration: Configuration(budget: _model.`budget`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`))
+            Self(execution: Snapshot(state: State(phase: _model.phase, initial: _model.initial, offsets: _model.offsets, targets: _model.targets), _value__swiftTLA_effects_4: _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)), configuration: Configuration(budget: _model.`budget`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Explore)
@@ -1919,7 +1903,7 @@ struct Explore {
         }
         public typealias _OwnedState = Explore.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(own: Explore.State(phase: _model.phase, target: _model.target, initial: _model.initial, offsets: _model.offsets, targets: _model.targets), exploration: ExplorationControl.Machine._ownedState(_model._exploration), arrival: ArrivalReview.Machine._ownedState(_model._arrival))
+            _OwnedState(own: Explore.State(phase: _model.phase, initial: _model.initial, offsets: _model.offsets, targets: _model.targets), exploration: ExplorationControl.Machine._ownedState(_model._exploration), arrival: ArrivalReview.Machine._ownedState(_model._arrival))
         }
 
         public typealias _Invariant = Explore.MachineInvariant
@@ -2638,7 +2622,7 @@ struct Explore {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 2, ArrivalReview.Machine.self,
-                    method: "reviewed", location: .init(file: "Explore.swift", line: 147, column: 5, endLine: 181, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                    method: "reviewed", location: .init(file: "Explore.swift", line: 146, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`reviewed`(_output))
                     })
@@ -3049,118 +3033,16 @@ struct Explore {
                 try _models.stored(2, as: ArrivalReview.Machine.self, _model.`_arrival`)]
         }
 
-        @_documentation(visibility: internal)
-        public static let _direct: SwiftTLA.DirectRun<Self>? = SwiftTLA.DirectRun(
-        ownAction: { _action in
-            switch _action {
-            case .`_input_start`(let _own):
-                return _own
-            case .`_input_arrive`(let _own):
-                return _own
-            case .`_input_constraint`(let _own):
-                return _own
-            case .`_input_identity`(let _own):
-                return _own
-            case .`_input_probed`(let _own):
-                return _own
-            case .`_input_observedGoal`(let _own):
-                return _own
-            case .`_input_safety`(let _own):
-                return _own
-            case .`_input_initialsDone`(let _own):
-                return _own
-            case .`_input_expanded`(let _own):
-                return _own
-            case .`_input_initialStates`(let _own):
-                return _own
-            case .`_input_noInitialStates`(let _own):
-                return _own
-            case .`_input_deadlock`(let _own):
-                return _own
-            case .`_input_expand`(let _own):
-                return _own
-            case .`_input_explored`(let _own):
-                return _own
-            case .`_input_checkConstraint`(let _own):
-                return _own
-            case .`_input_lookUpIdentity`(let _own):
-                return _own
-            case .`_input_probeTemporal`(let _own):
-                return _own
-            case .`_input_reachability`(let _own):
-                return _own
-            case .`_input_invariants`(let _own):
-                return _own
-            case .`_input_temporal`(let _own):
-                return _own
-            case .`_input_skipped`(let _own):
-                return _own
-            case .`_input_retained`(let _own):
-                return _own
-            case .`_input_stateLimit`(let _own):
-                return _own
-            case .`_input_admitted`(let _own):
-                return _own
-            case .`_input_broken`(let _own):
-                return _own
-            case .`_input_goal`(let _own):
-                return _own
-            default:
-                return nil
-            }
-        },
-        perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-            switch _action {
-            case .`start`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
-                return true
-            case .`arrive`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
-                return true
-            case .`constraint`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
-                return true
-            case .`identity`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
-                return true
-            case .`probed`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
-                return true
-            case .`observedGoal`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
-                return true
-            case .`safety`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
-                return true
-            case .`initialsDone`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
-                return true
-            case .`expanded`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
-                return true
-            }
-        },
-        turn: { (_box: SwiftTLA.TLAValue.IntegerLiteralType, _number: SwiftTLA.TLAValue.IntegerLiteralType, _model: inout Model)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            switch _box {
-            case 1:
-                return try ExplorationControl.Machine._authoredTurn(_number, on: &_model.`exploration`)
-            case 2:
-                return try ArrivalReview.Machine._authoredTurn(_number, on: &_model.`arrival`)
-            default:
-                return nil
-            }
-        })
+
     }
 
-    init(budget: Int, stopOnViolation: Bool, stopOnReachability: Bool, exploration: ExplorationControl, arrival: ArrivalReview, phase: Phase, target: Int, initial: [Int], offsets: [Int], targets: [Int]) {
+    init(budget: Int, stopOnViolation: Bool, stopOnReachability: Bool, exploration: ExplorationControl, arrival: ArrivalReview, phase: Phase, initial: [Int], offsets: [Int], targets: [Int]) {
         self.budget = budget
         self.stopOnViolation = stopOnViolation
         self.stopOnReachability = stopOnReachability
         self._exploration = exploration
         self._arrival = arrival
         self.phase = phase
-        self.target = target
         self.initial = initial
         self.offsets = offsets
         self.targets = targets
@@ -3238,7 +3120,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("d161a85ed207cdfa943a0666d9a973e75d6086bf1d3c2fbfa5a21f4096ad4e99", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("62e6472601d80e87dcc49ce7a3e116dccc4440a635c377ec85c991b3b2e04ad5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3248,7 +3130,7 @@ struct Explore {
             model: "Explore",
             outputs: ["admitted", "broken", "checkConstraint", "deadlock", "expand", "explored", "goal", "initialStates", "invariants", "lookUpIdentity", "noInitialStates", "probeTemporal", "reachability", "retained", "skipped", "stateLimit", "temporal"],
             actions: ["start": .init(emits: ["initialStates"], calls: []), "arrive": .init(emits: [], calls: [.init(member: "arrival", action: "arrive")]), "constraint": .init(emits: [], calls: [.init(member: "arrival", action: "constraint")]), "identity": .init(emits: [], calls: [.init(member: "arrival", action: "identity")]), "probed": .init(emits: [], calls: [.init(member: "arrival", action: "probed")]), "observedGoal": .init(emits: [], calls: [.init(member: "arrival", action: "observedGoal")]), "safety": .init(emits: [], calls: [.init(member: "arrival", action: "safety")]), "initialsDone": .init(emits: ["expand", "explored", "noInitialStates"], calls: [.init(member: "exploration", action: "exhaust"), .init(member: "exploration", action: "finishAdmission"), .init(member: "exploration", action: "noInitialStates"), .init(member: "exploration", action: "startLayer"), .init(member: "exploration", action: "takeSource")]), "expanded": .init(emits: ["deadlock", "expand", "explored"], calls: [.init(member: "exploration", action: "exhaust"), .init(member: "exploration", action: "finishSource"), .init(member: "exploration", action: "startLayer"), .init(member: "exploration", action: "successorViolation"), .init(member: "exploration", action: "takeSource")])],
-            handlers: [.init(member: "arrival", method: "reviewed", arms: [.init(cases: nil, reach: .init(emits: ["admitted", "broken", "checkConstraint", "goal", "invariants", "lookUpIdentity", "probeTemporal", "reachability", "retained", "skipped", "stateLimit", "temporal"], calls: [.init(member: "exploration", action: "admitInitial"), .init(member: "exploration", action: "discoverSuccessor"), .init(member: "exploration", action: "initialOverBudget"), .init(member: "exploration", action: "initialReachability"), .init(member: "exploration", action: "initialViolation"), .init(member: "exploration", action: "successorOverBudget"), .init(member: "exploration", action: "successorReachability"), .init(member: "exploration", action: "successorViolation")]), file: "SwiftTLA/Explore.swift", line: 148)])],
+            handlers: [.init(member: "arrival", method: "reviewed", arms: [.init(cases: nil, reach: .init(emits: ["admitted", "broken", "checkConstraint", "goal", "invariants", "lookUpIdentity", "probeTemporal", "reachability", "retained", "skipped", "stateLimit", "temporal"], calls: [.init(member: "exploration", action: "admitInitial"), .init(member: "exploration", action: "discoverSuccessor"), .init(member: "exploration", action: "initialOverBudget"), .init(member: "exploration", action: "initialReachability"), .init(member: "exploration", action: "initialViolation"), .init(member: "exploration", action: "successorOverBudget"), .init(member: "exploration", action: "successorReachability"), .init(member: "exploration", action: "successorViolation")]), file: "SwiftTLA/Explore.swift", line: 147)])],
             members: ["arrival": {
                         ArrivalReview._swiftTLAOutputGraph
                     }, "exploration": {
@@ -3259,18 +3141,18 @@ struct Explore {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Explore.swift:Explore:7c66141ab7908c11")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Explore.swift:Explore:84266b3663a37d76")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Explore.swift:Explore:7c66141ab7908c11"]
+        return records["Explore.swift:Explore:84266b3663a37d76"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Explore", "7c66141ab7908c11")
+        ("Explore", "84266b3663a37d76")
     }
 
     func _swiftTLAChecks_start() throws {
@@ -3367,7 +3249,6 @@ extension Explore: SwiftTLA.SystemMemberModel {
 extension Explore {
     fileprivate init(_swiftTLASystemLoading _swiftTLAConfiguration: Configuration, _state _swiftTLAState: State, exploration _swiftTLAMember0: ExplorationControl, arrival _swiftTLAMember1: ArrivalReview) {
         self.`phase` = _swiftTLAState.`phase`
-        self.`target` = _swiftTLAState.`target`
         self.`initial` = _swiftTLAState.`initial`
         self.`offsets` = _swiftTLAState.`offsets`
         self.`targets` = _swiftTLAState.`targets`
@@ -3382,7 +3263,6 @@ extension Explore {
 extension Explore {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
         self.`phase` = _swiftTLAState.`phase`
-        self.`target` = _swiftTLAState.`target`
         self.`initial` = _swiftTLAState.`initial`
         self.`offsets` = _swiftTLAState.`offsets`
         self.`targets` = _swiftTLAState.`targets`

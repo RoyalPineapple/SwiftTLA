@@ -46,8 +46,8 @@ private func validator(_ a: Arrival) -> [ArrivalReview.Machine.Output] {
     asked.append(.lookUpIdentity)
     let redirected = a.seen && a.moved
     switch AdmissionPolicy.successorAfterIdentity(view: a.usesView, known: a.seen, collision: redirected) {
-    case .retain: return asked + [.retain]
-    case .probeAndRetain: return asked + [.probeTemporal, .retain]
+    case .retain: return asked + [.retain(state: 1)]
+    case .probeAndRetain: return asked + [.probeTemporal, .retain(state: 1)]
     case .inspect: break
     }
     var admitted = true
@@ -58,7 +58,7 @@ private func validator(_ a: Arrival) -> [ArrivalReview.Machine.Output] {
     switch claims(excluded: !admitted, redirected: redirected) {
     case .violation: return asked + [.violation]
     case .reachability: return asked + [.goal]
-    case .keepGoing: return asked + [!admitted ? .skip : (a.seen ? .retain : .admit)]
+    case .keepGoing: return asked + [!admitted ? .skip : (a.seen ? .retain(state: 1) : .admit)]
     }
 }
 
@@ -75,7 +75,7 @@ struct ArrivalReviewTests {
                 asked.append(output)
                 switch output {
                 case .checkConstraint: outputs = try review.send(.constraint(holds: arrival.holds))
-                case .lookUpIdentity: outputs = try review.send(.identity(seen: arrival.seen, moved: arrival.moved))
+                case .lookUpIdentity: outputs = try review.send(.identity(state: arrival.seen ? 1 : 0, moved: arrival.moved))
                 case .probeTemporal, .temporal: outputs = try review.send(.probed)
                 case .reachability: outputs = try review.send(.observedGoal(found: arrival.found))
                 case .invariants: outputs = try review.send(.safety(violation: arrival.violated))

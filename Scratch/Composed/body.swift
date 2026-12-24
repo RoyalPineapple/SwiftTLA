@@ -1,5 +1,61 @@
+import Foundation
 @testable import SwiftTLA
+@testable import ParityModels
 import SwiftTLAMacros
+
+/// A process counts to 3; the action constraint follows only steps that end at 1 or below. (Today's
+/// ActionConstrainedCounter.)
+@TLAModel
+struct ComposedActionConstrained {
+    private(set) var count: Int = 0
+
+    @Process
+    private static func run() async throws {
+        while true {
+            try await advance()
+        }
+    }
+
+    @Step private mutating func advance() throws {
+        try #when(count < 3)
+        count += 1
+    }
+
+    @ActionConstraint func allowed(next: Self) -> Bool { next.count <= 1 }
+    @Invariant var belowTwo: Bool { count < 2 }
+}
+
+/// Counts up to six and resets; the state constraint keeps only states at four or below.
+@TLAModel
+struct ComposedStateConstrained {
+    private(set) var count = 0
+
+    @Action mutating func up() throws {
+        try #when(count < 6)
+        count += 1
+    }
+
+    @Action mutating func reset() throws {
+        try #when(count > 0)
+        count = 0
+    }
+
+    @Constraint var small: Bool { count <= 4 }
+    @Invariant var belowSix: Bool { count < 6 }
+}
+
+/// Starts anywhere from 0 to 2 and steps by two up to 6; 5 breaks its invariant.
+@TLAModel
+struct ComposedManyStarts {
+    private(set) var count = #anyOf([0, 1, 2])
+
+    @Action mutating func up() throws {
+        try #when(count < 5)
+        count += 2
+    }
+
+    @Invariant var notFive: Bool { count != 5 }
+}
 
 /// Counts up to five and can reset; three breaks its invariant.
 @TLAModel
@@ -50,6 +106,25 @@ struct ComposedStuckCounter {
     @Invariant var withinTwo: Bool { count <= 2 }
 }
 
+/// Two counters that each climb to 149 in either order: 22,500 states and 44,700 edges, for a first speed number.
+@TLAModel
+struct ComposedGrid {
+    private(set) var x: Int = 0
+    private(set) var y: Int = 0
+
+    @Action mutating func right() throws {
+        try #when(x < 149)
+        x += 1
+    }
+
+    @Action mutating func up() throws {
+        try #when(y < 149)
+        y += 1
+    }
+
+    @Invariant var inside: Bool { x + y <= 298 }
+}
+
 /// The outer edge of the composed `Checker`: it runs the author's model, keeps the states and the seen table, and
 /// answers the Checker's questions. It decides nothing.
 private struct ComposedRun<Machine: StateMachine> {
@@ -63,8 +138,7 @@ private struct ComposedRun<Machine: StateMachine> {
     var trace: [Machine.Snapshot] = []
     var violated: [Machine.Property] = []
 
-    init(_ initial: [Machine], budget: Int, checkDeadlock: Bool) throws {
-        let properties = Set(Machine.Property.allCases)
+    init(_ initial: [Machine], properties: Set<Machine.Property>, budget: Int, checkDeadlock: Bool) throws {
         var checker = try SwiftTLA.Checker.Machine.makeMachine(configuration: .init(budget: budget))
         var pending: [Output] = []
         var arrivals: [Machine] = []
@@ -88,7 +162,12 @@ private struct ComposedRun<Machine: StateMachine> {
                 }
             } else {
                 current = arrivals.removeFirst()
-                try send(.arrive(frozen: false, permitted: true))
+                var permitted = true
+                if expanding > 0 {
+                    var context = CheckingContext(registers: try stored[expanding - 1].initialCheckingRegisters())
+                    permitted = try stored[expanding - 1].satisfiesActionConstraint(to: current!, checking: &context)
+                }
+                try send(.arrive(frozen: false, permitted: permitted))
             }
         }
         try send(.start)
@@ -98,7 +177,8 @@ private struct ComposedRun<Machine: StateMachine> {
             case .initialStates:
                 arrivals = initial
                 try nextArrival()
-            case .expand(let state):
+            case .expand(let id):
+                let state = id.number
                 expanding = state
                 level = levels[state - 1] + 1
                 arrivals = try stored[state - 1].successors().map(\.machine)
@@ -111,7 +191,8 @@ private struct ComposedRun<Machine: StateMachine> {
             case .invariants:
                 lastViolation = try current!.violatedInvariants(checking: properties, atLevel: level)
                 try send(.safety(violation: !lastViolation.isEmpty))
-            case .admitted(let state):
+            case .admitted(let id):
+                let state = id.number
                 stored.append(current!)
                 ids[current!.snapshot] = state
                 levels.append(level)
@@ -122,61 +203,173 @@ private struct ComposedRun<Machine: StateMachine> {
                 try nextArrival()
             case .skipped: try nextArrival()
             case .confirm(let from, let to):
-                let target = stored[to - 1].snapshot
-                try send(.stepped(taken: try stored[from - 1].successors().contains { $0.machine.snapshot == target }))
-            case .broken(let path), .goal(let path):
+                let target = stored[to.number - 1].snapshot
+                try send(.stepped(taken: try stored[from.number - 1].successors().contains {
+                    $0.machine.snapshot == target
+                }))
+            case .broken(let found), .goal(let found):
                 verdict = output
-                trace = path.map { stored[$0 - 1].snapshot } + [current!.snapshot]
+                trace = found.path.map { stored[$0 - 1].snapshot } + [current!.snapshot]
                 violated = lastViolation
-            case .deadlock(let path):
+            case .deadlock(let found):
                 verdict = output
-                trace = path.map { stored[$0 - 1].snapshot }
-            case .holds, .stateLimit, .noInitialStates, .checkerBug:
+                trace = found.path.map { stored[$0 - 1].snapshot }
+            case .holds, .undecided, .noInitialStates, .checkerBug:
                 verdict = output
             }
         }
     }
 }
 
-/// Today's checker on the same model, in the same words.
-private func todaysCheck<Machine: StateMachine>(_ machine: Machine, checkDeadlock: Bool) throws -> String {
-    let report = try machine.checkReport(properties: Set(Machine.Property.allCases), checkDeadlock: checkDeadlock,
-                                         maximumStates: 1_000)
-    switch report.outcome {
-    case .exhausted(let graph): return "holds, \(graph.stateCount) states, \(graph.edgeCount) edges"
-    case .counterexample(let found):
-        return "\(found.violations), trace \(found.trace.map { "\($0.state)" }.joined(separator: " -> "))"
-    case .incomplete: return "incomplete"
+/// What a check found, in words both checkers can fill in. Counts are compared only when the search finished.
+private struct Finding: Equatable {
+    var kind: String
+    var states = 0
+    var edges = 0
+    var violated: [String] = []
+    var trace: [String] = []
+    var seconds = 0.0
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.kind == b.kind && a.violated == b.violated && a.trace == b.trace
+            && (a.kind != "holds" || (a.states == b.states && a.edges == b.edges))
+    }
+
+    var line: String {
+        kind + (kind == "holds" ? ", \(states) states, \(edges) edges" : "")
+            + (violated.isEmpty ? "" : " \(violated)") + (trace.isEmpty ? "" : ", trace of \(trace.count)")
     }
 }
 
-private func composedCheck<Machine: StateMachine>(_ machine: Machine, checkDeadlock: Bool) throws -> String {
-    let run = try ComposedRun([machine], budget: 1_000, checkDeadlock: checkDeadlock)
-    let verdict = run.verdict.map { "\($0)" } ?? "no verdict"
-    return "\(verdict), \(run.stored.count) states, \(run.edges) edges, \(run.sends) sends, violated \(run.violated), "
-        + "trace \(run.trace.map { "\($0)" }.joined(separator: " -> "))"
+private func todaysCheck<Machine: StateMachine>(_ machines: [Machine], checking: ModelChecks<Machine.Property>,
+                                                budget: Int) throws -> Finding {
+    let start = Date()
+    let report = try CheckReport(initial: machines, checking: checking, maximumStates: budget, behavior: .specification,
+        fairness: nil, search: (identity: .fullSnapshot, viewOperator: nil,
+                                run: ReachabilityGraph.search(machines, maximumStates: budget)))
+    var found: Finding
+    switch report.outcome {
+    case .exhausted(let graph): found = Finding(kind: "holds", states: graph.stateCount, edges: graph.edgeCount)
+    case .counterexample(let example):
+        let deadlock = example.violations.contains(.deadlock)
+        found = Finding(kind: deadlock ? "deadlock" : "broken")
+        found.violated = example.violations.compactMap {
+            if case .invariant(let property) = $0 { return "\(property)" } else { return nil }
+        }.sorted()
+        found.trace = example.trace.map { "\($0.state)" }
+    case .incomplete: found = Finding(kind: "undecided")
+    }
+    found.seconds = Date().timeIntervalSince(start)
+    return found
 }
 
+private func composedCheck<Machine: StateMachine>(_ machines: [Machine], checking: ModelChecks<Machine.Property>,
+                                                  budget: Int) throws -> Finding {
+    let start = Date()
+    let run = try ComposedRun(machines, properties: checking.properties, budget: budget,
+                              checkDeadlock: checking.checkDeadlock)
+    var found = Finding(kind: "no verdict", states: run.stored.count, edges: run.edges)
+    switch run.verdict {
+    case .holds: found.kind = "holds"
+    case .broken: found.kind = "broken"
+    case .deadlock: found.kind = "deadlock"
+    case .goal: found.kind = "goal"
+    case .undecided: found.kind = "undecided"
+    case .noInitialStates: found.kind = "no initial states"
+    case .checkerBug: found.kind = "checker bug"
+    default: break
+    }
+    found.violated = run.violated.map { "\($0)" }.sorted()
+    found.trace = run.trace.map { "\($0)" }
+    found.seconds = Date().timeIntervalSince(start)
+    return found
+}
+
+/// Every model with only safety claims, checked by both; prints the differences and how many match.
 enum ComposedFirstRun {
+    static let budget = Int(ProcessInfo.processInfo.environment["BUDGET"] ?? "") ?? 50_000
 
     static func run() throws {
-        let models: [(String, () throws -> (String, String))] = [
-            ("ComposedCountToThree", {
-                let machine = try ComposedCountToThree.Machine.makeMachine()
-                return (try todaysCheck(machine, checkDeadlock: true), try composedCheck(machine, checkDeadlock: true))
-            }),
-            ("ComposedSmallCounter", {
-                let machine = try ComposedSmallCounter.Machine.makeMachine()
-                return (try todaysCheck(machine, checkDeadlock: true), try composedCheck(machine, checkDeadlock: true))
-            }),
-            ("ComposedStuckCounter", {
-                let machine = try ComposedStuckCounter.Machine.makeMachine()
-                return (try todaysCheck(machine, checkDeadlock: true), try composedCheck(machine, checkDeadlock: true))
-            })
-        ]
-        for (name, run) in models {
-            let (today, composed) = try run()
-            print("\(name)\n  today:    \(today)\n  composed: \(composed)")
+        var matched = 0, differ = 0, skipped: [String] = []
+        var todayTime = 0.0, composedTime = 0.0
+        func compare<Machine: StateMachine>(_ name: String, _ machines: [Machine],
+                                            _ checking: ModelChecks<Machine.Property>) throws {
+            let today = try todaysCheck(machines, checking: checking, budget: budget)
+            let composed = try composedCheck(machines, checking: checking, budget: budget)
+            todayTime += today.seconds
+            composedTime += composed.seconds
+            if today == composed {
+                matched += 1
+            } else {
+                differ += 1
+                print("DIFFERS \(name)\n  today:    \(today.line)\n  composed: \(composed.line)")
+            }
         }
+        func own<Machine: StateMachine>(_ machines: [Machine]) throws {
+            try compare(Machine._modelDeclarationName, machines,
+                        .init(properties: Set(Machine.Property.allCases), checkDeadlock: true))
+        }
+        try own([try ComposedCountToThree.Machine.makeMachine()])
+        try own([try ComposedSmallCounter.Machine.makeMachine()])
+        try own([try ComposedStuckCounter.Machine.makeMachine()])
+        try own(try ComposedActionConstrained.Machine.initialMachines())
+        try own(try ComposedStateConstrained.Machine.initialMachines())
+        try own(try ComposedManyStarts.Machine.initialMachines())
+        func scenario<Scenario: ModelValidationScenario>(_ scenario: Scenario, port: String) throws {
+            let name = "\(port)/\(scenario.name)"
+            let machines = try scenario.initialMachines()
+            guard let first = machines.first else { return skipped.append("\(name) (no starts)") }
+            var reasons: [String] = []
+            if scenario.behavior != .specification { reasons.append("behavior") }
+            if scenario.checkingMode != .exhaustive { reasons.append("not exhaustive") }
+            if scenario.usesView { reasons.append("view") }
+            if scenario.selectedFairnessProfileName != nil { reasons.append("fairness") }
+            if scenario.checking.globalFreeze != nil { reasons.append("freeze") }
+            if scenario.usesSampledInitialStates { reasons.append("sampled starts") }
+            if !(try first.temporalProperties(checking: scenario.checking.properties)).isEmpty { reasons.append("temporal") }
+            guard reasons.isEmpty else { return skipped.append("\(name) (\(reasons.joined(separator: ", ")))") }
+            try compare(name, machines, scenario.checking)
+        }
+        let only = ProcessInfo.processInfo.environment["ONLY"]
+        // The validation models the parity corpus registers (ModelValidationCorpus.swift), in its order.
+        let corpus: [(String, () throws -> Void)] = [
+            ("OrderedCallChecks", { for each in [OrderedCallChecks.complete] { try scenario(each, port: "OrderedCallChecks") } }),
+            ("ConfiguredCounter", { for each in try ConfiguredCounter.scenarios() { try scenario(each, port: "ConfiguredCounter") } }),
+            ("ConfiguredProcessMachine", { for each in try ConfiguredProcessMachine.scenarios() { try scenario(each, port: "ConfiguredProcessMachine") } }),
+            ("WeaklyFairConfiguredProcessMachine", { for each in try WeaklyFairConfiguredProcessMachine.scenarios() { try scenario(each, port: "WeaklyFairConfiguredProcessMachine") } }),
+            ("StronglyFairConfiguredProcessMachine", { for each in try StronglyFairConfiguredProcessMachine.scenarios() { try scenario(each, port: "StronglyFairConfiguredProcessMachine") } }),
+            ("ConstantStateClaims", { for each in try ConstantStateClaims.scenarios() { try scenario(each, port: "ConstantStateClaims") } }),
+            ("LabelledPropertyClaims", { for each in try LabelledPropertyClaims.scenarios() { try scenario(each, port: "LabelledPropertyClaims") } }),
+            ("ParameterizedAtomicSteps", { for each in try ParameterizedAtomicSteps.scenarios() { try scenario(each, port: "ParameterizedAtomicSteps") } }),
+            ("ScopedReachabilityClaims", { for each in try ScopedReachabilityClaims.scenarios() { try scenario(each, port: "ScopedReachabilityClaims") } }),
+            ("IndependentAtomicSteps", { for each in try IndependentAtomicSteps.scenarios() { try scenario(each, port: "IndependentAtomicSteps") } }),
+            ("ConfiguredDictionaryValues", { for each in try ConfiguredDictionaryValues.scenarios() { try scenario(each, port: "ConfiguredDictionaryValues") } }),
+            ("NonEmptySubsetSelectionModel", { for each in try NonEmptySubsetSelectionModel.scenarios() { try scenario(each, port: "NonEmptySubsetSelectionModel") } }),
+            ("RecordUnionOrderingModel", { for each in try RecordUnionOrderingModel.scenarios() { try scenario(each, port: "RecordUnionOrderingModel") } }),
+            ("RecordUnionFieldDomainModel", { for each in try RecordUnionFieldDomainModel.scenarios() { try scenario(each, port: "RecordUnionFieldDomainModel") } }),
+            ("RecordUnionSentinelModel", { for each in try RecordUnionSentinelModel.scenarios() { try scenario(each, port: "RecordUnionSentinelModel") } }),
+            ("ScopedTemporalClaims", { for each in try ScopedTemporalClaims.scenarios() { try scenario(each, port: "ScopedTemporalClaims") } }),
+            ("MixedStepComposition", { for each in try MixedStepComposition.scenarios() { try scenario(each, port: "MixedStepComposition") } }),
+            ("RecursiveStep", { for each in try RecursiveStep.scenarios() { try scenario(each, port: "RecursiveStep") } }),
+            ("RefinementScenarioCounter", { for each in try RefinementScenarioCounter.scenarios() { try scenario(each, port: "RefinementScenarioCounter") } }),
+            ("ParameterizedRefinementCounter", { for each in try ParameterizedRefinementCounter.scenarios() { try scenario(each, port: "ParameterizedRefinementCounter") } }),
+            ("RecurringPopulation", { for each in try RecurringPopulation.scenarios() { try scenario(each, port: "RecurringPopulation") } }),
+            ("ConditionalTemporalClaims", { for each in try ConditionalTemporalClaims.scenarios() { try scenario(each, port: "ConditionalTemporalClaims") } }),
+            ("TransitionPropertyClaims", { for each in try TransitionPropertyClaims.scenarios() { try scenario(each, port: "TransitionPropertyClaims") } }),
+            ("SelectedChecksModel", { for each in try SelectedChecksModel.scenarios() { try scenario(each, port: "SelectedChecksModel") } }),
+            ("UnselectedPredicateModel", { for each in try UnselectedPredicateModel.scenarios() { try scenario(each, port: "UnselectedPredicateModel") } })
+        ]
+        for (name, run) in corpus where only == nil || name == only {
+            do {
+                try run()
+            } catch {
+                differ += 1
+                print("FAILED \(name): \(error)")
+            }
+        }
+        if only == nil || only == "ComposedGrid" { try own([try ComposedGrid.Machine.makeMachine()]) }
+        print("\(matched) match, \(differ) differ, \(skipped.count) skipped (liveness, fairness, views and the like)")
+        print(String(format: "time: today %.2f s, composed %.2f s", todayTime, composedTime))
+        if ProcessInfo.processInfo.environment["SKIPPED"] != nil { print(skipped.joined(separator: "\n")) }
     }
 }

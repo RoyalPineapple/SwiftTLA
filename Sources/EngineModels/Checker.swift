@@ -12,18 +12,20 @@ struct Checker {
     @Outputs enum Output: Hashable, Sendable {
         /// Exploring's questions for the outer edge, passed through.
         case initialStates
-        case expand(state: Int)
+        case expand(state: StateID)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
-        case admitted(state: Int)
+        case admitted(state: StateID)
         case retained, skipped
         /// Replay's question: does the author's model take this move?
-        case confirm(from: Int, to: Int)
-        /// The verdict. A broken claim's path ends at the state before the arrival that broke it.
+        case confirm(from: StateID, to: StateID)
+        /// The safety verdict. A broken claim's or a goal's trace ends at the state before the arrival that broke it,
+        /// and is empty when an initial arrival did.
+        /// [dent] Three cases for `Verdict` until a shared enum with payloads is a value.
         case holds
-        case broken(path: [Int])
-        case deadlock(path: [Int])
-        case goal(path: [Int])
-        case stateLimit
+        case broken(trace: Trace)
+        case undecided(reason: Reason)
+        case deadlock(trace: Trace)
+        case goal(trace: Trace)
         case noInitialStates
         /// The checker contradicted itself: a path it found does not exist, or the author's code does not take it.
         case checkerBug
@@ -77,34 +79,32 @@ struct Checker {
         case .retained: outputs.retained()
         case .skipped: outputs.skipped()
         case .explored: outputs.holds()
-        case .stateLimit: outputs.stateLimit()
+        case .stateLimit: outputs.undecided(reason: .stateLimit)
         case .noInitialStates: outputs.noInitialStates()
-        case .broken(let at, let offsets, let targets, let initial):
-            try search(.broken, to: at, offsets: offsets, targets: targets, initial: initial)
-        case .deadlock(let at, let offsets, let targets, let initial):
-            try search(.deadlock, to: at, offsets: offsets, targets: targets, initial: initial)
-        case .goal(let at, let offsets, let targets, let initial):
-            try search(.goal, to: at, offsets: offsets, targets: targets, initial: initial)
+        case .broken(let from, let graph): try search(.broken, to: from, in: graph)
+        case .deadlock(let at, let graph): try search(.deadlock, to: at.number, in: graph)
+        case .goal(let from, let graph): try search(.goal, to: from, in: graph)
         }
     }
 
     /// Finds the shortest path to `state`. A finding at an initial arrival (`state` zero) has an empty path.
-    private mutating func search(_ kind: Finding, to state: Int, offsets: [Int], targets: [Int], initial: [Int]) throws {
-        let count = offsets.count - 1
+    private mutating func search(_ kind: Finding, to state: Int, in graph: StateGraph) throws {
         if state == 0 {
-            report(kind, path: [])
+            report(kind, trace: Trace(path: [], loop: []))
         } else {
-            try paths.find(offsets: offsets, targets: targets, from: initial,
-                           to: (1...max(count, 1)).map { $0 == state }, within: Array(repeating: true, count: count))
+            let states = 1..<graph.count + 1
+            try paths.find(graph: graph, from: StateSet(members: states.map { graph.initial.contains($0) }),
+                           to: StateSet(members: states.map { $0 == state }),
+                           within: StateSet(members: states.map { _ in true }))
             finding = kind
         }
     }
 
-    private mutating func report(_ kind: Finding, path: [Int]) {
+    private mutating func report(_ kind: Finding, trace: Trace) {
         switch kind {
-        case .broken: outputs.broken(path: path)
-        case .deadlock: outputs.deadlock(path: path)
-        case .goal: outputs.goal(path: path)
+        case .broken: outputs.broken(trace: trace)
+        case .deadlock: outputs.deadlock(trace: trace)
+        case .goal: outputs.goal(trace: trace)
         case .none: outputs.checkerBug()
         }
     }
@@ -112,7 +112,7 @@ struct Checker {
     @Outputs(of: \Self.paths)
     private mutating func found(_ output: PathSearch.Output) throws {
         switch output {
-        case .path(let states): try replay.replay(path: states)
+        case .path(let trace): try replay.replay(trace: trace)
         case .unreachable: outputs.checkerBug()
         }
     }
@@ -122,7 +122,7 @@ struct Checker {
         switch output {
         case .confirm(let from, let to): outputs.confirm(from: from, to: to)
         case .diverged: outputs.checkerBug()
-        case .confirmed(let path): report(finding, path: path)
+        case .confirmed(let trace): report(finding, trace: trace)
         }
     }
 }

@@ -16,7 +16,7 @@ public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary
 /// What the built-in model plugin and swifttla-generate link: the standard declarations, and the types and
 /// operators the engine models share. An author's plugin does not link the engine's.
 package var engineLinkedDeclarations: [any TLALinked.Type] {
-    standardLinkedDeclarations + [NumberedGraph.self, EngineGraphs.self, AdmissionRules.self]
+    standardLinkedDeclarations + engineSharedDeclarations
 }
 
 // MARK: - Macros

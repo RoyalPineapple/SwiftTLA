@@ -9,7 +9,7 @@ import SwiftTLAMacros
 @TLAModel
 struct PathSearch {
     @Outputs enum Output: Hashable, Sendable {
-        case path(states: [Int])
+        case path(trace: Trace)
         case unreachable
     }
 
@@ -18,9 +18,9 @@ struct PathSearch {
     }
 
     private(set) var phase: Phase = .idle
-    /// The graph: the moves of state `n` are `targets[offsets[n - 1]..<offsets[n]]`.
-    private(set) var offsets: [Int] = [0]
-    private(set) var targets: [Int] = []
+    // swiftlint:disable:next redundant_type_annotation
+    private(set) var graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    /// The `from` states, in number order.
     private(set) var from: [Int] = []
     private(set) var to: [Bool] = []
     private(set) var within: [Bool] = []
@@ -37,14 +37,13 @@ struct PathSearch {
     private(set) var path: [Int] = []
 
     /// Only the holder asks, so the graph is whatever the holder sends; PathSearch is checked inside its holder.
-    @Action mutating func find(offsets: [Int], targets: [Int], from: [Int], to: [Bool], within: [Bool]) throws {
+    @Action mutating func find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet) throws {
         try #when(phase == .idle)
-        self.offsets = offsets
-        self.targets = targets
-        self.from = from
-        self.to = to
-        self.within = within
-        parent = Array(repeating: -1, count: offsets.count - 1)
+        self.graph = graph
+        self.from = (1..<graph.count + 1).filter { state in from.members[state - 1] }
+        self.to = to.members
+        self.within = within.members
+        parent = Array(repeating: -1, count: graph.count)
         queue = []
         started = 0
         head = 0
@@ -92,17 +91,17 @@ struct PathSearch {
         }
         head += 1
         current = queue[head - 1]
-        edge = offsets[current - 1]
+        edge = graph.offsets[current - 1]
         return true
     }
 
     /// Follows the next move of `current` to a new state inside `within`. False when every move is read, and at
     /// the move that finds a state in `to`.
     @Step private mutating func scan() -> Bool {
-        if edge == offsets[current] {
+        if edge == graph.offsets[current] {
             return false
         }
-        let next = targets[edge]
+        let next = graph.targets[edge]
         edge += 1
         if within[next - 1] && parent[next - 1] == -1 {
             parent[next - 1] = current
@@ -123,7 +122,7 @@ struct PathSearch {
         if found == 0 {
             outputs.unreachable()
         } else {
-            outputs.path(states: path)
+            outputs.path(trace: Trace(path: path, loop: []))
         }
         return false
     }

@@ -99,7 +99,7 @@ extension SharedTypeExpansion {
 
 /// The declaration as a model plugin reads it: without its `@TLAShared` attribute, its access modifiers and its
 /// trivia (comments and layout), so the text depends on the declaration's syntax alone.
-func sharedSource(of declaration: some DeclGroupSyntax, dropping attributeName: String = "TLAShared") -> String {
+package func sharedSource(of declaration: some DeclGroupSyntax, dropping attributeName: String = "TLAShared") -> String {
     let attributes = declaration.attributes.filter {
         $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.split(separator: ".").last?.description != attributeName
     }
