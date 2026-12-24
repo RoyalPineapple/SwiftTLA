@@ -418,7 +418,26 @@ extension StmtReader {
                     return try .apply(.setContains, [keys, .local(id, copies.type, at: at)], at: at)
                 }
                 let sent = try send(call, name: held.name, service: held.member, to: held, &inner)
-                return [.local(id, key, at), .branch(present, then: sent, else: [], at)]
+                // The send waits for room in that copy's mailbox, as a step waits for room in a single member's, so it
+                // is a refusal at this line. A copy this step inserted above, in this block, starts empty.
+                var wait: [Stmt] = []
+                if let queues = held.queues, let inbox = queues.inbox,
+                   !(key.readFields.isEmpty && Self.roomAfterInsert(call, door: name, key: only.expression, capacity: queues.capacity)) {
+                    let type = inner.fields[inbox.index].type
+                    guard case .dictionary(_, .array(let message)) = type else {
+                        throw expressions.refuse(call, "A linked copy's mailbox is a list for each id.")
+                    }
+                    let room = try malformed(call) { () throws(Expr.Malformed) -> Expr in
+                        let box = try Expr.apply(.dictValueOrDefault,
+                            [.field(inbox, type, at: at), .local(id, copies.type, at: at), .arrayLiteral([], of: message, at: at)], at: at)
+                        let after = try Expr.apply(.intAdd, [try .apply(.arrayCount, [box], at: at), .int(1, at: at)], at: at)
+                        let fits = try Expr.apply(.intLessOrEqual, [after, .int(queues.capacity, at: at)], at: at)
+                        return try .apply(.or, [try .apply(.not, [present], at: at), fits], at: at)
+                    }
+                    inner.roomWaits.insert(at)
+                    wait = [.when(room, at)]
+                }
+                return [.local(id, key, at)] + wait + [.branch(present, then: sent, else: [], at)]
             }
             let body = try invoke(call, access, on: held, &inner)
             let present: Expr
@@ -429,6 +448,69 @@ extension StmtReader {
             } catch { throw expressions.refuse(call, error.description) }
             return [.local(id, key, at), .branch(present, then: body, else: [], at)]
         }
+    }
+
+    /// Whether this send goes to a copy that an earlier statement of the same block inserted under the same id, with no
+    /// removal since, and with at most `capacity` sends to it from the insert to here: its mailbox started empty, so it
+    /// has room without waiting.
+    static func roomAfterInsert(_ call: FunctionCallExprSyntax, door: String, key: ExprSyntax, capacity: Int) -> Bool {
+        var node = Syntax(call)
+        while let parent = node.parent, !parent.is(CodeBlockItemSyntax.self) { node = parent }
+        guard let item = node.parent?.as(CodeBlockItemSyntax.self), let list = item.parent?.as(CodeBlockItemListSyntax.self),
+              let here = list.firstIndex(where: { $0.id == item.id }) else { return false }
+        let id = key.trimmedDescription
+        func calls(_ item: CodeBlockItemSyntax) -> [FunctionCallExprSyntax] {
+            final class Calls: SyntaxVisitor {
+                var found: [FunctionCallExprSyntax] = []
+                override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind { found.append(node); return .visitChildren }
+                override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+            }
+            let visitor = Calls(viewMode: .sourceAccurate)
+            visitor.walk(item)
+            return visitor.found
+        }
+        func isChange(_ call: FunctionCallExprSyntax, _ method: String) -> Bool {
+            guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == method,
+                  access.base?.trimmedDescription == door else { return false }
+            return call.arguments.last?.label?.text == "forKey" && call.arguments.last?.expression.trimmedDescription == id
+        }
+        func isSend(_ call: FunctionCallExprSyntax) -> Bool {
+            guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "send",
+                  let keyed = (access.base?.as(OptionalChainingExprSyntax.self)?.expression ?? access.base)?
+                    .as(SubscriptCallExprSyntax.self) else { return false }
+            return keyed.calledExpression.trimmedDescription == door && keyed.arguments.first?.expression.trimmedDescription == id
+        }
+        func absentTest(_ item: CodeBlockItemSyntax) -> Bool {
+            final class Tests: SyntaxVisitor {
+                var found: [String] = []
+                override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
+                    if node.macroName.text == "when", let first = node.arguments.first { found.append(first.expression.trimmedDescription) }
+                    return .skipChildren
+                }
+            }
+            let visitor = Tests(viewMode: .sourceAccurate)
+            visitor.walk(item)
+            return visitor.found.contains("\(door)[\(id)] == nil")
+        }
+        var sends = 0
+        for index in list.indices[..<here].reversed() {
+            let found = calls(list[index])
+            // A statement that changes the id's copy in any other way, or can, ends the search.
+            if found.contains(where: { isChange($0, "removeValue") }) { return false }
+            sends += found.filter(isSend).count
+            if found.contains(where: { isChange($0, "insert") }) {
+                // The caller makes sure the id reads no field, so it names the same copy at the insert as here. An
+                // insert under a live id keeps that copy and its mailbox, so the copy must have been absent: tested
+                // with `#when(door[id] == nil)`, or removed, above the insert.
+                guard sends + calls(item).filter(isSend).count <= capacity else { return false }
+                for earlier in list.indices[..<index].reversed() {
+                    if calls(list[earlier]).contains(where: { isChange($0, "removeValue") }) { return true }
+                    if absentTest(list[earlier]) { return true }
+                }
+                return false
+            }
+        }
+        return false
     }
 
     /// `lights[id] = Light()` makes a new copy under the id; `lights[id] = nil` takes the copy out. `nil` when the
@@ -582,6 +664,11 @@ extension StmtReader {
             let carried = try scope.block { (inner: inout Scope) throws(Refusal) -> (statements: [Stmt], values: [Expr]) in
                 try carry(action, of: held, arguments: nil, returning: invocation?.arguments ?? [], &inner)
             }
+            // The member's turn has passed the rule on its own, so a late refusal here comes from an `@Outputs(of:)` method.
+            var progress = StmtReader.Progress()
+            if let late = StmtReader.lateWhen(carried.statements, &progress, choices: false) {
+                throw Refusal(message: StmtReader.refusingOutputs, span: late.span)
+            }
             if let invocation {
                 func move(_ body: [Stmt]) throws(Refusal) -> [Stmt] {
                     let completion = Model.Action(name: action.name, parameters: action.parameters, fairness: .none,
@@ -713,20 +800,7 @@ extension StmtReader {
                 return result
             }
         }
-        // An owned handler can refuse the entire attempted turn. A leading check independent
-        // of the output payload may run first under the same rules as two consecutive calls.
-        if let index = pending.firstIndex(where: { $0.refuses }), case .when = pending[index],
-            Stmt.locals(in: [pending[index]]).isEmpty {
-            let check = pending[index]
-            // Earlier handlers can emit before the first guard. Include those statements in
-            // the dependency and trap checks, and keep their original order after the guard.
-            let order = CallOrder(reader: self, fields: scope.fields.map(\.name))
-            let checked = try order.order([
-                .init(statements: result + pending[..<index], text: held.name, span: result.first?.span ?? check.span),
-                .init(statements: [check], text: "output handler", span: check.span)
-            ])
-            return checked + pending.dropFirst(index + 1)
-        }
+        // The outputs run after the member's step; the step rule keeps every refusal ahead of the first write (`StmtReader.lateWhen`).
         return result + pending
     }
 

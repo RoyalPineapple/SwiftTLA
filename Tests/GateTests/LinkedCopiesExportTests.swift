@@ -81,22 +81,24 @@ extension CheckedOutputTLCTests {
 
     @Test func linkedCopyFindings() throws {
         let refuses = try LinkedCopiesExportTests.hub(2, replacing: "func toggle() {", with: "func toggle() throws { try #when(!on)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (status, stdout, _) = try runTLC(refuses, in: directory)
+        #expect(status != 0)
+        #expect(stdout.contains("Invariant NoUnacceptedMessage is violated"), "\(stdout)")
+        // A second send waits for room after the first has changed the model, so it no longer builds: it cannot overfill.
         let send = "try $lights[id]?.send(.toggle)"
-        let overfills = try LinkedCopiesExportTests.hub(2, replacing: send, with: "\(send)\n        \(send)")
-        for (model, invariant) in [(refuses, "NoUnacceptedMessage"), (overfills, "NoQueueOverfill")] {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let (status, stdout, _) = try runTLC(model, in: directory)
-            #expect(status != 0)
-            #expect(stdout.contains("Invariant \(invariant) is violated"), "\(stdout)")
-        }
-        print("Semantic probe · linked-copy-findings · TLC=refusal and overfill detected")
+        let overfills = try LinkedCopiesExportTests.read(2, replacing: send, with: "\(send)\n        \(send)")
+        #expect(overfills.diagnostics.map(\.message).contains { $0.hasPrefix("This send waits for room") },
+            "\(overfills.diagnostics)")
+        print("Semantic probe · linked-copy-findings · TLC=refusal detected; the gate refuses the overfilling send")
     }
 
     @Test func reinsertingALiveIDKeepsItsQueues() throws {
         let send = "try $lights[id]?.send(.toggle)"
-        let again = try LinkedCopiesExportTests.hub(1, replacing: send, with: "$lights.insert(HubLight(), forKey: id)\n        \(send)")
+        // The insert comes after the send, which has already queued a message: inserting a live id keeps it.
+        let again = try LinkedCopiesExportTests.hub(1, replacing: send, with: "\(send)\n        $lights.insert(HubLight(), forKey: id)")
         let original = try graph(LinkedCopiesExportTests.hub(1), count: 9)
         #expect(try graph(again, count: 9) == original)
         let remove = "$lights.removeValue(forKey: id)"

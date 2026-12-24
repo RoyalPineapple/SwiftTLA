@@ -233,7 +233,7 @@ package struct PublicActionVerdict {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -661,6 +661,14 @@ package struct PublicActionVerdict {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2, unchanged: let _unchanged_3) = _input {
+                return SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind]).contains(_expected_0) && SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind]).contains(_observed_1) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_2) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_unchanged_3)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution)
@@ -1043,6 +1051,10 @@ package struct PublicActionVerdict {
             false
         }
         @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1065,6 +1077,9 @@ package struct PublicActionVerdict {
         public static func _heldApply(_ _input: Action, on _model: inout PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .inspect(let _0, let _1, let _2, let _3) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`inspect`(expected: _0, observed: _1, matches: _2, unchanged: _3))
                 return true
             }
@@ -1084,27 +1099,16 @@ package struct PublicActionVerdict {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
-            }) == true {
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
                 return false
             }
             return true
         }
         private static func _heldStep(
             _ _model: inout PublicActionVerdict,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
@@ -1378,7 +1382,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("d4ed0e80ba75d7a9a661abbd872600bda4551c660cf0f4102b1399842241839b", _build, [])
+        return ("a137a6ff8323e0a1da1140c3916fd2291dfb3fadf9423f2104bd31a91b3d32c6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1407,15 +1411,6 @@ package struct PublicActionVerdict {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("PublicActionVerdict", "b31a1c1091775a44")
-    }
-
-    func _swiftTLAChecks_inspect(expected: @autoclosure () -> Kind, observed: @autoclosure () -> Kind, matches: @autoclosure () -> Bool, unchanged: @autoclosure () -> Bool) throws {
-        let expected = expected()
-        try SwiftTLA._when(!evaluated && expected != .invalidStart, "!evaluated && expected != .invalidStart does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(verdict != .pending, "verdict != .pending does not hold")
     }
 }
 

@@ -74,9 +74,11 @@ package struct InnerSerialModel {
     var registerValues: Set<RegisterValue> { Self.registerValues(addresses, values: values, operations: Set(Operation.allCases)) }
 
     // Operation IDs retain the one-based indices used by the upstream specification.
-    var operationIDs: Set<OperationID> {
-        Set(processes.flatMap { process in
-            (0..<operationQueues[process].count).map { offset in OperationID(proc: process, idx: offset + 1) }
+    var operationIDs: Set<OperationID> { Self.operationIDs(in: operationQueues) }
+
+    private static func operationIDs(in queues: TotalMap<Atom, [QueueEntry]>) -> Set<OperationID> {
+        Set(queues.keys.flatMap { process in
+            (0..<queues[process].count).map { offset in OperationID(proc: process, idx: offset + 1) }
         })
     }
 
@@ -111,11 +113,13 @@ package struct InnerSerialModel {
         operationIDs.filter { id in Self.isCompletedRead(operationQueues[id.proc][id.idx - 1]) }
     }
 
-    private mutating func selectOrderExtension() throws {
-        let ids = operationIDs
+    /// The queues become `queues`, and the order grows to agree with them. The checks read the new queues, as the
+    /// upstream `opQ'` does, so they come before anything changes.
+    private mutating func extendOrder(to queues: TotalMap<Atom, [QueueEntry]>) throws {
+        let ids = Self.operationIDs(in: queues)
         // A total order is one arrangement of the operations: each one comes before all that follow it.
         let arrangement = try #oneOf(Self.arrangements(ids))
-        let requests = requestAt
+        let requests = TotalMap(keys: ids) { id in Self.request(of: queues[id.proc][id.idx - 1]) }
         let positions = Set(0..<arrangement.count)
         let total = Set(positions.flatMap { earlier in
             positions.filter { later in earlier < later }.map { later in [arrangement[earlier], arrangement[later]] }
@@ -126,7 +130,7 @@ package struct InnerSerialModel {
         // A completed read returns the last write to its address ordered before it: no write to that address
         // comes after its source and before the read.
         try #when(ids.allSatisfy { read in
-            switch operationQueues[read.proc][read.idx - 1] {
+            switch queues[read.proc][read.idx - 1] {
             case .completedRead(_, _, let source):
                 !ids.contains { write in
                     let afterSource = source == Origin.initial || ids.contains { origin in
@@ -140,7 +144,17 @@ package struct InnerSerialModel {
         })
         try #when(operationOrder.isSubset(of: total))
         let added = try #oneOf(Set.all(subsetsOf: total.subtracting(operationOrder)))
+        operationQueues = queues
         operationOrder.formUnion(added)
+    }
+
+    /// The queues with `entry` at `offset` in the queue of `process`, one past its end to add it.
+    private func queues(placing entry: QueueEntry, at offset: Int, of process: Atom) -> TotalMap<Atom, [QueueEntry]> {
+        TotalMap(keys: processes) { other in
+            other != process ? operationQueues[other] : offset == operationQueues[other].count
+                ? operationQueues[other] + [entry]
+                : (0..<operationQueues[other].count).map { index in index == offset ? entry : operationQueues[other][index] }
+        }
     }
 
     /// Every way to put `members` in a row.
@@ -157,9 +171,8 @@ package struct InnerSerialModel {
     @TLAName("IssueRequest") @Action
     mutating func issueRequest(@In(\Self.processes) proc: Atom, @In(\Self.requests) req: RegisterValue, @In(\Self.registers) reg: Atom) throws {
         try #when(registerFile[proc][reg].op == .free)
+        try extendOrder(to: queues(placing: QueueEntry.operation(req: req, reg: reg), at: operationQueues[proc].count, of: proc))
         registerFile[proc][reg] = req
-        operationQueues[proc].append(QueueEntry.operation(req: req, reg: reg))
-        try selectOrderExtension()
     }
 
     @TLAName("RespondToWr") @Action
@@ -171,9 +184,8 @@ package struct InnerSerialModel {
         }
         let id = OperationID(proc: proc, idx: offset + 1)
         let done = QueueEntry.operation(req: requestAt[id], reg: .done)
+        try extendOrder(to: queues(placing: done, at: offset, of: proc))
         registerFile[proc][reg] = RegisterValue(adr: current.adr, val: current.val, op: .free)
-        operationQueues[proc][offset] = done
-        try selectOrderExtension()
     }
 
     @TLAName("RespondToRd") @Action
@@ -192,13 +204,12 @@ package struct InnerSerialModel {
         }
         let reply = RegisterValue(adr: req.adr, val: value, op: .read)
         let done = QueueEntry.completedRead(req: reply, reg: .done, source: source)
+        try extendOrder(to: queues(placing: done, at: offset, of: proc))
         registerFile[proc][reg] = RegisterValue(adr: req.adr, val: value, op: .free)
-        operationQueues[proc][offset] = done
-        try selectOrderExtension()
     }
 
     @Fair @TLAName("Internal") @Action
-    mutating func extendOperationOrder() throws { try selectOrderExtension() }
+    mutating func extendOperationOrder() throws { try extendOrder(to: operationQueues) }
 
     @Fairness func responseProgress(@In(\Self.processes) proc: Atom) -> FairnessRule<Action> {
         .weak(anyOf: [.completeRead(proc: proc), .completeWrite(proc: proc)])

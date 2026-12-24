@@ -212,7 +212,6 @@ extension ModelExpansion {
             }
             """
         return [DeclSyntax(stringLiteral: source), record, symmetry, witness]
-            + MovedChecksSyntax.declarations(of: model, header: header, system: system, line: line).map { DeclSyntax(stringLiteral: $0) }
     }
 
     private static func emitMembers(

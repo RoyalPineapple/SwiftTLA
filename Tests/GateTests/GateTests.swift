@@ -155,12 +155,10 @@ import Testing
         #expect(accepted.models.contains { $0.name.swift == "Owner" })
         for change in ["ready = false", "try #when(value)"] {
             let mutant = source.replacingOccurrences(of: "try #when(ready)", with: change + "\ntry #when(ready)")
-            // The standalone action can abandon its copy. Its owner carries
-            // the same action and cannot move either changed guard.
-            _ = try Self.model(mutant)
+            // Now the guard can say no after `value = true`: a compile error in the model and in its owner.
+            #expect(Gate.check(source: mutant, file: "Guarded.swift").diagnostics.contains { $0.message.hasPrefix("`try #when`") })
             let result = Gate.check(source: mutant + owner, file: "Guarded.swift")
             #expect(!result.models.contains { $0.name.swift == "Owner" })
-            #expect(result.diagnostics.contains { $0.message.contains("before the first assignment") }, "\(result.diagnostics)")
         }
     }
 

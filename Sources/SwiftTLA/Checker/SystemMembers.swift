@@ -65,6 +65,14 @@ public protocol SystemMemberMachine: StateMachine {
     /// process is not at the turn or the turn refuses, nil when the turn runs on a copy (`DirectRun`).
     @_documentation(visibility: internal)
     static func _authoredTurn(_ number: Int, on model: inout SystemModel) throws -> Bool?
+    /// The turns of `model`, a model whose turns change from state to state (it holds copies), as it lists them in this
+    /// state; nil for a model whose turns are 1 through `_systemInsideStepCount` in every state.
+    @_documentation(visibility: internal)
+    static func _ownedTurns(of model: SystemModel) -> [_OwnedTurn]?
+    /// Takes `turn`, one of `_ownedTurns(of:)`, on `model` in place: true when it ran, false when it cannot run here,
+    /// nil when it is not in place.
+    @_documentation(visibility: internal)
+    static func _ownedTake(_ turn: _OwnedTurn, on model: inout SystemModel) -> Bool?
     /// The machine with an empty value in place of each collection, while a running model's struct holds the
     /// collections' buffers alone (`DirectRun`).
     @_documentation(visibility: internal)
@@ -161,6 +169,10 @@ extension SystemMemberMachine {
     public mutating func _systemTakeInPlace(_: Int) throws -> Bool? { nil }
 
     public static func _authoredTurn(_: Int, on _: inout SystemModel) throws -> Bool? { nil }
+
+    public static func _ownedTurns(of _: SystemModel) -> [_OwnedTurn]? { nil }
+
+    public static func _ownedTake(_: _OwnedTurn, on _: inout SystemModel) -> Bool? { nil }
 
     public func _systemReleased() -> Self { self }
 
@@ -259,11 +271,8 @@ public protocol SystemSpecification: Sendable {
     /// `model` with the requests of each box marked below `base` (`SystemRequestMarks.mark(_:box:)`): the own part,
     /// then each member. The top model's base is 0, so box `n` is marked `n + 1`.
     static func requesting(_ model: Model, base: Int) -> Model
-    /// Runs the own action `action` on `model`: the checks of the first `moving` member calls that `movedChecks(of:)`
-    /// names, then the author's method.
-    static func perform(_ action: OwnAction, moving: Int, on model: inout Model) throws
-    /// The member calls of `action` whose checks run before the member calls written above them (`MovedCheck`).
-    static func movedChecks(of action: OwnAction) -> [MovedCheck]
+    /// Runs the author's method of the own action `action` on `model`.
+    static func perform(_ action: OwnAction, on model: inout Model) throws
     /// Each box's machine at the state that `model` holds: the own part, then each member, as `members` has the rest.
     static func store(_ model: Model, into members: SystemModels) throws -> [SystemMemberState]
     /// What the model's own part said in a step, taken from the model, with the own part's mark.
@@ -274,6 +283,11 @@ public protocol SystemSpecification: Sendable {
     /// Takes the model's turn `number` on `model` in place, when the model is held by another: true when it ran, false
     /// when it cannot run here, nil when the turn runs on a copy (`SystemMemberMachine._authoredTurn`).
     static func _authoredTurn(_ number: Int, on model: inout Model) -> Bool?
+    /// The model's turns in the state `model` holds, when they change from state to state; nil when they are the same
+    /// in every state (`SystemMemberMachine._ownedTurns`).
+    static func _ownedTurns(of model: Model) -> [_OwnedTurn]?
+    /// Takes one of `_ownedTurns(of:)` on `model` in place (`SystemMemberMachine._ownedTake`).
+    static func _ownedTake(_ turn: _OwnedTurn, on model: inout Model) -> Bool?
 }
 
 extension SystemSpecification {
@@ -281,13 +295,12 @@ extension SystemSpecification {
     public static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation]) { (0, []) }
     public static var _direct: DirectRun<Self>? { nil }
     public static func _authoredTurn(_: Int, on _: inout Model) -> Bool? { nil }
+    public static func _ownedTurns(of _: Model) -> [_OwnedTurn]? { nil }
+    public static func _ownedTake(_: _OwnedTurn, on _: inout Model) -> Bool? { nil }
     public static var _bindings: [SystemLinkReference] { [] }
     public static var _requirements: [String] { [] }
     public static var _links: [SystemLink] { [] }
     public static var _valueSymmetry: ValueSymmetryRecord? { nil }
-
-    /// A model without own actions moves no checks.
-    public static func movedChecks(of _: OwnAction) -> [MovedCheck] { [] }
 
     /// Every claim of every member, under its role. A member without claims adds none.
     public static var memberProperties: [Property] { members.flatMap(\.properties) }
@@ -381,32 +394,11 @@ extension SystemSpecification {
     /// state and every member at its state, for each combination of its choices. A run that a `#when` refuses,
     /// also one inside a member's action that the method calls, is no step. A step stores every box back from the
     /// struct the run left, all at once, and keeps each request with the box that made it: a member's action called
-    /// inside the own action requests as the member, as if the member took the action alone.
-    ///
-    /// Member calls written one after another run their checks first (`MovedCheck`). A debug build also runs the
-    /// method as written, and fails when the two orders give different steps.
+    /// inside the own action requests as the member, as if the member took the action alone. The method runs as written:
+    /// a `#when` after a write refuses the whole run, so the step changes nothing.
     static func ownSteps(_ states: [SystemMemberState], _ configuration: SystemConfiguration, _ action: OwnAction) throws
         -> [SystemBoxStep] {
-        let moved = movedChecks(of: action)
-        let steps = try ownSteps(states, configuration) { try perform(action, moving: moved.count, on: &$0) }
-        #if DEBUG
-        if !moved.isEmpty { try confirm(moved, steps, states, configuration, action) }
-        #endif
-        return steps
-    }
-
-    /// Fails when running the checks of `moved` first gives other steps than the method as written: the first call
-    /// whose checks change the step when they move is named, at its line.
-    static func confirm(_ moved: [MovedCheck], _ steps: [SystemBoxStep], _ states: [SystemMemberState],
-                        _ configuration: SystemConfiguration, _ action: OwnAction) throws {
-        func outcome(_ moving: Int) throws -> Set<SystemBoxStep.Outcome> {
-            Set(try ownSteps(states, configuration) { try perform(action, moving: moving, on: &$0) }.map(\.outcome))
-        }
-        let written = try outcome(0)
-        guard Set(steps.map(\.outcome)) != written else { return }
-        for count in 1...moved.count where try outcome(count) != written {
-            throw SystemMachineError.movedChecksChangeTheStep(moved[count - 1].mismatch(in: String(describing: Model.self)))
-        }
+        try ownSteps(states, configuration) { try perform(action, on: &$0) }
     }
 
     /// The steps of `body`, a step of the model's own (an own action, or an `@Outputs` method taking an output) run
@@ -574,9 +566,6 @@ public enum SystemMachineError: Error, Equatable, Sendable {
     /// The `@Owned` members' outputs and the `@Outputs` methods that take them answer each other without end: a step
     /// would never finish. Found from the author's code before the model is checked or run; the text names the loop.
     case ownedOutputsWithoutEnd(String)
-    /// The checks of a member call ran before the member calls written above it, and that changed what the step does:
-    /// they read something an earlier call writes, or an earlier call traps. The text names the call and its line.
-    case movedChecksChangeTheStep(String)
     /// The dictionary member named first holds copies in a way that is not built yet: the second names it.
     case copiesNotBuilt(String, String)
     /// `#check` bounds a name that is no dictionary member of the model; the second lists those there are.
@@ -585,33 +574,6 @@ public enum SystemMachineError: Error, Equatable, Sendable {
     case copiesBoundsDiffer(String, [String])
     /// The dictionary member has no bound: `#check(Model.self, copies: [\.devices: 3])`.
     case copiesUnbounded(String)
-}
-
-/// A member call written right after other member calls, `try counter.add()` after `try lamp.flip()`, whose checks
-/// (its action's leading `try #when` lines) run before the earlier calls' bodies. A step that says no then stops
-/// before it changes anything. The gate allows it only when that is the step as written, and refuses the call
-/// otherwise; a debug build checks it again on every state it explores.
-public struct MovedCheck: Sendable {
-    /// The call as written: `counter.add()`.
-    public let call: String
-    /// The member calls written before it, whose bodies its checks now precede.
-    public let before: [String]
-    public let file: String
-    public let line: Int
-
-    public init(call: String, before: [String], file: String, line: Int) {
-        self.call = call
-        self.before = before
-        self.file = file
-        self.line = line
-    }
-
-    func mismatch(in model: String) -> String {
-        let earlier = before.map { "`\($0)`" }.joined(separator: " and ")
-        return "In \(model), the checks of `\(call)` at \(file):\(line) run before \(earlier), and that changes what the "
-            + "step does: they read something \(earlier) changes, or \(earlier) can trap. Call `\(call)` first, or "
-            + "split the step."
-    }
 }
 
 /// One member's machine at one state of a system: one machine, or, for a dictionary of copies, one machine for each

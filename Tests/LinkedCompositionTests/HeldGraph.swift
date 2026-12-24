@@ -18,9 +18,10 @@ struct HeldGraph: Equatable {
     var edges: Set<Edge> = []
 
     /// TLC's graph of the shape's export: one line per start state, and one per edge, `from -step-> to`.
-    init(golden name: String) throws {
+    /// TLC's graph of `name`, from Tests/Fixtures/CompositionShapes, or from `directory` under Tests/Fixtures.
+    init(golden name: String, in directory: String = "CompositionShapes") throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/CompositionShapes/\(name).graph")
+            .appendingPathComponent("Fixtures/\(directory)/\(name).graph")
         for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n") {
             if let arrow = line.range(of: " -"), let tail = line.range(of: "-> ", range: arrow.upperBound..<line.endIndex) {
                 let from = try Self.state(String(line[..<arrow.lowerBound]))
@@ -92,6 +93,18 @@ struct HeldValueReader {
     }
     mutating func value() throws -> TLAValue {
         if peek("<<") { at += 2; return .tuple(try list(until: ">>")) }
+        // A function: `(key:>value@@key:>value)`.
+        if peek("(") {
+            at += 1
+            var pairs: [TLAValue: TLAValue] = [:]
+            while true {
+                let key = try value()
+                try expect(":>")
+                pairs[key] = try value()
+                if peek(")") { at += 1; return .function(pairs) }
+                try expect("@@")
+            }
+        }
         if peek("{") { at += 1; return .set(Set(try list(until: "}"))) }
         if peek("[") {
             at += 1

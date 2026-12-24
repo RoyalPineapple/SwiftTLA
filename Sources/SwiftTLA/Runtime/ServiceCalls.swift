@@ -16,7 +16,7 @@
 /// A service call's step: any element of `domain` in a check; the gateway's answer when an actor runs the model.
 @_documentation(visibility: internal)
 public func _serviceAnswer<Domain: Collection>(
-    _ domain: @autoclosure () throws -> Domain, site: String,
+    _ domain: @autoclosure () throws(Refusal) -> Domain, site: String,
     _ call: @escaping @Sendable (any Sendable) async -> Domain.Element
 ) throws -> Domain.Element where Domain.Element: Sendable {
     if let calls = ServiceCalls.current { return try calls.answer(site: site, call) }
@@ -41,7 +41,7 @@ public func _serviceReturn(site: String, _ call: @escaping @Sendable (any Sendab
 /// or no reply (`nil`) in a check. On an actor, the gateway's reply, or `nil` when the gateway threw.
 @_documentation(visibility: internal)
 public func _serviceAttempt<Domain: Collection, Failure: Error & Sendable>(
-    _ domain: @autoclosure () throws -> Domain, site: String,
+    _ domain: @autoclosure () throws(Refusal) -> Domain, site: String,
     _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Domain.Element
 ) throws -> Domain.Element? where Domain.Element: Sendable {
     guard let calls = ServiceCalls.current else {
@@ -72,7 +72,7 @@ public func _serviceAttemptReturn<Failure: Error & Sendable>(
 /// check, any element of `domain` or any element of `failures`.
 @_documentation(visibility: internal)
 public func _serviceAttempt<Domain: Collection, Failures: Collection>(
-    _ domain: @autoclosure () throws -> Domain, _ failures: @autoclosure () throws -> Failures, site: String,
+    _ domain: @autoclosure () throws(Refusal) -> Domain, _ failures: @autoclosure () throws(Refusal) -> Failures, site: String,
     _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Domain.Element
 ) throws -> (Bool, Domain.Element, Failures.Element) where Domain.Element: Sendable, Failures.Element: Error & Sendable {
     let outcome: Result<Domain.Element, Failures.Element>
@@ -92,7 +92,7 @@ public func _serviceAttempt<Domain: Collection, Failures: Collection>(
 /// and the error.
 @_documentation(visibility: internal)
 public func _serviceAttemptReturn<Failures: Collection>(
-    _ failures: @autoclosure () throws -> Failures, site: String,
+    _ failures: @autoclosure () throws(Refusal) -> Failures, site: String,
     _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Void
 ) throws -> (Bool, Failures.Element) where Failures.Element: Error & Sendable {
     let outcome: Result<Void, Failures.Element>

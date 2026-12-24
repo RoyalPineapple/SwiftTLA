@@ -783,7 +783,7 @@ struct SimulationControl {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1957,6 +1957,14 @@ struct SimulationControl {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: SimulationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_raw_16) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_violation_17) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasEligible_18)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -2682,6 +2690,10 @@ struct SimulationControl {
             false
         }
         @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2728,6 +2740,9 @@ struct SimulationControl {
                 return true
             }
             if case .inspectAction(let _0, let _1, let _2) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`inspectAction`(raw: _0, violation: _1, hasEligible: _2))
                 return true
             }
@@ -2791,27 +2806,16 @@ struct SimulationControl {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: SimulationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
-            }) == true {
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
                 return false
             }
             return true
         }
         private static func _heldStep(
             _ _model: inout SimulationControl,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
@@ -3390,7 +3394,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("bae4424fd1041ae450b96da81bd75f0fe9cbdcef2e5e212bffa65c74260f6ead", _build, [])
+        return ("22552c2a29b699ba4f00a05d2798b9e1240792d1bf3b04b1080c8184402f9de3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3419,88 +3423,6 @@ struct SimulationControl {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("SimulationControl", "1c7286d3534a6d04")
-    }
-
-    func _swiftTLAChecks_admitInitial() throws {
-        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
-    }
-
-    func _swiftTLAChecks_initialViolation() throws {
-        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
-    }
-
-    func _swiftTLAChecks_initialFailure() throws {
-        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
-    }
-
-    func _swiftTLAChecks_finishAdmission() throws {
-        try SwiftTLA._when(phase == .admitting && eligible, "phase == .admitting && eligible does not hold")
-    }
-
-    func _swiftTLAChecks_noInitialStates() throws {
-        try SwiftTLA._when(phase == .admitting && !eligible, "phase == .admitting && !eligible does not hold")
-    }
-
-    func _swiftTLAChecks_startTrace() throws {
-        try SwiftTLA._when(phase == .ready, "phase == .ready does not hold")
-    }
-
-    func _swiftTLAChecks_inspectAction(raw: @autoclosure () -> Bool, violation: @autoclosure () -> Bool, hasEligible: @autoclosure () -> Bool) throws {
-        let raw = raw()
-        let violation = violation()
-        let hasEligible = hasEligible()
-        try SwiftTLA._when(phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth)
-                    && inspection != .selected && inspection != .violation, "phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth) && inspection != .selected && inspection != .violation does not hold")
-        try SwiftTLA._when(raw || (!violation && !hasEligible), "raw || (!violation && !hasEligible) does not hold")
-    }
-
-    func _swiftTLAChecks_step() throws {
-        try SwiftTLA._when(phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth) && inspection == .selected, "phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth) && inspection == .selected does not hold")
-    }
-
-    func _swiftTLAChecks_successorViolation() throws {
-        try SwiftTLA._when(phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth) && inspection == .violation, "phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth) && inspection == .violation does not hold")
-    }
-
-    func _swiftTLAChecks_deadlock() throws {
-        try SwiftTLA._when(phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth) && !rawSuccessorSeen, "phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth) && !rawSuccessorSeen does not hold")
-    }
-
-    func _swiftTLAChecks_deadEnd() throws {
-        try SwiftTLA._when(phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth)
-                && inspection != .selected && inspection != .violation, "phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth) && inspection != .selected && inspection != .violation does not hold")
-    }
-
-    func _swiftTLAChecks_reachMaximumDepth() throws {
-        try SwiftTLA._when(phase == .walking && depth == maximumDepth, "phase == .walking && depth == maximumDepth does not hold")
-    }
-
-    func _swiftTLAChecks_walkFailure() throws {
-        try SwiftTLA._when(phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth), "phase == .walking && Self.hasDepthRemaining(depth: depth, limit: maximumDepth) does not hold")
-    }
-
-    func _swiftTLAChecks_finishInconclusive() throws {
-        try SwiftTLA._when(phase == .finishing, "phase == .finishing does not hold")
-    }
-
-    func _swiftTLAChecks_temporalViolation() throws {
-        try SwiftTLA._when(phase == .finishing, "phase == .finishing does not hold")
-    }
-
-    func _swiftTLAChecks_finishFailure() throws {
-        try SwiftTLA._when(phase == .finishing, "phase == .finishing does not hold")
-    }
-
-    func _swiftTLAChecks_reportFailure() throws {
-        try SwiftTLA._when(phase == .reporting, "phase == .reporting does not hold")
-    }
-
-    func _swiftTLAChecks_continueRun() throws {
-        try SwiftTLA._when(phase == .reporting && Self.canContinue(result: result, tracesDone: tracesDone, traceCount: traceCount), "phase == .reporting && Self.canContinue(result: result, tracesDone: tracesDone, traceCount: traceCount) does not hold")
-    }
-
-    func _swiftTLAChecks_returnResult() throws {
-        try SwiftTLA._when(phase == .reporting && !Self.canContinue(result: result, tracesDone: tracesDone, traceCount: traceCount), "phase == .reporting && !Self.canContinue(result: result, tracesDone: tracesDone, traceCount: traceCount) does not hold")
     }
 }
 

@@ -79,7 +79,7 @@ let package = Package(
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ], path: "Sources/GateCore", swiftSettings: settings),
         .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel"],
-            path: "Tests/GateTests", exclude: ["Models", "Exported", "Exported.expected", "Validation.expected", "WordTable"], swiftSettings: settings),
+            path: "Tests/GateTests", exclude: ["Models", "LateRefusalCases", "Exported", "Exported.expected", "Validation.expected", "WordTable"], swiftSettings: settings),
         // Writes the committed .tla and .cfg files; `--check` is what CI runs.
         .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel", crypto], swiftSettings: settings),
         // Runs the gate on a whole target at each build; a thin wrapper around the same tool.

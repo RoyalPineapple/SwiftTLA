@@ -166,6 +166,7 @@ struct PendingDeliveryCountTests {
                 @Owned private(set) var child = Nested()
                 @Linked var workers: [MemberID<Worker>: Worker] = [:]
                 @Action mutating func schedule(_ id: MemberID<Worker>) throws {
+                    try #when($workers[id] == nil)
                     $workers.insert(Worker(), forKey: id)
                     try $workers[id]?.send(.turn)
                 }

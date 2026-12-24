@@ -247,17 +247,15 @@ struct ProcessMemberModelTests {
         }
     }
 
-    /// The own part's model runs these actions' bodies on the whole struct, and the gate's rule that a step says no
-    /// before it changes anything is checked by the macro: a call on a member changes the model.
-    @Test("A holder's action that says no after calling a member is refused at the #when", arguments: [
-        ("LateWhen", "@Action mutating func press() throws { lamp.toggle(); try #when(ticks == 0) }", "`try #when` comes before"),
-        ("LateChoice", "@Action mutating func press() throws { lamp.toggle(); ticks = try #oneOf(0...1) }", "Choose with `#oneOf`"),
-        ("LateInArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle(); try #when(ticks == 0) } }",
-         "`try #when` comes before"),
-        ("AfterArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle() }; try #when(ticks == 0) }",
-         "`try #when` comes before")
+    /// A holder's step runs as written on a copy that a refusal drops, so a check or a choice after a member call is
+    /// accepted: what is left is `CompiledModel`'s own rule that a composed model is checked through its machine.
+    @Test("A holder's action that says no after calling a member is accepted", arguments: [
+        ("LateWhen", "@Action mutating func press() throws { lamp.toggle(); try #when(ticks == 0) }"),
+        ("LateChoice", "@Action mutating func press() throws { lamp.toggle(); ticks = try #oneOf(0...1) }"),
+        ("LateInArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle(); try #when(ticks == 0) } }"),
+        ("AfterArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle() }; try #when(ticks == 0) }")
     ])
-    func lateRefusalIsRefused(name: String, action: String, message: String) {
+    func lateRefusalIsAccepted(name: String, action: String) {
         let source = """
             @TLAModel
             struct Lamp {
@@ -276,7 +274,7 @@ struct ProcessMemberModelTests {
             _ = try CompiledModel(source: source, declarationNamed: name)
             Issue.record("\(name) compiled")
         } catch {
-            #expect(String(describing: error).contains(message), "\(error)")
+            #expect(String(describing: error).contains("generated `\(name).Machine`"), "\(error)")
         }
     }
 

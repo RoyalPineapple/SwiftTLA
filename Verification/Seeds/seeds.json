@@ -1612,23 +1612,13 @@
     "why": "A record whose payload fields are exchanged or renamed is accepted as the enum case, so the machine builds a case from values that the record gives to other fields."
   },
   {
-    "id": "gate-moves-checks-past-a-write",
-    "construct": "member calls one after another: checks run first",
-    "file": "Sources/GateCore/CallOrder.swift",
-    "find": "if let clash = written.first(where: { reads.contains($0.field) }) {",
-    "replace": "if let clash = written.first(where: { _ in false }) {",
+    "id": "late-check-runs-in-place",
+    "construct": "a step that says no after it writes: run on a copy",
+    "file": "Sources/GateCore/StmtReader.swift",
+    "find": "if assigned { return Refusal(message: whenAfterAssignment, span: at) }",
+    "replace": "if false { return Refusal(message: whenAfterAssignment, span: at) }",
     "expect_layer": "tests",
-    "expect_test": "IndependentMemberCheckTests/aCheckOfWhatAnEarlierCallWritesIsRefusedAtTheCall",
-    "why": "A later call's checks run before an earlier call's body that writes what they read, so the TLA+ step refuses or proceeds on a state the Swift written in order never sees."
-  },
-  {
-    "id": "debug-run-skips-moved-check-comparison",
-    "construct": "member calls one after another: checks run first",
-    "file": "Sources/SwiftTLA/Checker/SystemMembers.swift",
-    "find": "if !moved.isEmpty { try confirm(moved, steps, states, configuration, action) }",
-    "replace": "if moved.isEmpty { try confirm(moved, steps, states, configuration, action) }",
-    "expect_layer": "tests",
-    "expect_test": "IndependentMemberCheckCountTests/movedCheckThatChangesTheStepFails",
-    "why": "Without the debug comparison, a model the gate never read runs a moved check on a state the written order would have changed, and the checker reports the wrong graph without a word."
+    "expect_test": "IndependentMemberCheckCountTests/refusedPressRunsNoBody",
+    "why": "A step that writes and then says no runs in place, so the app keeps the half of the step before the refusal, a state the check never has."
   }
 ]
