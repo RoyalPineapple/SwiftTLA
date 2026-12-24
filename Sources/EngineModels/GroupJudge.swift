@@ -13,31 +13,25 @@ struct GroupJudge {
         case unfair(group: Set<Int>)
         case retry(group: Set<Int>, with: Set<Int>)
     }
-    let nodeCount: Int
-    let offsets: [Int]
-    let targets: [Int]
-    let conditionCount: Int
-    let strong: [Bool]
-    /// `takes[edge * conditionCount + c - 1]`: the edge takes promise `c`'s action.
-    let takes: [Bool]
-    /// `enabled[(state - 1) * conditionCount + c - 1]`: promise `c`'s action is on in `state`.
-    let enabled: [Bool]
+    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    /// The promises, laid out as `Fairness` says.
+    private(set) var fairness = Fairness(strong: [], takes: [], enabled: [])
 
-    /// Every set of states: the values a group can take.
-    var everySet: Set<Set<Int>> { Set<Int>.all(subsetsOf: 1..<nodeCount + 1) }
-
-    init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool],
-         enabled: [Bool]) {
-        self.nodeCount = nodeCount
-        self.offsets = offsets
-        self.targets = targets
-        self.conditionCount = conditionCount
-        self.strong = strong
-        self.takes = takes
-        self.enabled = enabled
+    /// Only the holder asks: the graph and promises the groups to judge come from.
+    @Action mutating func load(graph: StateGraph, fairness: Fairness) {
+        self.graph = graph
+        self.fairness = fairness
     }
 
-    @Action mutating func judge(@In(\Self.everySet) _ group: Set<Int>) throws {
+    var offsets: [Int] { graph.offsets }
+    var targets: [Int] { graph.targets }
+    var conditionCount: Int { fairness.strong.count }
+    var strong: [Bool] { fairness.strong }
+    var takes: [Bool] { fairness.takes }
+    var enabled: [Bool] { fairness.enabled }
+
+    /// Only the holder asks, with a group of the loaded graph.
+    @Action mutating func judge(_ group: Set<Int>) {
         let failing = firstFailingStrong(in: group)
         if failing > 0 {
             outputs.retry(group: group, with: Set(group.filter { state in !on(failing, at: state) }))

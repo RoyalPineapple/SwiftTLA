@@ -57,7 +57,7 @@ struct Checker {
     @Action mutating func stepped(@In([false, true]) taken: Bool) throws { try replay.stepped(taken: taken) }
 
     @Outputs(of: \Self.explore)
-    private mutating func explored(_ output: Explore.Output) throws {
+    private mutating func explored(_ output: Explore.Output) {
         switch output {
         case .initialStates: outputs.initialStates()
         case .expand(let state): outputs.expand(state: state)
@@ -73,27 +73,27 @@ struct Checker {
         case .explored: outputs.verdict(verdict: temporalClaims ? .undecided(reason: .temporalClaimsUnchecked) : .holds)
         case .stateLimit: outputs.verdict(verdict: .undecided(reason: .stateLimit))
         case .noInitialStates: outputs.noInitialStates()
-        case .broken(let from, let graph), .goal(let from, let graph): try search(to: from, in: graph)
-        case .deadlock(let at, let graph): try search(to: at.number, in: graph)
+        case .broken(let from, let graph), .goal(let from, let graph): search(to: from, in: graph)
+        case .deadlock(let at, let graph): search(to: at.number, in: graph)
         }
     }
 
     /// Finds the shortest path to `state`. A finding at an initial arrival (`state` zero) has an empty path.
-    private mutating func search(to state: Int, in graph: StateGraph) throws {
+    private mutating func search(to state: Int, in graph: StateGraph) {
         if state == 0 {
             outputs.verdict(verdict: .broken(trace: Trace(path: [], loop: [])))
         } else {
             let states = 1..<graph.count + 1
-            try paths.find(graph: graph, from: StateSet(members: states.map { graph.initial.contains($0) }),
+            paths.find(graph: graph, from: StateSet(members: states.map { graph.initial.contains($0) }),
                            to: StateSet(members: states.map { $0 == state }),
                            within: StateSet(members: states.map { _ in true }))
         }
     }
 
     @Outputs(of: \Self.paths)
-    private mutating func found(_ output: PathSearch.Output) throws {
+    private mutating func found(_ output: PathSearch.Output) {
         switch output {
-        case .path(let trace): try replay.replay(trace: trace)
+        case .path(let trace): replay.replay(trace: trace)
         case .unreachable: outputs.checkerBug()
         }
     }

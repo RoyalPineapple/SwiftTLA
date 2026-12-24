@@ -21,8 +21,8 @@ struct Replay {
     private(set) var replaying = false
 
     /// Only the holder asks, so the trace is whatever the holder sends; Replay is checked inside its holder.
-    @Action mutating func replay(trace: Trace) throws {
-        try #when(!replaying)
+    /// Never refuses, for the same reason as `PathSearch.find`. A new trace starts over.
+    @Action mutating func replay(trace: Trace) {
         self.trace = trace
         path = trace.path + trace.loop + (trace.loop.isEmpty ? [] : [trace.loop[0]])
         step = 0

@@ -106,21 +106,22 @@ struct MutantFairGroupSearch {
         self.strong = strong
         self.takes = takes
         self.enabled = enabled
-        splitter = TarjanSplitter(nodeCount: nodeCount, offsets: offsets, targets: targets)
+        splitter = TarjanSplitter()
         judge = MutantJudge(nodeCount: nodeCount, offsets: offsets, targets: targets, conditionCount: conditionCount,
                            strong: strong, takes: takes, enabled: enabled)
     }
 
     @Action mutating func findFairGroups() throws {
         try #when(phase == .ready)
-        try splitter.split(Set(1..<nodeCount + 1))
+        splitter.split(graph: StateGraph(count: nodeCount, offsets: offsets, targets: targets, initial: []),
+                       Set(1..<nodeCount + 1))
         phase = .searching
     }
 
     @Fair @Action mutating func judgeNext() throws {
         try #when(phase == .searching && !splitter.asked)
         if !retry.isEmpty {
-            try splitter.split(retry)
+            splitter.split(graph: StateGraph(count: nodeCount, offsets: offsets, targets: targets, initial: []), retry)
             retry = []
         } else if waiting.isEmpty {
             phase = .done
@@ -255,21 +256,23 @@ struct UnpromisedFairGroupSearch {
         self.strong = strong
         self.takes = takes
         self.enabled = enabled
-        splitter = TarjanSplitter(nodeCount: nodeCount, offsets: offsets, targets: targets)
-        judge = GroupJudge(nodeCount: nodeCount, offsets: offsets, targets: targets, conditionCount: conditionCount,
-                           strong: strong, takes: takes, enabled: enabled)
+        splitter = TarjanSplitter()
+        judge = GroupJudge()
     }
 
     @Action mutating func findFairGroups() throws {
         try #when(phase == .ready)
-        try splitter.split(Set(1..<nodeCount + 1))
+        splitter.split(graph: StateGraph(count: nodeCount, offsets: offsets, targets: targets, initial: []),
+                       Set(1..<nodeCount + 1))
+        judge.load(graph: StateGraph(count: nodeCount, offsets: offsets, targets: targets, initial: []),
+                   fairness: Fairness(strong: strong, takes: takes, enabled: enabled))
         phase = .searching
     }
 
     @Action mutating func judgeNext() throws {
         try #when(phase == .searching && !splitter.asked)
         if !retry.isEmpty {
-            try splitter.split(retry)
+            splitter.split(graph: StateGraph(count: nodeCount, offsets: offsets, targets: targets, initial: []), retry)
             retry = []
         } else if waiting.isEmpty {
             phase = .done
@@ -277,7 +280,7 @@ struct UnpromisedFairGroupSearch {
         } else {
             let next = waiting[0]
             waiting = Array(waiting.dropFirst())
-            try judge.judge(next)
+            judge.judge(next)
         }
     }
 
