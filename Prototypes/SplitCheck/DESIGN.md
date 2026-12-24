@@ -108,6 +108,14 @@ inputs while its process can run), wrong claim assignment, and nesting.
   (`describeFieldsForReport` names), and search the full system for a run with the same sequence of projected
   states (stuttering allowed). Found: report it as real, with that run. Not found: check the claim in full.
 - A piece that could not be generated (a refused wall) or a liveness finding: check in full.
+- Projection, from real `describeFieldsForReport` output: a model's own fields are named `role.self.x` only when it
+  has members of its own, so the real kitchen's `kitchen.self.rail` is the stand-in's `kitchen.rail`. Names are
+  compared without their `self` parts (`fieldPath`), and the projection is the paths both sides have (holder:
+  `counter.rack`, `counter.toGoWindow`, `kitchen.rail`, `kitchen.grill`, `kitchen.inputs waiting`,
+  `kitchen.outputs waiting`; member: every `kitchen.*` field including the van's). Values print without type names,
+  so the stand-in's `Slip(number: one, item: blt)` already equals the kitchen's; values naming a stand-in type are
+  renamed anyway (`standInRenaming`). The replay must also end where the full system's own claim fails, so a found
+  run is a counterexample of the full system, not only of the projection.
 - Every report row says where the claim was decided: *split (H side)*, *split (M side)*, *replayed*, *full*.
 
 ## Comparison
