@@ -25,7 +25,7 @@ struct SearchAgreementTests {
         var failure: Int?
         let summary = try MachineValidator.run(
             initialOutcomes: .init(states: [start, start], failures: []), maximumStates: 3, checking: checking,
-            stopOnViolation: true, identity: { machine, _ in identity(machine) }, generatedView: generatedView
+            stopOnViolation: true, identity: { machine, _ in identity(machine) }, _generatedView: generatedView
         ) { event in
             switch event {
             case .state(_, let snapshot, _, _, _): values.append(snapshot.state.value)
@@ -79,7 +79,7 @@ struct SearchAgreementTests {
         let summary = try MachineValidator.run(
             initialOutcomes: .init(states: [start], failures: []), maximumStates: 4_096,
             checking: .init(properties: [], checkDeadlock: false, stateComparison: comparison),
-            stopOnViolation: false, identity: { machine, _ in machine.state.value }, generatedView: true
+            stopOnViolation: false, identity: { machine, _ in machine.state.value }, _generatedView: true
         ) { _ in }
         #expect(summary.stateComparison == comparison)
         #expect(summary.completion == .exhausted)

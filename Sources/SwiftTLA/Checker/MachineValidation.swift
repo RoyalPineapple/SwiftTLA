@@ -524,7 +524,7 @@ public enum MachineValidator {
 
     /// The checking level is the BFS depth exposed by TLCGet("level"): initial
     /// states have level one, and a successor has its source level plus one.
-    /// `generatedView` is true only from a generated machine's own VIEW search: that identity's hash covers
+    /// Only a generated machine's own VIEW search passes `_generatedView: true`: that identity's synthesized hash covers
     /// everything its `==` compares, so it may be fingerprinted. Every other identity is compared exactly.
     public static func run<Machine: StateMachine, Identity: Hashable & Sendable>(
         initialOutcomes: InitialEvaluationOutcomes<Machine>,
@@ -534,7 +534,7 @@ public enum MachineValidator {
         stopOnReachability: Bool = false,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
         identity: (Machine, Int) throws -> Identity,
-        generatedView: Bool = false,
+        _generatedView generatedView: Bool = false,
         emit: (MachineValidationEvent<Machine>) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
         try runWithIdentity(initialMachines: initialOutcomes.states,
@@ -578,7 +578,7 @@ public enum MachineValidator {
         stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         identity: (Machine, Int) throws -> Identity,
-        generatedView: Bool = false,
+        _generatedView generatedView: Bool = false,
         project: (Identity) throws -> ValidationCaptureIdentity,
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
