@@ -566,6 +566,8 @@ public enum SystemMachineError: Error, Equatable, Sendable {
     case copiesNotBuilt(String, String)
     /// `#check` bounds a name that is no dictionary member of the model; the second lists those there are.
     case copiesBound(String, [String])
+    /// `#check` gives copies of one model different bounds; the second lists every path to copies of that model.
+    case copiesBoundsDiffer(String, [String])
     /// The dictionary member has no bound: `#check(Model.self, copies: [\.devices: 3])`.
     case copiesUnbounded(String)
 }
@@ -971,7 +973,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let provider: (any LinkedProvider.Type)?
     /// Starts of a new, addressed machine, before the owning dictionary stores it.
     let copyStarts: (@Sendable () throws -> [SystemMemberState])?
-    /// The dictionary members inside the box, at any depth, by name and the model of their copies: itself, for copies.
+    /// The dictionary members inside the box, at any depth, by their path from the box (`role`, or `role.cooks` for
+    /// copies held by the member) and the model of their copies.
     let copyRoles: [(role: String, model: ObjectIdentifier)]
 
     /// The box `role`: a dictionary of copies of the model whose machine is `Machine`, keyed by `MemberID`, which starts
@@ -1225,7 +1228,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         hasFixedShape = (Machine.self as? any ScheduledSystem.Type)?.hasFixedShape ?? true
         provider = Machine.self as? any LinkedProvider.Type
         copyStarts = nil
-        copyRoles = Machine._systemCopyRoles
+        // Named by their path from this box: `kitchen.cooks` for the copies `cooks` of the member `kitchen`.
+        copyRoles = Machine._systemCopyRoles.map { (role: role + "." + $0.role, model: $0.model) }
         linkedRunners = Machine._systemLinkedRunners
         answerSteps = Machine._systemAnswerSteps
         absorbing = { state, made in
