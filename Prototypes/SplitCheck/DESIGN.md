@@ -70,9 +70,11 @@ writes three ordinary SwiftTLA files into `Systems/<Name>/Split/` (or the folder
      linked member), so it does not stop sending; messages behind a refused one just wait.
    - `@Outputs(of: \Self.$m)`: one arm per output case of `M`. A case `H`'s handler drops (by the gate's rule: an
      arm that is only `break`, names the case without a payload test and has no `where`) is `case .x: break` and is
-     dropped before the outbox, as in the real system; every other case is `case .x: try #when(true)`, so it waits
-     in the outbox until the harness's handler step takes it (outputs may be drained late, R6). The header lists
-     both sets.
+     dropped before the outbox, as in the real system; every other case is `case .x: try #when(takingOutputs)`,
+     so it waits in the outbox until the harness's handler step takes it (outputs may be drained late, R6). The
+     harness's own field `takingOutputs` (false at the start) is switched by an unfair input `switchTaking()`: a
+     delivery is weakly fair, so a plain `try #when(true)` arm would be a fair drain, and the holder may never take an
+     output (R14, attack630 Drain.tla). The header lists both sets.
    - Refusals: a message `M` refuses fails `NoUnacceptedMessage` in the harness, which goes to the full check
      (R5, R10). There is no door, parity or `senderBrokeAGuard`, and no door claim.
    - `H`'s sends per step: a step is an action of `H`, a process step or process turn, or a delivery from a linked
@@ -119,13 +121,17 @@ system breaks the same claim on real states. Nothing else may say *held* or *vio
 
 - **P1 the stand-in covers the member.** Every behaviour of `M` with any environment, seen at the wall and at what
   claims read, is a behaviour of `S` with that environment. Checked by the kit each time
-  (`checkStandInCoversMember`): edge inclusion over the harness's own graph, so a generator bug gives a failed
-  premise, never a wrong *held*.
+  (`checkStandInCoversMember`): edge inclusion over the harness's own graph, each step classified by its kind in the
+  machine (R11), so a generator bug in the stand-in gives a failed premise, never a wrong *held*.
 - **P2 holder side.** `H ∥ S` satisfies `H`'s claims and the derived promise `□D` (what `M` compares in incoming
   messages). Checked by `HWith<M>StandIn`.
 - **P3 the environment covers the holder.** Everything `H` does at the wall (what it sends, batches up to its
   `_sends`, when it drains `M`'s outputs, what it refuses) is something `E` does. Checked by the kit
-  (`checkEnvironmentCoversHolder`): edge inclusion of the holder side's wall steps in the harness's environment steps.
+  (`checkEnvironmentCoversHolder`): the holder side walked in step with the harness's environment, state by state
+  (R12).
+- **P0 the pieces are the system's.** The holder's piece is `H` with `M` replaced by `S` and nothing else; the harness
+  holds `M` as `H` does and drops what `H` drops; `H` gives the wall's role to no other member (A2). Checked by the kit
+  on the declarations (`checkPiecesAreTheSystems`, R13). P1 to P4 are about the pieces that ran, so all rest on P0.
 - **P4 member side.** `M ∥ E` satisfies `M`'s claims. Checked by `MHarness`.
 
 From P1 and P2, `H ∥ M` satisfies `H`'s claims and `□D`; from that, P3 and P4, it satisfies `M`'s claims. This is
@@ -146,8 +152,11 @@ the one-way assume-guarantee rule applied twice (sound for safety; not circular)
   reading `isIdle` or `pendingDeliveries` counts as reading every guard, wire and member under it (catalog S2).
 - **A4 data.** "Any menu" (any number of values) only when no count or size of a collection holding the value is
   used; otherwise "held for this menu" (catalog S4).
-- **A5 the generator's rules are applied as written,** including the fixes below. P1 and P3 checks make this
-  assumption unnecessary once built.
+- **A5 the generator's rules are applied as written,** including the fixes below. P0, P1 and P3 make this
+  assumption unnecessary for invariants: a stand-in that does less than the member fails P1, an environment that does
+  less than the holder fails P3, a holder copy or harness that is not the system's fails P0 (attack630: AttackPhantom,
+  AttackEnvGuard2, AttackRoomCopy). It still matters for what the kit does not check: the stand-in's fairness marks
+  (R4), which only eventually claims would use, and they go to the full check.
 
 ### Claim kinds
 
@@ -183,6 +192,20 @@ the one-way assume-guarantee rule applied twice (sound for safety; not circular)
   *stopped* with every claim undetermined (ParkingLot, LibraryDesk, Thermostat M sides).
 - **R10 a failed door promise or derived promise is not a finding by itself:** it voids the other side, whose claims
   go to the full check.
+- **R11 P1 classifies steps by their kind in the machine** (attack630 A1, AttackPhantom). A member step is an input when
+  the harness's recorded turn delivers a message from the member's inbox; a stand-in step is an input when the
+  stand-in's machine says so (`_acceptsArguments`, false for a process step). Never from the deliveries a walk has
+  already seen: a planted stand-in that turned a process step into an action passed P1 that way. A member's output
+  counts when it is queued, never again when the environment drains it.
+- **R12 P3 compares per state** (attack630 A3, AttackEnvGuard, AttackEnvGuard2). Every holder wall step must be a step
+  the environment can take in the environment state it is in step with; a send label seen somewhere in the harness
+  graph is not enough. A harness that can send `add` only once passed P3 that way.
+- **R13 the pieces are checked to be the system's** (attack630 A5, AttackRoomCopy, tla/RoomCopy.tla). The holder copy
+  `HWith<M>StandIn` is compared token for token with `H` under the renaming; the harness's member declaration and
+  dropped cases with `H`'s. A copy whose wall holds 1 where `H`'s holds 2 held a claim `H` breaks.
+- **R14 the harness's drain is unfair** (attack630 section 7, tla/Drain.tla). Output to the holder may find the mailbox
+  full for ever (the holder's handler may need room elsewhere), so the harness takes outputs only while its own
+  unfair switch is on. A weakly fair drain would be a fairness assumed of the holder, the circular rule of rounds.
 
 ### Eventually claims: rounds per step
 
@@ -202,82 +225,92 @@ the wall, a wall the generator refuses (loops over dropped state and the other r
 
 ### What the prototype code does today
 
-- **Generator** (`split-gen`, Sources/SplitGenCore) applies R1 to R9 as described in "Pieces of one wall", each with a
-  unit test (Tests/SplitGenTests: AttackRuleTests.swift, HarnessAndHolderTests.swift, StandInRuleTests.swift) and the
-  deli golden. Limits: R3 splits `#when` guards only (an `if` over a kept and a dropped conjunct still becomes one
-  whole choice, so a stand-in may trap where the real `M` cannot; replay catches it); R4's "something else under data
-  reduction" does not arise (no data reduction); R6's bound is an upper bound. It refuses RedTeamReserve's wall (a
-  typed request) and finds no wall in CatalogSS8.
-- **Its output is what runs.** `Systems/<Name>/Split/` is split-gen's output for all 32 non-catalog walls it splits
-  (the old hand-written door harnesses are in git history only). It all compiles through the gate, including the
-  constructs that had never been built: `try #when(true)` as a kept output arm and as `afterRefusal`, and R7's
-  `@Unfair @Step` choice step (only `Systems/RedTeamProcessChoice` produces one). A kept arm keeps the output waiting
-  in the outbox (catalog finding H1 holds for the generated harness: only a case `H` drops is `break`).
-- **Catalog systems keep their hand-written `Split/`.** split-gen's output for them (run outside the tree) differs
-  only in the harness's keep mechanism (`try #when(true)` instead of flipping `tookOutput`) and the extra
-  `afterRefusal` action for SL1, SL3, SS1, SS4, SS5 and SS11 (stand-ins and holder sides the same code up to comments;
-  SL2's stand-in adds `throws`); SL7's hand-written `Split/` has only the harness; SL8 (a `warmUp` step), SL9 (the
-  van process with an unfair `refill`) and SS6 (a free choice where the hand-written stand-in states the derived
-  promise) differ in the stand-in. None is equivalent state for state, so none was replaced. SL5 (ring) and SS8
-  are not split.
+- **Generator** (`split-gen`, Sources/SplitGenCore) applies R1 to R9 and R14 as described in "Pieces of one wall",
+  each with a unit test (Tests/SplitGenTests: AttackRuleTests.swift, HarnessAndHolderTests.swift,
+  StandInRuleTests.swift) and the deli golden. Limits: R3 splits `#when` guards only (an `if` over a kept and a dropped
+  conjunct still becomes one whole choice, so a stand-in may trap where the real `M` cannot; replay catches it); R4's
+  "something else under data reduction" does not arise (no data reduction); R6's bound is an upper bound. It refuses
+  RedTeamReserve's wall (a typed request) and finds no wall in CatalogSS8.
+- **Its output is what runs.** `Systems/<Name>/Split/` is split-gen's output for all 32 non-catalog, non-attack walls
+  it splits, regenerated with R14: the harness's kept arms are `try #when(takingOutputs)`, switched by the harness's
+  unfair input `switchTaking()`. A kept arm keeps the output waiting in the outbox (catalog finding H1 holds: only a
+  case `H` drops is `break`). Two red-team side tests changed with it: RedTeamOutbox's and RedTeamQuiet's harnesses
+  now stop first at `NoUnacceptedMessage` (a message waits behind an outbox the harness never empties), and the kit's
+  sweep decides their claims.
+- **Attack systems** (`Systems/Attack*`, from attack630's report, with their planted pieces): AttackPhantom (A1),
+  AttackEnvGuard and AttackEnvGuard2 (A3), AttackRoom and AttackRoom2 (A2, which holds), and AttackRoomCopy (A5, new:
+  split-gen's pieces with the holder copy's wall planted at capacity 1). Each kit test pins the premise that must fail.
+- **Catalog systems keep their hand-written `Split/`,** and now run through the kit (`KitTests.swift`, compared with
+  the full check). CatalogSL7 adds split-gen's stand-in and holder copies beside its hand-written harness (the copies
+  of `FirstSender` and `SecondSender` once, for both hubs); CatalogSL5 has split-gen's pieces; CatalogSS8 (no wall)
+  reports the full check's verdicts (`unsplitVerdicts`). The hand-written holder copies pass P0 (they are the holder
+  up to comments); some hand-written stand-ins and harnesses fail P1 or P3 (RESULTS.md), and those claims go to the
+  full check.
 - **Kit** (`Sources/SplitCheckKit`) follows the claim-kind table, R10 and the result words, replays findings to the
-  same claim on real states, and checks P1 and P3 in their cheap form (below). Changes for linked harnesses: P1 no
-  longer counts the harness draining a linked member's outbox as a member output; P1 leaves out the output cases the
-  harness's handler drops (read from its code); P3 recognises a linked harness by the member's inbox (a member with no
-  outputs has no outbox) and lets it drain any case it keeps; a member-side *held* decided by the kit's sweep (the
-  harness's own check stops at its first refused message) reports the sweep's states; the sweep stops at its limit
-  inside a level.
-- **What pieces decide now** (RESULTS.md, 33 system variants, one wall each, 218 claim rows): 65 claims are *held
-  (by pieces)* (27 on the holder side, 16 on the member side, 22 `NoQueueOverfill` on both), 9 findings are replayed
-  on the full system, and no split verdict differs from the full check's. P1 and P3 hold for 28 walls; they fail for
-  RedTeamReserve (no harness), ThermostatBugEagerVent (unbounded: both stop at their limit) and the three SmallDeli
-  variants (the any-sender kitchen harness has more than 250,000 states, the whole deli 137,843: both stop at their
-  limit with no edge uncovered). Eventually claims, `NoUnacceptedMessage` and stopping still go to the full check.
-- **Cost.** The split is not cheaper anywhere yet. The harness sends anything, so the member's piece is usually larger
-  than the full system (BankVault: 5,600 harness states against 898 in full; ParkingLot: 11,200 against 376), and
-  the cheap P1 and P3 walk that graph again with every state's fields printed (seconds where the full check takes
-  tenths). A harness that sends only what the derived promise allows would need state of its own (and the product
-  form of P1 and P3).
+  same claim on real states, and checks P0, P1 and P3 as below (R11 to R13). A side's *held* needs all three. A
+  member-side *held* decided by the kit's sweep (the harness's own check stops at its first refused message) reports
+  the sweep's states; the sweep stops at its limit inside a level. A test gives the kit the system's folder
+  (`sourceDirectory`); the kit reads from it the claims that read `isIdle` or `pendingDeliveries`, the declarations P0
+  compares and the harness's output arms.
+- **What pieces decide now** (RESULTS.md, 54 kit tables, 296 claim rows): 72 claims are *held (by pieces)* (27 on the
+  holder side, 17 on the member side, 28 `NoQueueOverfill` on both), 12 findings are replayed on the full system, and
+  no split verdict differs from the full check's. The 65 non-catalog rows held by pieces before the fixes are held now
+  too. P0, P1 and P3 hold for 34 of the 52 walls; where they fail, the claims go to the full check. Eventually claims,
+  `NoUnacceptedMessage` and stopping still go to the full check.
+- **Cost.** The split is not cheaper anywhere yet, and R14 made it dearer: the harness's switch doubles its states
+  (BankVault: 11,200 harness states against 898 in full; ParkingLot: 22,400 against 376), and P1 and P3 now walk
+  products with the environment's state (BankVault P1 50,008 edges, 13 s, where the full check takes 0.7 s). A harness
+  that sends only what the derived promise allows would need state of its own, which P3 now accepts (it compares per
+  environment state).
 
-### Premise checks in the kit (cheap form, ARGUMENT.md section 3)
+### Premise checks in the kit (ARGUMENT.md section 3; attack630 A1, A3, A5)
 
-- **P1** (`checkStandInCoversMember`): walk the harness breadth first, carrying for each harness state the set of
+Each premise compares behaviour state by state (or, for P0, declarations token by token); none is inferred from
+labels seen somewhere in a graph. Until they did, the kit said *held (by pieces)* wrongly for AttackPhantom and
+AttackEnvGuard2; each attack system now pins the premise that must fail.
+
+- **P0** (`checkPiecesAreTheSystems`, R13): read from the system's folder (`sourceDirectory`; `Split.gen/` is not
+  read). The machines that ran are `<H>With<M>StandIn`, `<M>StandIn`, `<M>Harness` and `H` (their declaration
+  names). Every model in `Split/` named `<X>With<M>StandIn` must be the author's `X` token for token (comments and
+  spacing aside) with `M` renamed to `<M>StandIn` and each such `X` to its copy (a name after `.` stays): no capacity,
+  guard, step or claim may differ. The harness must hold exactly one member, declared as `H` declares the wall (same
+  attributes and value; `@Linked` reads as `@Linked(capacity: 1)`), have no process of its own, and drop exactly the
+  output cases `H`'s handler drops (the gate's rule: an arm that is only `break`, names the case with no payload
+  test, no `where`). `H` must give the wall's role to no other member (A2: two senders, CatalogSS4, CatalogSL7).
+  Caught: AttackRoomCopy (copy capacity 1, `H`'s 2) and AttackRoom2 (the copy is named for a model that is not the
+  holder).
+- **P1** (`checkStandInCoversMember`, R11): walk the harness breadth first, carrying for each harness state the set of
   stand-in states (the stand-in model checked alone) that agree with it on the stand-in's fields under the wall's
-  role. For each harness step, the recorded turn names the member's input (its move when the harness's step is not
-  the member's own) and its outputs. The step is covered when it is a stutter (no stand-in field changes, no input,
-  no output) or some stand-in state in the set has a step with the same input (or, for an internal step, a step that
-  is not an input), the same outputs and the same fields after. The stand-in may also take silent steps (internal,
-  no output, no compared field changes: a process moving between turns) at any time. The member's input is the
-  door's front message (the kit learns which call each door element is from the send that put it there) or, for a
-  harness that holds the member `@Linked`, the delivery from its inbox. A linked member's output counts when the member
-  queues it; the harness's handler taking it from the outbox later (a drain) is the environment's step, with no
-  member output. Output cases the holder drops never reach the wall: the kit reads them from the harness's own
-  handler (`outputsTheHarnessDrops`: arms that are only `break`, the gate's rule) and leaves them out of the stand-in's
-  outputs.
-- **P3** (`checkEnvironmentCoversHolder`): the holder side's wall steps are its sends into the member's inbox (with
-  the inbox's length before, as a batch) and its drains of the member's outbox. The environment's steps are read
-  from the harness graph: a send action that lengthens the door by one message, and a delivery from the member's
-  outbox (or, for a harness that holds the member `@Linked`, the messages a step queues for it). A harness that holds
-  the member `@Linked` (it has the member's inbox) can also drain any output case its handler keeps, at any time
-  (`try #when(true)`), so a holder drain of such a case is covered even when the real member never gives it in the
-  harness graph (the stand-in gives outputs the member never does: RedTeamReachable, RedTeamStuckChoice); a holder
-  drain of a case the harness drops is uncovered. Every holder wall step must be an environment step. A harness that
-  holds the member `@Owned` fails P3 outright (R5: its outputs never wait and its inputs come at other times,
-  RedTeamOutbox). A holder send from a process step or an output
-  handler is uncovered: the environment sends only as the harness's input, which waits for the system to be quiet.
-  The cheap form compares a send by the inbox's length and the messages only, so it assumes the environment's send
-  guard reads nothing else (an any-sender environment). An environment with its own state (one that sends only what
-  the derived promise allows) needs the product form, as P1 does. The generated harness's handler keeps each case `H`
-  keeps (`try #when(true)`, so the output waits in the outbox; a case that only breaks would drop it before the
-  outbox, catalog finding H1) and drops each case `H` drops. It sends anything, so its own `#check` usually stops at
-  the first refused message (`NoUnacceptedMessage`, a few states) and the member's invariants are decided by the kit's
-  sweep of the harness (RESULTS.md gives both sizes); sending only what `D` allows would need a harness with state.
-- Both are sound for invariants and step claims by induction on run length, **together** (believed, not
-  machine-checked): the cheap P1 walks the member only under the harness's environment, so it says nothing about a
-  member state the holder reaches and the environment does not. So each side's *held* needs both P1 and P3 (and the
-  holder side the door promise, R10; the member side the derived promise, the holder side's `NoUnacceptedMessage`).
-  A failed premise sends that side's claims to the full check. Neither covers stuck, stopping, refusals or
-  eventually claims, which never go by pieces anyway.
+  role. A harness step is an input of the member when its recorded turn delivers a message from the member's inbox;
+  otherwise, if it changes a compared field or queues an output, it is the member's own step; otherwise it is the
+  environment's (a stutter). A stand-in step is an input when the stand-in's machine says so (`_acceptsArguments` of
+  an `ActorMachine`; a model with no input has none). The step is covered when some stand-in state in the set has a
+  step of the same kind (the same message for an input), the same outputs and the same fields after. The member's
+  outputs are those it queues (`queued`), never the environment's later drain of them; output cases the harness
+  drops (read from its code, equal to `H`'s by P0) are left out of the stand-in's. The stand-in may take silent
+  steps (not inputs, no output, no compared field change) at any time. A harness that holds `M` `@Owned` fails.
+- **P3** (`checkEnvironmentCoversHolder`, R12): the environment is the harness without the member: its state is the
+  harness's fields outside the wall's role (`takingOutputs` for the generated harness, `tookOutput` or `sentOnce` for
+  hand-written ones). From the harness graph the kit reads, per environment state, its sends (its inputs only) with
+  the inbox's length before, its drains, and its own steps that touch no wall, each with the environment state after.
+  It then walks the holder side carrying the set of environment states each holder state can be in step with
+  (closed under the environment's own steps). A holder send is covered from an environment state that sends the
+  same messages from the same inbox length; a drain from one that takes the same output or, when the harness's arm
+  for that case is the same code for every payload (no payload test, no `where`, does not read the output), any
+  output of a case with the same arm code (the stand-in may give an output the real member never gives:
+  RedTeamReachable). An arm that is only `try #when(x)` (the generated `try #when(takingOutputs)`) is read exactly:
+  the drain is enabled in the environment states where the harness's field `x` is true and changes none. A send from a holder step that is not one of its inputs is uncovered. Enabledness of an
+  environment step depends only on its own fields and the inbox's room: P0 checks the harness has no process and no
+  other member, and the quiet rule waits for neither a linked member's steps nor its deliveries.
+- P1 and P3 are sound for invariants and step claims by induction on run length, **together**, and both rest on P0
+  (believed, not machine-checked): P1 walks the member only under the harness's environment, so it says nothing about
+  a member state the holder reaches and the environment does not; P3 closes that. Each side's *held* needs P0, P1
+  and P3 (and the holder side the door promise, R10; the member side the derived promise, the holder side's
+  `NoUnacceptedMessage`). A failed premise sends that side's claims to the full check. None covers stuck, stopping,
+  refusals or eventually claims, which never go by pieces.
+- The generated harness sends anything, so its own `#check` usually stops at the first refused message
+  (`NoUnacceptedMessage`) and the member's invariants are decided by the kit's sweep of the harness (RESULTS.md gives
+  both sizes).
 
 ### When the full check stops at its first finding
 

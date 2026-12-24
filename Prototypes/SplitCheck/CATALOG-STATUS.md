@@ -5,6 +5,11 @@ Status of each row of `soundness/round2-cost/CATALOG.md` (33 cases) against this
 hand under `Split/` by DESIGN.md's current rules. Every check below was run (`swift test --filter SystemCatalog<Id>.`).
 The tests pin each verdict.
 
+**Update (kit tests).** Every catalog system now has a `KitTests.swift` that runs the kit (`SplitCheck`, or
+`unsplitVerdicts` for SS8) and compares each verdict with the full check; RESULTS.md has the rows. The *Rules report*
+and *Kit today* columns below are the earlier hand-worked verdicts and the earlier kit, kept for history. The kit's
+rows agree with the full check on every catalog row; SS4 and SL7 now go to the full check by P0 (two senders, A2).
+
 **Columns.**
 - *Full* and *Holder side* / *Member side*: what `#check` said, with distinct states. *keys* means the check used linked
   classes and gave no state count.
