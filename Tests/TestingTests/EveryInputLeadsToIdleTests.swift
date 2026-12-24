@@ -63,10 +63,10 @@ struct EveryInputLeadsToIdleTests {
         #expect(try #require(report).outcome == .neverIdle)
     }
 
-    /// Answers `false` once, then `true`.
+    /// Answers `false`, then `true` once, then `false` again: the process marks once and keeps asking.
     struct ReadySecondTime: ServicePoll.Probe {
         let calls = Calls()
-        func ready() async -> Bool { await calls.next() > 1 }
+        func ready() async -> Bool { await calls.next() == 2 }
     }
 
     actor Calls {
