@@ -106,10 +106,15 @@ struct MachineRun<Machine: LiveMachine> {
         self.services = services
     }
 
+    /// Runs `body` as the app takes a step: choices from the run's picker, and a false `assert` stops the program.
+    private func live<Result>(_ body: () throws -> Result) rethrows -> Result {
+        try _AuthoredAssertions.$live.withValue(true) { try ChoicePicker.$current.withValue(picker, operation: body) }
+    }
+
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
     func input(_ action: Machine.Action, to machine: Machine) throws -> Outcome {
         let (outcomes, reason) = try RefusalReasons.collecting {
-            try ChoicePicker.$current.withValue(picker) { try machine._liveInputOutcomes(action) }
+            try live { try machine._liveInputOutcomes(action) }
         }
         return try pick(outcomes, missing: .noMatchingSuccessor(reason: reason))
     }
@@ -158,7 +163,7 @@ struct MachineRun<Machine: LiveMachine> {
             }
             services.reading(number + 1)
             if asked[number] == nil {
-                asked[number] = try ChoicePicker.$current.withValue(picker) { try machine._liveMemberOutcomes(number + 1) }
+                asked[number] = try live { try machine._liveMemberOutcomes(number + 1) }
             }
             // A turn that changes nothing and says nothing is no step: the check sees no move there either.
             let outcomes = (asked[number]?[member] ?? []).filter { !$0.requests.isEmpty || $0.machine.snapshot != machine.snapshot }
@@ -184,7 +189,7 @@ struct MachineRun<Machine: LiveMachine> {
         var asked: [Int: [[Outcome]]] = [:]
         for number in 0..<count {
             services.reading(number + 1)
-            asked[number] = try ChoicePicker.$current.withValue(picker) { try machine._liveMemberOutcomes(number + 1) }
+            asked[number] = try live { try machine._liveMemberOutcomes(number + 1) }
         }
         let counts = (0..<count).map { asked[$0]?.count ?? 0 }
         if fixed { populationCounts = counts }

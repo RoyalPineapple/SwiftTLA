@@ -187,8 +187,8 @@ extension SwiftEmitter {
         return model.surface.assertionLocations[plan.assertionSites[site]]
     }
 
-    /// The asserts of turn `place` that its claims know, as Swift: the record stops the program at any other false
-    /// assert, which no claim could report. `nil` when one of them cannot be placed, and then any assert counts.
+    /// The asserts of turn `place` that its claims know, as Swift: the checker reports any other false assert as a
+    /// failure of the step at its line. `nil` when one of them cannot be placed, and then any assert counts.
     func assertionSites(_ place: MacroCompilation.ProcessTurn) -> String {
         guard let plan = authoredProcesses[place.process].plan else { return "nil" }
         let places = plan.turnAssertions.filter { $0.turn == place.index }.map {

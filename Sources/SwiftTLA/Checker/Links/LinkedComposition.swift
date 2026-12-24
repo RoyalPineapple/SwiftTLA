@@ -49,6 +49,13 @@ struct LinkedMember {
     /// it goes to.
     typealias Taken = (value: AnyHashable, said: [(box: Int, message: LinkedMessage)])
 
+    /// How a step went: refused, taken, or stopped at a false `assert`, which the checker reports at its line.
+    enum Outcome {
+        case refused
+        case took(Taken)
+        case failed(NativeMachineEvaluationError)
+    }
+
     /// The member's role in its holder; nil for the top model.
     let role: String?
     let holder: Int?
@@ -64,7 +71,7 @@ struct LinkedMember {
     /// can differ from value to value (a holder of copies has turns for each copy it holds).
     let turns: (AnyHashable) -> [LinkedTurn]
     let ports: [Int?]
-    let apply: (AnyHashable, AnyHashable) -> Taken?
+    let apply: (AnyHashable, AnyHashable) -> Outcome
     let sendsOfInput: (AnyHashable) -> LinkSlots
     let formal: (AnyHashable) -> TLAValue
     let inputFormal: (AnyHashable) -> TLAValue
@@ -102,8 +109,10 @@ struct LinkedMember {
             return model._turnList.map { turn in
                 LinkedTurn(name: "\(turn)", sends: Model._sends(turn)) {
                     var model = model
-                    guard model._take(turn) else { return nil }
-                    return taken(&model, most: Model._sends(turn))
+                    let (took, failure) = _firstFailedAssert { model._take(turn) }
+                    if let failure { return .failed(failure) }
+                    guard took else { return .refused }
+                    return .took(taken(&model, most: Model._sends(turn)))
                 }
             }
         }
@@ -111,8 +120,10 @@ struct LinkedMember {
             guard var model = value.base as? Model, let input = input.base as? Model._Input else {
                 preconditionFailure("A message is routed to a member of another type.")
             }
-            guard model._apply(input) else { return nil }
-            return taken(&model, most: Model._sends(input))
+            let (took, failure) = _firstFailedAssert { model._apply(input) }
+            if let failure { return .failed(failure) }
+            guard took else { return .refused }
+            return .took(taken(&model, most: Model._sends(input)))
         }
         func typed<Value>(_ value: AnyHashable) -> Value {
             guard let typed = value.base as? Value else { preconditionFailure("A value of a member is of its own type.") }
@@ -131,8 +142,8 @@ struct LinkedTurn {
     let name: String
     /// The most the turn sends on each of the member's links.
     let sends: LinkSlots
-    /// Takes the turn on a copy of the value. Nil: the turn can't run.
-    let take: () -> LinkedMember.Taken?
+    /// Takes the turn on a copy of the value.
+    let take: () -> LinkedMember.Outcome
 }
 
 /// A state of a composition: each member's value, and each mailbox's messages, oldest first.
@@ -159,6 +170,8 @@ struct LinkedCompositionGraph {
     var overfilled: [Int] = []
     /// A mailbox holds a message and no step at all can run.
     var stuck: [Int] = []
+    /// A step stopped at a false `assert`: the state, the step, and where the assert is.
+    var failedAsserts: [(state: Int, step: String, reason: NativeMachineEvaluationError)] = []
 
     mutating func add(_ state: LinkedState) -> (index: Int, inserted: Bool) {
         if let known = index[state] { return (known, false) }
@@ -223,40 +236,46 @@ struct LinkedComposition {
     /// front message, taken by the member it is routed to. A step runs only if each mailbox it can send to has room for
     /// the most it can send (the message it takes no longer counted). `refused` gets each mailbox whose front message
     /// its receiver refused.
-    func successors(of state: LinkedState, refused: inout [Int]) -> [(step: String, to: LinkedState)] {
+    func successors(
+        of state: LinkedState, refused: inout [Int], failed: inout [(step: String, reason: NativeMachineEvaluationError)]
+    ) -> [(step: String, to: LinkedState)] {
         var result: [(String, LinkedState)] = []
         // The members with a turn that can run: one that waits for idle takes no input in this state.
         var busy = Set<Int>()
         for (number, member) in members.enumerated() {
-            for turn in member.turns(state.values[number]) {
-                guard roomy(state, member: number, sends: turn.sends, popping: nil), let taken = turn.take() else {
-                    continue
+            for turn in member.turns(state.values[number]) where roomy(state, member: number, sends: turn.sends, popping: nil) {
+                let step = label(path(of: number), turn.name)
+                switch turn.take() {
+                case .refused: continue
+                case .failed(let reason): failed.append((step, reason))
+                case .took(let taken): result.append((step, after(state, member: number, taken, popping: nil)))
                 }
                 busy.insert(number)
-                result.append((label(path(of: number), turn.name), after(state, member: number, taken, popping: nil)))
             }
         }
         func waiting(_ member: Int) -> Bool { members[member].waitsForIdle && busy.contains(member) }
         let top = members[0]
-        for input in inputs where !waiting(0) {
-            guard roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil),
-                  let taken = top.apply(state.values[0], input) else { continue }
-            result.append((top.inputName(input), after(state, member: 0, taken, popping: nil)))
+        for input in inputs where !waiting(0) && roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil) {
+            switch top.apply(state.values[0], input) {
+            case .refused: continue
+            case .failed(let reason): failed.append((top.inputName(input), reason))
+            case .took(let taken): result.append((top.inputName(input), after(state, member: 0, taken, popping: nil)))
+            }
         }
         for (box, queue) in state.queues.enumerated() {
             guard let front = queue.first, !waiting(front.receiver) else { continue }
             let receiver = members[front.receiver]
             guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box)
             else { continue }
-            guard let taken = receiver.apply(state.values[front.receiver], front.input) else {
-                refused.append(box)
-                continue
-            }
             let owner = box / 2 + 1
             let step = box % 2 == 0
                 ? label(path(of: owner), "receive")
                 : label(declarer(of: owner, members[owner].holder ?? 0), members[owner].outputsHandler ?? "receive")
-            result.append((step, after(state, member: front.receiver, taken, popping: box)))
+            switch receiver.apply(state.values[front.receiver], front.input) {
+            case .refused: refused.append(box)
+            case .failed(let reason): failed.append((step, reason))
+            case .took(let taken): result.append((step, after(state, member: front.receiver, taken, popping: box)))
+            }
         }
         return result
     }
@@ -296,12 +315,14 @@ struct LinkedComposition {
             head += 1
             let state = graph.states[from]
             var refused: [Int] = []
-            let next = successors(of: state, refused: &refused)
+            var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
+            let next = successors(of: state, refused: &refused, failed: &failed)
             for box in refused { graph.unaccepted.append((from, box)) }
+            for (step, reason) in failed { graph.failedAsserts.append((from, step, reason)) }
             if state.queues.enumerated().contains(where: { $0.element.count > capacity(of: $0.offset) }) {
                 graph.overfilled.append(from)
             }
-            if next.isEmpty && state.queues.contains(where: { !$0.isEmpty }) { graph.stuck.append(from) }
+            if next.isEmpty && failed.isEmpty && state.queues.contains(where: { !$0.isEmpty }) { graph.stuck.append(from) }
             for (step, to) in next {
                 let (index, inserted) = graph.add(to)
                 graph.edges.append(.init(from: from, step: step, to: index))

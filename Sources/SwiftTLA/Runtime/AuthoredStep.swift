@@ -4,14 +4,17 @@ import Synchronization
 // What a generated machine calls to take a step with the author's own compiled method.
 
 /// Runs `body` on a copy of `model` once for each combination of its choices and gives each state it leaves to `visit`.
+/// Each run is under the record of its asserts: `sites` are the asserts the step's claims know (nil: any assert counts),
+/// and a false assert no claim knows fails the step at its line.
 @_documentation(visibility: internal)
 @inlinable
 public func _forEachAuthoredSuccessor<Model>(
-    of model: Model, asserts: Bool = false, sites: [AuthoredBranchLocation]? = nil, _ body: (inout Model) throws -> Void,
+    of model: Model, sites: [AuthoredBranchLocation]? = [], _ body: (inout Model) throws -> Void,
     _ visit: (Model) throws -> Void
 ) throws {
-    guard asserts else { return try forEachSuccessor(of: model, body, visit) }
-    try forEachSuccessor(of: model, { model in try _checkingAssertions(sites: sites) { try body(&model) } }, visit)
+    guard !_AuthoredAssertions.live else { return try forEachSuccessor(of: model, body, visit) }
+    let log = _AuthoredAssertions(sites: sites)
+    try forEachSuccessor(of: model, { model in try _checkingAssertions(log) { try body(&model) } }, visit)
 }
 
 /// Runs `load`, the loading initializer of an author's struct, with every `#anyOf` at its first value. Swift runs a stored
@@ -114,12 +117,13 @@ public func _recordAuthoredEffect(_ request: TransitionEffectObservation, reques
 /// the model, after the requests it sent through doors.
 @_documentation(visibility: internal)
 public func _forEachAuthoredSuccessor<Model>(
-    of model: Model, asserts: Bool = false, sites: [AuthoredBranchLocation]? = nil, _ body: (inout Model) throws -> Void,
+    of model: Model, sites: [AuthoredBranchLocation]? = [], _ body: (inout Model) throws -> Void,
     said: (inout Model) -> [TransitionEffectObservation], effects visit: (Model, [TransitionEffectObservation]) throws -> Void
 ) throws {
     let requests = { (model: Model, requests: [_AuthoredRequest]) in try visit(model, requests.map(\.output)) }
-    guard asserts else { return try _forEachAuthoredSuccessor(of: model, body, said: said, requests: requests) }
-    try _forEachAuthoredSuccessor(of: model, { model in try _checkingAssertions(sites: sites) { try body(&model) } },
+    guard !_AuthoredAssertions.live else { return try _forEachAuthoredSuccessor(of: model, body, said: said, requests: requests) }
+    let log = _AuthoredAssertions(sites: sites)
+    try _forEachAuthoredSuccessor(of: model, { model in try _checkingAssertions(log) { try body(&model) } },
                                   said: said, requests: requests)
 }
 
@@ -176,27 +180,41 @@ public func _dropOwnedOutputs<Member>(_ member: inout Member) {}
 public func _dropOwnedOutputs<Member: _SaysOutputs>(_ member: inout Member) { member._swiftTLAOutputs._said.removeAll() }
 
 /// The false `assert`s of one run of an author's step that the checker runs: where each was, by the line and column
-/// of the call's opening parenthesis, in the order they failed. A step that asserts runs with one; outside a check
+/// of the call's opening parenthesis, in the order they failed. Every step the checker runs has one; outside a check
 /// there is none, and a false `assert` stops the program.
+@usableFromInline
 final class _AuthoredAssertions: Sendable {
     @TaskLocal static var current: _AuthoredAssertions?
     private let failed = Locked<[AssertionPlace]>([])
     /// The asserts the step's claims know, by where their calls are; nil when any assert of the step counts.
     let sites: [AuthoredBranchLocation]?
 
+    @usableFromInline
     init(sites: [AuthoredBranchLocation]?) { self.sites = sites }
 
-    /// Whether the assert at `line` and `column` has a claim of its own.
-    func knows(line: UInt, column: UInt) -> Bool {
-        sites.map { $0.contains { UInt($0.line) == line && UInt($0.column) == column } } ?? true
+    /// Whether the assert in `file` (its `#fileID`) at `line` and `column` has a claim of its own.
+    func knows(file: String, line: UInt, column: UInt) -> Bool {
+        sites.map { $0.contains { $0.locates(file: file, line: line, column: column) } } ?? true
     }
+
+    /// Whether the app runs this step: a false assert stops the program there, with no record.
+    @TaskLocal @usableFromInline static var live = false
 
     struct AssertionPlace: Sendable {
+        let file: String
         let line: UInt
         let column: UInt
+        let message: String
+        /// Whether a claim of the step checks this assert.
+        let known: Bool
+
+        /// The failure of the step the checker reports, for an assert no claim checks.
+        var failure: NativeMachineEvaluationError {
+            .assertionFailed(place: "\(file):\(line):\(column)", message: message)
+        }
     }
 
-    func record(line: UInt, column: UInt) { failed.withLock { $0.append(AssertionPlace(line: line, column: column)) } }
+    func record(_ place: AssertionPlace) { failed.withLock { $0.append(place) } }
 
     func take() -> [AssertionPlace] {
         failed.withLock { places in
@@ -226,36 +244,43 @@ extension ModelDefinition {
     }
 }
 
-/// A false `assert` in a model. While the machine runs a step that asserts, it is recorded and written out the first
-/// time, before the step runs on: a line after it that stops the program then still has the assert named before it, and
-/// the way through the step has no successor. An assert the step's claims do not know stops the program at once: the
-/// check could not report it, and must not pass. Outside the machine's steps, as in place, it stops the program at the
-/// author's line.
+/// A false `assert` in a model. While the checker runs a step, it is recorded and written out the first time, before
+/// the step runs on: a line after it that stops the program then still has the assert named before it. The way through
+/// the step has no successor; a claim of the step reports an assert it knows, and the checker reports any other as a
+/// failure of the step at its line. Outside the checker's steps, as in an app, it stops the program at the author's line.
 @_documentation(visibility: internal)
 @inline(never)
 public func _authoredAssertionFailed(_ message: String, file: StaticString, line: UInt, column: UInt) {
     let text = message.isEmpty ? "" : ": " + message
     guard let log = _AuthoredAssertions.current else { preconditionFailure("assert failed\(text)", file: file, line: line) }
-    guard log.knows(line: line, column: column) else {
-        preconditionFailure("assert failed\(text). No claim checks this assert, so the check cannot report it: "
-            + "SwiftTLA reads asserts written as statements of a step or a statement helper. The SwiftTLAGate plugin "
-            + "refuses the others when it builds the model.", file: file, line: line)
-    }
-    log.record(line: line, column: column)
+    let known = log.knows(file: "\(file)", line: line, column: column)
+    log.record(.init(file: "\(file)", line: line, column: column, message: message, known: known))
     let place = "\(file):\(line):\(column)"
     if _AuthoredAssertions.written.withLock({ $0.insert(place).inserted }) {
         FileHandle.standardError.write(Data("SwiftTLA: assert failed at \(place)\(text); this way through the step has no successor.\n".utf8))
     }
 }
 
-/// Runs `body`, one way through an author's step that asserts, under the record of its asserts. A false `assert` on
-/// the way leaves it without a successor, and every other way keeps its own, as the TLA+ action guards each path.
-/// `sites` are the asserts the step's claims know, or nil when any counts.
+/// Runs `body`, one way through an author's step, under `log`, the record of its asserts. A false `assert` on the way
+/// leaves it without a successor, as the TLA+ action guards each path; the first one counts, since the program stops
+/// there. One a claim knows is the claim's to report. Any other fails the step at its line.
 @usableFromInline
-func _checkingAssertions(sites: [AuthoredBranchLocation]?, _ body: () throws -> Void) throws {
-    let log = _AuthoredAssertions(sites: sites)
-    try _AuthoredAssertions.$current.withValue(log) { try body() }
-    if !log.take().isEmpty { throw Refused(reason: "An assert on this path fails") }
+func _checkingAssertions(_ log: _AuthoredAssertions, _ body: () throws -> Void) throws {
+    _ = log.take()
+    let result = Result { try _AuthoredAssertions.$current.withValue(log) { try body() } }
+    if let first = log.take().first {
+        guard first.known else { throw first.failure }
+        throw Refused(reason: "An assert on this path fails")
+    }
+    try result.get()
+}
+
+/// Runs `body`, an author's step taken in place while the checker composes models, under a record that knows no
+/// assert: the first false one, which fails the step at its line.
+func _firstFailedAssert<Result>(_ body: () -> Result) -> (Result, NativeMachineEvaluationError?) {
+    let log = _AuthoredAssertions(sites: [])
+    let result = _AuthoredAssertions.$current.withValue(log) { body() }
+    return (result, log.take().first?.failure)
 }
 
 /// Whether the assert at `site`, the opening parenthesis of its call, holds on every way through `step` that reaches
@@ -268,9 +293,9 @@ public func _assertionHolds<Model>(
     var holds = true
     try _forEachAuthoredSuccessor(of: model, { model in
         let log = _AuthoredAssertions(sites: sites)
-        try _AuthoredAssertions.$current.withValue(log) { try step(&model) }
-        guard let first = log.take().first else { return }
-        if site.map({ UInt($0.line) == first.line && UInt($0.column) == first.column }) ?? true { holds = false }
+        let result = Result { try _AuthoredAssertions.$current.withValue(log) { try step(&model) } }
+        guard let first = log.take().first else { return try result.get() }
+        if site.map({ $0.locates(file: first.file, line: first.line, column: first.column) }) ?? true { holds = false }
         throw Refused(reason: "An assert on this path fails")
     }, said: { _ in [] }, requests: { _, _ in })
     return holds

@@ -1776,9 +1776,9 @@ extension SwiftEmitter {
             // Keep the writes from either result even when the counter is omitted.
             call = "_ = try SwiftTLA._authoredResult($0.`\(name)`())"
         }
-        // A turn that asserts runs under the check's record of its asserts: a false one leaves its way without a successor.
+        // Every step runs under the check's record of its asserts; a turn's claims know its own.
         var assertion = ""
-        if turn != nil, let place, turnAsserts(place) { assertion = "asserts: true, sites: \(assertionSites(place)), " }
+        if turn != nil, let place, turnAsserts(place) { assertion = "sites: \(assertionSites(place)), " }
         let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
             guard let value = kept[field.id] else { throw unsupported("state outside State in a machine that runs the author's methods") }
             return ", \(variable(field.id)): \(value)"

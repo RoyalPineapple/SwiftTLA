@@ -22,7 +22,7 @@ extension NativeMachineEvaluationError {
         case .tupleIndexOutsideDomain(let index): .tupleIndexOutsideDomain(.integer(index))
         case .recordFieldUnavailable(let field): .recordFieldUnavailable(.string(field.formalString))
         case .checkingContextRequired, .functionArgumentOutsideDomain, .invalidSequenceDomain,
-             .invalidRandomSubsetCount, .emptyRandomElementDomain: nil
+             .invalidRandomSubsetCount, .emptyRandomElementDomain, .assertionFailed: nil
         }
     }
 }
