@@ -739,6 +739,12 @@ struct FairGroupSearch {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: FairGroupSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1864,10 +1870,16 @@ struct FairGroupSearch {
             // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_findFairGroups`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_judgeNext`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
@@ -1944,7 +1956,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("4e564d241b523fd740371b2c87763e8208ca63b07b29dafb8c69623282609366", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("38bcb0ad61a0325bbfe560288363d87a557d72c6154e12eec926f5b3017bb0cc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
