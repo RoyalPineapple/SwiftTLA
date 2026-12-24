@@ -643,6 +643,12 @@ package struct LinkedPartition {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1480,7 +1486,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("6e60d52ab70ce6b1790e71507419af2cd6f89530eb93c1430e69326f1e31fc20", _build, [])
+        return ("3585e64c2eb7bab569de1365d6168326dd1ba1419b4b94830b9e0028b7985f1a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

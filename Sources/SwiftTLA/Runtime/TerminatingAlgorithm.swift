@@ -19,7 +19,7 @@ extension TerminatingAlgorithm {
     /// Runs the machine from `configuration` to its end and returns its final state.
     public static func run(_ configuration: Configuration) throws -> State {
         var machine = try makeMachine(configuration: configuration)
-        _ = try withoutPicking { try machine.runToCompletion(maximumSteps: configuration.stepBound) }
+        _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         return machine.state
     }
 }

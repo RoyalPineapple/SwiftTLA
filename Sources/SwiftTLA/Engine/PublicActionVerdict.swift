@@ -661,6 +661,14 @@ package struct PublicActionVerdict {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2, unchanged: let _unchanged_3) = _input {
+                return SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind]).contains(_expected_0) && SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind]).contains(_observed_1) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_matches_2) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_unchanged_3)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution)
@@ -1083,6 +1091,9 @@ package struct PublicActionVerdict {
         public static func _heldApply(_ _input: Action, on _model: inout PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .inspect(let _0, let _1, let _2, let _3) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`inspect`(expected: _0, observed: _1, matches: _2, unchanged: _3))
                 return true
             }
@@ -1385,7 +1396,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("61d18c042d2fb8ff1b856b560960fa0adeed331040dca4222a744ca402b393ee", _build, [])
+        return ("1b7b82235bf813911ea9d91d64248929d01979d4ffbc56e136df7f0b78509851", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

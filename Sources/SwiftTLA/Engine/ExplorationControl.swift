@@ -1469,6 +1469,12 @@ struct ExplorationControl {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -2564,7 +2570,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("a6568dd56ee3e450fea6872fcb56211d6d065002b1f4491e10dd676d3e8c4012", _build, [])
+        return ("d0f35d382d7020916d6a9cc8036aa99efe27488e649581996d03f44f47118768", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

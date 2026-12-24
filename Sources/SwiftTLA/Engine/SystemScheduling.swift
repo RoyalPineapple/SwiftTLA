@@ -1789,6 +1789,32 @@ struct SystemScheduling {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .input(box: let _box_24, first: let _first_25, second: let _second_26) = _input {
+                return _model._swiftTLADomain_input_0(contains: _box_24) && _model._swiftTLADomain_input_1(contains: _first_25) && _model._swiftTLADomain_input_2(contains: _second_26)
+            }
+            if case .accept(wire: let _wire_36) = _input {
+                return _model._swiftTLADomain_accept_0(contains: _wire_36)
+            }
+            if case .refuse(wire: let _wire_39) = _input {
+                return _model._swiftTLADomain_refuse_0(contains: _wire_39)
+            }
+            if case .routeReturn(wire: let _wire_42, retired: let _retired_43, operationMatches: let _operationMatches_44, recipientMatches: let _recipientMatches_45) = _input {
+                return _model._swiftTLADomain_routeReturn_0(contains: _wire_42) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_retired_43) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_operationMatches_44) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_recipientMatches_45)
+            }
+            if case .answer(step: let _step_49, sending: let _sending_50) = _input {
+                return _model._swiftTLADomain_answer_0(contains: _step_49) && _model._swiftTLADomain_answer_1(contains: _sending_50)
+            }
+            if case .enable(step: let _step_52) = _input {
+                return _model._swiftTLADomain_enable_0(contains: _step_52)
+            }
+            if case .disable(step: let _step_54) = _input {
+                return _model._swiftTLADomain_disable_0(contains: _step_54)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -2754,26 +2780,44 @@ struct SystemScheduling {
         public static func _heldApply(_ _input: Action, on _model: inout SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .input(let _0, let _1, let _2) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`input`(box: _0, first: _1, second: _2))
                 return true
             }
             if case .accept(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`accept`(wire: _0))
                 return true
             }
             if case .refuse(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`refuse`(wire: _0))
                 return true
             }
             if case .answer(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answer`(step: _0, sending: _1))
                 return true
             }
             if case .enable(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`enable`(step: _0))
                 return true
             }
             if case .disable(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`disable`(step: _0))
                 return true
             }
@@ -3254,7 +3298,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("b67bb3d08a57903d59347386b4d2dd5e02633adb078cfb8d04c69302e263c65d", _build, [])
+        return ("e5a6b0b322e56b7afa113a33530df697b1a3c20dc6d19400ae621cf81d75eef3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

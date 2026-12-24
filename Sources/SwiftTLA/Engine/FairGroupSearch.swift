@@ -739,6 +739,12 @@ struct FairGroupSearch {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: FairGroupSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1747,6 +1753,17 @@ struct FairGroupSearch {
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
         _model._swiftTLAAuthoredTurn(_number)
         }
+        // Held by another model, it lists its turns when they change from state to state, and takes them in
+        // place (`SystemSpecification._ownedTurns`).
+        @_documentation(visibility: internal)
+        public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
+            Model._swiftTLAFixedShape ? nil : _model._turnList
+        }
+        @_documentation(visibility: internal)
+        public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
+            -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            _model._swiftTLAOwnedTake(_turn)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -1788,24 +1805,39 @@ struct FairGroupSearch {
         }
     }
 
-    /// The model's turns, each with the member box and member turn that take it: worked out once, since a
-    /// holder of owned members has the same turns in every state.
+    /// The model's turns, each with the member box and member turn that take it: worked out once for a model
+    /// that has the same turns in every state.
     private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
+
+    /// Whether the model has the same turns in every state: it holds no copies at any depth.
+    @_documentation(visibility: internal)
+    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Self._swiftTLATurns {
-            try _visit(_turn)
+        guard !Self._swiftTLAFixedShape else {
+            for _turn in Self._swiftTLATurns {
+                try _visit(_turn)
+            }
+            return
         }
+        // Each box's turns in this state, numbered as the system machine numbers them.
+        var _number = 1
+        for _turn in Self._swiftTLATurns where _turn.box == 0 {
+            try _visit(_turn);
+            _number += 1
+        }
+        try SwiftTLA._visitOwnedTurns(TarjanSplitter.Machine.self, self.`_splitter`, box: 1, copy: nil, number: &_number, _visit)
+        try SwiftTLA._visitOwnedTurns(GroupJudge.Machine.self, self.`_judge`, box: 2, copy: nil, number: &_number, _visit)
     }
 
     private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
         SwiftTLA._stepInPlace {
             switch _turn.box {
             case 1:
-                return try TarjanSplitter.Machine._authoredTurn(_turn.turn, on: &self.`splitter`)
+                return try SwiftTLA._takeOwnedTurn(TarjanSplitter.Machine.self, _turn, on: &self.`splitter`)
             case 2:
-                return try GroupJudge.Machine._authoredTurn(_turn.turn, on: &self.`judge`)
+                return try SwiftTLA._takeOwnedTurn(GroupJudge.Machine.self, _turn, on: &self.`judge`)
             default:
                 return nil
             }
@@ -1815,7 +1847,19 @@ struct FairGroupSearch {
     @_documentation(visibility: internal)
     public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        guard !Self._swiftTLAFixedShape else {
+            return _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        }
+        guard let _turn = _turnList.first(where: { $0.number == _number
+            }) else {
+            return false
+        }
+        return _swiftTLATakeInPlace(_turn)
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _swiftTLAOwnedTake(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _swiftTLATakeInPlace(_turn)
     }
 
     @_documentation(visibility: internal)
@@ -1840,10 +1884,16 @@ struct FairGroupSearch {
             // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_findFairGroups`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_judgeNext`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
@@ -1869,21 +1919,7 @@ struct FairGroupSearch {
         SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
     }
 
-    @_documentation(visibility: internal)
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(_input)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_input)
-    }
-
+    // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
@@ -1934,7 +1970,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("c5e8eb2c201377b9f5af2af0173b51ed17004d5978e140dc23d65da7b486a534", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("3c24382925bc0a362af5d6349de87ec9d87b37be28fcaf1daa509d25dd7d3ad5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

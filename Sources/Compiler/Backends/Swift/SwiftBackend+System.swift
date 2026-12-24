@@ -27,16 +27,22 @@ extension SwiftBackend {
     static let ownMachineName = "OwnMachine"
 
     /// The generated members of `system`, the model `typeName`. `own` is the compiled own part, when it has one: its
-    /// members are emitted next to the system's.
+    /// members are emitted next to the system's. `holder` is what the whole model's read says runs in place: the own
+    /// part's view empties the actions that reach a member, so only the whole model can say whether one that makes a
+    /// choice picks in place; without that read it runs on the system machine.
     package static func systemMembers(
-        _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?, sites: [String: String] = [:]
+        _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?, sites: [String: String] = [:],
+        holder: (inPlace: Set<String>, picking: Set<String>) = ([], [])
     ) throws -> [DeclSyntax] {
         let queries = SystemQueries(system, host: host, model: model, own: own)
         let calls = own?.calledOperations ?? [:]
-        let inPlace = own?.surface.authoredStruct?.inPlaceSteps ?? []
+        let reaching = system.own?.pickingMemberActions ?? []
+        let inPlace = (own?.surface.authoredStruct?.inPlaceSteps ?? []).subtracting(reaching)
+            .union(holder.inPlace.intersection(reaching))
+        let picking = (own?.surface.authoredStruct?.pickingSteps ?? []).subtracting(reaching)
+            .union(holder.picking.intersection(reaching))
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls, inPlace: inPlace)
-            + linkedModelSource(system, host: host.name.text, inPlace: inPlace,
-                                picking: own?.surface.authoredStruct?.pickingSteps ?? [])
+            + linkedModelSource(system, host: host.name.text, inPlace: inPlace, picking: picking)
             + linkedHolderSource(system, host: host, own: own)
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember else {

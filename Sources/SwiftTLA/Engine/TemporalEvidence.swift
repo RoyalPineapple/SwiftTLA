@@ -812,6 +812,12 @@ package struct TemporalEvidence {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1561,7 +1567,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("43be34f9eff1a50ff3253a90df91209a6174ccdd6903aff9707b5f4c724173e3", _build, [])
+        return ("bdc3b1ee315a48974cfcb2a5aac0cc7d0da94190b064e1972b7123ec3e3b6d1b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

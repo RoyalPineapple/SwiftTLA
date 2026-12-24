@@ -109,9 +109,12 @@ public func _runHeld<Machine: _HeldRunning>(
     return true
 }
 
-/// Which of `count` outcomes a step that runs on a machine takes: the run's random pick (`ChoicePicker`). A run without
-/// a picker never takes such a step on the author's struct (`MachineRun.run`), so the first is a stand-in.
+/// Which of `count` outcomes a step that runs on a machine takes. Inside a check's script (the composer's `everyPick`),
+/// a choice of the script, so the check sees every outcome; in an application's run, the run's random pick.
 @_documentation(visibility: internal)
 public func _heldPick(below count: Int) -> Int {
-    ChoicePicker.picking?.index(below: count) ?? 0
+    if let script = ChoiceScript.current, let index = try? script.choose(among: count) { return index }
+    if let picker = ChoicePicker.picking { return picker.index(below: count) }
+    precondition(count == 1, "A step with several outcomes ran with neither an application's picker nor a check's script.")
+    return 0
 }

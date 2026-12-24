@@ -1418,6 +1418,12 @@ package struct ValueNumbering {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -2580,7 +2586,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("26ad68efbfde6a0639ee1c385c7dbcd46ab71091a65f9c5785202bb71159f063", _build, [])
+        return ("64505182069e9a3c25afd76034842f372810b7e48bb0c9b3e9a8e7b7d390f74c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -550,6 +550,12 @@ package struct GlobalFreezePolicy {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1179,7 +1185,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("6089dbcb5d5f7ba44773b208f811dbd5f3e16882614442cc7eccb9875adeee66", _build, [])
+        return ("fb862a02bc5002285a9533fbb25e8c805b556164b590989a2a017c772adc3104", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

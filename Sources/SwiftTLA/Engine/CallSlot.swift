@@ -444,6 +444,17 @@ struct CallSlot {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: CallSlot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .begin(at: let _at_1) = _input {
+                return _model._swiftTLADomain_begin_0(contains: _at_1)
+            }
+            if case .receive(from: let _from_4, recipient: let _recipient_6, value: let _value_7) = _input {
+                return _model._swiftTLADomain_receive_0(contains: _from_4) && _model._swiftTLADomain_receive_1(contains: _recipient_6) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_value_7)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution)
@@ -848,10 +859,16 @@ struct CallSlot {
         public static func _heldApply(_ _input: Action, on _model: inout CallSlot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .begin(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`begin`(at: _0))
                 return true
             }
             if case .receive(let _0, let _1, let _2) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`receive`(from: _0, recipient: _1, value: _2))
                 return true
             }
@@ -958,7 +975,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("5377d22cd26246388834297aad31ad554ad2533eef55711df46a1d58643acc5c", _build, [])
+        return ("33a26982d2c44a5d450e5f70b0919f58a48a61b4a34aec05b53439754ae73882", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

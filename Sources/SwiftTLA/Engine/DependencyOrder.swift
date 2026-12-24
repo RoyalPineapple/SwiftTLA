@@ -1112,6 +1112,12 @@ package struct DependencyOrder {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -2074,7 +2080,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("ced3c21ecc99e5f9ac1bafb33fe78cd914254c3e550742eb7ad96ab0ac01cff7", _build, [])
+        return ("a3ad6a5dff58733e3ab922c9f7bb30b0e52ad07f7de66c4f67fdc97cd71fb18a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

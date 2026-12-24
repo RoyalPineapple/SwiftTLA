@@ -233,6 +233,26 @@ struct TurnReadingTests {
         #expect(checked.inPlaceSteps == ["plain"])
     }
 
+    @Test("A holder's step that picks and calls a member another file declares picks in place, never plainly in place")
+    func holderPickingStepCallsAMember() throws {
+        let source = """
+            @TLAModel struct Hall {
+                @Owned private(set) var doors = Doors()
+                @Action mutating func enter() throws {
+                    if try #oneOf([true, false]) {
+                        try doors.first()
+                    } else {
+                        try doors.second()
+                    }
+                }
+                @Action mutating func knock() throws { try doors.first() }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(!checked.inPlaceSteps.contains("enter"))
+    }
+
     @Test("The copy of a step with a raw identifier keeps its backticks")
     func rawIdentifierCopy() throws {
         let source = """

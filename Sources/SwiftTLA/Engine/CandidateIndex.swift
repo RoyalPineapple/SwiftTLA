@@ -986,6 +986,12 @@ package struct CandidateIndex {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1805,7 +1811,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("1720cd837660ffbf944329de765b610ebedc25034005836d82ed9dfcad2ff663", _build, [])
+        return ("256c1125601b060c79583024027be55c3fd1cf309d826f8331a23bc9c8462487", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

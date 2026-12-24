@@ -806,6 +806,12 @@ package struct NumericFold {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1580,7 +1586,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("970490d7c385a4260fc7cafde35e6f2ab85e3f4540e22b6d4746d9b52974d27c", _build, [])
+        return ("3e35ca76cb21e1332aa049c0b689c1b127954df30f365f6e15633cbcdfd3b513", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

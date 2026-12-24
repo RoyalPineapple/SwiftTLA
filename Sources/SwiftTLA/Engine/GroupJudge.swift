@@ -553,6 +553,14 @@ struct GroupJudge {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .judge(group: let _group_7) = _input {
+                return _model._swiftTLADomain_judge_0(contains: _group_7)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -930,6 +938,9 @@ struct GroupJudge {
         public static func _heldApply(_ _input: Action, on _model: inout GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .judge(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`judge`(_0))
                 return true
             }
@@ -1117,7 +1128,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("03f05f160e894ebc39cf05d3fcf52e6d6b2643d4bac7a1738b98e747677fa90f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7d5a8f3c732d6b7f21fe97c08ffae63a07b8a602ce5bb1e59349160f734505a8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

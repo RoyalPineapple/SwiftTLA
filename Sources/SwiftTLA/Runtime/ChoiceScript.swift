@@ -230,6 +230,19 @@ public func _pickingChoices<Result>(using generator: inout some RandomNumberGene
     try ChoicePicker.$current.withValue(ChoicePicker(using: &generator), operation: body)
 }
 
+/// A picker for an application's run that was given no generator: a linked actor's.
+@usableFromInline
+func _applicationPicker() -> ChoicePicker {
+    var generator = SystemRandomNumberGenerator()
+    return ChoicePicker(using: &generator)
+}
+
+/// Runs `body`, a linked actor's pass, so that its steps pick with `picker`, as an application's run does.
+@usableFromInline
+func _picking<Result>(with picker: ChoicePicker, _ body: @Sendable () async -> Result) async -> Result {
+    await ChoicePicker.$current.withValue(picker, operation: body)
+}
+
 /// Runs `body` so that no step in it picks: a step with several outcomes throws `ambiguousAction`. The checker runs the
 /// machines it drives this way.
 func withoutPicking<Result>(_ body: () throws -> Result) rethrows -> Result {

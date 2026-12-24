@@ -137,7 +137,7 @@ struct LoopWriterDesk {
 /// A bell whose looping turn writes nothing and only says which tone it picked: a real step back at the same place.
 @TLAModel
 struct LoopBell {
-    @Outputs enum Output: Hashable, Sendable { case rang(Int) }
+    @Outputs enum Output: Hashable, Sendable { case rang(tone: Int) }
 
     @Process private static func run() async throws {
         while true { try await ring() }
@@ -145,11 +145,12 @@ struct LoopBell {
 
     @Step private mutating func ring() throws {
         let tone = try #oneOf([1, 2])
-        outputs.rang(tone)
+        outputs.rang(tone: tone)
     }
 }
 
-/// Holds a loop bell and hears two tones.
+/// Holds a loop bell and counts up to two tones. The bell never stops, so the desk never takes an input, and only a
+/// check runs it.
 @TLAModel
 struct LoopBellDesk {
     @Owned private(set) var bell = LoopBell()
@@ -163,12 +164,39 @@ struct LoopBellDesk {
     }
 
     @Outputs(of: \Self.bell)
-    private mutating func bellSaid(_ output: LoopBell.Output) throws {
+    private mutating func bellSaid(_ output: LoopBell.Output) {
         switch output {
         case .rang(let tone):
-            try #when(heard < 2, "two tones are enough")
-            heard += 1
+            if heard < 2 { heard += 1 }
             last = tone
         }
+    }
+}
+
+/// A die that refuses a 2.
+@TLAModel
+struct TableDice {
+    private(set) var face = 0
+
+    @Action mutating func roll() throws {
+        let next = try #oneOf(1...3)
+        try #when(next != 2, "two is blocked")
+        face = next
+    }
+}
+
+/// A holder whose own action picks a bet and then rolls its owned die.
+@TLAModel
+struct BettingTable {
+    @Owned private(set) var dice = TableDice()
+    private(set) var bet = 0
+    private(set) var rounds = 0
+
+    @Action mutating func play() throws {
+        let stake = try #oneOf([1, 2])
+        try #when(rounds < 2, "two rounds")
+        try dice.roll()
+        bet = stake
+        rounds += 1
     }
 }

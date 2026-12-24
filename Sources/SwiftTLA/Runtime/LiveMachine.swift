@@ -212,7 +212,10 @@ struct MachineRun<Machine: LiveMachine> {
            }) { return }
         var direct: DirectRunOutcome?
         if let input, held.isEmpty {
-            direct = try machine._liveRunDirectly(input, committed: &committed, deliver: deliver).outcome
+            // Its own steps and its members' turns that pick take the run's picker (`_pickInPlace`).
+            direct = try ChoicePicker.$current.withValue(picker ?? ChoicePicker.never) {
+                try machine._liveRunDirectly(input, committed: &committed, deliver: deliver).outcome
+            }
         }
         switch (input, direct) {
         case (_, .finished?):

@@ -107,8 +107,11 @@ public final actor LinkedActor<Model: _LinkedModel> {
         let waker = LinkWaker(system: system)
         self.waker = waker
         core = LinkedCore(model: model, name: name, system: system, waker: waker)
+        // A step that makes a choice picks at random, as in any application's run (`_pickInPlace`).
+        let picker = _applicationPicker()
         waker.runs.withLock {
-            $0 = LinkWaker.Runs(drain: { await self.drain() }, once: { await self.once() })
+            $0 = LinkWaker.Runs(drain: { await _picking(with: picker) { await self.drain() } },
+                                once: { await _picking(with: picker) { await self.once() } })
         }
     }
 

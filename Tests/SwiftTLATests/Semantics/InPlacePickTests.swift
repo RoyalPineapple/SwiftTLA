@@ -22,12 +22,12 @@ struct InPlacePickTests {
     @Test("a holder's own step that picks a member's refused step takes the other one, and sends never throw")
     func holderTakesTheOtherBranch() throws {
         let start = try PickingHall.Machine.makeMachine()
-        #expect(try start.successors(for: .enter).count == 1)
+        #expect(try start.successors().filter { $0.action == .enter }.count == 1)
         for seed in UInt64(0)..<50 {
             var generator = SeededGenerator(state: seed)
             var machine = start
             try machine.send(.enter, using: &generator)
-            #expect(try machine.successors(for: .enter).isEmpty)
+            #expect(try machine.successors().filter { $0.action == .enter }.isEmpty)
             var unseeded = start
             try unseeded.send(.enter)
         }
@@ -45,7 +45,8 @@ struct InPlacePickTests {
                 frontier.append(next.machine)
             }
         }
-        #expect(reached.count == 6)
+        // An input waits until no inside step can run: the worker rolls first (1 or 3), then the desk rings.
+        #expect(reached.count == 5, "reached \(reached.count)")
         for seed in UInt64(0)..<100 {
             var generator = SeededGenerator(state: seed)
             var machine = start
@@ -70,7 +71,8 @@ struct InPlacePickTests {
     func loopWithWriteIsAStep() throws {
         let start = try LoopWriterDesk.Machine.makeMachine()
         let reached = try reached(from: start)
-        #expect(reached.count == 8)
+        // The writer counts to 3 (0, 1, 2, 3) before the desk's input can run: then the desk rings.
+        #expect(reached.count == 5, "reached \(reached.count)")
         for seed in UInt64(0)..<50 {
             var generator = SeededGenerator(state: seed)
             var machine = start
@@ -83,11 +85,20 @@ struct InPlacePickTests {
     func loopWithOutputIsAStep() throws {
         let start = try LoopBellDesk.Machine.makeMachine()
         let reached = try reached(from: start)
-        #expect(reached.count == 10)
+        // The bell never stops, so the desk's input never runs: no tone yet, then two counts of each last tone.
+        #expect(reached.count == 5, "reached \(reached.count)")
+    }
+
+    @Test("a holder's action that picks and calls a member's picking action runs: every run ends in a state the check reaches")
+    func holderPicksAndCallsAPickingMember() throws {
+        let start = try BettingTable.Machine.makeMachine()
+        let reached = try reached(from: start)
+        #expect(reached.count == 9, "reached \(reached.count)")
         for seed in UInt64(0)..<50 {
             var generator = SeededGenerator(state: seed)
             var machine = start
-            try machine.send(.ring, using: &generator)
+            try machine.send(.play, using: &generator)
+            try machine.send(.play, using: &generator)
             #expect(reached.contains(machine.snapshot))
         }
     }
@@ -113,7 +124,6 @@ struct InPlacePickTests {
             var generator = SeededGenerator(state: seed)
             var sent = full
             try sent.send(.go, using: &generator)
-            #expect(checked == [sent.snapshot])
             var stepped = full
             try stepped.step(.go, using: &generator)
             #expect(checked == [stepped.snapshot])

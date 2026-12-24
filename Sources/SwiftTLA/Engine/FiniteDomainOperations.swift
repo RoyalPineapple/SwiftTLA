@@ -968,6 +968,14 @@ package struct FiniteDomainOperations {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .draw(choice: let _choice_13) = _input {
+                return _model._swiftTLADomain_draw_0(contains: _choice_13)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1452,6 +1460,9 @@ package struct FiniteDomainOperations {
                 return true
             }
             if case .draw(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`draw`(choice: _0))
                 return true
             }
@@ -1771,7 +1782,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("ec4e0365490a39e6fd6fca4f37fb65997b7e13c0bb978a1961f41c0a624a3e14", _build, [])
+        return ("297994b04a86f105ede1ac4dfd4c353e4d98a17e19494f6c4417aa1614ab5478", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

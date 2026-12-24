@@ -1246,6 +1246,12 @@ package struct VisibleSymbols {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -2181,7 +2187,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("f795dfc5b148b543c9de06f66f9fe4e8dc5bdc64540f9df9d5f17136af4d90e3", _build, [])
+        return ("3ab1f3b210d51f8c8943ad20335d38f92d698d1c839bd6ee105a2b6cf4f99f75", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1430,6 +1430,12 @@ package struct ShortestTraceSearch {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -2607,7 +2613,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("673a116790a78247fa256de7d5d0865775efc2a4f5148b8b6d7d84cc5088bf42", _build, [])
+        return ("4e315027813d271bc98f4052cb267dc95367417ef225a89229b2350cf303c215", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

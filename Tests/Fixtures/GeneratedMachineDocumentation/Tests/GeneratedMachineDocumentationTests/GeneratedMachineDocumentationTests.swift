@@ -147,8 +147,11 @@ struct GeneratedMachineDocumentationTests {
             let successors = try machine.successors(for: .pick)
             #expect(successors.map(\.state.value).sorted() == expected)
             let error: GeneratedMachineError = expected.isEmpty ? .noMatchingSuccessor(reason: "value == 0 does not hold") : .ambiguousAction
-            #expect(throws: error) { try machine.step(.pick) }
+            #expect(throws: error) { try machine._step(.pick) }
             #expect(machine.snapshot == before)
+            guard !expected.isEmpty else { continue }
+            try machine.step(.pick)
+            #expect(expected.contains(machine.state.value))
         }
     }
 
