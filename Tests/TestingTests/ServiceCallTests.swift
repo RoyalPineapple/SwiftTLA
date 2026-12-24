@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @testable import SwiftTLA
 import SwiftTLATesting
 import Testing
@@ -61,10 +62,10 @@ struct ServiceCallTests {
         #expect(try await actor.model.locked)
     }
 
-    @Test("A model that makes service calls does not start without a gateway")
-    func noGateway() async throws {
-        await #expect(throws: MachineActorError.noServices) {
-            _ = try await ServicePayment.Machine.Actor(machine: ServicePayment.Machine.makeMachine(), handler: nil)
-        }
+    @Test("A model that makes service calls has a gateway type, so Swift offers no actor initializer without `services:`")
+    func gatewayIsRequired() {
+        func makesServiceCalls<Machine: ServiceMachine>(_: Machine.Type) -> Bool { true }
+        #expect(ServicePayment.Machine.Gateway.self == (any ServicePayment.Services).self)
+        #expect(makesServiceCalls(ServicePayment.Machine.self))
     }
 }

@@ -117,7 +117,7 @@ extension ImplicitTurnTests {
 extension ImplicitTurnTests {
     @Test func aJoinedRequestArgumentParsesAsAConditionalInSwift() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("TestingTests/DirectedCallsFixtures.swift")
+            .deletingLastPathComponent().appendingPathComponent("CheckFixtures/DirectedCallsFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         let declarations = Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }
         let client = try #require(declarations.first { $0.name.text == "MeterClient" })

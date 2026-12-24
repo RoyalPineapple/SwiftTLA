@@ -48,7 +48,9 @@ public macro check<Model: CheckableModel>(
 /// Checks a model that holds copies of a member, `@Owned private(set) var devices: [MemberID<Device>: Device]`.
 /// `copies:` bounds each such property: `[\.devices: 3]` lets every `MemberID<Device>` an action takes range over three
 /// ids. Ids only compare equal or not, so the check covers every run that holds at most three devices at once, and the
-/// report says so. The other arguments are those of `#check(_:)`.
+/// report says so. Copies held by a member are named by a key path through it: `[\.kitchen.cooks: 2]` for an owned
+/// `kitchen`, `[\.$kitchen.cooks: 2]` for a linked one. Every copies property at any depth needs a bound, and copies of
+/// one model need the same bound. The other arguments are those of `#check(_:)`.
 @discardableResult @freestanding(expression)
 public macro check<Model: CheckableModel>(
     _ model: Model.Type, copies: [PartialKeyPath<Model>: Int], claims: (Model) -> Any..., failing: (Model) -> Any...,
@@ -78,6 +80,19 @@ public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
 @discardableResult
 public func _checkReport(_ report: CheckReport) -> CheckReport { report }
 
+/// What `#check` says when the target that declares `model` has no current SwiftTLAGate record.
+func missingGateRecord(_ model: String) -> String {
+    """
+    #check needs the SwiftTLAGate record of the target that declares \(model), and that target has no current one. \
+    The gate reads the whole module and refuses code the @TLAModel macro cannot see; without its record, a check could \
+    pass on code the gate refuses. In Package.swift, add the plugin to that target:
+
+        plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
+
+    and rebuild. The build then names any line the gate refuses, and writes the record when it refuses none.
+    """
+}
+
 #if os(macOS) || os(Linux)
 /// Runs the check in a child process, records one issue when it finds something and returns the report. `#check`
 /// writes the call.
@@ -91,14 +106,13 @@ public func _checkModel(
     recovering: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
 ) async throws -> CheckReport {
     disableErrorBacktraces()
-    let gateNotice: String? = gateRecorded ? nil
-        : "No current SwiftTLAGate record for \(model). Add SwiftTLAGate to the target that declares the model and rebuild it."
-    if let notice = gateNotice {
-        #if compiler(>=6.3)
-        Issue.record(Comment(rawValue: notice), severity: .warning, sourceLocation: location)
-        #else
-        print("\(location.filePath):\(location.line):\(location.column): warning: \(notice)")
-        #endif
+    // The macro reads one declaration. Code elsewhere in the module, such as an extension's method, a helper that
+    // takes the model, or a hand-written type that names another model's machine, can change what the model means
+    // where the macro cannot see it; only the gate, which reads the whole module, refuses that. So a model is checked
+    // only with the current gate record of the target that declares it.
+    guard gateRecorded else {
+        Issue.record(Comment(rawValue: missingGateRecord(model)), sourceLocation: location)
+        throw CheckReportUnavailable(model: model)
     }
     // Without a result Swift Testing could not run the child, and it has already recorded why.
     guard var checked = await checking() else { throw CheckReportUnavailable(model: model) }
@@ -133,7 +147,6 @@ public func _checkModel(
             + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
         throw CheckReportUnavailable(model: model)
     }
-    report.gateNotice = gateNotice
     if let defect = report.checkerDefect {
         Issue.record(Comment(rawValue: defect + "\n\n" + report.description), sourceLocation: location)
     }

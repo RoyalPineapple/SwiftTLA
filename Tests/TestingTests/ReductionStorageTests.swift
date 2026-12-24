@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Dispatch
 import Foundation
 #if canImport(os)
@@ -90,6 +91,21 @@ struct ReductionStorageTests {
         let result = try storage.resolve(key: key, accept: { _ in true }, build: { payload })
         let handle = try #require(result.handle)
         #expect(FileManager.default.fileExists(atPath: build.appendingPathComponent("swifttla/reductions/" + handle).path))
+    }
+
+    @Test("The local store is the .build folder above the test binary, wherever the test runs")
+    func localFollowsTheBinary() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let elsewhere = root.appendingPathComponent("elsewhere")
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        let binary = root.appendingPathComponent("cache/.build/arm64-apple-macosx/debug/Tests.xctest/Contents/MacOS/Tests")
+        let storage = try #require(ReductionStorage.local(image: binary, in: elsewhere))
+        let result = try storage.resolve(key: key, accept: { _ in true }, build: { payload })
+        let handle = try #require(result.handle)
+        let expected = root.appendingPathComponent("cache/.build/swifttla/reductions/" + handle)
+        #expect(FileManager.default.fileExists(atPath: expected.path))
+        // A binary outside any .build folder falls back to the working directory, which has none here.
+        #expect(ReductionStorage.local(image: root.appendingPathComponent("Derived/Tests"), in: elsewhere) == nil)
     }
 
     @Test("An evicted entry is gone and the next reader builds it again")

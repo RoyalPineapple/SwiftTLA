@@ -529,6 +529,7 @@ struct ModelReader {
             helpers.append(nil)
         }
         // Each member: its helpers and claims carried in, and its starting state.
+        let staticReads = Self.typeMemberReads(in: declaration)
         var holding = Holding()
         holding.requiredLinks = requirements.compactMapValues { members[$0] }
         var refusedMember = false
@@ -547,6 +548,15 @@ struct ModelReader {
                 }
                 let name = queues == nil ? name : String(name.dropFirst())
                 let at = expressions.span(node)
+                // `Member.name`: the member type's own `static let`, when its value stands alone and this model
+                // writes it.
+                for constant in member.model.constants where constant.value.standsAlone {
+                    let label = "\(member.model.name.swift).\(constant.name.swift)"
+                    guard staticReads.contains(label), scope.member(label, at: at) == nil else { continue }
+                    let tla = "\(member.model.name.tla ?? member.model.name.swift)_\(constant.name.tla ?? constant.name.swift)"
+                    constants.append(.init(name: Name(label, tla: tla), value: constant.value, span: constant.span))
+                    scope.declare(constant: label, constant.type)
+                }
                 if !member.model.settings.isEmpty {
                     guard let made = declared.constructor else {
                         throw expressions.refuse(node, "Construct the configured model with each of its settings.")
@@ -896,7 +906,10 @@ struct ModelReader {
         processes.several = processFunctions.count > 1
         do {
             processes.serviceCalls = try Gate.serviceCalls(in: declaration)
-            for call in processes.serviceCalls.values { serviceSteps[call.checked.name.text] = call.executable }
+            for call in processes.serviceCalls.values {
+                serviceSteps[call.checked.name.text] = call.executable
+                if let failure = call.failure { serviceSteps[failure.checked.name.text] = failure.executable }
+            }
         } catch {
             refusals.append(expressions.refuse(error.source, error.message))
         }
@@ -1815,4 +1828,19 @@ struct ModelReader {
 private func enqueuing(_ enqueue: Stmt, after body: [Stmt]) -> [Stmt] {
     guard case .branch(let test, let yes, let no, let at)? = body.last else { return body + [enqueue] }
     return body.dropLast() + [.branch(test, then: enqueuing(enqueue, after: yes), else: enqueuing(enqueue, after: no), at)]
+}
+
+extension ModelReader {
+    /// Every `Type.name` this declaration writes, as `"Type.name"`.
+    static func typeMemberReads(in declaration: StructDeclSyntax) -> Set<String> {
+        var found: Set<String> = []
+        var pending: [Syntax] = [Syntax(declaration)]
+        while let node = pending.popLast() {
+            if let access = node.as(MemberAccessExprSyntax.self), let base = access.base?.as(DeclReferenceExprSyntax.self) {
+                found.insert("\(base.baseName.text).\(access.declName.baseName.text)")
+            }
+            pending.append(contentsOf: node.children(viewMode: .sourceAccurate))
+        }
+        return found
+    }
 }
