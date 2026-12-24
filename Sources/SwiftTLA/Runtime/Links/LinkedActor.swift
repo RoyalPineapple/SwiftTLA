@@ -85,7 +85,7 @@ public final class LinkSystem: Sendable {
 ///
 /// The hot path is `@inlinable`, so it is specialized for the model where the actor is made, and a pass is one
 /// mutating call on a struct the actor holds (`LinkedCore.pass`): a step is the author's method on the model in place.
-public final actor LinkedActor<Model: _LinkedRunnable> {
+public final actor LinkedActor<Model: _LinkedModel> {
     @usableFromInline var core: LinkedCore<Model>
     /// The model now.
     public var model: Model { core.model }
@@ -103,14 +103,14 @@ public final actor LinkedActor<Model: _LinkedRunnable> {
 
     /// Wiring, before the system starts: the mailboxes this actor takes from, and its links, numbered as the model's
     /// `LinkSlots` number them.
-    public func connect(inboxes: [Mailbox<Model._LinkInput>], ports: [LinkPort<Model._LinkSend>]) {
+    public func connect(inboxes: [Mailbox<Model.Input>], ports: [LinkPort<Model.Said>]) {
         core.inboxes = inboxes
         core.ports = ports
         core.held = Array(repeating: 0, count: ports.count)
         core.used = Array(repeating: 0, count: ports.count)
-        core.count = Model._linkTurns.count + inboxes.count
+        core.count = Model._turnList.count + inboxes.count
         core.last = core.count
-        core.order = Model._linkStrong ? (0..<core.count).map { $0 + 1 } : []
+        core.order = Model._strong ? (0..<core.count).map { $0 + 1 } : []
         for inbox in inboxes { inbox.setReceiver(waker) }
     }
 
@@ -152,11 +152,11 @@ public final actor LinkedActor<Model: _LinkedRunnable> {
 }
 
 /// An actor's state and its steps: everything a pass touches, in one struct the actor owns.
-@usableFromInline struct LinkedCore<Model: _LinkedRunnable> {
+@usableFromInline struct LinkedCore<Model: _LinkedModel> {
     /// The model, which every step takes in place.
     @usableFromInline var model: Model
-    @usableFromInline var inboxes: [Mailbox<Model._LinkInput>] = []
-    @usableFromInline var ports: [LinkPort<Model._LinkSend>] = []
+    @usableFromInline var inboxes: [Mailbox<Model.Input>] = []
+    @usableFromInline var ports: [LinkPort<Model.Said>] = []
     /// How many steps the actor has, numbered from 1 as `SystemScheduling` numbers them: the model's turns, then one
     /// delivery for each mailbox.
     @usableFromInline var count: Int
@@ -164,12 +164,12 @@ public final actor LinkedActor<Model: _LinkedRunnable> {
     @usableFromInline var last: Int
     /// For `@Fair(.strong)`, every step once, the one that ran longest ago first.
     @usableFromInline var order: [Int]
-    @usableFromInline var out: [Model._LinkSend] = []
+    @usableFromInline var out: [Model.Said] = []
     /// For each link the step in progress reserved on, what `reserve` answered, for its release.
     @usableFromInline var held: [Int] = []
     /// For each link, what the step being published has sent there so far.
     @usableFromInline var used: [Int] = []
-    @usableFromInline let turns = Model._linkTurns
+    @usableFromInline let turns = Model._turnList
     /// The actors this one's steps gave work to, woken when the pass ends.
     @usableFromInline var woken = LinkWoken()
     @usableFromInline let waker: LinkWaker
@@ -184,9 +184,9 @@ public final actor LinkedActor<Model: _LinkedRunnable> {
         self.name = name
         self.system = system
         self.waker = waker
-        count = Model._linkTurns.count
+        count = Model._turnList.count
         last = count
-        order = Model._linkStrong ? (0..<count).map { $0 + 1 } : []
+        order = Model._strong ? (0..<count).map { $0 + 1 } : []
         out.reserveCapacity(4)
     }
 
@@ -200,12 +200,12 @@ public final actor LinkedActor<Model: _LinkedRunnable> {
         if quiet != quietSeen { quietSeen = quiet; unadded = 0 }
         var allowance = min(system.stepsLeft(), LinkSystem.stepChunk) - unadded
         var offset = 0
-        var trying = Model._linkStrong ? linkTryingOrder(order, oldestFirst: true) : []
+        var trying = Model._strong ? linkTryingOrder(order, oldestFirst: true) : []
         while offset < count {
-            let step = Model._linkStrong ? trying[offset] : linkRoundRobinStep(last: last, offset: offset, count: count)
+            let step = Model._strong ? trying[offset] : linkRoundRobinStep(last: last, offset: offset, count: count)
             guard run(step) else { offset += 1; continue }
             if system.stopped { return }
-            if Model._linkStrong {
+            if Model._strong {
                 order = linkAfterRunning(step, in: order)
                 trying = linkTryingOrder(order, oldestFirst: true)
             }
@@ -228,43 +228,40 @@ public final actor LinkedActor<Model: _LinkedRunnable> {
         return deliver(from: inboxes[step - 1 - turns.count])
     }
 
-    @inlinable mutating func runTurn(_ turn: Model._LinkTurn) -> Bool {
-        let most = Model._linkMost(turn)
-        out.removeAll(keepingCapacity: true)
+    @inlinable mutating func runTurn(_ turn: Model.Turn) -> Bool {
+        let most = Model._sends(turn)
         if most.sendsNothing {
-            guard model._linkTake(turn, into: &out) else { return false }
-            precondition(out.isEmpty, "A step sent more than its send sites allow.")
+            guard model._take(turn) else { return false }
+            precondition(model._said.isEmpty, "A step sent more than its send sites allow.")
             return true
         }
         return system.publishing.withLock { published in
             guard reserve(most, popping: nil) else { return false }
-            guard model._linkTake(turn, into: &out) else { release(most); return false }
+            guard model._take(turn) else { release(most); return false }
             publish(most, popping: nil)
             published &+= 1
             return true
         }
     }
 
-    @inlinable mutating func deliver(from inbox: Mailbox<Model._LinkInput>) -> Bool {
+    @inlinable mutating func deliver(from inbox: Mailbox<Model.Input>) -> Bool {
         // Only this actor takes from its own mailbox, so the front message stays put until this step takes it.
         guard let message = inbox.front() else { return false }
-        let most = Model._linkMost(message)
+        let most = Model._sends(message)
         if most.sendsNothing {
             // The step changes only this model and the head of its own mailbox, which no other actor's step reads but
             // for room, so it needs no publishing lock: it is whole the moment it takes the message.
-            out.removeAll(keepingCapacity: true)
-            guard model._linkTake(message, into: &out) else {
+            guard model._apply(message) else {
                 system.stop(.unacceptedMessage(model: name))
                 return false
             }
-            precondition(out.isEmpty, "A step sent more than its send sites allow.")
+            precondition(model._said.isEmpty, "A step sent more than its send sites allow.")
             inbox.pop(into: &woken)
             return true
         }
-        out.removeAll(keepingCapacity: true)
         let taken = system.publishing.withLock { published -> Bool? in
             guard reserve(most, popping: inbox) else { return false }
-            guard model._linkTake(message, into: &out) else { release(most); return nil }
+            guard model._apply(message) else { release(most); return nil }
             publish(most, popping: inbox)
             published &+= 1
             return true
@@ -278,15 +275,18 @@ public final actor LinkedActor<Model: _LinkedRunnable> {
 
     /// Ends a step that ran: removes the message it took, fills the reserved slots with what it emitted, and gives back
     /// the slots it did not use.
-    @inlinable mutating func publish(_ most: LinkSlots, popping inbox: Mailbox<Model._LinkInput>?) {
+    @inlinable mutating func publish(_ most: LinkSlots, popping inbox: Mailbox<Model.Input>?) {
         if let inbox { inbox.pop(into: &woken) }
+        // Take what the step emitted out of the model's slot; the slot gets back the empty buffer, so no step allocates.
+        swap(&out, &model._said)
+        defer { out.removeAll(keepingCapacity: true) }
         if most.sendsNothing {
             precondition(out.isEmpty, "A step sent more than its send sites allow.")
             return
         }
         for port in used.indices { used[port] = 0 }
         for send in out {
-            let port = Model._linkPort(send)
+            let port = Model._port(send)
             used[port] += 1
             precondition(used[port] <= most[port], "A step sent more than its send sites allow.")
             ports[port].commit(send, &woken)
@@ -298,12 +298,12 @@ public final actor LinkedActor<Model: _LinkedRunnable> {
 
     /// Reserves the step's slots on every link. `popping`: the step is a delivery from this mailbox, whose front
     /// message leaves before the step sends (the check counts the queue without it).
-    @inlinable mutating func reserve(_ most: LinkSlots, popping inbox: Mailbox<Model._LinkInput>?) -> Bool {
+    @inlinable mutating func reserve(_ most: LinkSlots, popping inbox: Mailbox<Model.Input>?) -> Bool {
         if most.sendsNothing { return true }
         let popped = inbox.map(ObjectIdentifier.init)
         for port in ports.indices where most[port] > 0 {
             let since = ports[port].reserve(most[port], waker, ports[port].mailbox == popped)
-            if since == Mailbox<Model._LinkInput>.refused {
+            if since == Mailbox<Model.Input>.refused {
                 for earlier in 0..<port where most[earlier] > 0 {
                     ports[earlier].release(most[earlier], held[earlier], &woken)
                 }
