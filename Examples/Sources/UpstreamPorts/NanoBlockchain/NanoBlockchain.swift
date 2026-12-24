@@ -166,7 +166,8 @@ package struct NanoBlockchainModel {
             case .signed(let signed):
                 switch signed.block {
                 case .genesis(_, let amount): amount
-                case .open: 0
+                // An opened account starts with the value of the send it receives, as upstream's BalanceAt.
+                case .open(_, let source, _): balance(sendPrevious(ledger, source)) - sendBalance(ledger, source)
                 case .send(_, let amount, _): amount
                 case .receive(let previous, let source):
                     balance(previous) + balance(sendPrevious(ledger, source)) - sendBalance(ledger, source)
