@@ -18,7 +18,8 @@ extension Gate {
         }
 
         indirect enum Exit {
-            case advance(ExprSyntax?), pending, continuation
+            /// `pending` keeps the `return .pending` it came from.
+            case advance(ExprSyntax?), pending(Syntax), continuation
             case branch(ConditionElementListSyntax, then: Block, else: Block, after: Block?, at: Syntax)
         }
 
@@ -88,7 +89,9 @@ extension Gate {
             guard items.count >= count else { throw mismatch() }
             let exit: Exit
             switch end {
-            case .pending: exit = .pending
+            case .pending:
+                guard items.indices.contains(count) else { throw mismatch() }
+                exit = .pending(Syntax(items[count]))
             case .advance: exit = .advance(nil)
             case .continuation: exit = .continuation
             case .payload(let progress):

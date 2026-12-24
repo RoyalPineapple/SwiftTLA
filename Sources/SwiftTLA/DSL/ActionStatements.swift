@@ -352,7 +352,9 @@ extension Array.UnboundedDomain: TypedExpression, StateExprConvertible where Ele
 }
 
 /// The outcome of one atomic turn inside a process. Pending commits the turn and keeps
-/// its position. Completion commits and supplies the value to the next instruction.
+/// its position. A pending turn that changes nothing (no field, no output, no send) is no
+/// turn at all: the process waits there. Completion commits and supplies the value to the
+/// next instruction.
 public enum Progress<Value: Sendable>: Sendable {
     case pending
     case completed(Value)
