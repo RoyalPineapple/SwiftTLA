@@ -682,7 +682,9 @@ public enum MachineValidator {
         var reached: Set<Machine.Property> = []
         var deadlockFound = false
         var decisiveArrivalExclusion: NativeCounterexampleAdmission?
+        // Fingerprint comparison already accepts 64-bit collisions, so it keeps no whole excluded state either.
         var inspectedExclusions = Set<Identity>()
+        var inspectedExclusionFingerprints = Set<Int>()
         var exclusions: NativeConstraintExclusions? = checking.capturesInvocationScope ? .init() : nil
         let observesContext = retainsGraph || checking.capturesInvocationScope || checking.capturesCheckingContextAccess
         let observations = observesContext ? CheckingContextObservations() : nil
@@ -765,7 +767,8 @@ public enum MachineValidator {
                   fairnessFailure: retainsGraph ? fairnessFailure : nil,
                   identityEvidence: identityEvidence, branchEvidence: branchEvidence, traversal: traversalCoverage(),
                   decisiveArrivalExclusion: decisiveArrivalExclusion, checkingContextAccess: observations?.observed,
-                  rememberedExclusions: .init(wholeStates: inspectedExclusions.count, fingerprints: 0))
+                  rememberedExclusions: .init(wholeStates: inspectedExclusions.count,
+                                              fingerprints: inspectedExclusionFingerprints.count))
         }
 
         func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
@@ -838,6 +841,13 @@ public enum MachineValidator {
             return result
         }
 
+        /// The fingerprint is the hash the seen table uses for the same identity.
+        func firstExclusionInspection(_ identity: Identity) -> Bool {
+            stateComparison == .fingerprint64
+                ? inspectedExclusionFingerprints.insert(identity.hashValue).inserted
+                : inspectedExclusions.insert(identity).inserted
+        }
+
         func checkInvariants(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?,
                              identity: Identity? = nil, excluded: Bool = false) throws -> Bool {
             let started = invariantTime.start()
@@ -846,7 +856,7 @@ public enum MachineValidator {
             // An excluded state is in no seen table, so it can arrive many times. Its actions evaluate the same way
             // each time unless checking registers travel with the arrival, so one inspection per state is enough.
             if excluded {
-                let inspected = if arrivalRegisters == nil, let identity { !inspectedExclusions.insert(identity).inserted } else { false }
+                let inspected = if arrivalRegisters == nil, let identity { !firstExclusionInspection(identity) } else { false }
                 if AdmissionPolicy.needsExcludedEvaluation(alreadyInspected: inspected) {
                     try checkArrivalEvaluation(machine, atLevel: level)
                 }

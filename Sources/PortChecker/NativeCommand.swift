@@ -281,10 +281,14 @@ package func nativeComparisonDescription(_ report: NativeValidationReport) -> St
     case .exact: return "identity=\(identity) comparison=exact"
     case .fingerprint64:
         // The retained count is an illustration, not a bound on how many states were missed.
+        // Excluded states keep fingerprints in a table of their own, so their pairs add to the seen table's.
         let count = report.states
-        let n = Double(count)
-        let estimate = String(format: "%.1e", -expm1(-n * (n - 1) / 0x1p65))
+        let excluded = report.excludedFingerprints ?? 0
+        let pairs = { (n: Double) in n * (n - 1) / 2 }
+        let estimate = String(format: "%.1e", -expm1(-(pairs(Double(count)) + pairs(Double(excluded))) / 0x1p64))
+        let sample = excluded == 0 ? "\(count) retained identities"
+            : "\(count) retained identities and \(excluded) excluded-state fingerprints"
         return "identity=\(identity) comparison=fingerprint64 fingerprint-collision-estimate=\(estimate) "
-            + "(sample=\(count) retained identities, assuming uniform independent 64-bit hashes)"
+            + "(sample=\(sample), assuming uniform independent 64-bit hashes)"
     }
 }
