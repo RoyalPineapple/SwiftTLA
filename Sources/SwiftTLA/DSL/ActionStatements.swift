@@ -11,8 +11,8 @@
 @_documentation(visibility: internal)
 @inlinable
 @inline(__always)
-public func _when(_ condition: Bool, _ reason: StaticString) throws {
-    if !condition { throw Refused(reason: reason) }
+public func _when(_ condition: Bool, _ reason: StaticString) throws(Refusal) {
+    if !condition { throw Refusal(reason: reason) }
 }
 
 /// `#choose(from: members) { test }`: one fixed member of `members` that passes `test`, TLA+'s
@@ -67,14 +67,14 @@ public func _choose<Members: Sequence>(
 @_documentation(visibility: internal)
 @inlinable
 public func _oneOf<Elements: RandomAccessCollection>(
-    _ elements: @autoclosure () throws -> Elements
-) throws -> Elements.Element where Elements.Element: Sendable {
+    _ elements: @autoclosure () throws(Refusal) -> Elements, _ empty: StaticString = "A #oneOf has no value to choose"
+) throws(Refusal) -> Elements.Element where Elements.Element: Sendable {
     guard let script = ChoiceScript.current else {
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
     // A step runs once for each member. Only the first of those runs builds the collection.
-    if let order = script.knownOrder(of: Elements.Element.self) { return try script.choose(fromKnown: order) }
-    return try script.choose(from: elements())
+    if let order = script.knownOrder(of: Elements.Element.self) { return try script.choose(fromKnown: order, empty: empty) }
+    return try script.choose(from: elements(), empty: empty)
 }
 
 /// `try #oneOf(elements)` for elements without an order of their own, such as the members of a `Set`.
@@ -84,15 +84,15 @@ public func _oneOf<Elements: RandomAccessCollection>(
 @_documentation(visibility: internal)
 @inlinable
 public func _oneOf<Elements: Collection>(
-    _ elements: @autoclosure () throws -> Elements
-) throws -> Elements.Element where Elements.Element: Sendable {
+    _ elements: @autoclosure () throws(Refusal) -> Elements, _ empty: StaticString = "A #oneOf has no value to choose"
+) throws(Refusal) -> Elements.Element where Elements.Element: Sendable {
     guard let script = ChoiceScript.current else {
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
-    if let order = script.knownOrder(of: Elements.Element.self) { return try script.choose(fromKnown: order) }
+    if let order = script.knownOrder(of: Elements.Element.self) { return try script.choose(fromKnown: order, empty: empty) }
     var order = Array(try elements())
     knownFormalValueOrder(of: Elements.Element.self).sort(&order)
-    return try script.choose(from: order)
+    return try script.choose(from: order, empty: empty)
 }
 
 /// TLA+'s order of formal values for `Element`, worked out once for each type and kept.
