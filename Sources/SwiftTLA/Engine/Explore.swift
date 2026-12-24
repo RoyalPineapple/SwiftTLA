@@ -401,7 +401,9 @@ struct Explore {
     }
 
     /// `seen`: the state the arrival is, or zero for a new one.
+    /// `seen`: the state the arrival is, or zero for a new one. Only a state already found can be seen again.
     mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
+        try SwiftTLA._when(seen <= exploration.discovered, "seen <= exploration.discovered does not hold")
         try arrival.identity(state: seen, moved: moved)
     }
 
@@ -734,12 +736,12 @@ struct Explore {
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["arrive": .init(file: "Explore.swift", line: 67, column: 5, endLine: 70, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
                 "constraint": .init(file: "Explore.swift", line: 72, column: 5, endLine: 74, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "expanded": .init(file: "Explore.swift", line: 109, column: 5, endLine: 120, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "identity": .init(file: "Explore.swift", line: 77, column: 5, endLine: 79, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "initialsDone": .init(file: "Explore.swift", line: 94, column: 5, endLine: 105, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "observedGoal": .init(file: "Explore.swift", line: 85, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "probed": .init(file: "Explore.swift", line: 81, column: 5, endLine: 83, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                "safety": .init(file: "Explore.swift", line: 89, column: 5, endLine: 91, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "expanded": .init(file: "Explore.swift", line: 111, column: 5, endLine: 122, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "identity": .init(file: "Explore.swift", line: 78, column: 5, endLine: 81, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "initialsDone": .init(file: "Explore.swift", line: 96, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "observedGoal": .init(file: "Explore.swift", line: 87, column: 5, endLine: 89, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "probed": .init(file: "Explore.swift", line: 83, column: 5, endLine: 85, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                "safety": .init(file: "Explore.swift", line: 91, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
                 "start": .init(file: "Explore.swift", line: 60, column: 5, endLine: 64, endColumn: 6, fileID: "SwiftTLA/Explore.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
@@ -2639,7 +2641,7 @@ struct Explore {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 2, ArrivalReview.Machine.self,
-                    method: "reviewed", location: .init(file: "Explore.swift", line: 146, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                    method: "reviewed", location: .init(file: "Explore.swift", line: 148, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`reviewed`(_output))
                     })
@@ -3225,7 +3227,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("72ef1d4ba6784e73f2445f8bfbfcd8d4cff0b2a1a1287eb09bff777175dcce11", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("410f97d781a1de5f46751c543d43f22c46ebccdcf34898f06bfa2d4eaa59e40f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3235,7 +3237,7 @@ struct Explore {
             model: "Explore",
             outputs: ["admitted", "broken", "checkConstraint", "deadlock", "expand", "explored", "goal", "initialStates", "invariants", "lookUpIdentity", "noInitialStates", "probeTemporal", "reachability", "retained", "skipped", "stateLimit", "temporal"],
             actions: ["start": .init(emits: ["initialStates"], calls: []), "arrive": .init(emits: [], calls: [.init(member: "arrival", action: "arrive")]), "constraint": .init(emits: [], calls: [.init(member: "arrival", action: "constraint")]), "identity": .init(emits: [], calls: [.init(member: "arrival", action: "identity")]), "probed": .init(emits: [], calls: [.init(member: "arrival", action: "probed")]), "observedGoal": .init(emits: [], calls: [.init(member: "arrival", action: "observedGoal")]), "safety": .init(emits: [], calls: [.init(member: "arrival", action: "safety")]), "initialsDone": .init(emits: ["expand", "explored", "noInitialStates"], calls: [.init(member: "exploration", action: "exhaust"), .init(member: "exploration", action: "finishAdmission"), .init(member: "exploration", action: "noInitialStates"), .init(member: "exploration", action: "startLayer"), .init(member: "exploration", action: "takeSource")]), "expanded": .init(emits: ["deadlock", "expand", "explored"], calls: [.init(member: "exploration", action: "exhaust"), .init(member: "exploration", action: "finishSource"), .init(member: "exploration", action: "startLayer"), .init(member: "exploration", action: "successorViolation"), .init(member: "exploration", action: "takeSource")])],
-            handlers: [.init(member: "arrival", method: "reviewed", arms: [.init(cases: nil, reach: .init(emits: ["admitted", "broken", "checkConstraint", "goal", "invariants", "lookUpIdentity", "probeTemporal", "reachability", "retained", "skipped", "stateLimit", "temporal"], calls: [.init(member: "exploration", action: "admitInitial"), .init(member: "exploration", action: "discoverSuccessor"), .init(member: "exploration", action: "initialOverBudget"), .init(member: "exploration", action: "initialReachability"), .init(member: "exploration", action: "initialViolation"), .init(member: "exploration", action: "successorOverBudget"), .init(member: "exploration", action: "successorReachability"), .init(member: "exploration", action: "successorViolation")]), file: "SwiftTLA/Explore.swift", line: 147)])],
+            handlers: [.init(member: "arrival", method: "reviewed", arms: [.init(cases: nil, reach: .init(emits: ["admitted", "broken", "checkConstraint", "goal", "invariants", "lookUpIdentity", "probeTemporal", "reachability", "retained", "skipped", "stateLimit", "temporal"], calls: [.init(member: "exploration", action: "admitInitial"), .init(member: "exploration", action: "discoverSuccessor"), .init(member: "exploration", action: "initialOverBudget"), .init(member: "exploration", action: "initialReachability"), .init(member: "exploration", action: "initialViolation"), .init(member: "exploration", action: "successorOverBudget"), .init(member: "exploration", action: "successorReachability"), .init(member: "exploration", action: "successorViolation")]), file: "SwiftTLA/Explore.swift", line: 149)])],
             members: ["arrival": {
                         ArrivalReview._swiftTLAOutputGraph
                     }, "exploration": {
@@ -3246,18 +3248,18 @@ struct Explore {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Explore.swift:Explore:84266b3663a37d76")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Explore.swift:Explore:45c197a06b31f4c")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Explore.swift:Explore:84266b3663a37d76"]
+        return records["Explore.swift:Explore:45c197a06b31f4c"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Explore", "84266b3663a37d76")
+        ("Explore", "45c197a06b31f4c")
     }
 
     func _swiftTLAChecks_start() throws {
@@ -3273,7 +3275,8 @@ struct Explore {
     }
 
     func _swiftTLAChecks_identity(seen: @autoclosure () -> Int, moved: @autoclosure () -> Bool) throws {
-
+        let seen = seen()
+        try SwiftTLA._when(seen <= exploration.discovered, "seen <= exploration.discovered does not hold")
     }
 
     func _swiftTLAChecks_probed() throws {
