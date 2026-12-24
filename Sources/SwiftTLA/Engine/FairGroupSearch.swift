@@ -1205,10 +1205,21 @@ struct FairGroupSearch {
         }
     }
 
-    // The outbox is moved out, not copied, so emptying it allocates nothing, and its buffer goes back to the
-    // member for its next step unless the method made the member say more.
+    // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
+    // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
+    // next step unless the method made the member say more.
     private mutating func _swiftTLATakeOutputs_splitter() {
         guard !_splitter._swiftTLAOutputs._said.isEmpty else {
+            return
+        }
+        if _splitter._swiftTLAOutputs._said.count == 1 {
+            let _output = _splitter._swiftTLAOutputs._said.removeLast()
+            SwiftTLA._observeTakenOutput(_output, of: _splitter._swiftTLAOutputs, requester: _splitter._swiftTLARequester)
+            do {
+                try SwiftTLA._authoredStep(`splitterSaid`(_output))
+            } catch {
+                SwiftTLA._failOwnedOutputs(error)
+            }
             return
         }
         var _said = _splitter._swiftTLAOutputs._said
@@ -1227,10 +1238,21 @@ struct FairGroupSearch {
         }
     }
 
-    // The outbox is moved out, not copied, so emptying it allocates nothing, and its buffer goes back to the
-    // member for its next step unless the method made the member say more.
+    // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
+    // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
+    // next step unless the method made the member say more.
     private mutating func _swiftTLATakeOutputs_judge() {
         guard !_judge._swiftTLAOutputs._said.isEmpty else {
+            return
+        }
+        if _judge._swiftTLAOutputs._said.count == 1 {
+            let _output = _judge._swiftTLAOutputs._said.removeLast()
+            SwiftTLA._observeTakenOutput(_output, of: _judge._swiftTLAOutputs, requester: _judge._swiftTLARequester)
+            do {
+                try SwiftTLA._authoredStep(`judgeSaid`(_output))
+            } catch {
+                SwiftTLA._failOwnedOutputs(error)
+            }
             return
         }
         var _said = _judge._swiftTLAOutputs._said
@@ -1846,7 +1868,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("987f7be28c4605f776296a463c9cd748d7a4aa2c1bf724f7c26e207062ced632", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("84556a6c7cd65989d79a752918be9dae470a233fdaa22b436b303218b92882af", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
