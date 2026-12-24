@@ -26,9 +26,8 @@ struct CheckedCounter {
     }
 }
 
-/// A press flips the lamp and counts, or does neither. The counter's check reads only the counter, which the
-/// lamp's flip does not change, so both checks run before either body. At count 2 the counter says no and the lamp
-/// stays as it was. States: flips = count = 0, 1, 2. Three; a step left half done would add flips 3, count 2.
+/// A press flips the lamp and counts, or does neither. At count 2 the counter says no after the lamp has flipped, and
+/// the whole press is undone. States: flips = count = 0, 1, 2. Three; a step left half done would add flips 3, count 2.
 @TLAModel
 struct LampAndCounter {
     @Owned private(set) var lamp = CheckedLamp()
@@ -40,4 +39,19 @@ struct LampAndCounter {
     }
 
     @Invariant var flippedEveryCount: Bool { lamp.flips == counter.count }
+}
+
+/// A press counts itself, then asks the counter, which may say no. At count 2 the counter says no and the press's
+/// own count stays as it was too. States: presses = count = 0, 1, 2. Three.
+@TLAModel
+struct CountedPress {
+    @Owned private(set) var counter = CheckedCounter()
+    private(set) var presses = 0
+
+    @Action mutating func press() throws {
+        presses += 1
+        try counter.add()
+    }
+
+    @Invariant var everyPressCounted: Bool { presses == counter.count }
 }

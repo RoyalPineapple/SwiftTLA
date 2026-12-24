@@ -1378,11 +1378,8 @@ struct ModelReader {
                 let name = input.name
                 let (read, result) = try LocalFunctions.withDeclarations(in: body.statements, name: name,
                     reader: actionExpressions, scope: &scope) { (inner: inout Scope, skip: Int) throws(Refusal) in
-                    try actionReader.readBody(body.statements, &inner, action: true, skipping: skip, returning: resultType)
+                    try actionReader.readBody(body.statements, &inner, skipping: skip, returning: resultType)
                 }
-                // A standalone action runs on a copy whenever it can refuse after a write.
-                // A holder can also invoke another member directly, across its output handlers.
-                if !owned.isEmpty, let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
                     .init(name: name, parameters: parameters,
                         fairness: input.fairness, body: reset + read, span: expressions.span(function),

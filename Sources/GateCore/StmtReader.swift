@@ -13,28 +13,19 @@ struct StmtReader {
     var mutations: [String: MutatingHelper] = [:]
     var expanding: Set<String> = []
 
-    /// `action` is set for the top of an action's body, where member calls written one after another may run their
-    /// checks first (`CallOrder`). Running code moves the same checks (`MovedChecksSyntax`), and only there.
-    func read(_ block: CodeBlockItemListSyntax, _ scope: inout Scope, action: Bool = false, skipping: Int = 0) throws(Refusal) -> [Stmt] {
-        try readBody(block, &scope, action: action, skipping: skipping, returning: nil).statements
+    /// An action that can say no after it writes runs on a copy, which a refusal drops (`canRunInPlace`), so its
+    /// statements keep the order they are written in, member calls and their output handlers included.
+    func read(_ block: CodeBlockItemListSyntax, _ scope: inout Scope, skipping: Int = 0) throws(Refusal) -> [Stmt] {
+        try readBody(block, &scope, skipping: skipping, returning: nil).statements
     }
 
-    func readBody(_ block: CodeBlockItemListSyntax, _ scope: inout Scope, action: Bool, skipping: Int, returning type: ModelType?)
+    func readBody(_ block: CodeBlockItemListSyntax, _ scope: inout Scope, skipping: Int, returning type: ModelType?)
         throws(Refusal) -> (statements: [Stmt], result: Expr?) {
         try scope.block { (inner: inout Scope) throws(Refusal) -> ([Stmt], Expr?) in
             var result: [Stmt] = []
-            var row: [CallOrder.Call] = []
             for item in block.dropFirst(skipping).dropLast(type == nil ? 0 : 1) {
-                let read = try statement(item, &inner)
-                if action, let call = Self.call(in: item), let held = held(call, inner) {
-                    row.append(.init(statements: read, text: "\(held.name).\(Self.method(of: call))()", span: expressions.span(call)))
-                } else {
-                    result += try CallOrder(reader: self, fields: inner.fields.map(\.name)).order(row)
-                    row = []
-                    result += read
-                }
+                result += try statement(item, &inner)
             }
-            result += try CallOrder(reader: self, fields: inner.fields.map(\.name)).order(row)
             guard let type else { return (result, nil) }
             guard let returned = block.last?.item.as(ReturnStmtSyntax.self)?.expression else {
                 throw expressions.refuse(block, "End the action with its typed return value.")
@@ -45,22 +36,8 @@ struct StmtReader {
         }
     }
 
-    /// The call an item is, `try` and all: `try bell.press()`.
-    private static func call(in item: CodeBlockItemSyntax) -> FunctionCallExprSyntax? {
-        var expression = item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
-        if let attempt = expression?.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
-        return expression?.as(FunctionCallExprSyntax.self)
-    }
-
     static func method(of call: FunctionCallExprSyntax) -> String {
         call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text ?? call.calledExpression.trimmedDescription
-    }
-
-    /// Calls carried into a holder must finish their checks before a member commits a write.
-    /// The standalone machine instead discards its working copy on refusal.
-    static func lateWhen(in body: [Stmt]) -> Refusal? {
-        var assigned = false
-        return lateWhen(body, &assigned)
     }
 
     /// An in-place run has no copy to roll back to, cannot fork a choice and cannot ask an assertion first.

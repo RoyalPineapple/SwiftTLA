@@ -487,30 +487,17 @@ extension SwiftBackend {
             let values = labels.indices.map { "_\($0)" }
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            // The checks of member calls written after other member calls run first (`MovedChecksSyntax`).
-            let moved = "try _model._swiftTLAMovedChecks_\(action)(_moving" + values.map { ", " + $0 }.joined() + ")"
-            return "case .\(name(action))\(pattern): \(moved)\ntry SwiftTLA._authoredStep(_model.\(name(action))("
+            return "case .\(name(action))\(pattern): try SwiftTLA._authoredStep(_model.\(name(action))("
                 + arguments.joined(separator: ", ") + "))"
-        }
-        var movedNames = (system.own?.actions ?? []).map { action in
-            "case .\(name(action)): \(typeName)._swiftTLAMovedChecks(of: \(String(reflecting: action)))"
         }
         // The own machine's actions include its process turns. A turn runs on the own machine and is no input.
         if system.own?.hasProcess == true, !performs.isEmpty {
             performs.append("default: throw SwiftTLA.SystemMachineError.memberMismatch")
-            movedNames.append("default: []")
         }
 
         let ownAction = system.own == nil ? "Never" : "OwnAction"
         let direct = directRunSource(system, boxes: boxes, ownAction: ownAction, inPlace: inPlace, linked: linkedHandles,
                                      copies: copies, wired: !wires.isEmpty)
-        // A model without own actions keeps the protocol's answer: no check moves.
-        var movedChecks = ""
-        if !movedNames.isEmpty {
-            let cases = movedNames.joined(separator: "\n")
-            movedChecks = "public static func movedChecks(of _action: \(ownAction)) -> [SwiftTLA.MovedCheck] {\n"
-            movedChecks += "switch _action {\n\(cases)\n}\n}"
-        }
         // A tuple of values is not `Equatable`: each case compares its values. An `Output` with no case gets Swift's.
         let outputEquality = outputCases.isEmpty ? "" : "public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {\n"
             + outputEquals.joined(separator: "\n") + "\nreturn false\n}"
@@ -715,10 +702,9 @@ extension SwiftBackend {
             }
             """ : "")
 
-            public static func perform(_ _action: \(ownAction), moving _moving: Int, on _model: inout \(typeName)) throws {
+            public static func perform(_ _action: \(ownAction), on _model: inout \(typeName)) throws {
                 \(performs.isEmpty ? "" : "switch _action {\n" + performs.joined(separator: "\n") + "\n}")
             }
-            \(movedChecks)
 
             public static func store(_ _model: \(typeName), into _models: SwiftTLA.SystemModels) throws
                 -> [SwiftTLA.SystemMemberState] {
@@ -893,7 +879,7 @@ extension SwiftBackend {
         // A model none of whose own actions runs in place takes every input on the system machine.
         guard actions.contains(where: inPlace.contains) else { return "" }
         let performs = actions.filter(inPlace.contains).map { action in
-            "case .\(name(action)): try perform(_action, moving: movedChecks(of: _action).count, on: &_model)\nreturn true"
+            "case .\(name(action)): try perform(_action, on: &_model)\nreturn true"
         } + (actions.allSatisfy(inPlace.contains) ? [] : ["default: return false"])
         let refusing = refusingOutputs(system)
         let turns = boxes.enumerated().filter { $0.element.handle != ownRole && !refusing.contains($0.element.handle) }.map { position, member in
@@ -947,7 +933,7 @@ extension SwiftBackend {
         let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))
             return "if case .\(input)(let _own) = _input {\n"
-                + "try \(specification).perform(_own, moving: \(specification).movedChecks(of: _own).count, on: &self)\nreturn true\n}"
+                + "try \(specification).perform(_own, on: &self)\nreturn true\n}"
         }
         return (take, apply)
     }
@@ -1072,9 +1058,8 @@ extension SwiftBackend {
         var wiring: [String] = []
         for action in own.actions {
             let input = name(WiredSystemSyntax.inputCaseName(action))
-            let moved = "_SwiftTLASystem.movedChecks(of: _own).count"
             applies.append("case .\(input)(let _own): _sent = SwiftTLA._LinkedHolding.step(&self) { "
-                + "try _SwiftTLASystem.perform(_own, moving: \(moved), on: &$0) }")
+                + "try _SwiftTLASystem.perform(_own, on: &$0) }")
             if let method = methods[action] { sends.append("if case ._action(.\(input)) = _input { return \(slots(count.most(in: method))) }") }
         }
         for member in links {

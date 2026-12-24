@@ -52,7 +52,7 @@ struct StateMetadataTests {
         #expect(try model.exported().tla.contains("node' = \"right\""))
     }
 
-    @Test func aGuardAfterAnOutputChecksTheOtherMemberBeforeWriting() throws {
+    @Test func aGuardAfterAnOutputChecksTheOtherMember() throws {
         let result = Gate.check(source: #"""
             @TLAModel struct Sender {
                 @Outputs enum Output { case log, flush }
@@ -79,7 +79,6 @@ struct StateMetadataTests {
             """#, file: "Link.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let link = try #require(result.models.first { $0.name.swift == "Link" })
-        guard case .when = link.actions.first?.body.first else { Issue.record("Missing receiver check"); return }
         #expect(try link.exported().tla.contains("receiver.count = 0"))
     }
 }
