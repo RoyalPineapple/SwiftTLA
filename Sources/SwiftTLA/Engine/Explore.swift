@@ -568,7 +568,7 @@ struct Explore {
             if !initialArrival { targets.append(state) }
             outputs.retained()
         case .admit:
-            if !ExplorationControl.hasRoom(discovered: exploration.discovered, budget: budget) {
+            if exploration.discovered >= budget {
                 if initialArrival { exploration.initialOverBudget() } else { exploration.successorOverBudget() }
                 phase = .done
                 outputs.stateLimit(graph: graph)
@@ -582,15 +582,16 @@ struct Explore {
             if initialArrival {
                 exploration.initialViolation()
             } else {
-                let from = source
                 exploration.arrivalViolation(lookForShorterStop: shorterStops)
-                if exploration.violationHeld {
-                    violationFrom = from
-                    return checkNextStop()
-                }
             }
-            phase = .done
-            outputs.broken(from: source, graph: graph)
+            if exploration.violationHeld {
+                // A stop later in this level would be the shorter finding: look for one first.
+                violationFrom = source
+                checkNextStop()
+            } else {
+                phase = .done
+                outputs.broken(from: source, graph: graph)
+            }
         case .goal:
             if initialArrival { exploration.initialReachability() } else { exploration.successorReachability() }
             phase = .done
@@ -3039,7 +3040,7 @@ struct Explore {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 2, ArrivalReview.Machine.self,
-                    method: "reviewed", location: .init(file: "Explore.swift", line: 219, column: 5, endLine: 262, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
+                    method: "reviewed", location: .init(file: "Explore.swift", line: 219, column: 5, endLine: 263, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`reviewed`(_output))
                     })
@@ -3866,7 +3867,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("59a72d47d79372c062c25c22cb31358ee8f324f21b7cd1f9cedc751362a26577", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("7e7bf762fee6a0d77f9cc8393cc7590ccd4fb1c609dac4e649ebbc404554c5bd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3887,18 +3888,18 @@ struct Explore {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Explore.swift:Explore:2bd402456bbf1b30")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Explore.swift:Explore:eb19e9c9f152eda6")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Explore.swift:Explore:2bd402456bbf1b30"]
+        return records["Explore.swift:Explore:eb19e9c9f152eda6"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Explore", "2bd402456bbf1b30")
+        ("Explore", "eb19e9c9f152eda6")
     }
 }
 

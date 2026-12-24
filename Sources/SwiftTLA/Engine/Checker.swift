@@ -466,7 +466,8 @@ struct Checker {
             }
         case .stateLimit: outputs.verdict(verdict: .undecided(reason: .stateLimit), goals: goalReport(searchedAll: false))
         case .noInitialStates: outputs.noInitialStates()
-        case .broken(let from, let graph), .goal(let from, let graph): search(to: from, in: graph)
+        case .broken(let from, let graph): search(to: from, in: graph)
+        case .goal(let from, let graph): search(to: from, in: graph)
         case .deadlock(let at, let graph): search(to: at.number, in: graph)
         }
     }
@@ -506,7 +507,9 @@ struct Checker {
 
     /// The goals some state met. The rest are unreached only after a search of every state.
     private func goalReport(searchedAll: Bool) -> GoalReport {
-        GoalReport(reached: explore.met, searchedAll: searchedAll)
+        GoalReport(reached: GoalSet(members: (0..<goals).map { goal in
+            goal < explore.reached.members.count && explore.reached.members[goal]
+        }), searchedAll: searchedAll)
     }
 
     struct State {
@@ -3251,22 +3254,22 @@ struct Checker {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, Explore.Machine.self,
-                    method: "explored", location: .init(file: "Checker.swift", line: 109, column: 5, endLine: 135, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                    method: "explored", location: .init(file: "Checker.swift", line: 109, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`explored`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 2, PathSearch.Machine.self,
-                    method: "found", location: .init(file: "Checker.swift", line: 149, column: 5, endLine: 155, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                    method: "found", location: .init(file: "Checker.swift", line: 150, column: 5, endLine: 156, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`found`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 3, Replay.Machine.self,
-                    method: "replayed", location: .init(file: "Checker.swift", line: 157, column: 5, endLine: 164, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                    method: "replayed", location: .init(file: "Checker.swift", line: 158, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`replayed`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 4, TemporalCheck.Machine.self,
-                    method: "judged", location: .init(file: "Checker.swift", line: 166, column: 5, endLine: 174, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                    method: "judged", location: .init(file: "Checker.swift", line: 167, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`judged`(_output))
                     })
@@ -4259,7 +4262,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("5cfce587a142ca4d845423f6f1a6b392f31e7f2533a817de1b159e53985e52b9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
+        return ("d6dd31c23e44c1f966536431df85cb6d25f460b91afbf21cad907fec85fabf1a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -4269,7 +4272,7 @@ struct Checker {
             model: "Checker",
             outputs: ["admitted", "checkConstraint", "checkStop", "checkerBug", "confirm", "expand", "fairness", "initialStates", "invariants", "lookUpIdentity", "noInitialStates", "probeTemporal", "reachability", "retained", "skipped", "temporal", "temporalClaim", "temporalVerdict", "verdict"],
             actions: ["start": .init(emits: [], calls: [.init(member: "explore", action: "start")]), "arrive": .init(emits: [], calls: [.init(member: "explore", action: "arrive")]), "constraint": .init(emits: [], calls: [.init(member: "explore", action: "constraint")]), "identity": .init(emits: [], calls: [.init(member: "explore", action: "identity")]), "probed": .init(emits: [], calls: [.init(member: "explore", action: "probed")]), "observedGoals": .init(emits: [], calls: [.init(member: "explore", action: "observedGoals")]), "safety": .init(emits: [], calls: [.init(member: "explore", action: "safety")]), "initialsDone": .init(emits: [], calls: [.init(member: "explore", action: "initialsDone")]), "expanded": .init(emits: [], calls: [.init(member: "explore", action: "expanded")]), "stop": .init(emits: [], calls: [.init(member: "explore", action: "stop")]), "stepped": .init(emits: [], calls: [.init(member: "replay", action: "stepped")]), "promised": .init(emits: [], calls: [.init(member: "temporal", action: "promised")]), "searchLoops": .init(emits: [], calls: [.init(member: "temporal", action: "search")]), "answered": .init(emits: [], calls: [.init(member: "temporal", action: "answered")])],
-            handlers: [.init(member: "explore", method: "explored", arms: [.init(cases: ["initialStates"], reach: .init(emits: ["initialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 112), .init(cases: ["expand"], reach: .init(emits: ["expand"], calls: []), file: "SwiftTLA/Checker.swift", line: 113), .init(cases: ["checkStop"], reach: .init(emits: ["checkStop"], calls: []), file: "SwiftTLA/Checker.swift", line: 114), .init(cases: ["checkConstraint"], reach: .init(emits: ["checkConstraint"], calls: []), file: "SwiftTLA/Checker.swift", line: 115), .init(cases: ["lookUpIdentity"], reach: .init(emits: ["lookUpIdentity"], calls: []), file: "SwiftTLA/Checker.swift", line: 116), .init(cases: ["probeTemporal"], reach: .init(emits: ["probeTemporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 117), .init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/Checker.swift", line: 118), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/Checker.swift", line: 119), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 120), .init(cases: ["admitted"], reach: .init(emits: ["admitted"], calls: []), file: "SwiftTLA/Checker.swift", line: 121), .init(cases: ["retained"], reach: .init(emits: ["retained"], calls: []), file: "SwiftTLA/Checker.swift", line: 122), .init(cases: ["skipped"], reach: .init(emits: ["skipped"], calls: []), file: "SwiftTLA/Checker.swift", line: 123), .init(cases: ["explored"], reach: .init(emits: ["verdict"], calls: [.init(member: "temporal", action: "check")]), file: "SwiftTLA/Checker.swift", line: 124), .init(cases: ["stateLimit"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 130), .init(cases: ["noInitialStates"], reach: .init(emits: ["noInitialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 131), .init(cases: ["broken", "goal"], reach: .init(emits: ["verdict"], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/Checker.swift", line: 132), .init(cases: ["deadlock"], reach: .init(emits: ["verdict"], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/Checker.swift", line: 133)]), .init(member: "paths", method: "found", arms: [.init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "replay", action: "replay")]), file: "SwiftTLA/Checker.swift", line: 152), .init(cases: ["unreachable"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 153)]), .init(member: "replay", method: "replayed", arms: [.init(cases: ["confirm"], reach: .init(emits: ["confirm"], calls: []), file: "SwiftTLA/Checker.swift", line: 160), .init(cases: ["diverged"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 161), .init(cases: ["confirmed"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 162)]), .init(member: "temporal", method: "judged", arms: [.init(cases: ["fairness"], reach: .init(emits: ["fairness"], calls: []), file: "SwiftTLA/Checker.swift", line: 169), .init(cases: ["claim"], reach: .init(emits: ["temporalClaim"], calls: []), file: "SwiftTLA/Checker.swift", line: 170), .init(cases: ["verdict"], reach: .init(emits: ["temporalVerdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 171), .init(cases: ["done"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 172)])],
+            handlers: [.init(member: "explore", method: "explored", arms: [.init(cases: ["initialStates"], reach: .init(emits: ["initialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 112), .init(cases: ["expand"], reach: .init(emits: ["expand"], calls: []), file: "SwiftTLA/Checker.swift", line: 113), .init(cases: ["checkStop"], reach: .init(emits: ["checkStop"], calls: []), file: "SwiftTLA/Checker.swift", line: 114), .init(cases: ["checkConstraint"], reach: .init(emits: ["checkConstraint"], calls: []), file: "SwiftTLA/Checker.swift", line: 115), .init(cases: ["lookUpIdentity"], reach: .init(emits: ["lookUpIdentity"], calls: []), file: "SwiftTLA/Checker.swift", line: 116), .init(cases: ["probeTemporal"], reach: .init(emits: ["probeTemporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 117), .init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/Checker.swift", line: 118), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/Checker.swift", line: 119), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 120), .init(cases: ["admitted"], reach: .init(emits: ["admitted"], calls: []), file: "SwiftTLA/Checker.swift", line: 121), .init(cases: ["retained"], reach: .init(emits: ["retained"], calls: []), file: "SwiftTLA/Checker.swift", line: 122), .init(cases: ["skipped"], reach: .init(emits: ["skipped"], calls: []), file: "SwiftTLA/Checker.swift", line: 123), .init(cases: ["explored"], reach: .init(emits: ["verdict"], calls: [.init(member: "temporal", action: "check")]), file: "SwiftTLA/Checker.swift", line: 124), .init(cases: ["stateLimit"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 130), .init(cases: ["noInitialStates"], reach: .init(emits: ["noInitialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 131), .init(cases: ["broken"], reach: .init(emits: ["verdict"], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/Checker.swift", line: 132), .init(cases: ["goal"], reach: .init(emits: ["verdict"], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/Checker.swift", line: 133), .init(cases: ["deadlock"], reach: .init(emits: ["verdict"], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/Checker.swift", line: 134)]), .init(member: "paths", method: "found", arms: [.init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "replay", action: "replay")]), file: "SwiftTLA/Checker.swift", line: 153), .init(cases: ["unreachable"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 154)]), .init(member: "replay", method: "replayed", arms: [.init(cases: ["confirm"], reach: .init(emits: ["confirm"], calls: []), file: "SwiftTLA/Checker.swift", line: 161), .init(cases: ["diverged"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 162), .init(cases: ["confirmed"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 163)]), .init(member: "temporal", method: "judged", arms: [.init(cases: ["fairness"], reach: .init(emits: ["fairness"], calls: []), file: "SwiftTLA/Checker.swift", line: 170), .init(cases: ["claim"], reach: .init(emits: ["temporalClaim"], calls: []), file: "SwiftTLA/Checker.swift", line: 171), .init(cases: ["verdict"], reach: .init(emits: ["temporalVerdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 172), .init(cases: ["done"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 173)])],
             members: ["explore": {
                         Explore._swiftTLAOutputGraph
                     }, "paths": {
@@ -4284,18 +4287,18 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Checker.swift:Checker:2a99c6fd49a525a")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Checker.swift:Checker:acf20001fa74cd3d")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Checker.swift:Checker:2a99c6fd49a525a"]
+        return records["Checker.swift:Checker:acf20001fa74cd3d"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Checker", "2a99c6fd49a525a")
+        ("Checker", "acf20001fa74cd3d")
     }
 }
 

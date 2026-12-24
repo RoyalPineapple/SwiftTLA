@@ -283,12 +283,12 @@ struct TemporalCheck {
     private mutating func searchNextPart() {
         let later = (homes.count..<current.parts.count).filter { part in isLiveness(part) }
         if later.isEmpty {
-            homes += Array(repeating: Set<Int>(), count: current.parts.count - homes.count)
+            homes.append(contentsOf: Array(repeating: Set<Int>(), count: current.parts.count - homes.count))
             outputs.verdict(claim: ClaimID(number: number),
                             status: current.brokenOutside ? .violated : status(of: 0, rounds: current.parts.count))
             nextClaim()
         } else {
-            homes += Array(repeating: Set<Int>(), count: later[0] - homes.count)
+            homes.append(contentsOf: Array(repeating: Set<Int>(), count: later[0] - homes.count))
             loops.search(graph: stuttering(), fairness: stutteringPromises(), within: loopRegion(later[0]),
                          meeting: StateSet(members: (1..<graph.count + 1).map { state in !holds(later[0], state) }))
         }
@@ -2920,7 +2920,7 @@ struct TemporalCheck {
         #else
         let _build = "release"
         #endif
-        return ("4e133df3a8f9483ae2fee9058ba0c486d537f1c3ccf3e51520a994b675559ec6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self])
+        return ("94a585dd38776b77142d08595d06f96a79856543562d03b0717fa9f55f789440", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2939,18 +2939,18 @@ struct TemporalCheck {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalCheck.swift:TemporalCheck:eb02a122b87c4fc1")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalCheck.swift:TemporalCheck:29782509313d8b25")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["TemporalCheck.swift:TemporalCheck:eb02a122b87c4fc1"]
+        return records["TemporalCheck.swift:TemporalCheck:29782509313d8b25"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("TemporalCheck", "eb02a122b87c4fc1")
+        ("TemporalCheck", "29782509313d8b25")
     }
 }
 
