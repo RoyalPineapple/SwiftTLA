@@ -138,7 +138,9 @@ package enum WiredSystemSyntax {
                 }
                 && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
                 // Its process's turns run on its own machine loaded from the struct.
-                && (own?.hasProcess != true || own.map { Gate.check(declaration: $0.view).loadsFromStruct } == true)
+                && (own?.hasProcess != true || own.map {
+                    Gate.check(declaration: $0.view).loadsFromStruct && !WiredSystemSyntax.declaresProcedures($0.view)
+                } == true)
         }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]
@@ -1092,6 +1094,18 @@ extension Gate.DeclarationResult {
         return processes.allSatisfy { process in
             let names = process.steps.map { formal.actions[$0].name }.map { $0.tla ?? $0.unescapedSwift } + ["finished"]
             return Set(names).count == names.count
+        }
+    }
+}
+
+extension WiredSystemSyntax {
+    /// Whether the model declares a procedure: an `async` method other than its `@Process`, which a step awaits. Its
+    /// machine keeps where each call returns to beside the struct's fields, so it does not load from the struct alone.
+    package static func declaresProcedures(_ model: some DeclGroupSyntax) -> Bool {
+        model.memberBlock.members.contains { item in
+            guard let function = item.decl.as(FunctionDeclSyntax.self),
+                  function.signature.effectSpecifiers?.asyncSpecifier != nil else { return false }
+            return !function.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Process" }
         }
     }
 }
