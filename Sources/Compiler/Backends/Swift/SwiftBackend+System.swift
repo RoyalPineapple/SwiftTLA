@@ -885,10 +885,23 @@ extension SwiftBackend {
         -> (take: [String], apply: [String]) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         let specification = systemSpecificationName
-        // Box 0 is the model's own part when it has one; its process turns are not in place yet.
+        // Box 0 is the model's own part when it has one. A turn of its process runs in place on the whole struct, where
+        // a `@Step` that calls a member reaches the member itself; a turn that does not run in place takes the slow
+        // path, except a step that uses a member, which the own part's machine holds with an empty body.
         let first = system.own == nil ? 0 : 1
-        let take = system.members.enumerated().filter { !$0.element.isLinked && !$0.element.isCopies }.map { offset, member in
+        var take = system.members.enumerated().filter { !$0.element.isLinked && !$0.element.isCopies }.map { offset, member in
             "case \(first + offset): _ran = try \(member.typeName).Machine._authoredTurn(_place.turn, on: &self.\(name(member.handle)))"
+        }
+        if let own = system.own, own.hasProcess {
+            let machine = host + "." + ownMachineName
+            let notInPlace = own.memberSteps.isEmpty ? "" : "\nif _ran == nil { SwiftTLA._ownStepNotInPlace(_place.turn) }"
+            // A member may refuse after the step has written: the step runs on a copy, kept only when it is taken.
+            take.insert(own.memberStepsRefuse ? """
+                case 0:
+                    var _own = self
+                    _ran = try \(machine)._authoredTurn(_place.turn, on: &_own)
+                    if _ran == true { self = _own }\(notInPlace)
+                """ : "case 0: _ran = try \(machine)._authoredTurn(_place.turn, on: &self)" + notInPlace, at: 0)
         }
         let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))

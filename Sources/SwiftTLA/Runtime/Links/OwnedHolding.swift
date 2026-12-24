@@ -72,3 +72,11 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
 public func _failInPlaceStep(_ error: any Error) -> Never {
     preconditionFailure("A step of the model failed: \(error)")
 }
+
+/// A turn of a holder's own process whose `@Step` uses a member, and which the own part's machine cannot take in place:
+/// that machine holds the step with an empty body, so the slow path would take a different step. The macro lets such a
+/// step through only when its turn runs in place.
+@_documentation(visibility: internal)
+public func _ownStepNotInPlace(_ turn: Int) -> Never {
+    preconditionFailure("The process turn \(turn) uses a member and does not run in place")
+}
