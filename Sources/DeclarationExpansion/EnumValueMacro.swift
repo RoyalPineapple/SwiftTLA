@@ -149,7 +149,10 @@ extension FiniteEnumExpansion {
             .filter { missing.contains($0) && ($0 != "_ModelValueEnum" || SourceDeclarationTypes.isModelValueEnum(inherited)) }
             .map { "SwiftTLA.\($0)" }
         // A plain enum that does not say `CaseIterable` gets it here, where Swift derives it.
-        if missing.contains("CaseIterable") { conformances.insert("Swift.CaseIterable", at: 0) }
+        let written = SourceDeclarationTypes.inheritedTypeNames(in: enumeration.inheritanceClause)
+        if missing.contains("CaseIterable"), !written.contains("CaseIterable") {
+            conformances.insert("Swift.CaseIterable", at: 0)
+        }
         guard !conformances.isEmpty else { return [] }
         return [try ExtensionDeclSyntax("extension \(type): \(raw: conformances.joined(separator: ", ")) {}")]
     }
