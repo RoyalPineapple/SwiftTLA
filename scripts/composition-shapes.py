@@ -228,11 +228,8 @@ def gap(s):
 
 # Why the new checker (the composer) cannot take a shape yet, by name; see ComposedShapeTests.swift. Shapes with
 # copies are missing for `copiesNeedIDs` unless listed otherwise.
-COMPOSER_GAPS = {}
-try:
-    COMPOSER_GAPS = json.load(open(os.path.join(OUT, "composer-gaps.json")))
-except FileNotFoundError:
-    pass
+COMPOSER_GAPS = {
+}
 
 # Shapes whose Swift does not compile: kept as text for the compile-time refusal test.
 def compiles(s):

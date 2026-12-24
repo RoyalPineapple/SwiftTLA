@@ -4,7 +4,7 @@ import Testing
 
 /// Why the new checker, the link composer over the one model protocol, cannot take a shape yet. It never falls back to
 /// the system machine: a shape it cannot take is listed here, and the test fails when that changes either way.
-enum ComposerGap: String, Sendable {
+enum ComposerGap: String, Error, Sendable {
     /// The top model is not a `_LinkedComposable`: the macro wrote no composer view of it.
     case notComposable
     /// The top is composable, but some member, at any depth, is not (`_LinkWiring.unread`).
