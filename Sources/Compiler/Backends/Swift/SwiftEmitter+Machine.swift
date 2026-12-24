@@ -244,7 +244,7 @@ extension SwiftEmitter {
         // loaded from a machine, and a turn taken on the struct moves it. The holder's machine for the member is only a
         // template, so its own position can be stale.
         let authoredTurn = try authoredTurnSource()
-        let moved = !authoredTurn.isEmpty || (authoredProcesses.count == 1 && locatesPosition) ? counter(of: 0)?.id : nil
+        let moved = try storesPositionFromStruct() ? counter(of: 0)?.id : nil
         // So are the process's kept values, which the struct stores beside its position (`keptFields`).
         let kept = keptFields() ?? []
         let stored = hidden.map { field in
@@ -1554,7 +1554,8 @@ extension SwiftEmitter {
             }
             // A member whose turns run on its struct (`_authoredTurn`), and the one runtime (`_heldMachine`), store where
             // the process stands from the struct.
-            let onStruct = try !authoredTurnSource().isEmpty || heldStored() != nil
+            // A member stored from its struct reads it too (`_systemStored`, `storesPositionFromStruct`).
+            let onStruct = try storesPositionFromStruct() || heldStored() != nil
             let back = ordinal == 0 && process.family == nil && Set(positions.map(\.1)).count == positions.count
                 && onStruct ? """
 

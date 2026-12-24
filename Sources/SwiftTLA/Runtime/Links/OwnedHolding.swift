@@ -71,6 +71,38 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
     }
 }
 
+/// What the composer reads of a model whose members are all `@Owned` (`_LinkedComposable`): the system machine's state
+/// and export at the state the struct holds. Owned members live inside their holder, so its state and its export are
+/// the whole system's.
+extension _OwnedHolding {
+    /// The model's state, for telling states apart.
+    public static func key(_ model: Spec.Model) -> AnyHashable {
+        guard let machine = try? machine(model) else { preconditionFailure("A model with owned members loads its machine.") }
+        return AnyHashable(machine.snapshot)
+    }
+
+    /// The model's state as the export writes it, its members' fields included.
+    public static func formal(_ model: Spec.Model) -> TLAValue {
+        let machine = try? machine(model)
+        return _LinkedFormal.record(machine.flatMap { try? $0.formalProjection(of: $0.snapshot) })
+    }
+
+    /// A message the model takes, as a `@Linked` door names it.
+    public static func formal(_ input: Spec.Action) -> TLAValue {
+        _LinkedFormal.message(try? Machine._systemFormalCall(for: input))
+    }
+
+    /// The export's name of a step that takes `input` from outside.
+    public static func name(_ input: Spec.Action) -> String {
+        (try? Machine._systemFormalCall(for: input).name) ?? "\(input)"
+    }
+
+    /// A turn's name: the member that takes it and the member's own turn number.
+    public static func name(_ turn: _OwnedTurn) -> String {
+        "\(Spec.members[turn.box].role).\(turn.turn)"
+    }
+}
+
 /// Runs one step the struct takes in place: its answer, false when a `#when` refused it before any write, nil when the
 /// step is not in place.
 @_documentation(visibility: internal)

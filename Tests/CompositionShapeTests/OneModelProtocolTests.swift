@@ -30,62 +30,47 @@ struct OwnedShape: Sendable, CustomTestStringConvertible {
     var testDescription: String { name }
 
     init<Spec: SystemSpecification>(_: Spec.Type, _ name: String)
-    where Spec.Model: _LinkedModel, Spec.Model._Input == SystemMachine<Spec>.Action,
+    where Spec.Model: _LinkedComposable, Spec.Model._Input == SystemMachine<Spec>.Action,
           Spec.Configuration == EmptyModelConfiguration {
         self.name = name
         graph = { try ComposedShape<Spec>.graph() }
     }
 }
 
-/// The composer's graph of one model holding owned members, with nothing linked.
+/// The composer's graph of one model holding owned members, with nothing linked, composed from the generated
+/// `_LinkedComposable` alone: each state observed as the composer writes it (`_linkedFormal`).
 enum ComposedShape<Spec: SystemSpecification>
-where Spec.Model: _LinkedModel, Spec.Model._Input == SystemMachine<Spec>.Action,
+where Spec.Model: _LinkedComposable, Spec.Model._Input == SystemMachine<Spec>.Action,
       Spec.Configuration == EmptyModelConfiguration {
     static func graph() throws -> ShapeGraph {
         let start = try #require(try SystemMachine<Spec>.initialMachines(configuration: EmptyModelConfiguration()).first)
         // The shapes' actions take no arguments, so the inputs at the start are every input there is.
-        let inputs = try Spec.inputs(at: start.snapshot.members, configuration: start.snapshot.configuration)
-            .map { Input(action: $0.action) }
-        let composition = LinkedComposition(Value(model: try start._systemModel()), inputs: inputs, ports: [.leaves])
+        let inputs = try Spec.inputs(at: start.snapshot.members, configuration: start.snapshot.configuration).map(\.action)
+        let composition = try #require(LinkedComposition(composing: try start._systemModel(), inputs: inputs))
         let explored = composition.explore()
-        let states = try explored.states.map { state -> [String] in
-            let value = try #require(state.values[0].base as? Value)
-            let machine = try _OwnedHolding<Spec>.machine(value.model)
-            return ShapeGraph.observe(swift: try machine.formalProjection(of: machine.snapshot))
-        }
-        return ShapeGraph(states: states, starts: Set(explored.starts),
-                          edges: explored.edges.map { ($0.from, $0.to) })
+        let states = explored.states.map { ShapeGraph.observe(composed: composition.formal($0)) }
+        return ShapeGraph(states: states, starts: Set(explored.starts), edges: explored.edges.map { ($0.from, $0.to) })
     }
+}
 
-    /// The author's struct, compared by the state it holds: the struct itself is not `Hashable`.
-    struct Value: _LinkedModel, Hashable, TLAValueConvertible {
-        var model: Spec.Model
-        typealias _Turn = Spec.Model._Turn
-        typealias _Said = Spec.Model._Said
-
-        func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) { try model._turns(visit) }
-        static var _strong: Bool { Spec.Model._strong }
-        static var _inputsWaitForIdle: Bool { Spec.Model._inputsWaitForIdle }
-        static func _sends(_ turn: _Turn) -> LinkSlots { Spec.Model._sends(turn) }
-        static func _sends(_ input: Input) -> LinkSlots { Spec.Model._sends(input.action) }
-        static func _port(_ said: _Said) -> Int { Spec.Model._port(said) }
-        var _said: [_Said] {
-            get { model._said }
-            set { model._said = newValue }
+extension ShapeGraph {
+    /// A state as the composer writes it: the author's fields at any depth and the length of each mailbox that holds a
+    /// message.
+    static func observe(composed record: TLARecord) -> [String] {
+        var found: [String] = []
+        func collect(_ value: TLAValue, named name: String) {
+            if name.hasSuffix("_inbox") || name.hasSuffix("_outbox") {
+                if case .tuple(let items) = value, !items.isEmpty { found.append("queue=\(items.count)") }
+                return
+            }
+            if case .record(let inner) = value {
+                for field in inner.fields { collect(field.value, named: field.name) }
+            } else if let field = authorFields.filter({ name.lowercased().hasSuffix($0.lowercased()) })
+                .max(by: { $0.count < $1.count }) {
+                found.append("\(field)=\(HeldValue(value).canonical)")
+            }
         }
-        mutating func _take(_ turn: _Turn) -> Bool { model._take(turn) }
-        mutating func _apply(_ input: Input) -> Bool { model._apply(input.action) }
-
-        private var snapshot: SystemSnapshot? { try? _OwnedHolding<Spec>.machine(model).snapshot }
-        static func == (lhs: Self, rhs: Self) -> Bool { lhs.snapshot == rhs.snapshot }
-        func hash(into hasher: inout Hasher) { hasher.combine(snapshot) }
-        var tlaValue: TLAValue { .string("\(String(describing: snapshot))") }
-        var sourceIssue: SourceModelIssue? { nil }
-    }
-
-    struct Input: Hashable, TLAValueConvertible {
-        let action: SystemMachine<Spec>.Action
-        var tlaValue: TLAValue { .string("\(action)") }
-        var sourceIssue: SourceModelIssue? { nil }
+        for field in record.fields { collect(field.value, named: field.name) }
+        return found.sorted()
     }
 }

@@ -46,7 +46,8 @@ extension SwiftEmitter {
     /// family, or a request to a linked member, whose kept values stay in the machine. Empty when it keeps none.
     func keptFields() -> [KeptField]? {
         guard model.surface.authoredStruct != nil, let process = authoredProcesses.first, authoredProcesses.count == 1,
-              process.family == nil, let plan = process.plan, plan.waiting == nil, plan.forwarded.isEmpty, locatesPosition
+              process.family == nil, let plan = process.plan, plan.waiting == nil, plan.forwarded.isEmpty, !plan.storesFrames,
+              (try? storesPositionFromStruct()) == true
         else { return nil }
         var fields: [KeptField] = []
         for local in plan.locals {
@@ -73,6 +74,13 @@ extension SwiftEmitter {
               }) else { return false }
         let all = positions + (model.finishedLocations[0].map { [($0.id.ordinal, "finished")] } ?? [])
         return Set(all.map(\.1)).count == all.count
+    }
+
+    /// Whether a member's machine stored from its struct (`_systemStored`) takes where its process stands from the
+    /// struct's `position` (`_authoredLocation`): when turns run on the struct, which move it, or whenever the struct
+    /// tells every place apart. The holder's machine for the member is only a template, so its own position can be stale.
+    func storesPositionFromStruct() throws -> Bool {
+        try !authoredTurnSource().isEmpty || locatesPosition
     }
 
     /// The cases of `_heldApply` that call the author's action once on the struct, in place: actions whose every
