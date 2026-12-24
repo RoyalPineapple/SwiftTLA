@@ -377,7 +377,7 @@ package struct FairComponentVerdict {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = FairComponentVerdict.State
         public typealias Action = FairComponentVerdict.Action
         public typealias Configuration = FairComponentVerdict.Configuration
@@ -588,6 +588,19 @@ package struct FairComponentVerdict {
             }
             }
             return Self(execution: Snapshot(state: state, _value_pc_4: try location(carried.stored_pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.condition, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.failing, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.remaining, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.verdict, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value_pc_4, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(condition: try SwiftTLA._queuedDecode(from: &reader), failing: try SwiftTLA._queuedDecode(from: &reader), remaining: try SwiftTLA._queuedDecode(from: &reader), verdict: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state, _value_pc_4: try SwiftTLA._queuedDecode(from: &reader)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -1396,7 +1409,7 @@ package struct FairComponentVerdict {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -1840,7 +1853,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("080aa694d9953402b49581217d7f70b0df03e15885f2f25b67dbad04d816216f", _build, [])
+        return ("44c06fdbaf14a962a6a9eaa598a03a762a35cfe431726a7e217bc66e70ed44dd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1878,6 +1891,35 @@ extension FairComponentVerdict.Configuration {
 }
 
 extension FairComponentVerdict.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension FairComponentVerdict.Verdict: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`undecided`:
+            writer._writeCase(0)
+        case .`fair`:
+            writer._writeCase(1)
+        case .`reducible`:
+            writer._writeCase(2)
+        case .`unfair`:
+            writer._writeCase(3)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`undecided`
+        case 1:
+            return .`fair`
+        case 2:
+            return .`reducible`
+        case 3:
+            return .`unfair`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension FairComponentVerdict.State: SwiftTLA._AuthoredModelState {

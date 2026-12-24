@@ -109,6 +109,8 @@ extension SwiftEmitter {
         }
         """)
         if let storage { declarations += try nativeDeclarations(storage.factory) }
+        declarations += try queuedStateCodingDeclarations(hidden: hiddenVariables.map { variable($0.id) },
+                                                          appendedArguments: appendedArguments)
         if hiddenVariables.isEmpty {
             declarations += try nativeDeclarations("""
             @_documentation(visibility: internal)
@@ -178,7 +180,7 @@ extension SwiftEmitter {
         if !program.layout.controlLocations.isEmpty {
             declarations += try nativeDeclarations("""
             @_documentation(visibility: internal)
-            public enum _ControlLocation: \(nativeIntType), Hashable, Sendable {
+            public enum _ControlLocation: \(nativeIntType), Hashable, Sendable, SwiftTLA._QueuedValue {
                 \(program.layout.controlLocations.map { "case location\($0.id.ordinal) = \($0.id.ordinal)" }.joined(separator: "\n"))
             }
             """)
@@ -885,7 +887,7 @@ extension SwiftEmitter {
         if !modelValues.isEmpty {
             declarations += try nativeDeclarations("""
             @_documentation(visibility: internal)
-            public enum _ModelValue: \(nativeStringType), Hashable, Sendable {
+            public enum _ModelValue: \(nativeStringType), Hashable, Sendable, SwiftTLA._QueuedValue {
                 \(modelValues.map { "case \($0.value) = \(String(reflecting: $0.key))" }.joined(separator: "\n"))
             }
             """)
@@ -1556,9 +1558,10 @@ extension SwiftEmitter {
             if Set(positions.map(\.0)).count < program.layout.controlLocations.count {
                 arms.append(#"default: Swift.preconditionFailure("The process stands at a location that is no step of its function.")"#)
             }
-            // A member whose turns run on its struct (`_authoredTurn`), and the one runtime (`_heldMachine`), store where
-            // the process stands from the struct.
+            // A member whose turns run on its struct (`_authoredTurn`), the one runtime (`_heldMachine`), and a step stored
+            // back from the struct (`_systemStored`) store where the process stands from the struct.
             let onStruct = try !authoredTurnSource().isEmpty || heldStored() != nil
+                || (processes.count == 1 && locatesPosition)
             let back = ordinal == 0 && process.family == nil && Set(positions.map(\.1)).count == positions.count
                 && onStruct ? """
 

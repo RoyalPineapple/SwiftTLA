@@ -67,6 +67,10 @@ struct ExplorationControl {
     private(set) var visiting: Bool = false
     /// An evaluation failure was recorded and the run went on. It decides how an exhausted run ends.
     private(set) var failureRecorded: Bool = false
+    /// Memory passed its ceiling, and every state found from then on waits on disk: the ones numbered above
+    /// `spillFrom`. It never goes back.
+    private(set) var spilling: Bool = false
+    private(set) var spillFrom: Int = 0
 
     static func hasRoom(discovered: Int, budget: Int) -> Bool { discovered < budget }
 
@@ -110,6 +114,13 @@ struct ExplorationControl {
         try #when(phase == .admitting && discovered == 0)
         phase = .done
         outcome = .noInitialStates
+    }
+
+    /// Memory passed its ceiling: the states found from now on wait on disk.
+    @Action mutating func startSpilling() throws {
+        try #when(phase != .done && !spilling)
+        spilling = true
+        spillFrom = discovered
     }
 
     @Action mutating func startLayer() throws {
@@ -227,6 +238,10 @@ struct ExplorationControl {
 
     @Invariant var completedSearchHasFinishedLayer: Bool {
         (phase != .done || !visiting) && (outcome != .exhausted || (level > 0 && layerEnd == head))
+    }
+
+    @Invariant var spillingStartsAtADiscovery: Bool {
+        spilling ? spillFrom <= discovered : spillFrom == 0
     }
 
     // Every run ends: each action moves the run forward within its budget, and until the run is done some action

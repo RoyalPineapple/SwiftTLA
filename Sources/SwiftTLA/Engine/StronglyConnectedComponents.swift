@@ -496,7 +496,7 @@ package struct StronglyConnectedComponents {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = StronglyConnectedComponents.State
         public typealias Action = StronglyConnectedComponents.Action
         public typealias Configuration = StronglyConnectedComponents.Configuration
@@ -754,6 +754,27 @@ package struct StronglyConnectedComponents {
             }
             }
             return Self(execution: Snapshot(state: state, _value_pc_12: try location(carried.stored_pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.index, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.lowlink, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.component, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.parent, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.cursor, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.stack, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.top, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.discovered, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.components, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.root, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.current, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.candidate, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value_pc_12, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(index: try SwiftTLA._queuedDecode(from: &reader), lowlink: try SwiftTLA._queuedDecode(from: &reader), component: try SwiftTLA._queuedDecode(from: &reader), parent: try SwiftTLA._queuedDecode(from: &reader), cursor: try SwiftTLA._queuedDecode(from: &reader), stack: try SwiftTLA._queuedDecode(from: &reader), top: try SwiftTLA._queuedDecode(from: &reader), discovered: try SwiftTLA._queuedDecode(from: &reader), components: try SwiftTLA._queuedDecode(from: &reader), root: try SwiftTLA._queuedDecode(from: &reader), current: try SwiftTLA._queuedDecode(from: &reader), candidate: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state, _value_pc_12: try SwiftTLA._queuedDecode(from: &reader)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -1724,7 +1745,7 @@ package struct StronglyConnectedComponents {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -2163,7 +2184,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("d93cf27dc2f27f4bb2a819cf78400906993ed028741d5237cc9b8f8c19b19717", _build, [])
+        return ("7505c85c379bdf6a516e8b1dc94e2be87d22f57aa403104aef20975612866229", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

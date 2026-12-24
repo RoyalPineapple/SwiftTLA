@@ -192,7 +192,7 @@ package struct GlobalFreezePolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = GlobalFreezePolicy.State
         public typealias Action = GlobalFreezePolicy.Action
         public typealias Configuration = GlobalFreezePolicy.Configuration
@@ -346,6 +346,17 @@ package struct GlobalFreezePolicy {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.admitted, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.result, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.finished, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(admitted: try SwiftTLA._queuedDecode(from: &reader), result: try SwiftTLA._queuedDecode(from: &reader), finished: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -819,7 +830,7 @@ package struct GlobalFreezePolicy {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
         }
         public typealias SystemModel = GlobalFreezePolicy
@@ -1165,7 +1176,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("35e6cdf19b8715d6162fc128b5ba8258b8652b3b044fefd7f96b05dafd2f3167", _build, [])
+        return ("c199983a69196e97c06cb2c5e854fa18fd103d10b5bb6660e3af788be6ab65ad", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

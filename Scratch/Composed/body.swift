@@ -131,7 +131,7 @@ struct ComposedRefusal: Error { let action: String }
 /// answers the Checker's questions. It decides nothing.
 private struct ComposedRun<Machine: StateMachine> {
     typealias Output = SwiftTLA.Checker.Machine.Output
-    var stored: [Machine] = []
+    var stored = StateStore<Machine>()
     var ids: [Machine.Snapshot: Int] = [:]
     var levels: [Int] = []
     var edges = 0
@@ -187,7 +187,7 @@ private struct ComposedRun<Machine: StateMachine> {
                 if expanding == 0 {
                     try send(.initialsDone)
                 } else {
-                    let source = stored[expanding - 1]
+                    let source = try stored[expanding]
                     let moves = try source.successors().isEmpty
                     let stopped = try source._isStopped(hasSuccessor: false)
                     stuck = checkDeadlock && moves && stopped
@@ -197,8 +197,9 @@ private struct ComposedRun<Machine: StateMachine> {
                 current = arrivals.removeFirst()
                 var permitted = true
                 if expanding > 0 {
-                    var context = CheckingContext(registers: try stored[expanding - 1].initialCheckingRegisters())
-                    permitted = try stored[expanding - 1].satisfiesActionConstraint(to: current!, checking: &context)
+                    let source = try stored[expanding]
+                    var context = CheckingContext(registers: try source.initialCheckingRegisters())
+                    permitted = try source.satisfiesActionConstraint(to: current!, checking: &context)
                 }
                 try send(.arrive(frozen: false, permitted: permitted))
             }
@@ -210,11 +211,11 @@ private struct ComposedRun<Machine: StateMachine> {
             case .initialStates:
                 arrivals = initial
                 try nextArrival()
-            case .expand(let id):
+            case .expand(let id, _):
                 let state = id.number
                 expanding = state
                 level = levels[state - 1] + 1
-                arrivals = try stored[state - 1].successors().map(\.machine)
+                arrivals = try stored[state].successors().map(\.machine)
                 try nextArrival()
             case .checkConstraint: try send(.constraint(holds: try current!.satisfiesStateConstraint()))
             case .lookUpIdentity: try send(.identity(seen: ids[current!.snapshot] ?? 0, moved: false))
@@ -224,28 +225,29 @@ private struct ComposedRun<Machine: StateMachine> {
             case .invariants:
                 lastViolation = try current!.violatedInvariants(checking: properties, atLevel: level)
                 try send(.safety(violation: !lastViolation.isEmpty))
-            case .admitted(let id):
+            case .admitted(let id, let onDisk):
                 let state = id.number
-                stored.append(current!)
+                try stored.append(current!, onDisk: onDisk)
                 ids[current!.snapshot] = state
                 levels.append(level)
                 if expanding > 0 { edges += 1 }
+                if stored.passedMemoryCeiling() { try send(.memoryPassed) }
                 try nextArrival()
             case .retained:
                 if expanding > 0 { edges += 1 }
                 try nextArrival()
             case .skipped: try nextArrival()
             case .confirm(let from, let to):
-                let target = stored[to.number - 1].snapshot
-                try send(.stepped(taken: try stored[from.number - 1].successors().contains {
+                let target = try stored[to.number].snapshot
+                try send(.stepped(taken: try stored[from.number].successors().contains {
                     $0.machine.snapshot == target
                 }))
             case .verdict(.broken(let found)) where stuck:
                 verdict = "deadlock"
-                trace = found.path.map { stored[$0 - 1].snapshot }
+                trace = try found.path.map { try stored[$0].snapshot }
             case .verdict(.broken(let found)):
                 verdict = "broken"
-                trace = found.path.map { stored[$0 - 1].snapshot } + [current!.snapshot]
+                trace = try found.path.map { try stored[$0].snapshot } + [current!.snapshot]
                 violated = lastViolation
             case .verdict(.holds): verdict = "holds"
             case .verdict(.undecided): verdict = "undecided"
@@ -253,6 +255,8 @@ private struct ComposedRun<Machine: StateMachine> {
             case .checkerBug: verdict = "checker bug"
             }
         }
+        if stored.spilledStates > 0 && ProcessInfo.processInfo.environment["SPILL_STATS"] != nil { print(stored.statistics) }
+        stored.removeFiles()
     }
 }
 

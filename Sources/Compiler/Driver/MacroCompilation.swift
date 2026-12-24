@@ -722,6 +722,7 @@ package enum SwiftBackend {
                 conformance += runs ? ", SwiftTLA._HeldRunning" : ", SwiftTLA._HeldMachine"
             }
         }
+        conformance += ", SwiftTLA._QueuedStateCoding"
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }
             for member in members { member }

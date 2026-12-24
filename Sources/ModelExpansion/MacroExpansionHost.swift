@@ -81,10 +81,12 @@ package enum MacroExpansionHost {
     package static let macros: [String: MacroSpec] = [
         "TLAModel": MacroSpec(type: ModelMacro.self, conformances: modelConformances),
         "_TLAActionPayloads": MacroSpec(type: ModelMacro.self),
-        "_TLAFiniteEnum": MacroSpec(type: FiniteEnumMacro.self, conformances: ["FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum"]),
+        "_TLAFiniteEnum": MacroSpec(type: FiniteEnumMacro.self, conformances: [
+            "FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum", "_QueuedValue"
+        ]),
         "_TLAValueEnum": MacroSpec(type: ValueEnumMacro.self),
-        "_TLARecordValue": MacroSpec(type: RecordValueMacro.self, conformances: ["_GeneratedRecordValue"]),
-        "_TLAVariantValue": MacroSpec(type: VariantValueMacro.self, conformances: ["TLAValueType"]),
+        "_TLARecordValue": MacroSpec(type: RecordValueMacro.self, conformances: ["_GeneratedRecordValue", "_QueuedValue"]),
+        "_TLAVariantValue": MacroSpec(type: VariantValueMacro.self, conformances: ["TLAValueType", "_QueuedValue"]),
         "_TLAState": MacroSpec(type: AuthoredStateMacro.self, conformances: ["_AuthoredModelState"]),
         "_TLAConfiguration": MacroSpec(type: AuthoredConfigurationMacro.self, conformances: ["GeneratedModelConfiguration"]),
         "TLAName": MacroSpec(type: FormalNameMacro.self),
@@ -120,7 +122,7 @@ package enum MacroExpansionHost {
         "choose": MacroSpec(type: ChooseMacro.self),
         "TLAShared": MacroSpec(type: SharedTypeMacro.self, conformances: [
             "TLALinked", "FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum", "_GeneratedRecordValue",
-            "TLAValueType"
+            "TLAValueType", "_QueuedValue"
         ]),
         "TLALibrary": MacroSpec(type: LibraryMacro.self, conformances: ["TLALinked"])
     ]

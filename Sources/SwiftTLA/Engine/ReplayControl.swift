@@ -419,7 +419,7 @@ package struct ReplayControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = ReplayControl.State
         public typealias Action = ReplayControl.Action
         public typealias Configuration = ReplayControl.Configuration
@@ -619,6 +619,28 @@ package struct ReplayControl {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.phase, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.verdict, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.step, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.dispatched, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.matched, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.shapesAccepted, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.branchesAccepted, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.configurationsAccepted, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.observedAction, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.observedBranchEvidence, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.observedBranchMatch, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.observedDispatch, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.observedConfiguration, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.observedSnapshot, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(phase: try SwiftTLA._queuedDecode(from: &reader), verdict: try SwiftTLA._queuedDecode(from: &reader), step: try SwiftTLA._queuedDecode(from: &reader), dispatched: try SwiftTLA._queuedDecode(from: &reader), matched: try SwiftTLA._queuedDecode(from: &reader), shapesAccepted: try SwiftTLA._queuedDecode(from: &reader), branchesAccepted: try SwiftTLA._queuedDecode(from: &reader), configurationsAccepted: try SwiftTLA._queuedDecode(from: &reader), observedAction: try SwiftTLA._queuedDecode(from: &reader), observedBranchEvidence: try SwiftTLA._queuedDecode(from: &reader), observedBranchMatch: try SwiftTLA._queuedDecode(from: &reader), observedDispatch: try SwiftTLA._queuedDecode(from: &reader), observedConfiguration: try SwiftTLA._queuedDecode(from: &reader), observedSnapshot: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -1430,7 +1452,7 @@ package struct ReplayControl {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -2089,7 +2111,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("8920f11850462f0158a7176a010b3ddcff7ea223a2855d949204f7450c65efcb", _build, [])
+        return ("3a4b7ffa46119c9212f1ae4ff323e6330b9de25792fae276d89fe5959f74854c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2144,7 +2166,85 @@ package struct ReplayControl {
 extension ReplayControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension ReplayControl.Phase: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`shape`:
+            writer._writeCase(0)
+        case .`branch`:
+            writer._writeCase(1)
+        case .`dispatch`:
+            writer._writeCase(2)
+        case .`configuration`:
+            writer._writeCase(3)
+        case .`snapshot`:
+            writer._writeCase(4)
+        case .`done`:
+            writer._writeCase(5)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`shape`
+        case 1:
+            return .`branch`
+        case 2:
+            return .`dispatch`
+        case 3:
+            return .`configuration`
+        case 4:
+            return .`snapshot`
+        case 5:
+            return .`done`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension ReplayControl.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension ReplayControl.Verdict: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`pending`:
+            writer._writeCase(0)
+        case .`succeeded`:
+            writer._writeCase(1)
+        case .`malformed`:
+            writer._writeCase(2)
+        case .`branchMismatch`:
+            writer._writeCase(3)
+        case .`dispatchFailure`:
+            writer._writeCase(4)
+        case .`configurationMismatch`:
+            writer._writeCase(5)
+        case .`snapshotMismatch`:
+            writer._writeCase(6)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`pending`
+        case 1:
+            return .`succeeded`
+        case 2:
+            return .`malformed`
+        case 3:
+            return .`branchMismatch`
+        case 4:
+            return .`dispatchFailure`
+        case 5:
+            return .`configurationMismatch`
+        case 6:
+            return .`snapshotMismatch`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension ReplayControl.State: SwiftTLA._AuthoredModelState {

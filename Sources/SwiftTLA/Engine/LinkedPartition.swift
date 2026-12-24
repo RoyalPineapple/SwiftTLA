@@ -227,7 +227,7 @@ package struct LinkedPartition {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = LinkedPartition.State
         public typealias Action = LinkedPartition.Action
         public typealias Configuration = LinkedPartition.Configuration
@@ -362,6 +362,18 @@ package struct LinkedPartition {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.blocks, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.next, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.representatives, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.pc, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(blocks: try SwiftTLA._queuedDecode(from: &reader), next: try SwiftTLA._queuedDecode(from: &reader), representatives: try SwiftTLA._queuedDecode(from: &reader), pc: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -928,7 +940,7 @@ package struct LinkedPartition {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -1466,7 +1478,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("fe95c7d90bf12cdf5b365a378c944f393e0a576299c33ce5497c682ac6d7f15c", _build, [])
+        return ("3966ff957848bbf8ce7ef86fb4879d35404bf42de32a8a7750e27975a44daa23", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1575,6 +1587,16 @@ extension LinkedPartition.Continuation: SwiftTLA._GeneratedRecordValue {
     }
 }
 
+extension LinkedPartition.Continuation: SwiftTLA._QueuedValue {
+    package func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        try SwiftTLA._queuedEncode(self.`label`, into: &writer)
+        try SwiftTLA._queuedEncode(self.`block`, into: &writer)
+    }
+    package static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        Self(label: try SwiftTLA._queuedDecode(from: &reader), block: try SwiftTLA._queuedDecode(from: &reader))
+    }
+}
+
 extension LinkedPartition.Signature: SwiftTLA._GeneratedRecordValue {
     package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
     SwiftTLA._formalValuesEqual(lhs.`block`, rhs.`block`) && SwiftTLA._formalValuesEqual(lhs.`successors`, rhs.`successors`)
@@ -1631,7 +1653,42 @@ extension LinkedPartition.Signature: SwiftTLA._GeneratedRecordValue {
     }
 }
 
+extension LinkedPartition.Signature: SwiftTLA._QueuedValue {
+    package func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        try SwiftTLA._queuedEncode(self.`block`, into: &writer)
+        try SwiftTLA._queuedEncode(self.`successors`, into: &writer)
+    }
+    package static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        Self(block: try SwiftTLA._queuedDecode(from: &reader), successors: try SwiftTLA._queuedDecode(from: &reader))
+    }
+}
+
 extension LinkedPartition.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension LinkedPartition.Location: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`classify`:
+            writer._writeCase(0)
+        case .`finishRound`:
+            writer._writeCase(1)
+        case .`done`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`classify`
+        case 1:
+            return .`finishRound`
+        case 2:
+            return .`done`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension LinkedPartition.State: SwiftTLA._AuthoredModelState {

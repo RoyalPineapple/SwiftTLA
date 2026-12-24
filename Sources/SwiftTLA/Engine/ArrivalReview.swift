@@ -553,7 +553,7 @@ struct ArrivalReview {
         _ = ClaimReview._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = ArrivalReview.State
         public typealias Action = ArrivalReview.Action
         public typealias Configuration = ArrivalReview.Configuration
@@ -660,6 +660,21 @@ struct ArrivalReview {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.phase, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.excluded, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.known, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.redirected, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.decision, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.seenState, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value__swiftTLA_effects_6, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(phase: try SwiftTLA._queuedDecode(from: &reader), excluded: try SwiftTLA._queuedDecode(from: &reader), known: try SwiftTLA._queuedDecode(from: &reader), redirected: try SwiftTLA._queuedDecode(from: &reader), decision: try SwiftTLA._queuedDecode(from: &reader), seenState: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state, _value__swiftTLA_effects_6: try SwiftTLA._queuedDecode(from: &reader)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -1331,7 +1346,7 @@ struct ArrivalReview {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -2930,7 +2945,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("7e6eea6a05bc79de4aedc1ad7868365e62c1406033c6ea6a5a627a7eff5f9695", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("2bdabd9c15b1ffdd8fb2261df61d2cc985c387c807895d687843256dafd30549", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3024,7 +3039,81 @@ struct ArrivalReview {
 extension ArrivalReview.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension ArrivalReview.Phase: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`idle`:
+            writer._writeCase(0)
+        case .`boundary`:
+            writer._writeCase(1)
+        case .`identity`:
+            writer._writeCase(2)
+        case .`probing`:
+            writer._writeCase(3)
+        case .`admission`:
+            writer._writeCase(4)
+        case .`claims`:
+            writer._writeCase(5)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`idle`
+        case 1:
+            return .`boundary`
+        case 2:
+            return .`identity`
+        case 3:
+            return .`probing`
+        case 4:
+            return .`admission`
+        case 5:
+            return .`claims`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension ArrivalReview.Decision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension ArrivalReview.Decision: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`none`:
+            writer._writeCase(0)
+        case .`skip`:
+            writer._writeCase(1)
+        case .`retain`:
+            writer._writeCase(2)
+        case .`admit`:
+            writer._writeCase(3)
+        case .`violation`:
+            writer._writeCase(4)
+        case .`goal`:
+            writer._writeCase(5)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`none`
+        case 1:
+            return .`skip`
+        case 2:
+            return .`retain`
+        case 3:
+            return .`admit`
+        case 4:
+            return .`violation`
+        case 5:
+            return .`goal`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension ArrivalReview.State: SwiftTLA._AuthoredModelState {

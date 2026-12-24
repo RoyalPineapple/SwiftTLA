@@ -149,8 +149,34 @@ extension FiniteEnumExpansion {
         let conformances = ["FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum"]
             .filter { missing.contains($0) && ($0 != "_ModelValueEnum" || SourceDeclarationTypes.isModelValueEnum(inherited)) }
             .map { "SwiftTLA.\($0)" }
-        guard !conformances.isEmpty else { return [] }
-        return [try ExtensionDeclSyntax("extension \(type): \(raw: conformances.joined(separator: ", ")) {}")]
+        var extensions: [ExtensionDeclSyntax] = []
+        if !conformances.isEmpty {
+            extensions.append(try ExtensionDeclSyntax("extension \(type): \(raw: conformances.joined(separator: ", ")) {}"))
+        }
+        // The compact form in the checker's queue is the case's position.
+        if missing.contains("_QueuedValue"), let enumeration = declaration.as(EnumDeclSyntax.self) {
+            let cases = enumeration.memberBlock.members.flatMap {
+                $0.decl.as(EnumCaseDeclSyntax.self)?.elements.map(\.name.text) ?? []
+            }
+            let writes = cases.enumerated().map { "case .`\($0.element)`: writer._writeCase(\($0.offset))" }
+            let reads = cases.enumerated().map { "case \($0.offset): return .`\($0.element)`" }
+            extensions.append(try ExtensionDeclSyntax("""
+            extension \(type.trimmed): SwiftTLA._QueuedValue {
+                public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+                    switch self {
+                    \(raw: writes.joined(separator: "\n"))
+                    }
+                }
+                public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+                    switch try reader._readCase() {
+                    \(raw: reads.joined(separator: "\n"))
+                    default: throw SwiftTLA._QueuedStateDecodingError.malformed
+                    }
+                }
+            }
+            """))
+        }
+        return extensions
     }
 }
 

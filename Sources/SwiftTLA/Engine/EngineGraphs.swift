@@ -266,6 +266,15 @@ extension StateID: SwiftTLA._GeneratedRecordValue {
     }
 }
 
+extension StateID: SwiftTLA._QueuedValue {
+    package func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        try SwiftTLA._queuedEncode(self.`number`, into: &writer)
+    }
+    package static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        Self(number: try SwiftTLA._queuedDecode(from: &reader))
+    }
+}
+
 extension StateID: SwiftTLA.TLAValueType {
 }
 
@@ -324,6 +333,15 @@ extension StateSet: SwiftTLA._GeneratedRecordValue {
     }
     package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         hasher.combine(`members`)
+    }
+}
+
+extension StateSet: SwiftTLA._QueuedValue {
+    package func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        try SwiftTLA._queuedEncode(self.`members`, into: &writer)
+    }
+    package static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        Self(members: try SwiftTLA._queuedDecode(from: &reader))
     }
 }
 
@@ -409,6 +427,18 @@ extension StateGraph: SwiftTLA._GeneratedRecordValue {
     }
 }
 
+extension StateGraph: SwiftTLA._QueuedValue {
+    package func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        try SwiftTLA._queuedEncode(self.`count`, into: &writer)
+        try SwiftTLA._queuedEncode(self.`offsets`, into: &writer)
+        try SwiftTLA._queuedEncode(self.`targets`, into: &writer)
+        try SwiftTLA._queuedEncode(self.`initial`, into: &writer)
+    }
+    package static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        Self(count: try SwiftTLA._queuedDecode(from: &reader), offsets: try SwiftTLA._queuedDecode(from: &reader), targets: try SwiftTLA._queuedDecode(from: &reader), initial: try SwiftTLA._queuedDecode(from: &reader))
+    }
+}
+
 extension StateGraph: SwiftTLA.TLAValueType {
 }
 
@@ -467,6 +497,15 @@ extension ClaimID: SwiftTLA._GeneratedRecordValue {
     }
     package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         hasher.combine(`number`)
+    }
+}
+
+extension ClaimID: SwiftTLA._QueuedValue {
+    package func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        try SwiftTLA._queuedEncode(self.`number`, into: &writer)
+    }
+    package static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        Self(number: try SwiftTLA._queuedDecode(from: &reader))
     }
 }
 
@@ -535,6 +574,16 @@ extension Trace: SwiftTLA._GeneratedRecordValue {
     package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         hasher.combine(`path`)
     hasher.combine(`loop`)
+    }
+}
+
+extension Trace: SwiftTLA._QueuedValue {
+    package func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        try SwiftTLA._queuedEncode(self.`path`, into: &writer)
+        try SwiftTLA._queuedEncode(self.`loop`, into: &writer)
+    }
+    package static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        Self(path: try SwiftTLA._queuedDecode(from: &reader), loop: try SwiftTLA._queuedDecode(from: &reader))
     }
 }
 
@@ -613,6 +662,17 @@ extension Fairness: SwiftTLA._GeneratedRecordValue {
     }
 }
 
+extension Fairness: SwiftTLA._QueuedValue {
+    package func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        try SwiftTLA._queuedEncode(self.`strong`, into: &writer)
+        try SwiftTLA._queuedEncode(self.`takes`, into: &writer)
+        try SwiftTLA._queuedEncode(self.`enabled`, into: &writer)
+    }
+    package static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        Self(strong: try SwiftTLA._queuedDecode(from: &reader), takes: try SwiftTLA._queuedDecode(from: &reader), enabled: try SwiftTLA._queuedDecode(from: &reader))
+    }
+}
+
 extension Fairness: SwiftTLA.TLAValueType {
 }
 
@@ -626,6 +686,35 @@ extension Fairness: SwiftTLA.TLALinked {
 }
 
 extension Reason: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension Reason: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`stateLimit`:
+            writer._writeCase(0)
+        case .`statesExcluded`:
+            writer._writeCase(1)
+        case .`searchStopped`:
+            writer._writeCase(2)
+        case .`temporalClaimsUnchecked`:
+            writer._writeCase(3)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`stateLimit`
+        case 1:
+            return .`statesExcluded`
+        case 2:
+            return .`searchStopped`
+        case 3:
+            return .`temporalClaimsUnchecked`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension Reason: SwiftTLA.TLAValueType {
@@ -699,6 +788,33 @@ extension Verdict: SwiftTLA.TLAValueType {
     }
 }
 
+extension Verdict: SwiftTLA._QueuedValue {
+    package func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`holds`:
+            writer._writeCase(0)
+        case .`broken`(let _payload0):
+            writer._writeCase(1)
+            try SwiftTLA._queuedEncode(_payload0, into: &writer)
+        case .`undecided`(let _payload0):
+            writer._writeCase(2)
+            try SwiftTLA._queuedEncode(_payload0, into: &writer)
+        }
+    }
+    package static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`holds`
+        case 1:
+            return .`broken`(trace: try SwiftTLA._queuedDecode(from: &reader))
+        case 2:
+            return .`undecided`(reason: try SwiftTLA._queuedDecode(from: &reader))
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension Verdict: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "Verdict"
@@ -768,6 +884,17 @@ extension NumberedGraph: SwiftTLA._GeneratedRecordValue {
         hasher.combine(`count`)
     hasher.combine(`offsets`)
     hasher.combine(`targets`)
+    }
+}
+
+extension NumberedGraph: SwiftTLA._QueuedValue {
+    package func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        try SwiftTLA._queuedEncode(self.`count`, into: &writer)
+        try SwiftTLA._queuedEncode(self.`offsets`, into: &writer)
+        try SwiftTLA._queuedEncode(self.`targets`, into: &writer)
+    }
+    package static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        Self(count: try SwiftTLA._queuedDecode(from: &reader), offsets: try SwiftTLA._queuedDecode(from: &reader), targets: try SwiftTLA._queuedDecode(from: &reader))
     }
 }
 

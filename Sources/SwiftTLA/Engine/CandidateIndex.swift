@@ -385,7 +385,7 @@ package struct CandidateIndex {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = CandidateIndex.State
         public typealias Action = CandidateIndex.Action
         public typealias Configuration = CandidateIndex.Configuration
@@ -560,6 +560,20 @@ package struct CandidateIndex {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.phase, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.consumed, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.kept, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.slots, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.position, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.rebuilding, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(phase: try SwiftTLA._queuedDecode(from: &reader), consumed: try SwiftTLA._queuedDecode(from: &reader), kept: try SwiftTLA._queuedDecode(from: &reader), slots: try SwiftTLA._queuedDecode(from: &reader), position: try SwiftTLA._queuedDecode(from: &reader), rebuilding: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -1299,7 +1313,7 @@ package struct CandidateIndex {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -1791,7 +1805,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("565fb7af675d32eba4cdaf9666cf321e2169551d883a2d9ef496f7cd3d12db5a", _build, [])
+        return ("d392584dfc4378557131720a9c3c310149905351932975aa279db9ec29d1707f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1852,6 +1866,47 @@ package struct CandidateIndex {
 }
 
 extension CandidateIndex.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension CandidateIndex.Phase: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`start`:
+            writer._writeCase(0)
+        case .`scan`:
+            writer._writeCase(1)
+        case .`probe`:
+            writer._writeCase(2)
+        case .`append`:
+            writer._writeCase(3)
+        case .`rebuild`:
+            writer._writeCase(4)
+        case .`place`:
+            writer._writeCase(5)
+        case .`done`:
+            writer._writeCase(6)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`start`
+        case 1:
+            return .`scan`
+        case 2:
+            return .`probe`
+        case 3:
+            return .`append`
+        case 4:
+            return .`rebuild`
+        case 5:
+            return .`place`
+        case 6:
+            return .`done`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension CandidateIndex.State: SwiftTLA._AuthoredModelState {

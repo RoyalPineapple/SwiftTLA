@@ -57,4 +57,19 @@ struct ExplorationControlModelTests {
         #expect(try layer.violatedInvariants(checking: [.visitingOnlyWhileExpanding], atLevel: 1) == [.visitingOnlyWhileExpanding])
     }
 
+    @Test("Spilling starts once, from the states found so far, and a start past them breaks the claim")
+    func spillingStartsOnceAtADiscovery() throws {
+        let configuration = ExplorationControl.Configuration(budget: 2)
+        var machine = try ExplorationControl.Machine.makeMachine(configuration: configuration)
+        try machine.step(.admitInitial)
+        try machine.step(.startSpilling)
+        #expect(machine.state.spilling && machine.state.spillFrom == 1)
+        #expect(throws: (any Error).self) { try machine.step(.startSpilling) }
+
+        var early = machine.state
+        early.spillFrom = 2
+        let forged = ExplorationControl.Machine._machineForRefinement(early, configuration: configuration)
+        #expect(try forged.violatedInvariants(checking: [.spillingStartsAtADiscovery], atLevel: 1) == [.spillingStartsAtADiscovery])
+    }
+
 }

@@ -16,10 +16,11 @@ struct Explore {
     @Outputs enum Output: Hashable, Sendable {
         /// Questions for the outer edge.
         case initialStates
-        case expand(state: StateID)
+        /// `onDisk`: the state waits on disk, not in memory.
+        case expand(state: StateID, onDisk: Bool)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         /// What happened to the arrival. A new state takes the next number.
-        case admitted(state: StateID)
+        case admitted(state: StateID, onDisk: Bool)
         case retained, skipped
         /// The end of exploring, with the graph explored so far.
         /// A broken claim or a goal is at an arrival from `from`, which is state zero for an initial arrival.
@@ -73,7 +74,6 @@ struct Explore {
         try arrival.constraint(holds: holds)
     }
 
-    /// `seen`: the state the arrival is, or zero for a new one.
     /// `seen`: the state the arrival is, or zero for a new one. Only a state already found can be seen again.
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
         try #when(seen <= exploration.discovered)
@@ -90,6 +90,12 @@ struct Explore {
 
     @Action mutating func safety(@In([false, true]) violation: Bool) throws {
         try arrival.safety(violation: violation)
+    }
+
+    /// Memory passed its ceiling: from now on, new states wait on disk.
+    @Action mutating func memoryPassed() throws {
+        try #when(phase != .done && !exploration.spilling)
+        try exploration.startSpilling()
     }
 
     /// Every initial state has arrived.
@@ -134,13 +140,16 @@ struct Explore {
         }
         if exploration.head < exploration.layerEnd {
             try exploration.takeSource()
-            outputs.expand(state: StateID(number: exploration.head))
+            outputs.expand(state: StateID(number: exploration.head), onDisk: onDisk(exploration.head))
         } else {
             try exploration.exhaust()
             phase = .done
             outputs.explored(graph: graph)
         }
     }
+
+    /// Whether a state waits on disk: it was found after spilling started.
+    private func onDisk(_ state: Int) -> Bool { exploration.spilling && state > exploration.spillFrom }
 
     /// The state the arrival comes from: the one being expanded, or none for an initial state.
     private var source: Int { phase == .admitting ? 0 : exploration.head }
@@ -168,7 +177,7 @@ struct Explore {
                 if initialArrival { try exploration.admitInitial() } else { try exploration.discoverSuccessor() }
                 let admitted = exploration.discovered
                 if initialArrival { initial.append(admitted) } else { targets.append(admitted) }
-                outputs.admitted(state: StateID(number: admitted))
+                outputs.admitted(state: StateID(number: admitted), onDisk: onDisk(admitted))
             }
         case .violation:
             if initialArrival { try exploration.initialViolation() } else { try exploration.successorViolation() }
