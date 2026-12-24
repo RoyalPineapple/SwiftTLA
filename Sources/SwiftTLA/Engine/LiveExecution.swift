@@ -690,8 +690,14 @@ package struct LiveExecution {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1286,6 +1292,12 @@ package struct LiveExecution {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> LiveExecution {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1444,7 +1456,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("71e936d6525cbeb6eb9f95a2eacfe6a11b17e2d8fe1f189e77b08174dd6aaa61", _build, [])
+        return ("bc447bec121d9e744c84e65166ee8072e1d3cc8f877d12938abac96b0aee8b89", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

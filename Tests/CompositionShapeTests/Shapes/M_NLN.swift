@@ -1,0 +1,23 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+// process=no inner=linked Bell heldLink=none
+@TLAModel
+struct M_NLN {
+    @Outputs enum Output: Hashable, Sendable { case done }
+    private(set) var rung = false
+    private(set) var innerHeard = false
+    @Linked var inner = Bell()
+    @Action mutating func ring() throws {
+        try $inner.send(.ring)
+        rung = true
+    }
+    @Outputs(of: \Self.$inner)
+    private mutating func innerSaid(_ output: Bell.Output) {
+        switch output {
+        case .rang:
+            innerHeard = true
+            outputs.done()
+        }
+    }
+}

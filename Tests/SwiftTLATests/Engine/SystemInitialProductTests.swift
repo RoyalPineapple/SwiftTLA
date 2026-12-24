@@ -12,6 +12,7 @@ struct SystemInitialProductTests {
             return [model.left.value, model.right.value]
         }
         #expect(actual == expected)
-        #expect(throws: GeneratedMachineError.ambiguousInitialState) { try InitialProductSystem.Machine.makeMachine() }
+        let model = try InitialProductSystem.Machine.makeMachine()._systemModel()
+        #expect(expected.contains([model.left.value, model.right.value]))
     }
 }

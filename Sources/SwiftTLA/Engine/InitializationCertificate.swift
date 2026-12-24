@@ -748,8 +748,14 @@ package struct InitializationCertificate {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -939,6 +945,22 @@ package struct InitializationCertificate {
                 return .`certify`
             case .location4:
                 return .finished
+            }
+        }
+        private static func _authoredLocation(_ position: InitializationCertificate.Position)
+            -> _ControlLocation {
+            switch position {
+            case .`nextToAdmit`:
+                return .location0
+            case .`admit`:
+                return .location1
+            case .`cover`:
+                return .location2
+            case .`certify`:
+                return .location3
+            case .finished:
+                return .location4
+
             }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
@@ -1551,12 +1573,152 @@ package struct InitializationCertificate {
             }
         }
         @_documentation(visibility: internal)
+        public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            var _at = _execution._value_pc_6
+            switch number {
+            case 1:
+            guard case .location0 = _at else {
+                return false
+            }
+            var _model = try Self._authoredModel(_execution, configuration: configuration)
+            _execution = Snapshot(state: State(initializedBy: [], admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: _at)
+            defer {
+                _execution = Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: _at)
+            }
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextToAdmit`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard case .location1 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(initializedBy: [], admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: _at)
+                defer {
+                _execution = Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`admit`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard case .location2 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(initializedBy: [], admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: _at)
+                defer {
+                _execution = Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cover`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 4:
+                guard case .location3 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(initializedBy: [], admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: _at)
+                defer {
+                _execution = Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`certify`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout InitializationCertificate)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            switch number {
+            case 1:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+                return false
+            }
+            var _at = _ControlLocation.location0
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextToAdmit`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`admit`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
+                    return false
+                }
+                var _at = _ControlLocation.location2
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cover`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 4:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
+                    return false
+                }
+                var _at = _ControlLocation.location3
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`certify`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(initializedBy: [], admitted: _execution.state.admitted, cursor: _execution.state.cursor, reason: _execution.state.reason, offendingEntry: _execution.state.offendingEntry, offender: _execution.state.offender), _value_pc_6: _execution._value_pc_6), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
         public func _systemModel() throws -> InitializationCertificate {
             try Self._authoredModel(_execution, configuration: configuration)
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: InitializationCertificate) throws -> Self {
-            Self(execution: Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: _execution._value_pc_6), configuration: configuration)
+            Self(execution: Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: InitializationCertificate, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> InitializationCertificate {
@@ -1702,7 +1864,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("812beb1d1375917a185c68052d4aead6ebf857f38e7e75852939832fd09f7107", _build, [])
+        return ("ae2ec749d567f8ae723371222a19511a1f463b1f56d1e3e92563626e475b6f30", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

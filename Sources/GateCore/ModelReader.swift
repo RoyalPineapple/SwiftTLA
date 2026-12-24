@@ -18,6 +18,8 @@ struct ModelReader {
     private(set) var procedureNames: Set<String> = []
     private(set) var stepResults: [String: Gate.StepResult] = [:]
     private(set) var implicitSteps: [String: FunctionDeclSyntax] = [:]
+    /// The steps written for service calls, as the machine runs them.
+    private(set) var serviceSteps: [String: FunctionDeclSyntax] = [:]
     /// The steps that assert, as the machine asks them before it runs the author's (`Gate.assertionMethods`).
     private(set) var assertionMethods: [FunctionDeclSyntax] = []
     private(set) var linkedCalls: [String: Gate.LinkedAwaitSyntax] = [:]
@@ -56,6 +58,7 @@ struct ModelReader {
         procedureNames = []
         stepResults = [:]
         implicitSteps = [:]
+        serviceSteps = [:]
         assertionMethods = []
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
@@ -160,6 +163,7 @@ struct ModelReader {
                     guard variable.bindings.count == 1, let binding = variable.bindings.first,
                         let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
                     else { throw expressions.refuse(variable, "Declare one property per line, with a plain name.") }
+                    if Gate.ServiceProperty(variable) != nil { continue }
                     if binding.accessorBlock != nil {
                         computed.append(variable)
                         continue
@@ -330,6 +334,10 @@ struct ModelReader {
                 } else if member.decl.is(InitializerDeclSyntax.self) {
                     continue
                 } else if member.decl.is(EnumDeclSyntax.self) || member.decl.is(StructDeclSyntax.self) || member.decl.is(TypeAliasDeclSyntax.self) {
+                    continue
+                } else if let declared = member.decl.as(ProtocolDeclSyntax.self),
+                          Gate.ServiceProperty.all(in: declaration).contains(where: { $0.requirement == declared.name.text }) {
+                    // What a `@Service` property can be asked: its calls become steps of the process.
                     continue
                 } else {
                     throw expressions.refuse(member.decl, "This kind of member is not accepted by the new reader yet.")
@@ -886,6 +894,15 @@ struct ModelReader {
         var processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration, holding: holding,
             declarationOnly: declarationOnly)
         processes.several = processFunctions.count > 1
+        do {
+            processes.serviceCalls = try Gate.serviceCalls(in: declaration)
+            for call in processes.serviceCalls.values {
+                serviceSteps[call.checked.name.text] = call.executable
+                if let failure = call.failure { serviceSteps[failure.checked.name.text] = failure.executable }
+            }
+        } catch {
+            refusals.append(expressions.refuse(error.source, error.message))
+        }
         // Each process: where it waits is a field of the state. One process names it `position`;
         // several name theirs `position.name`, read in Swift as `position.name`.
         var checkedShapes: [ProcessReader.Shape] = []
@@ -924,10 +941,10 @@ struct ModelReader {
                     reserved: reservedStorage, state: scope)
                 for local in shape.locals { reservedStorage.formUnion([local.storage, "process_" + local.storage, "process." + local.storage]) }
                 if let waiting = shape.waitingStorageName { reservedStorage.insert(waiting) }
-                for site in shape.sites where site.region != nil { reservedStorage.insert(site.step.name.text) }
+                for site in shape.sites where site.region != nil || site.service { reservedStorage.insert(site.step.name.text) }
                 for site in shape.sites {
                     stepResults[site.step.name.text] = site.result.signature
-                    if site.region != nil { implicitSteps[site.step.name.text] = site.step }
+                    if site.region != nil || site.service { implicitSteps[site.step.name.text] = site.step }
                     if let linked = site.linked { linkedCalls[site.step.name.text] = linked.source }
                 }
                 if several { try processes.refuseWithOthers(shape) }

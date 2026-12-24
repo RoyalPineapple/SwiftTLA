@@ -1037,8 +1037,14 @@ package struct ValueNumbering {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1300,6 +1306,26 @@ package struct ValueNumbering {
                 return .`price`
             case .location6:
                 return .finished
+            }
+        }
+        private static func _authoredLocation(_ position: ValueNumbering.Position)
+            -> _ControlLocation {
+            switch position {
+            case .`nextRoot`:
+                return .location0
+            case .`startWalk`:
+                return .location1
+            case .`descend`:
+                return .location2
+            case .`leave`:
+                return .location3
+            case .`numberNode`:
+                return .location4
+            case .`price`:
+                return .location5
+            case .finished:
+                return .location6
+
             }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
@@ -2048,12 +2074,212 @@ package struct ValueNumbering {
             }
         }
         @_documentation(visibility: internal)
+        public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            var _at = _execution._value_pc_12
+            switch number {
+            case 1:
+            guard case .location0 = _at else {
+                return false
+            }
+            var _model = try Self._authoredModel(_execution, configuration: configuration)
+            _execution = Snapshot(state: State(visited: [], value: [], frames: [], cursors: [], admitted: _model.admitted, classes: [:], counts: [], costs: [], order: [], node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
+            defer {
+                _execution = Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
+            }
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextRoot`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location6
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard case .location1 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(visited: [], value: [], frames: [], cursors: [], admitted: _model.admitted, classes: [:], counts: [], costs: [], order: [], node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
+                defer {
+                _execution = Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startWalk`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard case .location2 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(visited: [], value: [], frames: [], cursors: [], admitted: _model.admitted, classes: [:], counts: [], costs: [], order: [], node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
+                defer {
+                _execution = Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`descend`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 4:
+                guard case .location3 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(visited: [], value: [], frames: [], cursors: [], admitted: _model.admitted, classes: [:], counts: [], costs: [], order: [], node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
+                defer {
+                _execution = Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`leave`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location0
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 5:
+                guard case .location4 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(visited: [], value: [], frames: [], cursors: [], admitted: _model.admitted, classes: [:], counts: [], costs: [], order: [], node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
+                defer {
+                _execution = Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`numberNode`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location5 : _ControlLocation.location2
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 6:
+                guard case .location5 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(visited: [], value: [], frames: [], cursors: [], admitted: _model.admitted, classes: [:], counts: [], costs: [], order: [], node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
+                defer {
+                _execution = Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`price`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location5 : _ControlLocation.location2
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ValueNumbering)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            switch number {
+            case 1:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+                return false
+            }
+            var _at = _ControlLocation.location0
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`nextRoot`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location6
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startWalk`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
+                    return false
+                }
+                var _at = _ControlLocation.location2
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`descend`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 4:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
+                    return false
+                }
+                var _at = _ControlLocation.location3
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`leave`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location0
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 5:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location4) else {
+                    return false
+                }
+                var _at = _ControlLocation.location4
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`numberNode`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location5 : _ControlLocation.location2
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 6:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location5) else {
+                    return false
+                }
+                var _at = _ControlLocation.location5
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`price`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location5 : _ControlLocation.location2
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(visited: [], value: [], frames: [], cursors: [], admitted: _execution.state.admitted, classes: [:], counts: [], costs: [], order: [], node: _execution.state.node, number: _execution.state.number, edge: _execution.state.edge), _value_pc_12: _execution._value_pc_12), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
         public func _systemModel() throws -> ValueNumbering {
             try Self._authoredModel(_execution, configuration: configuration)
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: ValueNumbering) throws -> Self {
-            Self(execution: Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: _execution._value_pc_12), configuration: configuration)
+            Self(execution: Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ValueNumbering, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ValueNumbering {
@@ -2262,7 +2488,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("0d84d7b915bb9ee01a0f588bea41d940368ee046e104e9e92d44091f45d8ffa7", _build, [])
+        return ("47388e0bc9295cd55a82cf27fc15afa2a37325bff94ea697e24459f777b21846", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

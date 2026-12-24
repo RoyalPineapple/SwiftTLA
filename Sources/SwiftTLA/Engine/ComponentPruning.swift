@@ -730,8 +730,14 @@ package struct ComponentPruning {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1361,6 +1367,12 @@ package struct ComponentPruning {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(phase: _execution.state.phase, requested: _execution.state.requested, budget: [], pending: [], position: [], partitionCounts: [], lastVerdict: _execution.state.lastVerdict, lastRemaining: _execution.state.lastRemaining, reductionPending: _execution.state.reductionPending, classified: _execution.state.classified, accepted: _execution.state.accepted, fairCount: _execution.state.fairCount, rejectedCount: _execution.state.rejectedCount)), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ComponentPruning {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1578,7 +1590,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("3a3ba01b6157597f36ae1a3004d7ff70ef883c96ad0061a0bb466c2e62157d45", _build, [])
+        return ("2680f4b5557a6974d9d57c45be77745a5bbdbbd29ac495432a8a1fd1f28d74a6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

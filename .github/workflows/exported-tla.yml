@@ -13,7 +13,9 @@ permissions:
 
 concurrency:
   group: exported-tla-${{ github.ref }}
-  cancel-in-progress: true
+  # A run on main is never cancelled, so every merge gets a full result. A newer main run waits, and it
+  # replaces any older main run that is still waiting. Pull request branches still cancel their older run.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   check:

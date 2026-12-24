@@ -23,31 +23,27 @@ enum CheckChildExit: CInt {
 /// `#check` calls it inside the first child.
 @_documentation(visibility: internal)
 public func _runCheckInChild<Machine: StateMachine>(
-    recovering: Bool = false, named model: String, claims selection: [String], failing: [String], view: String?, fairness: String?,
+    recovering: Bool = false, named model: String, claims selection: [String], failing: [String], fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {
         let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
-        try PropertySelectionError.check(view, of: model, kind: "@StateView", among: Machine._viewNames)
         try PropertySelectionError.check(fairness, of: model, kind: "@Fairness group", among: Machine._fairnessGroupNames)
         // A stop is a finding only for a model with a process: a state where a process has not finished and no step is
         // possible. A state where every process has finished steps to itself, so it is never a stop.
         func request(_ claims: ClaimSelection<Machine>, stopping: Bool) -> CheckRequest<Machine> {
             CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
-                deadlock: stopping && Machine._checksStopping ? .satisfied : nil, view: view, fairness: fairness,
+                deadlock: stopping && Machine._checksStopping ? .satisfied : nil, fairness: fairness,
                 starts: { _ in .init(states: try initialMachines(), failures: []) })
         }
         let whole = request(claims, stopping: true)
         let initial = try whole.initialMachines()
         var report: CheckReport
-        // A view already decides which states are the same, so a check with one swaps nothing.
-        if !recovering, view == nil,
+        if !recovering,
            var swapped = try SwappedCheck(initial: initial, claims: claims, maximumStates: maximumStates,
                                           request: request) {
-            report = try swapped.report { rest, stopping in
-                try linkedReport(request(rest, stopping: stopping), initial: initial, claims: rest,
-                                 maximumStates: maximumStates, recovering: false)
-            } ?? linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates, recovering: false)
+            report = try swapped.report()
+                ?? linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates, recovering: false)
             report.swapsUnavailable = swapped.unavailable
         } else {
             report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,
@@ -168,7 +164,7 @@ private func linkedReport<Machine: StateMachine>(
     }
 }
 
-/// `view:` or `fairness:` named a property of the model that is not a `@StateView` or a `@Fairness` group.
+/// `fairness:` named a property of the model that is not a `@Fairness` group.
 struct PropertySelectionError: Error, CustomStringConvertible {
     let description: String
 
@@ -183,7 +179,7 @@ struct PropertySelectionError: Error, CustomStringConvertible {
 /// child, only after the first one crashed, so it is written to be plain rather than fast.
 @_documentation(visibility: internal)
 public func _runTracedCheckInChild<Machine: StateMachine>(
-    named model: String, claims selection: [String], failing: [String], view: String?, fairness: String?,
+    named model: String, claims selection: [String], failing: [String], fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {

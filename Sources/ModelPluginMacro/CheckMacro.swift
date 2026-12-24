@@ -26,7 +26,6 @@ public struct CheckMacro: ExpressionMacro {
         var configuration = ""
         var claims: [String] = []
         var failing: [String] = []
-        var view = "nil"
         var fairness = "nil"
         // `defaultCheckStateLimit`, the default of the macro declarations: the report names the limit the check ran with.
         // The plugin does not link SwiftTLA, so CheckMacroExpansionTests keeps this literal equal to it.
@@ -39,14 +38,13 @@ public struct CheckMacro: ExpressionMacro {
             case "configuration": configuration = "configuration: " + argument.expression.trimmedDescription
             case "claims": claims.append(try claimName(argument.expression, model: model))
             case "failing": failing.append(try claimName(argument.expression, model: model))
-            case "view": view = StringLiteralExprSyntax(content: try propertyName(argument.expression, of: "view")).description
             case "fairness":
                 fairness = StringLiteralExprSyntax(content: try propertyName(argument.expression, of: "fairness")).description
             case "maximumStates": limit = argument.expression.trimmedDescription
             case "copies": configuration = "copies: " + (try copyBounds(argument.expression))
             default:
-                throw CheckMacroError("`#check` takes the model, then `configuration:`, `claims:`, `failing:`, `view:`, "
-                    + "`fairness:`, `maximumStates:` and `copies:`.")
+                throw CheckMacroError("`#check` takes the model, then `configuration:`, `claims:`, `failing:`, `fairness:`, "
+                    + "`maximumStates:` and `copies:`.")
             }
         }
         func literals(_ names: [String]) -> String {
@@ -55,7 +53,7 @@ public struct CheckMacro: ExpressionMacro {
         let name = StringLiteralExprSyntax(content: model).description
         let unsupportedSite = "named: \(name), " + location(of: node, in: context)
         let site = "named: \(name), failing: \(literals(failing)), maximumStates: \(limit), location: .init(\(location(of: node, in: context)))"
-        let child = "named: \(name), claims: \(literals(claims)), failing: \(literals(failing)), view: \(view), "
+        let child = "named: \(name), claims: \(literals(claims)), failing: \(literals(failing)), "
             + "fairness: \(fairness), maximumStates: \(limit), "
             + "{ try \(model).Machine.initialMachines(\(configuration)) }"
         // `.failure` matches every nonzero exit code and every signal. The child exits nonzero even when the model
@@ -104,21 +102,33 @@ public struct CheckMacro: ExpressionMacro {
         throw CheckMacroError("Name a claim as `\\.property`, or a `@Temporal func` as `\(model).method`.")
     }
 
-    /// `[\.devices: 3]` as `["devices": 3]`: the child process names the property by its Swift name.
+    /// `[\.devices: 3]` as `["devices": 3]`: the child process names the property by its path from the model, without
+    /// the `$` of a linked member's door, so `[\.$kitchen.cooks: 2]` is `["kitchen.cooks": 2]`. Swift has already
+    /// checked the key path, so a wrong one is a compile error; the child reports a property that holds no copies.
     private static func copyBounds(_ expression: ExprSyntax) throws -> String {
         guard let dictionary = expression.as(DictionaryExprSyntax.self),
               let elements = dictionary.content.as(DictionaryElementListSyntax.self) else {
             throw CheckMacroError("Bound each copies property by a key path, as in `copies: [\\.devices: 3]`.")
         }
         let bounds = try elements.map { element in
-            let name = try propertyName(element.key, of: "copies")
-            let role = name.hasPrefix("$") ? String(name.dropFirst()) : name
-            return StringLiteralExprSyntax(content: role).description + ": " + element.value.trimmedDescription
+            let path = try propertyPath(element.key).map { $0.hasPrefix("$") ? String($0.dropFirst()) : $0 }
+            return StringLiteralExprSyntax(content: path.joined(separator: ".")).description + ": " + element.value.trimmedDescription
         }
         return "[" + bounds.joined(separator: ", ") + "]"
     }
 
-    /// The Swift name of the `@StateView` or `@Fairness` property `expression` names: `\.byParity` is `byParity`.
+    /// The property names of a key path through members, `\.kitchen.cooks` as `["kitchen", "cooks"]`.
+    private static func propertyPath(_ expression: ExprSyntax) throws -> [String] {
+        let names = expression.as(KeyPathExprSyntax.self)?.components.map {
+            $0.component.as(KeyPathPropertyComponentSyntax.self)?.declName
+        } ?? []
+        guard !names.isEmpty, names.allSatisfy({ $0 != nil && $0?.argumentNames == nil }) else {
+            throw CheckMacroError("Name the copies by a key path through the members, as in `\\.devices` or `\\.kitchen.cooks`.")
+        }
+        return names.compactMap { $0?.baseName.text }
+    }
+
+    /// The Swift name of the `@Fairness` property `expression` names: `\.byParity` is `byParity`.
     private static func propertyName(_ expression: ExprSyntax, of argument: String) throws -> String {
         guard let keyPath = expression.as(KeyPathExprSyntax.self), keyPath.components.count == 1,
               let name = keyPath.components.first?.component.as(KeyPathPropertyComponentSyntax.self)?.declName,

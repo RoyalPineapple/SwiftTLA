@@ -16,8 +16,15 @@ extension Gate {
         package var inPlaceSteps: Set<String> {
             guard let model else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
+            // A model with outputs starts each step by emptying the step's requests. That slot is the machine's, not
+            // the author's struct's, so a refusal after it still leaves the struct unchanged.
+            let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
+            func authored(_ body: [Stmt]) -> [Stmt] {
+                guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
+                return Array(body.dropFirst())
+            }
             return Set(methods.compactMap { name, actions in
-                actions.allSatisfy { StmtReader.canRunInPlace($0.body) } ? name : nil
+                actions.allSatisfy { StmtReader.canRunInPlace(authored($0.body)) } ? name : nil
             })
         }
 
@@ -32,6 +39,8 @@ extension Gate {
         /// Header spellings for the async twins, even when a step body refers to a sibling.
         package let stepResults: [String: StepResult]
         package let implicitSteps: [String: FunctionDeclSyntax]
+        /// The steps written for service calls, as the machine runs them: they ask the app's gateway on an actor.
+        package var serviceSteps: [String: FunctionDeclSyntax] = [:]
         package let assertionMethods: [FunctionDeclSyntax]
         package let linkedCalls: [String: LinkedAwaitSyntax]
         package let diagnostics: [SwiftDiagnostics.Diagnostic]
@@ -47,10 +56,12 @@ extension Gate {
         /// declaration ordinals and storage layout.
         package func forOwnPart(_ view: StructDeclSyntax) throws(HeaderError) -> Self? {
             guard header?.processes.isEmpty == false else { return nil }
-            return Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], processes: processes, receivers: receivers,
+            var own = Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], processes: processes, receivers: receivers,
                 procedureNames: procedureNames,
                 stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
+            own.serviceSteps = serviceSteps
+            return own
         }
     }
 
@@ -84,11 +95,13 @@ extension Gate {
         let definite = zip(reader.refusals, unresolved).filter { refusal, issue in
             refusal.definite && inStep(issue.node) && !declaresMember(issue.node.trimmedDescription, in: declaration)
         }.map(\.1)
-        return .init(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
+        var checked = DeclarationResult(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
             processes: reader.resolvedProcesses, receivers: receivers, procedureNames: reader.procedureNames,
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
             assertionMethods: reader.assertionMethods, linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, undeclared: definite)
+        checked.serviceSteps = reader.serviceSteps
+        return checked
     }
 
     private static func inStep(_ node: Syntax) -> Bool {

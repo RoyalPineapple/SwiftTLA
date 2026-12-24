@@ -1,5 +1,4 @@
 import Foundation
-import Crypto
 
 /// A blocking, inspection-ready compiler failure.
 public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConvertible {

@@ -353,8 +353,14 @@ struct ClaimResolution {
             }
         }
         public static func makeMachine() throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution)
         }
         public static func makeMachine(_ initial: State) throws -> Self {
@@ -846,6 +852,12 @@ struct ClaimResolution {
             (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_3: [])), Self._effectObservations(in: _execution))
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ClaimResolution {
             try Self._authoredModel(_execution)
@@ -918,7 +930,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("0a6963a3b0032b67a0573633cbbe05c2cc4732d447391d3c57d1055d7d62a43c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8b7ed91401d3f6e6d282da16076a203e99040b3a52d17856d43747c725bf61f6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

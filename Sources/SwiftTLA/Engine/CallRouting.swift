@@ -137,6 +137,10 @@ struct CallRouting {
         }
     }
 
+    private static func _swiftTLAMembersMakeNoServiceCalls() {
+        _ = CallSlot._SwiftTLAHoldable.self
+    }
+
     public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
         public typealias State = CallRouting.State
         public typealias Action = CallRouting.Action
@@ -326,8 +330,14 @@ struct CallRouting {
             }
         }
         public static func makeMachine() throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution)
         }
         public static func makeMachine(_ initial: State) throws -> Self {
@@ -802,6 +812,12 @@ struct CallRouting {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(inbox: [], reply: _execution.state.reply, winner: _execution.state.winner, replaced: _execution.state.replaced)))
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> CallRouting {
             try Self._authoredModel(_execution)
@@ -1347,6 +1363,8 @@ struct CallRouting {
                 try _models.stored(1, as: CallSlot.Machine.self, _model.`_first`),
                 try _models.stored(2, as: CallSlot.Machine.self, _model.`_second`)]
         }
+
+
     }
 
     init() {
@@ -1369,7 +1387,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("afbf76b8900f83ce1a74e1e7975e5815b5fba7a31b6a7a9bccfd9b01fb3fe9c6", _build, [CallSlot.self, CallSlot.self])
+        return ("b7feb20d4665ef444ac398a5c368ba48ba116d87508db7a8db2e8e1de4d2bbaa", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -511,8 +511,14 @@ package struct WitnessSelection {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1012,6 +1018,12 @@ package struct WitnessSelection {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            self
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> WitnessSelection {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1113,7 +1125,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("9c53c954896e13e992ca2adacfa8285994f0469480d2e94155524f67e26676af", _build, [])
+        return ("a93d0f8a3acc1d2b474340044cf9c3ed0486b0942572c56ae59cb62a5da1e27f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

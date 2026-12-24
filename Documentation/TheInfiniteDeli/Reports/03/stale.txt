@@ -1,36 +1,41 @@
-StaleTill violated inventory.neverOversold.
+StaleDeli violated kitchen.neverOversold.
 
 Checked
-  Claims: NoQueueOverfill undetermined, NoUnacceptedMessage undetermined, everyBuzzerComesBack undetermined, inventory.neverOversold violated, kitchen.firstInFirstOut undetermined, rackIsTheFreeBuzzers undetermined, rightSandwich undetermined
+  Claims: NoQueueOverfill undetermined, NoUnacceptedMessage undetermined, everyBuzzerComesBack undetermined, kitchen.NoQueueOverfill undetermined, kitchen.NoUnacceptedMessage undetermined, kitchen.everySlipIsCalled undetermined, kitchen.firstInFirstOut undetermined, kitchen.neverOversold violated, noBuzzerTwice undetermined, rightSandwich undetermined
   Left out: none
   Constraints: none
-  Fairness: weak deliver_inventory_outputs, weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak deliver_self__send_inventory, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak self.pickup(4), weak self.pickup(5), weak kitchen.prepare or call, weak inventory.restock
+  Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak kitchen.deliver_van_outputs, weak kitchen.deliver_self__send_van, weak kitchen.self.prepare or call, weak kitchen.van.arrive, weak kitchen.van.serveAnother
   State limit: 1000000
 
 Linked members
-  kitchen · 0 local states · 0 interactions · from inventory.hear · to receive · capacity 5 · concrete (selected evidence requires concrete states)
-  inventory · 0 local states · 0 interactions · from self.order · to hear · capacity 5 · concrete (selected evidence requires concrete states)
+  kitchen.van · 0 local states · 0 interactions · from self.accept · to unload · capacity 1 · concrete (selected evidence requires concrete states)
+  kitchen · 0 local states · 0 interactions · from counter.kitchen · to kitchenSaid · capacity 5 · concrete (selected evidence requires concrete states)
 
 Reached
-  Distinct states: 11
-  Transitions: 12
-  Depth: 5
+  Distinct states: 19
+  Transitions: 25
+  Depth: 7
 
 Trace
-  0. start: inventory.inputs waiting: [], inventory.onHand: [blt: 1, grilledCheese: 1, reuben: 1, hotDog: 1], inventory.outputs waiting: [], kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.tickets: [], self.buzzers: [one: onRack, two: onRack, three: onRack, four: onRack, five: onRack], self.rack: [one, two, three, four, five], self.soldOut: [], self.toGoWindow: []
+  0. start: counter.self.offMenu: [], counter.self.rack: [one, two, three], counter.self.toGoWindow: [], kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.self.grill: empty, kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 2, hotDog: 2], kitchen.self.rail: [], kitchen.self.vanCalled: false, kitchen.van.called: false, kitchen.van.inputs waiting: [], kitchen.van.outputs waiting: [], kitchen.van.stopsMade: 0
      in flight: none
-  1. self.order(item: reuben) (Chapter03/StaleTill.swift:69:5): inventory.inputs waiting: [] → [take(number: one, item: reuben)], self.buzzers: [one: onRack, two: onRack, three: onRack, four: onRack, five: onRack] → [one: out(ordered: reuben), two: onRack, three: onRack, four: onRack, five: onRack], self.rack: [one, two, three, four, five] → [two, three, four, five]
-     queued self.take(number: one, item: reuben) → inventory
-     in flight: self.take(number: one, item: reuben) → inventory
-  2. self.order(item: reuben) (Chapter03/StaleTill.swift:69:5): inventory.inputs waiting: [take(number: one, item: reuben)] → [take(number: one, item: reuben), take(number: two, item: reuben)], self.buzzers: [one: out(ordered: reuben), two: onRack, three: onRack, four: onRack, five: onRack] → [one: out(ordered: reuben), two: out(ordered: reuben), three: onRack, four: onRack, five: onRack], self.rack: [two, three, four, five] → [three, four, five]
-     queued self.take(number: two, item: reuben) → inventory
-     in flight: self.take(number: one, item: reuben) → inventory, self.take(number: two, item: reuben) → inventory
-  3. deliver to inventory.take (Chapter03/StaleTill.swift:16:5): inventory.inputs waiting: [take(number: one, item: reuben), take(number: two, item: reuben)] → [take(number: two, item: reuben)], inventory.onHand: [blt: 1, grilledCheese: 1, reuben: 1, hotDog: 1] → [blt: 1, grilledCheese: 1, reuben: 0, hotDog: 1], inventory.outputs waiting: [] → [taken(number: one, item: reuben), ranOut(item: reuben)]
-     delivered self.take(number: one, item: reuben) → inventory
-     queued inventory.taken(number: one, item: reuben) → self
-     queued inventory.ranOut(item: reuben) → self
-     in flight: inventory.taken(number: one, item: reuben) → self, inventory.ranOut(item: reuben) → self, self.take(number: two, item: reuben) → inventory
-  4. deliver to inventory.take (Chapter03/StaleTill.swift:16:5): inventory.inputs waiting: [take(number: two, item: reuben)] → [], inventory.onHand: [blt: 1, grilledCheese: 1, reuben: 0, hotDog: 1] → [blt: 1, grilledCheese: 1, reuben: -1, hotDog: 1], inventory.outputs waiting: [taken(number: one, item: reuben), ranOut(item: reuben)] → [taken(number: one, item: reuben), ranOut(item: reuben), taken(number: two, item: reuben)]
-     delivered self.take(number: two, item: reuben) → inventory
-     queued inventory.taken(number: two, item: reuben) → self
-     in flight: inventory.taken(number: one, item: reuben) → self, inventory.ranOut(item: reuben) → self, inventory.taken(number: two, item: reuben) → self
+  1. self.order(item: reuben) (Chapter03/StaleDeli.swift:177:5) → handle self.counterSaid (Chapter03/StaleDeli.swift:197:5) for counter.buzzer(number: one) → self: counter.self.rack: [one, two, three] → [two, three], kitchen.inputs waiting: [] → [accept(number: one, item: reuben)]
+     queued self.accept(number: one, item: reuben) → kitchen
+     in flight: self.accept(number: one, item: reuben) → kitchen
+  2. self.order(item: reuben) (Chapter03/StaleDeli.swift:177:5) → handle self.counterSaid (Chapter03/StaleDeli.swift:197:5) for counter.buzzer(number: two) → self: counter.self.rack: [two, three] → [three], kitchen.inputs waiting: [accept(number: one, item: reuben)] → [accept(number: one, item: reuben), accept(number: two, item: reuben)]
+     queued self.accept(number: two, item: reuben) → kitchen
+     in flight: self.accept(number: one, item: reuben) → kitchen, self.accept(number: two, item: reuben) → kitchen
+  3. self.order(item: reuben) (Chapter03/StaleDeli.swift:177:5) → handle self.counterSaid (Chapter03/StaleDeli.swift:197:5) for counter.buzzer(number: three) → self: counter.self.rack: [three] → [], kitchen.inputs waiting: [accept(number: one, item: reuben), accept(number: two, item: reuben)] → [accept(number: one, item: reuben), accept(number: two, item: reuben), accept(number: three, item: reuben)]
+     queued self.accept(number: three, item: reuben) → kitchen
+     in flight: self.accept(number: one, item: reuben) → kitchen, self.accept(number: two, item: reuben) → kitchen, self.accept(number: three, item: reuben) → kitchen
+  4. deliver to kitchen.accept(number: one, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: one, item: reuben), accept(number: two, item: reuben), accept(number: three, item: reuben)] → [accept(number: two, item: reuben), accept(number: three, item: reuben)], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 2, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: 1, hotDog: 2], kitchen.self.rail: [] → [Slip(number: one, item: reuben)]
+     delivered self.accept(number: one, item: reuben) → kitchen
+     in flight: self.accept(number: two, item: reuben) → kitchen, self.accept(number: three, item: reuben) → kitchen
+  5. deliver to kitchen.accept(number: two, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: two, item: reuben), accept(number: three, item: reuben)] → [accept(number: three, item: reuben)], kitchen.outputs waiting: [] → [offMenu(item: reuben)], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 1, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2], kitchen.self.rail: [Slip(number: one, item: reuben)] → [Slip(number: one, item: reuben), Slip(number: two, item: reuben)], kitchen.self.vanCalled: false → true, kitchen.van.inputs waiting: [] → [call]
+     delivered self.accept(number: two, item: reuben) → kitchen
+     queued kitchen.call → kitchen.van
+     queued kitchen.offMenu(item: reuben) → self
+     in flight: kitchen.call → kitchen.van, kitchen.offMenu(item: reuben) → self, self.accept(number: three, item: reuben) → kitchen
+  6. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [Slip(number: one, item: reuben), Slip(number: two, item: reuben)] → [Slip(number: one, item: reuben), Slip(number: two, item: reuben), Slip(number: three, item: reuben)]
+     delivered self.accept(number: three, item: reuben) → kitchen
+     in flight: kitchen.call → kitchen.van, kitchen.offMenu(item: reuben) → self

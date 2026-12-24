@@ -220,6 +220,41 @@ package enum ModelSourceCompiler {
         return arms
     }
 
+    /// The methods of `declaration` that make no request (`AuthoredStruct.quietSteps`): no method of the struct that the
+    /// method's body names, directly or through other methods, says `outputs`, the method itself included. Methods that
+    /// share a name count as one. A struct that holds a member has none: a call of the member can make a request.
+    static func quietMethods(of declaration: some DeclGroupSyntax) -> Set<String> {
+        let members = declaration.memberBlock.members
+        let holdsMember = members.contains { item in
+            item.decl.as(VariableDeclSyntax.self)?.attributes.contains { attribute in
+                guard let name = attribute.as(AttributeSyntax.self)?.attributeName.trimmedDescription else { return false }
+                return name == "Owned" || name == "Linked"
+            } == true
+        }
+        guard !holdsMember else { return [] }
+        let methods = Dictionary(grouping: members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }) { $0.name.text }
+        // For each method name: whether a body under it says `outputs`, and the struct's methods its bodies name.
+        var speaks: Set<String> = [], calls: [String: Set<String>] = [:]
+        for (name, bodies) in methods {
+            for function in bodies {
+                guard let body = function.body else { speaks.insert(name); continue }
+                for token in body.tokens(viewMode: .sourceAccurate) {
+                    guard case .identifier(let text) = token.tokenKind else { continue }
+                    if text == "outputs" { speaks.insert(name) }
+                    if methods[text] != nil { calls[name, default: []].insert(text) }
+                }
+            }
+        }
+        // A method is quiet when no method it reaches, itself included, says `outputs`.
+        return Set(methods.keys.filter { name in
+            var reached: Set<String> = [name], pending = [name]
+            while let next = pending.popLast() {
+                for callee in calls[next] ?? [] where reached.insert(callee).inserted { pending.append(callee) }
+            }
+            return reached.isDisjoint(with: speaks)
+        })
+    }
+
     /// The facts the generated Swift takes from the model's source, all read from the parse.
     private static func surface(
         of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>,
@@ -249,6 +284,7 @@ package enum ModelSourceCompiler {
         }
         surface.authoredStruct = authored.generatedMachineFacts
         surface.authoredStruct?.inPlaceSteps = inPlaceSteps.intersection(authored.actions.map(\.function.name.sourceIdentifierName))
+        surface.authoredStruct?.quietSteps = quietMethods(of: declaration)
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {
             if let syntax = field.annotatedType, let authored = try? resolver.authoredSwiftType(for: syntax) {

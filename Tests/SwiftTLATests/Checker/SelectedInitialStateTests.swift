@@ -8,7 +8,8 @@ struct SelectedInitialStateTests {
         typealias Machine = FiniteSetInitialStateModel.Machine
         #expect(try Machine.makeMachine(.init(value: 2)).state.value == 2)
         #expect(throws: GeneratedMachineError.invalidInitialState) { try Machine.makeMachine(.init(value: 4)) }
-        #expect(throws: GeneratedMachineError.ambiguousInitialState) { try Machine.makeMachine() }
+        // With no start given, the machine starts from one of the starts the check takes.
+        #expect([1, 2, 3].contains(try Machine.makeMachine().state.value))
         let scenario = CheckRequest<Machine>("allStarts", checking: [.TypeOK])
         let initial = try scenario.initialMachines()
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 3)

@@ -697,8 +697,14 @@ package struct CandidateIndex {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1389,6 +1395,12 @@ package struct CandidateIndex {
             (self, [])
         }
 
+
+
+        @_documentation(visibility: internal)
+        public func _systemReleased() -> Self {
+            Self(execution: Snapshot(state: State(phase: _execution.state.phase, consumed: _execution.state.consumed, kept: [], slots: [], position: _execution.state.position, rebuilding: _execution.state.rebuilding)), configuration: configuration)
+        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> CandidateIndex {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1572,7 +1584,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("898451217be0dccbd037473e579eca0a5e63ea4bacb6c3eae6a5fc81582c43e1", _build, [])
+        return ("d9a29e42e65bc1d71c29f8467cc703dfbea78b53aac1e653ee2c775f60348125", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
