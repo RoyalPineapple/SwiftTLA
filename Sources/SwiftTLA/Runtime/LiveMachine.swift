@@ -107,11 +107,16 @@ struct MachineRun<Machine: LiveMachine> {
     }
 
     /// The outcomes of the inside step `number`, one list for each member, without the turns that are no step
-    /// (`SystemScheduling.isMove`): a turn that waits with `.pending` changes nothing and says nothing.
+    /// (`SystemScheduling.isMove`): a turn that waits with `.pending` changes nothing and says nothing. A turn that
+    /// read a service's answer has heard from outside, and taking it uses the answer up, so it is a step.
     static func moves(of machine: Machine, step number: Int) throws -> [[Outcome]] {
         let before = machine.snapshot
-        return try machine._liveMemberOutcomes(number).map { outcomes in
-            outcomes.filter { SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: !$0.requests.isEmpty) }
+        let members = try machine._liveMemberOutcomes(number)
+        let heard = ServiceCalls.current?.readAnswer(number) ?? false
+        return members.map { outcomes in
+            outcomes.filter {
+                SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: heard || !$0.requests.isEmpty)
+            }
         }
     }
 

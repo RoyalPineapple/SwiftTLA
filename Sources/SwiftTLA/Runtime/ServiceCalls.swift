@@ -82,6 +82,11 @@ final class ServiceCalls: Sendable {
         state.withLock { $0.reading = number }
     }
 
+    /// Whether working out inside step `number` read an answer.
+    func readAnswer(_ number: Int) -> Bool {
+        state.withLock { !($0.read[number] ?? []).isEmpty }
+    }
+
     /// Inside step `number` was taken: the answers it read are used up, and its process has moved on.
     func taken(_ number: Int) {
         state.withLock { state in

@@ -16,7 +16,7 @@ struct SettleCheckTests {
         #expect(path.map(\.machine.state.turn) == [0, 0, 1, 2, 0])
     }
 
-    @Test("A model that takes no input is left alone, though its process runs for ever")
+    @Test("A model with no input is left alone, though its process runs for ever")
     func spinnerTakesNoInput() throws {
         let start = try Spinner.Machine.makeMachine()
         guard case .takesNoInput = try Spinner.Machine._checkSettling(from: [start], maximumStates: 100)
@@ -62,5 +62,26 @@ struct SettleCheckTests {
         #expect(longest == 1)
         try machine.send(.offer)
         #expect(machine.state.taken)
+    }
+
+    @Test("A member that waits with a turn that changes nothing keeps no one busy: its holder takes its input")
+    func heldWaiterTakesInput() throws {
+        var machine = try WaiterHost.Machine.makeMachine()
+        guard case .settles = try WaiterHost.Machine._checkSettling(from: [machine], maximumStates: 100)
+        else { Issue.record("WaiterHost did not settle"); return }
+        try machine.send(.poke)  // Throws when the waiting member keeps the holder busy.
+    }
+
+    @Test("An input that adds copies starts a new run: the round robin keeps each turn fair within it")
+    func copiesAddedByInput() throws {
+        var pools = MemberIDPools()
+        pools.sizes[ObjectIdentifier(CopyTicker.self)] = 2
+        let room = try TickerRoom.Machine.makeMachine()
+        let verdict = try MemberIDPools.$current.withValue(pools) {
+            try TickerRoom.Machine._checkSettling(from: [room], maximumStates: 5_000)
+        }
+        if case .runsForever = verdict { Issue.record("The ticker copies were judged to run for ever") }
+        var app = room
+        try MemberIDPools.$current.withValue(pools) { try app.send(.add(id: MemberID<CopyTicker>.pool(2)[0])) }
     }
 }

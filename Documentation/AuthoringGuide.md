@@ -734,7 +734,7 @@ Rules
 - `view: \.v` searches by a `@StateView`: two states with the same view count as one. The result covers only the states the view keeps, so it is not a proof about the rest.
 - `fairness: \.g` assumes a `@Fairness` group instead of the model's own fairness.
 - `#check` returns the full report: the outcome (`.held`, `.violated(claim)`, `.stopped`, `.neverIdle`, `.runsPastGuard`, `.crashed`, `.stateLimitReached` or `.undetermined`), each claim’s result, the counts (`distinctStates`, `transitions`, `depth`), the trace to a finding as numbered steps (each step’s action, its arguments and the state after it), and the witnesses that reach each `@Reachable` claim. A test asserts on the report with `#expect`. A finding already fails the test; the report still comes back.
-- `.neverIdle` means a model with an input can keep taking its own steps after an input forever, so its `send` would never return. The trace ends in the steps that repeat.
+- `.neverIdle` means a model with an input can keep taking its own steps forever, after an input or from its start, so its `send` may never return (a step that picks at random may leave the loop by chance). The trace ends in the steps that repeat.
 - `.runsPastGuard` means every run stops, but one takes more than 100,000 steps after an input, and a running model stops there.
 - The outcome says what you actually know: **held** (every reachable state seen, every checked claim true), **state limit reached** (bounded, so not a proof), or a finding with its trace, which you can replay through the same `send` your app uses.
 - An expected failure is still a failure in the report. Name it in `failing:`, or wrap the check in `withKnownIssue`; either way the test notes that you saw it coming.

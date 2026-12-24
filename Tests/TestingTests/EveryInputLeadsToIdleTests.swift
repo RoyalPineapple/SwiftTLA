@@ -49,4 +49,38 @@ struct EveryInputLeadsToIdleTests {
         #expect(report.outcome == .held)
         #expect(report.longestRun == nil)
     }
+
+    @Test("A model with an input whose process runs from its start is a finding: its actor never finishes starting")
+    func runsFromStart() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(StartPump.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("StartPump never goes idle") }
+        }
+        #expect(try #require(report).outcome == .neverIdle)
+    }
+
+    /// Answers `false` once, then `true`.
+    struct ReadySecondTime: ServicePoll.Probe {
+        let calls = Calls()
+        func ready() async -> Bool { await calls.next() > 1 }
+    }
+
+    actor Calls {
+        var count = 0
+        func next() -> Int {
+            count += 1
+            return count
+        }
+    }
+
+    @Test("A turn that reads a service's answer is a step even when it changes nothing: the process asks again")
+    func pollAsksAgain() async throws {
+        let probe = ReadySecondTime()
+        let actor = try await ServicePoll.Machine.Actor(services: probe)
+        for _ in 0..<2_000 where try await actor.model.marks == 0 { await Task.yield() }
+        #expect(try await actor.model.marks == 1)
+        #expect(await probe.calls.count >= 2)
+    }
 }

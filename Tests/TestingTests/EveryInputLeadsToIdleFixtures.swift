@@ -87,3 +87,52 @@ struct CoinFlipper {
         ticks = 1
     }
 }
+
+/// A pump with an input whose process runs from its start: its actor never finishes the run it takes when it is made.
+@TLAModel
+struct StartPump {
+    private(set) var strokes = 0
+
+    @Action mutating func reset() throws {
+        strokes = 0
+    }
+
+    @Process private static func run() async throws {
+        while true { try await stroke() }
+    }
+
+    @Step private mutating func stroke() {
+        strokes = strokes == 2 ? 0 : strokes + 1
+    }
+}
+
+/// A poll whose `false` answer changes nothing: the turn that reads it still uses the answer up, so the process asks
+/// again.
+@TLAModel
+struct ServicePoll {
+    protocol Probe: Sendable {
+        func ready() async -> Bool
+    }
+
+    @Service @Fair var probe: any Probe
+    private(set) var marks = 0
+
+    @Action mutating func clear() throws {
+        try #when(marks > 0)
+        marks = 0
+    }
+
+    @Process private mutating func run() async throws {
+        while true {
+            if await probe.ready() {
+                try await mark()
+            }
+        }
+    }
+
+    @Step private mutating func mark() {
+        marks = marks == 0 ? 1 : 0
+    }
+
+    @Temporal var eventuallyMarked: TemporalProperty { .eventually(marks == 1) }
+}

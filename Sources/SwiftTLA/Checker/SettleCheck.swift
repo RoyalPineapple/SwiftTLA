@@ -4,8 +4,9 @@
 // (`MachineRun.run`). A model whose inside steps can go on forever never gives `send` back. This check walks the
 // states the running model reaches, with the run's own entries: inside steps through `MachineRun.moves`, the
 // steps `MachineRun` takes, and inputs only where the model's own actor would take one, when none of its inside steps
-// can run. It looks for a cycle of inside steps that the run could follow for ever. The running model never reads
-// `@Constraint` or `@ActionConstraint`, so this search does not either.
+// can run. It looks for a cycle of inside steps that the run could follow for ever. Like every claim, it holds within
+// the model's `@Constraint` and `@ActionConstraint`. But the running model never reads them: an inside step that leaves
+// them takes a run out of the checked scope, so the claim is then undecided, not held.
 //
 // The run takes inside steps round robin, so it never leaves one waiting for ever while it can run: weak fairness for
 // each turn of each member. A cycle the round robin would leave is no finding. A cycle where every turn that can run
@@ -33,11 +34,12 @@ public enum _SettleVerdict<Machine: LiveMachine> {
     case runsPastGuard(path: [(action: Machine.Action?, machine: Machine)], steps: Int, guard: Int)
     /// The running model reaches more than `maximumStates` states, so the check did not finish.
     case stateLimitReached
-    /// Every run stops, but the inside steps have a cycle that the round robin leaves, so the check has no bound to
-    /// compare with the step guard.
+    /// The check cannot decide: the inside steps have a cycle that the round robin leaves, so there is no bound to
+    /// compare with the step guard, or a run leaves the model's constraints, where the check did not look.
     case noBound
-    /// No state the running model reaches takes an input, so no `send` is ever under way: a model of a process that
-    /// runs for ever on its own, which the claim leaves alone.
+    /// The model has no input, so no `send` to hang: a model of a process that runs for ever on its own, which the
+    /// claim leaves alone. A model with members has none when it declares none; a model without members, when no
+    /// state it reaches has one.
     case takesNoInput
 }
 
@@ -46,10 +48,16 @@ extension LiveMachine {
     /// model's: their actors would run for ever too.
     @_documentation(visibility: internal)
     public static func _checkSettling(from starts: [Self], maximumStates: Int) throws -> _SettleVerdict<Self> {
+        // A model with an input runs from its start too, when its actor is made, even if no input is ever taken.
+        let system = Self.self as? any ScheduledSystem.Type
+        if let system, !system.declaresInput { return .takesNoInput }
         var search = SettleSearch<Self>()
         guard try search.explore(starts, maximumStates: maximumStates) else { return .stateLimitReached }
-        guard search.takesInput else { return .takesNoInput }
-        return try search.verdict()
+        if system == nil, !search.hasInput { return .takesNoInput }
+        let verdict = try search.verdict()
+        // A run that leaves the constraints may go on for ever where the check did not look.
+        if search.leavesScope, case .settles = verdict { return .noBound }
+        return verdict
     }
 }
 
@@ -63,8 +71,9 @@ struct SettleSearch<Machine: LiveMachine> {
     }
 
     private(set) var machines: [Machine] = []
-    /// Whether some reached state takes an input.
-    private(set) var takesInput = false
+    /// Whether some reached state has an input, whether or not the model's actor would take it there: a model
+    /// without members names its inputs and its inside steps with one `Action`, so the search tells them apart here.
+    private(set) var hasInput = false
     private var numbers: [Machine.Snapshot: Int] = [:]
     /// For each state, its edges, inside steps first.
     private var edges: [[Edge]] = []
@@ -74,17 +83,26 @@ struct SettleSearch<Machine: LiveMachine> {
     private var parent: [(state: Int, edge: Int)?] = []
     /// Each turn of each member, as (inside step number, member), numbered in the order the search met them.
     private var turns: [SettleTurn: Int] = [:]
-    /// The number of turns in each state, while it is the same in every state: nil once it changed.
-    private var turnCount: Int??
+    /// Whether an inside step leaves the constraints: a run then goes on outside the checked scope.
+    private(set) var leavesScope = false
+    /// For each state, how many turns it has.
+    private var turnCounts: [Int] = []
 
     /// Explores every state the running model reaches from `starts`. False when there are more than `maximumStates`.
     mutating func explore(_ starts: [Machine], maximumStates: Int) throws -> Bool {
-        for start in starts where numbers[start.snapshot] == nil { add(start, from: nil) }
+        for start in starts where try numbers[start.snapshot] == nil && start.satisfiesStateConstraint() {
+            add(start, from: nil)
+        }
         var next = 0
         while next < machines.count {
             guard machines.count <= maximumStates else { return false }
             let machine = machines[next]
             defer { next += 1 }
+            var context = CheckingContext(registers: try machine.initialCheckingRegisters())
+            /// Whether `successor` is inside the constraints, as the check's own search decides it.
+            func admitted(_ successor: Machine) throws -> Bool {
+                try machine.satisfiesActionConstraint(to: successor, checking: &context) && successor.satisfiesStateConstraint()
+            }
             // The steps another actor takes, or that answer the model's own requests, do not keep its actor busy, as the
             // system machine decides it.
             let elsewhere = (machine as? any ScheduledSystem)?.layout.exempt
@@ -101,21 +119,26 @@ struct SettleSearch<Machine: LiveMachine> {
                     if !elsewhere.contains(step) { ownBusy = true }
                     for outcome in outcomes {
                         inside.insert(outcome.machine.snapshot)
+                        guard try admitted(outcome.machine) else {
+                            leavesScope = true
+                            continue
+                        }
                         connect(next, to: outcome.machine, turn: turn)
                     }
                 }
             }
-            switch turnCount {
-            case nil: turnCount = .some(count)
-            case let known?? where known != count: turnCount = .some(nil)
-            default: break
-            }
+            turnCounts.append(count)
+            // Every other step of the checker's is an input, or a step a linked member's actor takes. A step back to
+            // the same state is a turn that is no step (`SystemScheduling.isMove`), or an input that changes nothing:
+            // neither starts a run.
+            let inputs = try machine.successors().map(\.machine)
+                .filter { !inside.contains($0.snapshot) && $0.snapshot != machine.snapshot }
+            if !inputs.isEmpty { hasInput = true }
             // The model's actor takes an input only between two runs: when none of its own inside steps can run.
-            // Then every other step of the checker's is an input, or a step a linked member's actor takes.
             guard !ownBusy else { continue }
-            for (_, successor) in try machine.successors() where !inside.contains(successor.snapshot) {
-                connect(next, to: successor, turn: nil)
-                takesInput = true
+            // An input outside the constraints is outside the check, as for every claim.
+            for successor in inputs {
+                if try admitted(successor) { connect(next, to: successor, turn: nil) }
             }
         }
         return machines.count <= maximumStates
@@ -155,9 +178,10 @@ struct SettleSearch<Machine: LiveMachine> {
             }
         }
         // A turn that runs counts as progress even when it changes no field: the run takes it again and again. While
-        // the turns keep their places, each is weakly fair; once their number changes, the run only keeps taking
-        // some turn, so the one condition is "an inside step can run".
-        let steady = turnCount.map { $0 != nil } ?? true
+        // the turns keep their places, each is weakly fair; once their number changes during a run, the run only
+        // keeps taking some turn, so the one condition is "an inside step can run". An input that changes the number
+        // starts a new run, which starts the round robin again.
+        let steady = transitions.values.joined().allSatisfy { turnCounts[$0.source] == turnCounts[$0.target] }
         let liveness = LivenessChecker<Int, Int, Int>(
             states: Set(states), transitions: transitions,
             fairness: steady ? (0..<turns.count).map { (scope: $0, isStrong: false) } : [(scope: -1, isStrong: false)],

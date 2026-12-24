@@ -90,7 +90,7 @@ enum CheckReportText {
             return "\(model) stopped: the search reached a state where a process has not finished and no step is possible."
         case .neverIdle:
             return "\(model) never goes idle: after the steps below, its inside steps can repeat for ever, so a send "
-                + "there would never return."
+                + "there may never return."
         case .runsPastGuard(let steps, let limit):
             return "\(model) runs too long: after the steps below, one run takes \(steps) inside steps, and a running "
                 + "model stops after \(limit)."

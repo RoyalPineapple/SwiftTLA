@@ -30,7 +30,7 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         case crashed(Crash)
         /// The built-in claim "every input leads to idle" fails: after the steps of `trace`, the model's inside steps
         /// (its processes' turns, its members' turns and deliveries) can repeat for ever, the cycle `trace.cycleStart`
-        /// marks, with every turn that can run along it taking its turn. A `send` there would never return. Checked
+        /// marks, with every turn that can run along it taking its turn. A `send` there may never return. Checked
         /// for a model with an input, once every claim holds.
         case neverIdle
         /// Every input leads to idle, but from the last state of `trace` one run takes `steps` inside steps: more than

@@ -127,7 +127,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             if context.linkedStepRecorder != nil {
                 for index in taken.indices { taken[index].inside = number }
             }
-            if !taken.isEmpty && !layout.exempt.contains(number) { busy = true }
+            // A turn that is no step (`SystemScheduling.isMove`), such as one waiting with `.pending`, keeps no one busy.
+            if !layout.exempt.contains(number), taken.contains(where: {
+                SystemScheduling.isMove(changed: $0.machine.snapshot != snapshot, said: !$0.outputs.isEmpty)
+            }) { busy = true }
             inside += taken
         }
         return (inside, busy)
@@ -373,6 +376,8 @@ protocol ScheduledSystem {
     var layout: SystemStepLayout { get }
     /// Whether the system's wires and step numbering are the same in every state.
     static var hasFixedShape: Bool { get }
+    /// Whether the system has an input: an action of its own or of a member that it passes through.
+    static var declaresInput: Bool { get }
 }
 
 extension SystemMachine {
@@ -385,4 +390,6 @@ private let fixedSystemShapes = Locked<[ObjectIdentifier: any Sendable]>([:])
 /// Marks a system type whose shape changes with its copies, so it is built in each state.
 private struct Changing: Sendable {}
 
-extension SystemMachine: ScheduledSystem {}
+extension SystemMachine: ScheduledSystem {
+    static var declaresInput: Bool { Spec.passthroughs.contains { $0.input != nil } }
+}

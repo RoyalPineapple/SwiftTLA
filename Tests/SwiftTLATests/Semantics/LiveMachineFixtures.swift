@@ -186,3 +186,79 @@ struct RunawayCounter {
         turn = turn == 2 ? 0 : turn + 1
     }
 }
+
+/// A process that waits with a step returning `true` while it must wait: such a turn changes nothing, so it is no step.
+@TLAModel
+struct BusyWaiter {
+    private(set) var ready = false
+    private(set) var served = 0
+
+    @Action mutating func arm() throws {
+        try #when(!ready)
+        ready = true
+    }
+
+    @Process private static func run() async throws {
+        while true {
+            while try await waiting() {}
+            try await serve()
+        }
+    }
+
+    @Step private mutating func waiting() -> Bool {
+        !ready
+    }
+
+    @Step private mutating func serve() {
+        ready = false
+        served = served == 0 ? 1 : 0
+    }
+}
+
+/// The waiter held as an `@Owned` member: its waiting keeps no one busy, so the holder takes its input.
+@TLAModel
+struct WaiterHost {
+    @Owned private(set) var waiter = BusyWaiter()
+    private(set) var pokes = 0
+
+    @Action mutating func poke() throws {
+        try #when(pokes == 0)
+        pokes = 1
+    }
+}
+
+/// A member with two processes: one ticks until the other stops it, so the round robin stops after two turns.
+@TLAModel
+struct CopyTicker {
+    private(set) var stopped = false
+    private(set) var tocks = 0
+
+    @Process private static func ticking() async throws {
+        while true { try await tick() }
+    }
+
+    @Step private mutating func tick() throws {
+        try #when(!stopped)
+        tocks = tocks == 0 ? 1 : 0
+    }
+
+    @Process private static func stopper() async throws {
+        while true { try await stop() }
+    }
+
+    @Step private mutating func stop() throws {
+        try #when(!stopped)
+        stopped = true
+    }
+}
+
+/// Copies of the ticker, added by the app's input: each input starts a new run with its own number of turns.
+@TLAModel
+struct TickerRoom {
+    @Owned private(set) var tickers: [MemberID<CopyTicker>: CopyTicker] = [:]
+
+    @Action mutating func add(_ id: MemberID<CopyTicker>) throws {
+        try #when(tickers[id] == nil)
+        tickers[id] = CopyTicker()
+    }
+}

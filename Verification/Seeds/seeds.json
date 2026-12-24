@@ -235,8 +235,8 @@
     "id": "effect-session-continues-after-failed-step",
     "construct": "machine session: a failed step ends the send",
     "file": "Sources/SwiftTLA/Runtime/LiveMachine.swift",
-    "find": "            step = try run.input(input, to: machine)\n",
-    "replace": "            step = try? run.input(input, to: machine)\n",
+    "find": "            step = .copy(try run.input(input, to: machine))\n",
+    "replace": "            step = (try? run.input(input, to: machine)).map { .copy($0) }\n",
     "expect_layer": "tests",
     "expect_test": "EffectDeliveryOrderTests",
     "why": "The session swallows a refused input and returns as if the send had succeeded."
