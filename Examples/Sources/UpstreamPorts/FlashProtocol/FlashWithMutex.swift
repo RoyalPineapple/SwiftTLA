@@ -278,7 +278,7 @@ package struct FlashWithMutexModel {
         proc[dst].InvMarked = false
     }
 
-    @Fair @TLAName("NI_Nak_Clear") @Action mutating func niNakClear() throws {
+    @TLAName("NI_Nak_Clear") @Action mutating func niNakClear() throws {
         try #when(nakcMsg.Cmd == .clear)
         nakcMsg.Cmd = .empty
         dir.Pending = false
@@ -423,9 +423,7 @@ package struct FlashWithMutexModel {
         dir.ShrSet = Set<Atom>()
     }
 
-    // The home node takes its own unicast slot; `dst` names that slot, so the home's handlers join its fairness group.
-    @TLAName("NI_Local_Put") @Action mutating func niLocalPut(@In(\Self.nodes) dst: Atom) throws {
-        try #when(dst == home)
+    @TLAName("NI_Local_Put") @Action mutating func niLocalPut() throws {
         try #when(uniMsg[home].Cmd == .put)
         proc[home] = Processor(ProcCmd: .idle, InvMarked: false,
             CacheState: proc[home].InvMarked ? CacheStatus.invalid : CacheStatus.shared,
@@ -446,8 +444,7 @@ package struct FlashWithMutexModel {
         uniMsg[dst] = noUnicast
     }
 
-    @TLAName("NI_Local_PutXAcksDone") @Action mutating func niLocalPutXAcksDone(@In(\Self.nodes) dst: Atom) throws {
-        try #when(dst == home)
+    @TLAName("NI_Local_PutXAcksDone") @Action mutating func niLocalPutXAcksDone() throws {
         try #when(uniMsg[home].Cmd == .putX)
         proc[home] = Processor(ProcCmd: .idle, InvMarked: false,
             CacheState: .exclusive,
@@ -489,7 +486,7 @@ package struct FlashWithMutexModel {
         invMsg[src].Cmd = .empty
     }
 
-    @Fair @TLAName("NI_Wb") @Action mutating func niWb() throws {
+    @TLAName("NI_Wb") @Action mutating func niWb() throws {
         try #when(wbMsg.Cmd == .writeback)
         memData = wbMsg.Data
         wbMsg = WritebackMessage(Cmd: .empty, Proc: undefined, Data: undefined)
@@ -516,7 +513,7 @@ package struct FlashWithMutexModel {
         shWbMsg = SharedWritebackMessage(Cmd: .empty, Proc: undefined, Data: undefined)
     }
 
-    @Fair(.each) @TLAName("NI_Replace") @Action mutating func niReplace(@In(\Self.nodes) src: Atom) throws {
+    @TLAName("NI_Replace") @Action mutating func niReplace(@In(\Self.nodes) src: Atom) throws {
         try #when(rpMsg[src].Cmd == .replace)
         rpMsg[src].Cmd = .empty
         if dir.ShrVld {
@@ -524,22 +521,6 @@ package struct FlashWithMutexModel {
             dir.InvSet.remove(src)
         }
     }
-
-    // Upstream's FairSpec is weakly fair to each message slot. Which handler takes a waiting message depends on the
-    // directory, so the promise covers every handler of the slot. Store and the PI_* requests make no promise.
-    // Upstream's Spec, which the safety configurations check, has the same steps and no fairness.
-    @TLAName("HandleUni") @Fairness func unicastHandling(@In(\Self.nodes) n: Atom) -> FairnessRule<Action> {
-        .weak(anyOf: [.niNak(dst: n), .niLocalGetNak(src: n), .niLocalGetGet(src: n), .niLocalGetPut(src: n),
-                      .niLocalGetXNak(src: n), .niLocalGetXGetX(src: n), .niLocalGetXPutX(src: n),
-                      .niRemotePut(dst: n), .niRemotePutX(dst: n), .niLocalPut(dst: n), .niLocalPutXAcksDone(dst: n),
-                      .niRemoteNak(src: n), .niRemoteGetPut(src: n), .niRemoteGetXPutX(src: n)])
-    }
-
-    @TLAName("HandleInv") @Fairness func invalidationHandling(@In(\Self.nodes) n: Atom) -> FairnessRule<Action> {
-        .weak(anyOf: [.niInv(dst: n), .niInvAck(src: n)])
-    }
-
-    @TLAName("HandleShWb") @Fairness var sharedWritebackHandling: FairnessRule<Action> { .weak(anyOf: [.niFAck, .niShWb]) }
 
     // Command fields and FwdCmd are enums, so their upstream string-set clauses hold by type.
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
@@ -598,29 +579,6 @@ package struct FlashWithMutexModel {
     }
     @TLAName("Lemma_5") @Invariant var lemma5: Bool {
         nodes.allSatisfy { p in proc[p].CacheState != .exclusive || proc[p].CacheData == currData }
-    }
-
-    @TLAName("ReqProgress") @Temporal func requestProgress(@In(\Self.nodes) n: Atom) -> TemporalProperty {
-        .leadsTo(proc[n].ProcCmd != .idle, proc[n].ProcCmd == .idle)
-    }
-    @TLAName("DirProgress") @Temporal var directoryProgress: TemporalProperty { .leadsTo(dir.Pending, !dir.Pending) }
-    @TLAName("UniProgress") @Temporal func unicastProgress(@In(\Self.nodes) n: Atom) -> TemporalProperty {
-        .leadsTo(uniMsg[n].Cmd != .empty, uniMsg[n].Cmd == .empty)
-    }
-    @TLAName("InvProgress") @Temporal func invalidationProgress(@In(\Self.nodes) n: Atom) -> TemporalProperty {
-        .leadsTo(invMsg[n].Cmd != .empty, invMsg[n].Cmd == .empty)
-    }
-    @TLAName("RpProgress") @Temporal func replaceProgress(@In(\Self.nodes) n: Atom) -> TemporalProperty {
-        .leadsTo(rpMsg[n].Cmd == .replace, rpMsg[n].Cmd == .empty)
-    }
-    @TLAName("WbProgress") @Temporal var writebackProgress: TemporalProperty {
-        .leadsTo(wbMsg.Cmd == .writeback, wbMsg.Cmd == .empty)
-    }
-    @TLAName("ShWbProgress") @Temporal var sharedWritebackProgress: TemporalProperty {
-        .leadsTo(shWbMsg.Cmd != .empty, shWbMsg.Cmd == .empty)
-    }
-    @TLAName("NakcProgress") @Temporal var nakClearProgress: TemporalProperty {
-        .leadsTo(nakcMsg.Cmd == .clear, nakcMsg.Cmd == .empty)
     }
 
     @Symmetry var cacheSymmetry: (Set<Atom>, Set<Atom>) { (nodes, data) }

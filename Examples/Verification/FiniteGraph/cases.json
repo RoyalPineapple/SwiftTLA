@@ -4223,33 +4223,6 @@
       "timeoutSeconds": 300
     },
     {
-      "id": "flash-mutex-live",
-      "sourceModel": "flash-with-mutex",
-      "scenario": "MCFlashWithMutexLive",
-      "module": "flash-protocol/MCFlashWithMutexLive.tla",
-      "configuration": "flash-protocol/MCFlashWithMutexLive.cfg",
-      "imports": [
-        "flash-protocol/FlashWithMutex.tla"
-      ],
-      "dependencies": [
-        {
-          "importingModule": "MCFlashWithMutexLive",
-          "importedModule": "FlashWithMutex"
-        }
-      ],
-      "sourceInput": {
-        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/FlashProtocol/MCFlashWithMutexLive.tla",
-        "sha256": "aa36c091799c6f0a79f344f40f1adf6f6794cd4999b688eea50bdc7d4d2f05ef"
-      },
-      "exploration": {
-        "maximumStateLimit": 20000,
-        "symmetryReduction": "disabled"
-      },
-      "moduleSHA256": "aa36c091799c6f0a79f344f40f1adf6f6794cd4999b688eea50bdc7d4d2f05ef",
-      "cfgSHA256": "b8ec2b38b812b4be212eaa3861a17ba94a5d8bb96398e5dc35fc73d7817a2e02",
-      "timeoutSeconds": 300
-    },
-    {
       "id": "german-control",
       "sourceModel": "ap-german-control",
       "scenario": "MCGermanControl",

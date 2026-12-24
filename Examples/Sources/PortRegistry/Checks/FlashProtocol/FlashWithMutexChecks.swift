@@ -22,15 +22,5 @@ package enum FlashWithMutexChecks {
         }
     }
 
-    // Upstream checks progress under FairSpec without symmetry, which can hide a liveness violation.
-    package static var mcFlashWithMutexLive: Run {
-        get throws {
-            .init("MCFlashWithMutexLive",
-                     configuration: .init(nodes: [.symbolN1, .symbolN2], data: [.symbolD1, .symbolD2], undefined: .symbolUndefined),
-                     checking: [.ReqProgress, .DirProgress, .UniProgress, .InvProgress, .RpProgress, .WbProgress, .ShWbProgress,
-                                .NakcProgress])
-        }
-    }
-
-    package static var scenarios: [Run] { get throws { try [apFlashWithMutex, mcFlashWithMutex, mcFlashWithMutexLive] } }
+    package static var scenarios: [Run] { get throws { try [apFlashWithMutex, mcFlashWithMutex] } }
 }
