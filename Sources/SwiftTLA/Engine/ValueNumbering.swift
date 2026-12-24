@@ -459,7 +459,7 @@ package struct ValueNumbering {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -2566,7 +2566,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("8297ecc122afe5f6d8ba39c5fadda15b5b96db3bb442a0455b66fa4bf9f96e84", _build, [])
+        return ("c3f4f04f77e4d2a75a1d61efe88d1164e629ff8068bb90831576318cf33e389b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

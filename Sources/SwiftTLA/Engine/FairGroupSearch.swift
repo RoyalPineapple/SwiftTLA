@@ -328,7 +328,7 @@ struct FairGroupSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1920,7 +1920,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("748642f66964030f2fad0b6aa3e5ccb4a53daa945070c2808bb6fd092c834b35", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("360255b2f9eeacb0b42c67423b307fcb2e3233782d2d15c3babd467eff60a07a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

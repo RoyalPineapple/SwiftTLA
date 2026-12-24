@@ -489,7 +489,7 @@ package struct ShortestTraceSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -2593,7 +2593,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("9d12a9559f50d1e1cce78a7992a33a964ea4990dc7f080de0cbf4d3ef7827e1b", _build, [])
+        return ("043e540daffd154f3abb52576b09844c7cf1fd3952952072a58bee29cb4ed589", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -353,7 +353,7 @@ package struct ComponentPruning {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1776,7 +1776,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("fc16467d9d3ea90e558bd9619c809f8085be112a628e4880ecbd7828a99d53a5", _build, [])
+        return ("782cb843f183535e5af84280de1a9bde69cc943e56447230ce6eadc9aba02b2e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

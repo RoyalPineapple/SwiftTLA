@@ -237,7 +237,7 @@ package struct NumericFold {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1566,7 +1566,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("91239886e8b3bdf4f432f9d14ae16f2b987fd147b58100eb33cf7c6c24b947ee", _build, [])
+        return ("c1a0e3ec724dc4869c636bd99f00747ca05b05685ebc09afb9d50c0e95e5c7f5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

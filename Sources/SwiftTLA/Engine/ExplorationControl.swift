@@ -451,7 +451,7 @@ struct ExplorationControl {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -2550,7 +2550,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("5c8eab7d1a3fcd5616cbb7a0a4dabcee9ba22e8be6c84209e9f445e0bc8d125a", _build, [])
+        return ("2d0007e767ed5a001568e75c5dd255a65a36837d1081a4a8d78e6b542f579d96", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

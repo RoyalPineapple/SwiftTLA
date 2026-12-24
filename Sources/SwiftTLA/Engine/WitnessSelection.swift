@@ -266,7 +266,7 @@ package struct WitnessSelection {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1304,7 +1304,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("fa6c5e952e8aaaf2e4cc9ed25ce4653c398d0dba051cde83c8b85746c92ae411", _build, [])
+        return ("ca7a10c057fcf0aff870f9883bd5478fd43dfd956ed251c53d23de98c9b1e7f3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

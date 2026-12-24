@@ -409,7 +409,7 @@ package struct PostOrderClosure {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -2090,7 +2090,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("d24e225cf17a6404e71c026d7eae879b9ae4cc91253363eca9bf602a782147ab", _build, [])
+        return ("4b127ce7384523a6cebef870965f66a8e8dd9da1994fd3fcf334d9124552987f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

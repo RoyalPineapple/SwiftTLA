@@ -343,7 +343,7 @@ package struct InitializationCertificate {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1942,7 +1942,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("ed3de97278a2976b52d83a19ca8376fbd1f1575bf63ad93d83a3f333cb783736", _build, [])
+        return ("fea8299da5f8eff8a3cae63bb6e17c15fe22e66597a683e33d018348a261b042", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

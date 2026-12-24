@@ -342,7 +342,7 @@ package struct FairComponentVerdict {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1840,7 +1840,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("080aa694d9953402b49581217d7f70b0df03e15885f2f25b67dbad04d816216f", _build, [])
+        return ("d2ce3a10e667f30736247a0dc5fc8fe253e04d84baf67d644a3be72c0b1ae245", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

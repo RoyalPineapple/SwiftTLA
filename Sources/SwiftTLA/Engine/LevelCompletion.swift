@@ -137,7 +137,7 @@ struct LevelCompletion {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1364,7 +1364,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("5280906af3112acf3aee33d014d3c8c237681c5087d196e29a3109e40f6c549b", _build, [])
+        return ("df2eb165a2be4db51c00be7bde303f98f51747a0ea85f921fd0aefaf9555aee4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

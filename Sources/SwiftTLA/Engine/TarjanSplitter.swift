@@ -359,7 +359,7 @@ struct TarjanSplitter {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -2169,7 +2169,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("6b05d6026dad0397bb9cd24ecbd2dfb5a91fafb95aaf9fe553fc630f3a3ccbfd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1903c14a1d3ad0a4b5c30e8634e300eccc42bf925f38a477642a68ffc9b0ca30", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
