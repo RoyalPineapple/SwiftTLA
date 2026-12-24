@@ -1819,6 +1819,17 @@ struct ModelReader {
                     } else { pools.append(pool) }
                 }
             }
+            // Read alone, a model does not see the copies whose ids it takes (an own part's are blanked out with its
+            // members, or another model holds them): each id parameter gets a pool of no bound, as an app's ids have.
+            if declarationOnly {
+                for action in actions {
+                    for parameter in action.parameters {
+                        guard case .wholeType = parameter.domain, case .identifier(let model) = parameter.type,
+                              !pools.contains(where: { $0.model == model }) else { continue }
+                        pools.append(.init(model: model, size: nil))
+                    }
+                }
+            }
             // Checked on its own, a model admits each step over every queue in its state. Held by
             // another model, its steps are the holder's, which admits them over the whole step.
             func made(_ actions: [Model.Action]) throws -> Model {
