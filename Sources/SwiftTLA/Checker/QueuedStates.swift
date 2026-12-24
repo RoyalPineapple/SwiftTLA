@@ -22,7 +22,8 @@ struct QueuedStates<Machine: StateMachine> {
     /// otherwise, so an ordinary check never spills; zero spills from the first expanded state, for tests.
     let memoryCeiling: Int
     private let spillDirectory: URL
-    private var memory: [Machine] = []
+    /// A taken state is cleared at once, so its storage goes back before the array is compacted.
+    private var memory: [Machine?] = []
     private var memoryStart = 0
     private var spilled = Spilled()
     private var untilMemoryCheck = 0
@@ -59,9 +60,10 @@ struct QueuedStates<Machine: StateMachine> {
     mutating func removeFirst(fromDisk: Bool) throws -> Machine {
         if memoryStart < memory.count {
             guard !fromDisk else { throw _QueuedStateDecodingError.malformed }
-            let machine = memory[memoryStart]
+            guard let machine = memory[memoryStart] else { throw _QueuedStateDecodingError.malformed }
+            memory[memoryStart] = nil
             memoryStart += 1
-            if memoryStart >= 4096 && memoryStart * 2 >= memory.count {
+            if memoryStart >= 65_536 && memoryStart * 2 >= memory.count {
                 memory.removeFirst(memoryStart)
                 memoryStart = 0
             }
