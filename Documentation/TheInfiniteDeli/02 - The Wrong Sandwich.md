@@ -91,7 +91,7 @@ The two buzzers in our hands tell us nothing about how many slips the cook had t
 
 Yesterday, calling your number and handing you your sandwich happened in one step. Then you stepped outside to take that phone call.
 
-The cashier can give you any of [three buzzers](Sources/DeliMenu/Menu.swift). There is no buzzer 4.
+The cashier can give you any of [three buzzers](Sources/DeliMenu/Menu.swift). There is no buzzer 4. Three buzzers that keep coming back are simpler than a ticket machine that needs a new roll every hundred customers. They are simpler for the checker too: the numbers stop growing, so the search can end.
 
 ```swift
 @TLAShared

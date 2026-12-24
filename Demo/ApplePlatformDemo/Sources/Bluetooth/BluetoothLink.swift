@@ -27,11 +27,8 @@ public struct BluetoothLink {
             case connectionsLost
         }
 
-        public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
+        public enum Phase: String, CaseIterable, Sendable {
             case unknown, resetting, unsupported, unauthorized, poweredOff, poweredOn, scanning
-
-            public static var defaultValue: Self { .unknown }
-            public static let finiteValues = allCases
         }
 
         fileprivate(set) public var phase: Phase = Phase.unknown
@@ -103,10 +100,8 @@ public struct BluetoothLink {
             case closeConnection, discoverServices
         }
 
-        public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
+        public enum Phase: String, CaseIterable, Sendable {
             case disconnected, connecting, connected, discovering, ready, disconnecting
-            public static var defaultValue: Self { .disconnected }
-            public static let finiteValues = allCases
         }
 
         fileprivate(set) public var phase: Phase = Phase.disconnected

@@ -597,8 +597,14 @@ package struct NumericFold {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1482,7 +1488,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("c157b0c634371b306c6cd7fda27f388f0d88f4739e8e89ebc4f32a0f19bccdb0", _build, [])
+        return ("c470d2feb0276f5f7c74690af5140e3e4028254d440c0e5eac39a42c43997cd2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Five tickets. The test decides when to order and when to serve.
+/// A roll of 100 tickets. The test decides when to order and when to serve.
 @TLAModel
 struct Deli {
     @Outputs
@@ -15,7 +15,7 @@ struct Deli {
     var waiting: Int { lastTicket - nowServing }
 
     @Action mutating func order() throws {
-        try #when(lastTicket < 5)
+        try #when(lastTicket < 100)
         lastTicket += 1
         outputs.ticket(number: lastTicket)
     }
@@ -36,7 +36,7 @@ struct Deli {
         return sold >= 0 && called >= 0 && sold + called <= 1
     }
 
-    @Reachable var everyoneCanGetASandwich: Bool { nowServing == 5 }
+    @Reachable var everyoneCanGetASandwich: Bool { nowServing == 100 }
 
     @AlwaysEventually var lineEmpties: Bool { waiting == 0 }
 }
@@ -55,7 +55,7 @@ struct SkippingDeli {
     var waiting: Int { lastTicket - nowServing }
 
     @Action mutating func order() throws {
-        try #when(lastTicket < 5)
+        try #when(lastTicket < 100)
         lastTicket += 1
         outputs.ticket(number: lastTicket)
     }
@@ -95,7 +95,7 @@ struct PayMovesSignDeli {
     var waiting: Int { lastTicket - nowServing }
 
     @Action mutating func order() throws {
-        try #when(lastTicket < 5)
+        try #when(lastTicket < 100)
         lastTicket += 1
         outputs.ticket(number: lastTicket)
         nowServing += 1
@@ -132,7 +132,7 @@ struct StaffedDeli {
     var waiting: Int { lastTicket - nowServing }
 
     @Action mutating func order() throws {
-        try #when(lastTicket < 5)
+        try #when(lastTicket < 100)
         lastTicket += 1
         outputs.ticket(number: lastTicket)
     }
@@ -145,7 +145,7 @@ struct StaffedDeli {
         try #when(waiting > 0)
         nowServing += 1
         outputs.sandwich(ticket: nowServing)
-        return nowServing < 5
+        return nowServing < 100
     }
 
     @Invariant var oneTicketAtATime: Bool {
@@ -154,7 +154,7 @@ struct StaffedDeli {
         return sold >= 0 && called >= 0 && sold + called <= 1
     }
 
-    @Reachable var everyoneCanGetASandwich: Bool { nowServing == 5 }
+    @Reachable var everyoneCanGetASandwich: Bool { nowServing == 100 }
 
     @AlwaysEventually var lineEmpties: Bool { waiting == 0 }
 
@@ -264,7 +264,7 @@ struct SoldOutDeli {
     @Invariant var enoughSandwiches: Bool { waiting <= sandwiches }
 }
 
-/// Closing time: the till stops when every sandwich left is spoken for.
+/// Closing time: the counter stops taking orders when every sandwich left is spoken for.
 @TLAModel
 struct ClosingDeli {
     @Outputs
