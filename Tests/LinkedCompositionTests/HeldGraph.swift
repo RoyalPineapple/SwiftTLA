@@ -92,6 +92,18 @@ struct HeldValueReader {
     }
     mutating func value() throws -> TLAValue {
         if peek("<<") { at += 2; return .tuple(try list(until: ">>")) }
+        // A function: `(key:>value@@key:>value)`.
+        if peek("(") {
+            at += 1
+            var pairs: [TLAValue: TLAValue] = [:]
+            while true {
+                let key = try value()
+                try expect(":>")
+                pairs[key] = try value()
+                if peek(")") { at += 1; return .function(pairs) }
+                try expect("@@")
+            }
+        }
         if peek("{") { at += 1; return .set(Set(try list(until: "}"))) }
         if peek("[") {
             at += 1
