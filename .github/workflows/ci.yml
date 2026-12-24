@@ -362,7 +362,7 @@ jobs:
           set -o pipefail
           configuration=release
           case '${{ matrix.suite }}' in
-            # LinkedRunTests runs in the linked-run-tests job instead; see the comment there.
+            # LinkedRunTests and LinkedCompositionTests run in the linked-run-tests job instead; see the comment there.
             ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests'); selection+=(--skip LinkedRunTests) ;;
             # Every test gated on FINITE_GRAPH_TOOL_ROOT is in these two targets.
             tlc-backed)
@@ -457,12 +457,12 @@ jobs:
           retention-days: 14
 
   linked-run-tests:
-    # TEMPORARY, NOT REQUIRED: LinkedRunTests (Tests/SwiftTLATests/Links) times out in the crowded parallel ordinary
-    # suite on hosted runners and on the Mac, which blocked unrelated pull requests. No app runs the link runtime yet,
-    # so its run tests move here: alone, one test at a time, reported on every run and visible when red. swift-tests
-    # does not need this job. When the fix lands, put LinkedRunTests back in the ordinary suite and delete this job.
+    # Link tests run real actors and time how long a system takes to settle. In the parallel ordinary suite, other
+    # tests hold every pool thread for minutes, so a finished link system waits that long for the thread that reports
+    # it quiet (diagnosed on main: the watchdog's own timer fired 31 s late; not a lost wake). So they run here, alone,
+    # one test at a time. swift-tests does not need this job.
     # A pull request that changes the link runtime (for example the link composer) does not merge while this is red.
-    name: LinkedRunTests (separate until its time-out is fixed; not required)
+    name: Link tests, alone (not required)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
     runs-on: ubuntu-24.04
@@ -476,12 +476,12 @@ jobs:
           path: .build
           key: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
           restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-
-      - name: Run LinkedRunTests alone, one test at a time
+      - name: Run the link tests alone, one test at a time
         run: |
           set -o pipefail
           stdbuf -oL -eL swift test --configuration debug -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j 4 \
             -Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug \
-            --no-parallel --filter LinkedRunTests 2>&1 | tee linked-run-tests.log
+            --no-parallel --filter 'LinkedRunTests|LinkedCompositionTests' 2>&1 | tee linked-run-tests.log
           # A filter that matches nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' linked-run-tests.log
 
