@@ -797,8 +797,14 @@ package struct LassoCandidateControl {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -1719,7 +1725,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("628c3e7e5996203f73b7ea319dc1756380d11dfe6f081845d0de11ca76a89b89", _build, [])
+        return ("70a12127642dcad0408900bff628f09466ad548488f676edeabea600013fc2cd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

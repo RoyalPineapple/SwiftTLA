@@ -1,4 +1,8 @@
+#if canImport(os)
+import os
+#else
 import Synchronization
+#endif
 import SwiftTLA
 import Testing
 
@@ -60,7 +64,12 @@ struct RandomChoiceTests {
 
     @Test("an actor's process picks its own stop and keeps running")
     func actorProcessPicks() async throws {
+        // `Mutex` needs macOS 15; the package supports macOS 14.
+        #if canImport(os)
+        let arrivals = OSAllocatedUnfairLock<[Int]>(initialState: [])
+        #else
         let arrivals = Mutex<[Int]>([])
+        #endif
         let van = try await RoamingVan.Machine.Actor(machine: RoamingVan.Machine.makeMachine(),
                                                       using: SeededGenerator(state: 5)) { output, _, _ in
             if case .arrived(let stop) = output { arrivals.withLock { $0.append(stop) } }
@@ -70,5 +79,20 @@ struct RandomChoiceTests {
         #expect(stops.count == 30)
         #expect(stops.allSatisfy { (1...5).contains($0) })
         #expect(Set(stops).count > 1)
+    }
+
+    @Test("a model with several starts starts from one at random, and a named start still wins")
+    func randomStart() async throws {
+        var reached: Set<Int> = []
+        for seed in UInt64(0)..<200 {
+            var generator = SeededGenerator(state: seed)
+            reached.insert(try RandomHour.Machine.makeMachine(using: &generator).state.hour)
+        }
+        #expect(reached == Set(1...12))
+        var first = SeededGenerator(state: 9), second = SeededGenerator(state: 9)
+        #expect(try RandomHour.Machine.makeMachine(using: &first).state == RandomHour.Machine.makeMachine(using: &second).state)
+        #expect(try RandomHour.Machine.makeMachine(.init(hour: 7)).state.hour == 7)
+        let clock = try await RandomHour.Machine.Actor()
+        #expect((1...12).contains(await clock.state.hour))
     }
 }

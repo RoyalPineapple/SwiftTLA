@@ -24,7 +24,7 @@ struct PileKitchen {
     private(set) var rail: [Slip] = []
     private(set) var grill: Grill = .empty
 
-    /// The kitchen's one rule for the till: never send a number that is still on the rail.
+    /// The kitchen's one rule for the counter: never send a number that is still on the rail.
     @Action mutating func accept(number: Buzzer, item: MenuItem) throws {
         try #when(!rail.contains { slip in slip.number == number })
         rail.append(Slip(number: number, item: item))

@@ -8,6 +8,6 @@ Checked
   State limit: 1000000
 
 Reached
-  Distinct states: 31
-  Transitions: 46
-  Depth: 11
+  Distinct states: 10101
+  Transitions: 19901
+  Depth: 201
