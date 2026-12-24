@@ -689,7 +689,7 @@ extension ModelExpansion {
         var extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
         // The member macro writes the protocol's members for the same answer (`singleLinkedMembers`).
         if linkedModel, singleLinkedMembers(of: model, checked: checked) != nil {
-            extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+            extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, Swift.Hashable {}"))
         }
         guard conforming else { return extensions }
         let member = systemMember && !ModelSourceCompiler.isParameterlessRefinementTarget(model) ? ", SwiftTLA.SystemMemberModel" : ""
@@ -726,6 +726,11 @@ extension ModelExpansion {
             "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
         }
         let says = declaresOutputs(model)
+        let storage = model.as(StructDeclSyntax.self).map { Gate.NativeStorage($0, checked: checked) }
+        // What tells two states apart, read from the struct: its state fields, each process's position and, as the
+        // export keeps them, the last step's outputs.
+        let stateKey = (storage?.state ?? []).map { "`" + $0 + "`" } + (storage?.positions.map(\.storage) ?? [])
+            + (says ? ["_swiftTLAOutputs._said.map(_Outputs._observation)"] : [])
         let said = says ? """
             public var _said: [_Said] {
                 get { _swiftTLAOutputs._said }
@@ -774,7 +779,13 @@ extension ModelExpansion {
             }
             """,
             // What the checker reads to compose the model (`_LinkedComposable`).
-            "public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(Machine._heldMachine(self).snapshot) }",
+            // The author's struct is the state: two values are the same state when their fields, where each process
+            // stands and what the last step said are equal.
+            "public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(self) }",
+            "public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {\n"
+                + (stateKey.isEmpty ? "true" : stateKey.map { "_lhs.\($0) == _rhs.\($0)" }.joined(separator: "\n&& ")) + "\n}",
+            "public func hash(into _hasher: inout Swift.Hasher) {\n"
+                + stateKey.map { "_hasher.combine(\($0))" }.joined(separator: "\n") + "\n}",
             """
             public var _linkedFormal: SwiftTLA.TLAValue {
                 let _machine = Machine._heldMachine(self)
