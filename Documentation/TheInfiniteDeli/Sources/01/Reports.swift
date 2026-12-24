@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLATesting
 import Testing
 
-private func show(_ name: String, _ report: CheckReport) {
+private func show(_ name: String, _ report: SwiftTLATesting.CheckReport) {
     print("BEGIN \(name)\n" + report.description + "\nEND \(name)")
 }
 

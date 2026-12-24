@@ -4,7 +4,7 @@ import SwiftTLATesting
 import Testing
 
 @Test func lastReuben() async throws {
-    var failure: CheckReport?
+    var failure: SwiftTLATesting.CheckReport?
     await withKnownIssue {
         failure = try await #check(StaleDeli.self, configuration: .init(menu: [.reuben]))
     }

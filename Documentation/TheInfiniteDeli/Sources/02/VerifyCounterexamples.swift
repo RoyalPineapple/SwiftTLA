@@ -4,7 +4,7 @@ import SwiftTLATesting
 import Testing
 
 @Test func numberCheck() async throws {
-    var failure: CheckReport?
+    var failure: SwiftTLATesting.CheckReport?
     await withKnownIssue {
         failure = try await #check(PileDeli.self, configuration: .init(menu: [.blt, .grilledCheese]))
     }
