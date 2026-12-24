@@ -53,7 +53,8 @@ private let memberIDCounter = Locked(0)
 public struct MemberIDPools: Sendable {
     /// The size of each pool, by the model of its ids.
     var sizes: [ObjectIdentifier: Int] = [:]
-    /// The bound of each dictionary member, by its name in the model that holds it.
+    /// The bounds the check was given, by each dictionary member's path from the top model. Only a cache key reads it;
+    /// a dictionary's copies are counted from the pool of their model.
     var bounds: [String: Int] = [:]
 
     /// During admission only, enumerate the actual ids supplied by the app alongside ordinary finite arguments.
