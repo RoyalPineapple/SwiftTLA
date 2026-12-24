@@ -21,18 +21,16 @@ struct AccessoryResetDemoTests {
         #expect(!demo.canSend(.installResetNotice))
     }
 
-    @Test("A request to a hub without power waits on its wire until the hub powers on")
+    @Test("A request to a hub without power waits until the hub powers on")
     func requestWaitsForPower() throws {
-        // The pair holds the hub as an @Owned member, so a hub without power refuses the request inside the connect
-        // step. The request waits only once the hub is @Linked, which needs the linked runtime of PR 595.
-        withKnownIssue("The hub is owned, so a connect to a hub without power is refused (PR 595)") {
-            var demo = try AccessoryResetDemo()
-            try demo.send(.connect)
-            #expect(try demo.pair.accessory.connected)
-            #expect(try !demo.policyAccepts)
-            try demo.send(.powerOn)
-            #expect(try demo.pair.hub.powered)
-            #expect(try demo.policyAccepts)
-        }
+        var demo = try AccessoryResetDemo()
+        try demo.send(.connect)
+        #expect(try demo.pair.accessory.connected)
+        #expect(try demo.pair.hub.linkWaiting)
+        #expect(try !demo.policyAccepts)
+        try demo.send(.powerOn)
+        #expect(try demo.pair.hub.powered)
+        #expect(try !demo.pair.hub.linkWaiting)
+        #expect(try demo.policyAccepts)
     }
 }
