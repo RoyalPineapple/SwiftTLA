@@ -30,7 +30,8 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
     var testDescription: String { name }
 
     init<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, copies: Int? = nil, gap: Gap? = nil)
-    where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
+    where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration,
+        SystemMachine<Spec>.Gateway == NoServices {
         self.name = name
         self.copies = copies
         self.gap = gap

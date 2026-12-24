@@ -105,7 +105,7 @@ enum RunsStayInCheck {
 
     static func confirm<Machine: ActorMachine>(
         _ graph: CheckedGraph<Machine>, starts: [Machine], seeds: [UInt64], runtime: Runtime
-    ) async throws -> RunVerdict {
+    ) async throws -> RunVerdict where Machine.Gateway == NoServices {
         var verdict = RunVerdict()
         for seed in seeds {
             for start in starts {
@@ -130,7 +130,7 @@ enum RunsStayInCheck {
     private static func runActor<Machine: ActorMachine>(
         _ start: Machine, sending actions: [Machine.Action], log: StepLog<Machine>, random: inout SeededRandom,
         verdict: inout RunVerdict
-    ) async throws {
+    ) async throws where Machine.Gateway == NoServices {
         let actor: MachineActor<Machine>
         do {
             actor = try await MachineActor(machine: start, using: SeededRandom(seed: random.next()),
@@ -193,7 +193,7 @@ struct SingleModel: Sendable, CustomTestStringConvertible {
     var testDescription: String { name }
 
     init<Machine: ActorMachine>(_ name: String, starts: @escaping @Sendable () throws -> [Machine])
-    where Machine.Property: CaseIterable {
+    where Machine.Property: CaseIterable, Machine.Gateway == NoServices {
         self.name = name
         confirmRuns = { seeds, runtime in
             let starts = try starts()
