@@ -1,3 +1,5 @@
+import Foundation
+import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
 
@@ -89,9 +91,11 @@ struct CopyReplacementRefusalTests {
         #expect(found.map(\.message) == [Self.helper], "\(found)")
     }
 
-    /// An owned copy makes no linked calls: the gate refuses owned copies of a model that needs a linked service.
-    @Test("An owned copy with a linked service is refused before its lifetime matters")
-    func ownedCopyWithLinkedCallsRefused() {
+    /// An owned copy made with its required link: taking it out retires its outstanding calls, as for a linked copy.
+    /// `OwnedCallerHall` holds the export's graph to TLC's; the Swift checker is held to it once the one runtime runs
+    /// owned copies.
+    @Test("An owned copy with a linked service is read, and taking it out retires its calls")
+    func ownedCopyWithLinkedCallsRetires() throws {
         let source = """
             @TLAModel struct Desk {
                 private(set) var issued = 0
@@ -109,10 +113,66 @@ struct CopyReplacementRefusalTests {
                     try #when(callers[id] == nil)
                     callers[id] = Caller(desk: \\Self.$desk)
                 }
+                @Action mutating func close(_ id: MemberID<Caller>) throws {
+                    try #when(callers[id] != nil)
+                    callers[id] = nil
+                }
+            }
+            """
+        let result = Gate.check(source: source, file: "Hall.swift", copies: ["callers": 1])
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let hall = try #require(result.models.first { $0.name.swift == "Hall" })
+        // Closing marks the caller's queued call and answer retired, so the answer goes to nobody.
+        let tla = try hall.exported().tla
+        let start = try #require(tla.range(of: "close(id) =="))
+        let end = try #require(tla.range(of: "close_defined ==", range: start.upperBound..<tla.endIndex))
+        let close = tla[start.upperBound..<end.lowerBound]
+        #expect(close.contains("retired |-> TRUE"), "\(tla)")
+    }
+
+    /// A copy's routes come from the constructor calls the reader sees, so a copy built elsewhere could name another
+    /// service than the one checked.
+    @Test("A copy with links put into its dictionary other than by a constructor call is refused", arguments: [
+        ("let made = Caller(desk: \\Self.$back)\n        callers[id] = made", 21),
+        ("callers[id] = (Caller(desk: \\Self.$back))", -1),
+        ("callers[id] = callers[id] ?? Caller(desk: \\Self.$back)", 20),
+        ("callers.updateValue(Caller(desk: \\Self.$back), forKey: id)", 20),
+        ("callers = [id: Caller(desk: \\Self.$back)]", 20)
+    ])
+    func indirectCopyWithLinksRefused(_ body: String, line: Int) {
+        let source = """
+            @TLAModel struct Desk {
+                private(set) var issued = 0
+                @Action mutating func issue() { issued = 1 }
+            }
+            @TLAModel struct Caller {
+                @Linked var desk: Desk
+                private(set) var got = 0
+                @Action mutating func ask() throws { try $desk.send(.issue) }
+            }
+            @TLAModel struct Hall {
+                @Linked var desk = Desk()
+                @Linked var back = Desk()
+                @Owned private(set) var callers: [MemberID<Caller>: Caller] = [:]
+                @Action mutating func open(_ id: MemberID<Caller>) throws {
+                    try #when(callers[id] == nil)
+                    callers[id] = Caller(desk: \\Self.$desk)
+                }
+                @Action mutating func reopen(_ id: MemberID<Caller>) throws {
+                    try #when(callers[id] == nil)
+                    \(body)
+                }
             }
             """
         let found = Gate.check(source: source, file: "Hall.swift", copies: ["callers": 1]).diagnostics
-        #expect(found.contains { $0.message == "Insert copies with each of their required @Linked arguments." }, "\(found)")
+        if line < 0 {
+            // In parentheses the call is still read, and its other service is refused.
+            #expect(found.map(\.message).contains("Every copy of `callers` uses the same service bindings."), "\(found)")
+        } else {
+            #expect(found.map(\.message).contains { $0.hasPrefix("Put a copy into `callers` only by calling `Caller(...)` in place") },
+                "\(found)")
+            #expect(found.contains { $0.line == line }, "\(found)")
+        }
     }
 
     @Test("A copy with no process or linked calls has nothing to carry over")

@@ -343,19 +343,27 @@ extension Model {
         for (index, take) in takes.enumerated() {
             var queue = translate.current(take.field.index)
             var type = fields[take.field.index].type
+            // The same id must select both the queue and the receiver that can take its front. It selects an entry of
+            // the first dictionary on the way: the copy holding the queue, or the queue of a linked copy.
+            var domain: TLA?
+            let parameters = take.address == nil ? [] : [names.position]
+            let arguments = parameters.map { TLA.name($0) }
+            func select() {
+                guard take.address != nil, domain == nil, case .dictionary(_, let value) = type else { return }
+                domain = .prefix(.domain, queue)
+                queue = .apply(queue, arguments)
+                type = value
+            }
             for position in take.path {
+                select()
                 guard case .record(let declared) = type else { throw ExportDefect("a take's path leaves the records") }
                 queue = .reading(queue, declared.fields[position].name)
                 type = declared.fields[position].type
             }
-            // The same id must select both the queue and the receiver that can take its front.
-            let domain: TLA? = take.address == nil ? nil : .prefix(.domain, queue)
-            let parameters = domain == nil ? [] : [names.position]
-            let arguments = parameters.map { TLA.name($0) }
+            select()
             let step = { () throws(ExportDefect) in try sequencer.step(take.body, .init(parameters: arguments)) }
             let body = domain == nil ? try step() : try translate.insidePositions(step)
             declarations.append(.define(names.takes[index], parameters: parameters, as: formula(body.transition, names, linked)))
-            if domain != nil { queue = .apply(queue, arguments) }
             let enabled = TLA.prefix(.enabled, .call(names.takes[index], arguments))
             let accepts = TLA.infix(.or, .infix(.equal, queue, .tuple([])), enabled)
             takers.append(domain.map { .quantified(.forAll, names.position, in: $0, accepts) } ?? accepts)

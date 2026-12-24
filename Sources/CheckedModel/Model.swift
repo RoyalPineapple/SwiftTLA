@@ -90,7 +90,9 @@ public struct Model: Hashable, Sendable {
     /// `field`, or a property inside it along `path`, for a queue of a member that is a record.
     public struct Take: Hashable, Sendable {
         public let name: Name, field: FieldID, path: [Int], body: [Stmt], span: SourceSpan
-        /// A copy's take receives the same id as the delivery whose enabledness it checks.
+        /// A copy's take receives the same id as the delivery whose enabledness it checks. The id selects one entry of
+        /// the first dictionary on the way to the queue: the queue itself for linked copies (`field` keyed by id), or
+        /// the copy holding the queue in its record (`field[id]`, then `path`).
         public let address: Parameter?
         public init(name: Name, field: FieldID, path: [Int], address: Parameter? = nil, body: [Stmt], span: SourceSpan) {
             self.address = address

@@ -1,0 +1,5 @@
+heard={M_NON1},ms=(M_NON1:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]]) -add-> heard={M_NON1,M_NON2},ms=(M_NON1:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]]@@M_NON2:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]])
+heard={M_NON2},ms=(M_NON2:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]]) -add-> heard={M_NON1,M_NON2},ms=(M_NON1:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]]@@M_NON2:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]])
+heard={},ms=<<>>
+heard={},ms=<<>> -add-> heard={M_NON1},ms=(M_NON1:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]])
+heard={},ms=<<>> -add-> heard={M_NON2},ms=(M_NON2:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]])

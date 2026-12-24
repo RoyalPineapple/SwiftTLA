@@ -14,8 +14,6 @@ enum Gap: Sendable {
     case awaitedActionOfModelWithMembers
     /// The runtime builds copies only of models without members of their own (`copiesNotBuilt`).
     case copiesThatHoldMembers
-    /// The runtime builds these copies, but the gate refuses them, so there is no TLC graph to hold them to.
-    case gateRefusesCopiesThatHoldMembers
 }
 
 struct CompiledShape: Sendable, CustomTestStringConvertible {
@@ -117,9 +115,6 @@ struct CompositionShapeTests {
             } catch {
                 #expect("\(error)".contains("copiesNotBuilt"), "\(shape.name): \(error)")
             }
-        case .gateRefusesCopiesThatHoldMembers:
-            #expect(held == nil, "the gate accepts \(shape.name) now: remove its gap")
-            _ = try shape.graph(shape.copies)
         case .ownProcessBesideOwnedMember, .awaitedActionOfModelWithMembers:
             Issue.record("\(shape.name) compiles: remove its gap")
         }

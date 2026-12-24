@@ -482,7 +482,8 @@ package enum WiredSystemSyntax {
         if let copiesOf {
             var result = try copies(variable, model: copiesOf.trimmedDescription, name: name, role: role)
             var previous: [String: String]?
-            for construction in Gate.linkedConstructors(in: system, copies: name) {
+            let model = String(copiesOf.trimmedDescription.split(separator: ".").last ?? "")
+            for construction in Gate.linkedConstructors(in: system, copies: name, of: model) {
                 var links: [String: String] = [:]
                 var references: [System.Binding] = []
                 for argument in construction.arguments {
@@ -496,6 +497,9 @@ package enum WiredSystemSyntax {
                 }
                 previous = links
                 result.bindings = references
+            }
+            if previous?.isEmpty == false, let indirect = Gate.indirectCopyWrites(in: system, copies: name, of: model).first {
+                throw SourceParseDiagnostic(message: Gate.inPlaceCopies(name, of: model), source: indirect)
             }
             return result
         }

@@ -451,25 +451,33 @@ extension StmtReader {
         let insert = !infix.rightOperand.is(NilLiteralExprSyntax.self)
         var change: (op: Op, operands: [Expr]) = (.dictRemoving, [whole, address])
         if insert {
-            guard let made = infix.rightOperand.as(FunctionCallExprSyntax.self), made.arguments.isEmpty, made.trailingClosure == nil,
+            guard let made = infix.rightOperand.as(FunctionCallExprSyntax.self), made.trailingClosure == nil,
                 made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == model, let fresh = copies.fresh
             else { throw expressions.refuse(infix.rightOperand, form) }
+            // Every copy is made with the same required links, which the model's reading has checked.
+            let links = made.arguments.compactMap(Gate.LinkedBinding.init)
+            guard links.count == made.arguments.count, links.count == held.bindings.count,
+                  links.allSatisfy({ held.bindings[$0.label] == "$" + $0.target }) else {
+                throw expressions.refuse(made, "Use the checked service bindings of this copy role.")
+            }
             change = (.dictSetting, [whole, address, fresh])
-            // A copy's process is the state a new copy must not inherit (`CopyLifetime`). An owned copy holds no
-            // linked member, so it makes no calls of its own.
-            if !held.member.model.processes.isEmpty {
+            // A copy's process, and the messages queued inside it, are the state a new copy must not inherit
+            // (`CopyLifetime`): the room check reads the queue the id had before the step as the new copy's.
+            let inner = held.member.model
+            if !inner.processes.isEmpty || !inner.takes.isEmpty {
+                let kept = inner.processes.isEmpty ? (what: "queues", state: "queued messages") : (what: "a process", state: "process")
                 let target = "\(name)[\(only.expression.trimmedDescription)]"
                 switch CopyLifetime.before(infix, target: .init(collection: name, key: only.expression)) {
                 case .free: break
                 case .removed:
                     throw expressions.refuse(infix, "Removing a copy from `\(name)` and making one in the same step could hand the removed "
-                        + "copy's process to the new one. Make the new copy in a later step.")
+                        + "copy's \(kept.state) to the new one. Make the new copy in a later step.")
                 case .helper:
-                    throw expressions.refuse(infix, "Make a copy with a process in the action, after requiring its id free: "
+                    throw expressions.refuse(infix, "Make a copy with \(kept.what) in the action, after requiring its id free: "
                         + "`try #when(\(target) == nil)`. A helper does not show what its callers did before.")
                 case .unknown:
-                    throw expressions.refuse(infix, "Make a copy with a process only under a free id: a live copy would keep its "
-                        + "process. Require it on this path first, with nothing assigning `\(name)` or the key in between: "
+                    throw expressions.refuse(infix, "Make a copy with \(kept.what) only under a free id: a live copy would keep its "
+                        + "\(kept.state). Require it on this path first, with nothing assigning `\(name)` or the key in between: "
                         + "`try #when(\(target) == nil)`.")
                 }
             }

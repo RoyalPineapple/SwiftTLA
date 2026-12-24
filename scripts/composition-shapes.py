@@ -222,10 +222,12 @@ def gap(s):
     if s["kind"] == "AW":
         return None if member in ("NNN", "PNN") else "awaitedActionOfModelWithMembers"  # generated code fails to type-check
     if s["count"] == "C":
-        if s["mark"] == "O" and (s["i"] != "N" or s["k"] != "N"):
-            return "copiesThatHoldMembers"            # runtime throws copiesNotBuilt
-        if s["mark"] == "L" and s["i"] != "N":
-            return "gateRefusesCopiesThatHoldMembers" if member == "NOS" else "copiesThatHoldMembers"
+        # The runtime builds owned copies whose process awaits a link (PNA) and linked copies holding an owned Bell and a
+        # link (NOS); the other copies that hold members or links throw copiesNotBuilt.
+        if s["mark"] == "O" and (s["i"] != "N" or s["k"] != "N") and member != "PNA":
+            return "copiesThatHoldMembers"
+        if s["mark"] == "L" and s["i"] != "N" and member != "NOS":
+            return "copiesThatHoldMembers"
     return None
 
 # Shapes whose Swift does not compile: kept as text for the compile-time refusal test.

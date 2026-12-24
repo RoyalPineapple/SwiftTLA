@@ -145,14 +145,29 @@ extension Model {
             try require(process.finished.type == .bool, "\(process.name.swift): finished is \(process.finished.type)")
         }
         for take in takes {
-            var type = try stored(take.field, at: take.path)
+            var type = try stored(take.field, at: [])
+            var path = take.path[...]
+            // The id selects an entry of the first dictionary on the way: the copy, or the queue of a linked copy.
             if let address = take.address {
+                while case .record(let record) = type, let position = path.first {
+                    guard record.fields.indices.contains(position) else {
+                        throw Expr.Malformed(description: "\(take.name.swift) has a path outside its record")
+                    }
+                    type = record.fields[position].type
+                    path = path.dropFirst()
+                }
                 guard address.domain == .wholeType, case .dictionary(let key, let value) = type,
                     case .identifier(let model) = key, key == address.type, pools.contains(where: { $0.model == model })
                 else {
                     throw Expr.Malformed(description: "\(take.name.swift) needs a queue keyed by \(address.type)")
                 }
                 type = value
+            }
+            for position in path {
+                guard case .record(let record) = type, record.fields.indices.contains(position) else {
+                    throw Expr.Malformed(description: "\(take.name.swift) has a path outside its record")
+                }
+                type = record.fields[position].type
             }
             guard case .array = type else {
                 throw Expr.Malformed(description: "\(take.name.swift) takes from a \(type), which is no queue")
