@@ -38,3 +38,74 @@ extension Stmt {
         }
     }
 }
+
+/// Where a step puts a message: a linked requirement that its owner resolves to a mailbox, or a queue in the state
+/// (a field, and the path through records to the queue inside it).
+public enum MessageDestination: Hashable, Sendable {
+    case requirement(String)
+    case queue(FieldID, path: [Int])
+}
+
+extension Stmt {
+    /// The most messages `body` puts at each destination, over every way through it: statements in order add up, and
+    /// an `if` counts its larger arm. A step waits until each destination has room for this many, and the generated
+    /// `_sends` reports the same counts, so the check and the running actors agree on when a step may run.
+    package static func mostMessages(in body: [Stmt]) -> [MessageDestination: Int] {
+        var most: [MessageDestination: Int] = [:]
+        for statement in body {
+            switch statement {
+            case .send(let requirement, _, _):
+                most[.requirement(requirement), default: 0] += 1
+            case .assign(let field, let value, _):
+                most.merge(value.appends(to: field, at: []), uniquingKeysWith: +)
+            case .branch(_, let yes, let no, _):
+                most.merge(mostMessages(in: yes).merging(mostMessages(in: no), uniquingKeysWith: max), uniquingKeysWith: +)
+            case .when, .assertion, .pick, .local:
+                break
+            }
+        }
+        return most
+    }
+}
+
+extension Stmt {
+    /// The messages `body` removes from the front of each queue before anything else can happen: removals in its
+    /// top-level statements, as a queue's take makes. A step that takes from a queue it also sends to has that much
+    /// more room.
+    package static func takes(in body: [Stmt]) -> [MessageDestination: Int] {
+        var taken: [MessageDestination: Int] = [:]
+        for case .assign(let field, let value, _) in body {
+            taken.merge(value.removals(from: field, at: []), uniquingKeysWith: +)
+        }
+        return taken
+    }
+}
+
+extension Expr {
+    fileprivate func removals(from field: FieldID, at path: [Int]) -> [MessageDestination: Int] {
+        switch kind {
+        case .apply(.arrayRemovingFirst, let operands) where operands.count == 1:
+            return operands[0].removals(from: field, at: path).merging([.queue(field, path: path): 1], uniquingKeysWith: +)
+        case .recordWith(let base, let index, let value):
+            return base.removals(from: field, at: path).merging(value.removals(from: field, at: path + [index]), uniquingKeysWith: +)
+        default:
+            return [:]
+        }
+    }
+
+    /// The most messages this value, written to `field`, appends to each queue inside it at `path` and below.
+    fileprivate func appends(to field: FieldID, at path: [Int]) -> [MessageDestination: Int] {
+        switch kind {
+        case .apply(.arrayAppending, let operands) where operands.count == 2:
+            return operands[0].appends(to: field, at: path).merging([.queue(field, path: path): 1], uniquingKeysWith: +)
+        case .recordWith(let base, let index, let value):
+            return base.appends(to: field, at: path).merging(value.appends(to: field, at: path + [index]), uniquingKeysWith: +)
+        case .conditional(_, let yes, let no):
+            return yes.appends(to: field, at: path).merging(no.appends(to: field, at: path), uniquingKeysWith: max)
+        case .binding(_, _, let body):
+            return body.appends(to: field, at: path)
+        default:
+            return [:]
+        }
+    }
+}

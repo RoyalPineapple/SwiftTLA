@@ -17,6 +17,8 @@ public enum Gate {
         /// composed export even though they have no standalone exported model.
         package let memberRecords: [Record]
         public let diagnostics: [Diagnostic]
+        /// What the accepted models will do that their authors may not mean. A warning refuses nothing.
+        public var warnings: [Diagnostic] = []
     }
 
     /// `values` gives a setting its value for this export, by name, as Swift text (`"3"`,
@@ -58,6 +60,7 @@ public enum Gate {
         var shared: [EnumDeclSyntax] = []
         var plain: [StructDeclSyntax] = []
         var diagnostics: [Diagnostic] = []
+        var warnings: [Diagnostic] = []
         // A dependency can supply @TLALibrary functions and @TLAShared enums and records.
         // An import cannot make a replacement for a standard operation visible to the gate.
         var external: [String: (libraries: [EnumDeclSyntax], types: SharedTypes)] = [:]
@@ -200,33 +203,42 @@ public enum Gate {
                     members[declaration.id] = result.member
                 }
                 diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]) }
+                warnings += reader.warnings.map { Diagnostic($0, locations[$0.span.file], severity: .warning) }
             }
             let finished = Set(ready.map(\.declaration.id))
             waiting.removeAll { finished.contains($0.declaration.id) }
         }
         let declarations = order.compactMap { id, record in read[id].map { ($0, record) } }
         let records = order.compactMap { id, record in members[id].map { _ in record } }
-        return Result(declarations: declarations, memberRecords: records, diagnostics: diagnostics)
+        return Result(declarations: declarations, memberRecords: records, diagnostics: diagnostics, warnings: warnings)
     }
 }
 
 /// A refusal shown to the author.
 public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
+    /// A refusal is an error: the model is left out. A warning keeps the model and says what it will do that the
+    /// author may not mean.
+    public enum Severity: String, Sendable {
+        case error, warning
+    }
+
     public let message: String
     public let span: SourceSpan
     public let line: Int
     public let column: Int
+    public let severity: Severity
 
     /// Line and column are 0 when the gate holds no converter for the refusal's file.
-    init(_ refusal: Refusal, _ locations: SourceLocationConverter?) {
+    init(_ refusal: Refusal, _ locations: SourceLocationConverter?, severity: Severity = .error) {
         message = refusal.message
         span = refusal.span
+        self.severity = severity
         let location = locations?.location(for: AbsolutePosition(utf8Offset: refusal.span.utf8.lowerBound))
         line = location?.line ?? 0
         column = location?.column ?? 0
     }
 
-    public var description: String { "\(span.file):\(line):\(column): error: \(message)" }
+    public var description: String { "\(span.file):\(line):\(column): \(severity.rawValue): \(message)" }
 }
 
 /// Why a piece of Swift is outside the subset, and where it is.
