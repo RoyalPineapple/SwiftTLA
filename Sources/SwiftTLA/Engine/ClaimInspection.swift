@@ -1322,22 +1322,6 @@ struct ClaimInspection {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ClaimInspection", "8a1598803a398411")
     }
-
-    func _swiftTLAChecks_begin(excluded: @autoclosure () -> Bool, redirected: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
-    }
-
-    func _swiftTLAChecks_goal(found: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .reachability, "phase == .reachability does not hold")
-    }
-
-    func _swiftTLAChecks_safety(violation: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .invariant, "phase == .invariant does not hold")
-    }
-
-    func _swiftTLAChecks_probed() throws {
-        try SwiftTLA._when(phase == .temporal, "phase == .temporal does not hold")
-    }
 }
 
 extension ClaimInspection.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

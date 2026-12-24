@@ -929,10 +929,6 @@ struct GroupJudge {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("GroupJudge", "d99c68fcb6bd4058")
     }
-
-    func _swiftTLAChecks_judge(_ group: @autoclosure () -> Set<Int>) throws {
-
-    }
 }
 
 extension GroupJudge.State: SwiftTLA._AuthoredModelState {

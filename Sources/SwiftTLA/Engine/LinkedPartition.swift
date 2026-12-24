@@ -1317,18 +1317,6 @@ package struct LinkedPartition {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LinkedPartition", "b148b142d4d4f58c")
     }
-
-    func _swiftTLAChecks_classify() throws {
-        try SwiftTLA._when(pc == .classify, "pc == .classify does not hold")
-    }
-
-    func _swiftTLAChecks_finishRound() throws {
-        try SwiftTLA._when(pc == .finishRound, "pc == .finishRound does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(pc == .done, "pc == .done does not hold")
-    }
 }
 
 extension LinkedPartition.State {

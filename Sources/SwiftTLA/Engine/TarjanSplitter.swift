@@ -1957,10 +1957,6 @@ struct TarjanSplitter {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("TarjanSplitter", "9068d9812714c4f9")
     }
-
-    func _swiftTLAChecks_split(_ nodes: @autoclosure () -> Set<Int>) throws {
-        try SwiftTLA._when(!asked, "!asked does not hold")
-    }
 }
 
 extension TarjanSplitter.State: SwiftTLA._AuthoredModelState {

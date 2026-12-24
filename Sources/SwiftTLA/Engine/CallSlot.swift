@@ -892,21 +892,6 @@ struct CallSlot {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CallSlot", "57c430572b56d99c")
     }
-
-    func _swiftTLAChecks_begin(at: @autoclosure () -> Int) throws {
-        try SwiftTLA._when(!answered, "!answered does not hold")
-        try SwiftTLA._when(!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true), "!AdmissionRules.collides(retired: false, sameCaller: site != 0, sameProcess: true, sameFamily: true) does not hold")
-    }
-
-    func _swiftTLAChecks_receive(from: @autoclosure () -> Int, recipient: @autoclosure () -> Int, value: @autoclosure () -> Bool) throws {
-        let from = from()
-        let recipient = recipient()
-        try SwiftTLA._when(AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient), "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")
-    }
-
-    func _swiftTLAChecks_remove() throws {
-        try SwiftTLA._when(site != 0, "site != 0 does not hold")
-    }
 }
 
 extension CallSlot.State: SwiftTLA._AuthoredModelState {

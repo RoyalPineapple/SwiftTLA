@@ -966,14 +966,6 @@ package struct OrderedSelection {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("OrderedSelection", "70864e2844912178")
     }
-
-    func _swiftTLAChecks_scan() throws {
-        try SwiftTLA._when(!finished, "!finished does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished, "finished does not hold")
-    }
 }
 
 extension OrderedSelection.Decision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

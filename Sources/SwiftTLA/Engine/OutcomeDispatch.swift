@@ -1450,18 +1450,6 @@ package struct OutcomeDispatch {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("OutcomeDispatch", "72b682f426b833b8")
     }
-
-    func _swiftTLAChecks_visit(succeeds: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .visiting && visited < alternatives, "phase == .visiting && visited < alternatives does not hold")
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(phase == .visiting && visited == alternatives, "phase == .visiting && visited == alternatives does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
-    }
 }
 
 extension OutcomeDispatch.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

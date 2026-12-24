@@ -1335,18 +1335,6 @@ package struct ChoiceEnumeration {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ChoiceEnumeration", "13179eeb8d17a58a")
     }
-
-    func _swiftTLAChecks_ask() throws {
-        try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]), "phase == .running && Self.offersChoice(count: offered[node - 1]) does not hold")
-    }
-
-    func _swiftTLAChecks_endRun() throws {
-        try SwiftTLA._when(phase == .running && offered[node - 1] == 0, "phase == .running && offered[node - 1] == 0 does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
-    }
 }
 
 extension ChoiceEnumeration.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

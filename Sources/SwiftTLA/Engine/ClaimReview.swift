@@ -1585,32 +1585,16 @@ struct ClaimReview {
             return _system
         }
 
-        public static func perform(_ _action: OwnAction, moving _moving: Int, on _model: inout ClaimReview) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout ClaimReview) throws {
             switch _action {
             case .`begin`(let _0, let _1, let _2, let _3):
-                try _model._swiftTLAMovedChecks_begin(_moving, _0, _1, _2, _3)
                 try SwiftTLA._authoredStep(_model.`begin`(excluded: _0, redirected: _1, violations: _2, goals: _3))
             case .`observedGoal`(let _0):
-                try _model._swiftTLAMovedChecks_observedGoal(_moving, _0)
                 try SwiftTLA._authoredStep(_model.`observedGoal`(found: _0))
             case .`safety`(let _0):
-                try _model._swiftTLAMovedChecks_safety(_moving, _0)
                 try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
             case .`probed`:
-                try _model._swiftTLAMovedChecks_probed(_moving)
                 try SwiftTLA._authoredStep(_model.`probed`())
-            }
-        }
-        public static func movedChecks(of _action: OwnAction) -> [SwiftTLA.MovedCheck] {
-            switch _action {
-            case .`begin`:
-                ClaimReview._swiftTLAMovedChecks(of: "begin")
-            case .`observedGoal`:
-                ClaimReview._swiftTLAMovedChecks(of: "observedGoal")
-            case .`safety`:
-                ClaimReview._swiftTLAMovedChecks(of: "safety")
-            case .`probed`:
-                ClaimReview._swiftTLAMovedChecks(of: "probed")
             }
         }
 
@@ -1652,16 +1636,16 @@ struct ClaimReview {
         perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
             switch _action {
             case .`begin`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             case .`observedGoal`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             case .`safety`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             case .`probed`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             }
         },
@@ -1742,7 +1726,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("2d21f3c6901577381754da3acef8e83ac46b0f5cd5ca83ed24d7430a234d8d55", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("22113f780b1246265d7c71a7e22002bcc2e71444a012612b5971a51f46b632b4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1775,50 +1759,6 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ClaimReview", "fa967fa4b903b092")
-    }
-
-    func _swiftTLAChecks_begin(excluded: @autoclosure () -> Bool, redirected: @autoclosure () -> Bool, violations: @autoclosure () -> Bool, goals: @autoclosure () -> Bool) throws {
-
-    }
-
-    func _swiftTLAChecks_observedGoal(found: @autoclosure () -> Bool) throws {
-
-    }
-
-    func _swiftTLAChecks_safety(violation: @autoclosure () -> Bool) throws {
-
-    }
-
-    func _swiftTLAChecks_probed() throws {
-
-    }
-
-    func _swiftTLAMovedChecks_begin(_ _swiftTLAMoving: Int, _ excluded: Bool, _ redirected: Bool, _ violations: Bool, _ goals: Bool) throws {
-        if _swiftTLAMoving > 0 {
-            try inspection._swiftTLAChecks_begin(excluded: excluded, redirected: redirected)
-        }
-    }
-
-    func _swiftTLAMovedChecks_observedGoal(_ _swiftTLAMoving: Int, _ found: Bool) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_safety(_ _swiftTLAMoving: Int, _ violation: Bool) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_probed(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    /// The member calls of each action whose checks run before the calls written above them, with their lines.
-    static func _swiftTLAMovedChecks(of _action: String) -> [SwiftTLA.MovedCheck] {
-        switch _action {
-        case "begin":
-            [.init(call: "inspection.begin(excluded: excluded, redirected: redirected)", before: ["resolution.start(violations: violations, goals: goals)"], file: "SwiftTLA/ClaimReview.swift", line: 18)]
-        default:
-            []
-        }
     }
 }
 

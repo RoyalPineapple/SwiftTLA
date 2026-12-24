@@ -1,8 +1,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// A model the gate refuses, so the gate never reads this file: the lamp's check reads the counter, which the call
-// before it changes. A debug build runs the press both ways and names the lamp's call.
+// A step that checks after it writes: the lamp's check reads the count the call before it changed. The step runs as
+// written. Each count is worked out by hand.
 
 /// A counter that counts to two.
 @TLAModel
@@ -26,8 +26,8 @@ struct ThresholdLamp {
     }
 }
 
-/// As written, a press counts and then lights the lamp with the new count, 1. With the lamp's check first, the
-/// lamp sees the old count, 0, and the press says no.
+/// A press counts and then lights the lamp with the new count. The first press lights it with 1; at count 2 the
+/// counter says no and nothing changes. States: (0, dark), (1, lit), (2, lit).
 @TLAModel
 struct CountThenLight {
     @Owned private(set) var counter = GatedCounter()

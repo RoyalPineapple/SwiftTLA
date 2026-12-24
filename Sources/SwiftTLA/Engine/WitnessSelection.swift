@@ -1155,18 +1155,6 @@ package struct WitnessSelection {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("WitnessSelection", "bc19f0c6b450c677")
     }
-
-    func _swiftTLAChecks_consider() throws {
-        try SwiftTLA._when(!finished && considered < keys.count, "!finished && considered < keys.count does not hold")
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(!finished && considered == keys.count, "!finished && considered == keys.count does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished, "finished does not hold")
-    }
 }
 
 extension WitnessSelection.Ranking: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

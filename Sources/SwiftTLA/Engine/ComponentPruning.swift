@@ -1620,30 +1620,6 @@ package struct ComponentPruning {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ComponentPruning", "8f2e486ca73f7f24")
     }
-
-    func _swiftTLAChecks_partitioned(count: @autoclosure () -> Int) throws {
-        let count = count()
-        try SwiftTLA._when(phase == .partition && count <= requested && (count == 0) == (requested == 0), "phase == .partition && count <= requested && (count == 0) == (requested == 0) does not hold")
-    }
-
-    func _swiftTLAChecks_advance() throws {
-        try SwiftTLA._when(phase == .advance, "phase == .advance does not hold")
-    }
-
-    func _swiftTLAChecks_classify(size: @autoclosure () -> Int, verdict: @autoclosure () -> Verdict, remaining: @autoclosure () -> Int) throws {
-        let size = size()
-        let verdict = verdict()
-        let remaining = remaining()
-        try SwiftTLA._when(phase == .component, "phase == .component does not hold")
-        let last = pending.count - 1
-        try SwiftTLA._when(size > 0 && size <= budget[last] - pending[last] + 1
-                    && (pending[last] != 1 || size == budget[last]), "size > 0 && size <= budget[last] - pending[last] + 1 && (pending[last] != 1 || size == budget[last]) does not hold")
-        try SwiftTLA._when(verdict == .reducible ? remaining < size : remaining == 0, "verdict == .reducible ? remaining < size : remaining == 0 does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
-    }
 }
 
 extension ComponentPruning.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

@@ -132,7 +132,7 @@ extension SystemMachine: RecordedSystem {
         guard let (index, input) = selected else { return [] }
         if let own = input as? Spec.OwnAction, Spec._insideAction(action) == nil {
             return try inlineHandlers(action, snapshot.queues, after) {
-                try Spec.perform(own, moving: Spec.movedChecks(of: own).count, on: &$0)
+                try Spec.perform(own, on: &$0)
             }
         }
         guard let site = Spec._outputSites.first(where: { $0.sender == index }),
