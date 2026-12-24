@@ -5,7 +5,8 @@ public enum GeneratedMachineError: Error, Equatable, Sendable {
     case invalidInitialState
     /// The machine cannot take the action now, and `reason` says why: the author's text from the `#when` that said
     /// no, `try #when(ready, "Sandwich isn’t ready")`, the condition itself for a `#when` written without one
-    /// (`count < 2 does not hold`), or what else stopped the step, such as a full wire.
+    /// (`count < 2 does not hold`), or what else stopped the step, such as a full wire. When the runs of a `#oneOf`
+    /// were refused for different reasons, each distinct reason appears once, sorted and joined by `; `.
     case noMatchingSuccessor(reason: String)
     case ambiguousAction
 }

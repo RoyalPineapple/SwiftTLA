@@ -30,7 +30,7 @@ extension Gate {
             guard !method.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
                   method.signature.effectSpecifiers?.asyncSpecifier == nil, hasPlainThrows(method),
                   method.genericParameterClause == nil, method.genericWhereClause == nil else {
-                throw HeaderError(message: "An @Action is synchronous and mutating, with no typed throws or generics.",
+                throw HeaderError(message: "An @Action is synchronous and mutating, with no generics.",
                     source: method.signature)
             }
             if let extra = mark.argumentList?.first {

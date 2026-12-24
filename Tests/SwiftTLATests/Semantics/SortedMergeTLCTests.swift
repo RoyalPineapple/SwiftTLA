@@ -15,7 +15,7 @@ struct SortedMergeTLCTests {
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
 
-        let rendered = try checkedScenario(scenario, in: "../../Demo/ApplePlatformDemo/Sources/MergeAlgorithm/SortedMerge.swift")
+        let rendered = try checkedScenario(scenario, in: "../../Demo/Models/Sources/MergeAlgorithm/SortedMerge.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "sorted-merge-\(index)")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
         print("SortedMerge: \(scenario.name), generated machine \(graph.transitions.count) states, TLC \(distinct)")

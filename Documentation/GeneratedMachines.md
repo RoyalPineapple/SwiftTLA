@@ -103,7 +103,7 @@ order. The checker can retain both authored occurrences.
 
 | Result of evaluating the invocation | `step` |
 | --- | --- |
-| Zero successors | Throws `GeneratedMachineError.noMatchingSuccessor(reason:)`, with the reason of the first `#when` that said no (its condition, `count < 2 does not hold`, when it has no reason of its own), or what else stopped the step. |
+| Zero successors | Throws `GeneratedMachineError.noMatchingSuccessor(reason:)`, with the reason the `#when` that said no gave (its condition, `count < 2 does not hold`, when it has no reason of its own), or what else stopped the step. When the runs of a `#oneOf` were refused for different reasons, each distinct reason appears once, sorted and joined by `; `. |
 | One distinct successor | Commits that complete snapshot. |
 | Several distinct successors | Throws `GeneratedMachineError.ambiguousAction`. |
 | An overflow, a missing dictionary key or a failed `precondition` | Stops the program with the ordinary Swift trap. |
@@ -271,7 +271,7 @@ session then hands `.stopWriter(attempt:)` to the connected handler.
 AVFoundation's callback sends `.writerFinished(attempt:)` with the original
 writer's attempt ID. The machine selects whether to discard or keep the clip.
 The file URL stays in the camera adapter. The Bluetooth example uses the same
-pattern. [Apple example apps](../Demo/ApplePlatformDemo/README.md)
+pattern. [Apple example apps](../Demo/Models/README.md)
 
 To deliver one model's outputs to another model's actions, hold both as members
 of one model and wire them: see [Checking machines together](CheckingMachinesTogether.md).

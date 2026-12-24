@@ -9,14 +9,14 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-EXAMPLE = "Demo/ApplePlatformDemo"
+EXAMPLE = "Demo/Models"
 FIXTURES = {"isolation": "IsolationClients", "export": "GeneratedMachineDocumentation"}
 SWIFTTLA_URL = "https://github.com/RoyalPineapple/SwiftTLA.git"
 SOURCE_FILES = {
     "Sources/AccessoryPolicy/ResetPolicy.swift": "Sources/AccessoryPolicy/ResetPolicy.swift",
     "Sources/AccessoryModelPlugin/AccessoryModelPlugin.swift": "Sources/AccessoryModelPlugin/AccessoryModelPlugin.swift",
     "Sources/AccessoryReset/AccessoryResetPair.swift": "Sources/AccessoryReset/AccessoryResetPair.swift",
-    "Tests/ApplePlatformDemoTests/AccessoryResetPairTests.swift": "Tests/AccessoryResetClientTests/AccessoryResetPairTests.swift",
+    "Tests/DemoModelsTests/AccessoryResetPairTests.swift": "Tests/AccessoryResetClientTests/AccessoryResetPairTests.swift",
 }
 TICKET_OFFICE_TARGET = "Sources/TicketOfficeWalkthrough"
 TICKET_OFFICE_SOURCES = (

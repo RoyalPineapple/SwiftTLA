@@ -130,7 +130,7 @@ skipped, so a draft can never pass the required checks.
 Other client checks include the following.
 
 - `portable-spec`: two tests of `Tests/Fixtures/GeneratedMachineDocumentation` on Ubuntu.
-- `portable-clients`: every test of the demo models (`Demo/ApplePlatformDemo`), and the external Swift 6
+- `portable-clients`: every test of the demo models (`Demo/Models`), and the external Swift 6
   client under both isolation defaults, on Ubuntu.
 - `apple-platform-examples`: the only macOS job. It builds the demo apps in `Demo/MacApps`, runs the
   tests that need Apple's frameworks, and runs the whole `GeneratedMachineDocumentation` package, SwiftUI

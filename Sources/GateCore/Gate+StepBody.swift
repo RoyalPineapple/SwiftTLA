@@ -132,6 +132,8 @@ extension Gate {
 
         private static func split(_ item: CodeBlockItemSyntax, rest: ArraySlice<CodeBlockItemSyntax>, checking: Bool) -> Branch? {
             if let statement = item.item.as(GuardStmtSyntax.self) {
+                // `guard condition else { throw reason }` says no, like `#when`; it is not a way through the step.
+                if Gate.refusalCondition(statement) != nil { return nil }
                 return Branch(source: Syntax(statement), conditions: statement.conditions,
                     yes: Array(rest), no: Array(statement.body.statements), after: [])
             }

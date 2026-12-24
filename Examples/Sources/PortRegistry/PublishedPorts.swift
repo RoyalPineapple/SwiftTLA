@@ -145,10 +145,13 @@ package func publishedPorts() -> PortCatalog {
                             "slush-small": slush, "slush-medium": slush, "slush-large": slush,
                             "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
         unnamedReferenceActions: ["bcastfolklore", "aba-asyn-byz", "specification-refinement-good", "specification-refinement-bad",
-                                  "specification-refinement-abstract"],
+                                  "specification-refinement-abstract",
+                                  "detector-chan96", "detector-chan96-small",
+                                  "diskpaxos-hdisksynod", "diskpaxos-hdisksynod-small"],
         // Upstream's Next takes a message as `\E m \in network : RReq(m) \/ RAlloc(m) \/ RRet(m)`, over a state
         // variable, so TLC reports those three steps only as Next; Request, Allocate, Return and Schedule keep names.
-        mergedReferenceActions: ["allocator-implementation": ["RReq", "RAlloc", "RRet"]])
+        mergedReferenceActions: ["allocator-implementation": ["RReq", "RAlloc", "RRet"]],
+        referenceNextNames: ["diskpaxos-hdisksynod": "HNext", "diskpaxos-hdisksynod-small": "HNext"])
 }
 
 private let models: [PortModel] = [
@@ -285,7 +288,9 @@ private let models: [PortModel] = [
     .init(id: "find-highest", file: "LearnProofs/FindHighest.swift", checks: { FindHighestChecks.scenarios }),
     .init(id: "binary-search", file: "LoopInvariance/BinarySearch.swift", checks: { BinarySearchChecks.scenarios }),
     .init(id: "quicksort", file: "LoopInvariance/Quicksort.swift", checks: { QuicksortChecks.scenarios }),
-    .init(id: "chang-roberts", file: "chang_roberts/ChangRoberts.swift", checks: { ChangRobertsChecks.scenarios })
+    .init(id: "chang-roberts", file: "chang_roberts/ChangRoberts.swift", checks: { ChangRobertsChecks.scenarios }),
+    .init(id: "diskpaxos-hdisksynod", file: "diskpaxos/HDiskSynod.swift", checks: { HDiskSynodChecks.scenarios }),
+    .init(id: "detector-chan96", file: "detector_chan96/EnvironmentController.swift", checks: { EnvironmentControllerChecks.scenarios })
 ]
 
 

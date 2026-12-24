@@ -3,14 +3,14 @@ import SwiftTLACheckedModel
 
 extension Gate {
     /// Whether a step or action runs `method` as a statement: a private instance method with a body and no result,
-    /// `async`, typed `throws`, generic parameters, attributes or function parameters. It may write state if it is
+    /// `async`, `rethrows`, generic parameters, attributes or function parameters. It may write state if it is
     /// `mutating`, and say no with `try #when` if it `throws`. The turn's assertion sites, the statement reader and the
     /// native parser all ask this.
     package static func runsAsStatement(_ method: FunctionDeclSyntax) -> Bool {
         let modifiers = method.modifiers.map(\.name.tokenKind)
         return modifiers.contains(.keyword(.private)) && !modifiers.contains(.keyword(.static)) && !modifiers.contains(.keyword(.class))
             && method.signature.returnClause == nil && method.signature.effectSpecifiers?.asyncSpecifier == nil
-            && method.signature.effectSpecifiers?.throwsClause?.type == nil
+            && method.signature.effectSpecifiers?.throwsClause?.throwsSpecifier.tokenKind != .keyword(.rethrows)
             && method.genericParameterClause == nil && method.genericWhereClause == nil
             && method.attributes.isEmpty && method.body != nil
             && !method.signature.parameterClause.parameters.contains { parameter in
@@ -37,9 +37,6 @@ struct MutatingHelper {
         if let effects = function.signature.effectSpecifiers {
             if let async = effects.asyncSpecifier {
                 throw expressions.refuse(async, "A helper runs inside its step's turn, so it is not `async`.")
-            }
-            if let thrown = effects.throwsClause?.type {
-                throw expressions.refuse(thrown, "A helper says no with `try #when`: write `throws` without an error type.")
             }
         }
         guard Gate.runsAsStatement(function), let code = function.body else {

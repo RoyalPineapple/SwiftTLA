@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLAMacros
 import Testing
 
 /// The reason a `#when` gives reaches the application in the error `send` and `step` throw.
@@ -50,11 +51,40 @@ struct WhenReasonTests {
         }
     }
 
+    @Test("Runs of a #oneOf refused for different reasons give every reason, in a fixed order")
+    func everyRefusedRunGivesItsReason() throws {
+        // The application takes the values of a `#oneOf` in a random order, so the first refused run varies.
+        for _ in 0..<20 {
+            var oven = try ReasonOven.Machine.makeMachine()
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(
+                reason: "A large loaf needs a warm oven; A small loaf needs a warm oven")) { try oven.send(.bake) }
+        }
+    }
+
     @Test("Step carries the reason too")
     func stepCarriesTheReason() throws {
         var deli = try ReasonDeli.Machine.makeMachine()
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Sandwich isn’t ready")) {
             try deli.step(.collect(number: 1))
         }
+    }
+}
+
+/// An oven whose two loaves are refused for different reasons while it is cold.
+@TLAModel
+struct ReasonOven {
+    fileprivate(set) var warm = false
+    fileprivate(set) var loaf = 0
+
+    @Action mutating func heat() throws {
+        try #when(!warm)
+        warm = true
+    }
+
+    @Action mutating func bake() throws {
+        let size = try #oneOf(1...2)
+        try #when(size == 2 || warm, "A small loaf needs a warm oven")
+        try #when(size == 1 || warm, "A large loaf needs a warm oven")
+        loaf = size
     }
 }
