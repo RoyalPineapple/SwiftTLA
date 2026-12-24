@@ -233,6 +233,8 @@ public protocol SystemSpecification: Sendable {
     /// Source information used only when explaining a counterexample.
     static var _bindings: [SystemLinkReference] { get }
     static var _requirements: [String] { get }
+    /// The process steps, here and in members at any depth, that call or read an owned member (`_StepsCallingMembers`).
+    static var _stepsCallingMembers: [String] { get }
     static var _links: [SystemLink] { get }
     static var _outputSites: [SystemOutputSite<Self>] { get }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?

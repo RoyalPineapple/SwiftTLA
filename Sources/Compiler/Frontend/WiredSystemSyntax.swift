@@ -718,6 +718,14 @@ package enum WiredSystemSyntax {
             }
             memberSteps.append(function)
         }
+        // The macro reads such a step without its members, so it cannot tell whether the step asks `isEnabled`, which
+        // only the machine can answer: refuse that beside a step that uses a member (`Gate.DeclarationResult.forOwnPart`).
+        if let step = memberSteps.first, system.memberBlock.tokens(viewMode: .sourceAccurate).contains(where: {
+            $0.tokenKind == .identifier("isEnabled")
+        }) {
+            throw SourceParseDiagnostic(message: "The process step '\(step.name.text)' uses a member of '\(system.name.text)', "
+                + "and the model asks `isEnabled`: a model whose steps use a member cannot ask it yet.", source: step.name)
+        }
         let requests = EffectRequests()
         for item in kept where item.decl.is(FunctionDeclSyntax.self) || item.decl.is(VariableDeclSyntax.self)
             || item.decl.is(InitializerDeclSyntax.self) {

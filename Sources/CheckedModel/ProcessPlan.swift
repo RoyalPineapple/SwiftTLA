@@ -174,7 +174,7 @@ extension Model.Process {
             /// The arms selected by a `#oneOf`: an `if` or `guard` through its condition, or an `else`.
             package let choiceArms: [SourceSpan]
             /// The body can ask whether an action is enabled. True when a sibling keeps the body unresolved.
-            package let asksEnabledness: Bool
+            package var asksEnabledness: Bool
 
             package init(
                 method: Name, inputs: [Input], resultKind: TurnResult, payload: String?,
@@ -210,7 +210,7 @@ extension Model.Process {
         /// An endless single turn may omit its fixed position from the snapshot.
         package let canOmitPosition: Bool
         package let locals: [Local]
-        package let turns: [Turn]
+        package var turns: [Turn]
         package var waiting: FieldID? { turns.compactMap(\.call).first?.waiting }
         package let waitingStorageName: String?
         /// Every assertion the turns reach. A helper's assertion is one site, however many turns call it.

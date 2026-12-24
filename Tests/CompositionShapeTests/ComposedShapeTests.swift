@@ -4,7 +4,7 @@ import Testing
 
 /// Why the new checker, the link composer over the one model protocol, cannot take a shape yet. It never falls back to
 /// the system machine: a shape it cannot take is listed here, and the test fails when that changes either way.
-enum ComposerGap: String, Error, Sendable {
+enum ComposerGap: String, Error, Sendable, CaseIterable {
     /// The top model is not a `_LinkedComposable`: the macro wrote no composer view of it.
     case notComposable
     /// The top is composable, but some member, at any depth, is not (`_LinkWiring.unread`).
@@ -48,7 +48,8 @@ enum ComposedTop {
     }
 
     private static func open<Top: _LinkedComposable>(_ top: Top, _ inputs: [Any]) throws -> Result<ShapeGraph, ComposerGap> {
-        let typed = try inputs.map { try #require($0 as? Top._Input, "\($0) is not an input of \(Top.self)") }
+        // The shapes name the top's public actions; the composer takes them as the model's inputs.
+        let typed = try inputs.map { try #require(($0 as? Top._Action).map(Top._linkedInput), "\($0) is no action of \(Top.self)") }
         guard let composition = LinkedComposition(composing: top, inputs: typed) else { return .failure(.memberNotComposable) }
         let explored = composition.explore()
         let states = explored.states.map { ShapeGraph.observe(composed: composition.formal($0)) }
@@ -56,50 +57,53 @@ enum ComposedTop {
     }
 }
 
+/// How a shape's child process ends: the composer's graph is TLC's, differs from it, or the composer cannot take the
+/// shape for the reason with that raw value. A crash ends it with a signal and fails only that shape.
+enum ComposedOutcome {
+    static let matches: CInt = 0
+    static let differs: CInt = 1
+    static func missing(_ gap: ComposerGap) -> CInt { 10 + CInt(ComposerGap.allCases.firstIndex(of: gap)!) }
+}
+
 @Suite("Every composition shape on the new checker gives TLC's graph, or is listed as missing")
 struct ComposedShapeTests {
+    /// Each shape runs in a child process of its own, so that a shape that traps fails alone.
     @Test(arguments: composedShapes)
-    func composedShape(_ shape: ComposedCase) throws {
-        let found = try shape.graph()
-        if ProcessInfo.processInfo.environment["COMPOSED_SHAPES_REPORT"] != nil { try report(shape, found) }
-        switch (shape.gap, found) {
-        case (nil, .success(let graph)):
-            let expected = try #require(try ShapeFiles.golden(shape.name).map(ShapeGraph.init(held:)),
-                                        "no TLC graph for \(shape.name)")
-            #expect(graph.isIsomorphic(to: expected), """
-                \(shape.name): composer \(graph.states.count) states, \(graph.edgeCount) edges; \
-                TLC \(expected.states.count) states, \(expected.edgeCount) edges
-                """)
-        case (nil, .failure(let gap)):
-            Issue.record("\(shape.name): the composer cannot take it (\(gap)); list it or fix it")
-        case (let listed?, .success):
-            Issue.record("\(shape.name) is listed as \(listed) but the composer takes it now: remove it from the list")
-        case (let listed?, .failure(let gap)):
-            #expect(listed == gap, "\(shape.name): listed as \(listed), but the composer says \(gap)")
+    func composedShape(_ shape: ComposedCase) async {
+        let expected = shape.gap.map(ComposedOutcome.missing) ?? ComposedOutcome.matches
+        await #expect(processExitsWith: .exitCode(expected), "\(shape.name)", observing: [\.standardErrorContent]) {
+            [name = shape.name] in
+            exit(try ComposedShapeTests.outcome(of: name))
         }
     }
 
-    /// One line per shape for the count: matched, differs, or the composer's reason, to the file the variable names.
-    private func report(_ shape: ComposedCase, _ found: Result<ShapeGraph, ComposerGap>) throws {
+    /// The shape's outcome, with a line on standard error saying what it found, and the same line in the report file
+    /// that `COMPOSED_SHAPES_REPORT` names, when it is set.
+    static func outcome(of name: String) throws -> CInt {
+        let shape = try #require(composedShapes.first { $0.name == name }, "no shape \(name)")
         let line: String
-        switch found {
-        case .failure(let gap): line = "\(shape.name) missing \(gap.rawValue)"
+        let code: CInt
+        switch try shape.graph() {
+        case .failure(let gap):
+            line = "\(name) missing \(gap.rawValue)"
+            code = ComposedOutcome.missing(gap)
         case .success(let graph):
-            if let expected = try ShapeFiles.golden(shape.name).map(ShapeGraph.init(held:)) {
-                line = graph.isIsomorphic(to: expected)
-                    ? "\(shape.name) matches \(graph.states.count)"
-                    : "\(shape.name) differs composer=\(graph.states.count)/\(graph.edgeCount) tlc=\(expected.states.count)/\(expected.edgeCount)"
-            } else {
-                line = "\(shape.name) noGolden \(graph.states.count)"
-            }
+            let expected = try #require(try ShapeFiles.golden(name).map(ShapeGraph.init(held:)), "no TLC graph for \(name)")
+            let same = graph.isIsomorphic(to: expected)
+            line = "\(name) \(same ? "matches" : "differs") composer=\(graph.states.count)/\(graph.edgeCount) "
+                + "tlc=\(expected.states.count)/\(expected.edgeCount)"
+            code = same ? ComposedOutcome.matches : ComposedOutcome.differs
         }
-        let path = ProcessInfo.processInfo.environment["COMPOSED_SHAPES_REPORT"]!
-        let handle = FileHandle(forWritingAtPath: path) ?? {
-            FileManager.default.createFile(atPath: path, contents: nil)
-            return FileHandle(forWritingAtPath: path)!
-        }()
-        handle.seekToEndOfFile()
-        handle.write(Data((line + "\n").utf8))
-        try handle.close()
+        FileHandle.standardError.write(Data((line + "\n").utf8))
+        if let path = ProcessInfo.processInfo.environment["COMPOSED_SHAPES_REPORT"] {
+            let handle = FileHandle(forWritingAtPath: path) ?? {
+                FileManager.default.createFile(atPath: path, contents: nil)
+                return FileHandle(forWritingAtPath: path)!
+            }()
+            handle.seekToEndOfFile()
+            handle.write(Data((line + "\n").utf8))
+            try handle.close()
+        }
+        return code
     }
 }

@@ -653,6 +653,7 @@ extension SwiftBackend {
 
             \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
+            \(stepsCallingMembers(system, host: typeName))
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
             public static var _links: [SwiftTLA.SystemLink] {
                 [\(list(linkedDeclarations(system, wires: wires, layout: layout)))]
@@ -917,6 +918,17 @@ extension SwiftBackend {
                 + "try \(specification).perform(_own, on: &self)\nreturn true\n}"
         }
         return (take, apply)
+    }
+
+    /// The process steps, in this model and in its members at any depth, that call or read an owned member. They run in
+    /// place on the struct, where the system machine does not run them, so `#check` refuses the model until it explores
+    /// through the composer (`SystemMachine._stepsCallingMembers`). Empty, and not written, for a model without any.
+    private static func stepsCallingMembers(_ system: WiredSystemSyntax.System, host: String) -> String {
+        let own = (system.own?.memberSteps ?? []).map { String(reflecting: "\(host).\($0)") }
+        let inner = system.members.map { "SwiftTLA._stepsCallingMembers(of: \($0.typeName).self)" }
+        guard !own.isEmpty || !inner.isEmpty else { return "" }
+        return "public static var _stepsCallingMembers: [String] { [\(own.joined(separator: ", "))]"
+            + inner.map { " + " + $0 }.joined() + " }"
     }
 
     /// The members of the one model protocol (`_LinkedModel`) on the author's struct of a model that holds only owned

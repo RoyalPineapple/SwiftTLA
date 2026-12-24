@@ -18,6 +18,7 @@ extension Gate {
         /// A method without a resolved body must keep the machine's rollback copy.
         /// If a method is reached in several contexts, all of them must be safe.
         package var inPlaceSteps: Set<String> {
+            if let ownPartSteps { return ownPartSteps.inPlace }
             guard let model = model ?? shapeModel else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             // A model with outputs starts each step by emptying the step's requests. That slot is the machine's, not
@@ -36,6 +37,7 @@ extension Gate {
         /// the step's own emptying of its requests. A turn of such a method that leaves the process where it stood is a
         /// stutter, no step: it changes nothing a check can see.
         package var stillSteps: Set<String> {
+            if let ownPartSteps { return ownPartSteps.still }
             guard let model = model ?? shapeModel else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
@@ -57,10 +59,15 @@ extension Gate {
             return Set(methods.compactMap { name, actions in actions.allSatisfy { still(authored($0.body)) } ? name : nil })
         }
 
+        /// The own part of a model with members takes the steps of its process from the whole model, which reads them
+        /// with their member calls: a step that calls a member runs in place on the whole struct, as the whole model's
+        /// reading says (`forOwnPart`).
+        package var ownPartSteps: (inPlace: Set<String>, still: Set<String>)?
+
         /// Authored member ordinal to checked claim index, including any preceding member claims.
         package let claimIndices: [Int: Int]
         /// The model's own processes in reading order.
-        package let processes: [Model.Process]
+        package var processes: [Model.Process]
         /// Direct calls for Swift signatures, including when a sibling type is not in scope.
         package let receivers: [SyntaxIdentifier: String]
         package var witnessServices: Set<String> { Set(receivers.values) }
@@ -83,13 +90,29 @@ extension Gate {
         /// The own view omits member declarations and system claims. Preserve the
         /// process resolved against the complete host, but use the view's own
         /// declaration ordinals and storage layout.
-        package func forOwnPart(_ view: StructDeclSyntax) throws(HeaderError) -> Self? {
+        package func forOwnPart(_ view: StructDeclSyntax, memberSteps: [String] = []) throws(HeaderError) -> Self? {
             guard header?.processes.isEmpty == false else { return nil }
             var own = Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], processes: processes, receivers: receivers,
                 procedureNames: procedureNames,
                 stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
             own.serviceSteps = serviceSteps
+            // The whole model is often not read alone (its members' types are in other files), so the view's reading
+            // says which steps run in place. A step that calls a member is empty in the view: it runs in place on the
+            // whole struct, and it is still only where the whole model's reading says so.
+            let reading = Gate.check(declaration: view)
+            let blanked = Set(memberSteps)
+            // The whole model's reading leaves a step that calls a member unresolved, so it takes the step to ask whether
+            // an action is enabled. Such a step cannot (`WiredSystemSyntax`, which refuses `isEnabled` beside it).
+            for process in own.processes.indices {
+                guard var plan = own.processes[process].plan else { continue }
+                for turn in plan.turns.indices where blanked.contains(plan.turns[turn].name) {
+                    plan.turns[turn].asksEnabledness = false
+                }
+                own.processes[process].plan = plan
+            }
+            own.ownPartSteps = (inPlaceSteps.union(reading.inPlaceSteps),
+                                stillSteps.union(reading.stillSteps.subtracting(blanked)))
             return own
         }
     }
