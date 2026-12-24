@@ -1,0 +1,167 @@
+import SwiftTLAGateCore
+import Testing
+
+/// A request answered in place is a requirement without `async` on a `@Service` property's protocol. A step calls it as
+/// Swift calls any method, and a check reads the call as a choice of every reply. What cannot check or run that way is
+/// refused at the authored line.
+@Suite("Requests answered in place")
+struct InPlaceRequestGateTests {
+    private func messages(_ members: String, fair: Bool = false) -> [String] {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Visit {
+                protocol Library: Sendable {
+                    func isOpen() -> Bool
+                    func shelf() -> Shelf
+                    func note(visit: Int)
+                    func count() -> Int
+                    func borrow() throws(LoanError) -> Bool
+                    func reserve() async -> Bool
+                }
+                enum Shelf: Hashable, Sendable, CaseIterable { case top, missing }
+                enum LoanError: Error, Hashable, Sendable, CaseIterable { case overdue }
+                @Service \(fair ? "@Fair " : "")var library: any Library
+                private(set) var visits = 0
+                private(set) var found = false
+                \(members)
+            }
+            """
+        return Gate.check(source: source, file: "Visit.swift").diagnostics.map(\.message)
+    }
+
+    @Test("a request answered in place is not refused because of an unused requirement it does not call")
+    func acceptedUnlessCalled() {
+        // `count` and `borrow` are refused where they are declared, whether or not a step calls them.
+        let found = messages("@Action mutating func visit() throws { try #when(visits < 2); visits += 1 }")
+        #expect(found.contains { $0.hasPrefix("A request answered in place replies with `Bool`, nothing, or") }, "\(found)")
+    }
+
+    @Test("a step that keeps, tests and makes requests answered in place reads")
+    func accepted() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Visit {
+                protocol Library: Sendable {
+                    func isOpen() -> Bool
+                    func shelf() -> Shelf
+                    func note(visit: Int)
+                }
+                enum Shelf: Hashable, Sendable, CaseIterable { case top, missing }
+                @Service var library: any Library
+                private(set) var visits = 0
+                private(set) var found = false
+                @Action mutating func visit() throws {
+                    try #when(visits < 2)
+                    visits += 1
+                    library.note(visit: visits)
+                    if library.isOpen() {
+                        let shelf = library.shelf()
+                        found = shelf == .top
+                    }
+                }
+            }
+            """
+        let result = Gate.check(source: source, file: "Visit.swift")
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics.map(\.message))")
+        let model = result.models.first { $0.name.swift == "Visit" }
+        #expect(model?.dump.contains("= request arrayLiteral") == true || model?.dump.contains("request") == true,
+            "\(model?.dump ?? "")")
+    }
+
+    @Test("a refusal after a request answered in place is refused")
+    func refusalAfterRequest() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Visit {
+                protocol Library: Sendable { func isOpen() -> Bool }
+                @Service var library: any Library
+                private(set) var visits = 0
+                @Action mutating func visit() throws {
+                    let open = library.isOpen()
+                    try #when(open)
+                    visits += 1
+                }
+            }
+            """
+        let found = Gate.check(source: source, file: "Visit.swift").diagnostics.map(\.message)
+        #expect(found.contains("This can say no after a request to a service, which the service already answered. Make "
+            + "every `try #when` come before the request."), "\(found)")
+    }
+
+    @Test("awaiting a request answered in place is refused")
+    func awaited() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Visit {
+                protocol Library: Sendable { func isOpen() -> Bool }
+                @Service var library: any Library
+                private(set) var open = false
+                @Process private mutating func go() async throws {
+                    let now = await library.isOpen()
+                    try await record(now)
+                }
+                @Step private mutating func record(_ now: Bool) { open = now }
+            }
+            """
+        let found = Gate.check(source: source, file: "Visit.swift").diagnostics.map(\.message)
+        #expect(found.contains("`isOpen` is answered inside the step that asks it: call it without `await`."), "\(found)")
+    }
+
+    @Test("@Fair on a service whose requests are all answered in place is refused")
+    func fairInPlace() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Visit {
+                protocol Library: Sendable { func isOpen() -> Bool }
+                @Service @Fair var library: any Library
+                private(set) var visits = 0
+                @Action mutating func visit() throws { visits += 1 }
+            }
+            """
+        let found = Gate.check(source: source, file: "Visit.swift").diagnostics.map(\.message)
+        #expect(found.contains("`Library` answers every request inside the step that asks it, so every request is "
+            + "answered: remove `@Fair`."), "\(found)")
+    }
+
+    @Test("a claim that makes a request is refused")
+    func claim() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Visit {
+                protocol Library: Sendable { func isOpen() -> Bool }
+                @Service var library: any Library
+                private(set) var visits = 0
+                @Action mutating func visit() throws { visits += 1 }
+                @Invariant var open: Bool { library.isOpen() }
+            }
+            """
+        let found = Gate.check(source: source, file: "Visit.swift").diagnostics.map(\.message)
+        #expect(found.contains("`library` is a service, and a claim is a question about one state: only a step or a "
+            + "process sends a service a request."), "\(found)")
+    }
+
+    @Test("a request answered in place that can fail is refused for now")
+    func throwing() {
+        let found = messages("@Action mutating func visit() throws { visits += 1 }")
+        #expect(found.contains("A request answered in place can't fail yet. Make the failure a case of the reply's type, "
+            + "or make `borrow` `async` and await it in a process."), "\(found)")
+    }
+}

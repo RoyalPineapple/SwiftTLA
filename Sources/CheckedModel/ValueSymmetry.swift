@@ -229,6 +229,9 @@ private struct SymmetryReader {
         switch statement {
         case .branch(_, let yes, let no, _): return (yes + no).allSatisfy { statementAllowed($0) }
         case .when, .assertion, .assign, .send, .pick, .local: return true
+        // A request's replies name every case, in the order written.
+        case .request(_, let replies?, _): return allowed(replies)
+        case .request: return true
         }
     }
 

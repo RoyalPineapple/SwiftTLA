@@ -71,7 +71,8 @@ struct CallOrder {
             let first = call.statements.prefix { statement in
                 switch statement {
                 case .when, .assertion, .local, .pick: true
-                case .assign, .branch, .send: false
+                // A request to a service is done where it is written, like a write.
+                case .assign, .branch, .send, .request: false
                 }
             }
             let rest = Array(call.statements.dropFirst(first.count))

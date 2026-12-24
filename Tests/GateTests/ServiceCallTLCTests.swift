@@ -14,6 +14,7 @@ extension CheckedOutputTLCTests {
             ("ServiceLock", "ServiceCallFixtures.swift", 4, 4),
             ("FailingPayment", "ServiceThrowsFixtures.swift", 12, 16),
             ("FailingRefund", "ServiceThrowsFixtures.swift", 43, 78),
+            ("LibraryVisit", "ServiceCallFixtures.swift", 7, 10),
         ]
         for (name, fileName, states, edges) in expected {
             let file = folder.appendingPathComponent(fileName)

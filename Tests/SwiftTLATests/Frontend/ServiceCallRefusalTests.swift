@@ -87,7 +87,8 @@ struct ServiceCallRefusalTests {
             @Service var payments: any PaymentProcessor
             @Invariant var known: Bool { paid || payments.isKnown }
             """)
-        #expect(found.contains("`payments` is a service: only a process sends it a request, with `await payments.call(...)`."), "\(found)")
+        #expect(found.contains("`payments` is a service, and a claim is a question about one state: only a step or a process "
+            + "sends a service a request."), "\(found)")
     }
 
     @Test("a service property with a value is refused")

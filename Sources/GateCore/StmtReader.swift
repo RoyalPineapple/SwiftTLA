@@ -100,6 +100,10 @@ struct StmtReader {
                 }) { continue }
                 if assigned { return Refusal(message: whenAfterAssignment, span: at) }
             case .assign, .send: assigned = true
+            case .request:
+                // The service already did what was asked, as if the step had written: no refusal may follow. A run in
+                // place takes the gateway's one reply, so a request is no choice there.
+                assigned = true
             case .local: break
             case .assertion(_, let at):
                 // The machine asks a copy of the step before it runs an asserting one, and a run in place has none.
@@ -110,6 +114,36 @@ struct StmtReader {
                 if let found = lateWhen(then, &inThen, knownTrue: test, inPlace: inPlace)
                     ?? lateWhen(otherwise, &inElse, inPlace: inPlace) { return found }
                 assigned = inThen || inElse
+            }
+        }
+        return nil
+    }
+
+    /// The first refusal that can follow a request answered in place, on some path through `body`. The service already
+    /// did what was asked, and a step that says no afterwards cannot take that back, whether it runs on a copy or not.
+    static func refusalAfterRequest(in body: [Stmt]) -> Refusal? {
+        var asked = false
+        return refusalAfterRequest(body, &asked)
+    }
+
+    private static func refusalAfterRequest(_ body: [Stmt], _ asked: inout Bool) -> Refusal? {
+        for statement in body {
+            switch statement {
+            case .request: asked = true
+            case .when(_, let at) where asked:
+                return Refusal(message: "This can say no after a request to a service, which the service already answered. "
+                    + "Make every `try #when` come before the request.", span: at)
+            case .pick(_, let values, let at) where asked:
+                // An empty choice says no too.
+                if case .arrayLiteral(let members) = values.kind, !members.isEmpty { continue }
+                return Refusal(message: "Choose with `#oneOf` before the request to a service: an empty choice says no, "
+                    + "and the service already answered.", span: at)
+            case .branch(_, let yes, let no, _):
+                var inYes = asked
+                var inNo = asked
+                if let found = refusalAfterRequest(yes, &inYes) ?? refusalAfterRequest(no, &inNo) { return found }
+                asked = inYes || inNo
+            case .when, .pick, .assign, .send, .local, .assertion: break
             }
         }
         return nil
@@ -182,6 +216,12 @@ struct StmtReader {
                 guard test.type == .bool else { throw expressions.refuse(condition, "An assertion checks a Boolean condition.") }
                 return [.assertion(test, at)]
             }
+        }
+        if let call = expression.as(FunctionCallExprSyntax.self), let request = Gate.InPlaceRequest.request(call, in: expressions.requests) {
+            guard request.replies == nil else {
+                throw expressions.refuse(call, "Keep the service's reply with `let reply = \(call.trimmedDescription)`.")
+            }
+            return [.request(nil, nil, at)]
         }
         if let call = expression.as(FunctionCallExprSyntax.self), let body = try mutation(call, &scope) { return body }
         if let call = expression.as(FunctionCallExprSyntax.self), let output = try expressions.output(call, &scope) {
@@ -289,9 +329,31 @@ struct StmtReader {
         throw expressions.refuse(item, "This kind of statement is not in the subset.")
     }
 
+    /// `service.request(...)`, a request answered in place, where its reply is kept or tested: every reply of the
+    /// request in a check. The arguments go to the service; the check does not read them.
+    private func request(
+        _ value: ExprSyntax, as name: String, expecting type: ModelType?, _ scope: inout Scope
+    ) throws(Refusal) -> (statement: Stmt, value: Expr)? {
+        guard let call = value.as(FunctionCallExprSyntax.self),
+              let request = Gate.InPlaceRequest.request(call, in: expressions.requests) else { return nil }
+        guard let replies = request.replies else {
+            throw expressions.refuse(call, "This request replies with nothing: make it a statement of its own.")
+        }
+        var parser = Parser(replies)
+        let literal = ExprSyntax.parse(from: &parser)
+        let values = try expressions.read(literal, &scope, expecting: type.map(ModelType.array))
+        guard let element = values.type.element, type == nil || element == type else {
+            throw expressions.refuse(call, "The request's reply is not of the type this needs.")
+        }
+        let at = expressions.span(value)
+        let id = scope.bind(name, element, at: at)
+        return (.request(id, values, at), .local(id, element, at: at))
+    }
+
     private func choice(
         _ value: ExprSyntax, as name: String, expecting type: ModelType?, _ scope: inout Scope
     ) throws(Refusal) -> (statement: Stmt, value: Expr)? {
+        if let made = try request(value, as: name, expecting: type, &scope) { return made }
         let attempt = value.as(TryExprSyntax.self)
         guard attempt?.questionOrExclamationMark == nil,
               let choice = (attempt?.expression ?? value).as(MacroExpansionExprSyntax.self),

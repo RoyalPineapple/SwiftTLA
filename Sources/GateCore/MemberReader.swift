@@ -662,6 +662,7 @@ extension StmtReader {
             case .assertion(let test, let at): result.append(.assertion(test.moved(move), at))
             case .when(let test, let at): result.append(.when(test.moved(move), at))
             case .pick(let id, let values, let at): result.append(.pick(move.local(id), values.moved(move), at))
+            case .request(let id, let values, let at): result.append(.request(id.map(move.local), values?.moved(move), at))
             case .local(let id, let value, let at): result.append(.local(move.local(id), value.moved(move), at))
             case .send(let role, let message, let at):
                 guard let door = held.bindings[role] else {
@@ -883,6 +884,9 @@ extension Stmt {
             case .local(let id, let value, _), .pick(let id, let value, _):
                 result.append(id)
                 expression(value)
+            case .request(let id, let replies, _):
+                if let id { result.append(id) }
+                replies.map(expression)
             case .branch(let test, let then, let otherwise, _):
                 expression(test)
                 result += locals(in: then) + locals(in: otherwise)
@@ -900,7 +904,7 @@ extension Stmt {
             switch statement {
             case .assign(let field, _, _): result.insert(field)
             case .branch(_, let then, let otherwise, _): result.formUnion(assigned(in: then).union(assigned(in: otherwise)))
-            case .when, .assertion, .local, .pick, .send: break
+            case .when, .assertion, .local, .pick, .request, .send: break
             }
         }
         return result

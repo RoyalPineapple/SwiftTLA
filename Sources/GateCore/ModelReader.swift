@@ -64,6 +64,8 @@ struct ModelReader {
         assertionMethods = []
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
+        // A refusal for the requests themselves comes from the model's header.
+        expressions.requests = (try? Gate.inPlaceRequests(in: declaration)) ?? [:]
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
@@ -1822,6 +1824,9 @@ struct ModelReader {
                     helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings,
                     takes: takes, processes: processList, refinements: refinements, symmetries: symmetries,
                     nextFairness: header.nextFairness, fairnessGroups: promises, pools: pools, keyParameters: header.keyParameters)
+            }
+            for action in actions {
+                if let late = StmtReader.refusalAfterRequest(in: action.body) { throw late }
             }
             let model = try made(admitted)
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)

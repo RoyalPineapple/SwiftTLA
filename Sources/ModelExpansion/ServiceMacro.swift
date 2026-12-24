@@ -2,8 +2,9 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-/// `@Service var payments: any PaymentProcessor`: the property has only a getter, which the model never runs. Swift type-checks the
-/// process's service calls against it; the machine runs each call as a step that asks the app's gateway.
+/// `@Service var payments: any PaymentProcessor`: the property has only a getter. Swift type-checks the process's awaited
+/// calls against it, and the machine runs each as a step that asks the app's gateway. A request answered in place calls
+/// the getter: the app's gateway, or in a check a value whose requests give every reply.
 public protocol ServiceExpansion: AccessorMacro {}
 
 extension ServiceExpansion {
@@ -14,7 +15,9 @@ extension ServiceExpansion {
               let type = binding.typeAnnotation?.type, type.is(SomeOrAnyTypeSyntax.self) else {
             throw ServicePropertyError()
         }
-        return ["get { SwiftTLA._serviceProperty() }"]
+        guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else { throw ServicePropertyError() }
+        // The app's gateway when the machine set one; in a check, every reply of each request answered in place.
+        return ["get { _swiftTLAGateway_\(raw: name).value ?? _SwiftTLAChoices_\(raw: name)() }"]
     }
 }
 

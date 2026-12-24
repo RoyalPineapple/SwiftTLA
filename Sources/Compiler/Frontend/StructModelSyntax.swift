@@ -348,6 +348,35 @@ package struct StructModelSyntax {
     }
 
     /// The protocols of the model's `@Service` properties, each once, in reading order.
+    /// The property's gateway field, and what its requests give in a check. The getter gives the gateway when the app
+    /// set one; otherwise `_SwiftTLAChoices_name`, whose requests answered in place give every reply, as `#oneOf` does.
+    /// Its awaited requests are never called: the gate makes each one a step of its own.
+    static func serviceAnswers(
+        for property: Gate.ServiceProperty, requests: [String: Gate.InPlaceRequest], in model: StructDeclSyntax, access: String
+    ) -> String {
+        guard let declared = model.memberBlock.members.lazy.compactMap({ $0.decl.as(ProtocolDeclSyntax.self) })
+            .first(where: { $0.name.text == property.requirement }) else { return "" }
+        var witnesses: [String] = []
+        for requirement in declared.memberBlock.members.compactMap({ $0.decl.as(FunctionDeclSyntax.self) }) {
+            let body: String
+            if let request = requests[requirement.name.text] {
+                body = request.replies.map { "SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
+            } else {
+                body = "SwiftTLA._serviceProperty()"
+            }
+            witnesses.append("    func \(requirement.name.text)\(requirement.signature.trimmedDescription) { \(body) }")
+        }
+        return """
+            /// The app's gateway for `\(property.name)`, set by the machine that runs the model. It is not part of the state.
+            \(access)var _swiftTLAGateway_\(property.name) = SwiftTLA._ServiceGateway<any \(property.requirement)>()
+            /// What `\(property.name)` answers in a check.
+            struct _SwiftTLAChoices_\(property.name): \(property.requirement) {
+            \(witnesses.joined(separator: "\n"))
+            }
+
+            """
+    }
+
     var serviceNeeds: [String] {
         var seen: Set<String> = []
         return Gate.ServiceProperty.all(in: model).map(\.requirement).filter { seen.insert($0).inserted }
@@ -576,8 +605,10 @@ package struct StructModelSyntax {
 
                 """
             // Swift checks each service call in the process against the model's protocol, as it checks a linked call.
+            let requests = (try? Gate.inPlaceRequests(in: model)) ?? [:]
             for property in Gate.ServiceProperty.all(in: model) {
                 source += "typealias _SwiftTLAService_\(property.name) = \(property.requirement)\n"
+                source += Self.serviceAnswers(for: property, requests: requests[property.name] ?? [:], in: model, access: access)
             }
         }
         if let reason = notHoldableReason(typeName: typeName) {

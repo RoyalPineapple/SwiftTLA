@@ -70,7 +70,7 @@ struct Sequencer {
         let bindWrites = needsBindings(body, written: &fields)
         func hasChoice(_ statement: Stmt) -> Bool {
             switch statement {
-            case .pick: true
+            case .pick, .request(_?, _?, _): true
             case .branch(_, let yes, let no, _): yes.contains(where: hasChoice) || no.contains(where: hasChoice)
             default: false
             }
@@ -158,6 +158,12 @@ struct Sequencer {
             return Step(transition: path.guarded(domain.defined, .pick(name, domain.tla, after.transition)),
                 defined: Defined.all([here(domain.defined), Defined.choices(name, in: domain.tla, after.defined)]),
                 assertions: after.assertions.mapValues { reached(domain.defined, .quantified(.forAll, name, in: domain.tla, $0)) })
+        case .request(let local?, let values?, let at):
+            // A request answered in place is a choice of every reply, in the same action.
+            return try step([.pick(local, values, at)] + rest, scope, path: path)
+        case .request:
+            // A request that replies with nothing changes nothing the export sees.
+            return try step(rest, scope, path: path)
         case .local(let local, let value, _):
             // The `let` is written as a `LET`, not copied into each use: a copy placed under a
             // binder that reuses one of its bound names would change meaning.

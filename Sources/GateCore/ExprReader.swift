@@ -18,6 +18,8 @@ struct ExprReader {
     var readsPrevious = false
     var readsInitialChoices = false
     var declarationFiles: [SyntaxIdentifier: String] = [:]
+    /// The requests on the model's `@Service` properties that the service answers in place, by property and name.
+    var requests: [String: [String: Gate.InPlaceRequest]] = [:]
     /// The enums that can be named: the model's own and the file's.
     var enums: [String: EnumReader.Declared] = [:]
     /// A shared type with more than one visible declaration needs a diagnostic at its use.

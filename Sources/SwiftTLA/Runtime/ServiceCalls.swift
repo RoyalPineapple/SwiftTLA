@@ -190,3 +190,42 @@ extension CheckableModel {
     @_documentation(visibility: internal)
     public typealias _SwiftTLAHoldable = Void
 }
+
+// A request answered in place: a requirement of the service's protocol without `async`.
+//
+//     protocol Library: Sendable { func isOpen() -> Bool }
+//     @Service var library: any Library
+//     @Action mutating func visit() { if library.isOpen() { visits += 1 } }
+//
+// The step calls it as Swift calls any method, and the reply is part of the same step. A check reads the call as a
+// choice of every reply, as `#oneOf` is. An app's gateway answers it directly, on the model's own field for it.
+
+/// The app's gateway for one `@Service` property, kept on the model beside its state and never part of it. A check
+/// never sets it, so the property's requests give every reply there.
+@_documentation(visibility: internal)
+public struct _ServiceGateway<Value: Sendable>: Sendable {
+    public var value: Value?
+    public init() {}
+}
+
+/// A request answered in place, in a check: any of `replies`, each a successor of the step.
+@_documentation(visibility: internal)
+public func _inPlaceRequest<Reply: Sendable>(_ replies: [Reply]) -> Reply {
+    guard let script = ChoiceScript.current, script.picker == nil else {
+        // An app runs the request on its gateway; a reply picked at random would be one the service never gave.
+        preconditionFailure("A request answered in place runs on the app's gateway, and this model has none here.")
+    }
+    // `replies` lists the cases of the reply's type, so it is never empty, and the choice never refuses.
+    guard let reply = try? script.choose(from: replies) else {
+        preconditionFailure("A request answered in place has a reply to give.")
+    }
+    return reply
+}
+
+/// A request answered in place that replies with nothing, in a check: it changes nothing the check sees.
+@_documentation(visibility: internal)
+public func _inPlaceRequest() {
+    guard ChoiceScript.current?.picker == nil else {
+        preconditionFailure("A request answered in place runs on the app's gateway, and this model has none here.")
+    }
+}

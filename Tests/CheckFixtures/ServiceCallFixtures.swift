@@ -122,3 +122,37 @@ struct UnpromisedLock {
 
     @AlwaysEventually var locksAgain: Bool { locked }
 }
+
+/// A visit to a library whose requests are answered in place: inside the step that asks them, with no `await`. A check
+/// tries every reply of each, as it tries every value of a `#oneOf`.
+@TLAModel
+struct LibraryVisit {
+    protocol Library: Sendable {
+        func note(visit: Int)
+        func isOpen() -> Bool
+        func shelf(for genre: Genre) -> Shelf
+    }
+
+    enum Genre: Hashable, Sendable, CaseIterable { case poetry, history }
+    enum Shelf: Hashable, Sendable, CaseIterable { case top, bottom, missing }
+
+    @Service var library: any Library
+    private(set) var visits = 0
+    private(set) var found = false
+    private(set) var missed = false
+
+    @Action mutating func visit() throws {
+        try #when(visits < 2)
+        visits += 1
+        library.note(visit: visits)
+        if library.isOpen() {
+            let shelf = library.shelf(for: .poetry)
+            found = shelf != .missing
+            missed = shelf == .missing
+        }
+    }
+
+    @Reachable var canFind: Bool { found }
+    @Reachable var canMiss: Bool { missed }
+    @Invariant var notBoth: Bool { !(found && missed) }
+}

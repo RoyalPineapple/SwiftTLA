@@ -57,6 +57,7 @@ extension Stmt {
         switch self {
         case .when(let test, _), .assertion(let test, _): [test]
         case .assign(_, let value, _), .send(_, let value, _), .local(_, let value, _), .pick(_, let value, _): [value]
+        case .request(_, let replies, _): replies.map { [$0] } ?? []
         case .branch(let test, let then, let otherwise, _): [test] + (then + otherwise).flatMap(\.expressions)
         }
     }
@@ -66,7 +67,7 @@ extension Stmt {
     public var writtenFields: Set<Int> {
         switch self {
         case .assign(let field, _, _): [field.index]
-        case .when, .assertion, .local, .pick, .send: []
+        case .when, .assertion, .local, .pick, .request, .send: []
         case .branch(_, let then, let otherwise, _): Set((then + otherwise).flatMap(\.writtenFields))
         }
     }
@@ -76,7 +77,8 @@ extension Stmt {
     public var refuses: Bool {
         switch self {
         case .when, .pick, .send: true
-        case .assign, .assertion, .local: false
+        // A request's replies are the cases of a type, never empty.
+        case .assign, .assertion, .local, .request: false
         case .branch(_, let then, let otherwise, _): (then + otherwise).contains(where: \.refuses)
         }
     }
