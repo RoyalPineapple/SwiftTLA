@@ -146,6 +146,8 @@ extension Gate {
         /// that replies with nothing, and for a reply a check cannot list, such as `[Arrival]`: a check of the model
         /// then needs a stand-in that answers the request.
         package let replies: String?
+        /// Each parameter's type as the protocol writes it, in order: what the step's arguments are read against.
+        package var parameters: [TypeSyntax] = []
 
         /// The request `reference` names, when it is `service.request(...)` or `self.service.request(...)`, with the call.
         package static func called(at reference: DeclReferenceExprSyntax, in requests: [String: [String: InPlaceRequest]])
@@ -212,7 +214,9 @@ extension Gate {
                         + "these. A reply a check cannot list needs a stand-in in the check, which is not built yet.",
                         source: requirement)
                 }
-                requests[property.name, default: [:]][name] = InPlaceRequest(reply: reply, replies: replies)
+                var request = InPlaceRequest(reply: reply, replies: replies)
+                request.parameters = requirement.signature.parameterClause.parameters.map(\.type)
+                requests[property.name, default: [:]][name] = request
             }
         }
         // A model's requests are answered all in place or all by await: an app runs the two on different paths, and

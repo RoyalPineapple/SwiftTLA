@@ -210,14 +210,6 @@ extension CheckableModel {
 // The step calls it as Swift calls any method, and the reply is part of the same step. A check reads the call as a
 // choice of every reply, as `#oneOf` is. An app's gateway answers it directly, on the model's own field for it.
 
-/// The app's gateway for one `@Service` property, kept on the model beside its state and never part of it. A check
-/// never sets it, so the property's requests give every reply there.
-@_documentation(visibility: internal)
-public struct _ServiceGateway<Value: Sendable>: Sendable {
-    public var value: Value?
-    public init() {}
-}
-
 /// The gateway of the run taking a step, as the model's `Services`: what a struct loaded for the run connects to, and
 /// what a request answered in place asks when its struct was rebuilt during the run. Nil in a check.
 @_documentation(visibility: internal)

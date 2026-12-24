@@ -19,9 +19,9 @@ extension ServiceExpansion {
         // The app's gateway: the one connected to the struct, else the run's (a struct rebuilt during the run). In a
         // check, every reply of each request answered in place.
         return ["""
-            get {
-                _swiftTLAGateway_\(raw: name).value ?? SwiftTLA._inPlaceGateway((\(type.trimmed)).self)
-                    ?? _SwiftTLAChoices_\(raw: name)()
+            _read {
+                // The gateway is lent to the call, not copied: a request costs what a call on a stored property costs.
+                yield _swiftTLAGateway_\(raw: name)
             }
             """]
     }

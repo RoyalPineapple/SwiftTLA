@@ -336,4 +336,57 @@ struct InPlaceRequestGateTests {
         let found = Gate.check(source: source, file: "Bank.swift").diagnostics
         #expect(!found.isEmpty)
     }
+
+    @Test("a request's `.name` argument is read against its parameter's type: a static outside the model is refused")
+    func implicitMemberArgument() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            struct Clock { static var now: Int { 3 } }
+
+            @TLAModel
+            struct Bank {
+                protocol Ledger: Sendable { func record(_ at: Int) -> Bool }
+                @Service var ledger: any Ledger
+                private(set) var balance = 0
+                @Action mutating func pay() throws {
+                    if ledger.record(.now) { balance = 1 }
+                }
+            }
+            """
+        let found = Gate.check(source: source, file: "Bank.swift").diagnostics
+        #expect(!found.isEmpty)
+    }
+
+    @Test("a holder keeps the value its owned member's action returns, in the same step")
+    func memberValue() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Seen {
+                private(set) var count = 0
+                @Action mutating func admit() throws -> Int {
+                    try #when(count < 2)
+                    count += 1
+                    return count
+                }
+            }
+
+            @TLAModel
+            struct Explore {
+                @Owned private(set) var seen = Seen()
+                private(set) var last = 0
+                @Action mutating func step() throws {
+                    let id = try seen.admit()
+                    last = id
+                }
+                @Invariant var follows: Bool { last == seen.count }
+            }
+            """
+        let result = Gate.check(source: source, file: "Explore.swift")
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics.map(\.message))")
+    }
 }

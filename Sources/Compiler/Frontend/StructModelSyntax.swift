@@ -361,15 +361,23 @@ package struct StructModelSyntax {
         for requirement in declared.memberBlock.members.compactMap({ $0.decl.as(FunctionDeclSyntax.self) }) {
             let body: String
             if let request = requests[requirement.name.text] {
-                body = request.replies.map { "SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
+                // A struct rebuilt during an app's run asks the run's gateway; a check tries every reply.
+                let arguments = requirement.signature.parameterClause.parameters.map { parameter in
+                    let name = (parameter.secondName ?? parameter.firstName).text
+                    return parameter.firstName.tokenKind == .wildcard ? name : "\(parameter.firstName.text): \(name)"
+                }.joined(separator: ", ")
+                let checked = request.replies.map { "SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
+                body = "if let _gateway = SwiftTLA._inPlaceGateway((any \(property.requirement)).self) { "
+                    + "return _gateway.\(requirement.name.text)(\(arguments)) }; return \(checked)"
             } else {
                 body = "SwiftTLA._serviceProperty()"
             }
             witnesses.append("    func \(requirement.name.text)\(requirement.signature.trimmedDescription) { \(body) }")
         }
         return """
-            /// The app's gateway for `\(property.name)`, set by the machine that runs the model. It is not part of the state.
-            \(access)var _swiftTLAGateway_\(property.name) = SwiftTLA._ServiceGateway<any \(property.requirement)>()
+            /// The app's gateway for `\(property.name)`, set by the machine that runs the model; until then, what a check
+            /// answers. It is not part of the state.
+            \(access)var _swiftTLAGateway_\(property.name): any \(property.requirement) = _SwiftTLAChoices_\(property.name)()
             /// What `\(property.name)` answers in a check.
             struct _SwiftTLAChoices_\(property.name): \(property.requirement) {
             \(witnesses.joined(separator: "\n"))
@@ -621,7 +629,7 @@ package struct StructModelSyntax {
             source += """
                 /// Connects the model to the app's gateway: each `@Service` property's requests answered in place go to it.
                 \(access)mutating func _swiftTLAConnect(_ gateway: any Services) {
-                \(properties.map { "    _swiftTLAGateway_\($0.name).value = gateway" }.joined(separator: "\n"))
+                \(properties.map { "    _swiftTLAGateway_\($0.name) = gateway" }.joined(separator: "\n"))
                 }
 
                 """
