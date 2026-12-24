@@ -1446,6 +1446,40 @@ package struct CandidateIndex {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin = _input {
+                try SwiftTLA._authoredStep(_model.`begin`())
+                return true
+            }
+            if case .scan = _input {
+                try SwiftTLA._authoredStep(_model.`scan`())
+                return true
+            }
+            if case .probe = _input {
+                try SwiftTLA._authoredStep(_model.`probe`())
+                return true
+            }
+            if case .append = _input {
+                try SwiftTLA._authoredStep(_model.`append`())
+                return true
+            }
+            if case .rebuild = _input {
+                try SwiftTLA._authoredStep(_model.`rebuild`())
+                return true
+            }
+            if case .place = _input {
+                try SwiftTLA._authoredStep(_model.`place`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1757,7 +1791,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("66a849847a7163d10100c3dc69c0a4bf3da56e199e280524d8b98c9bd2d3c292", _build, [])
+        return ("565fb7af675d32eba4cdaf9666cf321e2169551d883a2d9ef496f7cd3d12db5a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

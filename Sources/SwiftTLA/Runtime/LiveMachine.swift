@@ -160,7 +160,8 @@ struct MachineRun<Machine: LiveMachine> {
             if asked[number] == nil {
                 asked[number] = try ChoicePicker.$current.withValue(picker) { try machine._liveMemberOutcomes(number + 1) }
             }
-            let outcomes = asked[number]?[member] ?? []
+            // A turn that changes nothing and says nothing is no step: the check sees no move there either.
+            let outcomes = (asked[number]?[member] ?? []).filter { !$0.requests.isEmpty || $0.machine.snapshot != machine.snapshot }
             guard !outcomes.isEmpty else { continue }
             guard SystemScheduling.continuesRun(taken: taken) else { throw MachineRunError.stillRunning(steps: taken) }
             let outcome = try pick(outcomes, missing: .noMatchingSuccessor(reason: RefusalReasons.unexplained))
@@ -221,20 +222,44 @@ struct MachineRun<Machine: LiveMachine> {
             run.taken = taken
             step = try run.take(&machine)?.taken
         case (let input?, _):
-            step = .copy(try run.input(input, to: machine))
+            step = try run.inputWhenQuiet(input, to: &machine, committed: &committed, deliver: deliver)
         case (nil, _):
             step = try run.take(&machine)?.taken
         }
         while let taken = step {
-            // The run's machine is the only holder of its state while a step runs in place.
             step = nil
-            committed += 1
-            if case .copy(let outcome) = taken {
-                let outputs = try outcome.requests.map(Machine._liveOutput)
-                machine = outcome.machine
-                if !outputs.isEmpty { try deliver(outputs, machine) }
-            }
+            try finish(taken, on: &machine, committed: &committed, deliver: deliver)
             step = try run.take(&machine)?.taken
+        }
+    }
+
+    /// Counts the step `taken` and, for one taken on a copy, stores the machine after it and delivers its outputs.
+    /// The run's machine is the only holder of its state while a step runs in place.
+    private static func finish(_ taken: Taken, on machine: inout Machine, committed: inout Int,
+                               deliver: ([Machine.Output], Machine) throws -> Void) throws {
+        committed += 1
+        guard case .copy(let outcome) = taken else { return }
+        let outputs = try outcome.requests.map(Machine._liveOutput)
+        machine = outcome.machine
+        if !outputs.isEmpty { try deliver(outputs, machine) }
+    }
+
+    /// The input `action` as one step from `machine`. A model takes no input while one of its inside steps can run
+    /// (`SystemMachine`'s busy rule), as at its start before any run: then the inside steps the model picks run first,
+    /// until none can, and the input after them, as the check also allows. When it still has no outcome, the error
+    /// says why.
+    private mutating func inputWhenQuiet(_ action: Machine.Action, to machine: inout Machine, committed: inout Int,
+                                         deliver: ([Machine.Output], Machine) throws -> Void) throws -> Taken {
+        do {
+            return .copy(try input(action, to: machine))
+        } catch GeneratedMachineError.noMatchingSuccessor(let reason) {
+            guard let first = try take(&machine)?.taken else { throw GeneratedMachineError.noMatchingSuccessor(reason: reason) }
+            var step: Taken? = first
+            while let taken = step {
+                try Self.finish(taken, on: &machine, committed: &committed, deliver: deliver)
+                step = try take(&machine)?.taken
+            }
+            return .copy(try input(action, to: machine))
         }
     }
 

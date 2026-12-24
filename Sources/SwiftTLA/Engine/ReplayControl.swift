@@ -1691,6 +1691,32 @@ package struct ReplayControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .answerShape(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerShape`(hasAction: _0))
+                return true
+            }
+            if case .answerBranch(let _0, let _1) = _input {
+                try SwiftTLA._authoredStep(_model.`answerBranch`(hasEvidence: _0, matchesArm: _1))
+                return true
+            }
+            if case .answerDispatch(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerDispatch`(succeeded: _0))
+                return true
+            }
+            if case .answerConfiguration(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerConfiguration`(matches: _0))
+                return true
+            }
+            if case .answerSnapshot(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerSnapshot`(matches: _0))
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -2063,7 +2089,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("34e5cb8febf9338456e436bfefa45b8fb31049a0d7f7727a8373daa933418148", _build, [])
+        return ("8920f11850462f0158a7176a010b3ddcff7ea223a2855d949204f7450c65efcb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
