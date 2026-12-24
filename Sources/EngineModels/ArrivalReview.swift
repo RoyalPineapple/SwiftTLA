@@ -53,18 +53,18 @@ struct ArrivalReview {
     /// A successor arrives. `frozen`: a global freeze forbids the move. `permitted`: the action constraint allows it.
     @Action mutating func arrive(@In([false, true]) frozen: Bool, @In([false, true]) permitted: Bool) throws {
         try #when(phase == .idle)
-        known = false
-        redirected = false
-        excluded = false
         if frozen {
+            reset(excluded: false)
             decide(.skip)
         } else if !permitted {
-            excluded = true
-            try startReview()
+            try startReview(excluded: true, redirected: false)
+            reset(excluded: true)
         } else if usesView {
+            reset(excluded: false)
             phase = .boundary
             outputs.checkConstraint()
         } else {
+            reset(excluded: false)
             phase = .identity
             outputs.lookUpIdentity()
         }
@@ -77,24 +77,27 @@ struct ArrivalReview {
             phase = .identity
             outputs.lookUpIdentity()
         } else {
+            try startReview(excluded: !holds, redirected: redirected)
             excluded = !holds
-            try startReview()
         }
     }
 
     /// Whether the identity was seen before, and whether a view moved it to another representative.
     @Action mutating func identity(@In([false, true]) seen: Bool, @In([false, true]) moved: Bool) throws {
         try #when(phase == .identity)
-        known = seen
-        redirected = seen && moved
         if seen && !moved {
+            known = true
             decide(.retain)
         } else if seen && usesView {
+            known = true
+            redirected = true
             phase = .probing
             outputs.probeTemporal()
         } else if usesView {
-            try startReview()
+            try startReview(excluded: false, redirected: false)
         } else {
+            known = seen
+            redirected = seen && moved
             phase = .admission
             outputs.checkConstraint()
         }
@@ -120,10 +123,18 @@ struct ArrivalReview {
         try review.safety(violation: violation)
     }
 
-    private mutating func startReview() throws {
-        phase = .claims
+    /// Asks the claim review to start. It is called before this model writes anything in the step, because the
+    /// review can refuse.
+    private mutating func startReview(excluded: Bool, redirected: Bool) throws {
         try review.begin(excluded: excluded, redirected: redirected, violations: stopOnViolation,
                          goals: stopOnReachability)
+        phase = .claims
+    }
+
+    private mutating func reset(excluded: Bool) {
+        known = false
+        redirected = false
+        self.excluded = excluded
     }
 
     private mutating func decide(_ answer: Decision) {

@@ -8,6 +8,35 @@ package struct StateID: Hashable, Sendable {
     package let number: Int
 }
 
+/// Some states of the author's model: `members[n - 1]` says whether state `n` is in the set.
+@TLAShared
+package struct StateSet: Hashable, Sendable {
+    package let members: [Bool]
+}
+
+/// The states a check admitted and the moves between them, numbered from one, and where the model starts.
+/// The moves that leave state `n` are positions `offsets[n - 1] + 1` through `offsets[n]` of `targets`.
+@TLAShared
+package struct StateGraph: Hashable, Sendable {
+    package let count: Int
+    package let offsets: [Int]
+    package let targets: [Int]
+    package let initial: [Int]
+}
+
+/// One claim of the author's model, numbered from one in declaration order.
+@TLAShared
+package struct ClaimID: Hashable, Sendable {
+    package let number: Int
+}
+
+/// A run of the author's model: a path from an initial state, and the loop at its end when it goes on forever.
+@TLAShared
+package struct Trace: Hashable, Sendable {
+    package let path: [Int]
+    package let loop: [Int]
+}
+
 /// A finite graph whose nodes are numbered from one, as the engine models number them.
 ///
 /// The edges that leave node `n` are positions `offsets[n] + 1` through `offsets[n + 1]` of `targets`, in order,

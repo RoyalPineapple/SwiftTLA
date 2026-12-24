@@ -1,167 +1,128 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// A breadth-first check of an author's model, made of the engine's own models.
+/// A check of an author's model, made of the engine's own models.
 ///
-/// Out loud: ask for the initial states and review each one as it arrives. Then take the states in the order they
-/// were found. For each one, ask for its successors and review each of them. A new state that passes is admitted and
-/// waits its turn. A state with nowhere to go is a deadlock. The check ends at the first violation, goal, deadlock or
-/// full budget, or when every admitted state has been expanded.
+/// Out loud: explore every state the model can reach. If a state breaks a safety claim, find the shortest path to
+/// it, have the author's code replay it, and report it. A path that does not replay is a bug in the checker.
 ///
-/// `ExplorationControl` keeps the order and the budget. `ArrivalReview` decides what happens to each arrival, and asks
-/// its questions through this model. The outer edge runs the author's model, keeps the seen table and the states, and
-/// answers the questions; it decides nothing.
+/// [dent] Liveness (FairLoopSearch) is not wired yet.
 @TLAModel
 struct Checker {
     @Outputs enum Output: Hashable, Sendable {
-        /// Questions for the outer edge.
+        /// Exploring's questions for the outer edge, passed through.
         case initialStates
-        case expand(state: StateID)
+        case expand(state: Int)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
-        /// What happened to the arrival. A new state takes the next id.
-        case admitted(state: StateID)
+        case admitted(state: Int)
         case retained, skipped
-        /// The end of the check.
-        case exhausted, violation, goal, deadlock, stateLimit, noInitialStates
+        /// Replay's question: does the author's model take this move?
+        case confirm(from: Int, to: Int)
+        /// The verdict. A broken claim's path ends at the state before the arrival that broke it.
+        case holds
+        case broken(path: [Int])
+        case deadlock(path: [Int])
+        case goal(path: [Int])
+        case stateLimit
+        case noInitialStates
+        /// The checker contradicted itself: a path it found does not exist, or the author's code does not take it.
+        case checkerBug
     }
 
-    enum Phase: String, CaseIterable, Sendable {
-        case idle, admitting, expanding, done
+    enum Finding: String, CaseIterable, Sendable {
+        case none, broken, deadlock, goal
     }
 
-    /// The most states the check admits, and whether a violation or a goal ends it.
     let budget: Int
-    let stopOnViolation: Bool
-    let stopOnReachability: Bool
 
-    @Owned private(set) var exploration: ExplorationControl
-    @Owned private(set) var arrival: ArrivalReview
+    @Owned private(set) var explore: Explore
+    @Owned private(set) var paths = PathSearch()
+    @Owned private(set) var replay = Replay()
 
-    private(set) var phase: Phase = .idle
+    /// What the path being searched for and replayed shows.
+    private(set) var finding: Finding = .none
 
-    init(budget: Int, stopOnViolation: Bool, stopOnReachability: Bool) {
+    init(budget: Int) {
         self.budget = budget
-        self.stopOnViolation = stopOnViolation
-        self.stopOnReachability = stopOnReachability
-        exploration = ExplorationControl(budget: budget)
-        arrival = ArrivalReview(usesView: false, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
+        explore = Explore(budget: budget, stopOnViolation: true, stopOnReachability: false)
     }
 
-    @Action mutating func start() throws {
-        try #when(phase == .idle)
-        phase = .admitting
-        outputs.initialStates()
-    }
-
-    /// An initial state, or a successor of the state being expanded, arrives.
+    @Action mutating func start() throws { try explore.start() }
     @Action mutating func arrive(@In([false, true]) frozen: Bool, @In([false, true]) permitted: Bool) throws {
-        try #when(phase == .admitting || (phase == .expanding && exploration.visiting))
-        try arrival.arrive(frozen: frozen, permitted: permitted)
+        try explore.arrive(frozen: frozen, permitted: permitted)
     }
-
-    @Action mutating func constraint(@In([false, true]) holds: Bool) throws {
-        try arrival.constraint(holds: holds)
+    @Action mutating func constraint(@In([false, true]) holds: Bool) throws { try explore.constraint(holds: holds) }
+    @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
+        try explore.identity(seen: seen, moved: moved)
     }
+    @Action mutating func probed() throws { try explore.probed() }
+    @Action mutating func observedGoal(@In([false, true]) found: Bool) throws { try explore.observedGoal(found: found) }
+    @Action mutating func safety(@In([false, true]) violation: Bool) throws { try explore.safety(violation: violation) }
+    @Action mutating func initialsDone() throws { try explore.initialsDone() }
+    @Action mutating func expanded(@In([false, true]) stopped: Bool) throws { try explore.expanded(stopped: stopped) }
+    @Action mutating func stepped(@In([false, true]) taken: Bool) throws { try replay.stepped(taken: taken) }
 
-    @Action mutating func identity(@In([false, true]) seen: Bool, @In([false, true]) moved: Bool) throws {
-        try arrival.identity(seen: seen, moved: moved)
-    }
-
-    @Action mutating func probed() throws {
-        try arrival.probed()
-    }
-
-    @Action mutating func observedGoal(@In([false, true]) found: Bool) throws {
-        try arrival.observedGoal(found: found)
-    }
-
-    @Action mutating func safety(@In([false, true]) violation: Bool) throws {
-        try arrival.safety(violation: violation)
-    }
-
-    /// Every initial state has arrived.
-    @Action mutating func initialsDone() throws {
-        try #when(phase == .admitting && arrival.phase == .idle)
-        if exploration.discovered == 0 {
-            try exploration.noInitialStates()
-            finish()
-            outputs.noInitialStates()
-        } else {
-            try exploration.finishAdmission()
-            phase = .expanding
-            try expandNext()
-        }
-    }
-
-    /// Every successor of the state being expanded has arrived. `stopped`: it has none, and the author's model is
-    /// stopped there, so it is a deadlock.
-    @Action mutating func expanded(@In([false, true]) stopped: Bool) throws {
-        try #when(phase == .expanding && exploration.visiting && arrival.phase == .idle)
-        if stopped {
-            try exploration.successorViolation()
-            finish()
-            outputs.deadlock()
-        } else {
-            try exploration.finishSource()
-            try expandNext()
-        }
-    }
-
-    private mutating func expandNext() throws {
-        if exploration.head == exploration.layerEnd && exploration.head < exploration.discovered {
-            try exploration.startLayer()
-        }
-        if exploration.head < exploration.layerEnd {
-            try exploration.takeSource()
-            outputs.expand(state: StateID(number: exploration.head))
-        } else {
-            try exploration.exhaust()
-            finish()
-            outputs.exhausted()
-        }
-    }
-
-    private mutating func finish() {
-        phase = .done
-    }
-
-    @Outputs(of: \Self.arrival)
-    private mutating func reviewed(_ output: ArrivalReview.Output) throws {
-        let initial = phase == .admitting
+    @Outputs(of: \Self.explore)
+    private mutating func explored(_ output: Explore.Output) throws {
         switch output {
+        case .initialStates: outputs.initialStates()
+        case .expand(let state): outputs.expand(state: state)
         case .checkConstraint: outputs.checkConstraint()
         case .lookUpIdentity: outputs.lookUpIdentity()
         case .probeTemporal: outputs.probeTemporal()
         case .reachability: outputs.reachability()
         case .invariants: outputs.invariants()
         case .temporal: outputs.temporal()
-        case .skip: outputs.skipped()
-        case .retain: outputs.retained()
-        case .admit:
-            if !ExplorationControl.hasRoom(discovered: exploration.discovered, budget: budget) {
-                if initial { try exploration.initialOverBudget() } else { try exploration.successorOverBudget() }
-                finish()
-                outputs.stateLimit()
-            } else {
-                if initial { try exploration.admitInitial() } else { try exploration.discoverSuccessor() }
-                outputs.admitted(state: StateID(number: exploration.discovered))
-            }
-        case .violation:
-            if initial { try exploration.initialViolation() } else { try exploration.successorViolation() }
-            finish()
-            outputs.violation()
-        case .goal:
-            if initial { try exploration.initialReachability() } else { try exploration.successorReachability() }
-            finish()
-            outputs.goal()
+        case .admitted(let state): outputs.admitted(state: state)
+        case .retained: outputs.retained()
+        case .skipped: outputs.skipped()
+        case .explored: outputs.holds()
+        case .stateLimit: outputs.stateLimit()
+        case .noInitialStates: outputs.noInitialStates()
+        case .broken(let at, let offsets, let targets, let initial):
+            try search(.broken, to: at, offsets: offsets, targets: targets, initial: initial)
+        case .deadlock(let at, let offsets, let targets, let initial):
+            try search(.deadlock, to: at, offsets: offsets, targets: targets, initial: initial)
+        case .goal(let at, let offsets, let targets, let initial):
+            try search(.goal, to: at, offsets: offsets, targets: targets, initial: initial)
         }
     }
 
-    /// The check is over exactly when the exploration has an outcome.
-    @Invariant var endsWithTheExploration: Bool { (phase == .done) == (exploration.phase == .done) }
+    /// Finds the shortest path to `state`. A finding at an initial arrival (`state` zero) has an empty path.
+    private mutating func search(_ kind: Finding, to state: Int, offsets: [Int], targets: [Int], initial: [Int]) throws {
+        let count = offsets.count - 1
+        if state == 0 {
+            report(kind, path: [])
+        } else {
+            try paths.find(offsets: offsets, targets: targets, from: initial,
+                           to: (1...max(count, 1)).map { $0 == state }, within: Array(repeating: true, count: count))
+            finding = kind
+        }
+    }
 
-    /// Only one arrival is reviewed at a time, and only while states arrive.
-    @Invariant var reviewsOnlyArrivals: Bool {
-        arrival.phase == .idle || phase == .admitting || (phase == .expanding && exploration.visiting)
+    private mutating func report(_ kind: Finding, path: [Int]) {
+        switch kind {
+        case .broken: outputs.broken(path: path)
+        case .deadlock: outputs.deadlock(path: path)
+        case .goal: outputs.goal(path: path)
+        case .none: outputs.checkerBug()
+        }
+    }
+
+    @Outputs(of: \Self.paths)
+    private mutating func found(_ output: PathSearch.Output) throws {
+        switch output {
+        case .path(let states): try replay.replay(path: states)
+        case .unreachable: outputs.checkerBug()
+        }
+    }
+
+    @Outputs(of: \Self.replay)
+    private mutating func replayed(_ output: Replay.Output) {
+        switch output {
+        case .confirm(let from, let to): outputs.confirm(from: from, to: to)
+        case .diverged: outputs.checkerBug()
+        case .confirmed(let path): report(finding, path: path)
+        }
     }
 }
