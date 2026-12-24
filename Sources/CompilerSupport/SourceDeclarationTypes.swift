@@ -3,6 +3,12 @@ import SwiftSyntax
 import SwiftTLA
 
 package enum SourceDeclarationTypes {
+    /// Whether `clause` throws the library's refusal: plain `throws`, or `throws(Refusal)`.
+    package static func throwsRefusal(_ clause: ThrowsClauseSyntax) -> Bool {
+        guard let type = clause.type?.trimmedDescription else { return true }
+        return type == "Refusal" || type == "SwiftTLA.Refusal"
+    }
+
     /// Swift has no raw-value enum cases with associated values. Use their base names for control labels.
     package static func actionLabelCases(in action: EnumDeclSyntax) -> [TokenSyntax] {
         let members = action.memberBlock.members

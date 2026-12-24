@@ -54,8 +54,8 @@ final class ChoiceScript: Sendable {
 
     /// The index of the next choice among `count` values. A choice among no values refuses the action.
     @inlinable
-    func choose(among count: Int) throws -> Int {
-        guard Self.offersChoice(count: count) else { throw Refused(reason: "A #oneOf has no value to choose") }
+    func choose(among count: Int, empty: StaticString = "A #oneOf has no value to choose") throws(Refusal) -> Int {
+        guard Self.offersChoice(count: count) else { throw Refusal(reason: empty) }
         let picker = picker
         return run.withLock {
             let position = $0.taken.count
@@ -78,11 +78,12 @@ final class ChoiceScript: Sendable {
     /// The script keeps the order across the runs, so the values must be `Sendable`.
     @inlinable
     func choose<Values: Collection>(
-        from values: Values, by areInIncreasingOrder: ((Values.Element, Values.Element) -> Bool)? = nil
-    ) throws -> Values.Element where Values.Element: Sendable {
+        from values: Values, by areInIncreasingOrder: ((Values.Element, Values.Element) -> Bool)? = nil,
+        empty: StaticString = "A #oneOf has no value to choose"
+    ) throws(Refusal) -> Values.Element where Values.Element: Sendable {
         var order = Array(values)
         if order.count > 1, let areInIncreasingOrder { order.sort(by: areInIncreasingOrder) }
-        let index = try choose(among: order.count)
+        let index = try choose(among: order.count, empty: empty)
         let kept = _ChoiceOrder(order)
         run.withLock {
             let position = $0.taken.count - 1
@@ -107,8 +108,10 @@ final class ChoiceScript: Sendable {
 
     /// The next choice from an order that `knownOrder` gave.
     @inlinable
-    func choose<Element>(fromKnown order: [Element]) throws -> Element {
-        order[try choose(among: order.count)]
+    func choose<Element>(
+        fromKnown order: [Element], empty: StaticString = "A #oneOf has no value to choose"
+    ) throws(Refusal) -> Element {
+        order[try choose(among: order.count, empty: empty)]
     }
 
     /// Starts the run after the last one in odometer order, as `start` does; false when every combination has run.
@@ -223,15 +226,9 @@ final class _ChoiceOrder<Element: Sendable>: _AnyChoiceOrder {
     init(_ values: [Element]) { self.values = values }
 }
 
-/// The step is not enabled in this state: `#when` found its condition false, or `#oneOf` had no value to give.
-/// The run stops and the state does not change. `reason` says why, for the application.
+/// The refusal the machine catches: the one public `Refusal`.
 @usableFromInline
-struct Refused: Error, Sendable {
-    @usableFromInline let reason: StaticString
-
-    @inlinable
-    init(reason: StaticString) { self.reason = reason }
-}
+typealias Refused = Refusal
 
 /// The first reason a refused run gave while one application step was being worked out. A check installs none, so
 /// its runs only pay for reading the task local when a `#when` with a reason says no.
