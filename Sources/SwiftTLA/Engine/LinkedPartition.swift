@@ -1094,7 +1094,9 @@ package struct LinkedPartition {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1478,7 +1480,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("3cd8bcf344901cd8e8320c91dbeabf10570ddd4504a22b0cc7764944c9c0a361", _build, [])
+        return ("242623a0b17994ec7c17d866982151072bfb52e2ed10b38a2a24ee789e960b02", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

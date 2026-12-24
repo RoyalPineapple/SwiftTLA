@@ -2349,7 +2349,9 @@ package struct ShortestTraceSearch {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2593,7 +2595,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("9d12a9559f50d1e1cce78a7992a33a964ea4990dc7f080de0cbf4d3ef7827e1b", _build, [])
+        return ("4294abf72477e40b44e0a4cc5ced8939eaabe211d3f936373a61b6620d1cabcf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

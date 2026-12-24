@@ -1709,7 +1709,9 @@ package struct TemporalPolicy {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2234,7 +2236,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("a7f6badaad7b17f0c73da5e4bdca76076f28f767600d5c0bd21620f66f94cbce", _build, [])
+        return ("1c0bf8a44652087660ee4eb5e16a798b658d5c0b767777af0ffe11296945cf4f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

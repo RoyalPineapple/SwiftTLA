@@ -1701,7 +1701,9 @@ package struct CheckVerdict {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2132,7 +2134,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("fe5fbb8744e163887696e707587667e00fbb811806b28a71fb6ea1e054891b34", _build, [])
+        return ("3d97fc5bc9a1ffea0c7304976adf3816d6062de03dfac138103f4604d0abb9f8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

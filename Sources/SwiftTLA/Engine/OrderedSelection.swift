@@ -938,7 +938,9 @@ package struct OrderedSelection {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1116,7 +1118,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("bc51b6ed834b82ecd13604d0ece20648a88c76b056c4478c264bf3f70a601d09", _build, [])
+        return ("b050d0b398e3e0bfd9ac8c12b62ee25582a147026f1ba7cef139d0a125faa961", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

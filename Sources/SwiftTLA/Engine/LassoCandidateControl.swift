@@ -1648,7 +1648,9 @@ package struct LassoCandidateControl {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1949,7 +1951,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("13927f287a23e8e453035e3e0579a3d82e08c395922f9564d50a699cc11c9e7e", _build, [])
+        return ("30e2058901216bd0b0f16173fc8d3a2a9096dcacb39ec82fe2a6881d74e6ea32", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

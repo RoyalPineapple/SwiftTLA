@@ -1431,7 +1431,9 @@ package struct NumericFold {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1566,7 +1568,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("91239886e8b3bdf4f432f9d14ae16f2b987fd147b58100eb33cf7c6c24b947ee", _build, [])
+        return ("96838f3c6b78e44cf16ec3254bd7db8981987d733ec13b033008ad7f5b9f4ba9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

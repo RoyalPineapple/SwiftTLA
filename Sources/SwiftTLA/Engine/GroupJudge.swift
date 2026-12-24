@@ -948,7 +948,7 @@ struct GroupJudge {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
+            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
             }
@@ -1107,7 +1107,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("2433237fec317d43dfc8a2ba2f52c4d17b58079fce83658edc95e56c81ffce39", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("38e80c9c9c802d839614d598cfd9040c4fdde218bb84f6da005d666a0050799b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

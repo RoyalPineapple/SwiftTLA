@@ -966,7 +966,9 @@ package struct GlobalFreezePolicy {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1169,7 +1171,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("7e63806a683cfe5a2a63d5bedc1de890fdb38184da3720fea8b11683263abc55", _build, [])
+        return ("9b95a112a775adab905c09d28d9da14460ce11fde3114b52be932f7dbeaf64e4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

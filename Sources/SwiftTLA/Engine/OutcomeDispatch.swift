@@ -1313,7 +1313,9 @@ package struct OutcomeDispatch {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1611,7 +1613,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("f25ae610b483872f3ba65fb182becca7d3c5b5c894d5d9cddcaef880b88abb8c", _build, [])
+        return ("8a2914ec551afe203f3bace6e3474664a87d417f8e198b7e913dc006315c0658", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

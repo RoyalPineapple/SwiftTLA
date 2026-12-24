@@ -1944,7 +1944,9 @@ package struct StronglyConnectedComponents {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2163,7 +2165,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("d93cf27dc2f27f4bb2a819cf78400906993ed028741d5237cc9b8f8c19b19717", _build, [])
+        return ("f4501d63fafc578170300d00c2323fb71b755367e5131f17f78c4c348de933bb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

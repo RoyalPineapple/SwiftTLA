@@ -2102,7 +2102,9 @@ package struct RefinementSearch {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2584,7 +2586,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("35df6db7afe91ae8a26c4f2ead1c73f5939612219ced9a9f42274a0f3f2bb2a5", _build, [])
+        return ("4a0e20e650a6bb49efd16e8a3bcbc2f6eb762f22ff2fb3ad9e81a4a1c5418ff2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2167,7 +2167,9 @@ struct ExplorationControl {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2622,7 +2624,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("85403223ba8c6e5b397d46ad15aedf34e02fa87d2b2e15508b621624114c85ce", _build, [])
+        return ("010e0ecdbe333ecbfcd26f1d982354efe654900d2c1758a23b593fe365606f10", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

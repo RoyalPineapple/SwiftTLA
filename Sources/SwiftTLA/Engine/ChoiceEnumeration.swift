@@ -1254,7 +1254,9 @@ package struct ChoiceEnumeration {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1496,7 +1498,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("ffeb4f3dd72b8e32291bde3b3814726e298d40c1a6356b877ae7a6326b3a5e26", _build, [])
+        return ("e1524c4870dec122f6281c9a7cd939b833e00f80cf227357eb5e448d5818ee26", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

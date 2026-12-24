@@ -2811,7 +2811,9 @@ struct SimulationControl {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -3459,7 +3461,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("f5b9a87c5a0866474000fd0c60490574c9ebefd7f80b5eef8798232a4c0894d4", _build, [])
+        return ("49f74996125d3e684ecaa75d0c8940359ed92f19246ce6bfbf932cc28eb78c31", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

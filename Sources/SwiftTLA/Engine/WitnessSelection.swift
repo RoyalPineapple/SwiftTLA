@@ -1110,7 +1110,9 @@ package struct WitnessSelection {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1316,7 +1318,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("4179e99fbc8f0cc638473e7aecab998fb1faf88abebbde4521ec7d5b257a0879", _build, [])
+        return ("b3451d5d245ecf4369dd5cb85a6681edb5cd9413826f491f084fd4b034467fcb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

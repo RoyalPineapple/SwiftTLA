@@ -1388,7 +1388,9 @@ package struct LiveExecution {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1658,7 +1660,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("2cd5a7bb35e5c443c1e671003de6bbdffc6b4c55b804172d192874699fe45cb9", _build, [])
+        return ("5d33898aeeb0d625751bdefb2be65e04a159dec081ba5f2edf54227dd9d8d372", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

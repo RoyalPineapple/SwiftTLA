@@ -1889,7 +1889,7 @@ struct TarjanSplitter {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
+            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
             }
@@ -2173,7 +2173,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("a4b2400b78dde2c2639da0b37bd4f95a4e587d8b72330f1321d1e873c19d1ac3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("acd7522a361a78356ae50d7fe039b62baaa3bb52234f67990fffd92abf748316", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

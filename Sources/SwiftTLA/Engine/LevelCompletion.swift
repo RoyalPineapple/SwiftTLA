@@ -1132,7 +1132,9 @@ struct LevelCompletion {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1376,7 +1378,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("fa069bd889fa1422cfb97312f4bc87643de701daa260e925670ed89c6d53fe29", _build, [])
+        return ("e581a4fa6b8fb4428c7870e1f0fe09a5d8aa3c50fe7dd16804f4967b4f19a6c9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1389,7 +1389,9 @@ package struct AdmissionPolicy {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1651,7 +1653,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("72849ae5c73b260f7bf699c6c23f868b83c6cc19c2860900c4abeb5289ecb2d4", _build, [])
+        return ("8d8d13e9842cf0546dd874e6cc82092e48cce0cd6799a275c3d58842dd33a352", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

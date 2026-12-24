@@ -1794,7 +1794,9 @@ package struct InitializationCertificate {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1942,7 +1944,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("ed3de97278a2976b52d83a19ca8376fbd1f1575bf63ad93d83a3f333cb783736", _build, [])
+        return ("1b7c56e5670502369e94c648b991bf30730ad533ab073f5a667c8874dfdbafd7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

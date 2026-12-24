@@ -1242,7 +1242,9 @@ package struct TemporalEvidence {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1555,7 +1557,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("5c45e0f4df9e5dd30201d4b657d387f1348258d361b84ee0d0c76fb75660ba75", _build, [])
+        return ("8f50d58c9d0f7ccbe0bad60fadeba3dd6c9abe4066991f4c0719db9e1542ed7b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

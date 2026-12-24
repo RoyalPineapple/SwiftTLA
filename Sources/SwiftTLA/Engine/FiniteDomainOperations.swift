@@ -1477,7 +1477,9 @@ package struct FiniteDomainOperations {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1781,7 +1783,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("d24dad71d5fb5db25c67a6b104086032f8ae29e5a8ce2e4a32cb12e8c6a2295f", _build, [])
+        return ("b1ffc58e84ba30d6f3628595252d81dc6a1a3058fb63d26c131430e41ef906f0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1645,7 +1645,9 @@ package struct FairComponentVerdict {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1840,7 +1842,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("080aa694d9953402b49581217d7f70b0df03e15885f2f25b67dbad04d816216f", _build, [])
+        return ("d20848e6e19484d5bc66f3eba7518b8dfb99d3adad794e57eb3d127632d0323d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

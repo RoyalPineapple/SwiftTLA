@@ -1503,7 +1503,9 @@ package struct CandidateIndex {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1819,7 +1821,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("e16b1ee1894275e262d82ca50affe67eabef2659d332d4248c1379393c6fcdca", _build, [])
+        return ("d360928a95183b5fbaed026feeab456dc890f711f18044fa7e18960c0ee5110a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

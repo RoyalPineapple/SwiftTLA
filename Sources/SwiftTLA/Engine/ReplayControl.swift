@@ -1740,7 +1740,9 @@ package struct ReplayControl {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2109,7 +2111,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("cc8c67f519ea06b57bf15da5518f74248e6db490c532704e5476d7238d65429c", _build, [])
+        return ("fdef61c1984497720bc06f28ad6e9e868318a981757a8b2de34f910fb72333d9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

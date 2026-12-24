@@ -884,7 +884,9 @@ struct CallRouting {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1590,7 +1592,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("0baeed2b9003ceb0fa68f99acb031a487352280d46c60fa879a3a20d84e6e4cf", _build, [CallSlot.self, CallSlot.self])
+        return ("82d891f981d20bd908cc198b69bb2890990424ff8021cbbed89a1c3924551a3e", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1463,7 +1463,9 @@ package struct ComponentPruning {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1792,7 +1794,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("66c7226a2bb67f20675118dc8a9cadb96cfa5cb537462551695ddf398788cd5a", _build, [])
+        return ("133905eecfd268098a0c7b47b57ff9922f4d7482f66c3f3815bf40f12987849f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1084,7 +1084,7 @@ struct ClaimReview {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
+            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
             }
@@ -2086,7 +2086,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("8074682e119a093c18d20454b045d8c4dec5b058115b5f029f216e3351dc379b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("63f61e70400a7f38682ef95068a63b42091362aacdd345e1e36bab270f41872f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

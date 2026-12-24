@@ -2496,7 +2496,9 @@ package struct FairCycleSearch {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2748,7 +2750,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("d4b64e3b53b9cc70f719b2675df4e56f55ef4c1b0d4c3b2d1411bfbfe3959e51", _build, [])
+        return ("18b4a885581f4de0556a5cca1587399ff70d52524673e13f6e5095d24882f879", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

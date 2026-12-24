@@ -855,7 +855,9 @@ struct CallSlot {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -926,7 +928,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("dcc63fd74714e0a819be3eef7028b2ff2c6488e7dc5aca00230f4bfed5ff81b7", _build, [])
+        return ("e27b40d8525d47799127ef559067df5093701cb3c0d9cebc043608c8df2b8c44", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

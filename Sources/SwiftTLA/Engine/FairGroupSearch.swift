@@ -1078,7 +1078,7 @@ struct FairGroupSearch {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
+            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
             }
@@ -1927,7 +1927,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("325542b114ded05e906e45b0ff60277cb317d463cde91a02cfb85037837fe154", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("61c801bf7dd8d285c0ee3bd035feb278e1011468b8dd3d42f6c5244c497a2abe", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

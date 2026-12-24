@@ -1054,7 +1054,9 @@ package struct ExactExplorationVerdict {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1307,7 +1309,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b0dbb01f9399bb50ff397c142a9e19257bbee19866d6f983e2a15a97f6134455", _build, [])
+        return ("671ac016f334df7e6979c328d74e7e22bf7cd3f1f382b00d08a880c5dd84b97e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
