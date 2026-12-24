@@ -59,12 +59,16 @@ package struct TransitiveClosureModel {
     }
 
     /// `TC3`: square the relation until squaring adds nothing.
+    ///
+    /// Each squaring that adds something adds a pair of the support, so the support's pairs
+    /// bound the rounds; the bound only proves the recursion ends and never stops it early.
     static func squaringClosure(_ relation: Set<Edge>) -> Set<Edge> {
-        func closure(_ current: Set<Edge>) -> Set<Edge> {
+        func closure(_ current: Set<Edge>, _ rounds: Int) -> Set<Edge> {
             let squared = compose(current, current)
-            return squared.isSubset(of: current) ? current : closure(current.union(squared))
+            guard rounds > 0, !squared.isSubset(of: current) else { return current }
+            return closure(current.union(squared), rounds - 1)
         }
-        return closure(relation)
+        return closure(relation, pairs(support(relation)).count)
     }
 
     /// `TC4`: Warshall's algorithm, one intermediate node at a time.
@@ -80,8 +84,9 @@ package struct TransitiveClosureModel {
         return through(support(relation))
     }
 
-    /// `TC5`: the closure of a relation given as a test on `nodes`, asked for one pair.
-    static func reaches(_ related: (Int, Int) -> Bool, _ nodes: Set<Int>, from: Int, to: Int) -> Bool {
+    /// `TC5`: the closure asked for one pair, reading the relation one pair at a time on `nodes`.
+    static func reaches(_ relation: Set<Edge>, _ nodes: Set<Int>, from: Int, to: Int) -> Bool {
+        func related(_ s: Int, _ t: Int) -> Bool { relation.contains(Edge(from: s, to: t)) }
         func reachable(_ n: Int, _ node: Int) -> Bool {
             guard n > 0 else { return related(from, node) }
             return reachable(n - 1, node) || nodes.contains { other in reachable(n - 1, other) && related(other, node) }
@@ -90,10 +95,12 @@ package struct TransitiveClosureModel {
     }
 
     /// Every relation on `1...n` for `n` from 0 to 3.
-    static let relations: Set<Set<Edge>> = Set((0...3).flatMap { n in Set.all(subsetsOf: pairs(Set(1..<(n + 1)))) })
+    static func relations() -> Set<Set<Edge>> {
+        Set((0...3).flatMap { n in Set.all(subsetsOf: pairs(Set(1..<(n + 1)))) })
+    }
 
     @Assumption var definitionsAgree: Bool {
-        Self.relations.allSatisfy { relation in
+        Self.relations().allSatisfy { relation in
             Self.pathClosure(relation) == Self.powerClosure(relation)
                 && Self.powerClosure(relation) == Self.squaringClosure(relation)
                 && Self.squaringClosure(relation) == Self.warshallClosure(relation)
@@ -101,11 +108,11 @@ package struct TransitiveClosureModel {
     }
 
     @Assumption var testAgreesWithPaths: Bool {
-        Self.relations.allSatisfy { relation in
+        Self.relations().allSatisfy { relation in
             let nodes = Self.support(relation)
             let closure = Self.pathClosure(relation)
             return nodes.allSatisfy { from in nodes.allSatisfy { to in
-                Self.reaches({ s, t in relation.contains(Edge(from: s, to: t)) }, nodes, from: from, to: to)
+                Self.reaches(relation, nodes, from: from, to: to)
                     == closure.contains(Edge(from: from, to: to))
             } }
         }
