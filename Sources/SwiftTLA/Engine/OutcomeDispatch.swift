@@ -1548,6 +1548,13 @@ package struct OutcomeDispatch {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, alternatives _field0: (()) throws -> Int, visited _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, observations _field2: @escaping (_Source) throws -> [Bool], successes _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, failures _field4: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, firstFailure _field5: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, outcome _field6: @escaping (_Source) throws -> Verdict, phase _field7: @escaping (_Source) throws -> Phase,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1575,7 +1582,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("0514f25a62d5a6d174a20e98f06c273c5d2f63fa048f1e9956fdcba405647366", _build, [])
+        return ("a25aa7f131530d0808459fecd6221d87359f12264afbcb6a39326632a43f08b9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

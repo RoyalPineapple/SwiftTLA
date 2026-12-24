@@ -800,7 +800,10 @@ extension ModelExpansion {
                 SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
             }
             """
-        ] : [])
+        ] : [
+            "public static func _linkedOutput(_ _said: _Said) -> Swift.Never? { nil }",
+            "public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}"
+        ])
     }
 
     /// Whether the model declares its own `@Outputs` enum.

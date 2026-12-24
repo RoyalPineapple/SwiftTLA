@@ -2653,6 +2653,13 @@ package struct ShortestTraceSearch {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int, level: [Int], parent: [Int], parentEdge: [Int], queue: [Int], admitted: Int, head: Int, current: Int, edge: Int, candidate: Int, found: Bool, walker: Int, trace: [Int], traceEdges: [Int]) {
         self.stateCount = stateCount
         self.offsets = offsets
@@ -2693,7 +2700,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("41eb0feb2d188febb0298f08f512f1066694b446671d22bb666e2391b4cf270f", _build, [])
+        return ("6a8e0149741fc58938fc7fa218dfa4d4187b401e8183da3ca778f6541863b9b9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

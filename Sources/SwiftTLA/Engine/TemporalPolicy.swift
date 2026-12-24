@@ -2187,6 +2187,13 @@ package struct TemporalPolicy {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, kind _field0: (()) throws -> Kind, safetyPrefixes _field1: (()) throws -> Bool, fairnessAvailable _field2: (()) throws -> Bool, complete _field3: (()) throws -> Bool, initialsValid _field4: (()) throws -> Bool, topologyValid _field5: (()) throws -> Bool, actionsValid _field6: (()) throws -> Bool, previous _field7: (()) throws -> Status, child _field8: (()) throws -> Status, hasBehavior _field9: (()) throws -> Bool, hasWitness _field10: (()) throws -> Bool, rootsExist _field11: (()) throws -> Bool, fairnessEmpty _field12: (()) throws -> Bool, plan _field13: @escaping (_Source) throws -> Plan, failure _field14: @escaping (_Source) throws -> GraphFailure, selection _field15: @escaping (_Source) throws -> Selection, shape _field16: @escaping (_Source) throws -> LassoShape, nonviolating _field17: @escaping (_Source) throws -> Status, result _field18: @escaping (_Source) throws -> Status, behaviorRequest _field19: @escaping (_Source) throws -> BehaviorRequest, finished _field20: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -2206,7 +2213,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("89bbabacbcf0831d94334771b8b9f28e0594c8d3cd8b0e8e1ab3cebaa960ccb1", _build, [])
+        return ("16aa5ccfea8f604157b5c35e215e772c94277b19d9d96defef5b17e41c55e8b3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
