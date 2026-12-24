@@ -47,6 +47,17 @@ package struct TLCReferenceConfiguration: Decodable, Sendable {
     return try JSONDecoder().decode(Self.self, from: Data(contentsOf: output))
   }
 
+  /// The configuration without `names`, which must all be checks it declares.
+  func excluding(_ names: Set<String>) throws -> Self {
+    guard names.isSubset(of: Set(invariants + properties)) else {
+      throw TLCPropertyCheckError.uncoveredReferenceChecks(
+        names.subtracting(invariants + properties).sorted().map { "Not-covered check is not in the reference: \($0)" })
+    }
+    return .init(declarations: declarations, invariants: invariants.filter { !names.contains($0) },
+      properties: properties.filter { !names.contains($0) }, postconditions: postconditions,
+      checksDeadlock: checksDeadlock)
+  }
+
   func validateCoverage(_ native: NativeModelRun) throws {
     let declared = invariants + properties
     let repeated = Dictionary(grouping: declared, by: { $0 }).filter { $0.value.count > 1 }.keys
