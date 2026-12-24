@@ -997,7 +997,7 @@ package struct ExactExplorationVerdict {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1017,7 +1017,7 @@ package struct ExactExplorationVerdict {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1279,7 +1279,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ea29b06ffc070fb65d27c4f2bcd21e7840e16598950b7f0236498cf4d73bd685", _build, [])
+        return ("b49a374bbb3d628d0cbe0479340659736b414631040bad187df899bcfbec0938", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

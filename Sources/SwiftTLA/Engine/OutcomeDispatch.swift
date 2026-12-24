@@ -1252,7 +1252,7 @@ package struct OutcomeDispatch {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1272,7 +1272,7 @@ package struct OutcomeDispatch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1575,7 +1575,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("0514f25a62d5a6d174a20e98f06c273c5d2f63fa048f1e9956fdcba405647366", _build, [])
+        return ("8867ef7159d78dbb76ac086b8a46b103545db414dadfaaa564a521dbafdf5dc9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

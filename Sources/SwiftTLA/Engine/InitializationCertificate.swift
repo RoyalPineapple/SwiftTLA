@@ -1737,7 +1737,7 @@ package struct InitializationCertificate {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1768,7 +1768,10 @@ package struct InitializationCertificate {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2038,7 +2041,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("76331b91f79a8f2f593d915a815e7d2985da6c54e448b66cb2170a72eeb14cac", _build, [])
+        return ("45b2203e4ac3d152b57d6647d0000e50103fd472b8d18ef4273562787fac8140", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

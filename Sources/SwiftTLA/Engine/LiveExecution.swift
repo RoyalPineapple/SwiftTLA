@@ -1323,7 +1323,7 @@ package struct LiveExecution {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1343,7 +1343,7 @@ package struct LiveExecution {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1614,7 +1614,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("2bbf6f7aa7839a76a7ff8a910c0702344829b5b9a9bda8f01b8e5145c0200d85", _build, [])
+        return ("27e33434cd26e76b2140d1592d1cc5d31a3fe62e6abdcae9dd29ef82d8bc873d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
