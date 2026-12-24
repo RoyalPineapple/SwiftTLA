@@ -31,12 +31,6 @@ package struct IndependentAtomicSteps {
         value = 1 / (value - value)
     }
 
-    @Action mutating func rollback() throws {
-        value = 42
-        try #when(value == 0)
-        copied = value
-    }
-
     @Invariant var ordered: Bool { value == copied && value >= 0 && value <= 2 }
 }
 

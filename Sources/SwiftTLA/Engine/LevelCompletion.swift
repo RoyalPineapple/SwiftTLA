@@ -1373,20 +1373,6 @@ struct LevelCompletion {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LevelCompletion", "2515557be6a156ff")
     }
-
-    func _swiftTLAChecks_reserve(source: @autoclosure () -> Int, target: @autoclosure () -> Int) throws {
-        let source = source()
-        try SwiftTLA._when(targets[source - 1] == 0, "targets[source - 1] == 0 does not hold")
-    }
-
-    func _swiftTLAChecks_complete(source: @autoclosure () -> Int, violation: @autoclosure () -> Bool) throws {
-        let source = source()
-        try SwiftTLA._when(targets[source - 1] != 0 && !returned[source - 1], "targets[source - 1] != 0 && !returned[source - 1] does not hold")
-    }
-
-    func _swiftTLAChecks_publish() throws {
-        try SwiftTLA._when(!published && returned[0] && returned[1], "!published && returned[0] && returned[1] does not hold")
-    }
 }
 
 extension LevelCompletion.State: SwiftTLA._AuthoredModelState {

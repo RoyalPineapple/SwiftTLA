@@ -2098,26 +2098,6 @@ package struct ReplayControl {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ReplayControl", "5333d3cbd4735a79")
     }
-
-    func _swiftTLAChecks_answerShape(hasAction: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .shape, "phase == .shape does not hold")
-    }
-
-    func _swiftTLAChecks_answerBranch(hasEvidence: @autoclosure () -> Bool, matchesArm: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .branch, "phase == .branch does not hold")
-    }
-
-    func _swiftTLAChecks_answerDispatch(succeeded: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .dispatch, "phase == .dispatch does not hold")
-    }
-
-    func _swiftTLAChecks_answerConfiguration(matches: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .configuration, "phase == .configuration does not hold")
-    }
-
-    func _swiftTLAChecks_answerSnapshot(matches: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .snapshot, "phase == .snapshot does not hold")
-    }
 }
 
 extension ReplayControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

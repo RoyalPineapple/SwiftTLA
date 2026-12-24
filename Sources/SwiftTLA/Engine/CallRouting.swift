@@ -139,7 +139,7 @@ struct CallRouting {
         _ = CallSlot._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
+    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = CallRouting.State
         public typealias Action = CallRouting.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -825,13 +825,26 @@ struct CallRouting {
             Self(execution: Snapshot(state: State(inbox: _model.inbox, reply: _model.reply, winner: _model.winner, replaced: _model.replaced)))
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
-                    Self._heldMachine($0)
-                }, deliver: _deliver)
+        public func _heldLoaded() throws -> CallRouting {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout CallRouting) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldSaid(_ _model: CallRouting) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -851,6 +864,14 @@ struct CallRouting {
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: CallRouting) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
         }
         private static func _heldStep(
             _ _model: inout CallRouting,
@@ -1368,37 +1389,18 @@ struct CallRouting {
 
 
 
-        public static func perform(_ _action: OwnAction, moving _moving: Int, on _model: inout CallRouting) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout CallRouting) throws {
             switch _action {
             case .`askFirst`:
-                try _model._swiftTLAMovedChecks_askFirst(_moving)
                 try SwiftTLA._authoredStep(_model.`askFirst`())
             case .`askSecond`:
-                try _model._swiftTLAMovedChecks_askSecond(_moving)
                 try SwiftTLA._authoredStep(_model.`askSecond`())
             case .`serve`:
-                try _model._swiftTLAMovedChecks_serve(_moving)
                 try SwiftTLA._authoredStep(_model.`serve`())
             case .`replace`:
-                try _model._swiftTLAMovedChecks_replace(_moving)
                 try SwiftTLA._authoredStep(_model.`replace`())
             case .`deliver`:
-                try _model._swiftTLAMovedChecks_deliver(_moving)
                 try SwiftTLA._authoredStep(_model.`deliver`())
-            }
-        }
-        public static func movedChecks(of _action: OwnAction) -> [SwiftTLA.MovedCheck] {
-            switch _action {
-            case .`askFirst`:
-                CallRouting._swiftTLAMovedChecks(of: "askFirst")
-            case .`askSecond`:
-                CallRouting._swiftTLAMovedChecks(of: "askSecond")
-            case .`serve`:
-                CallRouting._swiftTLAMovedChecks(of: "serve")
-            case .`replace`:
-                CallRouting._swiftTLAMovedChecks(of: "replace")
-            case .`deliver`:
-                CallRouting._swiftTLAMovedChecks(of: "deliver")
             }
         }
 
@@ -1410,6 +1412,12 @@ struct CallRouting {
         }
 
 
+        // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
+    @_documentation(visibility: internal)
+        public static func _authoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Model)
+        -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _model._swiftTLAAuthoredTurn(_number)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -1475,6 +1483,12 @@ struct CallRouting {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
+        -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+    }
+
+    @_documentation(visibility: internal)
     public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1501,6 +1515,54 @@ struct CallRouting {
         return true
     }
 
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self)
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
+    }
+
+    // Its members are owned: they live inside it, and it declares no link.
+    @_documentation(visibility: internal)
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init() {
     }
 
@@ -1521,7 +1583,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("d247a44984e64055f53758f57bdaa8dbb19d4d201b9788c3d6a1467f03c78480", _build, [CallSlot.self, CallSlot.self])
+        return ("fae13682f7948b4f0565fa19316f400463230e5de80a63737369a5d9cc972c57", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1555,57 +1617,6 @@ struct CallRouting {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CallRouting", "8fdb1e6062f9e80e")
     }
-
-    func _swiftTLAChecks_askFirst() throws {
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2), "AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2) does not hold")
-    }
-
-    func _swiftTLAChecks_askSecond() throws {
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2), "AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2) does not hold")
-    }
-
-    func _swiftTLAChecks_serve() throws {
-        try SwiftTLA._when(!inbox.isEmpty, "!inbox.isEmpty does not hold")
-        let depth = reply == 0 ? 0 : 1
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1), "AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1) does not hold")
-    }
-
-    func _swiftTLAChecks_replace() throws {
-        try SwiftTLA._when(!replaced, "!replaced does not hold")
-    }
-
-    func _swiftTLAChecks_deliver() throws {
-        try SwiftTLA._when(reply != 0, "reply != 0 does not hold")
-    }
-
-    func _swiftTLAMovedChecks_askFirst(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_askSecond(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_serve(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_replace(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_deliver(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    /// The member calls of each action whose checks run before the calls written above them, with their lines.
-    static func _swiftTLAMovedChecks(of _action: String) -> [SwiftTLA.MovedCheck] {
-        switch _action {
-
-        default:
-            []
-        }
-    }
 }
 
 extension CallRouting.State: SwiftTLA._AuthoredModelState {
@@ -1614,7 +1625,7 @@ extension CallRouting.State: SwiftTLA._AuthoredModelState {
 extension CallRouting: SwiftTLA.SystemMemberModel {
 }
 
-extension CallRouting: SwiftTLA._LinkedModel {
+extension CallRouting: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension CallRouting {

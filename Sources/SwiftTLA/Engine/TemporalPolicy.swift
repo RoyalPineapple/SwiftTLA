@@ -2235,14 +2235,6 @@ package struct TemporalPolicy {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("TemporalPolicy", "692471881b2a95e5")
     }
-
-    func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished, "!finished does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished, "finished does not hold")
-    }
 }
 
 extension TemporalPolicy.Kind: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

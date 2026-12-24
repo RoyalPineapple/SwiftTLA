@@ -1766,32 +1766,6 @@ package struct FiniteDomainOperations {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("FiniteDomainOperations", "f40c18b0bf3c9bca")
     }
-
-    func _swiftTLAChecks_begin() throws {
-        try SwiftTLA._when(phase == .start, "phase == .start does not hold")
-    }
-
-    func _swiftTLAChecks_enumerate() throws {
-        try SwiftTLA._when(phase == .enumerating && rank < cardinality, "phase == .enumerating && rank < cardinality does not hold")
-    }
-
-    func _swiftTLAChecks_finishEnumeration() throws {
-        try SwiftTLA._when(phase == .enumerating && rank == cardinality, "phase == .enumerating && rank == cardinality does not hold")
-    }
-
-    func _swiftTLAChecks_draw(choice: @autoclosure () -> Int) throws {
-        let choice = choice()
-        try SwiftTLA._when(phase == .sampling && Self.needsSample(requested: requested, picked: picked.count), "phase == .sampling && Self.needsSample(requested: requested, picked: picked.count) does not hold")
-        try SwiftTLA._when(!picked.contains(choice), "!picked.contains(choice) does not hold")
-    }
-
-    func _swiftTLAChecks_finishSample() throws {
-        try SwiftTLA._when(phase == .sampling && !Self.needsSample(requested: requested, picked: picked.count), "phase == .sampling && !Self.needsSample(requested: requested, picked: picked.count) does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
-    }
 }
 
 extension FiniteDomainOperations.Sampling: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

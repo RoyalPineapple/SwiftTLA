@@ -2129,18 +2129,6 @@ package struct CheckVerdict {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CheckVerdict", "cfa5001b8a352521")
     }
-
-    func _swiftTLAChecks_record(observed: @autoclosure () -> Observation, explicit: @autoclosure () -> Observation, goal: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(report == .pending && recorded < maximumRequirements, "report == .pending && recorded < maximumRequirements does not hold")
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(report == .pending && recorded == maximumRequirements, "report == .pending && recorded == maximumRequirements does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(report != .pending, "report != .pending does not hold")
-    }
 }
 
 extension CheckVerdict.Observation: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

@@ -2569,30 +2569,6 @@ package struct RefinementSearch {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("RefinementSearch", "c1a34a6b266956a1")
     }
-
-    func _swiftTLAChecks_scanInitial() throws {
-        try SwiftTLA._when(phase == .initials, "phase == .initials does not hold")
-    }
-
-    func _swiftTLAChecks_scanEdge() throws {
-        try SwiftTLA._when(phase == .edges, "phase == .edges does not hold")
-    }
-
-    func _swiftTLAChecks_answerTransition(allowed: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .probing, "phase == .probing does not hold")
-    }
-
-    func _swiftTLAChecks_answerFairness(holds: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .fairness && condition < fairnessCount, "phase == .fairness && condition < fairnessCount does not hold")
-    }
-
-    func _swiftTLAChecks_answerFairBehavior(exists: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .fairBehavior, "phase == .fairBehavior does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
-    }
 }
 
 extension RefinementSearch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

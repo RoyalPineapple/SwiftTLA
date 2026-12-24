@@ -59,8 +59,7 @@ struct MutatingHelperTests {
                 private(set) var value = 0
                 @Action mutating func count() throws { try add(); try add() }
                 private mutating func add() throws {
-                    let amount = try #oneOf(0...2)
-                    try #when(amount > 0)
+                    let amount = try #oneOf(1...2)
                     value += amount
                 }
             }
@@ -68,8 +67,8 @@ struct MutatingHelperTests {
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first)
         let body = try #require(model.actions.first?.body)
-        try #require(body.count == 6)
-        guard case .pick(let first, _, _) = body[0], case .pick(let second, _, _) = body[3] else {
+        try #require(body.count == 4)
+        guard case .pick(let first, _, _) = body[0], case .pick(let second, _, _) = body[2] else {
             Issue.record("Each call must make its own choice.")
             return
         }

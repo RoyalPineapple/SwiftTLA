@@ -1660,10 +1660,6 @@ package struct AdmissionPolicy {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("AdmissionPolicy", "81f1db2f0af8c67e")
     }
-
-    func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished, "!finished does not hold")
-    }
 }
 
 extension AdmissionPolicy.BeforeIdentity: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

@@ -89,6 +89,7 @@ struct RecorderLink {
     @Owned private(set) var receiver = Receiver()
 
     @Action mutating func start() throws {
+        try #when(receiver.attempt == 7)
         try sender.cancel()
     }
 

@@ -1800,34 +1800,6 @@ package struct CandidateIndex {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CandidateIndex", "f0d6967149326fa0")
     }
-
-    func _swiftTLAChecks_begin() throws {
-        try SwiftTLA._when(phase == .start, "phase == .start does not hold")
-    }
-
-    func _swiftTLAChecks_scan() throws {
-        try SwiftTLA._when(phase == .scan, "phase == .scan does not hold")
-    }
-
-    func _swiftTLAChecks_probe() throws {
-        try SwiftTLA._when(phase == .probe, "phase == .probe does not hold")
-    }
-
-    func _swiftTLAChecks_append() throws {
-        try SwiftTLA._when(phase == .append, "phase == .append does not hold")
-    }
-
-    func _swiftTLAChecks_rebuild() throws {
-        try SwiftTLA._when(phase == .rebuild, "phase == .rebuild does not hold")
-    }
-
-    func _swiftTLAChecks_place() throws {
-        try SwiftTLA._when(phase == .place, "phase == .place does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
-    }
 }
 
 extension CandidateIndex.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
