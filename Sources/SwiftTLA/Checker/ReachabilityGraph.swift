@@ -265,16 +265,17 @@ public protocol ModelDefinition: CheckableModel, Sendable where Machine: Generat
     associatedtype Action: Hashable & Sendable
     associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
     associatedtype Effects: Sendable = Never
-    /// Whether a call into the model can refuse inside an `@Outputs(of:)` method, its own or an owned member's, after
-    /// a member wrote. A holder's gate cannot see those methods, so its in-place step asks this before it calls in, and
-    /// saves itself first when it is true (`_undoingOwnedOutputs`). A model that holds no member never refuses so.
-    static var _swiftTLARefusesInOutputs: Bool { get }
+    /// Whether a call into one of the model's actions can refuse after the action wrote: a `#when` after a write, or an
+    /// `@Outputs(of:)` method, its own or an owned member's, that refuses after a member wrote. A holder's gate cannot
+    /// see a member type's code, so its in-place step asks this constant before it calls in, and saves itself first
+    /// when it is true. False by default: then a refused call has changed nothing.
+    static var _swiftTLARefusesLate: Bool { get }
 }
 
 extension ModelDefinition {
     @_documentation(visibility: internal)
     @inlinable
-    public static var _swiftTLARefusesInOutputs: Bool { false }
+    public static var _swiftTLARefusesLate: Bool { false }
 }
 
 /// A machine's `State` carries no conformance requirement here. An authored state gets its conformances from a

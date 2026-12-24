@@ -58,13 +58,13 @@ struct HearingGate {
 }
 
 /// A holder of that holder. Its gate sees one call into `gate`, with no write before it, so only the member's type can
-/// say that the call may refuse after a write (`_swiftTLARefusesInOutputs`).
+/// say that the call may refuse after a write (`_swiftTLARefusesLate`).
 @TLAModel
 struct GatePoker {
     @Owned private(set) var gate = HearingGate()
 
-    @Action mutating func poke() throws {
-        try gate.poke()
+    @Action mutating func poke() {
+        gate.poke()
     }
 
     @Invariant var everyCountHeard: Bool { gate.tally.n == gate.heard }
@@ -102,8 +102,8 @@ struct UndoInPlaceTests {
     /// The soundness review's two-down case: the refusal comes from the member's own `@Outputs(of:)` method, which the
     /// outer holder cannot see, and still leaves the whole model as it was.
     @Test func aRefusalTwoMembersDownIsUndone() {
-        #expect(HearingGate._swiftTLARefusesInOutputs && GatePoker._swiftTLARefusesInOutputs)
-        #expect(!LatePresses._swiftTLARefusesInOutputs)
+        #expect(HearingGate._swiftTLARefusesLate && GatePoker._swiftTLARefusesLate)
+        #expect(LateCounter._swiftTLARefusesLate && LatePresses._swiftTLARefusesLate && !SayingTally._swiftTLARefusesLate)
         var model = GatePoker()
         let first = model._apply(.poke), second = model._apply(.poke)
         #expect(first && !second)

@@ -1709,7 +1709,7 @@ struct FairGroupSearch {
         perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
             switch _action {
             case .`findFairGroups`:
-                if TarjanSplitter._swiftTLARefusesInOutputs {
+                if TarjanSplitter._swiftTLARefusesLate {
                     try SwiftTLA._undoingOwnedOutputs(&_model) { _undo in
                         try perform(_action, on: &_undo)
                     }
@@ -1718,12 +1718,14 @@ struct FairGroupSearch {
                 }
                 return true
             case .`judgeNext`:
-                if GroupJudge._swiftTLARefusesInOutputs || TarjanSplitter._swiftTLARefusesInOutputs {
+                if GroupJudge._swiftTLARefusesLate || TarjanSplitter._swiftTLARefusesLate {
                     try SwiftTLA._undoingOwnedOutputs(&_model) { _undo in
                         try perform(_action, on: &_undo)
                     }
                 } else {
-                    try perform(_action, on: &_model)
+                    try SwiftTLA._undoing(&_model) { _undo in
+                        try perform(_action, on: &_undo)
+                    }
                 }
                 return true
             }
@@ -1732,16 +1734,16 @@ struct FairGroupSearch {
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             switch _box {
             case 1:
-                return if TarjanSplitter._swiftTLARefusesInOutputs {
-                    try SwiftTLA._undoingOwnedOutputs(&_model) { _undo in
+                return if TarjanSplitter._swiftTLARefusesLate {
+                    try SwiftTLA._undoingOwnedTurn(&_model) { _undo in
                         try TarjanSplitter.Machine._authoredTurn(_number, on: &_undo.`splitter`)
                     }
                 } else {
                     try TarjanSplitter.Machine._authoredTurn(_number, on: &_model.`splitter`)
                 }
             case 2:
-                return if GroupJudge._swiftTLARefusesInOutputs {
-                    try SwiftTLA._undoingOwnedOutputs(&_model) { _undo in
+                return if GroupJudge._swiftTLARefusesLate {
+                    try SwiftTLA._undoingOwnedTurn(&_model) { _undo in
                         try GroupJudge.Machine._authoredTurn(_number, on: &_undo.`judge`)
                     }
                 } else {
@@ -1807,16 +1809,16 @@ struct FairGroupSearch {
         SwiftTLA._stepInPlace {
             switch _turn.box {
             case 1:
-                return if TarjanSplitter._swiftTLARefusesInOutputs {
-                    try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
+                return if TarjanSplitter._swiftTLARefusesLate {
+                    try SwiftTLA._undoingOwnedTurn(&self) { _undo in
                         try TarjanSplitter.Machine._authoredTurn(_turn.turn, on: &_undo.`splitter`)
                     }
                 } else {
                     try TarjanSplitter.Machine._authoredTurn(_turn.turn, on: &self.`splitter`)
                 }
             case 2:
-                return if GroupJudge._swiftTLARefusesInOutputs {
-                    try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
+                return if GroupJudge._swiftTLARefusesLate {
+                    try SwiftTLA._undoingOwnedTurn(&self) { _undo in
                         try GroupJudge.Machine._authoredTurn(_turn.turn, on: &_undo.`judge`)
                     }
                 } else {
@@ -1850,7 +1852,7 @@ struct FairGroupSearch {
             // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_findFairGroups`(let _own) = _input {
-                if TarjanSplitter._swiftTLARefusesInOutputs {
+                if TarjanSplitter._swiftTLARefusesLate {
                     try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
                         try _SwiftTLASystem.perform(_own, on: &_undo)
                     }
@@ -1860,12 +1862,14 @@ struct FairGroupSearch {
                 return true
             }
             if case .`_input_judgeNext`(let _own) = _input {
-                if GroupJudge._swiftTLARefusesInOutputs || TarjanSplitter._swiftTLARefusesInOutputs {
+                if GroupJudge._swiftTLARefusesLate || TarjanSplitter._swiftTLARefusesLate {
                     try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
                         try _SwiftTLASystem.perform(_own, on: &_undo)
                     }
                 } else {
-                    try _SwiftTLASystem.perform(_own, on: &self)
+                    try SwiftTLA._undoing(&self) { _undo in
+                        try _SwiftTLASystem.perform(_own, on: &_undo)
+                    }
                 }
                 return true
             }
@@ -1932,8 +1936,8 @@ struct FairGroupSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _swiftTLARefusesInOutputs: SwiftTLA.TLAValue.BooleanLiteralType {
-        GroupJudge._swiftTLARefusesInOutputs || TarjanSplitter._swiftTLARefusesInOutputs
+    public static var _swiftTLARefusesLate: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], splitter: TarjanSplitter, judge: GroupJudge, phase: Phase, waiting: [Set<Int>], retry: Set<Int>, fair: [Set<Int>], rejected: [Set<Int>]) {
@@ -1961,7 +1965,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("1fef9be0d26ad2cc475ea0778668f76561f548b46c600283fb6b28c94516c1cf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("bd339fbcd2f58d9c24373dea6b1285d259dc1411d43b2eeb5e84f713e8c7a016", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

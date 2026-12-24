@@ -61,6 +61,17 @@ public func _undoingOwnedOutputs<Model, Result>(_ model: inout Model, _ step: (i
     }
 }
 
+/// `_undoingOwnedOutputs` for a member's turn (`_authoredTurn`): a refusal of the holder's `@Outputs(of:)` method
+/// means the turn is not enabled, so it answers false, as a turn refused before its first write does.
+@_documentation(visibility: internal)
+public func _undoingOwnedTurn<Model>(_ model: inout Model, _ step: (inout Model) throws -> Bool?) throws -> Bool? {
+    do {
+        return try _undoingOwnedOutputs(&model, step)
+    } catch let error where _isRefusal(error) {
+        return false
+    }
+}
+
 /// One request the author's code made through `effects`, with the model that made it: the `requester` mark of the
 /// struct whose `effects` it called. A model's own machine leaves every mark at 0. A step of a model's own action marks
 /// the model's own part and each member with its box (`SystemMemberMachine._systemRequesting`), so that a request a

@@ -283,7 +283,12 @@ extension ModelExpansion {
             in: context) { compiled in
             // The one model protocol's members, when the extension macro gives the conformance for the same answer.
             let linked = checked.flatMap { singleLinkedMembers(of: declaration, checked: $0) }?.map { DeclSyntax(stringLiteral: $0) }
-            return try SwiftBackend.members(for: compiled) + (linked ?? [])
+            // A model with a step that refuses after a write says so to a holder, which cannot see its code.
+            let late: [DeclSyntax] = compiled.surface.authoredStruct?.undoSteps.isEmpty == false ? ["""
+                @_documentation(visibility: internal)
+                public static var _swiftTLARefusesLate: SwiftTLA.TLAValue.BooleanLiteralType { true }
+                """] : []
+            return try SwiftBackend.members(for: compiled) + (linked ?? []) + late
         }
     }
 

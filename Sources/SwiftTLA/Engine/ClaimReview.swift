@@ -1839,12 +1839,12 @@ struct ClaimReview {
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             switch _box {
             case 1:
-                return try SwiftTLA._undoingOwnedOutputs(&_model) { _undo in
+                return try SwiftTLA._undoingOwnedTurn(&_model) { _undo in
                     try ClaimInspection.Machine._authoredTurn(_number, on: &_undo.`inspection`)
                 }
             case 2:
-                return if ClaimResolution._swiftTLARefusesInOutputs {
-                    try SwiftTLA._undoingOwnedOutputs(&_model) { _undo in
+                return if ClaimResolution._swiftTLARefusesLate {
+                    try SwiftTLA._undoingOwnedTurn(&_model) { _undo in
                         try ClaimResolution.Machine._authoredTurn(_number, on: &_undo.`resolution`)
                     }
                 } else {
@@ -1910,12 +1910,12 @@ struct ClaimReview {
         SwiftTLA._stepInPlace {
             switch _turn.box {
             case 1:
-                return try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
+                return try SwiftTLA._undoingOwnedTurn(&self) { _undo in
                     try ClaimInspection.Machine._authoredTurn(_turn.turn, on: &_undo.`inspection`)
                 }
             case 2:
-                return if ClaimResolution._swiftTLARefusesInOutputs {
-                    try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
+                return if ClaimResolution._swiftTLARefusesLate {
+                    try SwiftTLA._undoingOwnedTurn(&self) { _undo in
                         try ClaimResolution.Machine._authoredTurn(_turn.turn, on: &_undo.`resolution`)
                     }
                 } else {
@@ -2035,7 +2035,7 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public static var _swiftTLARefusesInOutputs: SwiftTLA.TLAValue.BooleanLiteralType {
+    public static var _swiftTLARefusesLate: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
 
@@ -2103,7 +2103,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("52cce1ca37398dbe16ebb9f2b6e747bbdfab7a47d05bc76c8e3b5d4a3565aded", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("01e6ce96efd5945d97ea1ac63201363d3a25ad9cf098de503e238d7664390ed1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
