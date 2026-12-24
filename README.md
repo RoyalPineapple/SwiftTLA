@@ -51,6 +51,7 @@ Trace
   1. pay: nextTicket: 0 → 1  ← the cycle starts here
   2. the state stays: no field changed
   From state 1 on, nothing happens: the state stays as it is forever.
+  `serve` stays possible here and is never taken. If it is sure to happen, mark it `@Fair`.
 ```
 
 One customer pays, and the deli just sits there: nothing makes anyone call `serve()`. Make the counter the deli’s own process and the line empties. [The Infinite Deli](Documentation/WhatsTrueOverTime.md) builds the whole deli one check at a time, then lets the customers keep coming.
