@@ -27,7 +27,7 @@ extension SwiftEmitter {
     }
 
     /// Whether each place the one process can stand at is one case of its `Position`, so the struct says where it stands.
-    private var locatesPosition: Bool {
+    var locatesPosition: Bool {
         guard let process = authoredProcesses.first, authoredProcesses.count == 1, process.family == nil,
               let positions = try? process.turns.indices.map({ index in
                   (try location(ofTurn: .init(process: 0, index: index)).ordinal, process.turns[index].name)

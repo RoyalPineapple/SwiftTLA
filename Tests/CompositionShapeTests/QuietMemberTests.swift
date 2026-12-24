@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+import SwiftTLAMacros
 import Testing
 
 /// A waiter that first counts, without a word, past a third of the step guard, then waits with a turn that changes
