@@ -82,6 +82,9 @@ package struct GeneratedSurface: Sendable {
         /// Actions and turns that can refuse only before their first write and never make a choice.
         /// A run to completion can take them on the state it holds, in place.
         package var inPlaceSteps: Set<String> = []
+        /// Each parameter that takes what the model's holder sends, as "`action`'s `parameter`", in declaration order.
+        /// The model has no check of its own, and its machine takes no such action from outside a holder.
+        package var sentByHolder: [String] = []
         /// Methods that make no request: they call no `outputs`, directly or through the struct's other methods, and the
         /// struct holds no member. A model holding this one takes such a turn of its process in place, since nothing it
         /// routes can refuse the step after the method writes.

@@ -16,6 +16,9 @@ package struct DeclarationLocations: Sendable {
     var properties: [String: [Int]] = [:]
     var formalDependencies: [String: [Int]] = [:]
     var symmetries: [Int] = []
+    /// The parameters with no `@In` and no finite type, by action's Swift name: each takes what the model's holder
+    /// sends, so the model alone tries none and has no check of its own.
+    var sentByHolder: [String: [Int]] = [:]
 
     /// The source offset of the one declaration a compiler diagnostic path names, if exactly one does.
     package func offset(for diagnosticPath: String) -> Int? {

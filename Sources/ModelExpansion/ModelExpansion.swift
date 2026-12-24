@@ -168,19 +168,18 @@ extension ModelExpansion {
         }
         guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
         return members + outputGraph(of: model, header: header, system: system, in: context)
-            + (sentByHolder(checked?.model).map { [$0] } ?? [])
     }
 
     /// Why the model is not checked alone: an action takes a value only its holder sends. `#check` of the model
     /// records this and checks nothing; a check of its holder covers it.
-    private static func sentByHolder(_ model: Model?) -> DeclSyntax? {
-        guard let model, model.checkedOnlyInHolder else { return nil }
-        let sent = model.actions.flatMap { action in
-            action.parameters.filter { $0.domain == .sentByHolder }.map { "`\(action.name.swift)`'s `\($0.name.swift)`" }
-        }
+    /// The compiler's own reading decides, the same one that gives such a parameter no values to try, so the two never
+    /// disagree, whatever the gate's reading of the one declaration found.
+    private static func sentByHolder(_ compiled: MacroCompilation) -> DeclSyntax? {
+        guard let sent = compiled.surface.authoredStruct?.sentByHolder, !sent.isEmpty else { return nil }
+        let name = compiled.surface.typeName
         let list = sent.count == 1 ? sent[0] : sent.dropLast().joined(separator: ", ") + " and " + sent.last!
-        let message = "\(model.name.swift) takes values only its holder sends (\(list)), so it is checked inside the "
-            + "model that holds it: check that model. To check \(model.name.swift) alone, give each such parameter "
+        let message = "\(name) takes values only its holder sends (\(list)), so it is checked inside the "
+            + "model that holds it: check that model. To check \(name) alone, give each such parameter "
             + "the values to try with `@In(...)`."
         return """
             @_documentation(visibility: internal)
@@ -361,7 +360,7 @@ extension ModelExpansion {
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
             let surface = includeSurface ? try structModelDeclarations(declarations, for: compiled, ownPart: ownPart) : []
             let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
-            let members = try emit(compiled) + authoring
+            let members = try emit(compiled) + authoring + (sentByHolder(compiled).map { [$0] } ?? [])
             guard let source = declaration.as(StructDeclSyntax.self), let dependencies = compiled.surface.implementationDependencies,
                   checked?.model != nil || system != nil || compiled.surface.effectsType != nil || !dependencies.isEmpty
             else { return surface + members }
