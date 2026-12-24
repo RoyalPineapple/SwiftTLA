@@ -108,8 +108,8 @@ struct RunningCourt<Rule: RallyRule>: Sendable {
         ping = LinkedActor(Ping(), name: "ping", system: system)
         pongInbox = Mailbox(capacity: capacity)
         pingInbox = Mailbox(capacity: capacity)
-        await pong.connect(inboxes: [pongInbox], ports: [LinkPort(pingInbox) { _ in .ack }])
-        await ping.connect(inboxes: [pingInbox], ports: [LinkPort(pongInbox) { _ in .ball }])
+        await pong.connect(inboxes: [LinkInbox(pongInbox)], ports: [LinkPort(pingInbox) { _ in .ack }])
+        await ping.connect(inboxes: [LinkInbox(pingInbox)], ports: [LinkPort(pongInbox) { _ in .ball }])
     }
 
     func start() {
