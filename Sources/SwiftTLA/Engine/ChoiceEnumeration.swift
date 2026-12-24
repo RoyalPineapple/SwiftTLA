@@ -1234,7 +1234,6 @@ package struct ChoiceEnumeration {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1252,9 +1251,9 @@ package struct ChoiceEnumeration {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1492,7 +1491,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("060149fb8131763f5e81f56db28bd1a1956df2080d5a8630dceba95b918e9508", _build, [])
+        return ("ab8edcdfe859685e63e69d81ae626cd505b680b1c599c4337029ead9a7076bd9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

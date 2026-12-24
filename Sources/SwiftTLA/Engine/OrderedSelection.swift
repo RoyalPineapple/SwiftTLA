@@ -918,7 +918,6 @@ package struct OrderedSelection {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: OrderedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -936,9 +935,9 @@ package struct OrderedSelection {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1116,7 +1115,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("f9551f3c79041c19df3222a63317f2b653768992a6adb260002d7d0c6057da1f", _build, [])
+        return ("f39d44f4477019bd888746449c448d963b35509ff96cc0c3dfb209865f2babfb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

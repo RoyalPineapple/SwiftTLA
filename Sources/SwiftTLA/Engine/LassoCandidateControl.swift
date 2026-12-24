@@ -1628,7 +1628,6 @@ package struct LassoCandidateControl {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1646,9 +1645,9 @@ package struct LassoCandidateControl {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1933,7 +1932,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("d035d6d2f888ffb4ac33d6596eefb63c379648e3db760fb7d3bbc69ab0649634", _build, [])
+        return ("ac1224d54d9b7a64701a1c608ac7119eb5e0fb7311f54978b5179f7b19e88952", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

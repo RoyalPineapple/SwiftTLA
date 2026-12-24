@@ -1112,7 +1112,6 @@ struct LevelCompletion {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1130,9 +1129,9 @@ struct LevelCompletion {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1372,7 +1371,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("edc6c191b56de1f8ea37901796bf8cbe786dcaae0838a9774b235fa8986b9025", _build, [])
+        return ("19fb4a2b6543bd5fc4018057f3fb314d74b9440e8137ec0825677192ae31d202", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

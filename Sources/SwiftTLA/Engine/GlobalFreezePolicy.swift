@@ -946,7 +946,6 @@ package struct GlobalFreezePolicy {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -964,9 +963,9 @@ package struct GlobalFreezePolicy {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1173,7 +1172,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("771550388cc6f9ea960b4c60587d845679d9a8f59b2fac21eb39f99b84b05f57", _build, [])
+        return ("32b8608d306cc324b7c4f3977625d7911ef34ff90914d215e0dad47ca26371a4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

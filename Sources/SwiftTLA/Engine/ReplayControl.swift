@@ -1720,7 +1720,6 @@ package struct ReplayControl {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1738,9 +1737,9 @@ package struct ReplayControl {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -2097,7 +2096,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("6470b4d292b63e3917149d6dedc8713ae208352f06d4d2d2443e1a909fad24c5", _build, [])
+        return ("d1e4c715bfac744f5cc925cf07fb4b855c7a73b60923ff88aff788d4052d3d14", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

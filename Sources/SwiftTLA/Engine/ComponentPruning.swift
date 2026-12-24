@@ -1443,7 +1443,6 @@ package struct ComponentPruning {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1461,9 +1460,9 @@ package struct ComponentPruning {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1784,7 +1783,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("b549422f426034b66d57b15a583d2e4a93d43941bf51d380255d761f2069f40d", _build, [])
+        return ("308dc435ea63d409ed187a87125e3bebdf42986bea2f0d5966820062fc32ead0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

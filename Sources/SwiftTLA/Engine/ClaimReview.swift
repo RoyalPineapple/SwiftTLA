@@ -1062,7 +1062,6 @@ struct ClaimReview {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: ClaimReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1080,9 +1079,9 @@ struct ClaimReview {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -2024,7 +2023,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("ca17bef5f9fdfab4f33edeb2b9f9b919c27154b7576779667729c15761fac71c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("245f5ffb64e0452062f9b4fed7115ca729732858ab7a510a5298c5c4758f76f1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

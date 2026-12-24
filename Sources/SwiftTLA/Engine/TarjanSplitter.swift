@@ -1838,7 +1838,6 @@ struct TarjanSplitter {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1856,9 +1855,9 @@ struct TarjanSplitter {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -2147,7 +2146,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("5ecdd1ff9e0f5b5350f4832f944e2f0108355f8aefee9d4889f2ee7bd7425f60", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("13a185c81ba6c6f7e1816f3f5cbd312d11f70d5b9ace110384320e4eacbd621f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

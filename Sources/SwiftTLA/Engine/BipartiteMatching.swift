@@ -1929,7 +1929,6 @@ struct BipartiteMatching {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1947,9 +1946,9 @@ struct BipartiteMatching {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -2121,7 +2120,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("a70d872693df1bdc3ed81d6e28e1d9b87d3afdfc73dd48f2649b94ac47bee1dc", _build, [])
+        return ("79c3ca5b28da87355bb1d27697737ff5eb859b789a33a5da620cb2ba8a44c665", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1957,7 +1957,6 @@ package struct VisibleSymbols {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1975,9 +1974,9 @@ package struct VisibleSymbols {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -2145,7 +2144,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("471b88ded05d8f39f94d2b70bd857f815bef41737adc3c227ea115a078be63f2", _build, [])
+        return ("38bd00611824ae8ce38af22252a9a5afef4ae1a8c3fc86c3cae6d750742f0d0d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

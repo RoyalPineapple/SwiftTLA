@@ -938,7 +938,6 @@ struct ClaimResolution {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: ClaimResolution) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -956,9 +955,9 @@ struct ClaimResolution {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1040,7 +1039,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("d7b97b7a151f7813ee46e529087c90ec188fa18c33ffafa5797edb046c4fc1c6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7282436a05f3f55b36aa43aa8427e63b692cd994f8136cc2809c1bf891dea773", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

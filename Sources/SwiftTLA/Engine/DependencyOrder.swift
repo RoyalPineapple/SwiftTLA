@@ -1783,7 +1783,6 @@ package struct DependencyOrder {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1801,9 +1800,9 @@ package struct DependencyOrder {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1978,7 +1977,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("d1051ed8462a767b2a9ccee7131849e62adf8578402096f058f44d1b70d15db2", _build, [])
+        return ("e0b126667ec6c1e60447e52e672b295166fa2a8d59b4e327c4b76250eefcfe0e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

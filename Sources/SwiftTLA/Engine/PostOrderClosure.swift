@@ -1841,7 +1841,6 @@ package struct PostOrderClosure {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1859,9 +1858,9 @@ package struct PostOrderClosure {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -2038,7 +2037,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("16f92a2481b706fd99ef293741ecec457ef853f8464ab5afd5eb353aa700a35c", _build, [])
+        return ("d095ca7761a8bd2fcd8a909214c6670c40029bd0d6d5e472e630e83974c64239", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

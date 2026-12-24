@@ -864,7 +864,6 @@ struct CallRouting {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: CallRouting) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -882,9 +881,9 @@ struct CallRouting {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1610,7 +1609,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("2419fdf7128fee924dd4057b6239a739840c06a6fd3ceb92b63798c191855474", _build, [CallSlot.self, CallSlot.self])
+        return ("f6ccb0a5cf89b6cccbda7e1ad2aad54c14d9e8371c7c4839ed6aca7a7829121e", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

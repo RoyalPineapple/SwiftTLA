@@ -2275,7 +2275,6 @@ package struct ValueNumbering {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -2293,9 +2292,9 @@ package struct ValueNumbering {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -2514,7 +2513,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("50c4dd2b127356e83e5629b870a845571fe929a7f3025dcce21ededa72e4018f", _build, [])
+        return ("59385c26ccdf5b6ea3c99f1d4e3b576d7035a5c488071c6a3e405d35b6e2f754", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

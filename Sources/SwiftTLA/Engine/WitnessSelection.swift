@@ -1090,7 +1090,6 @@ package struct WitnessSelection {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1108,9 +1107,9 @@ package struct WitnessSelection {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1312,7 +1311,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("f1b51fd0567734c8527c26478eb4f5a41a1f396857bd80197cd1449696f453a1", _build, [])
+        return ("d6a4dceb685060ed2581e85df4c33f015f9ddcfe9dcffb8eb7efbe4c46387675", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

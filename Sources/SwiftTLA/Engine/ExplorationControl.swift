@@ -2147,7 +2147,6 @@ struct ExplorationControl {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -2165,9 +2164,9 @@ struct ExplorationControl {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -2558,7 +2557,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("461ae526b615eb57890d363613bd6a7d6a02c5d1dcc12c88be8da37fcfe5366d", _build, [])
+        return ("60d3e28dedd7bb746683fbb10cc5e6802bda2a3657ba10ac9f6a314a64db17a7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

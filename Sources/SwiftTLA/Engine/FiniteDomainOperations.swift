@@ -1457,7 +1457,6 @@ package struct FiniteDomainOperations {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1475,9 +1474,9 @@ package struct FiniteDomainOperations {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1765,7 +1764,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("c21c843d3322fb42680a552099d5eb33f82fa67e6144f2ecd91ee91247149510", _build, [])
+        return ("8853ce10c87ffc4c7821b657cd16e14bd730315dfc3bec43fab36d90735151a4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

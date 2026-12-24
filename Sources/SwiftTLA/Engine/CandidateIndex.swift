@@ -1483,7 +1483,6 @@ package struct CandidateIndex {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1501,9 +1500,9 @@ package struct CandidateIndex {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1799,7 +1798,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("d29dad14517b5d76d6c5b69539124953fb4f071c1b173025006dd0d5720f1fca", _build, [])
+        return ("2f259d510b8122b0dcd9b5b72c8c83505c83b9d00defb921df8d893c030063cd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

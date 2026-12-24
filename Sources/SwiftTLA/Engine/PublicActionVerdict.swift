@@ -1084,7 +1084,6 @@ package struct PublicActionVerdict {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1102,9 +1101,9 @@ package struct PublicActionVerdict {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1379,7 +1378,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("e58a704a15fb19f0e464bfc0418400d70cb4e3715ca10cf7ce4e55883c0b4f0c", _build, [])
+        return ("d4ed0e80ba75d7a9a661abbd872600bda4551c660cf0f4102b1399842241839b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

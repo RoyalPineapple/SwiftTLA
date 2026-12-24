@@ -2750,7 +2750,6 @@ struct SystemScheduling {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -2768,9 +2767,9 @@ struct SystemScheduling {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -3223,7 +3222,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("06520091fb6f221fadf48a1617409c6e8946d4ebf09d00b5c1696380e2e98cf1", _build, [])
+        return ("9ff58e0351171965e1a6d9887de04b99e1975d132dafe7839d7c444360ecd801", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

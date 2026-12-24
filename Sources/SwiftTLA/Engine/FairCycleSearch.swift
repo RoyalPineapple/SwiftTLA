@@ -2416,7 +2416,6 @@ package struct FairCycleSearch {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -2434,9 +2433,9 @@ package struct FairCycleSearch {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -2696,7 +2695,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("759abb35e1d21c884c5b81fc69684cd8c92623009a473f8f0239b2779c71df13", _build, [])
+        return ("000a5ae8c14dd2d24e339755d3dca8319eb0160b3955d248fb9cf76d55191b6e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

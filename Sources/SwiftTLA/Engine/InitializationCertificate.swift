@@ -1788,7 +1788,6 @@ package struct InitializationCertificate {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1806,9 +1805,9 @@ package struct InitializationCertificate {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1964,7 +1963,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("eba68dbee7d0a565f7b8be17043aad8e283e7e06d4b798c50857f5f3560d1c72", _build, [])
+        return ("bfe87768279357ccfc92973324e7c0dc6c759f3dd3dae474b41e165c298c99fc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

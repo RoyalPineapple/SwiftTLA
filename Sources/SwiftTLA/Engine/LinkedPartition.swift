@@ -1074,7 +1074,6 @@ package struct LinkedPartition {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
             for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
             }) == true {
@@ -1092,9 +1091,9 @@ package struct LinkedPartition {
             guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _outcomes = moving ? _found.filter {
+            let _outcomes = !moving ? _found : _found.filter {
                 SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            } : _found
+            }
             guard !_outcomes.isEmpty else {
                 return false
             }
@@ -1474,7 +1473,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("375098f371c7601115e57e2745932c5ced6a4299c9456166db9a774652b963b2", _build, [])
+        return ("cc7fa3e6a6b9cfae67984896723b6ba197800b0bec23d49c701f30dbdfd9e469", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
