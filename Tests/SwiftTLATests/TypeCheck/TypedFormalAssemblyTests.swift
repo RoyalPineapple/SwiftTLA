@@ -5,6 +5,7 @@ import Testing
 import TLAPlusParser
 import TLAPlusSyntax
 @testable import SwiftTLA
+import UpstreamParity
 
 struct TypedFormalAssemblyTests {
     @Test("An instance retains ordered targets and their substitution trees")

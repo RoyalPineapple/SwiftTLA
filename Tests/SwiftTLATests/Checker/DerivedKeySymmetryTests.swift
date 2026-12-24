@@ -3,6 +3,7 @@ import enum SwiftTLAGateCore.Gate
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
+import UpstreamParity
 
 private typealias Value = SwiftTLA.ModelValue
 private typealias RootedMachine = RootedVisit<Value>.Machine
