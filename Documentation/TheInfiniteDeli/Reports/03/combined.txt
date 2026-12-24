@@ -12,6 +12,6 @@ Linked members
   kitchen · 0 local states · 0 interactions · from counter.kitchen · to kitchenSaid · capacity 5 · concrete (selected evidence requires concrete states)
 
 Reached
-  Distinct states: 16481
-  Transitions: 49038
-  Depth: 51
+  Distinct states: 15889
+  Transitions: 46812
+  Depth: 44
