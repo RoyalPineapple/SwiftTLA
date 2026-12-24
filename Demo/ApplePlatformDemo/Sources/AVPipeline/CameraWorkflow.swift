@@ -17,11 +17,8 @@ public struct CameraWorkflow {
         case discardClip(attempt: Int)
     }
 
-    public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
+    public enum Phase: String, CaseIterable, Sendable {
         case starting, opening, live, takingPhoto, recording, stopping, cancelling, saving, discarding, reviewing
-
-        public static var defaultValue: Self { .starting }
-        public static let finiteValues = allCases
     }
 
     public enum Outcome: String, CaseIterable, Sendable {
