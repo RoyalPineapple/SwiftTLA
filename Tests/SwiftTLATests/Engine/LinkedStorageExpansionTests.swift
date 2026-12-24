@@ -225,4 +225,42 @@ extension LinkedStorageExpansionTests {
                     "Swift rejects this switch:\n\(function)")
         }
     }
+
+    /// A step that refuses after a write runs in place with an undo, on a model and on a holder, and a step that refuses
+    /// only before its writes runs in place with none.
+    @Test func aLateRefusalRunsInPlaceWithAnUndo() throws {
+        let source = """
+            @TLAModel
+            struct LateCounter {
+                private(set) var count = 0
+                @Action mutating func bump() throws {
+                    count += 1
+                    try #when(count <= 2)
+                }
+                @Action mutating func reset() throws {
+                    try #when(count > 0)
+                    count = 0
+                }
+            }
+
+            @TLAModel
+            struct LatePresses {
+                @Owned private(set) var counter = LateCounter()
+                private(set) var presses = 0
+                @Action mutating func press() throws {
+                    presses += 1
+                    try counter.bump()
+                }
+            }
+            """
+        let context = BasicMacroExpansionContext()
+        let expanded = try MacroExpansionHost.expandEngineSource(Parser.parse(source: source), in: context)
+        try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+        let compact = expanded.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        #expect(compact.contains("try SwiftTLA._undoing(&_model) { _model in try SwiftTLA._authoredStep(_model.`bump`()) }"))
+        #expect(compact.contains("try SwiftTLA._authoredStep(_model.`reset`())"))
+        #expect(!compact.contains("_model in try SwiftTLA._authoredStep(_model.`reset`())"))
+        #expect(compact.contains("try SwiftTLA._undoing(&self) { _undo in try _SwiftTLASystem.perform(_own, on: &_undo) }"))
+    }
+
 }

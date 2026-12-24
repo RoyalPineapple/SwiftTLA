@@ -47,6 +47,13 @@ struct StmtReader {
         return lateWhen(body, &assigned, inPlace: true) == nil
     }
 
+    /// A step that refuses after a write runs in place too, when the generated step saves the struct first and puts it
+    /// back on a refusal (`_undoing`). A choice or an assertion still needs the machine's copy.
+    static func canRunInPlaceWithUndo(_ body: [Stmt]) -> Bool {
+        var assigned = false
+        return lateWhen(body, &assigned, inPlace: true, undo: true) == nil
+    }
+
     /// An output handler may call a guarded step under exactly the guard the step checks.
     /// Compare resolved fields and values, so a similarly named field of another member cannot match.
     static func sameTest(_ left: Expr, _ right: Expr) -> Bool {
@@ -62,7 +69,9 @@ struct StmtReader {
         }
     }
 
-    private static func lateWhen(_ body: [Stmt], _ assigned: inout Bool, knownTrue: Expr? = nil, inPlace: Bool = false) -> Refusal? {
+    private static func lateWhen(
+        _ body: [Stmt], _ assigned: inout Bool, knownTrue: Expr? = nil, inPlace: Bool = false, undo: Bool = false
+    ) -> Refusal? {
         for (index, statement) in body.enumerated() {
             switch statement {
             case .pick(_, _, let at):
@@ -75,7 +84,7 @@ struct StmtReader {
                     if case .local = $0 { return true }
                     return false
                 }) { continue }
-                if assigned { return Refusal(message: whenAfterAssignment, span: at) }
+                if assigned && !undo { return Refusal(message: whenAfterAssignment, span: at) }
             case .assign, .send: assigned = true
             case .local: break
             case .assertion(_, let at):
@@ -84,8 +93,8 @@ struct StmtReader {
             case .branch(let test, let then, let otherwise, _):
                 var inThen = assigned
                 var inElse = assigned
-                if let found = lateWhen(then, &inThen, knownTrue: test, inPlace: inPlace)
-                    ?? lateWhen(otherwise, &inElse, inPlace: inPlace) { return found }
+                if let found = lateWhen(then, &inThen, knownTrue: test, inPlace: inPlace, undo: undo)
+                    ?? lateWhen(otherwise, &inElse, inPlace: inPlace, undo: undo) { return found }
                 assigned = inThen || inElse
             }
         }

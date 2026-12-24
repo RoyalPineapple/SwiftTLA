@@ -40,16 +40,17 @@ extension SwiftEmitter {
     /// refusal comes before their first write and that choose nothing (`inPlaceSteps`), ask no service and answer no
     /// caller. Each returns true; a refusal is false (`_stepInPlace`). Any other input takes a step on a machine.
     func inPlaceInputs() -> [String] {
-        guard let inPlace = model.surface.authoredStruct?.inPlaceSteps, !inPlace.isEmpty,
-              model.authoredHeader?.serviceNeeds.isEmpty != false else { return [] }
+        guard let authored = model.surface.authoredStruct, model.authoredHeader?.serviceNeeds.isEmpty != false else { return [] }
+        let inPlace = authored.inPlaceSteps.union(authored.undoSteps)
         return model.api.actions.compactMap { action -> String? in
             guard let method = authoredMethod(of: action.compiledAction), method.turn == nil, inPlace.contains(method.name),
                   !returnsValue(method.name) else { return nil }
             let values = action.bindings.indices.map { "_\($0)" }
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
+            let call = "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))"
             return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n"
-                + "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))\nreturn true\n}"
+                + (authored.undoSteps.contains(method.name) ? Self.undoing(call) : call) + "\nreturn true\n}"
         }
     }
 

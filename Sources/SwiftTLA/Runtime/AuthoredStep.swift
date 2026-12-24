@@ -27,6 +27,40 @@ public func _buildAuthoredModel<Model>(_ load: () throws -> Model) rethrows -> M
 @inline(__always)
 public func _authoredStep(_ step: Void) throws {}
 
+/// Takes a step that can refuse after it writes on `model` in place, and puts back the value `model` had when the step
+/// refuses or throws: the undo the author would write by hand. Only such a step pays for the saved value; a collection
+/// the step writes is copied once, by its first write.
+@_documentation(visibility: internal)
+@inlinable
+@inline(__always)
+public func _undoing<Model, Result>(_ model: inout Model, _ step: (inout Model) throws -> Result) throws -> Result {
+    let before = model
+    do {
+        return try step(&model)
+    } catch {
+        model = before
+        throw error
+    }
+}
+
+/// `_undoing` for a step that reaches an `@Owned` member whose `@Outputs(of:)` method can refuse: the member writes,
+/// then the method refuses inside the member property's accessor, which cannot throw and so records the refusal in the
+/// step's log (`_failOwnedOutputs`). This takes that refusal once the author's method returns, and undoes the step.
+/// It uses the log of the run around it when there is one, and a log of its own otherwise.
+@_documentation(visibility: internal)
+public func _undoingOwnedOutputs<Model, Result>(_ model: inout Model, _ step: (inout Model) throws -> Result) throws -> Result {
+    let before = model
+    do {
+        let log = _AuthoredEffectLog.current ?? _AuthoredEffectLog()
+        let result = try _AuthoredEffectLog.$current.withValue(log) { try step(&model) }
+        if let failure = log.takeFailure() { throw failure }
+        return result
+    } catch {
+        model = before
+        throw error
+    }
+}
+
 /// One request the author's code made through `effects`, with the model that made it: the `requester` mark of the
 /// struct whose `effects` it called. A model's own machine leaves every mark at 0. A step of a model's own action marks
 /// the model's own part and each member with its box (`SystemMemberMachine._systemRequesting`), so that a request a

@@ -33,8 +33,7 @@ extension SwiftBackend {
     ) throws -> [DeclSyntax] {
         let queries = SystemQueries(system, host: host, model: model, own: own)
         let calls = own?.calledOperations ?? [:]
-        // An own action that reaches a member whose `@Outputs(of:)` method can refuse is not in place (`refusingOutputs`).
-        let inPlace = (own?.surface.authoredStruct?.inPlaceSteps ?? []).subtracting(actions(reaching: refusingOutputs(system), in: host))
+        let inPlace = InPlaceOwn(system, host: host, authored: own?.surface.authoredStruct)
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls, inPlace: inPlace)
             + linkedModelSource(system, host: host.name.text, inPlace: inPlace)
             + linkedHolderSource(system, host: host, own: own)
@@ -85,7 +84,7 @@ extension SwiftBackend {
     }
 
     private static func systemSource(_ system: WiredSystemSyntax.System, host: TokenSyntax, sites: [String: String],
-                                     queries: SystemQueries, calls: [String: Set<String>], inPlace: Set<String>) throws -> String {
+                                     queries: SystemQueries, calls: [String: Set<String>], inPlace: InPlaceOwn) throws -> String {
         let typeName = host.text
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
@@ -830,7 +829,7 @@ extension SwiftBackend {
     /// The members whose `@Outputs(of:)` method can refuse: a `try` in it (`#when`, `#oneOf`, a call into a member). The
     /// gate reads that refusal as coming before the member's step, so the step is not enabled; in Swift the member runs
     /// and writes first and the method refuses after it. So a turn of such a member, and an own action that reaches
-    /// it, do not run in place: they run on the system machine, which takes the step as the check does.
+    /// it, run in place with an undo that takes the method's refusal (`InPlaceOwn`).
     static func refusingOutputs(_ system: WiredSystemSyntax.System) -> Set<String> {
         Set(system.handlers.filter { handler in
             handler.declaration.body?.tokens(viewMode: .sourceAccurate).contains { $0.tokenKind == .keyword(.try) } ?? true
@@ -868,7 +867,7 @@ extension SwiftBackend {
     /// step's first write, so a refused step leaves the struct as it was. Empty for a model with a `@Linked` member, a
     /// dictionary of copies or a wire: those run on the system machine.
     static func directRunSource(_ system: WiredSystemSyntax.System, boxes: [(handle: String, machine: String)], ownAction: String,
-                                inPlace: Set<String>, linked: Set<String>, copies: Set<String>, wired: Bool) -> String {
+                                inPlace: InPlaceOwn, linked: Set<String>, copies: Set<String>, wired: Bool) -> String {
         guard !wired, linked.isEmpty, copies.isEmpty, system.own?.hasProcess != true, !system.members.isEmpty else { return "" }
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         let ownRole = WiredSystemSyntax.ownRole
@@ -879,11 +878,12 @@ extension SwiftBackend {
         // A model none of whose own actions runs in place takes every input on the system machine.
         guard actions.contains(where: inPlace.contains) else { return "" }
         let performs = actions.filter(inPlace.contains).map { action in
-            "case .\(name(action)): try perform(_action, on: &_model)\nreturn true"
+            "case .\(name(action)): " + inPlace.own(action, on: "_model") { "try perform(_action, on: &\($0))" } + "\nreturn true"
         } + (actions.allSatisfy(inPlace.contains) ? [] : ["default: return false"])
-        let refusing = refusingOutputs(system)
-        let turns = boxes.enumerated().filter { $0.element.handle != ownRole && !refusing.contains($0.element.handle) }.map { position, member in
-            "case \(position): return try \(member.machine)._authoredTurn(_number, on: &_model.\(name(member.handle)))"
+        let turns = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
+            "case \(position): return " + inPlace.turn(of: member.handle, on: "_model") {
+                "try \(member.machine)._authoredTurn(_number, on: &\($0).\(name(member.handle)))"
+            }
         }
         return """
             @_documentation(visibility: internal)
@@ -917,23 +917,22 @@ extension SwiftBackend {
     /// in place (`inPlace`: every refusal comes before its first write). A turn or input with no case is not in place yet
     /// and takes the slow path (`_OwnedHolding`). One function for every holder, so that owned and linked members
     /// write the same call.
-    static func inPlaceStepSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>)
+    static func inPlaceStepSource(_ system: WiredSystemSyntax.System, host: String, inPlace: InPlaceOwn)
         -> (take: [String], apply: [String]) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         let specification = systemSpecificationName
         // Box 0 is the model's own part when it has one; its process turns are not in place yet.
         let first = system.own == nil ? 0 : 1
-        let refusing = refusingOutputs(system)
-        let owned = system.members.enumerated().filter {
-            !$0.element.isLinked && !$0.element.isCopies && !refusing.contains($0.element.handle)
-        }
+        let owned = system.members.enumerated().filter { !$0.element.isLinked && !$0.element.isCopies }
         let take = owned.map { offset, member in
-            "case \(first + offset): return try \(member.typeName).Machine._authoredTurn(_turn.turn, on: &self.\(name(member.handle)))"
+            "case \(first + offset): return " + inPlace.turn(of: member.handle, on: "self") {
+                "try \(member.typeName).Machine._authoredTurn(_turn.turn, on: &\($0).\(name(member.handle)))"
+            }
         }
         let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))
             return "if case .\(input)(let _own) = _input {\n"
-                + "try \(specification).perform(_own, on: &self)\nreturn true\n}"
+                + inPlace.own(action, on: "self") { "try \(specification).perform(_own, on: &\($0))" } + "\nreturn true\n}"
         }
         return (take, apply)
     }
@@ -943,7 +942,7 @@ extension SwiftBackend {
     /// inside steps, what it says is its own `@Outputs` enum. A step runs in place where `inPlaceStepSource` has a case
     /// for it, and through `_OwnedHolding` otherwise. A model of owned members sends on no link of its own: everything it
     /// says leaves by link 0, to its holder (`_OwnedHolding.sends`).
-    static func linkedModelSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>) -> String {
+    static func linkedModelSource(_ system: WiredSystemSyntax.System, host: String, inPlace: InPlaceOwn) -> String {
         guard system.holdsOnlyOwned else { return "" }
         let holding = "SwiftTLA._OwnedHolding<\(systemSpecificationName)>"
         let cases = inPlaceStepSource(system, host: host, inPlace: inPlace)
@@ -1245,5 +1244,42 @@ extension SwiftBackend {
             public static func _linkedInput(_ _action: Machine.Action) -> _Input { ._action(_action) }
             \(outputs)
             """
+    }
+}
+
+/// Which steps of a holder run in place on its struct, and with which undo. An own action runs in place when every
+/// refusal comes before its first write (`inPlaceSteps`), or when it refuses after a write (`undoSteps`): then the
+/// step saves the struct first and puts it back on a refusal. A step that reaches a member whose `@Outputs(of:)`
+/// method can refuse (`SwiftBackend.refusingOutputs`) takes that method's refusal too, since the member writes first.
+struct InPlaceOwn {
+    private(set) var steps: Set<String> = []
+    private(set) var undo: Set<String> = []
+    private(set) var outputs: Set<String> = []
+    private(set) var refusing: Set<String> = []
+
+    init(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, authored: GeneratedSurface.AuthoredStruct?) {
+        let plain = authored?.inPlaceSteps ?? [], undone = authored?.undoSteps ?? []
+        refusing = SwiftBackend.refusingOutputs(system)
+        steps = plain.union(undone)
+        outputs = steps.intersection(SwiftBackend.actions(reaching: refusing, in: host))
+        undo = undone.union(outputs)
+    }
+
+    func contains(_ action: String) -> Bool { steps.contains(action) }
+
+    /// The call of own action `action` on `model`, which `call` writes for the name it is given.
+    func own(_ action: String, on model: String, _ call: (String) -> String) -> String {
+        guard undo.contains(action) else { return call(model) }
+        return Self.undoing(on: model, outputs: outputs.contains(action), call)
+    }
+
+    /// A turn of member `handle` on `model`: with the undo when its holder's `@Outputs(of:)` method can refuse.
+    func turn(of handle: String, on model: String, _ call: (String) -> String) -> String {
+        guard refusing.contains(handle) else { return call(model) }
+        return Self.undoing(on: model, outputs: true, call)
+    }
+
+    private static func undoing(on model: String, outputs: Bool, _ call: (String) -> String) -> String {
+        "try SwiftTLA.\(outputs ? "_undoingOwnedOutputs" : "_undoing")(&\(model)) { _undo in \(call("_undo")) }"
     }
 }

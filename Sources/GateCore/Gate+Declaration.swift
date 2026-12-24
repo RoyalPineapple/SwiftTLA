@@ -13,7 +13,15 @@ extension Gate {
 
         /// A method without a resolved body must keep the machine's rollback copy.
         /// If a method is reached in several contexts, all of them must be safe.
-        package var inPlaceSteps: Set<String> {
+        package var inPlaceSteps: Set<String> { steps(runningInPlace: StmtReader.canRunInPlace) }
+
+        /// Methods that refuse after a write but otherwise run in place: the generated step saves the struct before the
+        /// author's method and puts it back on a refusal (`_undoing`). Disjoint from `inPlaceSteps`, which need no undo.
+        package var undoSteps: Set<String> {
+            steps(runningInPlace: StmtReader.canRunInPlaceWithUndo).subtracting(inPlaceSteps)
+        }
+
+        private func steps(runningInPlace inPlace: ([Stmt]) -> Bool) -> Set<String> {
             guard let model else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             // A model with outputs starts each step by emptying the step's requests. That slot is the machine's, not
@@ -24,7 +32,7 @@ extension Gate {
                 return Array(body.dropFirst())
             }
             return Set(methods.compactMap { name, actions in
-                actions.allSatisfy { StmtReader.canRunInPlace(authored($0.body)) } ? name : nil
+                actions.allSatisfy { inPlace(authored($0.body)) } ? name : nil
             })
         }
 

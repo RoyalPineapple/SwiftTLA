@@ -1763,32 +1763,16 @@ struct ClaimReview {
                 _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation))
         }
 
-        public static func perform(_ _action: OwnAction, moving _moving: Int, on _model: inout ClaimReview) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout ClaimReview) throws {
             switch _action {
             case .`begin`(let _0, let _1, let _2, let _3):
-                try _model._swiftTLAMovedChecks_begin(_moving, _0, _1, _2, _3)
                 try SwiftTLA._authoredStep(_model.`begin`(excluded: _0, redirected: _1, violations: _2, goals: _3))
             case .`observedGoal`(let _0):
-                try _model._swiftTLAMovedChecks_observedGoal(_moving, _0)
                 try SwiftTLA._authoredStep(_model.`observedGoal`(found: _0))
             case .`safety`(let _0):
-                try _model._swiftTLAMovedChecks_safety(_moving, _0)
                 try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
             case .`probed`:
-                try _model._swiftTLAMovedChecks_probed(_moving)
                 try SwiftTLA._authoredStep(_model.`probed`())
-            }
-        }
-        public static func movedChecks(of _action: OwnAction) -> [SwiftTLA.MovedCheck] {
-            switch _action {
-            case .`begin`:
-                ClaimReview._swiftTLAMovedChecks(of: "begin")
-            case .`observedGoal`:
-                ClaimReview._swiftTLAMovedChecks(of: "observedGoal")
-            case .`safety`:
-                ClaimReview._swiftTLAMovedChecks(of: "safety")
-            case .`probed`:
-                ClaimReview._swiftTLAMovedChecks(of: "probed")
             }
         }
 
@@ -1799,7 +1783,71 @@ struct ClaimReview {
                 try _models.stored(2, as: ClaimResolution.Machine.self, _model.`_resolution`)]
         }
 
-
+        @_documentation(visibility: internal)
+        public static let _direct: SwiftTLA.DirectRun<Self>? = SwiftTLA.DirectRun(
+        ownAction: { _action in
+            switch _action {
+            case .`_input_begin`(let _own):
+                return _own
+            case .`_input_observedGoal`(let _own):
+                return _own
+            case .`_input_safety`(let _own):
+                return _own
+            case .`_input_probed`(let _own):
+                return _own
+            case .`_input_reachability`(let _own):
+                return _own
+            case .`_input_invariants`(let _own):
+                return _own
+            case .`_input_temporal`(let _own):
+                return _own
+            case .`_input_violation`(let _own):
+                return _own
+            case .`_input_goal`(let _own):
+                return _own
+            case .`_input_keepGoing`(let _own):
+                return _own
+            default:
+                return nil
+            }
+        },
+        perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            switch _action {
+            case .`begin`:
+                try SwiftTLA._undoingOwnedOutputs(&_model) { _undo in
+                    try perform(_action, on: &_undo)
+                }
+                return true
+            case .`observedGoal`:
+                try SwiftTLA._undoingOwnedOutputs(&_model) { _undo in
+                    try perform(_action, on: &_undo)
+                }
+                return true
+            case .`safety`:
+                try SwiftTLA._undoingOwnedOutputs(&_model) { _undo in
+                    try perform(_action, on: &_undo)
+                }
+                return true
+            case .`probed`:
+                try SwiftTLA._undoingOwnedOutputs(&_model) { _undo in
+                    try perform(_action, on: &_undo)
+                }
+                return true
+            }
+        },
+        turn: { (_box: SwiftTLA.TLAValue.IntegerLiteralType, _number: SwiftTLA.TLAValue.IntegerLiteralType, _model: inout Model)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            switch _box {
+            case 1:
+                return try SwiftTLA._undoingOwnedOutputs(&_model) { _undo in
+                    try ClaimInspection.Machine._authoredTurn(_number, on: &_undo.`inspection`)
+                }
+            case 2:
+                return try ClaimResolution.Machine._authoredTurn(_number, on: &_model.`resolution`)
+            default:
+                return nil
+            }
+        })
     }
 
     @_documentation(visibility: internal)
@@ -1855,6 +1903,10 @@ struct ClaimReview {
     private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
         SwiftTLA._stepInPlace {
             switch _turn.box {
+            case 1:
+                return try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
+                    try ClaimInspection.Machine._authoredTurn(_turn.turn, on: &_undo.`inspection`)
+                }
             case 2:
                 return try ClaimResolution.Machine._authoredTurn(_turn.turn, on: &self.`resolution`)
             default:
@@ -1882,10 +1934,40 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.apply(_input, on: &self) else {
-            return false
+            // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
+        let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .`_input_begin`(let _own) = _input {
+                try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
+                    try _SwiftTLASystem.perform(_own, on: &_undo)
+                }
+                return true
+            }
+            if case .`_input_observedGoal`(let _own) = _input {
+                try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
+                    try _SwiftTLASystem.perform(_own, on: &_undo)
+                }
+                return true
+            }
+            if case .`_input_safety`(let _own) = _input {
+                try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
+                    try _SwiftTLASystem.perform(_own, on: &_undo)
+                }
+                return true
+            }
+            if case .`_input_probed`(let _own) = _input {
+                try SwiftTLA._undoingOwnedOutputs(&self) { _undo in
+                    try _SwiftTLASystem.perform(_own, on: &_undo)
+                }
+                return true
+            }
+            return nil
         }
+        if let _ran {
+                return _ran
+            }
+        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.apply(_input, on: &self) else {
+                return false
+            }
         _said.append(contentsOf: _outputs)
         return true
     }
@@ -1954,7 +2036,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("e267854d8915cc4c48e34deb4a321e26d3320bb1dd0819ca22ade9b9b0f52812", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("7d2bf04fe857446d7bc876664d2e69edcd6e4086d0d832792eaa0cf7e3600fca", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1987,50 +2069,6 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ClaimReview", "fa967fa4b903b092")
-    }
-
-    func _swiftTLAChecks_begin(excluded: @autoclosure () -> Bool, redirected: @autoclosure () -> Bool, violations: @autoclosure () -> Bool, goals: @autoclosure () -> Bool) throws {
-
-    }
-
-    func _swiftTLAChecks_observedGoal(found: @autoclosure () -> Bool) throws {
-
-    }
-
-    func _swiftTLAChecks_safety(violation: @autoclosure () -> Bool) throws {
-
-    }
-
-    func _swiftTLAChecks_probed() throws {
-
-    }
-
-    func _swiftTLAMovedChecks_begin(_ _swiftTLAMoving: Int, _ excluded: Bool, _ redirected: Bool, _ violations: Bool, _ goals: Bool) throws {
-        if _swiftTLAMoving > 0 {
-            try inspection._swiftTLAChecks_begin(excluded: excluded, redirected: redirected)
-        }
-    }
-
-    func _swiftTLAMovedChecks_observedGoal(_ _swiftTLAMoving: Int, _ found: Bool) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_safety(_ _swiftTLAMoving: Int, _ violation: Bool) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_probed(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    /// The member calls of each action whose checks run before the calls written above them, with their lines.
-    static func _swiftTLAMovedChecks(of _action: String) -> [SwiftTLA.MovedCheck] {
-        switch _action {
-        case "begin":
-            [.init(call: "inspection.begin(excluded: excluded, redirected: redirected)", before: ["resolution.start(violations: violations, goals: goals)"], file: "SwiftTLA/ClaimReview.swift", line: 18)]
-        default:
-            []
-        }
     }
 }
 

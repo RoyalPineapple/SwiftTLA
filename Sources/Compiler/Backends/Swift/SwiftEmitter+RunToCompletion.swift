@@ -260,6 +260,19 @@ extension SwiftEmitter {
     struct InPlaceTurn {
         let method: String
         let turn: (index: Int, returnsBoolean: Bool)?
+        /// The step can refuse after it writes: the call saves `_model` and puts it back on a refusal (`undoing`).
+        var undo = false
+    }
+
+    /// `statement`, a call of the author's method on `_model`, taken so that a refusal or throw puts `_model` back as it
+    /// was: the undo of a step that can refuse after it writes (`AuthoredStruct.undoSteps`). `statement` may assign the
+    /// call's result, `_turn = try ...`.
+    static func undoing(_ statement: String) -> String {
+        guard let equals = statement.range(of: " = try "), statement.hasPrefix("_turn") else {
+            return "try SwiftTLA._undoing(&_model) { _model in \(statement) }"
+        }
+        let target = statement[..<equals.lowerBound], call = statement[equals.upperBound...]
+        return "\(target) = try SwiftTLA._undoing(&_model) { _model in try \(call) }"
     }
 
     /// Whether a run can hold the author's struct between its steps: every step is a call of the author's method, the
@@ -279,14 +292,15 @@ extension SwiftEmitter {
     func inPlaceTurn(_ step: GeneratedMachineAPI.Action, plan: RunToCompletionPlan) -> InPlaceTurn? {
         guard authoredRunHolds(plan), let authored = model.surface.authoredStruct,
               let (name, labels, place) = authoredMethod(of: step.compiledAction), labels.isEmpty,
-              authored.inPlaceSteps.contains(name),
+              authored.inPlaceSteps.contains(name) || authored.undoSteps.contains(name),
               !asksEnabledness(step.compiledAction) else { return nil }
+        let undo = authored.undoSteps.contains(name)
         // Only a model with one process has a run of this shape.
-        guard let process = authored.processes.first else { return InPlaceTurn(method: name, turn: nil) }
+        guard let process = authored.processes.first else { return InPlaceTurn(method: name, turn: nil, undo: undo) }
         guard let index = place?.index else { return nil }
         switch process.turns[index].resultKind {
-        case .unit: return InPlaceTurn(method: name, turn: (index, false))
-        case .boolean: return InPlaceTurn(method: name, turn: (index, true))
+        case .unit: return InPlaceTurn(method: name, turn: (index, false), undo: undo)
+        case .boolean: return InPlaceTurn(method: name, turn: (index, true), undo: undo)
         default: return nil
         }
     }
@@ -307,15 +321,16 @@ extension SwiftEmitter {
                   field == process.position else { throw unsupported("an in-place step without one destination") }
             return try checkedDestination(value, process: 0)
         }
+        func take(_ statement: String) -> String { run(step.undo ? Self.undoing(statement) : statement) }
         guard turn.returnsBoolean else {
             return """
-            \(run("try SwiftTLA._authoredStep(\(call))"))
+            \(take("try SwiftTLA._authoredStep(\(call))"))
             _at = \(try destination(paths.completed))
             """
         }
         return """
         var _turn = false
-        \(run("_turn = try SwiftTLA._authoredResult(\(call))"))
+        \(take("_turn = try SwiftTLA._authoredResult(\(call))"))
         _at = _turn ? \(try destination(paths.completed)) : \(try destination(paths.otherwise))
         """
     }
@@ -366,10 +381,12 @@ extension SwiftEmitter {
                 continue
             }
             guard step.turn != nil else {
+                let call = "try SwiftTLA._authoredStep(_model.`\(step.method)`())"
+                let take = step.undo ? Self.undoing(call) : call
                 cases.append("""
                 \(pattern)
                     \(admit)
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { try SwiftTLA._authoredStep(_model.`\(step.method)`()) }
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { \(take) }
                 """)
                 continue
             }
@@ -409,7 +426,8 @@ extension SwiftEmitter {
         guard let authored = model.surface.authoredStruct, authored.processes.count == 1,
               let checked = authored.processes[0].plan, !checked.storesFrames, checked.turns.indices.contains(index),
               action.bindings.isEmpty, let (name, labels, place) = authoredMethod(of: action.compiledAction), labels.isEmpty,
-              place?.process == 0, place?.index == index, authored.inPlaceSteps.contains(name),
+              place?.process == 0, place?.index == index,
+              authored.inPlaceSteps.contains(name) || authored.undoSteps.contains(name),
               !quiet || authored.quietSteps.contains(name),
               !asksEnabledness(action.compiledAction), !turnAsserts(.init(process: 0, index: index)) else { return nil }
         // Each way out of the turn only moves the process, so its destination is resolved (`inPlaceTake`).
@@ -418,9 +436,10 @@ extension SwiftEmitter {
             return field == authored.processes[0].position
         }
         let paths = checked.turns[index]
+        let undo = authored.undoSteps.contains(name)
         switch authored.processes[0].turns[index].resultKind {
-        case .unit where moves(paths.completed): return InPlaceTurn(method: name, turn: (index, false))
-        case .boolean where moves(paths.completed) && moves(paths.otherwise): return InPlaceTurn(method: name, turn: (index, true))
+        case .unit where moves(paths.completed): return InPlaceTurn(method: name, turn: (index, false), undo: undo)
+        case .boolean where moves(paths.completed) && moves(paths.otherwise): return InPlaceTurn(method: name, turn: (index, true), undo: undo)
         default: return nil
         }
     }
