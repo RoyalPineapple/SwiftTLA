@@ -133,9 +133,12 @@ package enum WiredSystemSyntax {
         package var holdsOnlyLinked: Bool {
             own != nil && configuration.isEmpty && !(members.isEmpty && requirements.isEmpty)
                 && members.allSatisfy { member in
-                    member.isLinked && !member.isCopies && !member.requiresLink
-                        && handlers.contains { $0.memberHandle == member.handle }
+                    // An owned member lives inside it; a linked one needs a method for what it says.
+                    !member.isCopies && !member.requiresLink
+                        && (!member.isLinked || handlers.contains { $0.memberHandle == member.handle })
                 }
+                // A model of only owned members, with no link of its own, is one already (`holdsOnlyOwned`).
+                && !holdsOnlyOwned
                 && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
                 // Its process's turns run on its own machine loaded from the struct.
                 && (own?.hasProcess != true || own.map {

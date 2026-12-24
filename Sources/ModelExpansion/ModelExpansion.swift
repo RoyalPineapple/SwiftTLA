@@ -722,6 +722,11 @@ extension ModelExpansion {
         // A model that takes no input has no `Action` to send it: nothing can be linked to it.
         guard !inputs.isEmpty else { return nil }
         let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
+        // The most outputs each action makes, for a holder that calls it on this model as its owned member
+        // (`LinkedSendCount`): each output goes to the holder's method, inside the same step.
+        let mostOutputs = inputs.map { input in
+            "public static var _swiftTLAMostOutputs_\(input.name.unescapedSwift): SwiftTLA.TLAValue.IntegerLiteralType { \(most(input)) }"
+        }
         let turnSends = turns.enumerated().map { "case \($0.offset + 1): SwiftTLA.LinkSlots([\(most($0.element))])" }
         let turnNames = turns.enumerated().map { turn in
             "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
@@ -739,7 +744,7 @@ extension ModelExpansion {
                 set {}
             }
             """
-        return [
+        return mostOutputs + [
             "public typealias _Input = Machine.Action",
             "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
             "public typealias _Said = \(says ? "_Outputs.Output" : "Never")",
