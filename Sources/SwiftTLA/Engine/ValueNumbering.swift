@@ -459,7 +459,7 @@ package struct ValueNumbering {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1418,6 +1418,12 @@ package struct ValueNumbering {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1641,7 +1647,8 @@ package struct ValueNumbering {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2566,7 +2573,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("1c186efe0671d689e2deff3dd412aa519a0e458dd17b74cec731dada8b6399b4", _build, [])
+        return ("959e5c635d3af57e7da50dce4c739f0b9701cd5d12bd0cfe020d44348a249d3a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

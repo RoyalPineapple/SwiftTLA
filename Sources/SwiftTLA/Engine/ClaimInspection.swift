@@ -240,7 +240,7 @@ struct ClaimInspection {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -718,6 +718,20 @@ struct ClaimInspection {
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .begin(excluded: let _excluded_1, redirected: let _redirected_3) = _input {
+                return _model._swiftTLADomain_begin_0(contains: _excluded_1) && _model._swiftTLADomain_begin_1(contains: _redirected_3)
+            }
+            if case .goal(found: let _found_11) = _input {
+                return _model._swiftTLADomain_goal_0(contains: _found_11)
+            }
+            if case .safety(violation: let _violation_17) = _input {
+                return _model._swiftTLADomain_safety_0(contains: _violation_17)
+            }
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -1245,6 +1259,37 @@ struct ClaimInspection {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`begin`(excluded: _0, redirected: _1))
+                return true
+            }
+            if case .goal(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`goal`(found: _0))
+                return true
+            }
+            if case .safety(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
+                return true
+            }
+            if case .probed = _input {
+                try SwiftTLA._authoredStep(_model.`probed`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1399,7 +1444,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("8de3caf902014d22732bdd3ded560972d307f2a6391664a0139e80455bb3c477", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7ab3de14cab80007d31489074e489ea474726884de2321be893f37baf7605386", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

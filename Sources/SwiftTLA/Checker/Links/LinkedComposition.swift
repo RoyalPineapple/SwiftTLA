@@ -22,18 +22,67 @@ struct LinkedBox: Hashable, Sendable {
 struct LinkedMessage: Hashable {
     let receiver: Int
     let input: AnyHashable
+    /// A message for a copy, as its holder said it: which copy. The composer numbers the copy (`receiver`) once it has
+    /// it, and the message it stores names none.
+    let copy: LinkedCopyAddress?
+    /// Not a message: the holder removed the copy `copy` (`$ms.removeValue(forKey:)`), and its mailboxes go with it.
+    let removes: Bool
 
     init<Input: Hashable>(to receiver: Int, _ input: Input) {
         self.receiver = receiver
         self.input = AnyHashable(input)
+        copy = nil
+        removes = false
     }
+
+    /// A message for copy `id` of the holder's copies link `family`.
+    init<Input: Hashable>(toCopy id: AnyHashable, of family: Int, _ input: Input) {
+        receiver = -1
+        self.input = AnyHashable(input)
+        copy = LinkedCopyAddress(family: family, id: id)
+        removes = false
+    }
+
+    /// The removal of copy `id` of the holder's copies link `family`, in its place among what the step said: a
+    /// message sent to the copy before it leaves with it, and one sent after goes to the copy inserted again.
+    init(removing id: AnyHashable, of family: Int) {
+        receiver = -1
+        input = AnyHashable(id)
+        copy = LinkedCopyAddress(family: family, id: id)
+        removes = true
+    }
+
+    /// The message for copy `receiver`.
+    func delivered(to receiver: Int) -> LinkedMessage { LinkedMessage(to: receiver, input) }
+}
+
+/// Where a link leads: out of the system, to one mailbox, or to the inbox of the copy each message names.
+enum LinkedLead: Equatable {
+    case leaves
+    case box(Int)
+    case copies
 }
 
 /// Where one of a model's links leads, and the message each thing said there becomes. The holder's wiring.
 struct LinkedPort<Said> {
-    /// Nil: what leaves by this link leaves the system (the top model's outputs).
-    let box: LinkedBox?
+    let lead: LinkedLead
     let route: (Said) -> LinkedMessage
+
+    /// Nil: the link does not lead to one mailbox.
+    var box: LinkedBox? {
+        guard case .box(let index) = lead else { return nil }
+        return LinkedBox(member: index / 2 + 1, side: index % 2 == 0 ? .inbox : .outbox)
+    }
+
+    init(box: LinkedBox?, route: @escaping (Said) -> LinkedMessage) {
+        lead = box.map { .box($0.index) } ?? .leaves
+        self.route = route
+    }
+
+    private init(lead: LinkedLead, route: @escaping (Said) -> LinkedMessage) {
+        self.lead = lead
+        self.route = route
+    }
 
     /// The top model's outputs: they leave the system and are not state.
     static var leaves: LinkedPort { LinkedPort(box: nil) { _ in preconditionFailure("Nothing is routed out of the system.") } }
@@ -41,13 +90,19 @@ struct LinkedPort<Said> {
     static func to(_ box: LinkedBox, _ route: @escaping (Said) -> LinkedMessage) -> LinkedPort {
         LinkedPort(box: box, route: route)
     }
+
+    /// A link to the copies of the holder's copies link `family`: `route` names the copy and its message
+    /// (`LinkedMessage(toCopy:of:_:)`).
+    static func toCopies(_ route: @escaping (Said) -> LinkedMessage) -> LinkedPort {
+        LinkedPort(lead: .copies, route: route)
+    }
 }
 
 /// One model of a composition with its types erased, as the composer drives it.
 struct LinkedMember {
     /// A step's result: the model's value after it, and what it said that stays in the system, each with the mailbox
-    /// it goes to.
-    typealias Taken = (value: AnyHashable, said: [(box: Int, message: LinkedMessage)])
+    /// it goes to (nil: the inbox of the copy the message names).
+    typealias Taken = (value: AnyHashable, said: [(box: Int?, message: LinkedMessage)])
 
     /// The member's role in its holder; nil for the top model.
     let role: String?
@@ -63,7 +118,7 @@ struct LinkedMember {
     /// The turns of a value of the member, in reading order: each one's name, the most it sends, and the step. They
     /// can differ from value to value (a holder of copies has turns for each copy it holds).
     let turns: (AnyHashable) -> [LinkedTurn]
-    let ports: [Int?]
+    let ports: [LinkedLead]
     let apply: (AnyHashable, AnyHashable) -> Taken?
     let sendsOfInput: (AnyHashable) -> LinkSlots
     let formal: (AnyHashable) -> TLAValue
@@ -83,17 +138,9 @@ struct LinkedMember {
         self.capacity = capacity
         self.outputsHandler = outputsHandler
         initial = AnyHashable(model)
-        let boxes = ports.map { $0.box?.index }
-        self.ports = boxes
+        self.ports = ports.map(\.lead)
         func taken(_ model: inout Model, most: LinkSlots) -> Taken {
-            var used: [Int: Int] = [:]
-            let said = model._said.compactMap { said -> (box: Int, message: LinkedMessage)? in
-                let port = Model._port(said)
-                used[port, default: 0] += 1
-                precondition(used[port, default: 0] <= most[port], "A step sent more than its send sites allow.")
-                guard let box = boxes[port] else { return nil }
-                return (box, ports[port].route(said))
-            }
+            let said = LinkedMember.routed(model._said, ports: ports, port: Model._port, most: most)
             model._said.removeAll()
             return (AnyHashable(model), said)
         }
@@ -170,10 +217,14 @@ struct LinkedCompositionGraph {
 
 /// A top model and its linked members, each a `_LinkedModel`, wired by the holders.
 struct LinkedComposition {
-    /// Member 0 is the top model; the rest are linked members, each held by an earlier or later member.
+    /// Member 0 is the top model; the rest are linked members, each held by an earlier or later member. Copies are
+    /// numbered after them, as the search first meets each (`copies`).
     var members: [LinkedMember]
     /// The top model's inputs, as the checker tries them in every state.
     let inputs: [AnyHashable]
+    /// The holders' copies links, numbered in the order declared, and the copies met so far.
+    var families: [LinkedCopyFamily] = []
+    let copies = LinkedCopyNumbering()
 
     init(members: [LinkedMember], inputs: [AnyHashable]) {
         self.members = members
@@ -201,21 +252,28 @@ struct LinkedComposition {
     }
 
     var initial: LinkedState {
-        LinkedState(values: members.map(\.initial), queues: Array(repeating: [], count: (members.count - 1) * 2))
+        var state = LinkedState(values: members.map(\.initial), queues: Array(repeating: [], count: (members.count - 1) * 2))
+        for holder in members.indices { startCopies(of: holder, in: &state) }
+        return state
     }
 
-    private func capacity(of box: Int) -> Int { members[box / 2 + 1].capacity }
+    /// Member `number`: a linked member, or a copy.
+    func member(_ number: Int) -> LinkedMember {
+        number < members.count ? members[number] : copies.members[number - members.count]
+    }
+
+    private func capacity(of box: Int) -> Int { member(box / 2 + 1).capacity }
 
     // MARK: Steps
 
     /// The member's place in the export's names: its roles from the top, owned ones included, joined.
-    private func path(of member: Int) -> [String] {
-        guard let holder = members[member].holder, let role = members[member].role else { return [] }
-        return declarer(of: member, holder) + [role]
+    private func path(of number: Int) -> [String] {
+        guard let holder = member(number).holder, let role = member(number).role else { return [] }
+        return declarer(of: number, holder) + [role]
     }
 
     /// Where the link to `member` is declared: its holder's path, then the owned members it sits in.
-    private func declarer(of member: Int, _ holder: Int) -> [String] { path(of: holder) + members[member].within }
+    private func declarer(of number: Int, _ holder: Int) -> [String] { path(of: holder) + member(number).within }
 
     private func label(_ path: [String], _ name: String) -> String { (path + [name]).joined(separator: "_") }
 
@@ -227,36 +285,37 @@ struct LinkedComposition {
         var result: [(String, LinkedState)] = []
         // The members with a turn that can run: one that waits for idle takes no input in this state.
         var busy = Set<Int>()
-        for (number, member) in members.enumerated() {
-            for turn in member.turns(state.values[number]) {
-                guard roomy(state, member: number, sends: turn.sends, popping: nil), let taken = turn.take() else {
-                    continue
-                }
+        for number in state.values.indices where state.values[number] != LinkedCopyNumbering.absent {
+            for turn in member(number).turns(state.values[number]) {
+                guard roomy(state, member: number, sends: turn.sends, popping: nil), let taken = turn.take(),
+                      let next = after(state, member: number, taken, popping: nil) else { continue }
                 busy.insert(number)
-                result.append((label(path(of: number), turn.name), after(state, member: number, taken, popping: nil)))
+                result.append((label(path(of: number), turn.name), next))
             }
         }
-        func waiting(_ member: Int) -> Bool { members[member].waitsForIdle && busy.contains(member) }
+        func waiting(_ number: Int) -> Bool { member(number).waitsForIdle && busy.contains(number) }
         let top = members[0]
         for input in inputs where !waiting(0) {
             guard roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil),
-                  let taken = top.apply(state.values[0], input) else { continue }
-            result.append((top.inputName(input), after(state, member: 0, taken, popping: nil)))
+                  let taken = top.apply(state.values[0], input),
+                  let next = after(state, member: 0, taken, popping: nil) else { continue }
+            result.append((top.inputName(input), next))
         }
         for (box, queue) in state.queues.enumerated() {
             guard let front = queue.first, !waiting(front.receiver) else { continue }
-            let receiver = members[front.receiver]
+            let receiver = member(front.receiver)
             guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box)
             else { continue }
             guard let taken = receiver.apply(state.values[front.receiver], front.input) else {
                 refused.append(box)
                 continue
             }
+            guard let next = after(state, member: front.receiver, taken, popping: box) else { continue }
             let owner = box / 2 + 1
             let step = box % 2 == 0
                 ? label(path(of: owner), "receive")
-                : label(declarer(of: owner, members[owner].holder ?? 0), members[owner].outputsHandler ?? "receive")
-            result.append((step, after(state, member: front.receiver, taken, popping: box)))
+                : label(declarer(of: owner, member(owner).holder ?? 0), member(owner).outputsHandler ?? "receive")
+            result.append((step, next))
         }
         return result
     }
@@ -266,8 +325,9 @@ struct LinkedComposition {
     private func roomy(_ state: LinkedState, member: Int, sends: LinkSlots, popping: Int?) -> Bool {
         if sends.sendsNothing { return true }
         var reserved: [Int: Int] = [:]
-        for (port, box) in members[member].ports.enumerated() where sends[port] > 0 {
-            guard let box else { continue }
+        for (port, lead) in self.member(member).ports.enumerated() where sends[port] > 0 {
+            // A send to a copy waits for room in the inbox of the copy it names, once the step has named it (`after`).
+            guard case .box(let box) = lead else { continue }
             let before = state.queues[box].count - (box == popping ? 1 : 0) + reserved[box, default: 0]
             guard linkAdmits(before: before, after: before + sends[port], capacity: capacity(of: box)) else { return false }
             reserved[box, default: 0] += sends[port]
@@ -275,11 +335,46 @@ struct LinkedComposition {
         return true
     }
 
-    private func after(_ state: LinkedState, member: Int, _ taken: LinkedMember.Taken, popping: Int?) -> LinkedState {
+    /// The state after the step: the member's new value, the copies it started, the message it took removed, and what
+    /// it said put. Nil: a send to a copy finds no room in its inbox, by the same rule as `roomy`, so the step can't
+    /// run.
+    private func after(_ state: LinkedState, member: Int, _ taken: LinkedMember.Taken, popping: Int?) -> LinkedState? {
         var next = state
         next.values[member] = taken.value
         if let popping { next.queues[popping].removeFirst() }
-        for (box, message) in taken.said { next.queues[box].append(message) }
+        var toCopies: [Int: Int] = [:]
+        for (box, message) in taken.said {
+            if let box {
+                next.queues[box].append(message)
+                continue
+            }
+            guard let address = message.copy else { preconditionFailure("A send to a copy names its copy.") }
+            if message.removes {
+                // The copy leaves with its mailboxes. Inserted again in this step, it starts fresh (`startCopies`).
+                guard let copy = copies.number(address), copy < next.values.count,
+                      next.values[copy] != LinkedCopyNumbering.absent else { continue }
+                next.values[copy] = LinkedCopyNumbering.absent
+                let inbox = LinkedBox.inbox(of: copy).index
+                next.queues[inbox] = []
+                next.queues[inbox + 1] = []
+                toCopies[inbox] = nil
+                continue
+            }
+            // A copy the step inserted starts before the step's first send to it.
+            startCopies(of: member, in: &next)
+            guard let copy = copies.number(address), copy < next.values.count,
+                  next.values[copy] != LinkedCopyNumbering.absent else {
+                preconditionFailure("A holder sent to a copy it does not hold.")
+            }
+            let inbox = LinkedBox.inbox(of: copy).index
+            toCopies[inbox, default: 0] += 1
+            next.queues[inbox].append(message.delivered(to: copy))
+        }
+        startCopies(of: member, in: &next)
+        for (inbox, sent) in toCopies {
+            let before = next.queues[inbox].count - sent
+            guard linkAdmits(before: before, after: before + sent, capacity: capacity(of: inbox)) else { return nil }
+        }
         return next
     }
 
@@ -321,11 +416,11 @@ struct LinkedComposition {
     }
 
     private func fields(of member: Int, in state: LinkedState) -> [TLARecord.Field] {
-        guard case .record(let own) = members[member].formal(state.values[member]) else {
+        guard case .record(let own) = self.member(member).formal(state.values[member]) else {
             preconditionFailure("A model's formal value is a record.")
         }
         func queue(_ box: LinkedBox) -> TLAValue {
-            .tuple(state.queues[box.index].map { members[$0.receiver].inputFormal($0.input) })
+            .tuple(state.queues[box.index].map { self.member($0.receiver).inputFormal($0.input) })
         }
         var result = own.fields
         for (child, linked) in members.enumerated() where linked.holder == member {
@@ -335,6 +430,18 @@ struct LinkedComposition {
                 .init(role + "_inbox", queue(.inbox(of: child))),
                 .init(role + "_outbox", queue(.outbox(of: child)))
             ], into: &result, within: linked.within[...])
+        }
+        for (number, family) in families.enumerated() where family.holder == member {
+            // Each copy's record and mailboxes, as functions of its id over the copies the holder holds now.
+            let held = copies.held(of: number, in: state)
+            func function(_ value: (Int) -> TLAValue) -> TLAValue {
+                held.isEmpty ? .tuple([]) : .function(Dictionary(uniqueKeysWithValues: held.map { (family.formalID($0.id), value($0.copy)) }))
+            }
+            Self.insert([
+                .init(family.role, function { .record(TLARecord(fields(of: $0, in: state))) }),
+                .init(family.role + "_inbox", function { queue(.inbox(of: $0)) }),
+                .init(family.role + "_outbox", function { queue(.outbox(of: $0)) })
+            ], into: &result, within: family.within[...])
         }
         return result
     }

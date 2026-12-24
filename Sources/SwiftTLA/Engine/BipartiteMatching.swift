@@ -391,7 +391,7 @@ struct BipartiteMatching {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1238,6 +1238,12 @@ struct BipartiteMatching {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1437,7 +1443,8 @@ struct BipartiteMatching {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2173,7 +2180,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("0248cfe6d9be89798b2a6ba8ef548897be080b63cf89bb73c2d59a625329d7f2", _build, [])
+        return ("1fdd6f3c5e62697c5e9881a4014a2078b70facbd22241dafec3dbed69b6f9115", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -259,7 +259,7 @@ package struct ExactExplorationVerdict {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -650,6 +650,14 @@ package struct ExactExplorationVerdict {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .assess(reason: let _reason_14) = _input {
+                return SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit]).contains(_reason_14)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1019,6 +1027,9 @@ package struct ExactExplorationVerdict {
         public static func _heldApply(_ _input: Action, on _model: inout ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .assess(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`assess`(reason: _0))
                 return true
             }
@@ -1299,7 +1310,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("28c84a4ec98801f57acd26913160f2c3a8889cf8962dae2a059bee163ccd87c4", _build, [])
+        return ("e58edf77dabd615b942a769d83332136029766d9ba66e2c4852b832cb49e6fd0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

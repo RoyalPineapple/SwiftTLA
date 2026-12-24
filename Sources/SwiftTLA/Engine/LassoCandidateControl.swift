@@ -392,7 +392,7 @@ package struct LassoCandidateControl {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1065,6 +1065,20 @@ package struct LassoCandidateControl {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .answerCycle(found: let _found_8) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_8)
+            }
+            if case .answerPrefix(found: let _found_21) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_21)
+            }
+            if case .answerContinuation(found: let _found_39) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_39)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1601,14 +1615,23 @@ package struct LassoCandidateControl {
                 return true
             }
             if case .answerCycle(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answerCycle`(found: _0))
                 return true
             }
             if case .answerPrefix(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answerPrefix`(found: _0))
                 return true
             }
             if case .answerContinuation(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answerContinuation`(found: _0))
                 return true
             }
@@ -1925,7 +1948,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("b137cd991fbfce3bbb6351f686ba133e6f974ce9eb666bddcfe6b8126e756066", _build, [])
+        return ("024465e0abef97f52235834cb44f737aaf4ab16729515cbfe0b5555be92be752", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

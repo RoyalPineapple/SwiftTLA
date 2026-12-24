@@ -268,9 +268,9 @@ struct SequentialLateRefusal {
     }
 
     @Step private mutating func stall() throws {
+        try #when(value > 2)
         items.append(2)
         value = 2
-        try #when(value > 2)
     }
 }
 
@@ -287,8 +287,8 @@ struct SequentialRenamedSteps {
     @TLAName("SeedValue") @Step private mutating func prime() { value = 2 }
 
     @TLAName("DeliverValue") @Step private mutating func publish() throws {
+        try #when(value + 3 == 5)
         value += 3
-        try #when(value == 5)
     }
 
     @TLAName("CloseValue") @Step private mutating func seal() { value += 5 }

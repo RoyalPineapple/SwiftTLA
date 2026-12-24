@@ -409,7 +409,7 @@ package struct PostOrderClosure {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1208,6 +1208,12 @@ package struct PostOrderClosure {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1395,7 +1401,8 @@ package struct PostOrderClosure {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2090,7 +2097,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("6b10f1449e83bb3363b41fa3e9cc70961766931fae2b06a17b846b28d7209f33", _build, [])
+        return ("ff3e0a29d41547b1af6f9605d25dc6dfee98158620945a1471932799c195b604", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

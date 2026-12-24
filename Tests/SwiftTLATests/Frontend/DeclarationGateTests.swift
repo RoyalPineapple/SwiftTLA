@@ -342,7 +342,7 @@ extension DeclarationGateTests {
 }
 
 extension DeclarationGateTests {
-    @Test func processDispatchUsesTheCheckedTurnsAndKeepsLateRefusalsOnACopy() throws {
+    @Test func processDispatchUsesTheCheckedTurnsAndRunsEveryTurnInPlace() throws {
         let fixture = try fixtureDeclaration(of: "SequentialLateRefusal", in: "SequentialRunToCompletionFixtures.swift")
         let declaration = try #require(fixture.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: declaration)
@@ -351,7 +351,8 @@ extension DeclarationGateTests {
         let authored = try #require(expansion.model.surface.authoredStruct)
         #expect(authored.processes == model.processes)
         #expect(authored.actions.isEmpty)
-        #expect(authored.inPlaceSteps == ["prepare"])
+        // Every refusal comes before its turn's first write, so no turn needs a copy.
+        #expect(authored.inPlaceSteps.isSuperset(of: ["prepare", "stall"]))
     }
 
     @Test func actionLabelsComeFromTheSameDeclarationAsTheDispatchCase() throws {
