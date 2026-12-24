@@ -143,7 +143,7 @@ jobs:
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
       # The documented client package, built from outside the repository's own package, runs all of
-      # its tests here, as apple-client runs them on macOS.
+      # its tests here, as apple-platform-examples runs them on macOS.
       - name: Run the documented client's tests on Linux
         working-directory: Tests/Fixtures/GeneratedMachineDocumentation
         run: |
@@ -437,7 +437,7 @@ jobs:
 
   swift-tests:
     name: swift-tests
-    needs: [changes, documentation, swiftlint, swift-test-suites, engine-machines, portable-spec, apple-client]
+    needs: [changes, documentation, swiftlint, swift-test-suites, engine-machines, portable-spec, apple-platform-examples]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -451,7 +451,7 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
           SUITES: ${{ needs.swift-test-suites.result }}
           PORTABLE: ${{ needs.portable-spec.result }}
-          APPLE: ${{ needs.apple-client.result }}
+          APPLE: ${{ needs.apple-platform-examples.result }}
           ENGINE: ${{ needs.engine-machines.result }}
         run: |
           set -euo pipefail
@@ -466,45 +466,6 @@ jobs:
           test "$APPLE" = "$expected"
           test "$ENGINE" = "$expected"
 
-  apple-client:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
-    runs-on: xcode-27
-    timeout-minutes: 90
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.SWIFT_TLA_SHA }}
-      - name: Validate the macOS host lock
-        run: bash Tests/Fixtures/LocalValidation/assert_lock.sh
-      # Xcode builds a macro's swift-syntax from source unless this user default is set. With it, Xcode uses the
-      # prebuilt swift-syntax that matches the package's pinned version.
-      - name: Use prebuilt swift-syntax for macros
-        run: defaults write com.apple.dt.Xcode IDEPackageEnablePrebuilts -bool YES
-      - name: Run the documented Xcode client including SwiftUI
-        working-directory: Tests/Fixtures/GeneratedMachineDocumentation
-        run: xcodebuild -quiet -scheme GeneratedMachineDocumentation-Package -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 test CODE_SIGNING_ALLOWED=NO
-      - name: Run the external Swift 6 client under both isolation defaults
-        working-directory: Tests/Fixtures/IsolationClients
-        env:
-          SWIFTTLA_PACKAGE_PATH: ${{ github.workspace }}
-        run: |
-          set -euo pipefail
-          xcrun swift --version
-          for mode in nonisolated main-actor; do
-            echo "Testing IsolationClients with $mode default isolation"
-            run_path="$RUNNER_TEMP/isolation-clients-$mode"
-            SWIFTTLA_ISOLATION_MODE="$mode" xcodebuild -quiet -scheme IsolationClients-Package \
-              -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 \
-              -derivedDataPath "$run_path" -resultBundlePath "$run_path.xcresult" \
-              -only-testing:IsolationClientTests test CODE_SIGNING_ALLOWED=NO \
-              SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
-            xcrun xcresulttool get test-results summary --path "$run_path.xcresult" \
-              | jq -e 'select(.passedTests >= 3 and .passedTests == .totalTestCount) | {passedTests}'
-          done
-
   # The job id stays apple-platform-examples: branch protection requires it as a status check.
   apple-platform-examples:
     env:
@@ -512,11 +473,13 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
+      - name: Validate the macOS host lock
+        run: bash Tests/Fixtures/LocalValidation/assert_lock.sh
 
       # Xcode builds a macro's swift-syntax from source unless this user default is set. With it, Xcode uses the
       # prebuilt swift-syntax that matches the package's pinned version.
@@ -626,6 +589,32 @@ jobs:
               sys.exit("Apple demo suites that did not run and pass:\n  " + "\n  ".join(problems))
           print(f"All {len(expected)} Apple demo suites ran and passed.")
           PY
+
+      # The Xcode and isolation clients (formerly the apple-client job) share this runner, so a pull request
+      # holds one macOS runner instead of two. They run even when a demo step failed, so one run reports both.
+      - name: Run the documented Xcode client including SwiftUI
+        if: ${{ !cancelled() }}
+        working-directory: Tests/Fixtures/GeneratedMachineDocumentation
+        run: xcodebuild -quiet -scheme GeneratedMachineDocumentation-Package -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 test CODE_SIGNING_ALLOWED=NO
+      - name: Run the external Swift 6 client under both isolation defaults
+        if: ${{ !cancelled() }}
+        working-directory: Tests/Fixtures/IsolationClients
+        env:
+          SWIFTTLA_PACKAGE_PATH: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          xcrun swift --version
+          for mode in nonisolated main-actor; do
+            echo "Testing IsolationClients with $mode default isolation"
+            run_path="$RUNNER_TEMP/isolation-clients-$mode"
+            SWIFTTLA_ISOLATION_MODE="$mode" xcodebuild -quiet -scheme IsolationClients-Package \
+              -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 \
+              -derivedDataPath "$run_path" -resultBundlePath "$run_path.xcresult" \
+              -only-testing:IsolationClientTests test CODE_SIGNING_ALLOWED=NO \
+              SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
+            xcrun xcresulttool get test-results summary --path "$run_path.xcresult" \
+              | jq -e 'select(.passedTests >= 3 and .passedTests == .totalTestCount) | {passedTests}'
+          done
 
       - name: Upload the Apple demo test logs
         if: ${{ !cancelled() }}
