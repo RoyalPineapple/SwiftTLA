@@ -61,7 +61,10 @@ package func publishedPorts() -> PortCatalog {
                             "slush-small": slush, "slush-medium": slush, "slush-large": slush,
                             "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
-                                  "specification-refinement-abstract"])
+                                  "specification-refinement-abstract"],
+        // Upstream's Next takes a message as `\E m \in network : RReq(m) \/ RAlloc(m) \/ RRet(m)`, over a state
+        // variable, so TLC reports those three steps only as Next; Request, Allocate, Return and Schedule keep names.
+        mergedReferenceActions: ["allocator-implementation": ["RReq", "RAlloc", "RRet"]])
 }
 
 private let models: [PortModel] = [
