@@ -1,6 +1,13 @@
 import SwiftTLA
 import SwiftTLADeclarations
 
+/// One state of the author's model, numbered from one in the order the check admits it. The engine models
+/// number states this one way, so a state's number means the same on every wire.
+@TLAShared
+package struct StateID: Hashable, Sendable {
+    package let number: Int
+}
+
 /// A finite graph whose nodes are numbered from one, as the engine models number them.
 ///
 /// The edges that leave node `n` are positions `offsets[n] + 1` through `offsets[n + 1]` of `targets`, in order,
