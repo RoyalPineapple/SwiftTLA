@@ -188,6 +188,7 @@ extension SwiftEmitter {
             declarations += try systemMemberDeclarations()
             declarations += try processReceivingDeclarations()
         }
+        declarations += try finiteDomainDeclarations()
         declarations += try sharedHelperDeclarations()
         return declarations
     }
@@ -1365,7 +1366,23 @@ extension SwiftEmitter {
             return AuthoredDomain(values: "\(loaded).\(function)()",
                 membership: { "\(loaded).\(function)(contains: \($0))" }, readsModel: true)
         }
-        // A Bool or a finite enum ranges over every value of its type, which the compiler knows.
+        // A Bool or a finite enum ranges over every value of its type, which the compiler knows: one generated domain
+        // (`finiteDomainDeclarations`) that every use reads.
+        guard try finiteDomain(binding) != nil else {
+            throw unsupported("a parameter of '\(name)' with neither `@In` nor a finite type")
+        }
+        let values = "Self.\(finiteDomainName(name, index: index))"
+        return AuthoredDomain(values: values, membership: { "\(values).contains(\($0))" }, readsModel: false)
+    }
+
+    /// The name of the one generated domain of parameter `index` of the author's method `method`.
+    private func finiteDomainName(_ method: String, index: Int) -> String {
+        "_domain_\(Name.unescaped(method))_\(index)"
+    }
+
+    /// Every value of a Bool or finite enum parameter written without `@In`, in the canonical order of
+    /// `SwiftTLA._authoredDomain`, or nil for a parameter with an `@In` domain or of another type.
+    private func finiteDomain(_ binding: CompiledActionBinding) throws -> String? {
         let members: [CompiledValue]
         if let literal = binding.literalMembers {
             members = literal
@@ -1374,12 +1391,41 @@ extension SwiftEmitter {
             // order _authoredDomain uses at runtime, independently of Swift's randomized Set iteration.
             members = values.sorted()
         } else {
-            throw unsupported("a parameter of '\(name)' with neither `@In` nor a finite type")
+            return nil
         }
         let element = program.bindingTypes[binding.binder]!
-        let values = "SwiftTLA._authoredDomain([\(try members.map { try literal($0, as: element) }.joined(separator: ", "))]"
+        return "SwiftTLA._authoredDomain([\(try members.map { try literal($0, as: element) }.joined(separator: ", "))]"
             + " as [\(try swiftType(element))])"
-        return AuthoredDomain(values: values, membership: { "\(values).contains(\($0))" }, readsModel: false)
+    }
+
+    /// The one domain of each finite parameter written without `@In`, which guarding a sent action, guarding it in
+    /// place (`_admits`) and enumerating candidates all read. A generic machine has no static stored properties, so it
+    /// computes its domain.
+    func finiteDomainDeclarations() throws -> [DeclSyntax] {
+        guard let authored = model.surface.authoredStruct else { return [] }
+        var declarations: [String] = []
+        for action in program.behavior.actions {
+            guard let method = authoredMethod(of: action.id) else { continue }
+            if method.turn == nil {
+                guard let domains = authored.actions[method.name]?.domains, domains.count == action.bindings.count else { continue }
+                for (index, binding) in action.bindings.enumerated() where domains[index] == nil {
+                    guard let values = try finiteDomain(binding) else { continue }
+                    let type = try swiftType(program.bindingTypes[binding.binder]!)
+                    let name = finiteDomainName(method.name, index: index)
+                    declarations.append(program.typeParameters.isEmpty
+                        ? "static let \(name): [\(type)] = \(values)"
+                        : "static var \(name): [\(type)] { \(values) }")
+                }
+            } else if let turn = method.turn, let family = authored.processes[turn.process].family, family.domain == .wholeType,
+                      let binding = action.bindings.first, let values = try finiteDomain(binding) {
+                let type = try swiftType(program.bindingTypes[binding.binder]!)
+                let name = finiteDomainName(method.name, index: 0)
+                declarations.append(program.typeParameters.isEmpty
+                    ? "static let \(name): [\(type)] = \(values)"
+                    : "static var \(name): [\(type)] { \(values) }")
+            }
+        }
+        return try nativeDeclarations(Array(Set(declarations)).sorted().joined(separator: "\n"))
     }
 
     mutating func enabledDeclarations(configurationParameters: String, configurationArguments: String) throws -> [DeclSyntax] {
