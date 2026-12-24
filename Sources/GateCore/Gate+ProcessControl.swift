@@ -86,6 +86,7 @@ extension ProcessControl {
     ) throws(Refusal) -> Gate.ProcessNext {
         var next = next
         var synchronous: [CodeBlockItemSyntax] = []
+        let items = items.filter { !Self.isRequestDeclaration($0, in: items) }
         for (index, item) in items.enumerated().reversed() {
             if isSynchronous(item), index == 0 || !tests(item, resultOf: items[index - 1]) {
                 synchronous.append(item)
@@ -184,6 +185,9 @@ extension ProcessControl {
         if let guarded = item.item.as(GuardStmtSyntax.self) {
             let otherwise = try sequence(Array(guarded.body.statements), then: next, breakTo: breakTo)
             return try condition(guarded.conditions, yes: next, no: otherwise)
+        }
+        if let attempt = item.item.as(DoStmtSyntax.self) {
+            return try self.attempt(attempt, then: next, breakTo: breakTo)
         }
         if let declaration = item.item.as(VariableDeclSyntax.self) {
             guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1,

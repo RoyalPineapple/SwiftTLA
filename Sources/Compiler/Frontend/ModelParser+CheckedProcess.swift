@@ -44,11 +44,21 @@ extension ParserSession {
             } else {
                 // A nominal payload still needs its Swift declaration for the old layout.
                 guard let producer = plan.turns.firstIndex(where: {
-                    $0.result == local.field || $0.captures.contains { $0.field == local.field }
+                    $0.result == local.field || $0.caught == local.field || $0.captures.contains { $0.field == local.field }
                 }), let payload = try turn(producer).payloadType else {
                     throw SourceParseDiagnostic(message: "Missing the step that returns '\(local.name)'.", source: model.model)
                 }
                 var leaf = payload
+                // A request in a `do` gives (replied, reply, error): the reply is the second value, the error the last.
+                let parts = payload.as(TupleTypeSyntax.self)?.elements.map(\.type)
+                    ?? payload.as(IdentifierTypeSyntax.self)?.genericArgumentClause?.arguments.compactMap { argument -> TypeSyntax? in
+                        if case .type(let type) = argument.argument { return type }
+                        return nil
+                    }
+                if plan.turns[producer].caught != nil, let parts,
+                   let part = plan.turns[producer].caught == local.field ? parts.last : parts.dropFirst().first {
+                    leaf = part
+                }
                 for index in plan.turns[producer].captures.first(where: { $0.field == local.field })?.path ?? [] {
                     let arguments = leaf.as(IdentifierTypeSyntax.self)?.genericArgumentClause?.arguments
                         ?? leaf.as(MemberTypeSyntax.self)?.genericArgumentClause?.arguments
