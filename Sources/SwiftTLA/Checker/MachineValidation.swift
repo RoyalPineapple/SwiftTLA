@@ -791,7 +791,15 @@ public enum MachineValidator {
         context._linkedReplyRecorder = capture?.recordReply
         context.linkedStepRecorder = capture?.recordSystemStep
 
+        // Excluded arrivals already inspected. With fingerprinted identities this keeps the same 64-bit fingerprint
+        // the seen table keeps, not the state, so it costs 8 bytes for each excluded state instead of a whole one.
         var inspectedExclusions = Set<Identity>()
+        var inspectedExclusionFingerprints = Set<Int>()
+        func firstExclusionInspection(_ identity: Identity) -> Bool {
+            stateComparison == .fingerprint64
+                ? inspectedExclusionFingerprints.insert(identity.hashValue).inserted
+                : inspectedExclusions.insert(identity).inserted
+        }
         func checkArrivalEvaluation(_ machine: Machine, atLevel level: Int) throws {
             var probe = CheckingContext(registers: arrivalRegisters?.current ?? initialRegisters, observations: nil, level: level)
             probe.startRecordingArrivalEvaluationFailure()
@@ -834,7 +842,7 @@ public enum MachineValidator {
             // An excluded state is in no seen table, so it can arrive many times. Its actions evaluate the same way
             // each time unless checking registers travel with the arrival, so one inspection per state is enough.
             if excluded {
-                let inspected = if arrivalRegisters == nil, let identity { !inspectedExclusions.insert(identity).inserted } else { false }
+                let inspected = if arrivalRegisters == nil, let identity { !firstExclusionInspection(identity) } else { false }
                 if AdmissionPolicy.needsExcludedEvaluation(alreadyInspected: inspected) {
                     try checkArrivalEvaluation(machine, atLevel: level)
                 }
