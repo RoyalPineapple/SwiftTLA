@@ -176,8 +176,10 @@ struct MachineRun<Machine: LiveMachine> {
                 }
             }
             services.reading(number + 1)
+            // Every outcome is asked for, with no random pick, so the pick is made among the turns that are steps:
+            // a pick that is no step would end the run where another pick goes on.
             if asked[number] == nil {
-                asked[number] = try ChoicePicker.$current.withValue(picker) { try Self.moves(of: machine, step: number + 1) }
+                asked[number] = try ChoicePicker.$current.withValue(nil) { try Self.moves(of: machine, step: number + 1) }
             }
             let outcomes = asked[number]?[member] ?? []
             guard !outcomes.isEmpty else { continue }
@@ -204,7 +206,7 @@ struct MachineRun<Machine: LiveMachine> {
         var asked: [Int: [[Outcome]]] = [:]
         for number in 0..<count {
             services.reading(number + 1)
-            asked[number] = try ChoicePicker.$current.withValue(picker) { try Self.moves(of: machine, step: number + 1) }
+            asked[number] = try ChoicePicker.$current.withValue(nil) { try Self.moves(of: machine, step: number + 1) }
         }
         let counts = (0..<count).map { asked[$0]?.count ?? 0 }
         if fixed { populationCounts = counts }

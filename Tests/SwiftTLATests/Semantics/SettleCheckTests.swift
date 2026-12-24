@@ -84,4 +84,28 @@ struct SettleCheckTests {
         var app = room
         try MemberIDPools.$current.withValue(pools) { try app.send(.add(id: MemberID<CopyTicker>.pool(2)[0])) }
     }
+
+    @Test("A model whose input changes nothing still has an input: its process that loops from the start is found")
+    func inputThatChangesNothing() throws {
+        let start = try PingPump.Machine.makeMachine()
+        guard case .runsForever = try PingPump.Machine._checkSettling(from: [start], maximumStates: 100)
+        else { Issue.record("PingPump was not found to run for ever"); return }
+    }
+
+    @Test("A run that leaves the constraints is undecided, not a cycle of the last state inside them")
+    func runLeavesConstraints() throws {
+        let start = try ConstraintStop.Machine.makeMachine()
+        guard case .noBound = try ConstraintStop.Machine._checkSettling(from: [start], maximumStates: 100)
+        else { Issue.record("ConstraintStop was decided"); return }
+    }
+
+    @Test("A random pick that is no step is not taken: the run picks among the steps, so the input waits")
+    func pickAmongSteps() async throws {
+        let start = try MixedOnceGate.Machine.makeMachine()
+        for _ in 0..<40 {
+            let actor = try await MixedOnceGate.Machine.Actor(machine: start, handler: nil)
+            try await actor.send(.poke)
+            #expect(try await !actor.model.early)
+        }
+    }
 }

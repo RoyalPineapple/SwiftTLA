@@ -262,3 +262,74 @@ struct TickerRoom {
         tickers[id] = CopyTicker()
     }
 }
+
+/// A pump whose input changes nothing: it still declares an input, so its actor's start is judged.
+@TLAModel
+struct PingPump {
+    private(set) var strokes = 0
+
+    @Action mutating func ping() throws {}
+
+    @Process private static func run() async throws {
+        while true { try await stroke() }
+    }
+
+    @Step private mutating func stroke() {
+        strokes = strokes == 2 ? 0 : strokes + 1
+    }
+}
+
+/// A process whose steps leave the constraint: the check cannot see where its run goes.
+@TLAModel
+struct ConstraintStop {
+    private(set) var count = 0
+    private(set) var pokes = 0
+
+    @Action mutating func poke() throws {
+        try #when(pokes == 0)
+        pokes = 1
+    }
+
+    @Process private static func run() async throws {
+        while true { try await increment() }
+    }
+
+    @Step private mutating func increment() throws {
+        try #when(count < 3)
+        count += 1
+    }
+
+    @Constraint var small: Bool { count < 3 }
+}
+
+/// A process that waits with a step whose random pick may change nothing.
+@TLAModel
+struct MixedOnce {
+    private(set) var level = 0
+
+    @Process private static func run() async throws {
+        while try await maybe() {}
+    }
+
+    @Step private mutating func maybe() throws -> Bool {
+        let flip = try #oneOf([false, true])
+        if flip { level = 1 }
+        return !flip
+    }
+}
+
+/// Its holder takes `poke` only once the member is done: in the check, `early` is never set.
+@TLAModel
+struct MixedOnceGate {
+    @Owned private(set) var loop = MixedOnce()
+    private(set) var pokes = 0
+    private(set) var early = false
+
+    @Action mutating func poke() throws {
+        try #when(pokes == 0)
+        pokes = 1
+        early = loop.level == 0
+    }
+
+    @Invariant var neverEarly: Bool { !early }
+}

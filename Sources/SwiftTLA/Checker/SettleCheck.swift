@@ -38,8 +38,7 @@ public enum _SettleVerdict<Machine: LiveMachine> {
     /// compare with the step guard, or a run leaves the model's constraints, where the check did not look.
     case noBound
     /// The model has no input, so no `send` to hang: a model of a process that runs for ever on its own, which the
-    /// claim leaves alone. A model with members has none when it declares none; a model without members, when no
-    /// state it reaches has one.
+    /// claim leaves alone. Decided from the `@Action`s the model declares.
     case takesNoInput
 }
 
@@ -49,15 +48,27 @@ extension LiveMachine {
     @_documentation(visibility: internal)
     public static func _checkSettling(from starts: [Self], maximumStates: Int) throws -> _SettleVerdict<Self> {
         // A model with an input runs from its start too, when its actor is made, even if no input is ever taken.
-        let system = Self.self as? any ScheduledSystem.Type
-        if let system, !system.declaresInput { return .takesNoInput }
+        guard try declaresInput(starts) else { return .takesNoInput }
         var search = SettleSearch<Self>()
         guard try search.explore(starts, maximumStates: maximumStates) else { return .stateLimitReached }
-        if system == nil, !search.hasInput { return .takesNoInput }
         let verdict = try search.verdict()
         // A run that leaves the constraints may go on for ever where the check did not look.
         if search.leavesScope, case .settles = verdict { return .noBound }
         return verdict
+    }
+
+    /// Whether the model declares an input (an `@Action`): a model with members passes one through, and a model
+    /// without members accepts one of its actions from an application (its inside steps share its `Action`).
+    private static func declaresInput(_ starts: [Self]) throws -> Bool {
+        if let system = Self.self as? any ScheduledSystem.Type { return system.declaresInput }
+        func accepts<Running: ActorMachine>(_ machine: Running) throws -> Bool {
+            try machine.actionCandidates().contains { try machine._acceptsArguments($0) }
+        }
+        for start in starts {
+            guard let running = start as? any ActorMachine else { return false }
+            if try accepts(running) { return true }
+        }
+        return false
     }
 }
 
@@ -71,9 +82,6 @@ struct SettleSearch<Machine: LiveMachine> {
     }
 
     private(set) var machines: [Machine] = []
-    /// Whether some reached state has an input, whether or not the model's actor would take it there: a model
-    /// without members names its inputs and its inside steps with one `Action`, so the search tells them apart here.
-    private(set) var hasInput = false
     private var numbers: [Machine.Snapshot: Int] = [:]
     /// For each state, its edges, inside steps first.
     private var edges: [[Edge]] = []
@@ -115,14 +123,16 @@ struct SettleSearch<Machine: LiveMachine> {
                 count += members.count
                 for (member, outcomes) in members.enumerated() where !outcomes.isEmpty {
                     let turn = number(of: SettleTurn(step: step, member: member))
-                    enabled[next].insert(turn)
                     if !elsewhere.contains(step) { ownBusy = true }
                     for outcome in outcomes {
                         inside.insert(outcome.machine.snapshot)
+                        // A step outside the constraints is outside the check: the turn counts as enabled only where
+                        // it has a step inside them, so a state whose only steps leave is no cycle of its own.
                         guard try admitted(outcome.machine) else {
                             leavesScope = true
                             continue
                         }
+                        enabled[next].insert(turn)
                         connect(next, to: outcome.machine, turn: turn)
                     }
                 }
@@ -133,7 +143,6 @@ struct SettleSearch<Machine: LiveMachine> {
             // neither starts a run.
             let inputs = try machine.successors().map(\.machine)
                 .filter { !inside.contains($0.snapshot) && $0.snapshot != machine.snapshot }
-            if !inputs.isEmpty { hasInput = true }
             // The model's actor takes an input only between two runs: when none of its own inside steps can run.
             guard !ownBusy else { continue }
             // An input outside the constraints is outside the check, as for every claim.

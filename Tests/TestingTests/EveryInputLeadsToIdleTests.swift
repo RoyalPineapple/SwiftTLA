@@ -79,7 +79,10 @@ struct EveryInputLeadsToIdleTests {
     func pollAsksAgain() async throws {
         let probe = ReadySecondTime()
         let actor = try await ServicePoll.Machine.Actor(services: probe)
-        for _ in 0..<2_000 where try await actor.model.marks == 0 { await Task.yield() }
+        // The gateway answers on its own task: wait for it by time, not by a count of yields, which a busy machine
+        // running other tests in parallel can use up first.
+        let deadline = ContinuousClock.now + .seconds(30)
+        while try await actor.model.marks == 0, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
         #expect(try await actor.model.marks == 1)
         #expect(await probe.calls.count >= 2)
     }

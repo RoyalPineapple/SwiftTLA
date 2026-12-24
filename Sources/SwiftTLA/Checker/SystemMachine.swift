@@ -341,7 +341,11 @@ extension SystemMachine: LiveMachine {
             guard !inputOnly else { throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
             return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
         }
-        guard try !quiet || !insideSteps(checking: &context).busy else { return [] }
+        // Busy is decided over every outcome of the inside steps, with no random pick: one pick that is no step would
+        // let the input in while another pick keeps the model running.
+        if quiet, try ChoicePicker.$current.withValue(nil, operation: { try insideSteps(checking: &context).busy }) {
+            return []
+        }
         return try sent.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
             .map { (machine: $0.machine, requests: $0.outputs) }
     }
