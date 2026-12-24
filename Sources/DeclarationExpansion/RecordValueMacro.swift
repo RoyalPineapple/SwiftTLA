@@ -100,6 +100,23 @@ extension RecordValueExpansion {
             \(raw: nativeRecordValueMembers(fields: fields, access: access))
             \(raw: memberwiseIdentity(of: record, fields: fields, access: access))
         }
-        """)]
+        """), try queuedValueExtension(of: type, fields: fields, access: access)]
+    }
+
+    /// The record's compact form in the checker's queue: its fields in declaration order, with no names.
+    static func queuedValueExtension(of type: some TypeSyntaxProtocol, fields: [String], access: String) throws
+        -> ExtensionDeclSyntax {
+        let encode = fields.map { "try SwiftTLA._queuedEncode(self.`\($0)`, into: &writer)" }.joined(separator: "\n")
+        let decode = fields.map { "\($0): try SwiftTLA._queuedDecode(from: &reader)" }.joined(separator: ", ")
+        return try ExtensionDeclSyntax("""
+        extension \(type.trimmed): SwiftTLA._QueuedValue {
+            \(raw: access)func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+                \(raw: encode)
+            }
+            \(raw: access)static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+                Self(\(raw: decode))
+            }
+        }
+        """)
     }
 }
