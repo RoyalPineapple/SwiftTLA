@@ -133,9 +133,10 @@ package enum WiredSystemSyntax {
         package var holdsOnlyLinked: Bool {
             own != nil && configuration.isEmpty && !(members.isEmpty && requirements.isEmpty)
                 && members.allSatisfy { member in
-                    // An owned member lives inside it; a linked one needs a method for what it says.
+                    // An owned member lives inside it and needs no link of its own; a linked one needs a method for
+                    // what it says.
                     !member.isCopies && !member.requiresLink
-                        && (!member.isLinked || handlers.contains { $0.memberHandle == member.handle })
+                        && (member.isLinked ? handlers.contains { $0.memberHandle == member.handle } : member.bindings.isEmpty)
                 }
                 // A model of only owned members, with no link of its own, is one already (`holdsOnlyOwned`).
                 && !holdsOnlyOwned
