@@ -2085,7 +2085,7 @@ package struct DependencyOrder {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2123,7 +2123,6 @@ package struct DependencyOrder {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2163,7 +2162,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("2df7becd047ef82a4471c74889211b51e5c0c206b28c2fd291920f34ebef3bea", _build, [])
+        return ("b4657b286420837e34822ee5e4a94676b693752e08fe5e09297dd3042ca95e51", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

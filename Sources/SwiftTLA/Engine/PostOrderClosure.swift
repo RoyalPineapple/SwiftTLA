@@ -2108,7 +2108,7 @@ package struct PostOrderClosure {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2144,7 +2144,6 @@ package struct PostOrderClosure {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2189,7 +2188,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("40ce677418c896f88d069bd20f14f77c080f512756d3c9332c0c32886d867df5", _build, [])
+        return ("e05b65d621d919f8dc945cac25713a26afad45dc332030ea4559985e6326a76c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1131,7 +1131,6 @@ package struct GlobalFreezePolicy {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1156,7 +1155,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("0b3ef0e06488e41040a7149a51c1c8965de1102ca234958e6c7bcf5be6f03ff6", _build, [])
+        return ("c72cf89df31a101fe4dcf8c45282a2aeb0183c1bbde459ec7b25197ee9f322db", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

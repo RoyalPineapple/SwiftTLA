@@ -2761,7 +2761,7 @@ package struct FairCycleSearch {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2801,7 +2801,6 @@ package struct FairCycleSearch {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2855,7 +2854,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("571c63d96b12ca47c6071adc363fe5c70bd9fd41716d73d9be2601b4485cc486", _build, [])
+        return ("ddf0a7ef0566180e589fc2f9727fe74e0c2ea97e0b2767693c53be30900ee701", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

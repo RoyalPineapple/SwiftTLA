@@ -1871,7 +1871,6 @@ package struct LassoCandidateControl {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1896,7 +1895,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("1b2f1e17d295c3bdd889fb7b97ea620ccf97225352f0c1e49fd54b6438114c39", _build, [])
+        return ("00dc5cfc14f5e65ffd76c93ab61182356a000dfa5e0e1b5aef5fa22ff3a681e3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

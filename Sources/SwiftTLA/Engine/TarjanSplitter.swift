@@ -2064,7 +2064,7 @@ struct TarjanSplitter {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2156,7 +2156,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("88f60711d048cc55e03b80fd27612acbaaf235554dc770c39df004e3214ab73d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a030e3d1c80906bec81b2e0db723a7e32ed2f91a825afe692b3b77a95f00175c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

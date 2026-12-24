@@ -1070,7 +1070,6 @@ package struct OrderedSelection {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1095,7 +1094,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("a0fa25a98ed16801dfb7e17996587eb2a8021a1b2a6090a786697cfc9d5c39bc", _build, [])
+        return ("030308d3152eb63536faf3318e7bfea7e5b70d1a0d14186f2fc0ed4f13027a72", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

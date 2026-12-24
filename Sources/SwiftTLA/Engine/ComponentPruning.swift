@@ -1689,7 +1689,6 @@ package struct ComponentPruning {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1755,7 +1754,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("4fff5a2a541034b9a60064c20780a97e649dfa307ad3ccdd1ef71c6671d625de", _build, [])
+        return ("d596b8656923f441b813b999d00146fc5283532533e4809bc5b5c6950ee70a96", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

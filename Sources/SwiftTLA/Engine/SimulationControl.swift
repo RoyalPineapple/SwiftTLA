@@ -3277,7 +3277,6 @@ struct SimulationControl {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -3302,7 +3301,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("7ed26993f5dd4a54bcfc48dd73ae50004a310e1e4b68115e50c3f150616d08c7", _build, [])
+        return ("72dd2aef777d819ba1ea4b758deb7b06b89a98ab3e925df3a710f7e88f5ce31b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

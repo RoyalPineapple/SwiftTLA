@@ -1413,7 +1413,6 @@ package struct LinkedPartition {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1449,7 +1448,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("9ff1cd0bc7037954242f24afc836c7b5dad2ae3bc2faa7e73e5ff7ac50c8b49c", _build, [])
+        return ("7a177ffab5225f34dbb3bbbefc345ee9518f035de8097f0e1ad1eccc2394a956", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

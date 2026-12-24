@@ -1588,7 +1588,6 @@ package struct LiveExecution {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1621,7 +1620,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("f6fac5caa46e66a3d231fef162fca1755926d8b2fa73a8ebf8a0eab17f816845", _build, [])
+        return ("1682b929dfacdb201e85585a5f5b602cf8c32bc0a51dfce17561d2bdec7282d8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

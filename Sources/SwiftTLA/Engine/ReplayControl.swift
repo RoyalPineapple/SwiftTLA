@@ -2039,7 +2039,6 @@ package struct ReplayControl {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2064,7 +2063,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("33c2f9b0ccaadc440a30d125ac2ceb8e6ba46339c8e050ce0da9cbe037de870d", _build, [])
+        return ("28eb8bc2b66c648ed15dfe10a3fd9cc3b4de9d06c99cb59ef8f810306f965387", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

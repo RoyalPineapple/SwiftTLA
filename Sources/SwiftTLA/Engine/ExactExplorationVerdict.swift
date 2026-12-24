@@ -1261,7 +1261,6 @@ package struct ExactExplorationVerdict {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1286,7 +1285,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("840d21bc74af21ad4a0c3c11468803ca468b7cadec2c616d95081d06971bf1f4", _build, [])
+        return ("e8ca4d224e7d3bdecde43892ca617baf04871604ec6611f8db78a0d52fb9588a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
