@@ -68,13 +68,16 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
 /// is thrown.
 ///
 /// Inside a run that already enumerates choices (a check, which tries every value: `forEachSuccessor`, `everyPick`; or
-/// a holder's step that picks), `step` runs once, on that run's values. With no picker, the values come in the check's
-/// order, so the step taken is the first the check tries that is not refused.
+/// a holder's step that picks), `step` runs once, on that run's values. With neither a picker nor a script the run
+/// stops: a check that got here would try one value and miss the rest, so no caller may take a step that picks that way.
 @_documentation(visibility: internal)
 @inlinable
 public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result {
     if ChoiceScript.current != nil { return try step() }
-    let script = ChoiceScript(picker: ChoicePicker.current)
+    guard let picker = ChoicePicker.current else {
+        preconditionFailure("A step that makes a choice ran with neither an application's picker nor a check's script.")
+    }
+    let script = ChoiceScript(picker: picker)
     return try ChoiceScript.$current.withValue(script) {
         while true {
             do {
