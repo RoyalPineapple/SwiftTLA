@@ -99,6 +99,15 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         }))
     }
 
+    /// An `@Owned` member, `role`: it runs inside the holder's steps, and the composer reads its state through the
+    /// holder's (`_LinkedFormal.owned`).
+    public mutating func owned<Member: _LinkedComposable>(_: Member, role _: String) {}
+
+    /// An `@Owned` member the composer cannot read yet.
+    public mutating func owned<Member>(_: Member, role: String) {
+        unread.append(role)
+    }
+
     /// A given link to a member the composer cannot read yet.
     public mutating func given<Member, Action>(role: String, to _: Member.Type, carries: @escaping (Holder._Said) -> Action?) {
         unread.append(role)
@@ -247,6 +256,15 @@ extension LinkedMember {
 /// The export's spelling of what the macro hands the composer.
 @_documentation(visibility: internal)
 public enum _LinkedFormal {
+    /// Adds an owned member's state, as the export writes it, to its holder's record `formal` under `role`.
+    public static func owned<Member: _LinkedComposable>(_ member: Member, role: String, in formal: inout TLAValue) {
+        guard case .record(let record) = formal else { preconditionFailure("A model's state is a record.") }
+        formal = .record(TLARecord(record.fields + [TLARecord.Field(role, member._linkedFormal)]))
+    }
+
+    /// An owned member the composer cannot read yet: never composed (`_LinkWiring.owned`).
+    public static func owned<Member>(_: Member, role _: String, in _: inout TLAValue) {}
+
     /// A member's output in its holder's mailbox, as the export writes it.
     public static func delivery<Member: _LinkedComposable>(_ output: Member._Output, from _: Member.Type) -> TLAValue {
         Member._linkedOutputFormal(output)

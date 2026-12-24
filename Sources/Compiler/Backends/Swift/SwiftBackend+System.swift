@@ -980,6 +980,23 @@ extension SwiftBackend {
     /// inside steps, what it says is its own `@Outputs` enum. A step runs in place where `inPlaceStepSource` has a case
     /// for it, and through `_OwnedHolding` otherwise. A model of owned members sends on no link of its own: everything it
     /// says leaves by link 0, to its holder (`_OwnedHolding.sends`).
+    /// The state of a model of owned members as the export writes it: its own part's fields, from its own machine at
+    /// the struct's values, and each member's state under its role. A member the composer cannot read is never composed
+    /// (`_LinkWiring.owned`).
+    static func ownedFormal(_ system: WiredSystemSyntax.System) -> String {
+        let position = (system.own?.hasProcess == true ? system.own.flatMap { WiredSystemSyntax.positionName(of: $0.view) } : nil)
+            .map { ", position: " + String(reflecting: $0) } ?? ""
+        let members = system.members.map { member in
+            "SwiftTLA._LinkedFormal.owned(self.`\(member.handle)`, role: \(String(reflecting: member.handle)), in: &_formal)"
+        }
+        return """
+            let _machine = OwnMachine._heldMachine(self)
+            var _formal = SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot)\(position))
+            \(members.joined(separator: "\n"))
+            return _formal
+            """
+    }
+
     static func linkedModelSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>) -> String {
         guard system.holdsOnlyOwned else { return "" }
         let holding = "SwiftTLA._OwnedHolding<\(systemSpecificationName)>"
@@ -1091,7 +1108,9 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public var _linkedKey: Swift.AnyHashable { \(holding).key(self) }
             @_documentation(visibility: internal)
-            public var _linkedFormal: SwiftTLA.TLAValue { \(holding).formal(self) }
+            public var _linkedFormal: SwiftTLA.TLAValue {
+                \(ownedFormal(system))
+            }
             @_documentation(visibility: internal)
             public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }
             @_documentation(visibility: internal)
@@ -1100,9 +1119,13 @@ extension SwiftBackend {
             public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType { \(holding).name(_input) }
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType { \(holding).name(_turn) }
-            // Its members are owned: they live inside it, and it declares no link.
+            // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
+            // through it, so each must be one it can read.
             @_documentation(visibility: internal)
-            public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}
+            public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+                \(system.members.map { "_wiring.owned(self.`\($0.handle)`, role: \(String(reflecting: $0.handle)))" }
+                    .joined(separator: "\n"))
+            }
             @_documentation(visibility: internal)
             public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }
             \(outputs)
