@@ -447,30 +447,15 @@ struct ExploredSystem {
     }
 }
 
-/// What `settle()` answered, once it has.
-private actor SettleAnswer {
-    var answer: Result<Void, LinkStop>?
-    func set(_ answer: Result<Void, LinkStop>) { self.answer = answer }
-}
-
-/// Waits for `settle()` until `seconds` pass. Nil: it did not return in time (the system still runs, or hangs).
-func settled(_ system: LinkSystem, within seconds: Double) async -> Result<Void, LinkStop>? {
-    let box = SettleAnswer()
-    Task {
-        do throws(LinkStop) {
-            try await system.settle()
-            await box.set(.success(()))
-        } catch {
-            await box.set(.failure(error))
-        }
+/// What `settle()` answers: the system went quiet, or why it stopped. It waits for that condition, not for a number of
+/// seconds, so a slow machine only makes it slower; a system that never settles fails at the suite's time limit.
+func settled(_ system: LinkSystem) async -> Result<Void, LinkStop> {
+    do throws(LinkStop) {
+        try await system.settle()
+        return .success(())
+    } catch {
+        return .failure(error)
     }
-    let clock = ContinuousClock()
-    let deadline = clock.now.advanced(by: .milliseconds(Int(seconds * 1000)))
-    while clock.now < deadline {
-        if let answer = await box.answer { return answer }
-        try? await Task.sleep(for: .milliseconds(2))
-    }
-    return await box.answer
 }
 
 // MARK: - A step's sends land together (Chain and Batch, from the soundness review)
