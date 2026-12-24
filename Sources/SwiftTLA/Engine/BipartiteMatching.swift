@@ -431,7 +431,7 @@ struct BipartiteMatching {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = BipartiteMatching.State
         public typealias Action = BipartiteMatching.Action
         public typealias Configuration = BipartiteMatching.Configuration
@@ -651,6 +651,27 @@ struct BipartiteMatching {
             }
             }
             return Self(execution: Snapshot(state: state, _value_pc_12: try location(carried.stored_pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.partner, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.owner, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.seen, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.from, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.via, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.cursor, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.root, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.current, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.candidate, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.walker, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.gift, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.failed, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value_pc_12, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(partner: try SwiftTLA._queuedDecode(from: &reader), owner: try SwiftTLA._queuedDecode(from: &reader), seen: try SwiftTLA._queuedDecode(from: &reader), from: try SwiftTLA._queuedDecode(from: &reader), via: try SwiftTLA._queuedDecode(from: &reader), cursor: try SwiftTLA._queuedDecode(from: &reader), root: try SwiftTLA._queuedDecode(from: &reader), current: try SwiftTLA._queuedDecode(from: &reader), candidate: try SwiftTLA._queuedDecode(from: &reader), walker: try SwiftTLA._queuedDecode(from: &reader), gift: try SwiftTLA._queuedDecode(from: &reader), failed: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state, _value_pc_12: try SwiftTLA._queuedDecode(from: &reader)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -1723,7 +1744,7 @@ struct BipartiteMatching {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -2173,7 +2194,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("1957d7f38a73840010dabeda5fd10f9686fa329dfb449cb72b2ad6509d37a90f", _build, [])
+        return ("d61b71a1f6317299a7b33d594eb52c742879cfbcc041cebd8f4fb48ff1c97834", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

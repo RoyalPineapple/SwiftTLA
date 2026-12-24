@@ -254,7 +254,7 @@ struct GroupJudge {
     /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = GroupJudge.State
         public typealias Action = GroupJudge.Action
         public typealias Configuration = GroupJudge.Configuration
@@ -364,6 +364,15 @@ struct GroupJudge {
         static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried, configuration: Configuration) throws -> Self {
 
             return Self(execution: Snapshot(state: state, _value__swiftTLA_effects_0: carried.stored__swiftTLA_effects), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution._value__swiftTLA_effects_0, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State()
+            return Self(execution: Snapshot(state: _state, _value__swiftTLA_effects_0: try SwiftTLA._queuedDecode(from: &reader)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -748,7 +757,7 @@ struct GroupJudge {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
         }
         enum NativeUnion0: Hashable, Sendable {
@@ -1103,7 +1112,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("c2ac9c237cf67a7b894243b3a3b432e9a840866a529ae76c237cdd46c27c89f8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4af78b2958884f08def60dea9b3d196e3fa70562418dc88cef4cf514c2086f82", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

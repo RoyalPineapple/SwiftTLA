@@ -205,7 +205,7 @@ struct Replay {
     /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = Replay.State
         public typealias Action = Replay.Action
         public typealias Effects = Replay.Effects
@@ -294,6 +294,19 @@ struct Replay {
         static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried) throws -> Self {
 
             return Self(execution: Snapshot(state: state, _value__swiftTLA_effects_4: carried.stored__swiftTLA_effects))
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.trace, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.path, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.step, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.replaying, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value__swiftTLA_effects_4, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(trace: try SwiftTLA._queuedDecode(from: &reader), path: try SwiftTLA._queuedDecode(from: &reader), step: try SwiftTLA._queuedDecode(from: &reader), replaying: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state, _value__swiftTLA_effects_4: try SwiftTLA._queuedDecode(from: &reader)))
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -768,7 +781,7 @@ struct Replay {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
         }
@@ -1165,7 +1178,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("cce148ae80c3d56ba82c09eabf08602564c05c686564f5b73e834d79297e15dc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("59d3e67b68f29393b6677d7c4765a244069b09629c5c813f73ccb3e2ebdeb292", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

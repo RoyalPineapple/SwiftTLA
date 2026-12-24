@@ -386,7 +386,7 @@ struct PathSearch {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = PathSearch.State
         public typealias Action = PathSearch.Action
         public typealias Effects = PathSearch.Effects
@@ -529,6 +529,30 @@ struct PathSearch {
             }
             }
             return Self(execution: Snapshot(state: state, _value__swiftTLA_effects_14: carried.stored__swiftTLA_effects, _value_pc_15: try location(carried.stored_pc)))
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.phase, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.graph, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.from, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.to, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.within, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.parent, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.queue, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.started, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.head, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.current, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.edge, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.found, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.walker, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.path, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value__swiftTLA_effects_14, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value_pc_15, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(phase: try SwiftTLA._queuedDecode(from: &reader), graph: try SwiftTLA._queuedDecode(from: &reader), from: try SwiftTLA._queuedDecode(from: &reader), to: try SwiftTLA._queuedDecode(from: &reader), within: try SwiftTLA._queuedDecode(from: &reader), parent: try SwiftTLA._queuedDecode(from: &reader), queue: try SwiftTLA._queuedDecode(from: &reader), started: try SwiftTLA._queuedDecode(from: &reader), head: try SwiftTLA._queuedDecode(from: &reader), current: try SwiftTLA._queuedDecode(from: &reader), edge: try SwiftTLA._queuedDecode(from: &reader), found: try SwiftTLA._queuedDecode(from: &reader), walker: try SwiftTLA._queuedDecode(from: &reader), path: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state, _value__swiftTLA_effects_14: try SwiftTLA._queuedDecode(from: &reader), _value_pc_15: try SwiftTLA._queuedDecode(from: &reader)))
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -1483,7 +1507,7 @@ struct PathSearch {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -1890,7 +1914,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("e5cb64f2f27378983d811669b5e6d0566a289d36072457f87c402aff26a5771c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7b883552e0a7a68753a2737eaee129cfef33550273010aa99d2aeb4dd2d20e07", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1927,6 +1951,35 @@ struct PathSearch {
 }
 
 extension PathSearch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension PathSearch.Phase: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`idle`:
+            writer._writeCase(0)
+        case .`starting`:
+            writer._writeCase(1)
+        case .`searching`:
+            writer._writeCase(2)
+        case .`writing`:
+            writer._writeCase(3)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`idle`
+        case 1:
+            return .`starting`
+        case 2:
+            return .`searching`
+        case 3:
+            return .`writing`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension PathSearch.State: SwiftTLA._AuthoredModelState {

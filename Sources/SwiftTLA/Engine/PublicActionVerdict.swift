@@ -237,7 +237,7 @@ package struct PublicActionVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = PublicActionVerdict.State
         public typealias Action = PublicActionVerdict.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -369,6 +369,20 @@ package struct PublicActionVerdict {
         private init(execution: Snapshot) {
             _execution = execution
 
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.expectedKind, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.observedKind, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.payloadMatches, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.snapshotUnchanged, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.evaluated, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.verdict, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(expectedKind: try SwiftTLA._queuedDecode(from: &reader), observedKind: try SwiftTLA._queuedDecode(from: &reader), payloadMatches: try SwiftTLA._queuedDecode(from: &reader), snapshotUnchanged: try SwiftTLA._queuedDecode(from: &reader), evaluated: try SwiftTLA._queuedDecode(from: &reader), verdict: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state))
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State) -> Self {
@@ -918,7 +932,7 @@ package struct PublicActionVerdict {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
         }
@@ -1371,7 +1385,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("44aa4021df8155edbccf789f6efa03d5928c61f21cc3b801614a8f3935bf559b", _build, [])
+        return ("7362576d3842af99c91d24d2f36294225f62ae3bbb16d0a037d65f3e8b1af7fa", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1415,7 +1429,73 @@ package struct PublicActionVerdict {
 extension PublicActionVerdict.Kind: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension PublicActionVerdict.Kind: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`state`:
+            writer._writeCase(0)
+        case .`noSuccessor`:
+            writer._writeCase(1)
+        case .`ambiguous`:
+            writer._writeCase(2)
+        case .`evaluationFailure`:
+            writer._writeCase(3)
+        case .`unsupported`:
+            writer._writeCase(4)
+        case .`invalidStart`:
+            writer._writeCase(5)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`state`
+        case 1:
+            return .`noSuccessor`
+        case 2:
+            return .`ambiguous`
+        case 3:
+            return .`evaluationFailure`
+        case 4:
+            return .`unsupported`
+        case 5:
+            return .`invalidStart`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension PublicActionVerdict.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension PublicActionVerdict.Verdict: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`pending`:
+            writer._writeCase(0)
+        case .`passed`:
+            writer._writeCase(1)
+        case .`failed`:
+            writer._writeCase(2)
+        case .`invalidStart`:
+            writer._writeCase(3)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`pending`
+        case 1:
+            return .`passed`
+        case 2:
+            return .`failed`
+        case 3:
+            return .`invalidStart`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension PublicActionVerdict.State: SwiftTLA._AuthoredModelState {

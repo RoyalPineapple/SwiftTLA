@@ -444,7 +444,7 @@ package struct PostOrderClosure {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = PostOrderClosure.State
         public typealias Action = PostOrderClosure.Action
         public typealias Configuration = PostOrderClosure.Configuration
@@ -669,6 +669,28 @@ package struct PostOrderClosure {
             }
             }
             return Self(execution: Snapshot(state: state, _value_pc_13: try location(carried.stored_pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.discovered, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.onStack, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.cursor, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.foundBy, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.stack, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.depth, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.preorder, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.order, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.edges, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.rootsRead, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.candidate, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.copied, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.cycle, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value_pc_13, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(discovered: try SwiftTLA._queuedDecode(from: &reader), onStack: try SwiftTLA._queuedDecode(from: &reader), cursor: try SwiftTLA._queuedDecode(from: &reader), foundBy: try SwiftTLA._queuedDecode(from: &reader), stack: try SwiftTLA._queuedDecode(from: &reader), depth: try SwiftTLA._queuedDecode(from: &reader), preorder: try SwiftTLA._queuedDecode(from: &reader), order: try SwiftTLA._queuedDecode(from: &reader), edges: try SwiftTLA._queuedDecode(from: &reader), rootsRead: try SwiftTLA._queuedDecode(from: &reader), candidate: try SwiftTLA._queuedDecode(from: &reader), copied: try SwiftTLA._queuedDecode(from: &reader), cycle: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state, _value_pc_13: try SwiftTLA._queuedDecode(from: &reader)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -1668,7 +1690,7 @@ package struct PostOrderClosure {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -2090,7 +2112,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("d24e225cf17a6404e71c026d7eae879b9ae4cc91253363eca9bf602a782147ab", _build, [])
+        return ("7f87c76872339e4e30ccf23da1697bd5d7d959b62612dd1a9cd2603a34623302", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

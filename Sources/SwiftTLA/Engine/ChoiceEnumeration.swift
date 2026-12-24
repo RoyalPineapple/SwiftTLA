@@ -321,7 +321,7 @@ package struct ChoiceEnumeration {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._QueuedStateCoding {
         public typealias State = ChoiceEnumeration.State
         public typealias Action = ChoiceEnumeration.Action
         public typealias Configuration = ChoiceEnumeration.Configuration
@@ -472,6 +472,22 @@ package struct ChoiceEnumeration {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.script, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.taken, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.sizes, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.orderCount, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.orderNodes, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.node, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.ended, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.phase, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(script: try SwiftTLA._queuedDecode(from: &reader), taken: try SwiftTLA._queuedDecode(from: &reader), sizes: try SwiftTLA._queuedDecode(from: &reader), orderCount: try SwiftTLA._queuedDecode(from: &reader), orderNodes: try SwiftTLA._queuedDecode(from: &reader), node: try SwiftTLA._queuedDecode(from: &reader), ended: try SwiftTLA._queuedDecode(from: &reader), phase: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -1076,7 +1092,7 @@ package struct ChoiceEnumeration {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -1484,7 +1500,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("5d31b23c57a3d1856ad87fd853417b15333e767dd4e8e62c9230b9ea08cf4b59", _build, [])
+        return ("19ded4e1324d2c1f0116e1711b30497ff0456919a53963883a7316789bd0498b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1529,6 +1545,27 @@ package struct ChoiceEnumeration {
 }
 
 extension ChoiceEnumeration.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension ChoiceEnumeration.Phase: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`running`:
+            writer._writeCase(0)
+        case .`done`:
+            writer._writeCase(1)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`running`
+        case 1:
+            return .`done`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension ChoiceEnumeration.State: SwiftTLA._AuthoredModelState {

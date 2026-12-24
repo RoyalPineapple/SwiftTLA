@@ -13,9 +13,9 @@ struct Checker {
     @Outputs enum Output: Hashable, Sendable {
         /// Exploring's questions for the outer edge, passed through.
         case initialStates
-        case expand(state: StateID)
+        case expand(state: StateID, onDisk: Bool)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
-        case admitted(state: StateID)
+        case admitted(state: StateID, onDisk: Bool)
         case retained, skipped
         /// Replay's question: does the author's model take this move?
         case confirm(from: StateID, to: StateID)
@@ -54,20 +54,21 @@ struct Checker {
     @Action mutating func safety(@In([false, true]) violation: Bool) throws { try explore.safety(violation: violation) }
     @Action mutating func initialsDone() throws { try explore.initialsDone() }
     @Action mutating func expanded(@In([false, true]) stopped: Bool) throws { try explore.expanded(stopped: stopped) }
+    @Action mutating func memoryPassed() throws { try explore.memoryPassed() }
     @Action mutating func stepped(@In([false, true]) taken: Bool) throws { try replay.stepped(taken: taken) }
 
     @Outputs(of: \Self.explore)
     private mutating func explored(_ output: Explore.Output) throws {
         switch output {
         case .initialStates: outputs.initialStates()
-        case .expand(let state): outputs.expand(state: state)
+        case .expand(let state, let onDisk): outputs.expand(state: state, onDisk: onDisk)
         case .checkConstraint: outputs.checkConstraint()
         case .lookUpIdentity: outputs.lookUpIdentity()
         case .probeTemporal: outputs.probeTemporal()
         case .reachability: outputs.reachability()
         case .invariants: outputs.invariants()
         case .temporal: outputs.temporal()
-        case .admitted(let state): outputs.admitted(state: state)
+        case .admitted(let state, let onDisk): outputs.admitted(state: state, onDisk: onDisk)
         case .retained: outputs.retained()
         case .skipped: outputs.skipped()
         case .explored: outputs.verdict(verdict: temporalClaims ? .undecided(reason: .temporalClaimsUnchecked) : .holds)
