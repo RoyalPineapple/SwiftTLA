@@ -144,9 +144,9 @@ Checked
   Bounded: 2 customers at once
 ...
 Reached
-  Distinct states: 13782
-  Transitions: 37022
-  Depth: 48
+  Distinct states: 14986
+  Transitions: 38838
+  Depth: 41
 ```
 
 `everyBuzzerComesBack` held. In Chapter 3 it held because we promised that people come back. Here it holds because of what people do.
@@ -179,7 +179,7 @@ Now [run a lunch hour in the app](Sources/04/Service.swift). Ten people walk in 
 Ten customers: 10 ate a Reuben, 0 heard "86"
 ```
 
-The app picked the attention spans at random. The checker tried both. It is the same story as Chapter 3’s hundred lunches. In the app the van always got there in time. The checker found the lunch where it didn’t.
+The app picked the attention spans at random. The checker tried both. In this lunch the van always got there in time. The checker found the lunch where it didn’t.
 
 ---
 
