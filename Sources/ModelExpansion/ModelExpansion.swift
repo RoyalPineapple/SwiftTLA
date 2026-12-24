@@ -705,7 +705,9 @@ extension ModelExpansion {
     /// caller is not composed yet: a holder that awaits one is not a `_LinkedComposable`, so the composer never reads
     /// it here. Nil for a model with more than one process.
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> [String]? {
-        guard !Gate.hasMembers(model), checked.loadsFromStruct, let formal = checked.model
+        // A refinement target's machine is no system member (`MacroCompilation.isSystemMember`): it has no `_held*`.
+        guard !Gate.hasMembers(model), !ModelSourceCompiler.isParameterlessRefinementTarget(model), checked.loadsFromStruct,
+              let formal = checked.model
         else { return nil }
         func most(_ action: Model.Action) -> Int { Stmt.mostMessages(in: action.body).values.reduce(0, +) }
         // The machine keeps its process's position as `pc`; the export names it as the gate does.
