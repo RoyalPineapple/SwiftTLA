@@ -2029,10 +2029,6 @@ package struct ReplayControl {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -2058,6 +2054,50 @@ package struct ReplayControl {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validTraceCount", .assumption, holds: {
+                    $0.`validTraceCount`
+                }),
+            SwiftTLA._LinkedClaim("cursorCountsMatchedPrefix", .invariant, holds: {
+                    $0.`cursorCountsMatchedPrefix`
+                }),
+            SwiftTLA._LinkedClaim("dispatchFollowsPrecedingMatches", .invariant, holds: {
+                    $0.`dispatchFollowsPrecedingMatches`
+                }),
+            SwiftTLA._LinkedClaim("arrivalChecksFollowDispatch", .invariant, holds: {
+                    $0.`arrivalChecksFollowDispatch`
+                }),
+            SwiftTLA._LinkedClaim("acceptedChecksFollowTraceOrder", .invariant, holds: {
+                    $0.`acceptedChecksFollowTraceOrder`
+                }),
+            SwiftTLA._LinkedClaim("failureReasonsMatchObservations", .invariant, holds: {
+                    $0.`failureReasonsMatchObservations`
+                }),
+            SwiftTLA._LinkedClaim("approvalsRequireMatchingObservations", .invariant, holds: {
+                    $0.`approvalsRequireMatchingObservations`
+                }),
+            SwiftTLA._LinkedClaim("successMatchesWholeTrace", .invariant, holds: {
+                    $0.`successMatchesWholeTrace`
+                }),
+            SwiftTLA._LinkedClaim("branchFailurePrecedesDispatch", .invariant, holds: {
+                    $0.`branchFailurePrecedesDispatch`
+                }),
+            SwiftTLA._LinkedClaim("doneHasVerdict", .invariant, holds: {
+                    $0.`doneHasVerdict`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`verdict`), Swift.AnyHashable(self.`step`), Swift.AnyHashable(self.`dispatched`), Swift.AnyHashable(self.`matched`), Swift.AnyHashable(self.`shapesAccepted`), Swift.AnyHashable(self.`branchesAccepted`), Swift.AnyHashable(self.`configurationsAccepted`), Swift.AnyHashable(self.`observedAction`), Swift.AnyHashable(self.`observedBranchEvidence`), Swift.AnyHashable(self.`observedBranchMatch`), Swift.AnyHashable(self.`observedDispatch`), Swift.AnyHashable(self.`observedConfiguration`), Swift.AnyHashable(self.`observedSnapshot`), Swift.AnyHashable(self.`traceCount`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -2089,7 +2129,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("8920f11850462f0158a7176a010b3ddcff7ea223a2855d949204f7450c65efcb", _build, [])
+        return ("1b6fecf80efbea5cddbf25767eea0bbb655d50e0b4c687d135b4f0fb748bcee3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

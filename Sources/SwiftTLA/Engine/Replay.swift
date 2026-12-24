@@ -1193,14 +1193,6 @@ struct Replay {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("Replay", "941ba9c357f3c787")
     }
-
-    func _swiftTLAChecks_replay(trace: @autoclosure () -> Trace) throws {
-        try SwiftTLA._when(!replaying, "!replaying does not hold")
-    }
-
-    func _swiftTLAChecks_stepped(taken: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(replaying && step + 1 < path.count, "replaying && step + 1 < path.count does not hold")
-    }
 }
 
 extension Replay.State: SwiftTLA._AuthoredModelState {
