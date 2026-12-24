@@ -49,6 +49,13 @@ struct CheckMacroExpansionTests {
         #expect(expanded.ranges(of: child).count == 3)
     }
 
+    @Test("a configuration and copies are passed together to all three children")
+    func configurationAndCopies() throws {
+        let expanded = try expand(#"#check(Street.self, configuration: .init(menu: [.reuben]), copies: [\.customers: 2])"#)
+        let setup = #"{ try Street.Machine.initialMachines(configuration: .init(menu: [.reuben]), copies: ["customers": 2]) }"#
+        #expect(expanded.ranges(of: setup).count == 3)
+    }
+
     @Test("without maximumStates: the expansion passes defaultCheckStateLimit")
     func defaultLimit() throws {
         let expanded = try expand("#check(TicketOffice.self)")
