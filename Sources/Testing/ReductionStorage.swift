@@ -55,9 +55,9 @@ struct ReductionStorage: LinkedReductionStore {
         return Self(root: build.appendingPathComponent("swifttla/reductions", isDirectory: true))
     }
 
-    /// How long a reader waits for a key another checker holds before it goes on without the store, in microseconds.
+    /// How long a reader waits for a key another checker holds before it goes on without the store, by the clock.
     /// The store only saves work: a check is correct with or without it.
-    private static let lockWait: UInt64 = 10_000_000
+    private static let lockWait: Duration = .seconds(10)
     func digest(_ behavior: Data) -> String {
         SHA256.hash(data: behavior).map { String(format: "%02x", $0) }.joined()
     }
@@ -188,8 +188,11 @@ struct ReductionStorage: LinkedReductionStore {
         }
         // O_NONBLOCK governs open, not flock. A lock held by another
         // process must not prevent a cancelled check from leaving the wait.
+        // Measure the wait by the clock, not by adding up the sleeps asked for: on a busy machine each
+        // sleep can run far past its request, and the wait must stay bounded anyway.
         var delay: useconds_t = 250
-        var waited: UInt64 = 0
+        let clock = ContinuousClock()
+        let start = clock.now
         while flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
             let code = errno
             if Task.isCancelled {
@@ -201,12 +204,11 @@ struct ReductionStorage: LinkedReductionStore {
                 close(descriptor)
                 return -1
             }
-            guard waited < Self.lockWait else {
+            guard clock.now - start < Self.lockWait else {
                 close(descriptor)
                 return -1
             }
             usleep(delay)
-            waited += UInt64(delay)
             delay = min(delay * 2, 10_000)
         }
         return descriptor
