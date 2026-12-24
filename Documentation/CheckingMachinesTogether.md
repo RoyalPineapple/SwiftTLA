@@ -11,8 +11,8 @@ Tested copies of these models are in `Tests/SwiftTLATests/Semantics`
 (`WiredSystemFixtures.swift`, `NestedWiredModelFixtures.swift`,
 `OwnStateModelFixtures.swift`, `ProcessMemberModelFixtures.swift`,
 `LinkedMemberFixtures.swift`, `PendingDeliveriesAndIdleFixtures.swift` and
-`MemberCopiesFixtures.swift`), each with a `…Tests.swift` file beside it, and
-`Tests/CheckFixtures/ChildProcessCheckFixtures.swift`, checked in `Tests/TestingTests`.
+`MemberCopiesFixtures.swift`) and `Tests/CheckFixtures/ChildProcessCheckFixtures.swift`,
+each with a `…Tests.swift` file beside it.
 
 ## Owned and linked members
 
@@ -519,7 +519,7 @@ into the model that holds it, named after the member (`door_chime_receive`).
 A member's temporal claim is a property of the model that holds it, over the
 model's own runs and named after the member: the kitchen's
 `everyTicketIsCalled` is `kitchen_everyTicketIsCalled` in the till's module
-(`Tests/TestingTests/MemberTemporalFixtures.swift`).
+(`Tests/CheckFixtures/MemberTemporalFixtures.swift`).
 
 Copies of an owned member (`[MemberID<Light>: Light]`) are a function from the
 ids the model holds to each copy's record. The ids come from a constant set of
