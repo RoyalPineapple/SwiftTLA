@@ -72,7 +72,7 @@ struct ComposedShapeTests {
     func composedShape(_ shape: ComposedCase) async {
         let expected = shape.gap.map(ComposedOutcome.missing) ?? ComposedOutcome.matches
         let name: String = shape.name
-        await #expect(processExitsWith: .exitCode(expected), observing: [\.standardErrorContent]) { [name] in
+        await #expect(processExitsWith: .exitCode(expected), observing: [\.standardErrorContent]) { [name = name as String] in
             let code = try ComposedShapeTests.outcome(of: name)
             exit(code)
         }
