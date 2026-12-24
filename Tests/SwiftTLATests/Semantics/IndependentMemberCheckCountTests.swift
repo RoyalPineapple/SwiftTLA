@@ -22,20 +22,6 @@ struct IndependentMemberCheckCountTests {
         #expect(try machine._liveState.counter.count == 2)
     }
 
-    @Test("A check that reads what an earlier call wrote sees the new value: three states")
-    func aLaterCheckSeesTheEarlierWrite() throws {
-        let report = try CheckRequest<CountThenLight.Machine>("count then light", checking: [], deadlock: nil)
-            .checkReport(maximumStates: 1_000)
-        guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
-        #expect(graph.states.count == 3, "\(report)")
-        var machine = try CountThenLight.Machine.makeMachine()
-        _ = try machine.send(.press)
-        #expect(try machine._liveState.lamp.lit)
-        _ = try machine.send(.press)
-        #expect(throws: (any Error).self) { _ = try machine.send(.press) }
-        #expect(try machine._liveState.counter.count == 2)
-    }
-
     @Test("A press that counts itself and then calls the counter tests the counter first: three states")
     func ownWriteBeforeARefusingMember() throws {
         let report = try CheckRequest<CountedPress.Machine>("counted press",

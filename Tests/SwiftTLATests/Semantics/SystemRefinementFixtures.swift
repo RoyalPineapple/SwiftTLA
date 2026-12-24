@@ -68,9 +68,9 @@ struct ReorderedTicks {
     }
 
     @Outputs(of: \Self.ticker)
-    private mutating func tickerSaid(_ output: TickSource.Output) throws {
+    private mutating func tickerSaid(_ output: TickSource.Output) {
         switch output {
-        case .ticked: try tally.note()
+        case .ticked: tally.note()
         }
     }
 
