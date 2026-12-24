@@ -232,9 +232,10 @@ struct TarjanSplitter {
         (0..<path.count).allSatisfy { at in at == 0 || index[path[at - 1] - 1] < index[path[at] - 1] }
     }
 
-    /// When the splitter is waiting for a request, its last answer covers the last request.
+    /// When the splitter is waiting for a request, its last answer covers the last request, each state once.
     var answerCoversTheRequest: Bool {
-        asked || Set((1..<nodeCount + 1).filter { state in groups.contains { group in group.contains(state) } }) == nodes
+        asked || (Set((1..<nodeCount + 1).filter { state in groups.contains { group in group.contains(state) } }) == nodes
+            && groups.reduce(0) { total, group in total + group.count } == nodes.count)
     }
 
     struct State {
@@ -411,7 +412,7 @@ struct TarjanSplitter {
         public typealias Configuration = TarjanSplitter.Configuration
         public typealias Effects = TarjanSplitter.Effects
         fileprivate static var _configurationIdentity: String {
-            "64defbf7113070d11539585cb1823d319fb4d9321ff13a5d189b0c9125075230"
+            "e6cf5f5dffca03b8e96fb9798086dd0cac68f16d44c2374eba98af1129d70bdc"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
@@ -463,13 +464,13 @@ struct TarjanSplitter {
             [.stackHoldsOpenStates: .init(file: "TarjanSplitter.swift", line: 161, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
                 .groupsAreComponents: .init(file: "TarjanSplitter.swift", line: 169, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
                 .pathIsInDiscoveryOrder: .init(file: "TarjanSplitter.swift", line: 174, column: 5, endLine: 176, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                .answerCoversTheRequest: .init(file: "TarjanSplitter.swift", line: 179, column: 5, endLine: 181, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift")]
+                .answerCoversTheRequest: .init(file: "TarjanSplitter.swift", line: 179, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "TarjanSplitter"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "64defbf7113070d11539585cb1823d319fb4d9321ff13a5d189b0c9125075230"
+            "e6cf5f5dffca03b8e96fb9798086dd0cac68f16d44c2374eba98af1129d70bdc"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -1927,7 +1928,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("440569487721f37bd417ceae196123691b449ca505c66a6a3176508bd5fcb304", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9a18963a6eee28df64d38d7d21cfc9f609b37984ebba97b86f709c338f8fb39b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1944,18 +1945,18 @@ struct TarjanSplitter {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TarjanSplitter.swift:TarjanSplitter:9068d9812714c4f9")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TarjanSplitter.swift:TarjanSplitter:837174c7ad8349b8")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["TarjanSplitter.swift:TarjanSplitter:9068d9812714c4f9"]
+        return records["TarjanSplitter.swift:TarjanSplitter:837174c7ad8349b8"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("TarjanSplitter", "9068d9812714c4f9")
+        ("TarjanSplitter", "837174c7ad8349b8")
     }
 
     func _swiftTLAChecks_split(_ nodes: @autoclosure () -> Set<Int>) throws {

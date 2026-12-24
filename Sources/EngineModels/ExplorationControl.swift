@@ -38,7 +38,7 @@ import SwiftTLAMacros
 /// ## What the invariants check
 ///
 /// The invariants check the ordering of source and level boundaries and the state budget. They also check that a visiting source belongs to a nonempty active level.
-/// A state-limit outcome requires a full budget. A no-initial-states outcome requires zero admissions. An exhausted result requires that no source remains pending.
+/// A state-limit outcome requires a full budget. A no-initial-states outcome requires zero admissions and no recorded failure: a failure in an initial state is the result instead. An exhausted result requires that no source remains pending.
 /// `exhaustedMeansNoRecordedFailure` distinguishes normal exhaustion from an earlier evaluation failure. The terminal state cannot have an active source.
 /// With `@Fair`, `terminates` requires that every run of the bounded control model eventually ends. The driver supplies every external observation.
 @Fair
@@ -107,7 +107,7 @@ struct ExplorationControl {
     }
 
     @Action mutating func noInitialStates() throws {
-        try #when(phase == .admitting && discovered == 0)
+        try #when(phase == .admitting && discovered == 0 && !failureRecorded)
         phase = .done
         outcome = .noInitialStates
     }
@@ -218,7 +218,7 @@ struct ExplorationControl {
     }
 
     @Invariant var initialAbsenceHasNoAdmissions: Bool {
-        outcome != .noInitialStates || (discovered == 0 && head == 0 && level == 0)
+        outcome != .noInitialStates || (discovered == 0 && head == 0 && level == 0 && !failureRecorded)
     }
 
     @Invariant var stateLimitRequiresFullBudget: Bool {

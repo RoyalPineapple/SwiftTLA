@@ -18,7 +18,7 @@ private func show(_ name: String, _ report: CheckReport) {
 }
 
 @Test func customer151() async throws {
-    show("oversold", try await #check(SoldOutDeli.self, failing: \.enoughSandwiches))
+    show("oversold", try await #check(SoldOutDeli.self, claims: \.enoughSandwiches, failing: \.enoughSandwiches))
 }
 
 @Test func chapterOneEndless() async throws {
