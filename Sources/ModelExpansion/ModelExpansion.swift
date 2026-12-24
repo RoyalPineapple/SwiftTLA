@@ -7,6 +7,8 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftTLACompiler
 import enum SwiftTLAGateCore.Gate
+import struct SwiftTLACheckedModel.Model
+import enum SwiftTLACheckedModel.Stmt
 
 /// The default linked declarations shared by built-in and author-defined model plugins.
 public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary.linked }
@@ -278,7 +280,11 @@ extension ModelExpansion {
             }
         }
         return try compiledMembers(model: declaration, declaration: declaration, includeSurface: includeSurface, checked: checked,
-            in: context) { try SwiftBackend.members(for: $0) }
+            in: context) { compiled in
+            // The one model protocol's members, when the extension macro gives the conformance for the same answer.
+            let linked = checked.flatMap { singleLinkedMembers(of: declaration, checked: $0) }?.map { DeclSyntax(stringLiteral: $0) }
+            return try SwiftBackend.members(for: compiled) + (linked ?? [])
+        }
     }
 
     /// Names each member's model's `_SwiftTLAHoldable`, so that Swift refuses, at the holder, a member that makes service
@@ -661,10 +667,81 @@ extension ModelExpansion {
         guard checked.diagnostics.isEmpty else { return [] }
         let storage = Gate.NativeStorage(model, checked: checked)
         guard storage.hasMachine else { return [] }
-        let extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
+        var extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
+        // The member macro writes the protocol's members for the same answer (`singleLinkedMembers`).
+        if linkedModel, singleLinkedMembers(of: model, checked: checked) != nil {
+            extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel {}"))
+        }
         guard conforming else { return extensions }
         let member = systemMember && !ModelSourceCompiler.isParameterlessRefinementTarget(model) ? ", SwiftTLA.SystemMemberModel" : ""
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition\(raw: member) {}")] + extensions
+    }
+
+    /// The one model protocol (`_LinkedModel`) on a model without members: its inputs are its machine's actions, its
+    /// turns its process turns, numbered as the machine numbers them (`_heldTurns`), and what it says is its own
+    /// `@Outputs` enum, all on its one link, to its holder. Each step is the author's method on the struct, as the one
+    /// runtime takes it (`_heldTake`, `_heldApply`). The most each step says is the gate's count of its sends
+    /// (`Stmt.mostMessages`), so the checker and the actors wait for the same room. Nil for a model this does not cover
+    /// yet: one whose actions return a value to an awaiting caller, or with more than one process.
+    static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> [String]? {
+        guard !Gate.hasMembers(model), checked.diagnostics.isEmpty, let formal = checked.model, checked.processes.count <= 1,
+              checked.processes.allSatisfy({ $0.family == nil }), !formal.actions.contains(where: { $0.result != nil })
+        else { return nil }
+        func most(_ action: Model.Action) -> Int { Stmt.mostMessages(in: action.body).values.reduce(0, +) }
+        let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
+        let stepNames = Set(turns.map(\.name.unescapedSwift))
+        let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
+        let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
+        let turnSends = turns.enumerated().map { "case \($0.offset + 1): SwiftTLA.LinkSlots([\(most($0.element))])" }
+        let says = declaresOutputs(model)
+        let said = says ? """
+            public var _said: [_Said] {
+                get { _swiftTLAOutputs._said }
+                set { _swiftTLAOutputs._said = newValue }
+            }
+            """ : """
+            public var _said: [_Said] {
+                get { [] }
+                // A model without an `@Outputs` enum says nothing.
+                set {}
+            }
+            """
+        return [
+            "public typealias _Input = Machine.Action",
+            "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
+            "public typealias _Said = \(says ? "Output" : "Never")",
+            "public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType { false }",
+            said,
+            """
+            public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+                for _turn in Machine._heldTurns { try _visit(_turn) }
+            }
+            """,
+            """
+            public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+                switch _turn {
+                \((turnSends + ["default: SwiftTLA.LinkSlots([0])"]).joined(separator: "\n"))
+                }
+            }
+            """,
+            """
+            public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+                \(inputSends.joined(separator: "\n"))
+                return SwiftTLA.LinkSlots([0])
+            }
+            """,
+            "public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType { \(says ? "0" : "") }",
+            """
+            public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                Machine._heldTake(_turn, on: &self)
+            }
+            """,
+            """
+            public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                Machine._heldApply(_input, on: &self)
+            }
+            """
+        ]
     }
 
     /// Whether the model declares its own `@Outputs` enum.
