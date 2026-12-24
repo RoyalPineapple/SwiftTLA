@@ -861,6 +861,32 @@ struct CallRouting {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CallRouting) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .askFirst = _input {
+                try SwiftTLA._authoredStep(_model.`askFirst`())
+                return true
+            }
+            if case .askSecond = _input {
+                try SwiftTLA._authoredStep(_model.`askSecond`())
+                return true
+            }
+            if case .serve = _input {
+                try SwiftTLA._authoredStep(_model.`serve`())
+                return true
+            }
+            if case .replace = _input {
+                try SwiftTLA._authoredStep(_model.`replace`())
+                return true
+            }
+            if case .deliver = _input {
+                try SwiftTLA._authoredStep(_model.`deliver`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1413,7 +1439,54 @@ struct CallRouting {
                 try _models.stored(2, as: CallSlot.Machine.self, _model.`_second`)]
         }
 
-
+        @_documentation(visibility: internal)
+        public static let _direct: SwiftTLA.DirectRun<Self>? = SwiftTLA.DirectRun(
+        ownAction: { _action in
+            switch _action {
+            case .`_input_askFirst`(let _own):
+                return _own
+            case .`_input_askSecond`(let _own):
+                return _own
+            case .`_input_serve`(let _own):
+                return _own
+            case .`_input_replace`(let _own):
+                return _own
+            case .`_input_deliver`(let _own):
+                return _own
+            default:
+                return nil
+            }
+        },
+        perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            switch _action {
+            case .`askFirst`:
+                try perform(_action, on: &_model)
+                return true
+            case .`askSecond`:
+                try perform(_action, on: &_model)
+                return true
+            case .`serve`:
+                try perform(_action, on: &_model)
+                return true
+            case .`replace`:
+                try perform(_action, on: &_model)
+                return true
+            case .`deliver`:
+                try perform(_action, on: &_model)
+                return true
+            }
+        },
+        turn: { (_box: SwiftTLA.TLAValue.IntegerLiteralType, _number: SwiftTLA.TLAValue.IntegerLiteralType, _model: inout Model)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            switch _box {
+            case 1:
+                return try CallSlot.Machine._authoredTurn(_number, on: &_model.`first`)
+            case 2:
+                return try CallSlot.Machine._authoredTurn(_number, on: &_model.`second`)
+            default:
+                return nil
+            }
+        })
         // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
     @_documentation(visibility: internal)
         public static func _authoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Model)
@@ -1509,10 +1582,36 @@ struct CallRouting {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.apply(_input, on: &self) else {
-            return false
+            // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
+        let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .`_input_askFirst`(let _own) = _input {
+                try _SwiftTLASystem.perform(_own, on: &self)
+                return true
+            }
+            if case .`_input_askSecond`(let _own) = _input {
+                try _SwiftTLASystem.perform(_own, on: &self)
+                return true
+            }
+            if case .`_input_serve`(let _own) = _input {
+                try _SwiftTLASystem.perform(_own, on: &self)
+                return true
+            }
+            if case .`_input_replace`(let _own) = _input {
+                try _SwiftTLASystem.perform(_own, on: &self)
+                return true
+            }
+            if case .`_input_deliver`(let _own) = _input {
+                try _SwiftTLASystem.perform(_own, on: &self)
+                return true
+            }
+            return nil
         }
+        if let _ran {
+                return _ran
+            }
+        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.apply(_input, on: &self) else {
+                return false
+            }
         _said.append(contentsOf: _outputs)
         return true
     }
@@ -1592,7 +1691,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("82d891f981d20bd908cc198b69bb2890990424ff8021cbbed89a1c3924551a3e", _build, [CallSlot.self, CallSlot.self])
+        return ("b6c9ab689cbf4a054d01c400eaf4e5187146f92b287e46934db511ce4ce00b60", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

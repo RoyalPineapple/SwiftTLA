@@ -935,6 +935,20 @@ struct ClaimResolution {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ClaimResolution) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .start(let _0, let _1) = _input {
+                try SwiftTLA._authoredStep(_model.`start`(violations: _0, goals: _1))
+                return true
+            }
+            if case .resolve(let _0, let _1) = _input {
+                try SwiftTLA._authoredStep(_model.`resolve`(reached: _0, failed: _1))
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1032,7 +1046,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("72fc6ce916543dfb4477f059e91ed42ffd822d077a7dd458cc4253257ae2395d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("404f859544adc521380c8ebdb70e501a3607e5e4e77e49b56f3f7e67875f12ce", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
