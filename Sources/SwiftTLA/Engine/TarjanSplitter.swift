@@ -513,14 +513,14 @@ struct TarjanSplitter {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "path")!, value: try TarjanSplitter.Machine._nativeFormalValue0(state.path)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, value: try TarjanSplitter.Machine._nativeFormalValue2(state.groups))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1568,8 +1568,8 @@ struct TarjanSplitter {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2169,7 +2169,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("6b05d6026dad0397bb9cd24ecbd2dfb5a91fafb95aaf9fe553fc630f3a3ccbfd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1a871de292f02ca0b3133209f3db8aa4aa353d11c767e9b6b2f5e5e0efb84183", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

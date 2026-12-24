@@ -223,14 +223,14 @@ struct ClaimResolution {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stopOnReachability")!, value: SwiftTLA.TLAValue.bool(state.stopOnReachability)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pending")!, value: SwiftTLA.TLAValue.bool(state.pending))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: SwiftTLA.EmptyModelConfiguration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+            try Self.makeMachine(state)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -737,8 +737,8 @@ struct ClaimResolution {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1032,7 +1032,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("4bd4174a61e92145f4bfd7b472d014073ca13370c318011f006a53141af6de92", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("f9b71d74992c1aef02d6bc7ea57d8c9a7b0b0d7319e2fc70f4a21e193699f8d3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

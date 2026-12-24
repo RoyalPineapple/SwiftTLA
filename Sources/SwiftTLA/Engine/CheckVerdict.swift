@@ -691,14 +691,14 @@ package struct CheckVerdict {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "summary")!, value: try CheckVerdict.Machine._nativeFormalValue4(state.summary)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "report")!, value: try CheckVerdict.Machine._nativeFormalValue5(state.report))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1477,8 +1477,8 @@ package struct CheckVerdict {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2120,7 +2120,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("6bfb14777bde5bc7166b15f300267b46c008a06a0aa39c7df02b5f6ef94ec701", _build, [])
+        return ("653172527aaf6ecfb529be863726cbad627a45becd81d43be11557783810daf8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

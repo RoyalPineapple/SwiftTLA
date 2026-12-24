@@ -555,14 +555,14 @@ package struct PostOrderClosure {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "copied")!, value: SwiftTLA._nativeFormalInt(state.copied)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.cycle))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1655,8 +1655,8 @@ package struct PostOrderClosure {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2090,7 +2090,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("d24e225cf17a6404e71c026d7eae879b9ae4cc91253363eca9bf602a782147ab", _build, [])
+        return ("6b10f1449e83bb3363b41fa3e9cc70961766931fae2b06a17b846b28d7209f33", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -208,14 +208,14 @@ struct LevelCompletion {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edges")!, value: SwiftTLA._nativeFormalInt(state.edges)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "limited")!, value: SwiftTLA.TLAValue.bool(state.limited))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: SwiftTLA.EmptyModelConfiguration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+            try Self.makeMachine(state)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -896,8 +896,8 @@ struct LevelCompletion {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1364,7 +1364,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("5280906af3112acf3aee33d014d3c8c237681c5087d196e29a3109e40f6c549b", _build, [])
+        return ("de19a67ec968a88dfa5570bfefb39d575a097b7dce897ef98f575a800b73a499", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -535,14 +535,14 @@ package struct ReplayControl {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedConfiguration")!, value: SwiftTLA.TLAValue.bool(state.observedConfiguration)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedSnapshot")!, value: SwiftTLA.TLAValue.bool(state.observedSnapshot))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1417,8 +1417,8 @@ package struct ReplayControl {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2089,7 +2089,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("8920f11850462f0158a7176a010b3ddcff7ea223a2855d949204f7450c65efcb", _build, [])
+        return ("bed60c1ae06995ad924f016ffd8e1586c8eac89508071b6c7794fadb9839a2ca", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

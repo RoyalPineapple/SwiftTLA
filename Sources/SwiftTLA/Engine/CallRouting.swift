@@ -177,14 +177,14 @@ struct CallRouting {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "winner")!, value: SwiftTLA._nativeFormalInt(state.winner)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "replaced")!, value: SwiftTLA.TLAValue.bool(state.replaced))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: SwiftTLA.EmptyModelConfiguration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+            try Self.makeMachine(state)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -755,8 +755,8 @@ struct CallRouting {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1583,7 +1583,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("fae13682f7948b4f0565fa19316f400463230e5de80a63737369a5d9cc972c57", _build, [CallSlot.self, CallSlot.self])
+        return ("2c037c24e66cc3d50bf9f0c33b9880ade03ca7670ffd7002b8512f8a64312651", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

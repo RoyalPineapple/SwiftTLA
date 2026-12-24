@@ -32,8 +32,7 @@ struct ExplorationDriverProbe: StateMachine {
     func initialCheckingRegisters() throws {}
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>] { [:] }
-    func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>) throws
-        -> [Property: RefinementFailure<Snapshot, Action>] { [:] }
+    func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
 
     func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
         snapshot == .outside && checking.contains(.allowed) ? [.allowed] : []

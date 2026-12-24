@@ -132,8 +132,7 @@ private struct CollidingFingerprintMachine: GeneratedModelMachine {
             return (name: scope.name, isStrong: scope.isStrong, matches: scope.matches, changes: changes)
         }
     }
-    func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>) throws
-        -> [Property: RefinementFailure<Snapshot, Action>] { [:] }
+    func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func successors() throws -> [(action: Action, machine: Self)] {
         try generated.successors().map { ($0.action, Self(generated: $0.machine)) }
     }

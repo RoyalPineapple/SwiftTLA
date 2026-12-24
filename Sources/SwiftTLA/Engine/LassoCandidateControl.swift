@@ -498,14 +498,14 @@ package struct LassoCandidateControl {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "continuationAnswered")!, value: SwiftTLA.TLAValue.bool(state.continuationAnswered)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "successfulAnswers")!, value: SwiftTLA._nativeFormalInt(state.successfulAnswers))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1357,8 +1357,8 @@ package struct LassoCandidateControl {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1925,7 +1925,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("2f27b3458635dbca0dcfe5d553c78ad9efcc8b2a4016502b6df0ac631b030057", _build, [])
+        return ("b137cd991fbfce3bbb6351f686ba133e6f974ce9eb666bddcfe6b8126e756066", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

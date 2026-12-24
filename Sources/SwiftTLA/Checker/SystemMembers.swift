@@ -1554,8 +1554,7 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
         case temporal(@Sendable (Spec.Model) throws -> TemporalProperty)
         /// One formula for each id. The model gives the ids, as a report shows them, and they never change.
         case temporalPerId(@Sendable (Spec.Model) throws -> [(id: String, formula: @Sendable (Spec.Model) throws -> TemporalProperty)])
-        case refinement(swiftName: String, @Sendable (SystemMachine<Spec>, inout ReachabilityGraph<SystemMachine<Spec>>) throws
-            -> RefinementFailure<SystemSnapshot, Spec.Action>?)
+        case refinement(swiftName: String, @Sendable (SystemMachine<Spec>, any _RefinementVisitor<SystemMachine<Spec>>) throws -> Void)
     }
 
     let property: Spec.Property
