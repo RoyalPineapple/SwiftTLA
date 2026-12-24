@@ -6694,7 +6694,7 @@
       "path": "specifications/SimplifiedFastPaxos",
       "name": "Simplified Fast Paxos",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "FastPaxos.cfg is ported as Sources/UpstreamPorts/SimplifiedFastPaxos/FastPaxos.swift (case simplifiedfastpaxos-fastpaxos). Upstream publishes 25,617 states under SYMMETRY PaxosSymmetry. The hosted comparison runs with symmetry off: 3,043,684 states, exact against generated and upstream TLC (run 51464690177 on af204276). Module dispositions and legacy cleanup remain open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
