@@ -136,22 +136,25 @@ private struct ComposedRun<Machine: StateMachine> {
     var levels: [Int] = []
     var edges = 0
     var sends = 0
-    var verdict: Output?
+    var verdict: String?
     var trace: [Machine.Snapshot] = []
     var violated: [Machine.Property] = []
 
     init(_ initial: [Machine], properties: Set<Machine.Property>, budget: Int, checkDeadlock: Bool) throws {
-        var checker = try SwiftTLA.Checker.Machine.makeMachine(configuration: .init(budget: budget))
+        let temporalClaims = !(try initial.first?.temporalProperties(checking: properties).isEmpty ?? true)
+        var checker = try SwiftTLA.Checker.Machine.makeMachine(configuration: .init(budget: budget,
+                                                                                    temporalClaims: temporalClaims))
         var pending: [Output] = []
         var arrivals: [Machine] = []
         var current: Machine?
         var level = 1
         var expanding = 0
         var lastViolation: [Machine.Property] = []
+        var stuck = false
         // DIRECT=1 drives the author's struct in place (`_LinkedModel`), as an actor of the one runtime would: apply
         // the input, then take turns until none runs. Otherwise every send goes through the generated machine.
         let direct = ProcessInfo.processInfo.environment["DIRECT"] != nil
-        var model = SwiftTLA.Checker(budget: budget)
+        var model = SwiftTLA.Checker(budget: budget, temporalClaims: temporalClaims)
         func send(_ action: SwiftTLA.Checker.Machine.Action) throws {
             sends += 1
             guard direct else { return pending += try checker.send(action) }
@@ -185,8 +188,10 @@ private struct ComposedRun<Machine: StateMachine> {
                     try send(.initialsDone)
                 } else {
                     let source = stored[expanding - 1]
-                    try send(.expanded(stopped: checkDeadlock && (try source.successors().isEmpty)
-                        && (try source._isStopped(hasSuccessor: false))))
+                    let moves = try source.successors().isEmpty
+                    let stopped = try source._isStopped(hasSuccessor: false)
+                    stuck = checkDeadlock && moves && stopped
+                    try send(.expanded(stopped: stuck))
                 }
             } else {
                 current = arrivals.removeFirst()
@@ -235,15 +240,17 @@ private struct ComposedRun<Machine: StateMachine> {
                 try send(.stepped(taken: try stored[from.number - 1].successors().contains {
                     $0.machine.snapshot == target
                 }))
-            case .broken(let found), .goal(let found):
-                verdict = output
+            case .verdict(.broken(let found)) where stuck:
+                verdict = "deadlock"
+                trace = found.path.map { stored[$0 - 1].snapshot }
+            case .verdict(.broken(let found)):
+                verdict = "broken"
                 trace = found.path.map { stored[$0 - 1].snapshot } + [current!.snapshot]
                 violated = lastViolation
-            case .deadlock(let found):
-                verdict = output
-                trace = found.path.map { stored[$0 - 1].snapshot }
-            case .holds, .undecided, .noInitialStates, .checkerBug:
-                verdict = output
+            case .verdict(.holds): verdict = "holds"
+            case .verdict(.undecided): verdict = "undecided"
+            case .noInitialStates: verdict = "no initial states"
+            case .checkerBug: verdict = "checker bug"
             }
         }
     }
@@ -299,16 +306,7 @@ private func composedCheck<Machine: StateMachine>(_ machines: [Machine], checkin
     let run = try ComposedRun(machines, properties: checking.properties, budget: budget,
                               checkDeadlock: checking.checkDeadlock)
     var found = Finding(kind: "no verdict", states: run.stored.count, edges: run.edges)
-    switch run.verdict {
-    case .holds: found.kind = "holds"
-    case .broken: found.kind = "broken"
-    case .deadlock: found.kind = "deadlock"
-    case .goal: found.kind = "goal"
-    case .undecided: found.kind = "undecided"
-    case .noInitialStates: found.kind = "no initial states"
-    case .checkerBug: found.kind = "checker bug"
-    default: break
-    }
+    if let verdict = run.verdict { found.kind = verdict }
     found.sends = run.sends
     found.violated = run.violated.map { "\($0)" }.sorted()
     found.trace = run.trace.map { "\($0)" }

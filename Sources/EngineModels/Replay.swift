@@ -13,8 +13,7 @@ struct Replay {
         case diverged(at: Int)
     }
 
-    // swiftlint:disable:next redundant_type_annotation
-    private(set) var trace: Trace = Trace(path: [], loop: [])
+    private(set) var trace = Trace(path: [], loop: [])
     /// The states in run order: the path, then the loop and back to its first state.
     private(set) var path: [Int] = []
     /// Moves confirmed so far; the next question is about `path[step]` to `path[step + 1]`.

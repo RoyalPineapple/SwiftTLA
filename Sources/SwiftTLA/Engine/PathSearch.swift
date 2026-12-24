@@ -133,8 +133,7 @@ struct PathSearch {
     }
 
     private(set) var phase: Phase = .idle
-    // swiftlint:disable:next redundant_type_annotation
-    private(set) var graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
     /// The `from` states, in number order.
     private(set) var from: [Int] = []
     private(set) var to: [Bool] = []
@@ -252,7 +251,7 @@ struct PathSearch {
 
     struct State {
         var phase: Phase = .idle
-        var graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+        var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
         var from: [Int] = []
         var to: [Bool] = []
         var within: [Bool] = []
@@ -410,13 +409,13 @@ struct PathSearch {
             return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.pathFollowsMoves: .init(file: "PathSearch.swift", line: 131, column: 5, endLine: 133, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
+            [.pathFollowsMoves: .init(file: "PathSearch.swift", line: 130, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "PathSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "95b1858375d32ef1eaf9adf8ea8db8f647a613db60f26ddcf14ce0171ad90321"
+            "3686ba1f9aa1cd46b506b0c6a4a61f00bf425c0125f7de83494184140fff5143"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -577,11 +576,11 @@ struct PathSearch {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["find": .init(file: "PathSearch.swift", line: 40, column: 5, endLine: 56, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
-                "scan": .init(file: "PathSearch.swift", line: 100, column: 5, endLine: 112, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
-                "start": .init(file: "PathSearch.swift", line: 69, column: 5, endLine: 83, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
-                "take": .init(file: "PathSearch.swift", line: 86, column: 5, endLine: 96, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
-                "write": .init(file: "PathSearch.swift", line: 115, column: 5, endLine: 128, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
+            ["find": .init(file: "PathSearch.swift", line: 39, column: 5, endLine: 55, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+                "scan": .init(file: "PathSearch.swift", line: 99, column: 5, endLine: 111, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+                "start": .init(file: "PathSearch.swift", line: 68, column: 5, endLine: 82, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+                "take": .init(file: "PathSearch.swift", line: 85, column: 5, endLine: 95, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+                "write": .init(file: "PathSearch.swift", line: 114, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -1590,7 +1589,7 @@ struct PathSearch {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: PathSearch) throws -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: [], _value_pc_15: _execution._value_pc_15))
+            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: [], _value_pc_15: Self._authoredLocation(_model._swiftTLAPosition)))
         }
         @_documentation(visibility: internal)
         public func _heldLoaded() throws -> PathSearch {
@@ -1891,7 +1890,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("20b1ca11e8cbc469ec2b9c059d2f3860e64c702842885f26020bb15e695ea258", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e5cb64f2f27378983d811669b5e6d0566a289d36072457f87c402aff26a5771c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1908,18 +1907,18 @@ struct PathSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("PathSearch.swift:PathSearch:5058002dc643c32")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("PathSearch.swift:PathSearch:adb232d098120475")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["PathSearch.swift:PathSearch:5058002dc643c32"]
+        return records["PathSearch.swift:PathSearch:adb232d098120475"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("PathSearch", "5058002dc643c32")
+        ("PathSearch", "adb232d098120475")
     }
 
     func _swiftTLAChecks_find(graph: @autoclosure () -> StateGraph, from: @autoclosure () -> StateSet, to: @autoclosure () -> StateSet, within: @autoclosure () -> StateSet) throws {

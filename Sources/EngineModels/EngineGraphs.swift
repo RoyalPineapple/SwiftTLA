@@ -52,6 +52,8 @@ package struct Fairness: Hashable, Sendable {
 @TLAShared
 package enum Reason: String, CaseIterable, Hashable, Sendable {
     case stateLimit, statesExcluded, searchStopped
+    /// The model has temporal claims, and this check does not decide them yet.
+    case temporalClaimsUnchecked
 }
 
 /// What a check says about one claim. A broken claim carries a trace the author's code has replayed.

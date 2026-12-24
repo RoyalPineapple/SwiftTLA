@@ -80,8 +80,10 @@ package struct Fairness: Hashable, Sendable {
 /// Why a check could not decide a claim.
 package enum Reason: String, CaseIterable, Hashable, Sendable {
     case stateLimit, statesExcluded, searchStopped
+    /// The model has temporal claims, and this check does not decide them yet.
+    case temporalClaimsUnchecked
 
-    package static let _tlaSource: Swift.String = "enum Reason: String, CaseIterable, Hashable, Sendable {\n    case stateLimit, statesExcluded, searchStopped\n}"
+    package static let _tlaSource: Swift.String = "enum Reason: String, CaseIterable, Hashable, Sendable {\n    case stateLimit, statesExcluded, searchStopped\n    case temporalClaimsUnchecked\n}"
 
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
@@ -91,6 +93,8 @@ package enum Reason: String, CaseIterable, Hashable, Sendable {
             return 1
         case .searchStopped:
             return 2
+        case .temporalClaimsUnchecked:
+            return 3
         }
     }
 
@@ -111,7 +115,7 @@ package enum Reason: String, CaseIterable, Hashable, Sendable {
     }
 
     private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-        SwiftTLA._FormalHash.inputs(of: [.stateLimit, .statesExcluded, .searchStopped] as [Self])
+        SwiftTLA._FormalHash.inputs(of: [.stateLimit, .statesExcluded, .searchStopped, .temporalClaimsUnchecked] as [Self])
 
     public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
@@ -122,7 +126,7 @@ package enum Reason: String, CaseIterable, Hashable, Sendable {
     }
 
     public static var finiteValues: [Self] {
-        [.stateLimit, .statesExcluded, .searchStopped]
+        [.stateLimit, .statesExcluded, .searchStopped, .temporalClaimsUnchecked]
     }
 }
 
@@ -133,6 +137,16 @@ package enum Verdict: Hashable, Sendable {
     case undecided(reason: Reason)
 
     package static let _tlaSource: Swift.String = "enum Verdict: Hashable, Sendable {\n    case holds\n    case broken(trace: Trace)\n    case undecided(reason: Reason)\n}"
+
+    @_disfavoredOverload
+    package static func `broken`(`trace` _payload0: some SwiftTLA.TypedExpression<Trace>) -> SwiftTLA.Expr<Self> {
+        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("broken"))), .init(name: "trace", value: _payload0.stateExpr)])))
+    }
+
+    @_disfavoredOverload
+    package static func `undecided`(`reason` _payload0: some SwiftTLA.TypedExpression<Reason>) -> SwiftTLA.Expr<Self> {
+        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("undecided"))), .init(name: "reason", value: _payload0.stateExpr)])))
+    }
 }
 
 /// A finite graph whose nodes are numbered from one, as the engine models number them.
@@ -252,6 +266,9 @@ extension StateID: SwiftTLA._GeneratedRecordValue {
     }
 }
 
+extension StateID: SwiftTLA.TLAValueType {
+}
+
 extension StateID: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "StateID"
@@ -308,6 +325,9 @@ extension StateSet: SwiftTLA._GeneratedRecordValue {
     package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         hasher.combine(`members`)
     }
+}
+
+extension StateSet: SwiftTLA.TLAValueType {
 }
 
 extension StateSet: SwiftTLA.TLALinked {
@@ -389,6 +409,9 @@ extension StateGraph: SwiftTLA._GeneratedRecordValue {
     }
 }
 
+extension StateGraph: SwiftTLA.TLAValueType {
+}
+
 extension StateGraph: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "StateGraph"
@@ -445,6 +468,9 @@ extension ClaimID: SwiftTLA._GeneratedRecordValue {
     package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         hasher.combine(`number`)
     }
+}
+
+extension ClaimID: SwiftTLA.TLAValueType {
 }
 
 extension ClaimID: SwiftTLA.TLALinked {
@@ -510,6 +536,9 @@ extension Trace: SwiftTLA._GeneratedRecordValue {
         hasher.combine(`path`)
     hasher.combine(`loop`)
     }
+}
+
+extension Trace: SwiftTLA.TLAValueType {
 }
 
 extension Trace: SwiftTLA.TLALinked {
@@ -584,6 +613,9 @@ extension Fairness: SwiftTLA._GeneratedRecordValue {
     }
 }
 
+extension Fairness: SwiftTLA.TLAValueType {
+}
+
 extension Fairness: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "Fairness"
@@ -596,12 +628,74 @@ extension Fairness: SwiftTLA.TLALinked {
 extension Reason: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension Reason: SwiftTLA.TLAValueType {
+}
+
 extension Reason: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "Reason"
     }
     package static var tlaLinkage: SwiftTLA.TLALinkage {
         .source(_tlaSource)
+    }
+}
+
+extension Verdict: SwiftTLA.TLAValueType {
+    package static var defaultValue: Self {
+        .holds
+    }
+    package var tlaValue: SwiftTLA.TLAValue {
+        switch self {
+        case .holds:
+            return .record(SwiftTLA.TLARecord([.init("tag", .string("holds"))]))
+        case .broken(let _payload0):
+            return .record(SwiftTLA.TLARecord([.init("tag", .string("broken")), .init("trace", _payload0.tlaValue)]))
+        case .undecided(let _payload0):
+            return .record(SwiftTLA.TLARecord([.init("tag", .string("undecided")), .init("reason", _payload0.tlaValue)]))
+        }
+    }
+    package init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue, let rawTag = record.value(named: "tag"),
+              case .string(let tag) = rawTag else {
+            return nil
+        }
+        switch tag {
+        case "holds":
+            guard record.fields.count == 1 else {
+                return nil
+            }
+            self = .holds
+        case "broken":
+            guard record.fields.count == 2 else {
+        return nil
+    }
+            func decode<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self? {
+                guard let raw0 = record.value(named: "trace"), let payload0 = P0(formalValue: raw0) else {
+            return nil
+        }
+                return make(payload0)
+            }
+            guard let value = decode(Self.broken(trace:)) else {
+        return nil
+    }
+            self = value
+        case "undecided":
+            guard record.fields.count == 2 else {
+        return nil
+    }
+            func decode<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self? {
+                guard let raw0 = record.value(named: "reason"), let payload0 = P0(formalValue: raw0) else {
+            return nil
+        }
+                return make(payload0)
+            }
+            guard let value = decode(Self.undecided(reason:)) else {
+        return nil
+    }
+            self = value
+        default:
+            return nil
+        }
     }
 }
 

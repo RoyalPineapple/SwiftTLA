@@ -6,7 +6,8 @@ import SwiftTLAMacros
 /// Out loud: explore every state the model can reach. If a state breaks a safety claim, find the shortest path to
 /// it, have the author's code replay it, and report it. A path that does not replay is a bug in the checker.
 ///
-/// [dent] Liveness (FairLoopSearch) is not wired yet.
+/// A model with temporal claims is undecided unless a safety claim breaks: liveness (FairLoopSearch) is not wired
+/// yet [dent], and nothing may say "holds" beyond what was checked.
 @TLAModel
 struct Checker {
     @Outputs enum Output: Hashable, Sendable {
@@ -18,34 +19,25 @@ struct Checker {
         case retained, skipped
         /// Replay's question: does the author's model take this move?
         case confirm(from: StateID, to: StateID)
-        /// The safety verdict. A broken claim's or a goal's trace ends at the state before the arrival that broke it,
-        /// and is empty when an initial arrival did.
-        /// [dent] Three cases for `Verdict` until a shared enum with payloads is a value.
-        case holds
-        case broken(trace: Trace)
-        case undecided(reason: Reason)
-        case deadlock(trace: Trace)
-        case goal(trace: Trace)
+        /// The verdict. A broken claim's trace ends at the state before the arrival that broke it (at the stuck state
+        /// for a deadlock), and is empty when an initial arrival broke it. The outer edge knows which claim it answered.
+        case verdict(verdict: Verdict)
         case noInitialStates
         /// The checker contradicted itself: a path it found does not exist, or the author's code does not take it.
         case checkerBug
     }
 
-    enum Finding: String, CaseIterable, Sendable {
-        case none, broken, deadlock, goal
-    }
-
     let budget: Int
+    /// Whether the model has temporal claims, which this check does not decide yet.
+    let temporalClaims: Bool
 
     @Owned private(set) var explore: Explore
     @Owned private(set) var paths = PathSearch()
     @Owned private(set) var replay = Replay()
 
-    /// What the path being searched for and replayed shows.
-    private(set) var finding: Finding = .none
-
-    init(budget: Int) {
+    init(budget: Int, temporalClaims: Bool) {
         self.budget = budget
+        self.temporalClaims = temporalClaims
         explore = Explore(budget: budget, stopOnViolation: true, stopOnReachability: false)
     }
 
@@ -78,34 +70,23 @@ struct Checker {
         case .admitted(let state): outputs.admitted(state: state)
         case .retained: outputs.retained()
         case .skipped: outputs.skipped()
-        case .explored: outputs.holds()
-        case .stateLimit: outputs.undecided(reason: .stateLimit)
+        case .explored: outputs.verdict(verdict: temporalClaims ? .undecided(reason: .temporalClaimsUnchecked) : .holds)
+        case .stateLimit: outputs.verdict(verdict: .undecided(reason: .stateLimit))
         case .noInitialStates: outputs.noInitialStates()
-        case .broken(let from, let graph): try search(.broken, to: from, in: graph)
-        case .deadlock(let at, let graph): try search(.deadlock, to: at.number, in: graph)
-        case .goal(let from, let graph): try search(.goal, to: from, in: graph)
+        case .broken(let from, let graph), .goal(let from, let graph): try search(to: from, in: graph)
+        case .deadlock(let at, let graph): try search(to: at.number, in: graph)
         }
     }
 
     /// Finds the shortest path to `state`. A finding at an initial arrival (`state` zero) has an empty path.
-    private mutating func search(_ kind: Finding, to state: Int, in graph: StateGraph) throws {
+    private mutating func search(to state: Int, in graph: StateGraph) throws {
         if state == 0 {
-            report(kind, trace: Trace(path: [], loop: []))
+            outputs.verdict(verdict: .broken(trace: Trace(path: [], loop: [])))
         } else {
             let states = 1..<graph.count + 1
             try paths.find(graph: graph, from: StateSet(members: states.map { graph.initial.contains($0) }),
                            to: StateSet(members: states.map { $0 == state }),
                            within: StateSet(members: states.map { _ in true }))
-            finding = kind
-        }
-    }
-
-    private mutating func report(_ kind: Finding, trace: Trace) {
-        switch kind {
-        case .broken: outputs.broken(trace: trace)
-        case .deadlock: outputs.deadlock(trace: trace)
-        case .goal: outputs.goal(trace: trace)
-        case .none: outputs.checkerBug()
         }
     }
 
@@ -122,7 +103,7 @@ struct Checker {
         switch output {
         case .confirm(let from, let to): outputs.confirm(from: from, to: to)
         case .diverged: outputs.checkerBug()
-        case .confirmed(let trace): report(finding, trace: trace)
+        case .confirmed(let trace): outputs.verdict(verdict: .broken(trace: trace))
         }
     }
 }

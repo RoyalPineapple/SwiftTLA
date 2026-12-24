@@ -18,8 +18,7 @@ struct PathSearch {
     }
 
     private(set) var phase: Phase = .idle
-    // swiftlint:disable:next redundant_type_annotation
-    private(set) var graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
     /// The `from` states, in number order.
     private(set) var from: [Int] = []
     private(set) var to: [Bool] = []

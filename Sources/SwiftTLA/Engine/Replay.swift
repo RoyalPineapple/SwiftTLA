@@ -96,8 +96,7 @@ struct Replay {
         }
     }
 
-    // swiftlint:disable:next redundant_type_annotation
-    private(set) var trace: Trace = Trace(path: [], loop: [])
+    private(set) var trace = Trace(path: [], loop: [])
     /// The states in run order: the path, then the loop and back to its first state.
     private(set) var path: [Int] = []
     /// Moves confirmed so far; the next question is about `path[step]` to `path[step + 1]`.
@@ -135,7 +134,7 @@ struct Replay {
     }
 
     struct State {
-        var trace: Trace = Trace(path: [], loop: [])
+        var trace = Trace(path: [], loop: [])
         var path: [Int] = []
         var step: Int = 0
         var replaying = false
@@ -331,8 +330,8 @@ struct Replay {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["replay": .init(file: "Replay.swift", line: 25, column: 5, endLine: 32, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
-                "stepped": .init(file: "Replay.swift", line: 34, column: 5, endLine: 43, endColumn: 6, fileID: "SwiftTLA/Replay.swift")]
+            ["replay": .init(file: "Replay.swift", line: 24, column: 5, endLine: 31, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
+                "stepped": .init(file: "Replay.swift", line: 33, column: 5, endLine: 42, endColumn: 6, fileID: "SwiftTLA/Replay.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -1166,7 +1165,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("c3471c64459bfc5777fa04fa24d383d42ccb979758bded3d07cf37a9bfbb29f2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("cce148ae80c3d56ba82c09eabf08602564c05c686564f5b73e834d79297e15dc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1183,18 +1182,18 @@ struct Replay {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Replay.swift:Replay:19364b27d7bbc689")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Replay.swift:Replay:c5baff0c65e4d0e2")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Replay.swift:Replay:19364b27d7bbc689"]
+        return records["Replay.swift:Replay:c5baff0c65e4d0e2"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Replay", "19364b27d7bbc689")
+        ("Replay", "c5baff0c65e4d0e2")
     }
 
     func _swiftTLAChecks_replay(trace: @autoclosure () -> Trace) throws {
