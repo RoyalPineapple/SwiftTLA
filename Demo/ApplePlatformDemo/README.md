@@ -91,7 +91,7 @@ No Bluetooth hardware is involved.
 
 Connecting the accessory sends a link request to the hub. The request waits until the hub is powered.
 A hub reset can leave the accessory reporting a connection after the hub loses power.
-When no message waits, the model's claims apply the [shared policy](Sources/AccessoryPolicy/ResetPolicy.swift):
+While no link request waits, the model's claims apply the [shared policy](Sources/AccessoryPolicy/ResetPolicy.swift):
 a connected accessory requires a powered hub. The claims and the app call that policy through the same linked library.
 The fix is the reset notice: once it is installed, every reset sends a link-lost notice that disconnects the accessory.
 Installing it also sends a notice, so it repairs a connection left over from an earlier reset.
