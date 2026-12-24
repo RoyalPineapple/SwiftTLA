@@ -2185,7 +2185,7 @@
       "path": "specifications/detector_chan96",
       "name": "Failure Detector",
       "audit": "not audited",
-      "gap": "Ported as one Swift model of EnvironmentController with the Age_Channel and EPFailureDetector instances inlined. Upstream's single Next action is split into Crash, EnvTick and the ProcTick branches; each ends with DELTAConstraint and PHIConstraint on the new state, and the reference is compared with unnamed actions. Upstream publishes success after about 2 hours with no state count. Hosted comparison is bounded by the case's state limit and timeout and is not an exhaustive match unless a retained run says complete.",
+      "gap": "Ported as one Swift model of EnvironmentController with the Age_Channel and EPFailureDetector instances inlined. Upstream's single Next action is split into Crash, EnvTick and the ProcTick branches; each ends with DELTAConstraint and PHIConstraint on the new state, and the reference is compared with unnamed actions. Upstream publishes success after about 2 hours with no state count. Hosted run 51469345341 on 386e789f did not finish: TLC on the generated TLA+ with the two temporal properties timed out after 4 h at 256,764 distinct states, so the upstream and native comparisons did not run. No match is claimed.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -2912,7 +2912,7 @@
       "path": "specifications/diskpaxos",
       "name": "SWMR Shared Memory Disk Paxos",
       "audit": "not audited",
-      "gap": "Ported as one Swift model of HDiskSynod (DiskSynod plus the chosen and allInput history variables) under the MC_HDiskSynod binding. Upstream publishes no result or state count for MC_HDiskSynod.cfg (result unknown). Hosted comparison is bounded by the case's state limit and timeout and is not an exhaustive match unless a retained run says complete. Synod's SynodSpec refinement (temporal existential hiding) is not selected by the configuration and is not ported.",
+      "gap": "Ported as one Swift model of HDiskSynod (DiskSynod plus the chosen and allInput history variables) under the MC_HDiskSynod binding. Upstream publishes no result or state count for MC_HDiskSynod.cfg (result unknown). Hosted run 51477025029 on 65ed37c4 did not finish: TLC on the generated TLA+ timed out after 3 h at 14,111,843 distinct states (depth 21, 5,440,803 queued, no violation), so the upstream and native comparisons did not run. No match is claimed. Synod's SynodSpec refinement (temporal existential hiding) is not selected by the configuration and is not ported.",
       "legacyCleanupComplete": false,
       "modules": [
         {
