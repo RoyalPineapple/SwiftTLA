@@ -80,6 +80,15 @@ extension SwiftEmitter {
             \(fast)
             return _heldStep(&_model, moving: true) { try $0._systemInsideSteps(_turn).map { ($0.member, $0.requests) } }
             """
+        // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy. With no
+        // `Action` case no outcome exists, and a test on one would never run.
+        let quietTest = model.api.actions.isEmpty
+            ? "for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false { return false }"
+            : """
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
+                    SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
+                }) == true { return false }
+            """
         // An `Action` with no case is never passed, and the body of a function taking one is empty.
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
         let uninhabited = !model.surface.actionCases.values.contains { !modeled.contains($0.identifier) }
@@ -151,10 +160,7 @@ extension SwiftEmitter {
             @_documentation(visibility: internal)
             public static func _heldIsQuiet(_ _model: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 let _machine = _heldMachine(_model)
-                // A turn that could only stutter, changing nothing and saying nothing, keeps no one busy.
-                for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
-                    SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
-                }) == true { return false }
+                \(quietTest)
                 return true
             }
             private static func _heldStep(
@@ -165,7 +171,9 @@ extension SwiftEmitter {
                 let _here = _heldMachine(_model)
                 // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
                 guard let _found = try? _steps(_here) else { return false }
-                let _outcomes = moving ? _found.filter { SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty) } : _found
+                let _outcomes = !moving ? _found : _found.filter {
+                    SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+                }
                 guard !_outcomes.isEmpty else { return false }
                 let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
                 guard \(model.effectsType == nil ? "let" : "var") _next = try? _step.member._systemModel() else { return false }

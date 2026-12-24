@@ -269,7 +269,7 @@ extension SwiftEmitter {
         let turn: (index: Int, returnsBoolean: Bool)?
         /// Set for a member's turn that may return to where it stood: the turn answers `false`, not taken, when it
         /// stuttered, so a run counts only its steps.
-        var stutter: Stutter? = nil
+        var stutter: Stutter?
     }
 
     /// Whether a run can hold the author's struct between its steps: every step is a call of the author's method, the
