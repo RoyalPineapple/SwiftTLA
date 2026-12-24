@@ -138,7 +138,9 @@ package enum WiredSystemSyntax {
                 }
                 && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
                 // Its process's turns run on its own machine loaded from the struct.
-                && (own?.hasProcess != true || own.map { Gate.check(declaration: $0.view).loadsFromStruct } == true)
+                && (own?.hasProcess != true || own.map {
+                    Gate.check(declaration: $0.view).loadsFromStruct && !WiredSystemSyntax.declaresProcedures($0.view)
+                } == true)
         }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]
@@ -680,13 +682,6 @@ package enum WiredSystemSyntax {
         let doors = Set(members.filter(\.isLinked).map { "$" + $0.handle })
         let handles = Set(members.map(\.handle)).union(observedNames).union(doors)
         let users = try memberUsers(in: kept, handles: handles, receivers: receivers)
-        // The own part's model leaves the bodies of these actions empty, so the gate's rule that a step says no before it
-        // changes anything is applied here: a member's action or an `outputs` call changes the model too.
-        for item in kept where users.actions.contains(item.decl.id) {
-            guard let body = item.decl.as(FunctionDeclSyntax.self)?.body else { continue }
-            var changed = false
-            try LateRefusal(handles: Set(members.map(\.handle)).union(doors)).check(body.statements, &changed)
-        }
         // The own part's process runs on the own part's machine, which holds no member and no door. A step that uses
         // one would be left out of that machine, so refuse it here rather than generate a process without it.
         func uses(_ mark: String) -> FunctionDeclSyntax? {
@@ -752,94 +747,6 @@ package enum WiredSystemSyntax {
             return item.decl.id
         })
         return (users.subtracting(actions), actions)
-    }
-
-    /// Finds a `try #when` or a `#oneOf` written after the action has changed something: an assignment, a call on a member
-    /// or its door, or an `outputs` call. Each arm of an `if` is followed on its own, as the gate does.
-    private struct LateRefusal {
-        let handles: Set<String>
-
-        func check(_ statements: CodeBlockItemListSyntax, _ changed: inout Bool) throws {
-            for item in statements {
-                if let branch = Self.branch(item) {
-                    try test(Syntax(branch.conditions), changed)
-                    var inThen = changed, inElse = changed
-                    try check(branch.body.statements, &inThen)
-                    switch branch.elseBody {
-                    case .codeBlock(let block): try check(block.statements, &inElse)
-                    case .ifExpr(let nested):
-                        try check(CodeBlockItemListSyntax([CodeBlockItemSyntax(item: .expr(ExprSyntax(nested)))]), &inElse)
-                    case nil: break
-                    }
-                    changed = inThen || inElse
-                    continue
-                }
-                try test(Syntax(item), changed)
-                if writes(Syntax(item)) { changed = true }
-            }
-        }
-
-        private static func branch(_ item: CodeBlockItemSyntax) -> IfExprSyntax? {
-            if let expression = item.item.as(ExprSyntax.self) { return expression.as(IfExprSyntax.self) }
-            return item.item.as(ExpressionStmtSyntax.self)?.expression.as(IfExprSyntax.self)
-        }
-
-        private func test(_ node: Syntax, _ changed: Bool) throws {
-            guard changed else { return }
-            for macro in Self.all(MacroExpansionExprSyntax.self, in: node) {
-                switch macro.macroName.text {
-                case "when":
-                    throw SourceParseDiagnostic(message: "`try #when` comes before the first assignment: an action that says "
-                        + "no must leave the model unchanged, and a call on a member changes it.", source: macro)
-                case "oneOf":
-                    throw SourceParseDiagnostic(message: "Choose with `#oneOf` before changing state, and before calling a "
-                        + "member. An empty choice stops the step.", source: macro)
-                default: break
-                }
-            }
-        }
-
-        private func writes(_ node: Syntax) -> Bool {
-            for assignment in Self.all(InfixOperatorExprSyntax.self, in: node) {
-                if assignment.operator.is(AssignmentExprSyntax.self) { return true }
-                if let op = assignment.operator.as(BinaryOperatorExprSyntax.self)?.operator.text,
-                   op.count >= 2, op.hasSuffix("="), !["==", "!=", "<=", ">=", "==="].contains(op) { return true }
-            }
-            for call in Self.all(FunctionCallExprSyntax.self, in: node) {
-                guard let callee = call.calledExpression.as(MemberAccessExprSyntax.self) else { continue }
-                var base = callee.base
-                while let next = base {
-                    if let access = next.as(MemberAccessExprSyntax.self), access.base?.as(DeclReferenceExprSyntax.self)?
-                        .baseName.tokenKind != .keyword(.self) {
-                        base = access.base
-                    } else if let access = next.as(MemberAccessExprSyntax.self) {
-                        base = ExprSyntax(access.declName)
-                        break
-                    } else if let subscripted = next.as(SubscriptCallExprSyntax.self) {
-                        base = subscripted.calledExpression
-                    } else if let chained = next.as(OptionalChainingExprSyntax.self) {
-                        base = chained.expression
-                    } else if let forced = next.as(ForceUnwrapExprSyntax.self) {
-                        base = forced.expression
-                    } else {
-                        break
-                    }
-                }
-                if let root = base?.as(DeclReferenceExprSyntax.self)?.baseName.text,
-                   handles.contains(root) || root == "outputs" { return true }
-            }
-            return false
-        }
-
-        private static func all<Node: SyntaxProtocol>(_ kind: Node.Type, in node: Syntax) -> [Node] {
-            var found: [Node] = []
-            var stack = [node]
-            while let next = stack.popLast() {
-                if let match = next.as(Node.self) { found.append(match) }
-                stack.append(contentsOf: next.children(viewMode: .sourceAccurate).reversed())
-            }
-            return found
-        }
     }
 
     /// Swift's free functions that own code may call without a qualifier.
@@ -1092,6 +999,18 @@ extension Gate.DeclarationResult {
         return processes.allSatisfy { process in
             let names = process.steps.map { formal.actions[$0].name }.map { $0.tla ?? $0.unescapedSwift } + ["finished"]
             return Set(names).count == names.count
+        }
+    }
+}
+
+extension WiredSystemSyntax {
+    /// Whether the model declares a procedure: an `async` method other than its `@Process`, which a step awaits. Its
+    /// machine keeps where each call returns to beside the struct's fields, so it does not load from the struct alone.
+    package static func declaresProcedures(_ model: some DeclGroupSyntax) -> Bool {
+        model.memberBlock.members.contains { item in
+            guard let function = item.decl.as(FunctionDeclSyntax.self),
+                  function.signature.effectSpecifiers?.asyncSpecifier != nil else { return false }
+            return !function.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Process" }
         }
     }
 }

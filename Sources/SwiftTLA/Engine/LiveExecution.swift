@@ -1672,23 +1672,6 @@ package struct LiveExecution {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("LiveExecution", "78398a0bf70c0352")
     }
-
-    func _swiftTLAChecks_begin(inDomain: @autoclosure () -> Bool) throws {
-        let inDomain = inDomain()
-        try SwiftTLA._when(phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit, "phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit does not hold")
-    }
-
-    func _swiftTLAChecks_commit() throws {
-        try SwiftTLA._when(phase == .running && committed < stepLimit, "phase == .running && committed < stepLimit does not hold")
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(phase == .running, "phase == .running does not hold")
-    }
-
-    func _swiftTLAChecks_fail() throws {
-        try SwiftTLA._when(phase == .running, "phase == .running does not hold")
-    }
 }
 
 extension LiveExecution.ActorAdmission: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
