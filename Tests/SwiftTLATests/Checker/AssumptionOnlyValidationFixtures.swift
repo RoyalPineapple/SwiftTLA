@@ -19,4 +19,3 @@ struct PrintedAssumptionFixture: Sendable {
     }
 
 }
-

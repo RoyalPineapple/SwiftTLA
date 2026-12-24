@@ -12,4 +12,3 @@ struct UnboundedLocalRecursionFixture: Sendable {
     @Assumption var sum: Bool { Self.sumTo(4) == 10 }
 
 }
-
