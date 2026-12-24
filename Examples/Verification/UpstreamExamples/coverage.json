@@ -509,8 +509,10 @@
         {
           "path": "specifications/allocator/AllocatorImplementation.tla",
           "role": "configured root",
-          "reason": "Published configuration binding.",
-          "implementations": [],
+          "reason": "Published configuration binding. The port keeps the scheduling allocator's steps, adds the clients' state and the message network, and refines the SchedulingAllocator port with its fairness.",
+          "implementations": [
+            "Sources/UpstreamPorts/allocator/AllocatorImplementation.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -560,10 +562,16 @@
           "module": "specifications/allocator/AllocatorImplementation.tla",
           "configuration": "specifications/allocator/AllocatorImplementation.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/allocator/AllocatorImplementation.swift",
+              "scenario": "Upstream",
+              "caseID": "allocator-implementation"
+            }
+          ],
           "evidence": []
         },
         {
@@ -1340,7 +1348,7 @@
       "path": "specifications/c1cs",
       "name": "Consensus in One Communication Step",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "c1cs.cfg is ported as Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift (case c1cs). Upstream publishes result unknown and no state count. Hosted run 51469366845 (19611a9b): TLC on the generated module timed out at the case's 4-hour limit after 49,800,698 distinct states, with 29,157,695 still queued at depth 18. Neither TLC on the pinned module nor the native comparison ran, so this is bounded and unfinished, not a match. As written upstream, Crash(i) needs fewer than F uncrashed processes, so with N = 4 and F = 1 no process ever crashes; the port keeps that guard. Case c1cs-small compares the port with N = 3 and T = F = 0 (fixture c1cs_small.cfg, not an upstream configuration), so both sides can finish; a match there is a match at the smaller size only.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -1354,7 +1362,9 @@
           "path": "specifications/c1cs/c1cs.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -1373,10 +1383,16 @@
           "module": "specifications/c1cs/c1cs.tla",
           "configuration": "specifications/c1cs/c1cs.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "unknown",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift",
+              "scenario": "c1cs",
+              "caseID": "c1cs"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -3238,7 +3254,7 @@
       "path": "specifications/ewd687a",
       "name": "EWD687a: Detecting Termination in Distributed Computations",
       "audit": "Counters locally compared",
-      "gap": "Counters has exact local parity. Hosted admission, the animation configuration, and disposition of the remaining modules are open.",
+      "gap": "Counters runs the published MCEWD687a configuration unchanged. Hosted admission, the animation configuration, and disposition of the remaining modules are open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -3272,7 +3288,7 @@
         {
           "path": "specifications/ewd687a/MCEWD687a.tla",
           "role": "configured root",
-          "reason": "The stock TLC adapter binds Graphs!AreConnectedIn to the published Graphs module's finite ConnectionsIn operator. It retains the published model, constants, state constraint, and all five selected checks.",
+          "reason": "Published configuration binding. The reference run uses the pinned Community Modules release, whose Graphs override evaluates AreConnectedIn as upstream TLC does.",
           "implementations": ["Sources/UpstreamPorts/ewd687a/DijkstraScholten.swift"],
           "dispositionComplete": false
         }
@@ -3566,8 +3582,10 @@
         {
           "path": "specifications/ewd998/EWD998PCal.tla",
           "role": "configured root",
-          "reason": "Deferred to the EWD998 family-specific PR. Earlier focused runs are historical diagnostics, not implementation or admission evidence for this revision.",
-          "implementations": [],
+          "reason": "One fair process per node whose channel is a bag of messages. The port keeps each bag as a dictionary from message to its number of copies, and refines EWD998 without fairness as upstream does. The ALIAS only renders states.",
+          "implementations": [
+            "Sources/UpstreamPorts/ewd998/EWD998Bags.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -3687,10 +3705,16 @@
           "module": "specifications/ewd998/EWD998PCal.tla",
           "configuration": "specifications/ewd998/EWD998PCal.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/ewd998/EWD998Bags.swift",
+              "scenario": "Upstream",
+              "caseID": "ewd998-pcal"
+            }
+          ],
           "evidence": [],
           "gap": "Deferred to the EWD998 family-specific PR; prior focused results and the incomplete N=4 run do not qualify this revision."
         },
@@ -3732,7 +3756,7 @@
       "path": "specifications/FiniteMonotonic",
       "name": "Finitizing Monotonic Systems",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "MCCRDT and MCReplicatedLog are ported. Not covered: their Convergence property, which upstream checks under a fairness conjunct SwiftTLA cannot state yet (<>[][\\E n, o : Gossip(n, o)]_vars in CRDT FairSpec, \\A n, tx : <>[][WriteTx(n, tx)]_vars in ReplicatedLog WriteFairSpec). Both cases list Convergence under notCoveredChecks, so the comparison leaves it out and reports it as not covered. MCDistributedReplicatedLog is not ported here: it needs the action-level property AllExtending ([]<><<A>>_v) and a temporal verdict under a @StateView. The AP configurations (Apalache) are not ported.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -3765,9 +3789,11 @@
         },
         {
           "path": "specifications/FiniteMonotonic/CRDT.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "imported dependency",
+          "reason": "MCCRDT.tla EXTENDS this module; the port is written against MCCRDT.",
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -3781,7 +3807,9 @@
           "path": "specifications/FiniteMonotonic/MCCRDT.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -3795,14 +3823,18 @@
           "path": "specifications/FiniteMonotonic/MCReplicatedLog.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/FiniteMonotonic/ReplicatedLog.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "imported dependency",
+          "reason": "MCReplicatedLog.tla EXTENDS this module; the port is written against MCReplicatedLog.",
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -3831,10 +3863,16 @@
           "module": "specifications/FiniteMonotonic/MCCRDT.tla",
           "configuration": "specifications/FiniteMonotonic/MCCRDT.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift",
+              "scenario": "MCCRDT",
+              "caseID": "finite-monotonic-mccrdt"
+            }
+          ],
           "evidence": []
         },
         {
@@ -3851,10 +3889,16 @@
           "module": "specifications/FiniteMonotonic/MCReplicatedLog.tla",
           "configuration": "specifications/FiniteMonotonic/MCReplicatedLog.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift",
+              "scenario": "MCReplicatedLog",
+              "caseID": "finite-monotonic-mcreplicatedlog"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -6828,15 +6872,17 @@
     {
       "path": "specifications/SlidingPuzzles",
       "name": "Sliding Block Puzzle",
-      "audit": "Base Klotski configuration implemented and compared locally. Animation configuration remains open.",
-      "gap": "The base model preserves the published one-cell moves and the KlotskiGoal violation. The animation variant still needs its SVG trace alias. Hosted comparison remains open.",
+      "audit": "Base Klotski configuration implemented and compared locally. The animation configuration reuses the same scenario.",
+      "gap": "The base model preserves the published one-cell moves and the KlotskiGoal violation. The animation configuration's SVG alias renders counterexample states and changes no state, so the comparison runs it unchanged with the pinned Community Modules. Hosted comparison remains open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/SlidingPuzzles/SlidingPuzzles_anim.tla",
           "role": "configured root",
           "reason": "Extends the core sliding-puzzle module and adds the published SVG trace alias while checking the same Init, Next, TypeOK, and KlotskiGoal.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/SlidingPuzzles/SlidingPuzzles.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -6870,10 +6916,16 @@
           "module": "specifications/SlidingPuzzles/SlidingPuzzles_anim.tla",
           "configuration": "specifications/SlidingPuzzles/SlidingPuzzles_anim.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SlidingPuzzles/SlidingPuzzles.swift",
+              "scenario": "Upstream",
+              "caseID": "sliding-puzzles-animation"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -8904,7 +8956,7 @@
       "path": "specifications/tower_of_hanoi",
       "name": "The Tower of Hanoi Puzzle",
       "audit": "The five-disk Swift machine was compared locally with the published Toolbox model.",
-      "gap": "The Toolbox case selects NotSolved and reaches a 31-move counterexample. The separate three-disk configuration selects an SVG alias; display parity is open. HanoiSeq is a separate, unconfigured model. Hosted validation is pending.",
+      "gap": "The Toolbox case selects NotSolved and reaches a 31-move counterexample. The three-disk animation configuration runs unchanged; its SVG alias renders counterexample states and changes no state, so the comparison runs it with the pinned Community Modules and the port leaves the drawing out. HanoiSeq is a separate, unconfigured model. Hosted validation is pending.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -8917,8 +8969,10 @@
         {
           "path": "specifications/tower_of_hanoi/Hanoi_anim.tla",
           "role": "configured root",
-          "reason": "The published D=3/N=3 configuration selects Hanoi's Init, Next, NotSolved, and an SVG-producing trace alias.",
-          "implementations": [],
+          "reason": "The published D=3/N=3 configuration selects Hanoi's Init, Next, NotSolved, and an SVG-producing trace alias. The alias renders states and adds none, so the port checks the same Init, Next and NotSolved.",
+          "implementations": [
+            "Sources/UpstreamPorts/tower_of_hanoi/TowerOfHanoi.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -8984,10 +9038,16 @@
           "module": "specifications/tower_of_hanoi/Hanoi_anim.tla",
           "configuration": "specifications/tower_of_hanoi/Hanoi_anim.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/tower_of_hanoi/TowerOfHanoi.swift",
+              "scenario": "Animation",
+              "caseID": "hanoi-animation"
+            }
+          ],
           "evidence": []
         }
       ],
