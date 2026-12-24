@@ -119,9 +119,12 @@ Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
 Other client checks include the following.
 
 - `portable-spec`: two tests of `Tests/Fixtures/GeneratedMachineDocumentation` on Ubuntu.
-- `apple-platform-examples`: after the Apple demos, the whole `GeneratedMachineDocumentation` package
-  through `xcodebuild` on macOS, and the external Swift 6 client under both isolation defaults, on the
-  same runner.
+- `portable-clients`: every test of the demo models (`Demo/ApplePlatformDemo`), and the external Swift 6
+  client under both isolation defaults, on Ubuntu.
+- `apple-platform-examples`: the only macOS job. It builds the demo apps in `Demo/MacApps`, runs the
+  tests that need Apple's frameworks, and runs the whole `GeneratedMachineDocumentation` package, SwiftUI
+  views included, through `xcodebuild`. A draft pull request skips it, and `swift-tests` fails until a
+  run has passed it, so marking the pull request ready is what starts it.
 
 Each test leg fails if its filter selects no tests. The suites build the valid
 and invalid external-consumer targets that the tests exercise. The ordinary job then
