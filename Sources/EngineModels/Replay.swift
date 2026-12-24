@@ -8,20 +8,24 @@ import SwiftTLAMacros
 @TLAModel
 struct Replay {
     @Outputs enum Output: Hashable, Sendable {
-        case confirm(from: Int, to: Int)
-        case confirmed(path: [Int])
+        case confirm(from: StateID, to: StateID)
+        case confirmed(trace: Trace)
         case diverged(at: Int)
     }
 
+    // swiftlint:disable:next redundant_type_annotation
+    private(set) var trace: Trace = Trace(path: [], loop: [])
+    /// The states in run order: the path, then the loop and back to its first state.
     private(set) var path: [Int] = []
     /// Moves confirmed so far; the next question is about `path[step]` to `path[step + 1]`.
     private(set) var step: Int = 0
     private(set) var replaying = false
 
     // [dent] The domain is a stand-in so the model can be checked alone: a holder hands any path (gap 3).
-    @Action mutating func replay(@In([[1], [1, 2]]) path: [Int]) throws {
+    @Action mutating func replay(@In([Trace(path: [1], loop: []), Trace(path: [1, 2], loop: [])]) trace: Trace) throws {
         try #when(!replaying)
-        self.path = path
+        self.trace = trace
+        path = trace.path + trace.loop + (trace.loop.isEmpty ? [] : [trace.loop[0]])
         step = 0
         replaying = true
         next()
@@ -40,10 +44,10 @@ struct Replay {
 
     private mutating func next() {
         if step + 1 < path.count {
-            outputs.confirm(from: path[step], to: path[step + 1])
+            outputs.confirm(from: StateID(number: path[step]), to: StateID(number: path[step + 1]))
         } else {
             replaying = false
-            outputs.confirmed(path: path)
+            outputs.confirmed(trace: trace)
         }
     }
 }

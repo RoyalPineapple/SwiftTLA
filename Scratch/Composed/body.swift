@@ -157,7 +157,8 @@ private struct ComposedRun<Machine: StateMachine> {
             case .initialStates:
                 arrivals = initial
                 try nextArrival()
-            case .expand(let state):
+            case .expand(let id):
+                let state = id.number
                 expanding = state
                 level = levels[state - 1] + 1
                 arrivals = try stored[state - 1].successors().map(\.machine)
@@ -170,7 +171,8 @@ private struct ComposedRun<Machine: StateMachine> {
             case .invariants:
                 lastViolation = try current!.violatedInvariants(checking: properties, atLevel: level)
                 try send(.safety(violation: !lastViolation.isEmpty))
-            case .admitted(let state):
+            case .admitted(let id):
+                let state = id.number
                 stored.append(current!)
                 ids[current!.snapshot] = state
                 levels.append(level)
@@ -181,16 +183,18 @@ private struct ComposedRun<Machine: StateMachine> {
                 try nextArrival()
             case .skipped: try nextArrival()
             case .confirm(let from, let to):
-                let target = stored[to - 1].snapshot
-                try send(.stepped(taken: try stored[from - 1].successors().contains { $0.machine.snapshot == target }))
-            case .broken(let path), .goal(let path):
+                let target = stored[to.number - 1].snapshot
+                try send(.stepped(taken: try stored[from.number - 1].successors().contains {
+                    $0.machine.snapshot == target
+                }))
+            case .broken(let found), .goal(let found):
                 verdict = output
-                trace = path.map { stored[$0 - 1].snapshot } + [current!.snapshot]
+                trace = found.path.map { stored[$0 - 1].snapshot } + [current!.snapshot]
                 violated = lastViolation
-            case .deadlock(let path):
+            case .deadlock(let found):
                 verdict = output
-                trace = path.map { stored[$0 - 1].snapshot }
-            case .holds, .stateLimit, .noInitialStates, .checkerBug:
+                trace = found.path.map { stored[$0 - 1].snapshot }
+            case .holds, .undecided, .noInitialStates, .checkerBug:
                 verdict = output
             }
         }

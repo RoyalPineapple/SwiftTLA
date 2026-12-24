@@ -38,8 +38,9 @@ package struct Trace: Hashable, Sendable {
 }
 
 /// The fairness the author asked for: one condition for each fairness mark, in declaration order.
-/// Condition `c` is strong when `strong[c - 1]`. It takes edge `e` (numbered from one, in `targets` order) when
-/// `takes[(c - 1) * edgeCount + e - 1]`, and is enabled at state `n` when `enabled[(c - 1) * stateCount + n - 1]`.
+/// Condition `c` (from one) is strong when `strong[c - 1]`. With `k` conditions, the edge at position `e` of
+/// `targets` (from zero) takes it when `takes[e * k + c - 1]`, and it is enabled at state `n` when
+/// `enabled[(n - 1) * k + c - 1]`: the layout FairGroupSearch and GroupJudge use today.
 @TLAShared
 package struct Fairness: Hashable, Sendable {
     package let strong: [Bool]

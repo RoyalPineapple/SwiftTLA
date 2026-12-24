@@ -46,8 +46,8 @@ private func validator(_ a: Arrival) -> [ArrivalReview.Machine.Output] {
     asked.append(.lookUpIdentity)
     let redirected = a.seen && a.moved
     switch AdmissionPolicy.successorAfterIdentity(view: a.usesView, known: a.seen, collision: redirected) {
-    case .retain: return asked + [.retain]
-    case .probeAndRetain: return asked + [.probeTemporal, .retain]
+    case .retain: return asked + [.retain(state: 1)]
+    case .probeAndRetain: return asked + [.probeTemporal, .retain(state: 1)]
     case .inspect: break
     }
     var admitted = true
@@ -58,7 +58,7 @@ private func validator(_ a: Arrival) -> [ArrivalReview.Machine.Output] {
     switch claims(excluded: !admitted, redirected: redirected) {
     case .violation: return asked + [.violation]
     case .reachability: return asked + [.goal]
-    case .keepGoing: return asked + [!admitted ? .skip : (a.seen ? .retain : .admit)]
+    case .keepGoing: return asked + [!admitted ? .skip : (a.seen ? .retain(state: 1) : .admit)]
     }
 }
 

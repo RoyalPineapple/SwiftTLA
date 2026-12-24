@@ -16,18 +16,18 @@ struct Explore {
     @Outputs enum Output: Hashable, Sendable {
         /// Questions for the outer edge.
         case initialStates
-        case expand(state: Int)
+        case expand(state: StateID)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         /// What happened to the arrival. A new state takes the next number.
-        case admitted(state: Int)
+        case admitted(state: StateID)
         case retained, skipped
         /// The end of exploring, with the graph explored so far.
-        /// [dent] A graph is `offsets`, `targets` and `initial` until shared types work in engine models.
-        case explored(offsets: [Int], targets: [Int], initial: [Int])
-        case broken(at: Int, offsets: [Int], targets: [Int], initial: [Int])
-        case goal(at: Int, offsets: [Int], targets: [Int], initial: [Int])
-        case deadlock(at: Int, offsets: [Int], targets: [Int], initial: [Int])
-        case stateLimit(offsets: [Int], targets: [Int], initial: [Int])
+        /// A broken claim or a goal is at an arrival from `from`, which is state zero for an initial arrival.
+        case explored(graph: StateGraph)
+        case broken(from: Int, graph: StateGraph)
+        case goal(from: Int, graph: StateGraph)
+        case deadlock(at: StateID, graph: StateGraph)
+        case stateLimit(graph: StateGraph)
         case noInitialStates
     }
 
@@ -111,7 +111,7 @@ struct Explore {
         if stopped {
             try exploration.successorViolation()
             phase = .done
-            outputs.deadlock(at: exploration.head, offsets: allOffsets, targets: targets, initial: initial)
+            outputs.deadlock(at: StateID(number: exploration.head), graph: graph)
         } else {
             try exploration.finishSource()
             offsets.append(targets.count)
@@ -119,9 +119,11 @@ struct Explore {
         }
     }
 
-    /// The graph's offsets so far. States not yet expanded have no moves.
-    var allOffsets: [Int] {
-        offsets + Array(repeating: targets.count, count: exploration.discovered + 1 - offsets.count)
+    /// The graph so far. States not yet expanded have no moves.
+    var graph: StateGraph {
+        StateGraph(count: exploration.discovered,
+                   offsets: offsets + Array(repeating: targets.count, count: exploration.discovered + 1 - offsets.count),
+                   targets: targets, initial: initial)
     }
 
     private mutating func expandNext() throws {
@@ -130,11 +132,11 @@ struct Explore {
         }
         if exploration.head < exploration.layerEnd {
             try exploration.takeSource()
-            outputs.expand(state: exploration.head)
+            outputs.expand(state: StateID(number: exploration.head))
         } else {
             try exploration.exhaust()
             phase = .done
-            outputs.explored(offsets: allOffsets, targets: targets, initial: initial)
+            outputs.explored(graph: graph)
         }
     }
 
@@ -159,21 +161,21 @@ struct Explore {
             if !ExplorationControl.hasRoom(discovered: exploration.discovered, budget: budget) {
                 if initialArrival { try exploration.initialOverBudget() } else { try exploration.successorOverBudget() }
                 phase = .done
-                outputs.stateLimit(offsets: allOffsets, targets: targets, initial: initial)
+                outputs.stateLimit(graph: graph)
             } else {
                 if initialArrival { try exploration.admitInitial() } else { try exploration.discoverSuccessor() }
                 let admitted = exploration.discovered
                 if initialArrival { initial.append(admitted) } else { targets.append(admitted) }
-                outputs.admitted(state: admitted)
+                outputs.admitted(state: StateID(number: admitted))
             }
         case .violation:
             if initialArrival { try exploration.initialViolation() } else { try exploration.successorViolation() }
             phase = .done
-            outputs.broken(at: source, offsets: allOffsets, targets: targets, initial: initial)
+            outputs.broken(from: source, graph: graph)
         case .goal:
             if initialArrival { try exploration.initialReachability() } else { try exploration.successorReachability() }
             phase = .done
-            outputs.goal(at: source, offsets: allOffsets, targets: targets, initial: initial)
+            outputs.goal(from: source, graph: graph)
         }
     }
 
