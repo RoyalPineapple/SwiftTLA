@@ -1195,7 +1195,7 @@ extension SwiftBackend {
                     guard let _next = try? OwnMachine._heldMachine(self)._systemReceiving(_reply, address: _address)._systemModel()
                     else { return false }
                     self = _next
-                    return true
+                    _sent = []
                 """)
             formals.append("case ._answer(let _reply, _): (try? _reply.formalValue) ?? SwiftTLA.TLAValue.tuple([])")
             names.append("case ._answer(let _reply, _): \"_answer_\\(_reply)\"")
