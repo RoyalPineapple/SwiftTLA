@@ -555,6 +555,41 @@ struct CanonicalBinaryStateTests {
         #expect(try unchanged == CanonicalBinaryState.encode(acquiring))
     }
 
+    @Test("a value the table leaves alone may not equal one of its outputs")
+    func unlistedValueMayNotEqualATableOutput() throws {
+        let values: [String: [TLAValue: TLAValue]] = ["x": [.string("a"): .string("b")]]
+        func mapped(_ value: TLAValue) throws -> Data {
+            try CanonicalBinaryState.mappingUpstreamValues(CanonicalBinaryState.encode(state([("x", value), ("y", .int(0))])),
+                                                           constants: [], variants: [:], values: values)
+        }
+        // Upstream starts at "a"; a port mutated to start at "b" would compare equal if "b" passed untouched.
+        #expect(try mapped(.string("a")) == CanonicalBinaryState.encode(state([("x", .string("b")), ("y", .int(0))])))
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) { try mapped(.string("b")) }
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) { try mapped(.tuple([.string("b")])) }
+        // A legitimate table: its outputs never occur in upstream's values.
+        #expect(try mapped(.string("c")) == CanonicalBinaryState.encode(state([("x", .string("c")), ("y", .int(0))])))
+        #expect(try mapped(.tuple([.string("a"), .string("c")]))
+            == CanonicalBinaryState.encode(state([("x", .tuple([.string("b"), .string("c")])), ("y", .int(0))])))
+        // A composite built from mapped children may not equal an output either.
+        let nested: [String: [TLAValue: TLAValue]] = ["x": [.string("a"): .string("b"), .string("c"): .tuple([.string("b")])]]
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) {
+            try CanonicalBinaryState.mappingUpstreamValues(CanonicalBinaryState.encode(state([("x", .tuple([.string("a")]))])),
+                                                           constants: [], variants: [:], values: nested)
+        }
+    }
+
+    @Test("upstream's own model value of a listed constant name is malformed")
+    func upstreamModelValueOfAConstantNameIsMalformed() throws {
+        func mapped(_ value: TLAValue) throws -> Data {
+            try CanonicalBinaryState.mappingUpstreamValues(CanonicalBinaryState.encode(state([("x", value)])),
+                                                           constants: ["p"], variants: [:])
+        }
+        #expect(try mapped(.string("p")) == CanonicalBinaryState.encode(state([("x", .constant("p"))])))
+        #expect(try mapped(.constant("q")) == CanonicalBinaryState.encode(state([("x", .constant("q"))])))
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) { try mapped(.constant("p")) }
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) { try mapped(.tuple([.string("p"), .constant("p")])) }
+    }
+
     @Test("upstream's one pc splits into the backup transaction manager's three positions")
     func programCounterSplitsByProcess() throws {
         let scenario = BackupTransactionManagerChecks.threeManagers.request

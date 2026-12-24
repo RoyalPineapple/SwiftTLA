@@ -556,7 +556,9 @@ enum CanonicalBinaryState {
         for _ in 0..<count {
             let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
             var value = try naming(constants, in: cursor.formalValue())
-            if let replacements = values[name] { value = try replacing(replacements, in: value) }
+            if let replacements = values[name] {
+                value = try replacing(replacements, images: Set(replacements.values), in: value)
+            }
             if let variant = variants[name] {
                 value = try tagging(value, as: variant, at: variant.path[...], seen: &seen[name, default: []])
                 used += 1
@@ -581,24 +583,33 @@ enum CanonicalBinaryState {
         }
     }
 
-    /// Every listed value, wherever it sits in the variable, becomes the port's spelling of it.
-    private static func replacing(_ replacements: [TLAValue: TLAValue], in value: TLAValue) throws -> TLAValue {
+    /// Every listed value, wherever it sits in the variable, becomes the port's spelling of it. A value the table
+    /// does not list must not come out equal to one of its outputs: upstream would then have two values the port
+    /// spells one way, so that is malformed. By induction this keeps the replacement one-to-one on every value.
+    private static func replacing(_ replacements: [TLAValue: TLAValue], images: Set<TLAValue>,
+                                  in value: TLAValue) throws -> TLAValue {
         if let replacement = replacements[value] { return replacement }
+        let result: TLAValue
         switch value {
         case .int, .bool, .string, .constant:
-            return value
+            result = value
         case .set(let elements):
-            let replaced = Set(try elements.map { try replacing(replacements, in: $0) })
+            let replaced = Set(try elements.map { try replacing(replacements, images: images, in: $0) })
             guard replaced.count == elements.count else { throw CodingError.malformed }
-            return .set(replaced)
+            result = .set(replaced)
         case .tuple(let elements):
-            return .tuple(try elements.map { try replacing(replacements, in: $0) })
+            result = .tuple(try elements.map { try replacing(replacements, images: images, in: $0) })
         case .record(let record):
-            return .record(TLARecord(try record.fields.map { .init($0.name, try replacing(replacements, in: $0.value)) }))
+            result = .record(TLARecord(try record.fields.map {
+                .init($0.name, try replacing(replacements, images: images, in: $0.value))
+            }))
         case .function(let mapping):
-            return .function(try Dictionary(mapping.map { (try replacing(replacements, in: $0.key), try replacing(replacements, in: $0.value)) },
-                                            uniquingKeysWith: { _, _ in throw CodingError.malformed }))
+            result = .function(try Dictionary(mapping.map {
+                (try replacing(replacements, images: images, in: $0.key), try replacing(replacements, images: images, in: $0.value))
+            }, uniquingKeysWith: { _, _ in throw CodingError.malformed }))
         }
+        guard !images.contains(result) else { throw CodingError.malformed }
+        return result
     }
 
     /// A string-keyed function shares the record encoding, so a listed name as a field would change the value's
@@ -608,7 +619,11 @@ enum CanonicalBinaryState {
         switch value {
         case .string(let string):
             return constants.contains(string) ? .constant(string) : value
-        case .int, .bool, .constant:
+        case .constant(let name):
+            // Upstream's own model value of a listed name would become one with the string of that name.
+            guard !constants.contains(name) else { throw CodingError.malformed }
+            return value
+        case .int, .bool:
             return value
         case .set(let elements):
             let named = Set(try elements.map { try naming(constants, in: $0) })

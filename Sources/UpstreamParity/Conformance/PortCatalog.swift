@@ -157,7 +157,8 @@ public struct PortCatalog: Sendable {
     package let referenceConstants: [String: Set<String>]
     package let referenceVariants: [String: [String: UntaggedVariant]]
     /// Values in one variable that upstream spells another way, each replaced wherever it occurs by the port's
-    /// spelling. The replacement must be one-to-one.
+    /// spelling. The replacement must be one-to-one: the comparison refuses a table whose outputs repeat, or
+    /// whose output equals a value it leaves alone.
     package let referenceValues: [String: [String: [TLAValue: TLAValue]]]
     package let referenceCounters: [String: ProcessCounter]
     /// Upstream prints a tuple where the port prints a record of the same values. One field order for each value
