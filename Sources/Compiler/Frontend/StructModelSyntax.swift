@@ -79,6 +79,9 @@ package struct StructModelSyntax {
     var throwingMethods: Set<String> = []
     let procedures: [FunctionDeclSyntax]
     let effectDeclaration: String?
+    /// Whether the model holds members (`@Owned` or `@Linked`). Such a model keeps no outputs in its state: what it says
+    /// leaves it, so it has no `lastOutputs` a claim could read.
+    var holdsMembers: Bool
     let actions: [ActionMethod]
     let actionCases: [String: GeneratedSurface.ActionCase]
     let properties: [CheckingProperty]
@@ -473,7 +476,7 @@ package struct StructModelSyntax {
         return Self(model: model, state: state, settings: configuration, constants: constants,
             derived: derived, processes: processes, assertionMethods: processes.isEmpty ? [] : checked.assertionMethods,
             checkedModel: checked.model, turnIdentity: identity,
-            procedures: procedures, effectDeclaration: effects?.name,
+            procedures: procedures, effectDeclaration: effects?.name, holdsMembers: header.isSystem,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
             refinements: refinements, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
@@ -570,15 +573,20 @@ package struct StructModelSyntax {
                 /// The services this model sends requests to: the protocols of its `@Service` properties. The app's gateway
                 /// conforms to it, and Swift refuses a gateway that leaves out a call.
                 \(access)typealias Services = \(serviceNeeds.joined(separator: " & ")) & Sendable
-                @available(*, unavailable, message: \(String(reflecting: "\(typeName) makes service calls, so it cannot be a member yet. "
-                    + "Run it on its own actor, started with `services:`.")))
-                typealias _SwiftTLAHoldable = Void
 
                 """
             // Swift checks each service call in the process against the model's protocol, as it checks a linked call.
             for property in Gate.ServiceProperty.all(in: model) {
                 source += "typealias _SwiftTLAService_\(property.name) = \(property.requirement)\n"
             }
+        }
+        if let reason = notHoldableReason(typeName: typeName) {
+            // A holder names each member's `_SwiftTLAHoldable`, so Swift refuses, at the holder, a member it cannot hold.
+            source += """
+                @available(*, unavailable, message: \(String(reflecting: reason)))
+                typealias _SwiftTLAHoldable = Void
+
+                """
         }
         if let effectDeclaration {
             let requests = effectDeclaration + "Requests"
@@ -591,16 +599,10 @@ package struct StructModelSyntax {
                 _modify { yield &_swiftTLAOutputs }
             }
             \(access)var _swiftTLAOutputs = \(requests)._ModelBinding()
-            /// What the move into this state said, in order. Only the checker knows it: read it in an @Invariant.
-            var lastOutputs: [\(effectDeclaration)] {
-                guard let _arriving = _swiftTLAArriving else {
-                    preconditionFailure("`lastOutputs` is what the move into this state said. Read it only in an @Invariant.")
-                }
-                return _arriving.map { try! \(requests)._output($0) }
-            }
+            \(lastOutputsDeclaration(effectDeclaration, requests: requests))
             var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
             /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-            /// actions (`_systemRequesting`). A trace names the `@Outputs` method that took each output by it.
+            /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
             var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
             """
         }
@@ -711,5 +713,41 @@ private final class SelfReferences: SyntaxRewriter {
     override func visit(_ token: TokenSyntax) -> TokenSyntax {
         guard token.tokenKind == .keyword(.Self) else { return token }
         return token.with(\.tokenKind, model.tokenKind)
+    }
+}
+
+extension StructModelSyntax {
+    /// Why a holder cannot hold this model yet, if it cannot: the gate refuses the same members.
+    func notHoldableReason(typeName: String) -> String? {
+        if !serviceNeeds.isEmpty {
+            return "\(typeName) makes service calls, so it cannot be a member yet. Run it on its own actor, started with `services:`."
+        }
+        // A holder keeps no member's outputs, so a member's claim would read an empty `lastOutputs` in every state.
+        if effectDeclaration != nil, !holdsMembers,
+           model.memberBlock.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == "lastOutputs" }) {
+            return "\(typeName) reads `lastOutputs` in a claim, so it cannot be a member yet: a holder does not keep "
+                + "the outputs of its members. Check it on its own."
+        }
+        return nil
+    }
+
+    /// `lastOutputs`, what the move into a state said. A model with members keeps no outputs in its state, so there it is
+    /// unavailable, and Swift refuses a claim that reads it at the authored line.
+    func lastOutputsDeclaration(_ effects: String, requests: String) -> String {
+        guard !holdsMembers else {
+            return """
+                @available(*, unavailable, message: "A model with members keeps no outputs in its state, so a claim cannot read them.")
+                var lastOutputs: [\(effects)] { [] }
+                """
+        }
+        return """
+            /// What the move into this state said, in order. Only the checker knows it: read it in an @Invariant.
+            var lastOutputs: [\(effects)] {
+                guard let _arriving = _swiftTLAArriving else {
+                    preconditionFailure("`lastOutputs` is what the move into this state said. Read it only in an @Invariant.")
+                }
+                return _arriving.map { try! \(requests)._output($0) }
+            }
+            """
     }
 }

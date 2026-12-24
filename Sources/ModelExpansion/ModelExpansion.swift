@@ -257,6 +257,7 @@ extension ModelExpansion {
                     let method = handler.declaration
                     return location(from: method, through: method, in: context).map { (handler.memberHandle, $0) }
                 })
+                try refuseMemberOutputReads(host, system: system)
                 guard let own = system.own else {
                     let members = try linkedStorage(system) + holdsNoServiceCalls(system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
@@ -281,8 +282,23 @@ extension ModelExpansion {
             in: context) { try SwiftBackend.members(for: $0) }
     }
 
-    /// Names each member's model's `_SwiftTLAHoldable`, so that Swift refuses, at the holder, a member that makes service
-    /// calls: that model declares it unavailable, with the reason.
+    /// Refuses a claim of a model with members that reads a member's `lastOutputs` (`lamp.lastOutputs`), as the gate
+    /// does: a holder keeps no member's outputs, so the claim would read an empty list in every state.
+    private static func refuseMemberOutputReads(_ host: StructDeclSyntax, system: WiredSystemSyntax.System) throws {
+        let handles = Set(system.members.map(\.handle))
+        for token in host.memberBlock.tokens(viewMode: .sourceAccurate) where token.text == "lastOutputs" {
+            guard let access = token.parent?.parent?.as(MemberAccessExprSyntax.self),
+                  let base = access.base?.as(DeclReferenceExprSyntax.self), handles.contains(base.baseName.text)
+            else { continue }
+            throw SourceParseDiagnostic(message: "A model with members keeps no member's outputs, so a claim cannot read "
+                + "`\(base.baseName.text).lastOutputs`. Check that claim on `\(base.baseName.text)`'s model on its own.",
+                source: access)
+        }
+    }
+
+    /// Names each member's model's `_SwiftTLAHoldable`, so that Swift refuses, at the holder, a member it cannot hold yet,
+    /// such as one that makes service calls or reads `lastOutputs` in a claim: that model declares it unavailable, with
+    /// the reason.
     private static func holdsNoServiceCalls(_ system: WiredSystemSyntax.System) -> [DeclSyntax] {
         var seen: Set<String> = []
         let models = system.members.map(\.typeName).filter { seen.insert($0).inserted }

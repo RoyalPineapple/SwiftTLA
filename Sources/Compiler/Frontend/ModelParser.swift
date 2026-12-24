@@ -3630,7 +3630,9 @@ package final class ParserSession {
             let syntax = ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax(elements)))
             // A nested presence test belongs to the typed decoder as a whole. Its nil
             // operand has no standalone TLA+ value, even inside a longer Boolean chain.
-            if isSwiftIntegerSyntax(syntax) || Self.oneOfPresenceSyntax(syntax) != nil {
+            // `lastOutputs == [...]` is one claim about what the move said, read whole (`effectObservation`).
+            let saidComparison = elements.count == 3 && first.as(DeclReferenceExprSyntax.self)?.baseName.text == "lastOutputs"
+            if isSwiftIntegerSyntax(syntax) || Self.oneOfPresenceSyntax(syntax) != nil || saidComparison {
                 return decodeOperand(syntax, expectedEnumType)
             }
             return decodeInfixExpr(elements, expectedEnumType: expectedEnumType,
