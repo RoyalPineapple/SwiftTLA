@@ -47,7 +47,9 @@ extension SwiftEmitter {
     func keptFields() -> [KeptField]? {
         guard model.surface.authoredStruct != nil, let process = authoredProcesses.first, authoredProcesses.count == 1,
               process.family == nil, let plan = process.plan, plan.waiting == nil, plan.forwarded.isEmpty, !plan.storesFrames,
-              (try? storesPositionFromStruct()) == true
+              // `locatesPosition` makes `storesPositionFromStruct` true; it is asked here directly, because the turns
+              // `storesPositionFromStruct` asks about read their arguments from these values.
+              locatesPosition
         else { return nil }
         var fields: [KeptField] = []
         for local in plan.locals {
