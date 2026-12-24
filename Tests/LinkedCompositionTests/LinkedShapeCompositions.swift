@@ -49,7 +49,7 @@ enum LinkedShapes {
         composition.link(Holder<Shape>(), role: "p", heldBy: 0, outputsHandler: "parentSaid", ports: holderPorts(
             own: .to(.outbox(of: 1)) { said in
                 guard case .output(let heard) = said else { notOnThisPort() }
-                return Routed(to: 0, Wrapper._Input.p(heard))
+                return Routed(to: 0, Wrapper.Input.p(heard))
             }, member: memberNumber(Shape.self, after: 2)))
         linkMember(Shape.self, into: &composition, heldBy: 1, holderSvc: HolderInput.svc,
                    output: { Routed(to: 1, HolderInput.m($0)) }, answer: nil, route: 0)
@@ -62,9 +62,9 @@ enum LinkedShapes {
         var composition = ShapeSystem(Awaiter(), inputs: [], ports: [
             .to(.inbox(of: m)) { Routed(to: m, $0) }
         ])
-        linkMember(Asking<Shape>.self, into: &composition, heldBy: 0, holderSvc: Awaiter._Input.svc,
-                   output: { Routed(to: 0, Awaiter._Input.m($0)) },
-                   answer: { Routed(to: 0, Awaiter._Input.mAnsweredAsk($0, $1)) }, route: 1)
+        linkMember(Asking<Shape>.self, into: &composition, heldBy: 0, holderSvc: Awaiter.Input.svc,
+                   output: { Routed(to: 0, Awaiter.Input.m($0)) },
+                   answer: { Routed(to: 0, Awaiter.Input.mAnsweredAsk($0, $1)) }, route: 1)
         return composition
     }
 
@@ -83,7 +83,7 @@ enum LinkedShapes {
     }
 
     /// A request with the system's call route written into its caller.
-    static func routed(_ input: Svc._Input, route: Int) -> Svc._Input {
+    static func routed(_ input: Svc.Input, route: Int) -> Svc.Input {
         guard case .ask(var caller) = input else { return input }
         caller.route = route
         return .ask(caller)

@@ -31,7 +31,7 @@ func answered(_ action: String, _ caller: Caller, _ result: TLAValue) -> TLAValu
 
 struct Bell: _LinkedModel, Hashable, TLAValueConvertible {
     enum Output: Hashable, Sendable { case rang }
-    enum _Input: Hashable, Sendable, TLAValueConvertible {
+    enum Input: Hashable, Sendable, TLAValueConvertible {
         case ring
         var tlaValue: TLAValue { message("ring") }
     }
@@ -46,10 +46,10 @@ struct Bell: _LinkedModel, Hashable, TLAValueConvertible {
     func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
     static var _strong: Bool { false }
     static func _sends(_ turn: Never) -> LinkSlots {}
-    static func _sends(_ input: _Input) -> LinkSlots { LinkSlots([1]) }
+    static func _sends(_ input: Input) -> LinkSlots { LinkSlots([1]) }
     static func _port(_ said: Output) -> Int { 0 }
     mutating func _take(_ turn: Never) -> Bool {}
-    mutating func _apply(_ input: _Input) -> Bool {
+    mutating func _apply(_ input: Input) -> Bool {
         ring()
         return true
     }
@@ -58,7 +58,7 @@ struct Bell: _LinkedModel, Hashable, TLAValueConvertible {
 
 struct Svc: _LinkedModel, Hashable, TLAValueConvertible {
     enum Output: Hashable, Sendable { case pong }
-    enum _Input: Hashable, Sendable, TLAValueConvertible {
+    enum Input: Hashable, Sendable, TLAValueConvertible {
         case ping
         case ask(Caller)
         var tlaValue: TLAValue {
@@ -68,13 +68,13 @@ struct Svc: _LinkedModel, Hashable, TLAValueConvertible {
             }
         }
     }
-    enum _Said: Hashable, Sendable {
+    enum Said: Hashable, Sendable {
         case output(Output)
         case answerAsk(Caller, Bool)
     }
     private(set) var pinged = false
     private(set) var asked = false
-    var _said: [_Said] = []
+    var _said: [Said] = []
 
     mutating func ping() {
         pinged = true
@@ -88,10 +88,10 @@ struct Svc: _LinkedModel, Hashable, TLAValueConvertible {
     func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
     static var _strong: Bool { false }
     static func _sends(_ turn: Never) -> LinkSlots {}
-    static func _sends(_ input: _Input) -> LinkSlots { LinkSlots([1]) }
-    static func _port(_ said: _Said) -> Int { 0 }
+    static func _sends(_ input: Input) -> LinkSlots { LinkSlots([1]) }
+    static func _port(_ said: Said) -> Int { 0 }
     mutating func _take(_ turn: Never) -> Bool {}
-    mutating func _apply(_ input: _Input) -> Bool {
+    mutating func _apply(_ input: Input) -> Bool {
         switch input {
         case .ping: ping()
         case .ask(let caller): _said.append(.answerAsk(caller, ask()))

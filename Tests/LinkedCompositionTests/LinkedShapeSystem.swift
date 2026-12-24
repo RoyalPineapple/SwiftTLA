@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+import Testing
 
 // One wiring of a linked shape, made into both the composer's composition and a running system of actors: the same
 // models, the same ports, the same routes. Each composer mailbox is one runtime `Mailbox<Routed>` that every member
@@ -88,12 +89,9 @@ struct ShapeSystem {
             let actor = LinkedActor(model, name: name, system: system)
             var taking: [LinkInbox<Model._Input>] = []
             if !inputs.isEmpty {
-                let app = Mailbox<Model._Input>(capacity: inputs.count)
+                let app = Mailbox<Model._Input>(capacity: inputs.count, in: system)
                 var woken = LinkWoken()
-                for input in inputs {
-                    precondition(app.reserve(1, by: actor.waker, popping: false) != Mailbox<Model._Input>.refused)
-                    app.commit(input, into: &woken)
-                }
+                for input in inputs { app.commit(input, into: &woken) }
                 taking.append(LinkInbox(app))
             }
             for box in boxes {
@@ -104,7 +102,7 @@ struct ShapeSystem {
                     return input
                 })
             }
-            let away = Mailbox<Model._Said>(capacity: 16)
+            let away = Mailbox<Model._Said>(capacity: 16, in: system)
             let links = ports.map { port -> LinkPort<Model._Said> in
                 guard let box = port.box else { return LinkPort(away) { $0 } }
                 return LinkPort(boxes[box.index], port.route)
@@ -146,7 +144,7 @@ struct ShapeSystem {
     func running(observer: LinkObserver? = nil) async -> Running {
         let system = LinkSystem(observer: observer)
         let boxes = (0..<(members.count - 1) * 2).map { box in
-            Mailbox<Routed>(capacity: members[box / 2 + 1].capacity, addressee: { $0.receiver })
+            Mailbox<Routed>(capacity: members[box / 2 + 1].capacity, in: system, addressee: { $0.receiver })
         }
         let names = names
         var running: [RunningMember] = []
@@ -157,24 +155,45 @@ struct ShapeSystem {
     }
 }
 
-/// Whether `system` settled within `seconds`: nil if not, else how.
-func settled(_ system: LinkSystem, within seconds: Double) async -> Result<Void, LinkStop>? {
-    let answer = LinkLock<Result<Void, LinkStop>?>(nil)
-    Task {
-        do throws(LinkStop) {
-            try await system.settle()
-            answer.withLock { $0 = .success(()) }
-        } catch {
-            answer.withLock { $0 = .failure(error) }
+/// What `settle()` answers for a running shape: it went quiet, or why it stopped. It waits for that condition, not for
+/// a short fixed time, so a slow machine only makes it slower. If the shape has not settled after `watchdog` seconds,
+/// which no run here comes near, it records every member's value and every mailbox's messages and waiting senders
+/// (what a stall waits on), stops the system and fails.
+func settled(_ running: ShapeSystem.Running, watchdog: Double = 90) async -> Result<Void, LinkStop> {
+    enum Ended: Sendable { case settled(Result<Void, LinkStop>), timedOut }
+    let system = running.system
+    let first = await withTaskGroup(of: Ended.self) { group -> Ended in
+        group.addTask {
+            do throws(LinkStop) {
+                try await system.settle()
+                return .settled(.success(()))
+            } catch {
+                return .settled(.failure(error))
+            }
         }
+        group.addTask {
+            try? await Task.sleep(for: .seconds(watchdog))
+            return .timedOut
+        }
+        let first = await group.next() ?? .timedOut
+        if case .settled = first { group.cancelAll() }
+        else {
+            var lines: [String] = []
+            for (number, member) in running.members.enumerated() { lines.append("member \(number): \(await member.value())") }
+            for (number, box) in running.boxes.enumerated() {
+                let blocked = box.state.withLock { $0.blocked.count }
+                lines.append("box \(number): \(box.messages), senders waiting for room \(blocked)")
+            }
+            Issue.record("the system did not settle in \(Int(watchdog)) s; what it waits on:\n\(lines.joined(separator: "\n"))")
+            system.stop(.stillRunning(model: "watchdog"))
+        }
+        while let rest = await group.next() { if case .settled = rest, case .timedOut = first { return rest } }
+        return first
     }
-    let clock = ContinuousClock()
-    let deadline = clock.now.advanced(by: .milliseconds(Int(seconds * 1000)))
-    while clock.now < deadline {
-        if let result = answer.withLock({ $0 }) { return result }
-        try? await Task.sleep(for: .milliseconds(1))
+    switch first {
+    case .settled(let answer): return answer
+    case .timedOut: return .failure(.stillRunning(model: "watchdog"))
     }
-    return answer.withLock { $0 }
 }
 
 /// Every step an observer heard, as it heard them.

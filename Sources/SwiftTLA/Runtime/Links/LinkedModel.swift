@@ -3,27 +3,29 @@
 /// methods: each step is the author's own code, taken in place on the model's value. Only the checker copies a value
 /// before a step.
 ///
-/// The macro writes the conformance onto the author's own type, so every name in it starts with an underscore and
-/// never clashes with the author's. Everything in it is static data from the gate, a read of the model's value (its
-/// turns), or a call of the author's own method in place: no decision lives here. The decisions are
-/// `AdmissionRules.admitsBatch` (is there room for a step) and `SystemScheduling`'s order and budget rules (which step
-/// next, and when a run stops).
+/// The macro writes the conformance. Everything in it is static data from the gate, or a call of the author's own
+/// method in place: no decision lives here. The decisions are `AdmissionRules.admitsBatch` (is there room for a step)
+/// and `SystemScheduling`'s order and budget rules (which step next, and when a run stops).
 ///
 /// What a step emits leaves it through one slot, `_said`, in the order the step emitted it: the model's outputs (to
 /// its holder), its sends on links (`$member.send`, a requirement's `$role.send`), its awaited requests, and its
 /// answers to awaited requests. `_port` names the link each one leaves by. The holder's wiring decides which mailbox a
 /// link leads to and what message the receiver takes; the model never knows.
 public protocol _LinkedModel: Sendable {
+    // The associated types start with `_`, so an author's own nested `Input`, `Turn` or `Said` never clashes with them
+    // once the macro adds the conformance.
+
     /// The messages the model takes: its actions as other models send them (an awaited action carries its caller),
     /// and, for a holder, each member's outputs and the answers to its own awaited requests.
     associatedtype _Input: Sendable
-    /// The turns of the model's own process, one per synchronous region (none for a model without a process).
-    associatedtype _Turn: Sendable
+    /// One turn of the model's own process, one per synchronous region (none for a model without a process); for a
+    /// holder of copies, one per copy as well. Round robin finds the turn that ran last by its value.
+    associatedtype _Turn: Equatable & Sendable
     /// One thing a step emits: an output, a send on a link, an awaited request, or an answer to one.
     associatedtype _Said: Sendable
 
-    /// Every turn of this value, in reading order. A turn list can differ from value to value: a holder of copies has
-    /// a turn per copy it holds now.
+    /// The value's turns now, in reading order. They can differ from state to state (a holder of copies has the turns
+    /// of the copies it holds), so whoever runs the model asks again after each step.
     func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E)
     /// Whether the model's turns and deliveries are kept oldest first (`@Fair(.strong)`), not round robin. That keeps
     /// strong fairness only for a step whose enabledness is the actor's own. A step that waits for room in another
@@ -48,7 +50,7 @@ public protocol _LinkedModel: Sendable {
 }
 
 extension _LinkedModel {
-    /// Every turn of this value, in reading order, as a list.
+    /// The value's turns now, in reading order, as a list.
     @inlinable public var _turnList: [_Turn] {
         var turns: [_Turn] = []
         _turns { turns.append($0) }

@@ -60,24 +60,65 @@ struct LinkedCompositionFindingsTests {
         #expect(graph.states.contains { ($0.values[1].base as? Echo)?.got == 3 })
         #expect(graph.overfilled.isEmpty && graph.unaccepted.isEmpty)
     }
+
+    @Test func eachStateHasTheTurnsOfItsOwnValue() {
+        // Copy 1's turn adds copy 2, so copy 2's turn is a step only after it.
+        let composition = LinkedComposition(Copies(), inputs: [], ports: [])
+        let graph = composition.explore()
+        #expect(graph.states.count == 3)
+        #expect(graph.edges.map(\.step).sorted() == ["tick(1)", "tick(2)"])
+        let second = graph.edges.filter { $0.step == "tick(2)" }
+        #expect(second.allSatisfy { (graph.states[$0.from].values[0].base as? Copies)?.copies == [1, 2] })
+    }
+}
+
+/// A holder of copies, with one turn per copy it holds, each taken once. Copy 1's turn adds copy 2.
+struct Copies: _LinkedModel, Hashable, TLAValueConvertible {
+    enum Turn: Hashable, Sendable, CustomStringConvertible {
+        case tick(Int)
+        var description: String {
+            switch self {
+            case .tick(let copy): "tick(\(copy))"
+            }
+        }
+    }
+    var copies = [1]
+    var done: Set<Int> = []
+    var _said: [Never] = []
+
+    func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E) {
+        for copy in copies { try visit(.tick(copy)) }
+    }
+    static var _strong: Bool { false }
+    static func _sends(_ turn: Turn) -> LinkSlots { .none }
+    static func _sends(_ input: Never) -> LinkSlots {}
+    static func _port(_ said: Never) -> Int {}
+    mutating func _take(_ turn: Turn) -> Bool {
+        guard case .tick(let copy) = turn, !done.contains(copy) else { return false }
+        done.insert(copy)
+        if copy == 1 { copies.append(2) }
+        return true
+    }
+    mutating func _apply(_ input: Never) -> Bool {}
+    var tlaValue: TLAValue { .record(["copies": .tuple(copies.map { .int($0) }), "done": .int(done.count)]) }
 }
 
 /// Two turns, each once: `one` sends one message, `two` sends two.
 struct Feeder: _LinkedModel, Hashable, TLAValueConvertible {
-    enum _Turn: Hashable, Sendable { case one, two }
+    enum Turn: Hashable, Sendable { case one, two }
     var one = false
     var two = false
-    var _said: [Sink._Input] = []
+    var _said: [Sink.Input] = []
 
-    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
+    func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E) {
         try visit(.one)
         try visit(.two)
     }
     static var _strong: Bool { false }
-    static func _sends(_ turn: _Turn) -> LinkSlots { LinkSlots([turn == .one ? 1 : 2]) }
+    static func _sends(_ turn: Turn) -> LinkSlots { LinkSlots([turn == .one ? 1 : 2]) }
     static func _sends(_ input: Never) -> LinkSlots {}
-    static func _port(_ said: Sink._Input) -> Int { 0 }
-    mutating func _take(_ turn: _Turn) -> Bool {
+    static func _port(_ said: Sink.Input) -> Int { 0 }
+    mutating func _take(_ turn: Turn) -> Bool {
         switch turn {
         case .one:
             guard !one else { return false }
@@ -96,16 +137,16 @@ struct Feeder: _LinkedModel, Hashable, TLAValueConvertible {
 
 /// One turn, once: sends `hops(2)` to the echo.
 struct Starter: _LinkedModel, Hashable, TLAValueConvertible {
-    enum _Turn: Hashable, Sendable { case start }
+    enum Turn: Hashable, Sendable { case start }
     var started = false
-    var _said: [Echo._Input] = []
+    var _said: [Echo.Input] = []
 
-    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) { try visit(.start) }
+    func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E) { try visit(.start) }
     static var _strong: Bool { false }
-    static func _sends(_ turn: _Turn) -> LinkSlots { LinkSlots([1]) }
+    static func _sends(_ turn: Turn) -> LinkSlots { LinkSlots([1]) }
     static func _sends(_ input: Never) -> LinkSlots {}
-    static func _port(_ said: Echo._Input) -> Int { 0 }
-    mutating func _take(_ turn: _Turn) -> Bool {
+    static func _port(_ said: Echo.Input) -> Int { 0 }
+    mutating func _take(_ turn: Turn) -> Bool {
         guard !started else { return false }
         started = true
         _said.append(.hops(2))
@@ -117,7 +158,7 @@ struct Starter: _LinkedModel, Hashable, TLAValueConvertible {
 
 /// Takes every message, or (`accepts` false) refuses every one.
 struct Sink: _LinkedModel, Hashable, TLAValueConvertible {
-    enum _Input: Hashable, Sendable, TLAValueConvertible {
+    enum Input: Hashable, Sendable, TLAValueConvertible {
         case m
         var tlaValue: TLAValue { message("m") }
     }
@@ -128,10 +169,10 @@ struct Sink: _LinkedModel, Hashable, TLAValueConvertible {
     func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
     static var _strong: Bool { false }
     static func _sends(_ turn: Never) -> LinkSlots {}
-    static func _sends(_ input: _Input) -> LinkSlots { .none }
+    static func _sends(_ input: Input) -> LinkSlots { .none }
     static func _port(_ said: Never) -> Int {}
     mutating func _take(_ turn: Never) -> Bool {}
-    mutating func _apply(_ input: _Input) -> Bool {
+    mutating func _apply(_ input: Input) -> Bool {
         guard accepts else { return false }
         got += 1
         return true
@@ -141,7 +182,7 @@ struct Sink: _LinkedModel, Hashable, TLAValueConvertible {
 
 /// Sends each message it takes back to its own inbox with one hop fewer, until none are left.
 struct Echo: _LinkedModel, Hashable, TLAValueConvertible {
-    enum _Input: Hashable, Sendable, TLAValueConvertible {
+    enum Input: Hashable, Sendable, TLAValueConvertible {
         case hops(Int)
         var tlaValue: TLAValue {
             switch self {
@@ -150,15 +191,15 @@ struct Echo: _LinkedModel, Hashable, TLAValueConvertible {
         }
     }
     var got = 0
-    var _said: [_Input] = []
+    var _said: [Input] = []
 
     func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
     static var _strong: Bool { false }
     static func _sends(_ turn: Never) -> LinkSlots {}
-    static func _sends(_ input: _Input) -> LinkSlots { LinkSlots([1]) }
-    static func _port(_ said: _Input) -> Int { 0 }
+    static func _sends(_ input: Input) -> LinkSlots { LinkSlots([1]) }
+    static func _port(_ said: Input) -> Int { 0 }
     mutating func _take(_ turn: Never) -> Bool {}
-    mutating func _apply(_ input: _Input) -> Bool {
+    mutating func _apply(_ input: Input) -> Bool {
         guard case .hops(let hops) = input else { return false }
         got += 1
         if hops > 0 { _said.append(.hops(hops - 1)) }

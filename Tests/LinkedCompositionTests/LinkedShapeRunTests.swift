@@ -5,7 +5,7 @@ import Testing
 /// composer's graph has no step, stops only where the composer reports a finding, and, heard by an observer, is a path
 /// of the composer's graph step by step. Awaited calls included: a callee's answer rides its outbox back to whichever
 /// caller asked, past its outputs to its holder.
-@Suite("Linked shapes run on actors within the composer's graph")
+@Suite("Linked shapes run on actors within the composer's graph", .timeLimit(.minutes(2)))
 struct LinkedShapeRunTests {
     /// Every shape with an awaited call: the AW shapes (the top awaits `m.ask()`), and the T_L1 and WL_L1 shapes whose
     /// member awaits `svc.ask()`.
@@ -40,7 +40,7 @@ struct LinkedShapeRunTests {
             let log = StepLog()
             let running = await shape.running(observer: log.observer)
             running.start()
-            guard check(await settled(running.system, within: 5), name, names, graph, shape) else { return visited }
+            guard check(await settled(running), name, names, graph, shape) else { return visited }
             let end = await running.state()
             // The observer hears steps from several actors at once; their numbers give the order.
             let steps = log.steps.withLock { $0 }.sorted { $0.sequence < $1.sequence }
@@ -81,7 +81,7 @@ struct LinkedShapeRunTests {
         for _ in 0..<runs {
             let running = await shape.running()
             running.start()
-            guard check(await settled(running.system, within: 5), name, names, graph, shape) else { return }
+            guard check(await settled(running), name, names, graph, shape) else { return }
             let end = await running.state()
             guard let index = graph.index[end] else {
                 Issue.record("\(name): the run ended in a state the composer does not reach: \(shape.composition.formal(end))")
@@ -95,20 +95,18 @@ struct LinkedShapeRunTests {
     }
 
     /// Whether the run settled with no stop the composer does not report. Records an issue if not.
-    private func check(_ answer: Result<Void, LinkStop>?, _ name: String, _ names: [String],
+    private func check(_ answer: Result<Void, LinkStop>, _ name: String, _ names: [String],
                        _ graph: LinkedCompositionGraph, _ shape: ShapeSystem) -> Bool {
         switch answer {
-        case .success?: return true
-        case nil:
-            Issue.record("\(name): the run did not settle")
-        case .failure(.unacceptedMessage(let model))?:
+        case .success: return true
+        case .failure(.unacceptedMessage(let model)):
             // The composer must report a refusal by that member somewhere.
             let reported = graph.unaccepted.contains { found in
                 graph.states[found.state].queues[found.box].first.map { names[$0.receiver] == model } ?? false
             }
             if reported { return true }
             Issue.record("\(name): \(model) refused a message, which the composer never reports")
-        case .failure(.stillRunning(let model))?:
+        case .failure(.stillRunning(let model)):
             Issue.record("\(name): \(model) ran past the budget, though the composer's graph is finite")
         }
         return false

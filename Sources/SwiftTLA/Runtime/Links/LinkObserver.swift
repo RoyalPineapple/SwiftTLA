@@ -3,13 +3,13 @@
 /// The steps of one system are numbered by `sequence`, 1, 2, 3, ..., with no gaps, and in that order they are a path
 /// the check could have taken: each step's number orders it against every step whose effect it could see or change.
 ///
-/// - A step that sends holds `LinkSystem.publishing` from its reservations to the end of its publishing, and takes its
-///   number while holding it, after its reservations and before its first write. So the sending steps are numbered in
+/// - A step that sends holds `LinkSystem.publishing` from its room check to the end of its publishing, and takes its
+///   number while holding it, after its room check and before its first write. So the sending steps are numbered in
 ///   the order they took effect, as the lock orders them.
 /// - A delivery that sends nothing holds no lock but its mailbox's. Its only effect another actor can see is the
 ///   removal of its message, and it takes its number in the same hold of the mailbox's lock as that removal. A sending
 ///   step that read the mailbox (for room) before the removal took its number before too, and one that writes to it
-///   after took its number after; a step that used the room it freed reserved it after the removal, so it took its
+///   after took its number after; a step that used the room it freed checked for it after the removal, so it took its
 ///   number after. A sending step that read the mailbox while the message was still there and is numbered after the
 ///   removal only saw one message more, and the room rule never admits less with fewer queued, so the path holds.
 /// - A turn that sends nothing changes only its own model, so any number taken while it runs orders it.
@@ -20,7 +20,7 @@
 public struct LinkObservedStep: Sendable {
     /// Which of the actor's steps ran.
     public enum Step: Sendable {
-        /// The model's turn `index` (from 0, in `_turns` order), `turn`.
+        /// The model's turn `index` (from 0, in the order the model's value listed its turns before the step), `turn`.
         case turn(index: Int, turn: any Sendable)
         /// The delivery of `message`, the front of `mailbox` (`Mailbox.id`), as the model's input.
         case delivery(mailbox: ObjectIdentifier, message: any Sendable)

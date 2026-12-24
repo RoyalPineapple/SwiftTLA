@@ -18,7 +18,7 @@ struct LinkedBox: Hashable, Sendable {
     var index: Int { (member - 1) * 2 + (side == .outbox ? 1 : 0) }
 }
 
-/// A message on its way: the member that takes it, and the message as that member's `_Input`.
+/// A message on its way: the member that takes it, and the message as that member's `Input`.
 struct LinkedMessage: Hashable {
     let receiver: Int
     let input: AnyHashable
@@ -48,8 +48,6 @@ struct LinkedMember {
     /// A step's result: the model's value after it, and what it said that stays in the system, each with the mailbox
     /// it goes to.
     typealias Taken = (value: AnyHashable, said: [(box: Int, message: LinkedMessage)])
-    /// One turn of a value: its name, the most it sends, and the step itself, taken on a copy of the value.
-    typealias TurnStep = (name: String, sends: LinkSlots, take: () -> Taken?)
 
     /// The member's role in its holder; nil for the top model.
     let role: String?
@@ -58,9 +56,10 @@ struct LinkedMember {
     /// The name of the holder's `@Outputs(of:)` method, which takes from this member's outbox.
     let outputsHandler: String?
     let initial: AnyHashable
+    /// The turns of a value of the member, in reading order: each one's name, the most it sends, and the step. They
+    /// can differ from value to value (a holder of copies has turns for each copy it holds).
+    let turns: (AnyHashable) -> [LinkedTurn]
     let ports: [Int?]
-    /// The turns of the member's value in a state, in reading order: a holder of copies has different turns in each.
-    let turns: (AnyHashable) -> [TurnStep]
     let apply: (AnyHashable, AnyHashable) -> Taken?
     let sendsOfInput: (AnyHashable) -> LinkSlots
     let formal: (AnyHashable) -> TLAValue
@@ -94,12 +93,11 @@ struct LinkedMember {
         turns = { value in
             guard let model = value.base as? Model else { preconditionFailure("A member's value is of its own type.") }
             return model._turnList.map { turn in
-                let most = Model._sends(turn)
-                return ("\(turn)", most, {
+                LinkedTurn(name: "\(turn)", sends: Model._sends(turn)) {
                     var model = model
                     guard model._take(turn) else { return nil }
-                    return taken(&model, most: most)
-                })
+                    return taken(&model, most: Model._sends(turn))
+                }
             }
         }
         apply = { value, input in
@@ -118,6 +116,15 @@ struct LinkedMember {
         inputFormal = { (typed($0) as Model._Input).tlaValue }
         inputName = { "\(typed($0) as Model._Input)" }
     }
+}
+
+/// One turn of a member's value, as the composer drives it.
+struct LinkedTurn {
+    let name: String
+    /// The most the turn sends on each of the member's links.
+    let sends: LinkSlots
+    /// Takes the turn on a copy of the value. Nil: the turn can't run.
+    let take: () -> LinkedMember.Taken?
 }
 
 /// A state of a composition: each member's value, and each mailbox's messages, oldest first.
@@ -195,15 +202,17 @@ struct LinkedComposition {
 
     private func label(_ path: [String], _ name: String) -> String { (path + [name]).joined(separator: "_") }
 
-    /// Every step that can run in `state`: each turn of each member, each top input, and each mailbox's front
-    /// message, taken by the member it is routed to. A step runs only if each mailbox it can send to has room for the
-    /// most it can send (the message it takes no longer counted). `refused` gets each mailbox whose front message
+    /// Every step that can run in `state`: each turn of each member's value there, each top input, and each mailbox's
+    /// front message, taken by the member it is routed to. A step runs only if each mailbox it can send to has room for
+    /// the most it can send (the message it takes no longer counted). `refused` gets each mailbox whose front message
     /// its receiver refused.
     func successors(of state: LinkedState, refused: inout [Int]) -> [(step: String, to: LinkedState)] {
         var result: [(String, LinkedState)] = []
         for (number, member) in members.enumerated() {
             for turn in member.turns(state.values[number]) {
-                guard roomy(state, member: number, sends: turn.sends, popping: nil), let taken = turn.take() else { continue }
+                guard roomy(state, member: number, sends: turn.sends, popping: nil), let taken = turn.take() else {
+                    continue
+                }
                 result.append((label(path(of: number), turn.name), after(state, member: number, taken, popping: nil)))
             }
         }
