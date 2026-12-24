@@ -1522,7 +1522,7 @@ struct ArrivalReview {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1542,7 +1542,7 @@ struct ArrivalReview {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ArrivalReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2763,7 +2763,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("211e3e27e87462b0b317dfaf5de2223fb028537901b1e94af56991d3326dd75e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("023f66bff2672872422a24633b878cf843a55ac2712295fc66aee975b127a116", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

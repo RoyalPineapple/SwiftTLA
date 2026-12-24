@@ -1926,11 +1926,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-<<<<<<< HEAD
-        return ("baeb2666d32e737d8cbfd8f19766eabbd61d85ff5fbdf401561e4b1d4f2a9119", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
-=======
-        return ("56a47b1993c3620d930dcf9d994c364054860f1334da8f215bfbb5997ebcfe66", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
->>>>>>> 0d5b4a730303df0702586fe7387a47ebeaebedfc
+        return ("02295367c2b9dddff38c5c7f4810f34f5261d23a0013c8d104374bcb4c3b8b2e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
