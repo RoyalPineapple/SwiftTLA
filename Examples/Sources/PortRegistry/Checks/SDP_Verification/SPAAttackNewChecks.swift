@@ -4,7 +4,7 @@ import UpstreamPorts
 
 package enum SPAAttackNewChecks {
     private typealias Model = SPAAttackNewModel
-    package typealias Run = PortCheck<Model.Machine>
+    package typealias Run = PortCheck<SPAAttackNewModel.Machine>
 
     /// The published MC.cfg: one user and one attacker behind a shared NAT address, under FairSpec. Upstream: success.
     package static let mc = Run("MC", configuration: .init(
