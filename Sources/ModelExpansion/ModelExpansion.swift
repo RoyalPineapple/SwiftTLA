@@ -716,6 +716,8 @@ extension ModelExpansion {
         let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
         let stepNames = Set(turns.map(\.name.unescapedSwift))
         let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
+        // A model that takes no input has no `Action` to send it: nothing can be linked to it.
+        guard !inputs.isEmpty else { return nil }
         let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
         let turnSends = turns.enumerated().map { "case \($0.offset + 1): SwiftTLA.LinkSlots([\(most($0.element))])" }
         let turnNames = turns.enumerated().map { turn in
