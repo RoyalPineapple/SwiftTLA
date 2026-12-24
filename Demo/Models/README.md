@@ -40,7 +40,7 @@ while a payment is pending. Both policies still require an unsold seat and preve
 The Swift model splits a purchase at the payment suspension point. The session keeps each authorization
 bound to its own hold, and both the app buttons and asynchronous purchases use the same generated machine.
 The tests start Bob’s purchase during Alice’s authorization, and reject stale
-replies after a hold is replaced. [Model](Sources/TicketBooking/TicketOffice.swift) · [Purchase tests](Tests/ApplePlatformDemoTests/TicketOfficeTests.swift) · [Authorization tests](Tests/ApplePlatformDemoTests/TicketOfficeAuthorizationTests.swift)
+replies after a hold is replaced. [Model](Sources/TicketBooking/TicketOffice.swift) · [Purchase tests](Tests/DemoModelsTests/TicketOfficeTests.swift) · [Authorization tests](Tests/DemoModelsTests/TicketOfficeAuthorizationTests.swift)
 The check covers two buyers, one seat and approval or decline. It asks whether two buyers can both be booked.
 A sale is an expected terminal state, so this check leaves deadlock detection off.
 
@@ -57,7 +57,7 @@ The fix is the reset notice: once it is installed, every reset sends a link-lost
 Installing it also sends a notice, so it repairs a connection left over from an earlier reset.
 The accessory takes the notice in every state, and only a connected accessory disconnects.
 
-The [checks](Tests/ApplePlatformDemoTests/AccessoryResetPairTests.swift) find the missed reset without the
+The [checks](Tests/DemoModelsTests/AccessoryResetPairTests.swift) find the missed reset without the
 notice and show that the rule holds once it is installed. The app's buttons send the same inputs to the same machine
 and show whether the policy accepts the current state.
 
@@ -103,7 +103,7 @@ case .requestLink: central.linkRequested()
 case .connectionsLost: if device.phase != .disconnected { try device.disconnect() }
 ```
 
-[The check](Tests/ApplePlatformDemoTests/BluetoothLinkCheckTests.swift) tries every order of the two members' steps. It holds one rule over both: a device that is not disconnected needs a powered radio. Delete `outputs.connectionsLost()` from the central's `resetting` step and each model still passes alone, but the check of `BluetoothLink` fails: the radio turns on, the device connects, the central takes its request, the radio resets, and the device keeps its connection.
+[The check](Tests/DemoModelsTests/BluetoothLinkCheckTests.swift) tries every order of the two members' steps. It holds one rule over both: a device that is not disconnected needs a powered radio. Delete `outputs.connectionsLost()` from the central's `resetting` step and each model still passes alone, but the check of `BluetoothLink` fails: the radio turns on, the device connects, the central takes its request, the radio resets, and the device keeps its connection.
 
 The last four lines of `--exercise` run `BluetoothLink` as one machine: `central poweredOff → connect enabled` shows the notice that reached the device, because the device is disconnected again. The app itself has one central and many devices, and the checked model holds one device. So [Bluetooth.swift](../MacApps/Sources/BluetoothCentral/Bluetooth.swift) still passes these two messages by hand, once for each device.
 
@@ -113,7 +113,7 @@ Take a photo, record a clip, then select the clip in the filmstrip to play it. S
 
 [CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](../MacApps/Sources/AVPipelineDemo/AVPipelineDemoApp.swift) queries the machine for the available controls and sends actions for startup, photos, recording, preview, and deletion. The selected transition requests work from the [camera driver](../MacApps/Sources/AVPipelineDemo/CameraDriver.swift). Each writer callback carries its original attempt ID. A playback-end callback checks its player and dispatches the close in the same main actor turn. The [camera adapter](../MacApps/Sources/AVPipelineDemo/Camera.swift) keeps file URLs, the capture session, and the player at the platform boundary. The machine uses stable roll item IDs. Deleting the item being previewed requests dismissal before file removal. The delete control is available in Live and Preview.
 
-The [camera check](Tests/ApplePlatformDemoTests/CameraWorkflowChecks.swift) checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends the attempt and its typed outcome, for example `saveCompleted(attempt: 7, outcome: .succeeded)`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
+The [camera check](Tests/DemoModelsTests/CameraWorkflowChecks.swift) checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends the attempt and its typed outcome, for example `saveCompleted(attempt: 7, outcome: .succeeded)`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
 
 ## Merge two sorted lists
 
@@ -148,7 +148,7 @@ as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances.
 
 ### What was checked
 
-[The tests](Tests/ApplePlatformDemoTests/SortedMergeCorrectnessTests.swift) do the following:
+[The tests](Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift) do the following:
 
 - They check every pair of ascending lists over the values 0, 1 and 2 with at most three elements each: 400 pairs. Each run must explore all its states with no violation.
 - They compare the result of a complete run with `Set(left).union(right).sorted()` on fixed inputs and on 300 inputs from a fixed seed.
@@ -199,4 +199,4 @@ The tests are in the main package, which builds the same directory as its target
 
 From this directory, run `swift test` on Linux or macOS. The package exercises generated actions, rejected sends, discovery retries, cancellation, callback identity and the sorted merge. The physical-device walkthroughs above require a camera or a connectable Bluetooth peripheral.
 
-Each app's machine is also tested with the configuration the app uses. The checks make small machines, for example a camera with two recording attempts. The camera app counts attempts and roll items up to `Int.max - 1`, and the merge window offers lists of 200,000 values. Each library makes the app's machine in one place: `CameraWorkflow.Machine.live()`, the `live()` machines of `BluetoothLink.Central` and `BluetoothLink.Device`, and `MergeSession.load`. [LiveConfigurationSessionTests](Tests/ApplePlatformDemoTests/LiveConfigurationSessionTests.swift) runs a whole session of each app on that machine, with every action the app sends, inside a time limit.
+Each app's machine is also tested with the configuration the app uses. The checks make small machines, for example a camera with two recording attempts. The camera app counts attempts and roll items up to `Int.max - 1`, and the merge window offers lists of 200,000 values. Each library makes the app's machine in one place: `CameraWorkflow.Machine.live()`, the `live()` machines of `BluetoothLink.Central` and `BluetoothLink.Device`, and `MergeSession.load`. [LiveConfigurationSessionTests](Tests/DemoModelsTests/LiveConfigurationSessionTests.swift) runs a whole session of each app on that machine, with every action the app sends, inside a time limit.

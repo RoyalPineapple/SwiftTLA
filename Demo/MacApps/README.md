@@ -1,6 +1,6 @@
 # SwiftTLA apps for macOS
 
-Six macOS apps, each driven by a model from [the demo models](../ApplePlatformDemo/README.md). This package holds only
+Six macOS apps, each driven by a model from [the demo models](../Models/README.md). This package holds only
 what needs a Mac: the SwiftUI windows, the Bluetooth and camera adapters, and the tests that use Apple's frameworks.
 The models and their checks build and run on Linux; their package has no Apple dependency.
 
@@ -23,12 +23,12 @@ bundle.
 
 | App | Tuist scheme (`Apps/`) | SwiftPM executable (`Package.swift`) | Hardware | Section |
 | --- | --- | --- | --- | --- |
-| Ticket Office | `TicketOffice` | `ticket-office-demo` | None | [Ticket Office](../ApplePlatformDemo/README.md#ticket-office) |
-| Accessory Reset | `AccessoryResetDemo` | `accessory-reset-demo` | None | [Accessory Reset](../ApplePlatformDemo/README.md#accessory-reset) |
-| Bluetooth Browser | `BluetoothBrowser` | `bluetooth-demo` (window), `bluetooth-cli` (Terminal) | Bluetooth and a nearby peripheral | [Browse a peripheral](../ApplePlatformDemo/README.md#browse-a-peripheral) |
-| Camera | `Camera` | `av-pipeline-demo` | Camera | [Capture a clip](../ApplePlatformDemo/README.md#capture-a-clip) |
-| Sorted Merge | `SortedMerge` | `sorted-merge-demo` | None | [Merge two sorted lists](../ApplePlatformDemo/README.md#merge-two-sorted-lists) |
-| Sort Visualizer | `SortVisualizer` | `sort-visualizer` | None | [Watch four sorts run](../ApplePlatformDemo/README.md#watch-four-sorts-run) |
+| Ticket Office | `TicketOffice` | `ticket-office-demo` | None | [Ticket Office](../Models/README.md#ticket-office) |
+| Accessory Reset | `AccessoryResetDemo` | `accessory-reset-demo` | None | [Accessory Reset](../Models/README.md#accessory-reset) |
+| Bluetooth Browser | `BluetoothBrowser` | `bluetooth-demo` (window), `bluetooth-cli` (Terminal) | Bluetooth and a nearby peripheral | [Browse a peripheral](../Models/README.md#browse-a-peripheral) |
+| Camera | `Camera` | `av-pipeline-demo` | Camera | [Capture a clip](../Models/README.md#capture-a-clip) |
+| Sorted Merge | `SortedMerge` | `sorted-merge-demo` | None | [Merge two sorted lists](../Models/README.md#merge-two-sorted-lists) |
+| Sort Visualizer | `SortVisualizer` | `sort-visualizer` | None | [Watch four sorts run](../Models/README.md#watch-four-sorts-run) |
 
 ## Run the examples as apps
 
