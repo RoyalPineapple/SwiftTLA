@@ -9,8 +9,8 @@ extension ExecutableFieldIdentityTests {
     func checkedGuardOrder() throws {
         let turn = try CheckedTurn(source: FieldIdentityGuardFixture.model, declaration: FieldIdentityGuardFixture.name)
         #expect(try turn.safety("blocked") == "TRUE")
-        let late = FieldIdentityGuardFixture.model.replacingOccurrences(of: "try #when(false)\n                prefix = 19",
-            with: "prefix = 19\n                try #when(false)")
+        let late = FieldIdentityGuardFixture.model.replacingOccurrences(of: "try #when(false)\n        prefix = 19",
+            with: "prefix = 19\n        try #when(false)")
         try #require(late != FieldIdentityGuardFixture.model)
         #expect(gateRefusals(source: late).contains { $0.hasPrefix("`try #when` comes before the first assignment") })
     }
