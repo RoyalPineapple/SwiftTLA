@@ -1,6 +1,7 @@
 @testable import SwiftTLA
+import Testing
 
-// Hand-written conformances to `_LinkedModel`, written as the macro would write them, and a small independent
+// Hand-written conformances to `_LinkedRunnable`, written as the macro would write them, and a small independent
 // explorer of linked systems that the actors' runs are compared with. The explorer is a witness, not the product's
 // checker: it copies states, which only a checker may do, and counts room with plain arithmetic, not the library's
 // rule.
@@ -36,61 +37,60 @@ enum Rally: RallyRule { static var rally: Bool { true } }
 //         @Action mutating func ack() throws { acks += 1 }   // Rally: also `if acks < 2 { try $pong.send(.ball) }`
 //     }
 
-struct Pong: _LinkedModel, Hashable {
-    enum _Input: Hashable, Sendable { case ball }
-    enum _Turn: Hashable, Sendable {}
+struct Pong: _LinkedRunnable, Hashable {
+    enum Input: Hashable, Sendable { case ball }
+    enum Turn: Hashable, Sendable {}
     enum Send: Hashable, Sendable { case ack }
-    typealias _Said = Send
-    var _said: [Send] = []
+    typealias _LinkInput = Input
+    typealias _LinkTurn = Turn
+    typealias _LinkSend = Send
     private(set) var balls = 0
 
-    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {}
-    static var _strong: Bool { false }
-    static func _sends(_ turn: _Turn) -> LinkSlots {}
-    static func _sends(_ input: _Input) -> LinkSlots { .on(0) }
-    static func _port(_ send: Send) -> Int { 0 }
-    mutating func _take(_ turn: _Turn) -> Bool {}
-    mutating func _apply(_ input: _Input) -> Bool {
+    static var _linkTurns: [Turn] { [] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Turn) -> LinkSlots {}
+    static func _linkMost(_ input: Input) -> LinkSlots { .on(0) }
+    static func _linkPort(_ send: Send) -> Int { 0 }
+    mutating func _linkTake(_ turn: Turn, into out: inout [Send]) -> Bool {}
+    mutating func _linkTake(_ input: Input, into out: inout [Send]) -> Bool {
         balls += 1
-        _said.append(.ack)
+        out.append(.ack)
         return true
     }
 }
 
-struct Ping<Rule: RallyRule>: _LinkedModel, Hashable {
-    enum _Input: Hashable, Sendable { case ack }
-    enum _Turn: Hashable, Sendable { case serve, serve2 }
+struct Ping<Rule: RallyRule>: _LinkedRunnable, Hashable {
+    enum Input: Hashable, Sendable { case ack }
+    enum Turn: Hashable, Sendable { case serve, serve2 }
     enum Send: Hashable, Sendable { case ball }
     enum Position: Hashable, Sendable { case serve, serve2, done }
-    typealias _Said = Send
-    var _said: [Send] = []
+    typealias _LinkInput = Input
+    typealias _LinkTurn = Turn
+    typealias _LinkSend = Send
     private(set) var served = 0
     private(set) var acks = 0
     private(set) var position = Position.serve
 
-    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
-        try visit(.serve)
-        try visit(.serve2)
-    }
-    static var _strong: Bool { false }
-    static func _sends(_ turn: _Turn) -> LinkSlots { .on(0) }
-    static func _sends(_ input: _Input) -> LinkSlots { Rule.rally ? .on(0) : .none }
-    static func _port(_ send: Send) -> Int { 0 }
+    static var _linkTurns: [Turn] { [.serve, .serve2] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Turn) -> LinkSlots { .on(0) }
+    static func _linkMost(_ input: Input) -> LinkSlots { Rule.rally ? .on(0) : .none }
+    static func _linkPort(_ send: Send) -> Int { 0 }
 
-    mutating func _take(_ turn: _Turn) -> Bool {
+    mutating func _linkTake(_ turn: Turn, into out: inout [Send]) -> Bool {
         switch turn {
         case .serve: guard position == .serve else { return false }
         case .serve2: guard position == .serve2 else { return false }
         }
-        _said.append(.ball)
+        out.append(.ball)
         served += 1
         position = turn == .serve ? .serve2 : .done
         return true
     }
 
-    mutating func _apply(_ input: _Input) -> Bool {
+    mutating func _linkTake(_ input: Input, into out: inout [Send]) -> Bool {
         acks += 1
-        if Rule.rally && acks < 2 { _said.append(.ball) }
+        if Rule.rally && acks < 2 { out.append(.ball) }
         return true
     }
 }
@@ -100,16 +100,16 @@ struct RunningCourt<Rule: RallyRule>: Sendable {
     let system = LinkSystem()
     let pong: LinkedActor<Pong>
     let ping: LinkedActor<Ping<Rule>>
-    let pongInbox: Mailbox<Pong._Input>
-    let pingInbox: Mailbox<Ping<Rule>._Input>
+    let pongInbox: Mailbox<Pong.Input>
+    let pingInbox: Mailbox<Ping<Rule>.Input>
 
     init(capacity: Int) async {
         pong = LinkedActor(Pong(), name: "pong", system: system)
         ping = LinkedActor(Ping(), name: "ping", system: system)
         pongInbox = Mailbox(capacity: capacity)
         pingInbox = Mailbox(capacity: capacity)
-        await pong.connect(inboxes: [LinkInbox(pongInbox)], ports: [LinkPort(pingInbox) { _ in .ack }])
-        await ping.connect(inboxes: [LinkInbox(pingInbox)], ports: [LinkPort(pongInbox) { _ in .ball }])
+        await pong.connect(inboxes: [pongInbox], ports: [LinkPort(pingInbox) { _ in .ack }])
+        await ping.connect(inboxes: [pingInbox], ports: [LinkPort(pongInbox) { _ in .ball }])
     }
 
     func start() {
@@ -119,210 +119,198 @@ struct RunningCourt<Rule: RallyRule>: Sendable {
 }
 
 /// A receiver with no links that takes every message.
-struct Sink: _LinkedModel, Hashable {
-    enum _Input: Hashable, Sendable { case m }
-    typealias _Turn = Never
-    typealias _Said = Never
-    var _said: [Never] = []
+struct Sink: _LinkedRunnable, Hashable {
+    enum Input: Hashable, Sendable { case m }
+    typealias _LinkInput = Input
+    typealias _LinkTurn = Never
+    typealias _LinkSend = Never
     var got = 0
-    func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
-    static var _strong: Bool { false }
-    static func _sends(_ turn: Never) -> LinkSlots {}
-    static func _sends(_ input: _Input) -> LinkSlots { .none }
-    static func _port(_ send: Never) -> Int {}
-    mutating func _take(_ turn: Never) -> Bool {}
-    mutating func _apply(_ input: _Input) -> Bool { got += 1; return true }
+    static var _linkTurns: [Never] { [] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Never) -> LinkSlots {}
+    static func _linkMost(_ input: Input) -> LinkSlots { .none }
+    static func _linkPort(_ send: Never) -> Int {}
+    mutating func _linkTake(_ turn: Never, into out: inout [Never]) -> Bool {}
+    mutating func _linkTake(_ input: Input, into out: inout [Never]) -> Bool { got += 1; return true }
 }
 
 /// Turn `first` sends one message, then turn `big` sends two, both on link 0. With room for two and one queued,
 /// `big` is refused; `first` then reserves and gives back a slot. The pop must still wake the sender.
-struct Burst: _LinkedModel, Hashable {
-    enum _Turn: Hashable, Sendable { case first, big }
+struct Burst: _LinkedRunnable, Hashable {
+    enum Turn: Hashable, Sendable { case first, big }
     enum Send: Hashable, Sendable { case m }
-    typealias _Input = Never
-    typealias _Said = Send
-    var _said: [Send] = []
+    typealias _LinkInput = Never
+    typealias _LinkTurn = Turn
+    typealias _LinkSend = Send
     var first = false
     var big = false
-    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
-        try visit(.first)
-        try visit(.big)
-    }
-    static var _strong: Bool { false }
-    static func _sends(_ turn: _Turn) -> LinkSlots { turn == .first ? .on(0, 1) : .on(0, 2) }
-    static func _sends(_ input: Never) -> LinkSlots {}
-    static func _port(_ send: Send) -> Int { 0 }
-    mutating func _take(_ turn: _Turn) -> Bool {
+    static var _linkTurns: [Turn] { [.first, .big] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Turn) -> LinkSlots { turn == .first ? .on(0, 1) : .on(0, 2) }
+    static func _linkMost(_ input: Never) -> LinkSlots {}
+    static func _linkPort(_ send: Send) -> Int { 0 }
+    mutating func _linkTake(_ turn: Turn, into out: inout [Send]) -> Bool {
         switch turn {
         case .first:
             guard !first else { return false }
             first = true
-            _said.append(.m)
+            out.append(.m)
         case .big:
             guard first && !big else { return false }
             big = true
-            _said += [.m, .m]
+            out += [.m, .m]
         }
         return true
     }
-    mutating func _apply(_ input: Never) -> Bool {}
+    mutating func _linkTake(_ input: Never, into out: inout [Send]) -> Bool {}
 }
 
 /// Takes on its own mailbox and sends two messages to the other's. Its one turn reserves a slot and is always refused,
 /// as every process turn at the wrong position is: giving that slot back must not wake anyone in a loop.
-struct RefusingSpinner: _LinkedModel, Hashable {
-    enum _Input: Hashable, Sendable { case m }
-    enum _Turn: Hashable, Sendable { case idle }
+struct RefusingSpinner: _LinkedRunnable, Hashable {
+    enum Input: Hashable, Sendable { case m }
+    enum Turn: Hashable, Sendable { case idle }
     enum Send: Hashable, Sendable { case own, other }
-    typealias _Said = Send
-    var _said: [Send] = []
+    typealias _LinkInput = Input
+    typealias _LinkTurn = Turn
+    typealias _LinkSend = Send
     var got = 0
-    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
-        try visit(.idle)
-    }
-    static var _strong: Bool { false }
-    static func _sends(_ turn: _Turn) -> LinkSlots { .on(0, 1) }
-    static func _sends(_ input: _Input) -> LinkSlots { .on(1, 2) }
-    static func _port(_ send: Send) -> Int { send == .own ? 0 : 1 }
-    mutating func _take(_ turn: _Turn) -> Bool { false }
-    mutating func _apply(_ input: _Input) -> Bool {
+    static var _linkTurns: [Turn] { [.idle] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Turn) -> LinkSlots { .on(0, 1) }
+    static func _linkMost(_ input: Input) -> LinkSlots { .on(1, 2) }
+    static func _linkPort(_ send: Send) -> Int { send == .own ? 0 : 1 }
+    mutating func _linkTake(_ turn: Turn, into out: inout [Send]) -> Bool { false }
+    mutating func _linkTake(_ input: Input, into out: inout [Send]) -> Bool {
         got += 1
-        _said += [.other, .other]
+        out += [.other, .other]
         return true
     }
 }
 
 /// Puts one message in each of two mailboxes, once.
-struct Filler: _LinkedModel, Hashable {
-    enum _Turn: Hashable, Sendable { case fill }
+struct Filler: _LinkedRunnable, Hashable {
+    enum Turn: Hashable, Sendable { case fill }
     enum Send: Hashable, Sendable { case a, b }
-    typealias _Input = Never
-    typealias _Said = Send
-    var _said: [Send] = []
+    typealias _LinkInput = Never
+    typealias _LinkTurn = Turn
+    typealias _LinkSend = Send
     var filled = false
-    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
-        try visit(.fill)
-    }
-    static var _strong: Bool { false }
-    static func _sends(_ turn: _Turn) -> LinkSlots { LinkSlots([1, 1]) }
-    static func _sends(_ input: Never) -> LinkSlots {}
-    static func _port(_ send: Send) -> Int { send == .a ? 0 : 1 }
-    mutating func _take(_ turn: _Turn) -> Bool {
+    static var _linkTurns: [Turn] { [.fill] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Turn) -> LinkSlots { LinkSlots([1, 1]) }
+    static func _linkMost(_ input: Never) -> LinkSlots {}
+    static func _linkPort(_ send: Send) -> Int { send == .a ? 0 : 1 }
+    mutating func _linkTake(_ turn: Turn, into out: inout [Send]) -> Bool {
         guard !filled else { return false }
         filled = true
-        _said += [.a, .b]
+        out += [.a, .b]
         return true
     }
-    mutating func _apply(_ input: Never) -> Bool {}
+    mutating func _linkTake(_ input: Never, into out: inout [Send]) -> Bool {}
 }
 
 /// A delivery that sends into its own mailbox: the message it takes leaves first, so it has room.
-struct SelfLoop: _LinkedModel, Hashable {
-    enum _Input: Hashable, Sendable { case m }
-    enum _Turn: Hashable, Sendable { case start }
+struct SelfLoop: _LinkedRunnable, Hashable {
+    enum Input: Hashable, Sendable { case m }
+    enum Turn: Hashable, Sendable { case start }
     enum Send: Hashable, Sendable { case m }
-    typealias _Said = Send
-    var _said: [Send] = []
+    typealias _LinkInput = Input
+    typealias _LinkTurn = Turn
+    typealias _LinkSend = Send
     var started = false
     var got = 0
-    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
-        try visit(.start)
-    }
-    static var _strong: Bool { false }
-    static func _sends(_ turn: _Turn) -> LinkSlots { .on(0) }
-    static func _sends(_ input: _Input) -> LinkSlots { .on(0) }
-    static func _port(_ send: Send) -> Int { 0 }
-    mutating func _take(_ turn: _Turn) -> Bool {
+    static var _linkTurns: [Turn] { [.start] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Turn) -> LinkSlots { .on(0) }
+    static func _linkMost(_ input: Input) -> LinkSlots { .on(0) }
+    static func _linkPort(_ send: Send) -> Int { 0 }
+    mutating func _linkTake(_ turn: Turn, into out: inout [Send]) -> Bool {
         guard !started else { return false }
         started = true
-        _said.append(.m)
+        out.append(.m)
         return true
     }
-    mutating func _apply(_ input: _Input) -> Bool {
+    mutating func _linkTake(_ input: Input, into out: inout [Send]) -> Bool {
         got += 1
-        if got < 3 { _said.append(.m) }
+        if got < 3 { out.append(.m) }
         return true
     }
 }
 
 /// Returns every ball on link 0, forever. With `tells`, its first delivery also sends once on link 1.
-struct Bouncer: _LinkedModel, Hashable {
-    enum _Input: Hashable, Sendable { case ball }
-    enum _Turn: Hashable, Sendable { case serve }
+struct Bouncer: _LinkedRunnable, Hashable {
+    enum Input: Hashable, Sendable { case ball }
+    enum Turn: Hashable, Sendable { case serve }
     enum Send: Hashable, Sendable { case back, tell }
-    typealias _Said = Send
-    var _said: [Send] = []
+    typealias _LinkInput = Input
+    typealias _LinkTurn = Turn
+    typealias _LinkSend = Send
     var serves: Bool
     var tells: Bool
     var served = false
     var told = false
     var hits = 0
-    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
-        try visit(.serve)
-    }
-    static var _strong: Bool { false }
-    static func _sends(_ turn: _Turn) -> LinkSlots { .on(0) }
-    static func _sends(_ input: _Input) -> LinkSlots { LinkSlots([1, 1]) }
-    static func _port(_ send: Send) -> Int { send == .back ? 0 : 1 }
-    mutating func _take(_ turn: _Turn) -> Bool {
+    static var _linkTurns: [Turn] { [.serve] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Turn) -> LinkSlots { .on(0) }
+    static func _linkMost(_ input: Input) -> LinkSlots { LinkSlots([1, 1]) }
+    static func _linkPort(_ send: Send) -> Int { send == .back ? 0 : 1 }
+    mutating func _linkTake(_ turn: Turn, into out: inout [Send]) -> Bool {
         guard serves && !served else { return false }
         served = true
-        _said.append(.back)
+        out.append(.back)
         return true
     }
-    mutating func _apply(_ input: _Input) -> Bool {
+    mutating func _linkTake(_ input: Input, into out: inout [Send]) -> Bool {
         hits += 1
-        _said.append(.back)
+        out.append(.back)
         if tells && !told {
             told = true
-            _said.append(.tell)
+            out.append(.tell)
         }
         return true
     }
 }
 
 /// Counts to `limit` by its own turns, then goes quiet.
-struct QuietingCounter: _LinkedModel, Hashable {
-    enum _Turn: Hashable, Sendable { case tick }
-    typealias _Input = Never
-    typealias _Said = Never
-    var _said: [Never] = []
+struct QuietingCounter: _LinkedRunnable, Hashable {
+    enum Turn: Hashable, Sendable { case tick }
+    typealias _LinkInput = Never
+    typealias _LinkTurn = Turn
+    typealias _LinkSend = Never
     var n = 0
     var limit = 150_000
-    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
-        try visit(.tick)
-    }
-    static var _strong: Bool { false }
-    static func _sends(_ turn: _Turn) -> LinkSlots { .none }
-    static func _sends(_ input: Never) -> LinkSlots {}
-    static func _port(_ send: Never) -> Int {}
-    mutating func _take(_ turn: _Turn) -> Bool {
+    static var _linkTurns: [Turn] { [.tick] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Turn) -> LinkSlots { .none }
+    static func _linkMost(_ input: Never) -> LinkSlots {}
+    static func _linkPort(_ send: Never) -> Int {}
+    mutating func _linkTake(_ turn: Turn, into out: inout [Never]) -> Bool {
         guard n < limit else { return false }
         n += 1
         return true
     }
-    mutating func _apply(_ input: Never) -> Bool {}
+    mutating func _linkTake(_ input: Never, into out: inout [Never]) -> Bool {}
 }
 
 /// Serves twice, then passes on every ball it gets with one hop fewer, until a ball has no hops left.
-struct Relay: _LinkedModel, Hashable {
-    enum _Input: Hashable, Sendable { case ball(Int) }
-    enum _Turn: Hashable, Sendable { case serve, serve2 }
+struct Relay: _LinkedRunnable, Hashable {
+    enum Input: Hashable, Sendable { case ball(Int) }
+    enum Turn: Hashable, Sendable { case serve, serve2 }
     enum Send: Hashable, Sendable { case ball(Int) }
     enum Position: Hashable, Sendable { case serve, serve2, done }
-    typealias _Said = Send
-    var _said: [Send] = []
+    typealias _LinkInput = Input
+    typealias _LinkTurn = Turn
+    typealias _LinkSend = Send
     var position = Position.serve
     var got = 0
-    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
-        try visit(.serve)
-        try visit(.serve2)
-    }
-    static var _strong: Bool { false }
-    static func _sends(_ turn: _Turn) -> LinkSlots { .on(0) }
-    static func _sends(_ input: _Input) -> LinkSlots { .on(0) }
-    static func _port(_ send: Send) -> Int { 0 }
-    mutating func _take(_ turn: _Turn) -> Bool {
+    static var _linkTurns: [Turn] { [.serve, .serve2] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Turn) -> LinkSlots { .on(0) }
+    static func _linkMost(_ input: Input) -> LinkSlots { .on(0) }
+    static func _linkPort(_ send: Send) -> Int { 0 }
+    mutating func _linkTake(_ turn: Turn, into out: inout [Send]) -> Bool {
         switch turn {
         case .serve:
             guard position == .serve else { return false }
@@ -331,13 +319,13 @@ struct Relay: _LinkedModel, Hashable {
             guard position == .serve2 else { return false }
             position = .done
         }
-        _said.append(.ball(2))
+        out.append(.ball(2))
         return true
     }
-    mutating func _apply(_ input: _Input) -> Bool {
+    mutating func _linkTake(_ input: Input, into out: inout [Send]) -> Bool {
         guard case .ball(let hops) = input else { return false }
         got += 1
-        if hops > 0 { _said.append(.ball(hops - 1)) }
+        if hops > 0 { out.append(.ball(hops - 1)) }
         return true
     }
 }
@@ -357,32 +345,28 @@ struct ExploredMember {
     let links: [Int]
     let initial: AnyHashable
 
-    init<Model: _LinkedModel & Hashable>(
-        _ initial: Model, name: String, links: [(mailbox: Int, convert: (Model._Said) -> AnyHashable)]
-    ) where Model._Input: Hashable {
+    init<Model: _LinkedRunnable & Hashable>(
+        _ initial: Model, name: String, links: [(mailbox: Int, convert: (Model._LinkSend) -> AnyHashable)]
+    ) where Model._LinkInput: Hashable {
         self.name = name
         self.initial = AnyHashable(initial)
-        let turns = initial._turnList
-        turnCount = turns.count
+        turnCount = Model._linkTurns.count
         let convert = links.map(\.convert)
-        func sent(_ model: inout Model) -> Sent {
-            defer { model._said.removeAll() }
-            return model._said.map { (Model._port($0), convert[Model._port($0)]($0)) }
-        }
+        func sent(_ out: [Model._LinkSend]) -> Sent { out.map { (Model._linkPort($0), convert[Model._linkPort($0)]($0)) } }
         takeTurn = { value, turn in
             guard var model = value.base as? Model else { return nil }
-            guard model._take(turns[turn]) else { return nil }
-            let said = sent(&model)
-            return (AnyHashable(model), said)
+            var out: [Model._LinkSend] = []
+            guard model._linkTake(Model._linkTurns[turn], into: &out) else { return nil }
+            return (AnyHashable(model), sent(out))
         }
         takeInput = { value, input in
-            guard var model = value.base as? Model, let input = input.base as? Model._Input else { return nil }
-            guard model._apply(input) else { return nil }
-            let said = sent(&model)
-            return (AnyHashable(model), said)
+            guard var model = value.base as? Model, let input = input.base as? Model._LinkInput else { return nil }
+            var out: [Model._LinkSend] = []
+            guard model._linkTake(input, into: &out) else { return nil }
+            return (AnyHashable(model), sent(out))
         }
-        mostTurn = { Model._sends(turns[$0]) }
-        mostInput = { input in (input.base as? Model._Input).map(Model._sends) ?? .none }
+        mostTurn = { Model._linkMost(Model._linkTurns[$0]) }
+        mostInput = { input in (input.base as? Model._LinkInput).map(Model._linkMost) ?? .none }
         self.links = links.map(\.mailbox)
     }
 }
@@ -464,30 +448,56 @@ struct ExploredSystem {
     }
 }
 
-/// What `settle()` answered, once it has.
-private actor SettleAnswer {
-    var answer: Result<Void, LinkStop>?
-    func set(_ answer: Result<Void, LinkStop>) { self.answer = answer }
+/// One line of a running system's state, for a test that has waited too long.
+typealias Shown = @Sendable () async -> String
+
+/// An actor's model and how many wake-ups it has not yet run.
+func shown<Model>(_ name: String, _ actor: LinkedActor<Model>) -> Shown {
+    { "\(name): model \(await actor.model), wake-ups pending \(actor.waker.pending.load())" }
 }
 
-/// Waits for `settle()` until `seconds` pass. Nil: it did not return in time (the system still runs, or hangs).
-func settled(_ system: LinkSystem, within seconds: Double) async -> Result<Void, LinkStop>? {
-    let box = SettleAnswer()
-    Task {
-        do throws(LinkStop) {
-            try await system.settle()
-            await box.set(.success(()))
-        } catch {
-            await box.set(.failure(error))
+/// A mailbox's messages, the room reserved in it and the senders waiting for room.
+func shown<Message>(_ name: String, _ box: Mailbox<Message>) -> Shown {
+    {
+        let (reserved, blocked) = box.state.withLock { ($0.reserved, $0.blocked.count) }
+        return "\(name): \(box.messages), reserved \(reserved), senders waiting for room \(blocked)"
+    }
+}
+
+/// What `settle()` answers: the system went quiet, or why it stopped. It waits for that condition, not for a short
+/// fixed time, so a slow machine only makes it slower. If the system has not settled after `watchdog` seconds, which
+/// no test here comes near, it records the state of every actor and mailbox in `showing` (what a stall waits on), stops
+/// the system and fails.
+func settled(_ system: LinkSystem, showing: [Shown] = [], watchdog: Double = 90) async -> Result<Void, LinkStop> {
+    enum Ended: Sendable { case settled(Result<Void, LinkStop>), timedOut }
+    let first = await withTaskGroup(of: Ended.self) { group -> Ended in
+        group.addTask {
+            do throws(LinkStop) {
+                try await system.settle()
+                return .settled(.success(()))
+            } catch {
+                return .settled(.failure(error))
+            }
         }
+        group.addTask {
+            try? await Task.sleep(for: .seconds(watchdog))
+            return .timedOut
+        }
+        let first = await group.next() ?? .timedOut
+        if case .settled = first { group.cancelAll() }
+        else {
+            var lines: [String] = []
+            for show in showing { lines.append(await show()) }
+            Issue.record("the system did not settle in \(Int(watchdog)) s; what it waits on:\n\(lines.joined(separator: "\n"))")
+            system.stop(.stillRunning(model: "watchdog"))
+        }
+        while let rest = await group.next() { if case .settled = rest, case .timedOut = first { return rest } }
+        return first
     }
-    let clock = ContinuousClock()
-    let deadline = clock.now.advanced(by: .milliseconds(Int(seconds * 1000)))
-    while clock.now < deadline {
-        if let answer = await box.answer { return answer }
-        try? await Task.sleep(for: .milliseconds(2))
+    switch first {
+    case .settled(let answer): return answer
+    case .timedOut: return .failure(.stillRunning(model: "watchdog"))
     }
-    return await box.answer
 }
 
 // MARK: - A step's sends land together (Chain and Batch, from the soundness review)
@@ -497,57 +507,52 @@ enum Note: Hashable, Sendable { case x, y, z, e }
 
 /// Sends once, from one turn: Chain's head puts `x` on link 0 (to the middle) then `y` on link 1 (to the tail);
 /// Batch's puts `y` twice on link 1 (its link 0 is unused); a lone sender puts `e` once on link 0.
-struct OneShot: _LinkedModel, Hashable {
+struct OneShot: _LinkedRunnable, Hashable {
     enum Kind: Hashable, Sendable { case chain, batch, lone }
-    enum _Turn: Hashable, Sendable { case go(Kind) }
-    typealias _Input = Note
-    typealias _Said = Note
+    enum Turn: Hashable, Sendable { case go(Kind) }
+    typealias _LinkInput = Note
+    typealias _LinkTurn = Turn
+    typealias _LinkSend = Note
     let kind: Kind
     var sent = false
-    var _said: [Note] = []
-    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
-        try visit(.go(.chain))
-        try visit(.go(.batch))
-        try visit(.go(.lone))
-    }
-    static var _strong: Bool { false }
-    static func _sends(_ turn: _Turn) -> LinkSlots {
+    static var _linkTurns: [Turn] { [.go(.chain), .go(.batch), .go(.lone)] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Turn) -> LinkSlots {
         switch turn {
         case .go(.chain): LinkSlots([1, 1])
         case .go(.batch): LinkSlots([0, 2])
         case .go(.lone): LinkSlots([1])
         }
     }
-    static func _sends(_ input: Note) -> LinkSlots { .none }
-    static func _port(_ send: Note) -> Int { send == .y ? 1 : 0 }
-    mutating func _take(_ turn: _Turn) -> Bool {
+    static func _linkMost(_ input: Note) -> LinkSlots { .none }
+    static func _linkPort(_ send: Note) -> Int { send == .y ? 1 : 0 }
+    mutating func _linkTake(_ turn: Turn, into out: inout [Note]) -> Bool {
         guard !sent, turn == .go(kind) else { return false }
         sent = true
         switch kind {
-        case .chain: _said.append(contentsOf: [.x, .y])
-        case .batch: _said.append(contentsOf: [.y, .y])
-        case .lone: _said.append(.e)
+        case .chain: out.append(contentsOf: [.x, .y])
+        case .batch: out.append(contentsOf: [.y, .y])
+        case .lone: out.append(.e)
         }
         return true
     }
-    mutating func _apply(_ input: Note) -> Bool { false }
+    mutating func _linkTake(_ input: Note, into out: inout [Note]) -> Bool { false }
 }
 
 /// Passes each `x` on as `z`.
-struct Middle: _LinkedModel, Hashable {
-    typealias _Input = Note
-    typealias _Turn = Never
-    typealias _Said = Note
-    var _said: [Note] = []
-    func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
-    static var _strong: Bool { false }
-    static func _sends(_ turn: Never) -> LinkSlots {}
-    static func _sends(_ input: Note) -> LinkSlots { .on(0) }
-    static func _port(_ send: Note) -> Int { 0 }
-    mutating func _take(_ turn: Never) -> Bool {}
-    mutating func _apply(_ input: Note) -> Bool {
+struct Middle: _LinkedRunnable, Hashable {
+    typealias _LinkInput = Note
+    typealias _LinkTurn = Never
+    typealias _LinkSend = Note
+    static var _linkTurns: [Never] { [] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Never) -> LinkSlots {}
+    static func _linkMost(_ input: Note) -> LinkSlots { .on(0) }
+    static func _linkPort(_ send: Note) -> Int { 0 }
+    mutating func _linkTake(_ turn: Never, into out: inout [Note]) -> Bool {}
+    mutating func _linkTake(_ input: Note, into out: inout [Note]) -> Bool {
         guard input == .x else { return false }
-        _said.append(.z)
+        out.append(.z)
         return true
     }
 }
@@ -555,21 +560,20 @@ struct Middle: _LinkedModel, Hashable {
 /// Takes `y` notes, and any other note only when every step that sent a `y` has landed whole: Chain's `z` needs the
 /// `y` its head sent beside the `x` (`#when(ys >= 1)`), Batch's `e` must not come between two `y`s (`#when(ys != 1)`).
 /// In the check every step lands whole, so the tail never refuses.
-struct Tail: _LinkedModel, Hashable {
-    typealias _Input = Note
-    typealias _Turn = Never
-    typealias _Said = Note
+struct Tail: _LinkedRunnable, Hashable {
+    typealias _LinkInput = Note
+    typealias _LinkTurn = Never
+    typealias _LinkSend = Note
     let chain: Bool
     var ys = 0
     var others = 0
-    var _said: [Note] = []
-    func _turns<E: Error>(_ visit: (Never) throws(E) -> Void) throws(E) {}
-    static var _strong: Bool { false }
-    static func _sends(_ turn: Never) -> LinkSlots {}
-    static func _sends(_ input: Note) -> LinkSlots { .none }
-    static func _port(_ send: Note) -> Int { 0 }
-    mutating func _take(_ turn: Never) -> Bool {}
-    mutating func _apply(_ input: Note) -> Bool {
+    static var _linkTurns: [Never] { [] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Never) -> LinkSlots {}
+    static func _linkMost(_ input: Note) -> LinkSlots { .none }
+    static func _linkPort(_ send: Note) -> Int { 0 }
+    mutating func _linkTake(_ turn: Never, into out: inout [Note]) -> Bool {}
+    mutating func _linkTake(_ input: Note, into out: inout [Note]) -> Bool {
         if input == .y { ys += 1; return true }
         guard chain ? ys >= 1 : ys != 1 else { return false }
         others += 1

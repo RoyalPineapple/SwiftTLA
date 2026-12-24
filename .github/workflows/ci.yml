@@ -35,7 +35,9 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && inputs.remote_clients && '-remote-clients' || '' }}${{ github.event_name == 'workflow_dispatch' && inputs.tlc_backed_tests && '-tlc-backed' || '' }}
-  cancel-in-progress: true
+  # A run on main is never cancelled, so every merge gets a full result. A newer main run waits, and it
+  # replaces any older main run that is still waiting. Pull request branches still cancel their older run.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Read-only token. `actions: read` lets the semantic probes download the pinned TLC
 # build artifact with FINITE_GRAPH_GITHUB_TOKEN.
@@ -135,13 +137,13 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
       # The documented client package, built from outside the repository's own package, runs all of
-      # its tests here, as apple-client runs them on macOS.
+      # its tests here, as apple-platform-examples runs them on macOS.
       - name: Run the documented client's tests on Linux
         working-directory: Tests/Fixtures/GeneratedMachineDocumentation
         run: |
@@ -435,7 +437,7 @@ jobs:
 
   swift-tests:
     name: swift-tests
-    needs: [changes, documentation, swiftlint, swift-test-suites, engine-machines, portable-spec, apple-client]
+    needs: [changes, documentation, swiftlint, swift-test-suites, engine-machines, portable-spec, apple-platform-examples]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -449,7 +451,7 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
           SUITES: ${{ needs.swift-test-suites.result }}
           PORTABLE: ${{ needs.portable-spec.result }}
-          APPLE: ${{ needs.apple-client.result }}
+          APPLE: ${{ needs.apple-platform-examples.result }}
           ENGINE: ${{ needs.engine-machines.result }}
         run: |
           set -euo pipefail
@@ -464,45 +466,6 @@ jobs:
           test "$APPLE" = "$expected"
           test "$ENGINE" = "$expected"
 
-  apple-client:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
-    runs-on: xcode-27
-    timeout-minutes: 90
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.SWIFT_TLA_SHA }}
-      - name: Validate the macOS host lock
-        run: bash Tests/Fixtures/LocalValidation/assert_lock.sh
-      # Xcode builds a macro's swift-syntax from source unless this user default is set. With it, Xcode uses the
-      # prebuilt swift-syntax that matches the package's pinned version.
-      - name: Use prebuilt swift-syntax for macros
-        run: defaults write com.apple.dt.Xcode IDEPackageEnablePrebuilts -bool YES
-      - name: Run the documented Xcode client including SwiftUI
-        working-directory: Tests/Fixtures/GeneratedMachineDocumentation
-        run: xcodebuild -quiet -scheme GeneratedMachineDocumentation-Package -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 test CODE_SIGNING_ALLOWED=NO
-      - name: Run the external Swift 6 client under both isolation defaults
-        working-directory: Tests/Fixtures/IsolationClients
-        env:
-          SWIFTTLA_PACKAGE_PATH: ${{ github.workspace }}
-        run: |
-          set -euo pipefail
-          xcrun swift --version
-          for mode in nonisolated main-actor; do
-            echo "Testing IsolationClients with $mode default isolation"
-            run_path="$RUNNER_TEMP/isolation-clients-$mode"
-            SWIFTTLA_ISOLATION_MODE="$mode" xcodebuild -quiet -scheme IsolationClients-Package \
-              -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 \
-              -derivedDataPath "$run_path" -resultBundlePath "$run_path.xcresult" \
-              -only-testing:IsolationClientTests test CODE_SIGNING_ALLOWED=NO \
-              SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
-            xcrun xcresulttool get test-results summary --path "$run_path.xcresult" \
-              | jq -e 'select(.passedTests >= 3 and .passedTests == .totalTestCount) | {passedTests}'
-          done
-
   # The job id stays apple-platform-examples: branch protection requires it as a status check.
   apple-platform-examples:
     env:
@@ -510,11 +473,13 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
+      - name: Validate the macOS host lock
+        run: bash Tests/Fixtures/LocalValidation/assert_lock.sh
 
       # Xcode builds a macro's swift-syntax from source unless this user default is set. With it, Xcode uses the
       # prebuilt swift-syntax that matches the package's pinned version.
@@ -559,9 +524,10 @@ jobs:
         working-directory: Demo/ApplePlatformDemo
         run: |
           set -o pipefail
-          xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme ApplePlatformDemo-Package -destination 'platform=macOS,arch=arm64' -only-testing:ApplePlatformDemoTests/GeneratedAppleModelTests -only-testing:ApplePlatformDemoTests/CameraAdoptionProofTests -only-testing:ApplePlatformDemoTests/SortedMergeCorrectnessTests -only-testing:ApplePlatformDemoTests/LiveConfigurationSessionTests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 -resultBundlePath .build/adoption-evidence/camera-adoption-contracts.xcresult | tee .build/adoption-evidence/camera-adoption-contracts.log
+          xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme ApplePlatformDemo-Package -destination 'platform=macOS,arch=arm64' -only-testing:ApplePlatformDemoTests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 -resultBundlePath .build/adoption-evidence/camera-adoption-contracts.xcresult | tee .build/adoption-evidence/camera-adoption-contracts.log
 
       - name: Check every Apple demo suite ran and passed
+        if: ${{ !cancelled() }}
         working-directory: Demo/ApplePlatformDemo
         run: |
           set -euo pipefail
@@ -575,13 +541,83 @@ jobs:
             echo "Missing adoption evidence result bundle: .build/adoption-evidence/camera-adoption-contracts.xcresult"
             exit 1
           }
-          for suite in GeneratedAppleModelTests CameraAdoptionProofTests SortedMergeCorrectnessTests LiveConfigurationSessionTests; do
-            grep -A1 "Test Suite '$suite' passed at" .build/adoption-evidence/camera-adoption-contracts.log \
-              | grep -Eq 'Executed [1-9][0-9]* tests, with 0 failures \(0 unexpected\)' \
-              || { echo "$suite did not run a nonempty passing suite"; exit 1; }
+          # Every XCTest class and every Swift Testing suite in the test target must appear in the result bundle,
+          # pass, and hold at least one passing test. The expected list comes from the test sources, so a new
+          # suite is checked without editing this step.
+          xcrun xcresulttool get test-results tests \
+            --path .build/adoption-evidence/camera-adoption-contracts.xcresult \
+            > .build/adoption-evidence/camera-adoption-test-results.json
+          python3 - Tests/ApplePlatformDemoTests .build/adoption-evidence/camera-adoption-test-results.json <<'PY'
+          import json, pathlib, re, sys
+
+          sources, results = pathlib.Path(sys.argv[1]), json.loads(pathlib.Path(sys.argv[2]).read_text())
+          expected = set()
+          for file in sorted(sources.glob("*.swift")):
+              text = file.read_text()
+              expected.update(re.findall(r"^(?:final\s+)?class\s+(\w+)\s*:\s*XCTestCase", text, re.M))
+              if "@Test" in text:
+                  expected.update(re.findall(r"^(?:@Suite(?:\([^)]*\))?\s+)?struct\s+(\w+)", text, re.M))
+          if not expected:
+              sys.exit("No test suites were found in " + str(sources))
+
+          suites = {}
+          def walk(node):
+              if node.get("nodeType") == "Test Suite":
+                  suites.setdefault(node["name"], []).append(node)
+              for child in node.get("children", []):
+                  walk(child)
+          for node in results.get("testNodes", []):
+              walk(node)
+
+          def passing_cases(node):
+              own = 1 if node.get("nodeType") == "Test Case" and node.get("result") in ("Passed", "Expected Failure") else 0
+              return own + sum(passing_cases(child) for child in node.get("children", []))
+
+          problems = []
+          for name in sorted(expected):
+              found = suites.get(name)
+              if not found:
+                  problems.append(f"{name}: did not run")
+                  continue
+              for node in found:
+                  if node.get("result") != "Passed":
+                      problems.append(f"{name}: {node.get('result')}")
+                  elif passing_cases(node) == 0:
+                      problems.append(f"{name}: no passing test")
+          print("Suites in the result bundle:", ", ".join(sorted(suites)))
+          if problems:
+              sys.exit("Apple demo suites that did not run and pass:\n  " + "\n  ".join(problems))
+          print(f"All {len(expected)} Apple demo suites ran and passed.")
+          PY
+
+      # The Xcode and isolation clients (formerly the apple-client job) share this runner, so a pull request
+      # holds one macOS runner instead of two. They run even when a demo step failed, so one run reports both.
+      - name: Run the documented Xcode client including SwiftUI
+        if: ${{ !cancelled() }}
+        working-directory: Tests/Fixtures/GeneratedMachineDocumentation
+        run: xcodebuild -quiet -scheme GeneratedMachineDocumentation-Package -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 test CODE_SIGNING_ALLOWED=NO
+      - name: Run the external Swift 6 client under both isolation defaults
+        if: ${{ !cancelled() }}
+        working-directory: Tests/Fixtures/IsolationClients
+        env:
+          SWIFTTLA_PACKAGE_PATH: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          xcrun swift --version
+          for mode in nonisolated main-actor; do
+            echo "Testing IsolationClients with $mode default isolation"
+            run_path="$RUNNER_TEMP/isolation-clients-$mode"
+            SWIFTTLA_ISOLATION_MODE="$mode" xcodebuild -quiet -scheme IsolationClients-Package \
+              -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 \
+              -derivedDataPath "$run_path" -resultBundlePath "$run_path.xcresult" \
+              -only-testing:IsolationClientTests test CODE_SIGNING_ALLOWED=NO \
+              SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
+            xcrun xcresulttool get test-results summary --path "$run_path.xcresult" \
+              | jq -e 'select(.passedTests >= 3 and .passedTests == .totalTestCount) | {passedTests}'
           done
 
       - name: Upload the Apple demo test logs
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6
         with:
           name: apple-platform-adoption-${{ steps.adoption-source.outputs.sha }}

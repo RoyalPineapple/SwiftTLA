@@ -3,13 +3,13 @@ import Testing
 
 /// Linked models running on actors of their own end only where the check has no step, never lose a wake-up, and
 /// stop with a named reason when the step budget runs out.
-@Suite struct LinkedRunTests {
+@Suite(.timeLimit(.minutes(2))) struct LinkedRunTests {
     private static func court<Rule: RallyRule>(_: Rule.Type, capacity: Int) -> ExploredSystem {
         // Mailboxes: 0 is Pong's (Ping sends to it), 1 is Ping's.
         ExploredSystem(
             members: [
-                ExploredMember(Pong(), name: "pong", links: [(1, { _ in AnyHashable(Ping<Rule>._Input.ack) })]),
-                ExploredMember(Ping<Rule>(), name: "ping", links: [(0, { _ in AnyHashable(Pong._Input.ball) })])
+                ExploredMember(Pong(), name: "pong", links: [(1, { _ in AnyHashable(Ping<Rule>.Input.ack) })]),
+                ExploredMember(Ping<Rule>(), name: "ping", links: [(0, { _ in AnyHashable(Pong.Input.ball) })])
             ],
             mailboxes: [(capacity, 0), (capacity, 1)])
     }
@@ -50,7 +50,7 @@ import Testing
     func relaysEndWhereTheCheckHasNoStep(targets: [Int], capacity: Int) async throws {
         let convert: (Relay.Send) -> AnyHashable = { send in
             guard case .ball(let hops) = send else { preconditionFailure("A relay sends only balls.") }
-            return AnyHashable(Relay._Input.ball(hops))
+            return AnyHashable(Relay.Input.ball(hops))
         }
         let explored = ExploredSystem(
             members: (0..<3).map { ExploredMember(Relay(), name: "r\($0)", links: [(targets[$0], convert)]) },
@@ -58,19 +58,19 @@ import Testing
         let stuck = explored.explore().stuck
         for _ in 0..<300 {
             let system = LinkSystem()
-            let boxes = (0..<3).map { _ in Mailbox<Relay._Input>(capacity: capacity) }
+            let boxes = (0..<3).map { _ in Mailbox<Relay.Input>(capacity: capacity) }
             let actors = (0..<3).map { LinkedActor(Relay(), name: "r\($0)", system: system) }
             for index in 0..<3 {
-                await actors[index].connect(inboxes: [LinkInbox(boxes[index])], ports: [LinkPort(boxes[targets[index]]) { send in
+                await actors[index].connect(inboxes: [boxes[index]], ports: [LinkPort(boxes[targets[index]]) { send in
                     guard case .ball(let hops) = send else { preconditionFailure("A relay sends only balls.") }
                     return .ball(hops)
                 }])
             }
             for actor in actors { actor.start() }
-            let answer = await settled(system, within: 5)
-            #expect(answer != nil, "the relays did not settle")
-            guard answer != nil else {
-                system.stop(.stillRunning(model: "test"))
+            let answer = await settled(system, showing:
+                (0..<3).map { shown("r\($0)", actors[$0]) } + (0..<3).map { shown("box \($0)", boxes[$0]) })
+            guard case .success = answer else {
+                Issue.record("the relays did not settle cleanly: \(answer)")
                 return
             }
             var values: [AnyHashable] = []
@@ -86,9 +86,9 @@ import Testing
             let system = LinkSystem()
             let sender = LinkedActor(Burst(), name: "burst", system: system)
             let sink = LinkedActor(Sink(), name: "sink", system: system)
-            let box = Mailbox<Sink._Input>(capacity: 2)
+            let box = Mailbox<Sink.Input>(capacity: 2)
             await sender.connect(inboxes: [], ports: [LinkPort(box) { _ in .m }])
-            await sink.connect(inboxes: [LinkInbox(box)], ports: [])
+            await sink.connect(inboxes: [box], ports: [])
             sender.start()
             try await system.settle()
             #expect(await sender.model.big)
@@ -102,17 +102,20 @@ import Testing
         let filler = LinkedActor(Filler(), name: "fill", system: system)
         let first = LinkedActor(RefusingSpinner(), name: "a", system: system)
         let second = LinkedActor(RefusingSpinner(), name: "b", system: system)
-        let firstBox = Mailbox<RefusingSpinner._Input>(capacity: 2)
-        let secondBox = Mailbox<RefusingSpinner._Input>(capacity: 2)
+        let firstBox = Mailbox<RefusingSpinner.Input>(capacity: 2)
+        let secondBox = Mailbox<RefusingSpinner.Input>(capacity: 2)
         await filler.connect(inboxes: [], ports: [LinkPort(firstBox) { _ in .m }, LinkPort(secondBox) { _ in .m }])
-        await first.connect(inboxes: [LinkInbox(firstBox)], ports: [LinkPort(firstBox) { _ in .m }, LinkPort(secondBox) { _ in .m }])
-        await second.connect(inboxes: [LinkInbox(secondBox)], ports: [LinkPort(secondBox) { _ in .m }, LinkPort(firstBox) { _ in .m }])
+        await first.connect(inboxes: [firstBox], ports: [LinkPort(firstBox) { _ in .m }, LinkPort(secondBox) { _ in .m }])
+        await second.connect(inboxes: [secondBox], ports: [LinkPort(secondBox) { _ in .m }, LinkPort(firstBox) { _ in .m }])
         filler.start()
         first.start()
         second.start()
-        let answer = await settled(system, within: 2)
-        if answer == nil { system.stop(.stillRunning(model: "test")) }
-        #expect(answer != nil, "the system did not settle, though the check has no step")
+        let answer = await settled(system, showing:
+            [shown("fill", filler), shown("a", first), shown("b", second), shown("a's box", firstBox), shown("b's box", secondBox)])
+        guard case .success = answer else {
+            Issue.record("the system did not settle cleanly, though the check has no step: \(answer)")
+            return
+        }
         #expect(firstBox.messages.count == 1 && secondBox.messages.count == 1)
     }
 
@@ -120,8 +123,8 @@ import Testing
     @Test func aDeliveryMaySendIntoItsOwnMailbox() async throws {
         let system = LinkSystem()
         let actor = LinkedActor(SelfLoop(), name: "self", system: system)
-        let box = Mailbox<SelfLoop._Input>(capacity: 1)
-        await actor.connect(inboxes: [LinkInbox(box)], ports: [LinkPort(box) { _ in .m }])
+        let box = Mailbox<SelfLoop.Input>(capacity: 1)
+        await actor.connect(inboxes: [box], ports: [LinkPort(box) { _ in .m }])
         actor.start()
         try await system.settle()
         #expect(await actor.model.got == 3)
@@ -133,16 +136,16 @@ import Testing
         let system = LinkSystem()
         let first = LinkedActor(Bouncer(serves: true, tells: false), name: "a", system: system)
         let second = LinkedActor(Bouncer(serves: false, tells: false), name: "b", system: system)
-        let firstBox = Mailbox<Bouncer._Input>(capacity: 1)
-        let secondBox = Mailbox<Bouncer._Input>(capacity: 1)
-        let unused = Mailbox<Bouncer._Input>(capacity: 1)
-        await first.connect(inboxes: [LinkInbox(firstBox)], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
-        await second.connect(inboxes: [LinkInbox(secondBox)], ports: [LinkPort(firstBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
+        let firstBox = Mailbox<Bouncer.Input>(capacity: 1)
+        let secondBox = Mailbox<Bouncer.Input>(capacity: 1)
+        let unused = Mailbox<Bouncer.Input>(capacity: 1)
+        await first.connect(inboxes: [firstBox], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
+        await second.connect(inboxes: [secondBox], ports: [LinkPort(firstBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         first.start()
         second.start()
-        let answer = await settled(system, within: 10)
-        guard case .failure(.stillRunning)? = answer else {
-            system.stop(.stillRunning(model: "test"))
+        let answer = await settled(system, showing:
+            [shown("a", first), shown("b", second), shown("a's box", firstBox), shown("b's box", secondBox)])
+        guard case .failure(.stillRunning) = answer else {
             Issue.record("a rally that never goes quiet was not stopped: \(String(describing: answer))")
             return
         }
@@ -159,16 +162,20 @@ import Testing
         let third = LinkedActor(Bouncer(serves: false, tells: true), name: "c", system: system)
         // Room for the third's one message, and in the second's mailbox room for the first's ball whatever the rally
         // does, so the first's delivery stays possible (weak fairness then says it runs).
-        let firstBox = Mailbox<Bouncer._Input>(capacity: 4)
-        let secondBox = Mailbox<Bouncer._Input>(capacity: 2)
-        let thirdBox = Mailbox<Bouncer._Input>(capacity: 1)
-        let unused = Mailbox<Bouncer._Input>(capacity: 1)
-        await first.connect(inboxes: [LinkInbox(firstBox)], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
-        await second.connect(inboxes: [LinkInbox(secondBox)], ports: [LinkPort(thirdBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
-        await third.connect(inboxes: [LinkInbox(thirdBox)], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(firstBox) { _ in .ball }])
+        let firstBox = Mailbox<Bouncer.Input>(capacity: 4)
+        let secondBox = Mailbox<Bouncer.Input>(capacity: 2)
+        let thirdBox = Mailbox<Bouncer.Input>(capacity: 1)
+        let unused = Mailbox<Bouncer.Input>(capacity: 1)
+        await first.connect(inboxes: [firstBox], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
+        await second.connect(inboxes: [secondBox], ports: [LinkPort(thirdBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
+        await third.connect(inboxes: [thirdBox], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(firstBox) { _ in .ball }])
         first.start()
-        _ = await settled(system, within: 10)
-        #expect(system.stopReason != nil, "the rally ran past the budget")
+        let answer = await settled(system, showing:
+            [shown("a", first), shown("b", second), shown("c", third), shown("a's box", firstBox), shown("b's box", secondBox), shown("c's box", thirdBox)])
+        guard case .failure(.stillRunning) = answer else {
+            Issue.record("a rally that never goes quiet was not stopped by the budget: \(answer)")
+            return
+        }
         let firstHits = await first.model.hits
         #expect(firstHits > 0 || firstBox.messages.isEmpty, "the first actor has a message it can take and never took it")
     }
@@ -216,14 +223,15 @@ import Testing
             let middle = LinkedActor(Middle(), name: "middle", system: system)
             let tail = LinkedActor(Tail(chain: true), name: "tail", system: system)
             await head.connect(inboxes: [], ports: [LinkPort(middleBox) { $0 }, LinkPort(tailBox) { $0 }])
-            await middle.connect(inboxes: [LinkInbox(middleBox)], ports: [LinkPort(tailBox) { $0 }])
-            await tail.connect(inboxes: [LinkInbox(tailBox)], ports: [])
+            await middle.connect(inboxes: [middleBox], ports: [LinkPort(tailBox) { $0 }])
+            await tail.connect(inboxes: [tailBox], ports: [])
             tail.start()
             middle.start()
             head.start()
-            let answer = await settled(system, within: 5)
+            let answer = await settled(system, showing:
+                [shown("head", head), shown("middle", middle), shown("tail", tail), shown("middle's box", middleBox), shown("tail's box", tailBox)])
             guard case .success = answer else {
-                Issue.record("the chain did not settle cleanly: \(String(describing: answer))")
+                Issue.record("the chain did not settle cleanly: \(answer)")
                 return
             }
             let ended = await tail.model
@@ -243,13 +251,14 @@ import Testing
             let tail = LinkedActor(Tail(chain: false), name: "tail", system: system)
             await batch.connect(inboxes: [], ports: [LinkPort(tailBox) { $0 }, LinkPort(tailBox) { $0 }])
             await lone.connect(inboxes: [], ports: [LinkPort(tailBox) { $0 }])
-            await tail.connect(inboxes: [LinkInbox(tailBox)], ports: [])
+            await tail.connect(inboxes: [tailBox], ports: [])
             tail.start()
             batch.start()
             lone.start()
-            let answer = await settled(system, within: 5)
+            let answer = await settled(system, showing:
+                [shown("batch", batch), shown("lone", lone), shown("tail", tail), shown("tail's box", tailBox)])
             guard case .success = answer else {
-                Issue.record("the batch did not settle cleanly: \(String(describing: answer))")
+                Issue.record("the batch did not settle cleanly: \(answer)")
                 return
             }
             let ended = await tail.model

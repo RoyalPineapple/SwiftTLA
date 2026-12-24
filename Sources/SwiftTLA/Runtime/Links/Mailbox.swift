@@ -66,17 +66,10 @@ public final class LinkWaker: Sendable {
     }
 }
 
-/// The only queue in a running system: the messages on one link, oldest first.
+/// The only queue in a running system: the messages on one link, oldest first, owned by the actor that takes them.
 ///
 /// A sender reserves slots before its step runs, so a step runs only when all it may send has room, and fills or
 /// gives back the slots when the step ends. A sender that finds no room is remembered and woken when room frees.
-///
-/// Most mailboxes have one receiver, the actor that owns them. A mailbox made with an `addressee` carries messages for
-/// several receivers, as the checker's composer lets a mailbox do: a member's outbox carries its outputs to its holder
-/// and its answers to awaited requests back to whichever caller asked. Each message names its receiver (the wiring's
-/// route, written into the message, as `LinkedMessage.receiver` is in the composer), and only the receiver the front
-/// message names can take it, so the front stays put until that receiver's step takes it. Whenever a message reaches
-/// the front, its receiver is woken.
 public final class Mailbox<Message: Sendable>: Sendable {
     @usableFromInline struct State: Sendable {
         /// A ring: `count` messages from `head`. Grows when full: a step may overfill an empty queue, which the check
@@ -92,10 +85,7 @@ public final class Mailbox<Message: Sendable>: Sendable {
         @usableFromInline var refusals = 0
         /// Senders refused since the last wake. Only a wake clears it.
         @usableFromInline var blocked: [LinkWaker] = []
-        /// The one receiver, for a mailbox without an addressee.
         @usableFromInline var receiver: LinkWaker?
-        /// For a mailbox with an addressee, each receiver by the number its messages name.
-        @usableFromInline var receivers: [LinkWaker?] = []
 
         @usableFromInline init(capacity: Int) {
             var size = 1
@@ -114,21 +104,6 @@ public final class Mailbox<Message: Sendable>: Sendable {
             count += 1
         }
 
-        /// The receiver the front message names, for a mailbox with an addressee.
-        @inlinable func frontReceiver(_ addressee: @Sendable (Message) -> Int) -> LinkWaker? {
-            guard count > 0, let front = ring[head] else { return nil }
-            let number = addressee(front)
-            return number < receivers.count ? receivers[number] : nil
-        }
-
-        /// Removes the front message, and wakes every sender waiting for room.
-        @inlinable mutating func removeFront(into woken: inout LinkWoken) {
-            ring[head] = nil
-            head = (head + 1) & (ring.count - 1)
-            count -= 1
-            wakeBlocked(into: &woken)
-        }
-
         @inlinable mutating func wakeBlocked(into woken: inout LinkWoken) {
             if blocked.isEmpty { return }
             for waker in blocked { woken.add(waker) }
@@ -145,40 +120,15 @@ public final class Mailbox<Message: Sendable>: Sendable {
 
     public let capacity: Int
     @usableFromInline let state: LinkLock<State>
-    /// The number of the receiver a message is for; nil for a mailbox with one receiver.
-    @usableFromInline let addressee: (@Sendable (Message) -> Int)?
 
-    /// A mailbox one actor takes every message from.
     public init(capacity: Int) {
         precondition(capacity >= 1, "A link holds at least one message.")
         self.capacity = capacity
         state = LinkLock(State(capacity: capacity))
-        addressee = nil
     }
-
-    /// A mailbox several actors take from: `addressee` reads the number of the receiver a message names, as the
-    /// wiring wrote it. Each receiver connects with `LinkInbox(_:as:_:)` under its number.
-    public init(capacity: Int, addressee: @escaping @Sendable (Message) -> Int) {
-        precondition(capacity >= 1, "A link holds at least one message.")
-        self.capacity = capacity
-        state = LinkLock(State(capacity: capacity))
-        self.addressee = addressee
-    }
-
-    /// The mailbox, as an observer names it (`LinkObservedStep`).
-    public var id: ObjectIdentifier { ObjectIdentifier(self) }
 
     @usableFromInline func setReceiver(_ receiver: LinkWaker) {
-        precondition(addressee == nil, "A mailbox with an addressee takes each receiver by its number.")
         state.withLock { $0.receiver = receiver }
-    }
-
-    @usableFromInline func setReceiver(_ receiver: LinkWaker, as number: Int) {
-        precondition(addressee != nil, "A mailbox with one receiver takes no numbers.")
-        state.withLock { state in
-            while state.receivers.count <= number { state.receivers.append(nil) }
-            state.receivers[number] = receiver
-        }
     }
 
     /// The answer of a refused `reserve`.
@@ -219,60 +169,19 @@ public final class Mailbox<Message: Sendable>: Sendable {
         if let receiver { woken.add(receiver) }
     }
 
-    /// `commit` on a mailbox with an addressee: wakes the receiver the front message names.
-    @inlinable func commitShared(_ message: Message, into woken: inout LinkWoken) {
-        guard let addressee else { preconditionFailure("A mailbox with one receiver takes no numbers.") }
-        let receiver = state.withLock { state -> LinkWaker? in
-            state.reserved -= 1
-            state.append(message)
-            return state.frontReceiver(addressee)
-        }
-        if let receiver { woken.add(receiver) }
-    }
-
     /// The oldest message, left in place.
     @inlinable func front() -> Message? {
         state.withLock { $0.count > 0 ? $0.ring[$0.head] : nil }
     }
 
-    /// The oldest message if it names receiver `number` (a mailbox with an addressee), left in place.
-    @inlinable func front(for number: Int) -> Message? {
-        guard let addressee else { preconditionFailure("A mailbox with one receiver takes no numbers.") }
-        return state.withLock { state in
-            guard state.count > 0, let front = state.ring[state.head], addressee(front) == number else { return nil }
-            return front
-        }
-    }
-
     /// Removes the oldest message, and wakes every sender waiting for room.
     @inlinable func pop(into woken: inout LinkWoken) {
-        state.withLock { $0.removeFront(into: &woken) }
-    }
-
-    /// `pop` on a mailbox with an addressee: also wakes the receiver of the message now at the front.
-    @inlinable func popShared(into woken: inout LinkWoken) {
-        _ = popShared(into: &woken, numbering: nil)
-    }
-
-    /// `pop` or `popShared`, for an observed step that sends nothing: takes the system's next step number (from
-    /// `numbering`) in the same hold of the mailbox's lock as the removal, so the number orders the removal against
-    /// every other step's use of this mailbox. Returns the number.
-    @inlinable func popNumbered(into woken: inout LinkWoken, by numbering: LinkCounter) -> Int {
-        if addressee != nil { return popShared(into: &woken, numbering: numbering) }
-        return state.withLock { state in
-            state.removeFront(into: &woken)
-            return numbering.add(1) &+ 1
+        state.withLock { state in
+            state.ring[state.head] = nil
+            state.head = (state.head + 1) & (state.ring.count - 1)
+            state.count -= 1
+            state.wakeBlocked(into: &woken)
         }
-    }
-
-    @inlinable func popShared(into woken: inout LinkWoken, numbering: LinkCounter?) -> Int {
-        guard let addressee else { preconditionFailure("A mailbox with one receiver takes no numbers.") }
-        let (next, number) = state.withLock { state -> (LinkWaker?, Int) in
-            state.removeFront(into: &woken)
-            return (state.frontReceiver(addressee), numbering.map { $0.add(1) &+ 1 } ?? 0)
-        }
-        if let next { woken.add(next) }
-        return number
     }
 
     /// The messages now, oldest first.
@@ -283,69 +192,6 @@ public final class Mailbox<Message: Sendable>: Sendable {
     }
 }
 
-/// What a delivery takes from: the front message for the model, and its removal. A mailbox the model alone takes from
-/// is one; a mailbox several models take from is one through `LinkInbox.Shared`. A delivery is written once, generic
-/// over this, so a model's own mailbox is called directly, as if nothing else existed.
-@usableFromInline protocol LinkTaken<Input> {
-    associatedtype Input: Sendable
-    /// The front message, if it is for this model.
-    func front() -> Input?
-    func pop(into woken: inout LinkWoken)
-    /// `pop`, numbered for an observer (`Mailbox.popNumbered`).
-    func popNumbered(into woken: inout LinkWoken, by numbering: LinkCounter) -> Int
-    /// The mailbox, to tell a send into the mailbox that the step's delivery takes from.
-    var id: ObjectIdentifier { get }
-}
-
-extension Mailbox: LinkTaken {}
-
-/// One way into a model: a mailbox it takes from, and, for a mailbox several models take from, the model's number
-/// there and the conversion of a message for it into its input, which the macro writes from the wiring.
-public struct LinkInbox<Input: Sendable>: Sendable {
-    /// A mailbox several models take from, as this model takes it.
-    @usableFromInline final class Shared: LinkTaken, Sendable {
-        @usableFromInline let takeFront: @Sendable () -> Input?
-        @usableFromInline let takePop: @Sendable (inout LinkWoken) -> Void
-        @usableFromInline let takePopNumbered: @Sendable (inout LinkWoken, LinkCounter) -> Int
-        @usableFromInline let attach: @Sendable (LinkWaker) -> Void
-        @usableFromInline let id: ObjectIdentifier
-
-        @usableFromInline init<Message>(_ mailbox: Mailbox<Message>, as number: Int,
-                                        _ take: @escaping @Sendable (Message) -> Input) {
-            takeFront = { mailbox.front(for: number).map(take) }
-            takePop = { mailbox.popShared(into: &$0) }
-            takePopNumbered = { mailbox.popNumbered(into: &$0, by: $1) }
-            attach = { mailbox.setReceiver($0, as: number) }
-            id = ObjectIdentifier(mailbox)
-        }
-
-        @inlinable func front() -> Input? { takeFront() }
-        @inlinable func pop(into woken: inout LinkWoken) { takePop(&woken) }
-        @inlinable func popNumbered(into woken: inout LinkWoken, by numbering: LinkCounter) -> Int {
-            takePopNumbered(&woken, numbering)
-        }
-    }
-
-    /// The mailbox, when the model alone takes from it. Exactly one of `own` and `shared` is set.
-    @usableFromInline let own: Mailbox<Input>?
-    @usableFromInline let shared: Shared?
-
-    /// A mailbox the model alone takes from.
-    public init(_ mailbox: Mailbox<Input>) {
-        precondition(mailbox.addressee == nil, "A mailbox with an addressee is taken from under a number.")
-        own = mailbox
-        shared = nil
-    }
-
-    /// A mailbox several models take from (made with an addressee): the model takes the messages that name
-    /// `number`, each as `take` converts it.
-    public init<Message>(_ mailbox: Mailbox<Message>, as number: Int, _ take: @escaping @Sendable (Message) -> Input) {
-        precondition(mailbox.addressee != nil, "A mailbox with one receiver is taken from whole.")
-        own = nil
-        shared = Shared(mailbox, as: number, take)
-    }
-}
-
 /// One way out of a model: a link to another model's mailbox, with the conversion of what a step emitted into the
 /// receiver's input, which the macro writes from the wiring. The mailbox's message type is closed over here, so a send
 /// is a call of specialized code.
@@ -353,30 +199,13 @@ public struct LinkPort<Send: Sendable>: Sendable {
     @usableFromInline let reserve: @Sendable (Int, LinkWaker, Bool) -> Int
     @usableFromInline let release: @Sendable (Int, Int, inout LinkWoken) -> Void
     @usableFromInline let commit: @Sendable (Send, inout LinkWoken) -> Void
-    /// `commit`, handing back the message put, for an observer.
-    @usableFromInline let commitObserved: @Sendable (Send, inout LinkWoken) -> any Sendable
     /// The mailbox, to tell a send into the mailbox that the step's delivery takes from.
     @usableFromInline let mailbox: ObjectIdentifier
 
     @inlinable public init<Message>(_ mailbox: Mailbox<Message>, _ convert: @escaping @Sendable (Send) -> Message) {
         reserve = { mailbox.reserve($0, by: $1, popping: $2) }
         release = { mailbox.release($0, since: $1, into: &$2) }
-        // Whether the mailbox has one receiver or several is wiring, so it is settled here, not at each send.
-        if mailbox.addressee == nil {
-            commit = { mailbox.commit(convert($0), into: &$1) }
-            commitObserved = { send, woken in
-                let message = convert(send)
-                mailbox.commit(message, into: &woken)
-                return message
-            }
-        } else {
-            commit = { mailbox.commitShared(convert($0), into: &$1) }
-            commitObserved = { send, woken in
-                let message = convert(send)
-                mailbox.commitShared(message, into: &woken)
-                return message
-            }
-        }
+        commit = { mailbox.commit(convert($0), into: &$1) }
         self.mailbox = ObjectIdentifier(mailbox)
     }
 }

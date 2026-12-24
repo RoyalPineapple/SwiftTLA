@@ -232,11 +232,45 @@ let checkout = try await Checkout.Machine.Actor(services: Backend()) { output, s
 
 Swift refuses a gateway that leaves out a call. The step waits until the
 gateway replies and then takes the reply, which is always one the check tried.
-An actor started without a gateway throws `MachineActorError.noServices`.
+Swift offers no actor initializer without `services:` for such a model, so it
+cannot start without a gateway.
 
 `@Service @Fair` promises that every request gets a reply: the request's step
 is fair with the rest of the process. Without `@Fair` nothing promises it, and
 a check of a claim that needs the reply fails.
+
+A service can fail. It says so with a typed error, an enum the model declares
+that is `CaseIterable` and `Error`, and the process catches it:
+
+```swift
+protocol PaymentProcessor: Sendable {
+    func charge(_ cents: Int) async throws(PaymentError) -> Receipt
+}
+enum PaymentError: Error, Hashable, Sendable, CaseIterable { case declined, timedOut }
+
+let receipt: Receipt
+do {
+    receipt = try await payments.charge(500)
+} catch {
+    try await failed(error)
+    return
+}
+try await finish(receipt)
+```
+
+The request is still one step. A check tries every reply and every error.
+With a reply, the process keeps it and goes on after the `do`. With an error,
+the process goes into the `catch`. When the `catch` does not read the error,
+every failure is one outcome. On an actor, the error the gateway threw goes
+into the `catch`.
+
+The `do` holds only the request, because Swift's `catch` covers the whole
+`do`. A reply goes into a `let` declared before the `do`, as above. The `do`
+has one `catch` (`catch` or `catch let name`). To act on each case, pass the
+error to a step that switches on it. A request that can fail outside a `do` is
+refused for now, because an error that leaves a process is not checked yet. A
+method that throws an untyped error is refused, because a check cannot list
+its failures.
 
 Three crossings connect a model with the world, and whoever starts an exchange
 decides which one it is:
