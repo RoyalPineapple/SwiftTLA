@@ -633,11 +633,15 @@ package struct SPAAttackModel {
         rules.filter { $0.sPort == matchAny }
     }
 
-    @TLAName("FwRuleConsistentProperty") @EventuallyAlways var rulesMatchSessions: Bool {
-        let issued = addressRules(rules.union(agedRules))
-        return userSessions.count == issued.count
+    /// The user sessions and the issued rules pair off one to one.
+    func sessionsMatch(_ issued: Set<AclRule>) -> Bool {
+        userSessions.count == issued.count
             && userSessions.allSatisfy { s in issued.contains { r in relates(s, r) } }
             && issued.allSatisfy { r in userSessions.contains { s in relates(s, r) } }
+    }
+
+    @TLAName("FwRuleConsistentProperty") @EventuallyAlways var rulesMatchSessions: Bool {
+        sessionsMatch(addressRules(rules.union(agedRules)))
     }
 
     @TLAName("FwCorrectProperty") @EventuallyAlways var firewallFilters: Bool {
