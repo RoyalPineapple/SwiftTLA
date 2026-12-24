@@ -147,7 +147,8 @@ struct LivenessSelfCheck {
         }
     }
 
-    /// The search always answers.
-    @Temporal var answers: TemporalProperty { .eventually(answered) }
+    /// The search always answers, and the walk always reaches every state it can: the claims above
+    /// hold only once it has, so a walk that stopped early would make them pass without comparing.
+    @Temporal var answers: TemporalProperty { .eventually(answered && walked) }
 }
 
