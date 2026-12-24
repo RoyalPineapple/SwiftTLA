@@ -240,8 +240,12 @@ if hasPorts {
     ]
 }
 
-// An optimized build compiles SwiftTLATests as one unit, which needs more memory than a hosted runner has. The
-// release-mode port suites run none of its tests, so they set SWIFTTLA_PARITY_TESTS_ONLY=1.
+// An optimized build compiles each test target as one unit, and several at once need more memory than a hosted
+// runner has. The release-mode port suites run only SwiftTLAParityTests, so they set SWIFTTLA_PARITY_TESTS_ONLY=1
+// and build no other test target.
+if Context.environment["SWIFTTLA_PARITY_TESTS_ONLY"] == "1" {
+    package.targets.removeAll { $0.type == .test && $0.name != "SwiftTLAParityTests" }
+}
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests"),
    Context.environment["SWIFTTLA_PARITY_TESTS_ONLY"] != "1" {
     // Shared declarations in their own module, for the tests of models that name them.
