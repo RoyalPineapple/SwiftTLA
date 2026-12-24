@@ -116,4 +116,12 @@ struct SettleCheckTests {
         else { Issue.record("GatedHost did not settle"); return }
         try machine.send(.poke)
     }
+
+    @Test("A long quiet stretch before a wait does not stop a send, on the model or in its holder")
+    func longQuietStretch() throws {
+        var waiter = try SlowWaiter.Machine.makeMachine()
+        #expect(throws: Never.self) { try waiter.send(.arm) }
+        var host = try SlowHost.Machine.makeMachine()
+        #expect(throws: Never.self) { try host.send(.poke) }
+    }
 }

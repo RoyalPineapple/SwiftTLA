@@ -164,7 +164,7 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     /// For a violated claim made once for each id, the id whose promise fails: `ann` in `everyoneEats[ann]`.
     public internal(set) var violatedId: String?
     /// Every checked claim by its Swift name, with what the search found. A member's claim is `role.name`.
-    public let claims: [String: ClaimResult]
+    public internal(set) var claims: [String: ClaimResult]
     /// The model's claims that `claims:` left out, sorted. They were not evaluated at all.
     public let claimsLeftOut: [String]
     /// The names of the model's `@Constraint` and `@ActionConstraint` declarations, which limited the search.
@@ -214,6 +214,9 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     /// Why the built-in claim "every input leads to idle" was not judged, when it was not: a model with no input has
     /// no `send` to hang, so the claim leaves it alone, and its outcome says nothing about whether its runs stop.
     public internal(set) var idleNotJudged: String?
+    /// Why some temporal claims are `undetermined` rather than `held`, when the check left them unjudged: their
+    /// fairness rests on a service reply that changes something, which a service does not promise.
+    public internal(set) var claimsNotJudged: String?
     /// The bound the check put on each of the model's dictionary members, by name, `["devices": 3]`: what holds,
     /// holds within them. Empty for a model without one, whose check is exhaustive.
     public let copies: [String: Int]

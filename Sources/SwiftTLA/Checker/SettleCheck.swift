@@ -72,6 +72,30 @@ extension LiveMachine {
     }
 }
 
+extension LiveMachine {
+    /// Whether some inside step reads a service's answer that leaves the model as it was. The checker's weak fairness
+    /// counts only a step that changes something, so it takes such an answer as no step and assumes a later one that
+    /// changes something: a reply that keeps saying no. Nil when the search passed `maximumStates`.
+    @_documentation(visibility: internal)
+    public static func _serviceAnswerMayChangeNothing(from starts: [Self], maximumStates: Int) throws -> Bool? {
+        var seen = Set(starts.map(\.snapshot)), queue = starts
+        while let machine = queue.popLast() {
+            for step in 1..<MachineRun<Self>.insideStepCount(of: machine) + 1 {
+                let read = Locked(false)
+                let members = try ServiceReads.$current.withValue(read) { try machine._liveMemberOutcomes(step) }
+                if read.withLock({ $0 }), members.joined().contains(where: {
+                    $0.machine.snapshot == machine.snapshot && $0.requests.isEmpty
+                }) { return true }
+            }
+            for (_, successor) in try machine.successors() where seen.insert(successor.snapshot).inserted {
+                guard seen.count <= maximumStates else { return nil }
+                queue.append(successor)
+            }
+        }
+        return false
+    }
+}
+
 /// The states the running model reaches, with the run's inside steps and the inputs its own actor takes.
 struct SettleSearch<Machine: LiveMachine> {
     /// One edge of the search: to a state, by an inside step (its turn) or by an input.

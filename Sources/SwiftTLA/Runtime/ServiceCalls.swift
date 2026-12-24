@@ -20,7 +20,13 @@ public func _serviceAnswer<Domain: Collection>(
     _ call: @escaping @Sendable (any Sendable) async -> Domain.Element
 ) throws -> Domain.Element where Domain.Element: Sendable {
     if let calls = ServiceCalls.current { return try calls.answer(site: site, call) }
+    ServiceReads.current?.withLock { $0 = true }
     return try _oneOf(domain())
+}
+
+/// Notes that a step the checker works out read a service's answer.
+enum ServiceReads {
+    @TaskLocal static var current: Locked<Bool>?
 }
 
 /// A service call that gives nothing back: a step that waits for the gateway's call to return.

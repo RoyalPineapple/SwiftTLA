@@ -88,4 +88,15 @@ struct EveryInputLeadsToIdleTests {
         #expect(try await actor.model.marks == 1)
         #expect(await probe.calls.count >= 2)
     }
+
+    @Test("A claim whose fairness rests on a service reply that changes something is not judged")
+    func serviceReplyMayChangeNothing() async throws {
+        var report: CheckReport?
+        await withKnownIssue {
+            report = try await #check(ServicePoll.self)
+        }
+        let checked = try #require(report)
+        #expect(checked.claims["eventuallyMarked"] == .undetermined)
+        #expect(checked.claimsNotJudged?.contains("eventuallyMarked") == true)
+    }
 }

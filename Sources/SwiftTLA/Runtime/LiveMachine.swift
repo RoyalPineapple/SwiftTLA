@@ -102,6 +102,10 @@ struct MachineRun<Machine: LiveMachine> {
     /// no step is not taken for ever.
     private var inPlace = (count: 0, checkpoint: 1, mark: nil as Machine.Snapshot?)
     private var askEachTurn = false
+    /// Steps taken without asking whether they were steps: in place, or on the author's struct before a hand-over.
+    /// Some of them may have been turns that are no step, so they do not count against the guard once it is reached:
+    /// the run then asks each turn and counts again.
+    var unasked = 0
 
     init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls = ServiceCalls(),
          guarded: Bool = true) {
@@ -174,6 +178,7 @@ struct MachineRun<Machine: LiveMachine> {
                     services.taken(number + 1)
                     order = SystemScheduling.afterRunning(position, in: order)
                     taken += 1
+                    unasked += 1
                     inPlace.count += 1
                     if inPlace.count == inPlace.checkpoint {
                         if machine.snapshot == inPlace.mark { askEachTurn = true }
@@ -194,8 +199,12 @@ struct MachineRun<Machine: LiveMachine> {
             }
             let outcomes = asked[number]?[member] ?? []
             guard !outcomes.isEmpty else { continue }
-            guard SystemScheduling.continuesRun(taken: taken, guarded: guarded) else {
-                throw MachineRunError.stillRunning(steps: taken)
+            if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
+                // The guard counts steps. Those taken unasked may include turns that are no step: from here each
+                // turn is asked, and only the steps asked count, so a run whose steps stop within the guard is not
+                // stopped by its waiting turns.
+                guard unasked > 0 else { throw MachineRunError.stillRunning(steps: taken) }
+                (askEachTurn, taken, unasked) = (true, taken - unasked, 0)
             }
             let outcome = try pick(outcomes, missing: .noMatchingSuccessor(reason: RefusalReasons.unexplained))
             services.taken(number + 1)
@@ -247,6 +256,7 @@ struct MachineRun<Machine: LiveMachine> {
         case (_, .handOver(let order, let taken)?):
             run.order = order
             run.taken = taken
+            run.unasked = taken
             step = try run.take(&machine)?.taken
         case (let input?, _):
             step = .copy(try run.input(input, to: machine))

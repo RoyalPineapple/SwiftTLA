@@ -128,13 +128,15 @@ extension SystemMachine {
                 let taking = try step { try direct.turn(box, turn, &model) }
                 switch taking.ran {
                 case true?:
-                    guard SystemScheduling.continuesRun(taken: taken, guarded: guarded) else {
-                        throw MachineRunError.stillRunning(steps: taken)
-                    }
                     order = SystemScheduling.afterRunning(position, in: order)
                     taken += 1
                     committed += 1
                     try flush(taking.outputs)
+                    guard SystemScheduling.continuesRun(taken: taken, guarded: guarded) else {
+                        // Some turns taken here may have been no step: the system machine asks each turn from here.
+                        try store()
+                        return .handOver(order: order, taken: taken)
+                    }
                     guard taking.outputs.isEmpty else {
                         (silent, checkpoint, mark) = (0, turns, nil)
                         continue running

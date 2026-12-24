@@ -52,6 +52,12 @@ public func _runCheckInChild<Machine: StateMachine>(
         if report.outcome == .held, let running = Machine.self as? any ActorMachine.Type {
             report = try settling(report, running, starts: initial, maximumStates: maximumStates)
         }
+        if let replying = Machine.self as? any ServiceMachine.Type {
+            let temporal = try initial.first.map {
+                Set(try $0.temporalProperties(checking: Set(Machine.Property.allCases)).keys.map(ClaimSelection<Machine>.name))
+            } ?? []
+            report = try serviceReplies(report, replying, starts: initial, temporal: temporal, maximumStates: maximumStates)
+        }
         try writeUnbuffered(ReportOutput.text(report), to: 1)
         finishChild(.reported)
     } catch let error as ClaimSelectionError {
@@ -61,6 +67,25 @@ public func _runCheckInChild<Machine: StateMachine>(
     } catch {
         finishChild(.failed, message: "\(model) could not be checked: \(error)")
     }
+}
+
+/// A temporal claim of a model whose service may answer with a reply that changes nothing is not judged: the
+/// checker's weak fairness counts only a step that changes something, so it assumes the service sooner or later gives
+/// a reply that does, which `@Service @Fair` does not promise (it promises a reply, not a good one).
+private func serviceReplies<Running: ServiceMachine>(_ report: CheckReport, _: Running.Type, starts: [some StateMachine],
+                                                     temporal: Set<String>, maximumStates: Int) throws -> CheckReport {
+    let machines = starts.compactMap { $0 as? Running }
+    guard machines.count == starts.count,
+          try Running._serviceAnswerMayChangeNothing(from: machines, maximumStates: maximumStates) != false
+    else { return report }
+    var report = report
+    let affected = report.claims.filter { temporal.contains($0.key) && $0.value == .held }.keys.sorted()
+    guard !affected.isEmpty else { return report }
+    for name in affected { report.claims[name] = .undetermined }
+    if report.outcome == .held { report.outcome = .undetermined(affected[0]) }
+    report.claimsNotJudged = "a service's reply may change nothing, and the check would assume a reply that does: "
+        + affected.joined(separator: ", ")
+    return report
 }
 
 /// The built-in claim's name, as a report gives it when the check could not decide it.

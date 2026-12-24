@@ -375,3 +375,48 @@ struct GatedHost {
         try waiter.arm()
     }
 }
+
+/// A waiter that, once armed, counts without a word past a third of the step guard, then waits with a turn that
+/// changes nothing: its runs end, and the long quiet stretch must not stop a send.
+@TLAModel
+struct SlowWaiter {
+    private(set) var armed = false
+    private(set) var ready = false
+    private(set) var count = 0
+
+    @Action mutating func arm() throws {
+        try #when(!armed)
+        armed = true
+    }
+
+    @Process private static func run() async throws {
+        while try await counting() {}
+        while try await waiting() {}
+    }
+
+    @Step private mutating func counting() throws -> Bool {
+        try #when(armed)
+        if count < 33_000 {
+            count += 1
+            return true
+        }
+        return false
+    }
+
+    @Step private mutating func waiting() -> Bool {
+        !ready
+    }
+}
+
+/// Its holder arms it, so the long count and the wait are taken in place by the holder's own run.
+@TLAModel
+struct SlowHost {
+    @Owned private(set) var waiter = SlowWaiter()
+    private(set) var pokes = 0
+
+    @Action mutating func poke() throws {
+        try #when(pokes == 0)
+        pokes = 1
+        try waiter.arm()
+    }
+}
