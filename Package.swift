@@ -182,6 +182,7 @@ let package = Package(
         .target(name: "SortAlgorithmsExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Demo/ApplePlatformDemo/Sources/SortAlgorithms", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Expands a model source file to plain Swift, the way the compiler plugin does.
+        .executableTarget(name: "composed-scratch", dependencies: ["SwiftTLA", "SwiftTLAMacros"], path: "Scratch/Composed"),
         .executableTarget(name: "swifttla-generate", dependencies: [
             "SwiftTLAModelExpansion", "SwiftTLA",
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
