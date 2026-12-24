@@ -1150,9 +1150,12 @@ extension SwiftBackend {
                 sends.append("if case .\(role) = _input { return \(slots(count.most(in: handler.declaration))) }")
                 formals.append("case .\(role)(_, let _output): SwiftTLA._LinkedFormal.delivery(_output, from: \(type).self)")
                 names.append("case .\(role): \(String(reflecting: handler.method))")
+                let given = member.bindings.map { "\(String(reflecting: $0.label)): \(String(reflecting: $0.target))" }
                 wiring.append("""
                     _wiring.copies(role: \(String(reflecting: member.handle)), capacity: \(member.capacity),
-                                   handler: \(String(reflecting: handler.method)), held: { $0._\(member.handle)._held },
+                                   handler: \(String(reflecting: handler.method)),
+                                   given: [\(given.isEmpty ? ":" : given.joined(separator: ", "))],
+                                   held: { $0._\(member.handle)._held },
                                    delivers: { _Input.\(role)($0, $1) },
                                    carries: { _said in
                                        switch _said {

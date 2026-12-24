@@ -74,8 +74,11 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                 bindings: [String: String])
             /// A link the holder's own holder gives it, by its role.
             case given
-            /// The holder's copies (`@Linked var ms: [MemberID<M>: M]`): declares the family, and returns its number.
-            case copies(add: (_ composition: inout LinkedComposition, _ holder: Int) -> Int)
+            /// The holder's copies (`@Linked var ms: [MemberID<M>: M]`): declares the family, each copy given the links
+            /// `given` it (its labels, numbered), and returns its number. `bindings` names, for each link a copy is
+            /// given, the holder's link that it is.
+            case copies(add: (_ composition: inout LinkedComposition, _ holder: Int, _ given: [String: Int]) -> Int,
+                        bindings: [String: String])
         }
         let role: String
         let target: Target
@@ -137,7 +140,8 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
 
     /// Copies the composer can't compose yet (a copy that holds members): the holder is not composed.
     public mutating func copies<Copy, Output, Action>(
-        role: String, capacity: Int, handler: String, held: @escaping (Holder) -> [MemberID<Copy>: Copy],
+        role: String, capacity: Int, handler: String, given bindings: [String: String] = [:],
+        held: @escaping (Holder) -> [MemberID<Copy>: Copy],
         delivers: @escaping (MemberID<Copy>, Output) -> Holder._Input,
         carries: @escaping (Holder._Said) -> LinkCopyCarry<MemberID<Copy>, Action>?
     ) {
@@ -148,7 +152,8 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     /// going to `handler` with its id. `held` reads the copies a value of the holder holds, as inserted; `carries`
     /// reads what the holder said on the link.
     public mutating func copies<Copy: _LinkedComposable>(
-        role: String, capacity: Int, handler: String, held: @escaping (Holder) -> [MemberID<Copy>: Copy],
+        role: String, capacity: Int, handler: String, given bindings: [String: String] = [:],
+        held: @escaping (Holder) -> [MemberID<Copy>: Copy],
         delivers: @escaping (MemberID<Copy>, Copy._Output) -> Holder._Input,
         carries: @escaping (Holder._Said) -> LinkCopyCarry<MemberID<Copy>, Copy._Action>?
     ) {
@@ -156,7 +161,7 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         var family = -1
         links.append(Link(
             role: role,
-            target: .copies(add: { composition, holder in
+            target: .copies(add: { composition, holder, given in
                 family = composition.linkCopies(LinkedCopyFamily(
                     role: role, holder: holder, within: [], capacity: capacity, outputsHandler: handler,
                     held: { stored in
@@ -169,7 +174,7 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                         guard let id = stored.base as? MemberID<Copy>, let copy = value.base as? LinkedKeyed<Copy> else {
                             preconditionFailure("A copy is of its link's type.")
                         }
-                        // A copy's only link is its outbox, to its holder.
+                        // A copy's links are its outbox, to its holder, and the links its holder gives it.
                         let toHolder: (Copy._Said) -> LinkedMessage = { said in
                             guard let output = Copy._linkedOutput(said) else {
                                 preconditionFailure("A copy's outbox carries only its outputs.")
@@ -177,12 +182,26 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                             let input = delivers(id, output)
                             return LinkedMessage(to: holder, LinkedKeyed(input, key: Holder._linkedKey(input)))
                         }
+                        var wiring = _LinkWiring<Copy>()
+                        copy.value._compose(&wiring)
+                        var ports: [LinkedPort<Copy._Said>] = [.to(.outbox(of: number), toHolder)]
+                        for link in wiring.links {
+                            guard case .given = link.target, let linked = given[link.role] else {
+                                preconditionFailure("A copy holds no member, and its holder gives it every link it needs.")
+                            }
+                            ports.append(.to(.inbox(of: linked)) { said in
+                                guard let message = link.carries(said) else {
+                                    preconditionFailure("A message is said on its own link.")
+                                }
+                                return LinkedMessage(to: linked, message)
+                            })
+                        }
                         return LinkedMember(composable: copy.value, role: role, holder: holder, capacity: capacity,
-                                            outputsHandler: handler, ports: [.to(.outbox(of: number), toHolder)])
+                                            outputsHandler: handler, ports: ports)
                     },
                     formalID: { stored in (stored.base as? MemberID<Copy>)?.tlaValue ?? .string("\(stored)") }))
                 return family
-            }),
+            }, bindings: bindings),
             carries: { said in
                 switch carries(said) {
                 case .send(let id, let action)?:
@@ -261,8 +280,16 @@ extension LinkedComposition {
                     continue
                 }
                 linked = number
-            case .copies(let add):
-                _ = add(&self, number)
+            case .copies(let add, let bindings):
+                var links: [String: Int] = [:]
+                for (label, target) in bindings {
+                    guard let number = reached[target] else {
+                        unread.append(target)
+                        continue
+                    }
+                    links[label] = number
+                }
+                _ = add(&self, number, links)
                 ports.append(.toCopies { said in
                     guard let message = link.carries(said)?.base as? LinkedMessage else {
                         preconditionFailure("A message is said on its own link.")
