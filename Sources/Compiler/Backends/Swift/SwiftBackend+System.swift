@@ -924,10 +924,13 @@ extension SwiftBackend {
     /// the struct's values, and each owned member's state under its role. A member the composer cannot read is never composed
     /// (`_LinkWiring.owned`).
     static func ownedFormal(_ system: WiredSystemSyntax.System) -> String {
-        let position = (system.own?.hasProcess == true ? system.own.flatMap { WiredSystemSyntax.positionName(of: $0.gateView) } : nil)
-            .map { ", position: " + String(reflecting: $0) } ?? ""
+        let formal = system.own?.hasProcess == true ? system.own?.gateCheck.model : nil
+        var position = ""
+        if let formal, let process = formal.processes.first {
+            let field = formal.fields[process.position.index].name
+            position = ", position: " + String(reflecting: field.tla ?? field.unescapedSwift)
+        }
         // The values its process keeps are the export's variables of the same names; one that may be missing is `None`.
-        let formal = system.own?.hasProcess == true ? system.own.flatMap { Gate.check(declaration: $0.gateView).model } : nil
         let locals = (formal?.processes.first?.plan?.locals ?? []).map { local in
             "\(String(reflecting: local.storageName)): \(local.storedAsArray || formal?.fields[local.field.index].type.isOptional == true)"
         }
@@ -1112,7 +1115,7 @@ extension SwiftBackend {
         let methods = methodsByName
         let nothing = slots(Array(repeating: .known(0), count: links.count + 1))
         // The turns of its process that await an answer on a link: the call site is the turn's number in the plan.
-        let plan = own.hasProcess ? Gate.check(declaration: own.gateView).model?.processes.first?.plan : nil
+        let plan = own.hasProcess ? own.gateCheck.model?.processes.first?.plan : nil
         let awaits = (plan?.turns ?? []).enumerated().compactMap { turn in turn.element.call.map { (site: turn.offset, role: $0.role) } }
         var inputCases: [String] = []
         // The author names the `@Outputs` enum; `_Outputs.Output` is it, whatever its name.

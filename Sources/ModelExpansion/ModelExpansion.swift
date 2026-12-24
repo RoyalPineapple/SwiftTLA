@@ -673,7 +673,7 @@ extension ModelExpansion {
             if let system, let own = system.own {
                 // The own machine loads its state and settings for its turns and its input domains. The members it
                 // does not hold keep stand-ins until the system loads the whole model.
-                let loading = loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.gateView)),
+                let loading = loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)),
                                                  members: system.members)
                 extensions.append(try loadingExtension(of: type, members: [loading]))
             }

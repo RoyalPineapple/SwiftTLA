@@ -111,8 +111,10 @@ package enum WiredSystemSyntax {
             /// `view` with the links its holder gives it that its process awaits, which the gate needs to read the
             /// awaited calls. Only the gate reads it: a struct with a link is a system, and its own part is `view`.
             package var checkedView: StructDeclSyntax?
-            /// The declaration the gate checks for the own part's steps and process.
-            package var gateView: StructDeclSyntax { checkedView ?? view }
+            /// The gate's reading of the own part, with the links its process awaits.
+            package var gateCheck: Gate.DeclarationResult {
+                checkedView.map { Gate.check(ownPartAwaitingGivenLinks: $0) } ?? Gate.check(declaration: view)
+            }
         }
 
         package let members: [Member]
@@ -151,7 +153,7 @@ package enum WiredSystemSyntax {
                 && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
                 // Its process's turns run on its own machine loaded from the struct.
                 && (own?.hasProcess != true || own.map {
-                    Gate.check(declaration: $0.gateView).loadsFromStruct && !WiredSystemSyntax.declaresProcedures($0.view)
+                    $0.gateCheck.loadsFromStruct && !WiredSystemSyntax.declaresProcedures($0.view)
                 } == true)
         }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
