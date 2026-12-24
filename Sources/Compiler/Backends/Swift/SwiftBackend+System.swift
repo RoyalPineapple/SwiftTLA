@@ -1343,7 +1343,8 @@ extension SwiftBackend {
                 """)
             // Each output of the member's turn goes to the holder's method.
             let each = count.most(ofOutputOf: member.handle).map { $0.times("\(type)._sends(_turn)[0]") }
-            sends.append("case .\(role)(let _turn): \(handler == nil ? nothing : slots(each))")
+            let most = handler == nil ? nothing : slots(each)
+            sends.append("case .\(role)\(most.contains("_turn") ? "(let _turn)" : ""): \(most)")
             names.append("case .\(role)(let _turn): \"\(member.handle).\\(_turn)\"")
         }
         return """
