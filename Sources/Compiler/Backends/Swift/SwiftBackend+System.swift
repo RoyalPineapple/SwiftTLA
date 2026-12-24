@@ -3,6 +3,7 @@ import struct SwiftTLACheckedModel.Model
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import SwiftTLAGateCore
 
 /// The members `@TLAModel` writes in a model with members: the specification that `SystemMachine` runs.
 ///
@@ -1281,12 +1282,11 @@ extension SwiftBackend {
                 \(record)
                 return true
             }
-            @_documentation(visibility: internal)
-            public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(OwnMachine._heldMachine(self).snapshot) }
+            \(stateKeyMembers(of: host.name.trimmedDescription, storage: Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)),
+                               says: says).joined(separator: "\n"))
             @_documentation(visibility: internal)
             public var _linkedFormal: SwiftTLA.TLAValue {
-                let _machine = OwnMachine._heldMachine(self)
-                return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+                SwiftTLA._LinkedFormal.record(try? OwnMachine._heldFormal(self))
             }
             @_documentation(visibility: internal)
             // A member's output need not be Hashable: a message is told apart by how the export writes it.

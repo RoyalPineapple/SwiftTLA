@@ -726,13 +726,9 @@ extension ModelExpansion {
             "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
         }
         let says = declaresOutputs(model)
-        // The state's identity is every stored field of the struct, whatever the author's own `==` says: its state
-        // fields and settings, where its process stands, and what its last step said.
-        let storage = model.as(StructDeclSyntax.self).map { Gate.NativeStorage($0, checked: checked) }
-        let stored = (storage.map { $0.state + $0.settings } ?? []).map { "_model.`\($0)`" }
-            + (storage?.positions ?? []).map { "_model.\($0.storage)" }
-            + (says ? ["_model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)"] : [])
-        let typeName = model.as(StructDeclSyntax.self)?.name.trimmedDescription ?? "Self"
+        let key = model.as(StructDeclSyntax.self).map {
+            SwiftBackend.stateKeyMembers(of: $0.name.trimmedDescription, storage: Gate.NativeStorage($0, checked: checked), says: says)
+        } ?? []
         let said = says ? """
             public var _said: [_Said] {
                 get { _swiftTLAOutputs._said }
@@ -779,23 +775,9 @@ extension ModelExpansion {
             public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 Machine._heldApply(_input, on: &self)
             }
-            """,
-            // What the checker reads to compose the model (`_LinkedComposable`).
             """
-            public struct _SwiftTLAStateKey: Swift.Hashable {
-                let _model: \(typeName)
-                public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                    \(stored.isEmpty ? "true" : stored.map {
-                        $0.replacingOccurrences(of: "_model", with: "_lhs._model") + " == "
-                            + $0.replacingOccurrences(of: "_model", with: "_rhs._model")
-                    }.joined(separator: "\n&& "))
-                }
-                public func hash(into _hasher: inout Swift.Hasher) {
-                    \(stored.map { "_hasher.combine(\($0))" }.joined(separator: "\n"))
-                }
-            }
-            """,
-            "public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(_SwiftTLAStateKey(_model: self)) }",
+        // What the checker reads to compose the model (`_LinkedComposable`).
+        ] + key + [
             """
             public var _linkedFormal: SwiftTLA.TLAValue {
                 SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self)\(positionName))
