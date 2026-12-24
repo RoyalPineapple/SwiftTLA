@@ -18,8 +18,15 @@ import Testing
     print("DELISIDE seconds=\(Date().timeIntervalSince(start))\n\(report)\nENDDELISIDE")
 }
 
+// The harness sends anything, and the kitchen refuses an order for a buzzer already on its rail: NoUnacceptedMessage,
+// which is never decided by pieces. The kitchen's own invariants are left to the kit's sweep of the harness.
 @Test func kitchenSide() async throws {
     let start = Date()
-    let report = try await #check(KitchenHarness.self)
+    var found: SwiftTLATesting.CheckReport?
+    await withKnownIssue("expected finding: violated(NoUnacceptedMessage)") {
+        found = try await #check(KitchenHarness.self)
+    }
+    let report = try #require(found)
     print("KITCHENSIDE seconds=\(Date().timeIntervalSince(start))\n\(report)\nENDKITCHENSIDE")
+    #expect(report.claims["NoUnacceptedMessage"]?.rawValue == "violated")
 }

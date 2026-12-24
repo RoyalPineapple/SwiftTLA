@@ -208,7 +208,7 @@ the wall, a wall the generator refuses (loops over dropped state and the other r
   whole choice, so a stand-in may trap where the real `M` cannot; replay catches it); R4's "something else under data
   reduction" does not arise (no data reduction); R6's bound is an upper bound. It refuses RedTeamReserve's wall (a
   typed request) and finds no wall in CatalogSS8.
-- **Its output is what runs.** `Systems/<Name>/Split/` is split-gen's output for all 30 non-catalog walls it splits
+- **Its output is what runs.** `Systems/<Name>/Split/` is split-gen's output for all 32 non-catalog walls it splits
   (the old hand-written door harnesses are in git history only). It all compiles through the gate, including the
   constructs that had never been built: `try #when(true)` as a kept output arm and as `afterRefusal`, and R7's
   `@Unfair @Step` choice step (only `Systems/RedTeamProcessChoice` produces one). A kept arm keeps the output waiting
@@ -227,11 +227,12 @@ the wall, a wall the generator refuses (loops over dropped state and the other r
   outputs has no outbox) and lets it drain any case it keeps; a member-side *held* decided by the kit's sweep (the
   harness's own check stops at its first refused message) reports the sweep's states; the sweep stops at its limit
   inside a level.
-- **What pieces decide now** (RESULTS.md, 35 system variants, one wall each): P1 and P3 hold for every wall but
+- **What pieces decide now** (RESULTS.md, 33 system variants, one wall each, 218 claim rows): 65 claims are *held
+  (by pieces)* (27 on the holder side, 16 on the member side, 22 `NoQueueOverfill` on both), 9 findings are replayed
+  on the full system, and no split verdict differs from the full check's. P1 and P3 hold for 28 walls; they fail for
   RedTeamReserve (no harness), ThermostatBugEagerVent (unbounded: both stop at their limit) and the three SmallDeli
-  variants (the any-sender kitchen harness has more than 100,000 states, more than the whole deli's 137,843 at the
-  limits used, so both stop at their limit). Claims *held (by pieces)* are listed in RESULTS.md; no split verdict
-  differs from the full check's. Eventually claims, `NoUnacceptedMessage` and stopping still go to the full check.
+  variants (the any-sender kitchen harness has more than 250,000 states, the whole deli 137,843: both stop at their
+  limit with no edge uncovered). Eventually claims, `NoUnacceptedMessage` and stopping still go to the full check.
 - **Cost.** The split is not cheaper anywhere yet. The harness sends anything, so the member's piece is usually larger
   than the full system (BankVault: 5,600 harness states against 898 in full; ParkingLot: 11,200 against 376), and
   the cheap P1 and P3 walk that graph again with every state's fields printed (seconds where the full check takes
