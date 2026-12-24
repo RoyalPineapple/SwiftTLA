@@ -1,10 +1,8 @@
-@testable import SwiftTLA
+import SwiftTLA
 import SwiftTLAMacros
-import Testing
 
 // Cases from the soundness review of the in-place step (project files soundness/review-inplace). A holder's
-// `@Outputs(of:)` method that refuses is read by the check as a test before the member's step; in Swift the member writes
-// first. Such steps run on the system machine, so the app takes exactly the check's steps.
+// `@Outputs(of:)` method that refuses runs after its member has written, so each is a compile error.
 
 /// A member whose turn the holder arms, and whose output the holder takes only once it is open.
 @TLAModel
@@ -189,72 +187,3 @@ struct ChainHolder {
     @Invariant var inSync: Bool { b.m == heard && a.n == b.m }
 }
 
-@Suite("A step whose output a holder refuses runs as the check takes it")
-struct RefusingHandlerTests {
-    /// Takes turns until none runs, as an actor does, and gives how many ran. More than `limit` is a run that never ends.
-    static func settle<Model: _LinkedModel>(_ model: inout Model, limit: Int = 100) -> Int {
-        var steps = 0
-        while steps <= limit, model._turnList.contains(where: { model._take($0) }) { steps += 1 }
-        return steps
-    }
-
-    @Test func memberTurnWaitsForTheHolderToTakeItsOutput() {
-        var model = RefusedTickerHolder()
-        #expect(Self.settle(&model) == 0)
-        let armed = model._apply(.go)
-        #expect(armed)
-        // Closed: the check says the tick is not enabled, so the turn does not run and nothing is half written.
-        #expect(Self.settle(&model) == 0)
-        #expect(model.t.n == 0 && model.heard == 0)
-        let opened = model._apply(.openUp)
-        #expect(opened)
-        #expect(Self.settle(&model) == 1)
-        #expect(model.t.n == 1 && model.heard == 1)
-    }
-
-    @Test func valuePathKeepsNoHalfStep() throws {
-        var machine = try RefusedTickerHolder.Machine.makeMachine()
-        try machine.send(.go)
-        try machine.send(.openUp)
-        #expect(throws: GeneratedMachineError.self) { try machine.send(.go) }
-    }
-
-    @Test func holderInputIsRefusedBeforeTheMemberWrites() {
-        var model = RefusedBellHolder()
-        let refused = model._apply(.ringIt)
-        #expect(!refused)
-        #expect(model.bell.rings == 0 && model.heard == 0)
-        let opened = model._apply(.openUp)
-        #expect(opened)
-        let rang = model._apply(.ringIt)
-        #expect(rang)
-        #expect(model.bell.rings == 1 && model.heard == 1)
-    }
-
-    @Test func pickingMemberSettles() {
-        var model = PickingHolder()
-        #expect(Self.settle(&model) == 1)
-        #expect(model.got == 1 && model.p.last == 1)
-    }
-    @Test func refusalThroughASecondMemberWaitsToo() {
-        var model = ChainHolder()
-        let armed = model._apply(.go)
-        #expect(armed)
-        #expect(Self.settle(&model) == 0)
-        #expect(model.a.n == 0 && model.b.m == 0 && model.heard == 0)
-        let opened = model._apply(.openUp)
-        #expect(opened)
-        #expect(Self.settle(&model) == 1)
-        #expect(model.a.n == 1 && model.b.m == 1 && model.heard == 1)
-    }
-
-    @Test func valuePathKeepsNoHalfStepThroughASecondMember() throws {
-        var machine = try ChainHolder.Machine.makeMachine()
-        try machine.send(.go)
-        var model = try machine._systemModel()
-        #expect(model.a.n == 0 && model.b.m == 0 && model.heard == 0)
-        try machine.send(.openUp)
-        model = try machine._systemModel()
-        #expect(model.a.n == 1 && model.b.m == 1 && model.heard == 1)
-    }
-}

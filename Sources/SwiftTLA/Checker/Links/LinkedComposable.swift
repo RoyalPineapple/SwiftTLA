@@ -38,6 +38,35 @@ extension _LinkedComposable {
     public static func _linkedAnswered(_: TransitionEffectObservation, to _: LinkedReturnAddress) -> _Input? { nil }
 }
 
+// What reads the same in every model lives here, not in each model's generated conformance: the macro writes a
+// member below only where the model's own answer differs.
+
+extension _LinkedComposable where _Input: Hashable {
+    /// A message is told apart by its value.
+    @_documentation(visibility: internal)
+    public static func _linkedKey(_ input: _Input) -> AnyHashable { AnyHashable(input) }
+}
+
+extension _LinkedComposable {
+    /// A turn's export name is its case, written as Swift writes it.
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ turn: _Turn) -> String { "\(turn)" }
+}
+
+extension _LinkedComposable where Self: SystemMemberModel, _Input == Machine.Action {
+    /// A model that takes only its own actions: each is the call the export writes for it.
+    @_documentation(visibility: internal)
+    public static func _linkedFormal(_ input: _Input) -> TLAValue {
+        _LinkedFormal.message(try? Machine._systemFormalCall(for: input))
+    }
+
+    /// A model that takes only its own actions: each is named as the export names the call.
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ input: _Input) -> String {
+        (try? Machine._systemFormalCall(for: input).name) ?? "\(input)"
+    }
+}
+
 /// The links one model declares, as the checker composes them. Built by the model's `_compose`.
 @_documentation(visibility: internal)
 public struct _LinkWiring<Holder: _LinkedComposable> {
@@ -251,19 +280,11 @@ extension LinkedMember {
         self.outputsHandler = outputsHandler
         func keyed(_ model: Model) -> AnyHashable { AnyHashable(LinkedKeyed(model, key: model._linkedKey)) }
         initial = keyed(model)
-        let boxes = ports.map { $0.box?.index }
-        self.ports = boxes
+        self.ports = ports.map(\.lead)
         func taken(_ model: inout Model, most: LinkSlots, answering answer: LinkedMessage? = nil) -> Taken {
-            var used: [Int: Int] = [:]
-            let said = model._said.compactMap { said -> (box: Int, message: LinkedMessage)? in
-                let port = Model._port(said)
-                used[port, default: 0] += 1
-                precondition(used[port, default: 0] <= most[port], "A step sent more than its send sites allow.")
-                guard let box = boxes[port] else { return nil }
-                return (box, ports[port].route(said))
-            }
+            let said = LinkedMember.routed(model._said, ports: ports, port: Model._port, most: most)
             model._said.removeAll()
-            guard let answer, let outbox = boxes[0] else { return (keyed(model), said) }
+            guard let answer, case .box(let outbox) = ports.first?.lead else { return (keyed(model), said) }
             return (keyed(model), said + [(outbox, answer)])
         }
         func value(_ stored: AnyHashable) -> Model {

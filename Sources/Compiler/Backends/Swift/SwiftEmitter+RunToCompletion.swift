@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import enum SwiftTLACheckedModel.Stmt
+import enum SwiftTLAGateCore.Gate
 
 /// How the generated machine runs each action, and whether it can run its algorithm to the end.
 /// The report is a function of the compiled program. The generated code carries none of it.
@@ -302,9 +303,14 @@ extension SwiftEmitter {
         guard let turn = step.turn, let process = model.surface.authoredStruct?.processes.first, let checked = process.plan,
               checked.turns.indices.contains(turn.index)
         else { throw unsupported("an in-place process turn without a checked plan") }
-        // A turn that asserts has its call written by `authoredTurnCall`, which asks the copy first.
-        guard !turnAsserts(.init(process: 0, index: turn.index)) else { throw unsupported("an in-place process turn that asserts") }
-        let call = "_model.`\(step.method)`(\(step.arguments))"
+        // A turn that asserts runs its asserting copy on the struct, which stops the program at a false assertion: the
+        // check reports that assertion at the state the turn starts from, before any run takes the turn.
+        let asserts = turnAsserts(.init(process: 0, index: turn.index))
+        guard !asserts || step.arguments.isEmpty else { throw unsupported("an in-place process turn that asserts on kept values") }
+        let call = asserts
+            ? "SwiftTLA._assertingInPlace(\(String(reflecting: model.typeName + "." + step.method))) { "
+                + "try _model.\(Gate.assertionMethod(checked.turns[turn.index].name))() }"
+            : "_model.`\(step.method)`(\(step.arguments))"
         let paths = checked.turns[turn.index]
         func destination(_ statements: [Stmt]?) throws -> String {
             guard let statements, statements.count == 1, case .assign(let field, let value, _) = statements[0],
@@ -422,7 +428,7 @@ extension SwiftEmitter {
               let (name, labels, place) = authoredMethod(of: action.compiledAction),
               place?.process == 0, place?.index == index, authored.inPlaceSteps.contains(name),
               !quiet || authored.quietSteps.contains(name),
-              !asksEnabledness(action.compiledAction), !turnAsserts(.init(process: 0, index: index)) else { return nil }
+              !asksEnabledness(action.compiledAction) else { return nil }
         // Each way out of the turn only moves the process, so its destination is resolved (`inPlaceTake`).
         func moves(_ statements: [Stmt]?) -> Bool {
             guard let statements, statements.count == 1, case .assign(let field, _, _) = statements[0] else { return false }

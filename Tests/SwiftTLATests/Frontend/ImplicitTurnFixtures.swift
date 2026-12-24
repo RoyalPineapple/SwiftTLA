@@ -31,15 +31,6 @@ import SwiftTLAMacros
     }
 }
 
-@TLAModel struct RefusedImplicitTransfer {
-    private(set) var balance = 0
-
-    @Process private mutating func transfer() async throws {
-        balance += 1
-        try #when(balance > 1)
-    }
-}
-
 @TLAModel struct ImplicitJoin {
     private(set) var first = false
     private(set) var second = false
