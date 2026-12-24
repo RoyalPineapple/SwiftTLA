@@ -3,9 +3,9 @@
 /// It exports to TLA+ as a function: `TotalMap(keys: nodes) { _ in 0 }` is `[n \in nodes |-> 0]` and
 /// `counts[node] = 1` is `[counts EXCEPT ![node] = 1]`. A read or a write with a key that is not in the map crashes.
 public struct TotalMap<Key: Hashable, Value> {
-    fileprivate var storage: [Key: Value]
+    @usableFromInline var storage: [Key: Value]
 
-    fileprivate init(storage: [Key: Value]) {
+    @usableFromInline init(storage: [Key: Value]) {
         self.storage = storage
     }
 
@@ -73,6 +73,7 @@ public struct TotalMap<Key: Hashable, Value> {
 extension TotalMap where Value: Hashable {
     /// Every total map from `keys` to `values`: TLA+ `[keys -> values]`, as `Dictionary.all(from:to:)`.
     /// `#anyOf(TotalMap.all(from: nodes, to: [true, false]))` starts a model in each of them.
+    @inlinable
     public static func all<Keys: Sequence, Values: Sequence>(from keys: Keys, to values: Values) -> Set<TotalMap>
     where Keys.Element == Key, Values.Element == Value {
         Set(Dictionary.all(from: keys, to: values).map { TotalMap(storage: $0) })

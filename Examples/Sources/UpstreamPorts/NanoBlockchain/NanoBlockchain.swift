@@ -60,16 +60,14 @@ package struct NanoBlockchainModel {
     private static let genesisBalance = 3
 
     private var balances: ClosedRange<Int> { 0...Self.genesisBalance }
-    private var keyPair: TotalMap<Atom, Atom> {
+    private static let keyPair: TotalMap<Atom, Atom> =
         #choose(from: TotalMap<Atom, Atom>.all(from: Self.privateKeys, to: Self.publicKeys)) { mapping in
             Self.publicKeys.allSatisfy { key in Self.privateKeys.contains { signer in mapping[signer] == key } }
         }
-    }
-    private var ownership: TotalMap<Atom, Atom> {
+    private static let ownership: TotalMap<Atom, Atom> =
         #choose(from: TotalMap<Atom, Atom>.all(from: Self.nodes, to: Self.privateKeys)) { mapping in
             Self.privateKeys.allSatisfy { key in Self.nodes.contains { node in mapping[node] == key } }
         }
-    }
     private var freeHashes: Set<Atom> { hash.filter { h in hashFunction[h] == HashEntry.unused } }
 
     init(hash: Set<Atom>) {
@@ -226,7 +224,7 @@ package struct NanoBlockchainModel {
 
     private mutating func createGenesisBlock() throws {
         let key = try #oneOf(Self.privateKeys)
-        let b = Block.genesis(account: keyPair[key], balance: Self.genesisBalance)
+        let b = Block.genesis(account: Self.keyPair[key], balance: Self.genesisBalance)
         let h = hashOf(b)
         let signed = SignedBlock(block: b, signature: Signature(data: h, signedWith: key))
         distributedLedger = TotalMap(keys: Self.nodes) { node in
@@ -239,8 +237,8 @@ package struct NanoBlockchainModel {
     private mutating func createBlock() throws {
         let node = try #oneOf(Self.nodes)
         let ledger = distributedLedger[node]
-        let signer = ownership[node]
-        let account = keyPair[signer]
+        let signer = Self.ownership[node]
+        let account = Self.keyPair[signer]
         let opensAccount = try #oneOf([true, false])
         if opensAccount {
             let rep = try #oneOf(Self.publicKeys)
@@ -276,7 +274,7 @@ package struct NanoBlockchainModel {
         let b = message.block
         let ledger = distributedLedger[node]
         let h = hashOf(b)
-        let signer = keyPair[message.signature.signedWith]
+        let signer = Self.keyPair[message.signature.signedWith]
         try #when(message.signature.data == h)
         switch b {
         case .genesis:
@@ -380,7 +378,7 @@ package struct NanoBlockchainModel {
         switch ledger[h] {
         case .absent: true
         case .signed(let signed):
-            signed.signature.data == h && keyPair[signed.signature.signedWith] == Self.publicKeyOf(ledger, h)
+            signed.signature.data == h && Self.keyPair[signed.signature.signedWith] == Self.publicKeyOf(ledger, h)
         }
     }
 
