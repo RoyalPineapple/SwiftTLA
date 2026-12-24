@@ -139,7 +139,6 @@ private let models: [PortModel] = [
     .init(id: "ap-german-mutex", file: "GermanProtocol/GermanCMPWithMutex.swift", checks: { try GermanCMPWithMutexChecks.scenarios }),
     .init(id: "finite-monotonic-crdt", file: "FiniteMonotonic/CRDT.swift", checks: { [CRDTChecks.mcCRDT] }),
     .init(id: "finite-monotonic-replicated-log", file: "FiniteMonotonic/ReplicatedLog.swift", checks: { [ReplicatedLogChecks.mcReplicatedLog] }),
-    .init(id: "finite-monotonic-distributed-replicated-log", file: "FiniteMonotonic/DistributedReplicatedLog.swift", checks: { [DistributedReplicatedLogChecks.mcDistributedReplicatedLog] }),
     .init(id: "flash-with-mutex", file: "FlashProtocol/FlashWithMutex.swift", checks: { try FlashWithMutexChecks.scenarios }),
     .init(id: "ap-german-data", file: "GermanProtocol/APGermanData.swift", checks: { try APGermanDataChecks.scenarios }),
     .init(id: "ap-span-tree", file: "SpanningTree/APSpanTree.swift", checks: { APSpanTreeChecks.scenarios }),

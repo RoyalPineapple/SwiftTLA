@@ -3716,7 +3716,7 @@
       "path": "specifications/FiniteMonotonic",
       "name": "Finitizing Monotonic Systems",
       "audit": "not audited",
-      "gap": "MCCRDT, MCReplicatedLog and MCDistributedReplicatedLog are ported (hosted run 51468451390 at b2ae44cf). Generated-TLA TLC: MCCRDT 25000 distinct states, depth 16; MCReplicatedLog 1363, depth 13 (both equal to upstream's published counts); MCDistributedReplicatedLog 37 view states with InSync violated. MCReplicatedLog native and generated-TLA graphs match exactly. Open: (1) language gap: SwiftTLA cannot state the fairness conjuncts <>[][\\E n, o : Gossip(n, o)]_vars (CRDT FairSpec) and \\A n, tx : <>[][WriteTx(n, tx)]_vars (ReplicatedLog WriteFairSpec), so with weak fairness alone Convergence is violated where upstream reports success; (2) language gap: the action-level property AllExtending ([]<><<A>>_v) cannot be stated, so the upstream MCDistributedReplicatedLog comparison stops at configurationMismatch; (3) the native checker gives no temporal verdict under a @StateView (InSync unavailable); (4) the native MCCRDT check did not finish within the 30-minute case timeout, where TLC took about 2 minutes; (5) the pinned MC modules ASSUME TLCGet(\"-Dtlc2.tool.impl.Tool.cdot\") = \"true\", and the pipeline's TLC run does not set this property, so pinned upstream TLC stops with an assumption violation. The AP configurations (Apalache) are not ported.",
+      "gap": "MCCRDT and MCReplicatedLog are ported. Not covered: their Convergence property, which upstream checks under a fairness conjunct SwiftTLA cannot state yet (<>[][\\E n, o : Gossip(n, o)]_vars in CRDT FairSpec, \\A n, tx : <>[][WriteTx(n, tx)]_vars in ReplicatedLog WriteFairSpec). Both cases list Convergence under notCoveredChecks, so the comparison leaves it out and reports it as not covered. MCDistributedReplicatedLog is not ported here: it needs the action-level property AllExtending ([]<><<A>>_v) and a temporal verdict under a @StateView. The AP configurations (Apalache) are not ported.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -3758,11 +3758,9 @@
         },
         {
           "path": "specifications/FiniteMonotonic/DistributedReplicatedLog.tla",
-          "role": "imported dependency",
-          "reason": "MCDistributedReplicatedLog.tla EXTENDS this module; the port is written against MCDistributedReplicatedLog.",
-          "implementations": [
-            "Sources/UpstreamPorts/FiniteMonotonic/DistributedReplicatedLog.swift"
-          ],
+          "role": "unclassified",
+          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
+          "implementations": [],
           "dispositionComplete": false
         },
         {
@@ -3778,9 +3776,7 @@
           "path": "specifications/FiniteMonotonic/MCDistributedReplicatedLog.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [
-            "Sources/UpstreamPorts/FiniteMonotonic/DistributedReplicatedLog.swift"
-          ],
+          "implementations": [],
           "dispositionComplete": false
         },
         {
@@ -3843,16 +3839,10 @@
           "module": "specifications/FiniteMonotonic/MCDistributedReplicatedLog.tla",
           "configuration": "specifications/FiniteMonotonic/MCDistributedReplicatedLog.cfg",
           "required": true,
-          "status": "implemented",
+          "status": "missing",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "liveness failure",
-          "implementations": [
-            {
-              "file": "Sources/UpstreamPorts/FiniteMonotonic/DistributedReplicatedLog.swift",
-              "scenario": "MCDistributedReplicatedLog",
-              "caseID": "finite-monotonic-mcdistributedreplicatedlog"
-            }
-          ],
+          "implementations": [],
           "evidence": []
         },
         {

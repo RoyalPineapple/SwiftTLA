@@ -6248,6 +6248,9 @@
       },
       "moduleSHA256": "cf0d1971da841fb9de709f4ea0e21042d4b60a85268bdfc7f33707b71e4928ec",
       "cfgSHA256": "6a205ab4f0c8f56e7affba69420863d7bda6ea384a89be9c9c27b00923c4fc08",
+      "notCoveredChecks": [
+        "Convergence"
+      ],
       "timeoutSeconds": 1800
     },
     {
@@ -6294,73 +6297,9 @@
       },
       "moduleSHA256": "860e55182547e9e1c730da33d66d4b5f2eb393c887f941e489af2efd80ffc4d9",
       "cfgSHA256": "af9f2f1b38ad88d814441428d86d8439e65cb75ffaf0041f244fe15fdef94c8e",
-      "timeoutSeconds": 1800
-    },
-    {
-      "id": "finite-monotonic-mcdistributedreplicatedlog",
-      "sourceModel": "finite-monotonic-distributed-replicated-log",
-      "scenario": "MCDistributedReplicatedLog",
-      "module": "finite-monotonic/MCDistributedReplicatedLog.tla",
-      "configuration": "finite-monotonic/MCDistributedReplicatedLog.cfg",
-      "imports": [
-        "finite-monotonic/DistributedReplicatedLog.tla",
-        "yoyo/SequencesExt.tla",
-        "die-hardest/FiniteSetsExt.tla",
-        "kvsnap/Functions.tla",
-        "kvsnap/Folds.tla"
+      "notCoveredChecks": [
+        "Convergence"
       ],
-      "dependencies": [
-        {
-          "importingModule": "MCDistributedReplicatedLog",
-          "importedModule": "DistributedReplicatedLog"
-        },
-        {
-          "importingModule": "MCDistributedReplicatedLog",
-          "importedModule": "FiniteSetsExt"
-        },
-        {
-          "importingModule": "DistributedReplicatedLog",
-          "importedModule": "SequencesExt"
-        },
-        {
-          "importingModule": "DistributedReplicatedLog",
-          "importedModule": "FiniteSetsExt"
-        },
-        {
-          "importingModule": "SequencesExt",
-          "importedModule": "FiniteSetsExt"
-        },
-        {
-          "importingModule": "SequencesExt",
-          "importedModule": "Folds"
-        },
-        {
-          "importingModule": "SequencesExt",
-          "importedModule": "Functions"
-        },
-        {
-          "importingModule": "FiniteSetsExt",
-          "importedModule": "Functions"
-        },
-        {
-          "importingModule": "FiniteSetsExt",
-          "importedModule": "Folds"
-        },
-        {
-          "importingModule": "Functions",
-          "importedModule": "Folds"
-        }
-      ],
-      "sourceInput": {
-        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/FiniteMonotonic/MCDistributedReplicatedLog.tla",
-        "sha256": "970c912319fcc76fa2da93c6b7790dd9ee6f15614cf19bd6f42fa5143288fc8a"
-      },
-      "exploration": {
-        "maximumStateLimit": 1000000,
-        "symmetryReduction": "disabled"
-      },
-      "moduleSHA256": "970c912319fcc76fa2da93c6b7790dd9ee6f15614cf19bd6f42fa5143288fc8a",
-      "cfgSHA256": "f262fe8754073d0e5833c5d233acfbb1aadd653c46af0d017aeafce8103b6c23",
       "timeoutSeconds": 1800
     }
   ]
