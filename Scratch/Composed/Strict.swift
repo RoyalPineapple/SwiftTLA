@@ -279,6 +279,34 @@ struct PlantedViewConstraint {
     @StateView var half: Int { value / 2 }
 }
 
+/// Three lights that are turned on one at a time and all turned off together. The claims treat the lights alike, so
+/// the check may swap them. By hand: swapped, a state is how many lights are on, so 4 states. Moves: 3 from none
+/// (one admitted, two moved onto it), 2 from one light, 1 from two, and the reset from three: 7. Everything holds and
+/// `allOn` is reached.
+@TLAModel
+struct PlantedSwappedLights {
+    enum Light: String, CaseIterable, Hashable, Sendable {
+        case red, green, blue
+    }
+
+    private(set) var on: Set<Light> = []
+
+    @Action mutating func turnOn(_ light: Light) throws {
+        try #when(!on.contains(light))
+        on.insert(light)
+    }
+
+    @Action mutating func reset() throws {
+        try #when(on.count == 3)
+        on = []
+    }
+
+    @Invariant var atMostThree: Bool { on.count <= 3 }
+    @Reachable var allOn: Bool { on.count == 3 }
+    /// Checked on its own: it breaks at the second light, after a trace of none, one and two lights on.
+    @Invariant var fewerThanTwo: Bool { on.count < 2 }
+}
+
 /// Counts the strict comparison's outcomes. A model matches only when both checkers decide every claim the same way;
 /// agreeing on "undecided" is not a match.
 struct StrictTally {
@@ -375,6 +403,36 @@ enum PlantedCases {
                                                                                        deadlock: nil, view: "half"),
                    expected: ClaimTable(claims: ["belowOne": "violated"], trace: ["0", "1"]),
                    describe: { "\($0.state.value)" })
+        // Symmetry: a search with swaps is a view whose identity is the swapped state's canonical form.
+        func swapped<Machine: GeneratedModelMachine>(_ name: String, _ request: CheckRequest<Machine>,
+                                                     expected: ClaimTable,
+                                                     describe: @escaping (Machine.Snapshot) -> String) throws
+            where Machine.Configuration == EmptyModelConfiguration {
+            let machines = try request.initialMachines()
+            let safety = Set(Machine.invariantProperties + Machine.reachabilityProperties)
+            guard let first = machines.first,
+                  let plan = ValueSymmetryPlan(try first._valueSymmetryFacts(), checking: request.checking.properties,
+                                               safety: safety),
+                  let search = plan.searches.first, plan.searches.count == 1, plan.unswapped.isEmpty
+            else { return print("FAILED \(name): the compiler found nothing to swap") }
+            try tally.compare(name, machines, checking: request.checking, budget: 1_000, expected: expected,
+                              identify: { machine, _ in
+                                  AnyHashable(search.group.canonical(try machine.formalProjection(of: machine.snapshot)))
+                              },
+                              report: {
+                                  try request.checkReport(initial: machines, maximumStates: 1_000, swapping: search.group)
+                              },
+                              describe: describe)
+        }
+        try swapped("PlantedSwappedLights",
+                    CheckRequest<PlantedSwappedLights.Machine>("swapped", checking: [.atMostThree, .allOn]),
+                    expected: ClaimTable(claims: ["atMostThree": "held", "allOn": "reached", "deadlock": "absent"],
+                                         states: 4, edges: 7),
+                    describe: { "\($0.state.on.count) on" })
+        try swapped("PlantedSwappedLightsBreak",
+                    CheckRequest<PlantedSwappedLights.Machine>("swappedBreak", checking: [.fewerThanTwo], deadlock: nil),
+                    expected: ClaimTable(claims: ["fewerThanTwo": "violated"], trace: ["0 on", "1 on", "2 on"]),
+                    describe: { "\($0.state.on.count) on" })
         // F1: claims the composed Checker does not search yet.
         try compare("PlantedLoopNeverThree", [try PlantedLoopNeverThree.Machine.makeMachine()], checkDeadlock: false,
                     expected: ClaimTable(claims: ["reachesThree": "violated"]),
