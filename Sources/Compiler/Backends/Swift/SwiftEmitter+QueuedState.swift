@@ -1,11 +1,9 @@
 import SwiftSyntax
 
 extension SwiftEmitter {
-    /// A machine without carried refinement storage writes its state compactly for the checker's queue: each field of
-    /// `State`, then each compiler-owned field, in declaration order. The library writes each value; the configuration
-    /// stays with the machine that decodes.
-    var writesQueuedState: Bool { model.carriedFields.isEmpty }
-
+    /// Every machine writes its state compactly for the checker's queue: each field of `State`, then each
+    /// compiler-owned field of `Snapshot`, in declaration order. The library writes each value; the configuration stays
+    /// with the machine that decodes.
     func queuedStateCodingDeclarations(hidden: [String], appendedArguments: String) throws -> [DeclSyntax] {
         let fields = model.api.variables.map(\.swiftIdentifier)
         let encode = (fields.map { "_execution.state.\($0)" } + hidden.map { "_execution.\($0)" })

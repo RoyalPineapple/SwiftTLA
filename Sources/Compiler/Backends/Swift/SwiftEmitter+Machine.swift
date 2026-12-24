@@ -109,10 +109,8 @@ extension SwiftEmitter {
         }
         """)
         if let storage { declarations += try nativeDeclarations(storage.factory) }
-        if storage == nil {
-            declarations += try queuedStateCodingDeclarations(hidden: hiddenVariables.map { variable($0.id) },
-                                                              appendedArguments: appendedArguments)
-        }
+        declarations += try queuedStateCodingDeclarations(hidden: hiddenVariables.map { variable($0.id) },
+                                                          appendedArguments: appendedArguments)
         if hiddenVariables.isEmpty {
             declarations += try nativeDeclarations("""
             @_documentation(visibility: internal)
