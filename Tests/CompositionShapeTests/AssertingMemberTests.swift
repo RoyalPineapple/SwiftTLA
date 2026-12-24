@@ -79,6 +79,40 @@ struct GuardedWrite {
     }
 }
 
+/// From the soundness review: an assert in a closure of the turn, which SwiftTLA does not read as an assertion. Built
+/// without the gate's plugin, the model compiles; its second turn's closure assert is false.
+@TLAModel
+struct AssertInClosure {
+    private(set) var xs: [Int] = [0]
+
+    @Process private static func run() async throws {
+        while true { try await go() }
+    }
+
+    @Step private mutating func go() throws {
+        try #when(xs.count < 3)
+        assert(xs.count < 10)
+        xs = xs.map { v in assert(v < 1); return v + 1 } + [0]
+    }
+}
+
+/// From the soundness review: a nested type's plain `assert` finds the model's, and SwiftTLA does not read it either.
+@TLAModel
+struct AssertInNestedType {
+    struct Box { static func f(_ value: Int) -> Int { assert(value < 2); return value } }
+    private(set) var n = 0
+
+    @Process private static func run() async throws {
+        while true { try await go() }
+    }
+
+    @Step private mutating func go() throws {
+        try #when(n < 3)
+        assert(n < 10)
+        n = Box.f(n) + 1
+    }
+}
+
 @Suite("A member's turn that asserts runs in place, and a false assertion stops the program")
 struct AssertingMemberTests {
     /// The turn is taken on the struct, not through the system machine: the member's machine has an in-place case for it.
@@ -130,6 +164,24 @@ struct AssertingMemberTests {
         let named = try #require(output.range(of: "SwiftTLA: assert failed"))
         let trapped = try #require(output.range(of: "Index out of range"))
         #expect(named.lowerBound < trapped.lowerBound)
+    }
+
+    /// A false assert in a closure, which no claim knows, fails the check rather than leaving its way out and passing.
+    @Test func closureAssertFailsTheCheck() async throws {
+        let result = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            _ = try ReachabilityGraph.check(initialMachines: AssertInClosure.Machine.initialMachines(), maximumStates: 16)
+        }
+        let output = String(decoding: result.standardErrorContent, as: UTF8.self)
+        #expect(output.contains("No claim checks this assert"), "\(output)")
+    }
+
+    /// The same for a nested type's assert.
+    @Test func nestedTypeAssertFailsTheCheck() async throws {
+        let result = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            _ = try ReachabilityGraph.check(initialMachines: AssertInNestedType.Machine.initialMachines(), maximumStates: 16)
+        }
+        let output = String(decoding: result.standardErrorContent, as: UTF8.self)
+        #expect(output.contains("No claim checks this assert"), "\(output)")
     }
 
     /// The check reports the assertion at the state the third turn starts from, as it does for the member alone.

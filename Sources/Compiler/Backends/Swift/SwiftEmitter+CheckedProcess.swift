@@ -168,19 +168,34 @@ extension SwiftEmitter {
     }
 
     /// Whether assertion `site` of turn `index` holds when the turn runs from `_model`: the author's method runs under
-    /// the check's record of its asserts, and the site is found by where its call is. A site without a known place
-    /// matches any assert of the turn.
+    /// the record of its asserts, and the site is found by where its call is.
     func assertionHolds(
         turn place: MacroCompilation.ProcessTurn, site: Int, binding: BinderID?, configurationArguments: String
     ) throws -> String {
         guard let plan = authoredProcesses[place.process].plan else { throw unsupported("an assertion outside a process") }
-        // A turn between two awaits runs as a method the macro writes, where `#line` is the expansion's, not the author's.
-        let placed = plan.assertionSites.indices.contains(site) && !plan.turns[place.index].isImplicit
-        let at = placed ? model.surface.assertionLocations[plan.assertionSites[site]] : nil
-        let site = at.map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
-        let check = "try SwiftTLA._assertionHolds(at: \(site), in: _model, { \(try turnCall(turn: place, binding: binding)) })"
+        let at = assertionLocation(plan, turn: place.index, site: site).map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
+        let check = "try SwiftTLA._assertionHolds(at: \(at), sites: \(assertionSites(place)), in: _model, "
+            + "{ \(try turnCall(turn: place, binding: binding)) })"
         let action = model.processTurnActions[place.process][place.index].compiledAction
         return asksEnabledness(action) ? withEnabledness(check, configurationArguments: configurationArguments) : check
+    }
+
+    /// Where assertion `site` of turn `turn` is, the opening parenthesis of its call, or nil when it cannot be placed: a
+    /// turn between two awaits runs as a method the macro writes, where `#line` is the expansion's, not the author's.
+    private func assertionLocation(_ plan: SwiftTLACheckedModel.Model.Process.Plan, turn: Int, site: Int) -> String? {
+        guard plan.assertionSites.indices.contains(site), !plan.turns[turn].isImplicit else { return nil }
+        return model.surface.assertionLocations[plan.assertionSites[site]]
+    }
+
+    /// The asserts of turn `place` that its claims know, as Swift: the record stops the program at any other false
+    /// assert, which no claim could report. `nil` when one of them cannot be placed, and then any assert counts.
+    func assertionSites(_ place: MacroCompilation.ProcessTurn) -> String {
+        guard let plan = authoredProcesses[place.process].plan else { return "nil" }
+        let places = plan.turnAssertions.filter { $0.turn == place.index }.map {
+            assertionLocation(plan, turn: place.index, site: $0.site)
+        }
+        guard !places.contains(where: { $0 == nil }) else { return "nil" }
+        return "[" + places.compactMap { $0.map { "SwiftTLA.AuthoredBranchLocation" + $0 } }.joined(separator: ", ") + "]"
     }
 
     /// Whether turn `place` reaches an assertion.

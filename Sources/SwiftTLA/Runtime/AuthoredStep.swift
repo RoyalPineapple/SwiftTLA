@@ -7,10 +7,11 @@ import Synchronization
 @_documentation(visibility: internal)
 @inlinable
 public func _forEachAuthoredSuccessor<Model>(
-    of model: Model, asserts: Bool = false, _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
+    of model: Model, asserts: Bool = false, sites: [AuthoredBranchLocation]? = nil, _ body: (inout Model) throws -> Void,
+    _ visit: (Model) throws -> Void
 ) throws {
     guard asserts else { return try forEachSuccessor(of: model, body, visit) }
-    try forEachSuccessor(of: model, { model in try _checkingAssertions { try body(&model) } }, visit)
+    try forEachSuccessor(of: model, { model in try _checkingAssertions(sites: sites) { try body(&model) } }, visit)
 }
 
 /// Runs `load`, the loading initializer of an author's struct, with every `#anyOf` at its first value. Swift runs a stored
@@ -113,12 +114,13 @@ public func _recordAuthoredEffect(_ request: TransitionEffectObservation, reques
 /// the model, after the requests it sent through doors.
 @_documentation(visibility: internal)
 public func _forEachAuthoredSuccessor<Model>(
-    of model: Model, asserts: Bool = false, _ body: (inout Model) throws -> Void,
+    of model: Model, asserts: Bool = false, sites: [AuthoredBranchLocation]? = nil, _ body: (inout Model) throws -> Void,
     said: (inout Model) -> [TransitionEffectObservation], effects visit: (Model, [TransitionEffectObservation]) throws -> Void
 ) throws {
     let requests = { (model: Model, requests: [_AuthoredRequest]) in try visit(model, requests.map(\.output)) }
     guard asserts else { return try _forEachAuthoredSuccessor(of: model, body, said: said, requests: requests) }
-    try _forEachAuthoredSuccessor(of: model, { model in try _checkingAssertions { try body(&model) } }, said: said, requests: requests)
+    try _forEachAuthoredSuccessor(of: model, { model in try _checkingAssertions(sites: sites) { try body(&model) } },
+                                  said: said, requests: requests)
 }
 
 /// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it. What the model
@@ -179,6 +181,15 @@ public func _dropOwnedOutputs<Member: _SaysOutputs>(_ member: inout Member) { me
 final class _AuthoredAssertions: Sendable {
     @TaskLocal static var current: _AuthoredAssertions?
     private let failed = Locked<[AssertionPlace]>([])
+    /// The asserts the step's claims know, by where their calls are; nil when any assert of the step counts.
+    let sites: [AuthoredBranchLocation]?
+
+    init(sites: [AuthoredBranchLocation]?) { self.sites = sites }
+
+    /// Whether the assert at `line` and `column` has a claim of its own.
+    func knows(line: UInt, column: UInt) -> Bool {
+        sites.map { $0.contains { UInt($0.line) == line && UInt($0.column) == column } } ?? true
+    }
 
     struct AssertionPlace: Sendable {
         let line: UInt
@@ -215,40 +226,48 @@ extension ModelDefinition {
     }
 }
 
-/// A false `assert` in a model. Under the check it is recorded, and written out the first time, before the step runs
-/// on: a line after it that stops the program then still has the assert named before it. Outside a check it stops the
-/// program at the author's line.
+/// A false `assert` in a model. While the machine runs a step that asserts, it is recorded and written out the first
+/// time, before the step runs on: a line after it that stops the program then still has the assert named before it, and
+/// the way through the step has no successor. An assert the step's claims do not know stops the program at once: the
+/// check could not report it, and must not pass. Outside the machine's steps, as in place, it stops the program at the
+/// author's line.
 @_documentation(visibility: internal)
 @inline(never)
 public func _authoredAssertionFailed(_ message: String, file: StaticString, line: UInt, column: UInt) {
     let text = message.isEmpty ? "" : ": " + message
     guard let log = _AuthoredAssertions.current else { preconditionFailure("assert failed\(text)", file: file, line: line) }
+    guard log.knows(line: line, column: column) else {
+        preconditionFailure("assert failed\(text). No claim checks this assert, so the check cannot report it: "
+            + "SwiftTLA reads asserts written as statements of a step or a statement helper. The SwiftTLAGate plugin "
+            + "refuses the others when it builds the model.", file: file, line: line)
+    }
     log.record(line: line, column: column)
     let place = "\(file):\(line):\(column)"
     if _AuthoredAssertions.written.withLock({ $0.insert(place).inserted }) {
-        FileHandle.standardError.write(Data("SwiftTLA: assert failed at \(place)\(text). The check reports it.\n".utf8))
+        FileHandle.standardError.write(Data("SwiftTLA: assert failed at \(place)\(text); this way through the step has no successor.\n".utf8))
     }
 }
 
-/// Runs `body`, one way through an author's step that asserts, under the check. A false `assert` on the way leaves it
-/// without a successor, and every other way keeps its own, as the TLA+ action guards each path.
+/// Runs `body`, one way through an author's step that asserts, under the record of its asserts. A false `assert` on
+/// the way leaves it without a successor, and every other way keeps its own, as the TLA+ action guards each path.
+/// `sites` are the asserts the step's claims know, or nil when any counts.
 @usableFromInline
-func _checkingAssertions(_ body: () throws -> Void) throws {
-    let log = _AuthoredAssertions()
+func _checkingAssertions(sites: [AuthoredBranchLocation]?, _ body: () throws -> Void) throws {
+    let log = _AuthoredAssertions(sites: sites)
     try _AuthoredAssertions.$current.withValue(log) { try body() }
     if !log.take().isEmpty { throw Refused(reason: "An assert on this path fails") }
 }
 
 /// Whether the assert at `site`, the opening parenthesis of its call, holds on every way through `step` that reaches
 /// it, one way for each combination of choices. Only the first false assert of a way counts: the program stops there.
-/// A `site` the compiler could not place matches any assert of the step.
+/// `sites` are all the asserts of the step the claims know; a `site` or `sites` the compiler could not place match any.
 @_documentation(visibility: internal)
 public func _assertionHolds<Model>(
-    at site: AuthoredBranchLocation?, in model: Model, _ step: (inout Model) throws -> Void
+    at site: AuthoredBranchLocation?, sites: [AuthoredBranchLocation]?, in model: Model, _ step: (inout Model) throws -> Void
 ) throws -> Bool {
     var holds = true
     try _forEachAuthoredSuccessor(of: model, { model in
-        let log = _AuthoredAssertions()
+        let log = _AuthoredAssertions(sites: sites)
         try _AuthoredAssertions.$current.withValue(log) { try step(&model) }
         guard let first = log.take().first else { return }
         if site.map({ UInt($0.line) == first.line && UInt($0.column) == first.column }) ?? true { holds = false }

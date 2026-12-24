@@ -1777,7 +1777,8 @@ extension SwiftEmitter {
             call = "_ = try SwiftTLA._authoredResult($0.`\(name)`())"
         }
         // A turn that asserts runs under the check's record of its asserts: a false one leaves its way without a successor.
-        let asserts = turn != nil && place.map(turnAsserts) == true
+        var assertion = ""
+        if turn != nil, let place, turnAsserts(place) { assertion = "asserts: true, sites: \(assertionSites(place)), " }
         let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
             guard let value = kept[field.id] else { throw unsupported("state outside State in a machine that runs the author's methods") }
             return ", \(variable(field.id)): \(value)"
@@ -1799,7 +1800,7 @@ extension SwiftEmitter {
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
         \(opening.joined(separator: "\n"))
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, \(asserts ? "asserts: true, " : ""){ \(call) }\(visitor)
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, \(assertion){ \(call) }\(visitor)
             \(destination)
             let candidate = \(successor)
             let retained = SwiftTLA._nativeInsertCandidate(&emitted, \(key))
