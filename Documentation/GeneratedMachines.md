@@ -133,7 +133,7 @@ Validation explores every legal start in those domains. Without a default,
 
 | Entry point | Starts used |
 | --- | --- |
-| `Machine.makeMachine()` | The authored preferred start, or the unique legal start when there is no preference. |
+| `Machine.makeMachine()` | The authored preferred start; with no preference, one of the legal starts at random (each equally likely), as a `#anyOf` start. `makeMachine(using: &generator)` repeats it with a seeded generator. |
 | `Machine.makeMachine(state)` | A legal complete start matching that typed state. An inadmissible state throws `invalidInitialState`; multiple matches throw `ambiguousInitialState`. |
 | `Machine.initialMachines()` | The complete permitted starts for the selected configuration. The preferred start does not remove other starts. |
 | `#check(Model.self)` | Every permitted start, as `initialMachines()` gives them. |

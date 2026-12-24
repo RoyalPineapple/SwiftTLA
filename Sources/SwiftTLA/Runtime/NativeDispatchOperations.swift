@@ -58,8 +58,3 @@ public func _nativeInitialCandidates<Value: Sendable>(
 ) {
     if let yields { context?._appendBranchYields(yields) }
 }
-
-@_documentation(visibility: internal)
-@inlinable public func _nativeAppendContents<Element>(_ buffer: inout [Element], _ elements: [Element]) {
-    buffer.append(contentsOf: elements)
-}
