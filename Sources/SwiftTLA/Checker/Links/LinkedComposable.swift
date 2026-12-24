@@ -74,6 +74,8 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                 bindings: [String: String])
             /// A link the holder's own holder gives it, by its role.
             case given
+            /// The holder's copies (`@Linked var ms: [MemberID<M>: M]`): declares the family, and returns its number.
+            case copies(add: (_ composition: inout LinkedComposition, _ holder: Int) -> Int)
         }
         let role: String
         let target: Target
@@ -131,6 +133,66 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     /// A given link to a member the composer cannot read yet.
     public mutating func given<Member, Action>(role: String, to _: Member.Type, carries: @escaping (Holder._Said) -> Action?) {
         unread.append(role)
+    }
+
+    /// Copies the composer can't compose yet (a copy that holds members): the holder is not composed.
+    public mutating func copies<Copy, Output, Action>(
+        role: String, capacity: Int, handler: String, held: @escaping (Holder) -> [MemberID<Copy>: Copy],
+        delivers: @escaping (MemberID<Copy>, Output) -> Holder._Input,
+        carries: @escaping (Holder._Said) -> LinkCopyCarry<MemberID<Copy>, Action>?
+    ) {
+        unread.append(role)
+    }
+
+    /// The holder's copies link `role`: each copy is a member of its own from the step that inserts it, its outputs
+    /// going to `handler` with its id. `held` reads the copies a value of the holder holds, as inserted; `carries`
+    /// reads what the holder said on the link.
+    public mutating func copies<Copy: _LinkedComposable>(
+        role: String, capacity: Int, handler: String, held: @escaping (Holder) -> [MemberID<Copy>: Copy],
+        delivers: @escaping (MemberID<Copy>, Copy._Output) -> Holder._Input,
+        carries: @escaping (Holder._Said) -> LinkCopyCarry<MemberID<Copy>, Copy._Action>?
+    ) {
+        func keyed(_ copy: Copy) -> AnyHashable { AnyHashable(LinkedKeyed(copy, key: copy._linkedKey)) }
+        var family = -1
+        links.append(Link(
+            role: role,
+            target: .copies(add: { composition, holder in
+                family = composition.linkCopies(LinkedCopyFamily(
+                    role: role, holder: holder, within: [], capacity: capacity, outputsHandler: handler,
+                    held: { stored in
+                        guard let value = stored.base as? LinkedKeyed<Holder> else {
+                            preconditionFailure("A holder's value is of its own type.")
+                        }
+                        return held(value.value).map { (AnyHashable($0.key), keyed($0.value)) }
+                    },
+                    member: { number, stored, value in
+                        guard let id = stored.base as? MemberID<Copy>, let copy = value.base as? LinkedKeyed<Copy> else {
+                            preconditionFailure("A copy is of its link's type.")
+                        }
+                        // A copy's only link is its outbox, to its holder.
+                        let toHolder: (Copy._Said) -> LinkedMessage = { said in
+                            guard let output = Copy._linkedOutput(said) else {
+                                preconditionFailure("A copy's outbox carries only its outputs.")
+                            }
+                            let input = delivers(id, output)
+                            return LinkedMessage(to: holder, LinkedKeyed(input, key: Holder._linkedKey(input)))
+                        }
+                        return LinkedMember(composable: copy.value, role: role, holder: holder, capacity: capacity,
+                                            outputsHandler: handler, ports: [.to(.outbox(of: number), toHolder)])
+                    },
+                    formalID: { stored in (stored.base as? MemberID<Copy>)?.tlaValue ?? .string("\(stored)") }))
+                return family
+            }),
+            carries: { said in
+                switch carries(said) {
+                case .send(let id, let action)?:
+                    let input = Copy._linkedInput(action)
+                    return AnyHashable(LinkedMessage(toCopy: AnyHashable(id), of: family,
+                                                     LinkedKeyed(input, key: Copy._linkedKey(input))))
+                case .remove(let id)?: return AnyHashable(LinkedMessage(removing: AnyHashable(id), of: family))
+                case nil: return nil
+                }
+            }))
     }
 }
 
@@ -199,6 +261,15 @@ extension LinkedComposition {
                     continue
                 }
                 linked = number
+            case .copies(let add):
+                _ = add(&self, number)
+                ports.append(.toCopies { said in
+                    guard let message = link.carries(said)?.base as? LinkedMessage else {
+                        preconditionFailure("A message is said on its own link.")
+                    }
+                    return message
+                })
+                continue
             }
             reached[link.role] = linked
             ports.append(.to(.inbox(of: linked)) { said in
