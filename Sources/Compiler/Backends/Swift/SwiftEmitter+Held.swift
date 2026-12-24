@@ -61,7 +61,8 @@ extension SwiftEmitter {
             // A step that makes a choice tries the next value when a run is refused (`_pickInPlace`).
             let take = inPlace.contains(method.name) ? call
                 : "try SwiftTLA._pickInPlace({ \(call) })"
-            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n\(take)\nreturn true\n}"
+            let admits = values.isEmpty ? "" : "guard _admits(_input, on: _model) else { return false }\n"
+            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n" + admits + "\(take)\nreturn true\n}"
         }
     }
 

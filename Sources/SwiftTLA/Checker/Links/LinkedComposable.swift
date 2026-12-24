@@ -31,6 +31,35 @@ public protocol _LinkedComposable: _LinkedModel {
     static func _linkedOutputFormal(_ output: _Output) -> TLAValue
 }
 
+// What reads the same in every model lives here, not in each model's generated conformance: the macro writes a
+// member below only where the model's own answer differs.
+
+extension _LinkedComposable where _Input: Hashable {
+    /// A message is told apart by its value.
+    @_documentation(visibility: internal)
+    public static func _linkedKey(_ input: _Input) -> AnyHashable { AnyHashable(input) }
+}
+
+extension _LinkedComposable {
+    /// A turn's export name is its case, written as Swift writes it.
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ turn: _Turn) -> String { "\(turn)" }
+}
+
+extension _LinkedComposable where Self: SystemMemberModel, _Input == Machine.Action {
+    /// A model that takes only its own actions: each is the call the export writes for it.
+    @_documentation(visibility: internal)
+    public static func _linkedFormal(_ input: _Input) -> TLAValue {
+        _LinkedFormal.message(try? Machine._systemFormalCall(for: input))
+    }
+
+    /// A model that takes only its own actions: each is named as the export names the call.
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ input: _Input) -> String {
+        (try? Machine._systemFormalCall(for: input).name) ?? "\(input)"
+    }
+}
+
 /// The links one model declares, as the checker composes them. Built by the model's `_compose`.
 @_documentation(visibility: internal)
 public struct _LinkWiring<Holder: _LinkedComposable> {

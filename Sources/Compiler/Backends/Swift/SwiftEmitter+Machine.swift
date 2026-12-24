@@ -1865,6 +1865,9 @@ extension SwiftEmitter {
         expressionFragments = fragments
         defer { expressionFragments = nil }
         var visitorCases: [String] = []
+        // The in-place input (`_heldApply`, a holder's `_apply`) calls the author's method with the sent arguments, so it
+        // asks the same `@In` membership as the visitor first: the app takes no input the check would refuse.
+        var admitCases: [String] = []
         var replyCases: [String] = []
         var resultTypes: [String] = []
         var formalCases: [String] = []
@@ -1916,6 +1919,12 @@ extension SwiftEmitter {
                 candidatesLoadModel = true
             }
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
+            if !pattern.isEmpty {
+                let checks = try action.bindings.filter { api[$0.binder].isPublic }.map { binding in
+                    try authoredDomain(binding, of: action, loaded: "_model").membership(binder(binding.binder))
+                }
+                admitCases.append("if case \(label) = _input { return \(checks.joined(separator: " && ")) }")
+            }
             let formalName = action.renderedName
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")
             let visitorArguments = invocation.isEmpty ? "" : ", " + invocation.joined(separator: ", ")
@@ -2037,6 +2046,12 @@ extension SwiftEmitter {
         }
         public func isEnabled(_ action: Action) throws -> \(nativeBoolType) {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: \(model.surface.typeName)) -> \(nativeBoolType) {
+            \(admitCases.joined(separator: "\n"))
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
