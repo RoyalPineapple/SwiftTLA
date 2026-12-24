@@ -2587,10 +2587,6 @@ package struct ValueNumbering {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -2630,12 +2626,58 @@ package struct ValueNumbering {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
+                    $0.`cursorsStayInRange`
+                }),
+            SwiftTLA._LinkedClaim("walkIsAPathOfOpenNodes", .invariant, holds: {
+                    $0.`walkIsAPathOfOpenNodes`
+                }),
+            SwiftTLA._LinkedClaim("classesAreTheKeysOfNumberedNodes", .invariant, holds: {
+                    $0.`classesAreTheKeysOfNumberedNodes`
+                }),
+            SwiftTLA._LinkedClaim("classesHaveDistinctKeys", .invariant, holds: {
+                    $0.`classesHaveDistinctKeys`
+                }),
+            SwiftTLA._LinkedClaim("childrenAreNumberedFirst", .invariant, holds: {
+                    $0.`childrenAreNumberedFirst`
+                }),
+            SwiftTLA._LinkedClaim("costsAreCapped", .invariant, holds: {
+                    $0.`costsAreCapped`
+                }),
+            SwiftTLA._LinkedClaim("finishedRunNumbersEveryEligibleNode", .invariant, holds: {
+                    $0.`finishedRunNumbersEveryEligibleNode`
+                }),
+            SwiftTLA._LinkedClaim("costsAreTheCostsOfTheKeys", .invariant, holds: {
+                    $0.`costsAreTheCostsOfTheKeys`
+                }),
+            SwiftTLA._LinkedClaim("finishedRunCountsEveryUse", .invariant, holds: {
+                    $0.`finishedRunCountsEveryUse`
+                }),
+            SwiftTLA._LinkedClaim("finishedVisitsExactlyTheRootClosure", .invariant, holds: {
+                    $0.`finishedVisitsExactlyTheRootClosure`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`visited`), Swift.AnyHashable(self.`value`), Swift.AnyHashable(self.`frames`), Swift.AnyHashable(self.`cursors`), Swift.AnyHashable(self.`admitted`), Swift.AnyHashable(self.`classes`), Swift.AnyHashable(self.`counts`), Swift.AnyHashable(self.`costs`), Swift.AnyHashable(self.`order`), Swift.AnyHashable(self.`node`), Swift.AnyHashable(self.`number`), Swift.AnyHashable(self.`edge`), Swift.AnyHashable(self.`count`), Swift.AnyHashable(self.`code`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self.`roots`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2680,7 +2722,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("904770538c94d4cdd60990d4ba011259468cbaf45b8484c703a784d90f2331d4", _build, [])
+        return ("e5096bb46412e1e6c70f53140516d51932e09229b901825357871ff5da6adde9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

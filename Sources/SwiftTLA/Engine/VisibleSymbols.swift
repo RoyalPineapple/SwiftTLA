@@ -2179,10 +2179,6 @@ package struct VisibleSymbols {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -2218,12 +2214,46 @@ package struct VisibleSymbols {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
+                    $0.`cursorsStayInRange`
+                }),
+            SwiftTLA._LinkedClaim("internTableHoldsEachPairOnce", .invariant, holds: {
+                    $0.`internTableHoldsEachPairOnce`
+                }),
+            SwiftTLA._LinkedClaim("eachModuleShowsEachSymbolOnce", .invariant, holds: {
+                    $0.`eachModuleShowsEachSymbolOnce`
+                }),
+            SwiftTLA._LinkedClaim("foldedModuleShowsExactly", .invariant, holds: {
+                    $0.`foldedModuleShowsExactly`
+                }),
+            SwiftTLA._LinkedClaim("clashIsFirstDuplicate", .invariant, holds: {
+                    $0.`clashIsFirstDuplicate`
+                }),
+            SwiftTLA._LinkedClaim("finishedRunHasTheSymbolsOrTheFirstClash", .invariant, holds: {
+                    $0.`finishedRunHasTheSymbolsOrTheFirstClash`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`start`), Swift.AnyHashable(self.`members`), Swift.AnyHashable(self.`pairAtoms`), Swift.AnyHashable(self.`pairSymbols`), Swift.AnyHashable(self.`module`), Swift.AnyHashable(self.`local`), Swift.AnyHashable(self.`edge`), Swift.AnyHashable(self.`member`), Swift.AnyHashable(self.`fromEdge`), Swift.AnyHashable(self.`value`), Swift.AnyHashable(self.`high`), Swift.AnyHashable(self.`low`), Swift.AnyHashable(self.`clash`), Swift.AnyHashable(self.`atomCount`), Swift.AnyHashable(self.`chainOffsets`), Swift.AnyHashable(self.`chainAtoms`), Swift.AnyHashable(self.`moduleCount`), Swift.AnyHashable(self.`localOffsets`), Swift.AnyHashable(self.`locals`), Swift.AnyHashable(self.`edgeOffsets`), Swift.AnyHashable(self.`edgeTargets`), Swift.AnyHashable(self.`edgeChains`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2273,7 +2303,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("ff596c7a7c3d732d5dd79c1a9a1a506c21a7ff7a463b89b9d6fa275ac758fe32", _build, [])
+        return ("265153c65d1b4fd4ff0d4d1fedf347561ddfc08df90de49917685ec5917bfc33", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

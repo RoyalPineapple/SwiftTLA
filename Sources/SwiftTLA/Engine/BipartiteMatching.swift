@@ -2191,10 +2191,6 @@ struct BipartiteMatching {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -2230,12 +2226,49 @@ struct BipartiteMatching {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
+                    $0.`cursorsStayInRange`
+                }),
+            SwiftTLA._LinkedClaim("matchingIsAPartialInjectionOfCandidates", .invariant, holds: {
+                    $0.`matchingIsAPartialInjectionOfCandidates`
+                }),
+            SwiftTLA._LinkedClaim("leftVerticesBeforeTheRootAreMatched", .invariant, holds: {
+                    $0.`leftVerticesBeforeTheRootAreMatched`
+                }),
+            SwiftTLA._LinkedClaim("searchFollowsAlternatingPaths", .invariant, holds: {
+                    $0.`searchFollowsAlternatingPaths`
+                }),
+            SwiftTLA._LinkedClaim("augmentationWalksBackToTheRoot", .invariant, holds: {
+                    $0.`augmentationWalksBackToTheRoot`
+                }),
+            SwiftTLA._LinkedClaim("failureIsAHallViolation", .invariant, holds: {
+                    $0.`failureIsAHallViolation`
+                }),
+            SwiftTLA._LinkedClaim("finishedRunMatchesEveryLeftVertex", .invariant, holds: {
+                    $0.`finishedRunMatchesEveryLeftVertex`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`partner`), Swift.AnyHashable(self.`owner`), Swift.AnyHashable(self.`seen`), Swift.AnyHashable(self.`from`), Swift.AnyHashable(self.`via`), Swift.AnyHashable(self.`cursor`), Swift.AnyHashable(self.`root`), Swift.AnyHashable(self.`current`), Swift.AnyHashable(self.`candidate`), Swift.AnyHashable(self.`walker`), Swift.AnyHashable(self.`gift`), Swift.AnyHashable(self.`failed`), Swift.AnyHashable(self.`leftCount`), Swift.AnyHashable(self.`rightCount`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2279,7 +2312,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("87a4b3eaa95cf1bb5c11212780a36f09d456ef52ddcfc6f68e49e97eb7cec95b", _build, [])
+        return ("589c111e9bae77516785bbfb513de46116a45cb82d351ea3967ee68807c244c0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

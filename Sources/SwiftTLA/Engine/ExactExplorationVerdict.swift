@@ -1225,10 +1225,6 @@ package struct ExactExplorationVerdict {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1256,12 +1252,28 @@ package struct ExactExplorationVerdict {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("limitsDescribeEvidence", .invariant, holds: {
+                    $0.`limitsDescribeEvidence`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`limit`), Swift.AnyHashable(self.`applies`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`projected`), Swift.AnyHashable(self.`fingerprints`), Swift.AnyHashable(self.`exhaustiveStarts`), Swift.AnyHashable(self.`configuredStarts`), Swift.AnyHashable(self.`startsMatch`), Swift.AnyHashable(self.`exhausted`), Swift.AnyHashable(self.`excluded`), Swift.AnyHashable(self.`traversalDependent`), Swift.AnyHashable(self.`traversalAvailable`), Swift.AnyHashable(self.`missingProperties`), Swift.AnyHashable(self.`unknownProperties`), Swift.AnyHashable(self.`needsDeadlock`), Swift.AnyHashable(self.`deadlockSelected`), Swift.AnyHashable(self.`deadlockDefinite`)] as [Swift.AnyHashable])
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1286,7 +1298,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("e0de74473a536c636eced712db0841c937bb9c3b26bdc0f3fe17a1baa0def468", _build, [])
+        return ("de8a8fed9b18d98fe23167ac12a8c09015a5d30fa68dbe73768d06ed42b59520", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

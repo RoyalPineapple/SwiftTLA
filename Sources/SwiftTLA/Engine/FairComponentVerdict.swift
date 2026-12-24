@@ -1861,10 +1861,6 @@ package struct FairComponentVerdict {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1898,12 +1894,46 @@ package struct FairComponentVerdict {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("checkedConditionsHold", .invariant, holds: {
+                    $0.`checkedConditionsHold`
+                }),
+            SwiftTLA._LinkedClaim("failingConditionKeepsInputOrder", .invariant, holds: {
+                    $0.`failingConditionKeepsInputOrder`
+                }),
+            SwiftTLA._LinkedClaim("verdictMatchesTheConditions", .invariant, holds: {
+                    $0.`verdictMatchesTheConditions`
+                }),
+            SwiftTLA._LinkedClaim("fairHasEveryConditionWitness", .invariant, holds: {
+                    $0.`fairHasEveryConditionWitness`
+                }),
+            SwiftTLA._LinkedClaim("unfairHasBlockingWeakCondition", .invariant, holds: {
+                    $0.`unfairHasBlockingWeakCondition`
+                }),
+            SwiftTLA._LinkedClaim("reductionShrinksTheComponent", .invariant, holds: {
+                    $0.`reductionShrinksTheComponent`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`condition`), Swift.AnyHashable(self.`failing`), Swift.AnyHashable(self.`remaining`), Swift.AnyHashable(self.`verdict`), Swift.AnyHashable(self.`nodeCount`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self.`conditionCount`), Swift.AnyHashable(self.`strong`), Swift.AnyHashable(self.`takes`), Swift.AnyHashable(self.`enabled`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1942,7 +1972,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("d2216c11bfe6310953a0f74277f217812cced7ba3dfa1e7a7089221ea8b6a7ba", _build, [])
+        return ("d86b84bd8dc36e33da641338af915560926f6800e494cc1728afb12891702c12", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

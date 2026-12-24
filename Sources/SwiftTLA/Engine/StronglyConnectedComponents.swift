@@ -2178,10 +2178,6 @@ package struct StronglyConnectedComponents {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -2213,12 +2209,67 @@ package struct StronglyConnectedComponents {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
+                    $0.`cursorsStayInRange`
+                }),
+            SwiftTLA._LinkedClaim("indicesNumberTheDiscoveredStates", .invariant, holds: {
+                    $0.`indicesNumberTheDiscoveredStates`
+                }),
+            SwiftTLA._LinkedClaim("statesBeforeTheRootAreDiscovered", .invariant, holds: {
+                    $0.`statesBeforeTheRootAreDiscovered`
+                }),
+            SwiftTLA._LinkedClaim("stackHoldsExactlyTheOpenStates", .invariant, holds: {
+                    $0.`stackHoldsExactlyTheOpenStates`
+                }),
+            SwiftTLA._LinkedClaim("lowlinkNamesAStateOfTheSameComponent", .invariant, holds: {
+                    $0.`lowlinkNamesAStateOfTheSameComponent`
+                }),
+            SwiftTLA._LinkedClaim("searchPathFollowsReadEdges", .invariant, holds: {
+                    $0.`searchPathFollowsReadEdges`
+                }),
+            SwiftTLA._LinkedClaim("readEdgesBoundTheLowlink", .invariant, holds: {
+                    $0.`readEdgesBoundTheLowlink`
+                }),
+            SwiftTLA._LinkedClaim("componentsFinishInDepthFirstOrder", .invariant, holds: {
+                    $0.`componentsFinishInDepthFirstOrder`
+                }),
+            SwiftTLA._LinkedClaim("discoveryFollowsRootAndEdgeOrder", .invariant, holds: {
+                    $0.`discoveryFollowsRootAndEdgeOrder`
+                }),
+            SwiftTLA._LinkedClaim("componentNumbersAreDense", .invariant, holds: {
+                    $0.`componentNumbersAreDense`
+                }),
+            SwiftTLA._LinkedClaim("finishedEdgesLeadToEarlierComponents", .invariant, holds: {
+                    $0.`finishedEdgesLeadToEarlierComponents`
+                }),
+            SwiftTLA._LinkedClaim("finishedComponentsAreStronglyConnected", .invariant, holds: {
+                    $0.`finishedComponentsAreStronglyConnected`
+                }),
+            SwiftTLA._LinkedClaim("finishedRunPutsEveryStateInAComponent", .invariant, holds: {
+                    $0.`finishedRunPutsEveryStateInAComponent`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`index`), Swift.AnyHashable(self.`lowlink`), Swift.AnyHashable(self.`component`), Swift.AnyHashable(self.`parent`), Swift.AnyHashable(self.`cursor`), Swift.AnyHashable(self.`stack`), Swift.AnyHashable(self.`top`), Swift.AnyHashable(self.`discovered`), Swift.AnyHashable(self.`components`), Swift.AnyHashable(self.`root`), Swift.AnyHashable(self.`current`), Swift.AnyHashable(self.`candidate`), Swift.AnyHashable(self.`count`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2261,7 +2312,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("28388dad16dc3a37401261cadc430c13a17d8f58d7b9fbc5a5f3e4b3562a0f5e", _build, [])
+        return ("b4a9c99156e231b81a7100f1e2998df3aa16cb3deae4d843e1c08e8373dd3e19", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

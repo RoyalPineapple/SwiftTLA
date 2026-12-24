@@ -1095,10 +1095,6 @@ package struct GlobalFreezePolicy {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1126,12 +1122,43 @@ package struct GlobalFreezePolicy {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validObservation", .assumption, holds: {
+                    $0.`validObservation`
+                }),
+            SwiftTLA._LinkedClaim("admissibleExactlyWhenFrozenFieldsMatch", .invariant, holds: {
+                    $0.`admissibleExactlyWhenFrozenFieldsMatch`
+                }),
+            SwiftTLA._LinkedClaim("eachFieldRetainsOneHitLevel", .invariant, holds: {
+                    $0.`eachFieldRetainsOneHitLevel`
+                }),
+            SwiftTLA._LinkedClaim("rejectedMoveRecordsNoHits", .invariant, holds: {
+                    $0.`rejectedMoveRecordsNoHits`
+                }),
+            SwiftTLA._LinkedClaim("existingHitsNeverChange", .invariant, holds: {
+                    $0.`existingHitsNeverChange`
+                }),
+            SwiftTLA._LinkedClaim("admittedMoveRecordsExactlyNewHits", .invariant, holds: {
+                    $0.`admittedMoveRecordsExactlyNewHits`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`admitted`), Swift.AnyHashable(self.`result`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`firstHits`), Swift.AnyHashable(self.`successorLevel`), Swift.AnyHashable(self.`changed`), Swift.AnyHashable(self.`containsGoal`)] as [Swift.AnyHashable])
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1156,7 +1183,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("d81f6c746ce46aad1fc764dca05dd746e5a1a88d94423de04b7157f61b5ef308", _build, [])
+        return ("945d4d3f0691c1049f8d41496767d755231f3686a7256a58830b92165393dd6d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

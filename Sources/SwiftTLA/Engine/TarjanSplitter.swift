@@ -2061,10 +2061,6 @@ struct TarjanSplitter {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -2098,6 +2094,32 @@ struct TarjanSplitter {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("stackHoldsOpenStates", .invariant, holds: {
+                    $0.`stackHoldsOpenStates`
+                }),
+            SwiftTLA._LinkedClaim("groupsAreComponents", .invariant, holds: {
+                    $0.`groupsAreComponents`
+                }),
+            SwiftTLA._LinkedClaim("pathIsInDiscoveryOrder", .invariant, holds: {
+                    $0.`pathIsInDiscoveryOrder`
+                }),
+            SwiftTLA._LinkedClaim("answerCoversTheRequest", .invariant, holds: {
+                    $0.`answerCoversTheRequest`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`asked`), Swift.AnyHashable(self.`nodes`), Swift.AnyHashable(self.`index`), Swift.AnyHashable(self.`lowlink`), Swift.AnyHashable(self.`next`), Swift.AnyHashable(self.`slot`), Swift.AnyHashable(self.`reached`), Swift.AnyHashable(self.`base`), Swift.AnyHashable(self.`order`), Swift.AnyHashable(self.`tried`), Swift.AnyHashable(self.`stack`), Swift.AnyHashable(self.`height`), Swift.AnyHashable(self.`path`), Swift.AnyHashable(self.`groups`), Swift.AnyHashable(self.`nodeCount`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -2159,7 +2181,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("1c3839a9a7b70a2098a1ebc553a7613bd687dbd3b06a4adfc0a70c58bd46cbdb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b92d26cb41f4a6dda0bcd2cce36dbc53527720b525717186de6eb1c15301a6d2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

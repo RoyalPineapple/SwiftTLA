@@ -1226,10 +1226,6 @@ package struct WitnessSelection {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1257,12 +1253,40 @@ package struct WitnessSelection {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validKeys", .assumption, holds: {
+                    $0.`validKeys`
+                }),
+            SwiftTLA._LinkedClaim("lengthAndTieHonorWitnessOrder", .invariant, holds: {
+                    $0.`lengthAndTieHonorWitnessOrder`
+                }),
+            SwiftTLA._LinkedClaim("rankingHonorsWitnessOrder", .invariant, holds: {
+                    $0.`rankingHonorsWitnessOrder`
+                }),
+            SwiftTLA._LinkedClaim("firstMinimumOfConsidered", .invariant, holds: {
+                    $0.`firstMinimumOfConsidered`
+                }),
+            SwiftTLA._LinkedClaim("finishedConsidersEveryKey", .invariant, holds: {
+                    $0.`finishedConsidersEveryKey`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`considered`), Swift.AnyHashable(self.`selected`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`keys`)] as [Swift.AnyHashable])
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1287,7 +1311,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("26e2ba8b9936e403649db484cb246a85ffa4b37e92b8c1e86f0ec95237006ba1", _build, [])
+        return ("c2bdab82652a14b146b8af01b4aa797a18e022c74e1a3394cb65f4d45d7b8416", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

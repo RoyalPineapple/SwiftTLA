@@ -1963,10 +1963,6 @@ package struct InitializationCertificate {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -2002,12 +1998,43 @@ package struct InitializationCertificate {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
+                    $0.`cursorsStayInRange`
+                }),
+            SwiftTLA._LinkedClaim("initializedByRecordsTheAdmittedEntries", .invariant, holds: {
+                    $0.`initializedByRecordsTheAdmittedEntries`
+                }),
+            SwiftTLA._LinkedClaim("eachAdmittedEntryReadsOnlyEarlierEntries", .invariant, holds: {
+                    $0.`eachAdmittedEntryReadsOnlyEarlierEntries`
+                }),
+            SwiftTLA._LinkedClaim("certifiedEntriesFollowEarlierReadyOnes", .invariant, holds: {
+                    $0.`certifiedEntriesFollowEarlierReadyOnes`
+                }),
+            SwiftTLA._LinkedClaim("finishedRunCertifiesOrNamesOffender", .invariant, holds: {
+                    $0.`finishedRunCertifiesOrNamesOffender`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`initializedBy`), Swift.AnyHashable(self.`admitted`), Swift.AnyHashable(self.`cursor`), Swift.AnyHashable(self.`reason`), Swift.AnyHashable(self.`offendingEntry`), Swift.AnyHashable(self.`offender`), Swift.AnyHashable(self.`count`), Swift.AnyHashable(self.`declared`), Swift.AnyHashable(self.`entries`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`reads`), Swift.AnyHashable(self.`complete`), Swift.AnyHashable(self.`independent`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2048,7 +2075,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("427027729af4a2e866a95a9c9e5bff6877b94aa0c0d3f5eacfda5866cfbb345c", _build, [])
+        return ("5308fd4121fdb962fa8c684ace4c35dd6ce02071e1f5c80bfd982f97d64e7705", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

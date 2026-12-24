@@ -1588,10 +1588,6 @@ package struct NumericFold {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1623,12 +1619,46 @@ package struct NumericFold {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("cancelledOperandsKeepTheirSign", .invariant, holds: {
+                    $0.`cancelledOperandsKeepTheirSign`
+                }),
+            SwiftTLA._LinkedClaim("accumulationStaysRepresentable", .invariant, holds: {
+                    $0.`accumulationStaysRepresentable`
+                }),
+            SwiftTLA._LinkedClaim("successAccumulatesEveryRemainingValue", .invariant, holds: {
+                    $0.`successAccumulatesEveryRemainingValue`
+                }),
+            SwiftTLA._LinkedClaim("cancellationConservesExactSum", .invariant, holds: {
+                    $0.`cancellationConservesExactSum`
+                }),
+            SwiftTLA._LinkedClaim("accumulationMatchesExactPrefix", .invariant, holds: {
+                    $0.`accumulationMatchesExactPrefix`
+                }),
+            SwiftTLA._LinkedClaim("resultMatchesMathematicalSum", .invariant, holds: {
+                    $0.`resultMatchesMathematicalSum`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`negative`), Swift.AnyHashable(self.`nonnegative`), Swift.AnyHashable(self.`total`), Swift.AnyHashable(self.`accumulated`), Swift.AnyHashable(self.`overflow`), Swift.AnyHashable(self.`operands`), Swift.AnyHashable(self.`minimum`), Swift.AnyHashable(self.`maximum`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1664,7 +1694,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("ef9cfc0ba2e9a74175444548d3e14f13a9a8da2f72d1229eed31a4bcc138815f", _build, [])
+        return ("f78ddaa51534afa37a7de063f4563ca6556d7dc367c88792ea832267c4252e72", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -19,8 +19,10 @@ struct ComposedAuthorModel {
 
     // MARK: Exploring
 
-    /// NEEDS: the model's `@Assumption`s, generated on `_LinkedComposable` (links thread).
-    func assumptionsHold() -> Bool { true }
+    /// Every `@Assumption` of every member holds of the start.
+    func assumptionsHold() -> Bool {
+        composition.claims.filter { $0.kind == .assumption }.allSatisfy { composition.holds($0, in: composition.initial) }
+    }
 
     /// One start: the composer composes the author's own initial value. NEEDS: a model with several starts
     /// (`#anyOf` in a field's initial value) has no way to list them on the protocol (links thread).
@@ -34,15 +36,18 @@ struct ComposedAuthorModel {
         return composition.successors(of: states[state - 1], refused: &refused)
     }
 
-    /// NEEDS: whether every process of every member has finished (a generated `_finished` on `_LinkedModel`, links
-    /// thread). Without it a state with no step can't be told apart from a finished one, so none is a deadlock.
-    func isStopped(_ state: Int) -> Bool { false }
+    /// No step, and some member's process has not finished (`_finished`).
+    func isStopped(_ state: Int) -> Bool { steps(of: state).isEmpty && !composition.finished(states[state - 1]) }
 
-    /// NEEDS: the model's `@ActionConstraint`s over the step from a state to an arrival (links thread).
-    func permitted(from state: Int?, to arrival: Arrival) -> Bool { true }
+    /// Every `@ActionConstraint` of every member allows the step.
+    func permitted(from state: Int?, to arrival: Arrival) -> Bool {
+        state.map { composition.allows(from: states[$0 - 1], to: arrival) } ?? true
+    }
 
-    /// NEEDS: the model's `@Constraint`s (links thread).
-    func withinConstraint(_ arrival: Arrival) -> Bool { true }
+    /// Every `@Constraint` of every member holds.
+    func withinConstraint(_ arrival: Arrival) -> Bool {
+        composition.claims.filter { $0.kind == .constraint }.allSatisfy { composition.holds($0, in: arrival) }
+    }
 
     /// The seen table, by the composer's key (each member's `_linkedKey` and the mailboxes). NEEDS: views and
     /// symmetry (links thread for the marks, 672's Checker for applying them); without them the full state is the key.
@@ -59,11 +64,24 @@ struct ComposedAuthorModel {
 
     // MARK: Claims
 
-    /// NEEDS: every claim of every model in the system, in declaration order, with its kind, its name and a way to
-    /// evaluate it on a member's value (generated on `_LinkedComposable`, links thread). `breaks`,
-    /// `probeTemporalSafety` and `states(where:)` follow from it.
-    var claims: [String] { [] }
-    func breaks(_ claim: String, at arrival: Arrival, level: Int) -> Bool { false }
+    /// Every claim of every member, the top model's first, named by where the member sits (`_linkedClaims`).
+    var claims: [LinkedSystemClaim] { composition.claims }
+
+    /// An `@Invariant` that is false at the arrival.
+    func breaks(_ claim: LinkedSystemClaim, at arrival: Arrival, level: Int) -> Bool {
+        claim.kind == .invariant && !composition.holds(claim, in: arrival)
+    }
+
+    /// The admitted states where a claim's `Bool` holds: for `@LeadsTo`, the part it leads to, or with `from`, the part
+    /// it starts from. Each temporal claim's parts, over the explored graph.
+    func states(where claim: LinkedSystemClaim, from: Bool = false) -> Set<Int> {
+        Set(states.indices.filter { index in
+            from ? composition.from(claim, in: states[index]) ?? false : composition.holds(claim, in: states[index])
+        }.map { $0 + 1 })
+    }
+
+    /// NEEDS: the shapes' claims are state claims; a temporal claim's broken safety part is judged on the graph
+    /// (`states(where:)`), not on one step.
     func probeTemporalSafety(from state: Int?, to arrival: Arrival) -> Bool { false }
 
     // MARK: Fairness
@@ -95,6 +113,8 @@ struct AuthorModelRun {
     var starts: Set<Int> = []
     var edges: [(from: Int, to: Int)] = []
     var trace: [Int] = []
+    /// The claims broken at the arrival the Checker stopped at.
+    var broken: [String] = []
 
     init(_ model: ComposedAuthorModel, budget: Int) throws {
         self.model = model
@@ -135,9 +155,10 @@ struct AuthorModelRun {
                 _ = self.model.probeTemporalSafety(from: expanding == 0 ? nil : expanding, to: current!)
                 try send(.probed)
             case .reachability: try send(.observedGoal(found: false))
-            case .invariants: try send(.safety(violation: self.model.claims.contains {
-                self.model.breaks($0, at: current!, level: 0)
-            }))
+            case .invariants:
+                let broken = self.model.claims.filter { self.model.breaks($0, at: current!, level: 0) }.map(\.name)
+                if !broken.isEmpty { self.broken = broken }
+                try send(.safety(violation: !broken.isEmpty))
             case .admitted(let id):
                 let number = self.model.admit(current!)
                 precondition(number == id.number, "The model numbers states as the Checker does.")
@@ -261,8 +282,66 @@ struct AuthorModelCheckTests {
         if let today { #expect(found.isIsomorphic(to: today), "\(line)") }
     }
 
+    @Test("Each claim is named by where its model sits, and every @Reachable is reached", arguments: shapes)
+    func claims(_ shape: AuthorModelShape) throws {
+        let composition = try #require(shape.composition())
+        let run = try AuthorModelRun(ComposedAuthorModel(composition), budget: 100_000)
+        let names = run.model.claims.map(\.name)
+        #expect(names.starts(with: ["\(shape.name).done", "\(shape.name).settles"]), "\(names)")
+        for claim in run.model.claims where claim.kind == .reachable {
+            #expect(!run.model.states(where: claim).isEmpty, "\(claim.name) is never reached")
+        }
+    }
+
+    static let twins: [BrokenTwin] = [
+        .init("T_L1_NLN_Broken", T_L1_NLN_Broken._SwiftTLASystem.self, inputs: [.ring]) { T_L1_NLN_Broken() },
+        .init("T_L1_NNN_Broken", T_L1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { T_L1_NNN_Broken() },
+        .init("T_L1_PNN_Broken", T_L1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { T_L1_PNN_Broken() },
+        .init("WL_L1_NLN_Broken", WL_L1_NLN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_NLN_Broken() },
+        .init("WL_L1_NNN_Broken", WL_L1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_NNN_Broken() },
+        .init("WL_L1_PNN_Broken", WL_L1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_PNN_Broken() },
+    ]
+
+    @Test("A broken invariant breaks in the Checker as it breaks in today's #check", arguments: twins)
+    func brokenTwin(_ twin: BrokenTwin) throws {
+        let composition = try #require(twin.composition(), "\(twin.name): a member the composer can't read")
+        let run = try AuthorModelRun(ComposedAuthorModel(composition), budget: 100_000)
+        let today = try twin.todaysTrace()
+        let line = "\(twin.name): Checker \(run.verdict.map { "\($0)" } ?? "none"), broken \(run.broken), " +
+            "trace \(run.trace.count); today trace \(today)"
+        guard case .broken = run.verdict else { Issue.record("\(line)"); return }
+        #expect(run.broken == ["\(twin.name).neverHeard"], "\(line)")
+        #expect(run.trace.count == today, "\(line)")
+    }
+
     @Test("A shape with a member the composer can't read is not composed", arguments: unread)
     func notComposed(_ shape: AuthorModelShape) {
         #expect(shape.composition() == nil)
+    }
+}
+
+/// A shape's broken twin (AuthorModelCheckFixtures), checked by the composed Checker and by today's search over the
+/// system machine.
+struct BrokenTwin: Sendable, CustomTestStringConvertible {
+    let name: String
+    let composition: @Sendable () -> LinkedComposition?
+    /// The length of today's counterexample, in states.
+    let todaysTrace: @Sendable () throws -> Int
+    var testDescription: String { name }
+
+    init<Top: _LinkedComposable, Spec: SystemSpecification>(
+        _ name: String, _: Spec.Type, inputs: [Top._Action], _ top: @escaping @Sendable () -> Top
+    ) where Top._Action: Sendable,
+            Spec.Configuration == EmptyModelConfiguration, Spec.Property: CaseIterable {
+        self.name = name
+        composition = { LinkedComposition(composing: top(), inputs: inputs.map(Top._linkedInput)) }
+        todaysTrace = {
+            typealias System = SystemMachine<Spec>
+            let report = try CheckRequest<System>(name, checking: Set(System.Property.allCases), deadlock: nil,
+                starts: { _ in .init(states: try System.initialMachines(copies: [:]), failures: []) })
+                .checkReport(maximumStates: 100_000)
+            guard case .counterexample(let counterexample) = report.outcome else { return -1 }
+            return counterexample.trace.count
+        }
     }
 }

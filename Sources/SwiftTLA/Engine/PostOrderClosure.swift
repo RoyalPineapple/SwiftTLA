@@ -2105,10 +2105,6 @@ package struct PostOrderClosure {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -2142,12 +2138,52 @@ package struct PostOrderClosure {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
+                    $0.`cursorsStayInRange`
+                }),
+            SwiftTLA._LinkedClaim("stackIsAPathFromTheRoot", .invariant, holds: {
+                    $0.`stackIsAPathFromTheRoot`
+                }),
+            SwiftTLA._LinkedClaim("everyEnteredNodeIsARootOrFoundByAnEdge", .invariant, holds: {
+                    $0.`everyEnteredNodeIsARootOrFoundByAnEdge`
+                }),
+            SwiftTLA._LinkedClaim("edgesHoldEachReadEdgeOnce", .invariant, holds: {
+                    $0.`edgesHoldEachReadEdgeOnce`
+                }),
+            SwiftTLA._LinkedClaim("finishedEdgesLeadToEarlierNodes", .invariant, holds: {
+                    $0.`finishedEdgesLeadToEarlierNodes`
+                }),
+            SwiftTLA._LinkedClaim("finishedRunHasAnOrderOrACycle", .invariant, holds: {
+                    $0.`finishedRunHasAnOrderOrACycle`
+                }),
+            SwiftTLA._LinkedClaim("edgesFromEachNodeAreReadInOrder", .invariant, holds: {
+                    $0.`edgesFromEachNodeAreReadInOrder`
+                }),
+            SwiftTLA._LinkedClaim("cycleIsClosingEdgeAndStackSuffix", .invariant, holds: {
+                    $0.`cycleIsClosingEdgeAndStackSuffix`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`discovered`), Swift.AnyHashable(self.`onStack`), Swift.AnyHashable(self.`cursor`), Swift.AnyHashable(self.`foundBy`), Swift.AnyHashable(self.`stack`), Swift.AnyHashable(self.`depth`), Swift.AnyHashable(self.`preorder`), Swift.AnyHashable(self.`order`), Swift.AnyHashable(self.`edges`), Swift.AnyHashable(self.`rootsRead`), Swift.AnyHashable(self.`candidate`), Swift.AnyHashable(self.`copied`), Swift.AnyHashable(self.`cycle`), Swift.AnyHashable(self.`count`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self.`roots`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2192,7 +2228,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("3638c17a929690efcb685c8d29e62863e941a052a455e4c08f041278392c9110", _build, [])
+        return ("f89b95a43816520c04cce3b4d73e3df1d0b631290d9c3a8ffb9e5b0487e1d8ef", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

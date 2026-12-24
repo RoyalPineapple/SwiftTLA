@@ -1297,10 +1297,6 @@ package struct PublicActionVerdict {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1328,12 +1324,34 @@ package struct PublicActionVerdict {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("evaluatedInteractionHasAVerdict", .invariant, holds: {
+                    $0.`evaluatedInteractionHasAVerdict`
+                }),
+            SwiftTLA._LinkedClaim("invalidStartIsSeparate", .invariant, holds: {
+                    $0.`invalidStartIsSeparate`
+                }),
+            SwiftTLA._LinkedClaim("passedRequiresCorrectResultAndRollback", .invariant, holds: {
+                    $0.`passedRequiresCorrectResultAndRollback`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`expectedKind`), Swift.AnyHashable(self.`observedKind`), Swift.AnyHashable(self.`payloadMatches`), Swift.AnyHashable(self.`snapshotUnchanged`), Swift.AnyHashable(self.`evaluated`), Swift.AnyHashable(self.`verdict`)] as [Swift.AnyHashable])
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1358,7 +1376,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("8f6832be38f5f69b471e82505948ab97244b3ca53776774b635af4a13e5b2730", _build, [])
+        return ("5b32abb8878b1cdaadad0e38dbc74dddb3524aa9fafdc25702fd07641aefaaf0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
