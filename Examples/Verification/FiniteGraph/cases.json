@@ -6491,6 +6491,46 @@
       "timeoutSeconds": 3600
     },
     {
+      "id": "c1cs",
+      "sourceModel": "c1cs",
+      "scenario": "c1cs",
+      "module": "c1cs/c1cs.tla",
+      "configuration": "c1cs/c1cs.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/c1cs/c1cs.tla",
+        "sha256": "ee222e8a5a7defc2d449ec30ee24053036560b6b7f1107ab2ab115427fb53af0"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "ee222e8a5a7defc2d449ec30ee24053036560b6b7f1107ab2ab115427fb53af0",
+      "cfgSHA256": "0ef50a8cc706e60f6285efe627f2b34ff9a52d8dfdf9287bed2b358157c4d233",
+      "timeoutSeconds": 14400
+    },
+    {
+      "id": "c1cs-small",
+      "sourceModel": "c1cs",
+      "scenario": "c1cs_small",
+      "module": "c1cs/c1cs.tla",
+      "configuration": "c1cs/c1cs_small.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/c1cs/c1cs.tla",
+        "sha256": "ee222e8a5a7defc2d449ec30ee24053036560b6b7f1107ab2ab115427fb53af0"
+      },
+      "exploration": {
+        "maximumStateLimit": 20000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "ee222e8a5a7defc2d449ec30ee24053036560b6b7f1107ab2ab115427fb53af0",
+      "cfgSHA256": "f4360ba2e532bbecbaf05a13047bad4f1afb6a05ad90f0ad0747c1d3cf8ba563",
+      "timeoutSeconds": 3600
+    },
+    {
       "id": "simplifiedfastpaxos-fastpaxos",
       "sourceModel": "simplifiedfastpaxos-fastpaxos",
       "scenario": "FastPaxos",
