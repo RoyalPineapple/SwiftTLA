@@ -239,8 +239,8 @@ func _applicationPicker() -> ChoicePicker {
 
 /// Runs `body`, a linked actor's pass, so that its steps pick with `picker`, as an application's run does.
 @usableFromInline
-func _picking<Result>(with picker: ChoicePicker, _ body: @Sendable () async -> Result) async -> Result {
-    await ChoicePicker.$current.withValue(picker, operation: body)
+func _picking<Result>(with picker: ChoicePicker, _ body: () throws -> Result) rethrows -> Result {
+    try ChoicePicker.$current.withValue(picker, operation: body)
 }
 
 /// Runs `body` so that no step in it picks: a step with several outcomes throws `ambiguousAction`. The checker runs the
