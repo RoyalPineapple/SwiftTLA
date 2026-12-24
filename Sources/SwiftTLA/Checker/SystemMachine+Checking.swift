@@ -43,8 +43,7 @@ extension SystemMachine {
                 }
                 pools.sizes[model] = count
             }
-            // A member reads its own copies by their name in it, the last part of the path.
-            pools.bounds[String(path.split(separator: ".").last ?? Substring(path))] = count
+            pools.bounds[path] = count
         }
         if let unbounded = roles.first(where: { bounds[$0.role] == nil }) {
             throw SystemMachineError.copiesUnbounded(unbounded.role)
@@ -382,7 +381,10 @@ extension SystemMachine {
         let members = Spec.members
         let all = Spec.wires.flatMap { wire -> [SystemWire<Spec>] in
             guard let bind = wire.bind else { return [wire] }
-            let count = snapshot.configuration.pools.bounds[members[wire.linkedMember].role] ?? 0
+            // The copies in one dictionary are the ids of their model's pool, whichever path bounded it.
+            let role = members[wire.linkedMember].role
+            let model = Self._systemCopyRoles.first { $0.role == role }?.model
+            let count = model.flatMap { snapshot.configuration.pools.sizes[$0] } ?? 0
             return (0..<count).map { bind($0 + 1) }
         }
         var conditions: [MachineFairnessCondition<SystemSnapshot, Action>] = all.map { wire in
