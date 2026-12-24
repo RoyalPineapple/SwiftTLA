@@ -16,7 +16,7 @@ package struct TransitiveClosureModel {
 
     /// Every node that an edge of `relation` starts or ends at.
     static func support(_ relation: Set<Edge>) -> Set<Int> {
-        Set(relation.map { edge in edge.from }).union(relation.map { edge in edge.to })
+        Set(relation.map { edge in edge.from }).union(Set(relation.map { edge in edge.to }))
     }
 
     static func pairs(_ nodes: Set<Int>) -> Set<Edge> {
@@ -25,12 +25,14 @@ package struct TransitiveClosureModel {
 
     /// `TC1`: `s` reaches `t` along a path of at most `|S| + 1` nodes.
     static func pathClosure(_ relation: Set<Edge>) -> Set<Edge> {
-        let nodes = support(relation)
-        func paths(_ length: Int) -> Set<[Int]> {
+        /// Every sequence of at most `length` nodes.
+        func paths(_ nodes: Set<Int>, _ length: Int) -> Set<[Int]> {
             guard length > 0 else { return Set([[]]) }
-            return paths(length - 1).union(Set(paths(length - 1).flatMap { path in nodes.map { node in path + [node] } }))
+            let shorter = paths(nodes, length - 1)
+            return shorter.union(Set(shorter.flatMap { path in nodes.map { node in path + [node] } }))
         }
-        let candidates = paths(nodes.count + 1)
+        let nodes = support(relation)
+        let candidates = paths(nodes, nodes.count + 1)
         return pairs(nodes).filter { pair in
             candidates.contains { path in
                 path.count > 1 && path.first == pair.from && path.last == pair.to
@@ -58,22 +60,24 @@ package struct TransitiveClosureModel {
 
     /// `TC3`: square the relation until squaring adds nothing.
     static func squaringClosure(_ relation: Set<Edge>) -> Set<Edge> {
-        let squared = compose(relation, relation)
-        return squared.isSubset(of: relation) ? relation : squaringClosure(relation.union(squared))
+        func closure(_ current: Set<Edge>) -> Set<Edge> {
+            let squared = compose(current, current)
+            return squared.isSubset(of: current) ? current : closure(current.union(squared))
+        }
+        return closure(relation)
     }
 
     /// `TC4`: Warshall's algorithm, one intermediate node at a time.
     static func warshallClosure(_ relation: Set<Edge>) -> Set<Edge> {
-        let nodes = support(relation)
         func through(_ remaining: Set<Int>) -> Set<Edge> {
             guard !remaining.isEmpty else { return relation }
             let node = #choose(from: remaining) { _ in true }
             let reached = through(remaining.subtracting([node]))
-            return reached.union(pairs(nodes).filter { pair in
+            return reached.union(pairs(support(relation)).filter { pair in
                 reached.contains(Edge(from: pair.from, to: node)) && reached.contains(Edge(from: node, to: pair.to))
             })
         }
-        return through(nodes)
+        return through(support(relation))
     }
 
     /// `TC5`: the closure of a relation given as a test on `nodes`, asked for one pair.
@@ -86,9 +90,7 @@ package struct TransitiveClosureModel {
     }
 
     /// Every relation on `1...n` for `n` from 0 to 3.
-    static var relations: [Set<Edge>] {
-        (0...3).flatMap { n in Array(Set.all(subsetsOf: pairs(Set(1...n)))) }
-    }
+    static let relations: Set<Set<Edge>> = Set((0...3).flatMap { n in Set.all(subsetsOf: pairs(Set(1..<(n + 1)))) })
 
     @Assumption var definitionsAgree: Bool {
         Self.relations.allSatisfy { relation in

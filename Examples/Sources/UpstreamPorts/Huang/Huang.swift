@@ -31,10 +31,8 @@ package struct HuangModel {
     init(processes: Set<Process>, leader: Process) {
         self.processes = processes
         self.leader = leader
-        active = TotalMap(keys: processes, repeating: false)
-        active[leader] = true
-        weight = TotalMap(keys: processes, repeating: Self.zero)
-        weight[leader] = Self.one
+        active = TotalMap(keys: processes) { process in process == leader }
+        weight = TotalMap(keys: processes) { process in process == leader ? Self.one : Self.zero }
         messages = TotalMap(keys: processes, repeating: [])
     }
 
