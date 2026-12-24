@@ -440,3 +440,33 @@ enum ComposedFirstRun {
         if ProcessInfo.processInfo.environment["SKIPPED"] != nil { print(skipped.joined(separator: "\n")) }
     }
 }
+
+/// The engine's own models checked by today's checker, each alone: their claims must hold, and nothing may trap.
+/// SELF=1 runs this instead of the side-by-side run.
+enum SelfCheck {
+    static func run() throws {
+        for usesView in [false, true] {
+            for stopOnViolation in [false, true] {
+                for stopOnReachability in [false, true] {
+                    typealias Machine = SwiftTLA.ArrivalReview.Machine
+                    let machine = try Machine.makeMachine(configuration: .init(usesView: usesView,
+                        stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability))
+                    let found = try todaysCheck([machine], checking: .init(properties: Set(Machine.Property.allCases),
+                        checkDeadlock: false), budget: 1_000_000)
+                    print("ArrivalReview view \(usesView) stopOnViolation \(stopOnViolation) "
+                        + "stopOnReachability \(stopOnReachability): \(found.line)")
+                }
+            }
+        }
+        for budget in [1, 2] {
+            for temporalClaims in [false, true] {
+                typealias Machine = SwiftTLA.Checker.Machine
+                let machines = try Machine.initialMachines(configuration: .init(budget: budget,
+                                                                                temporalClaims: temporalClaims))
+                let found = try todaysCheck(machines, checking: .init(properties: Set(Machine.Property.allCases),
+                    checkDeadlock: false), budget: 2_000_000)
+                print("Checker budget \(budget) temporalClaims \(temporalClaims): \(found.line)")
+            }
+        }
+    }
+}

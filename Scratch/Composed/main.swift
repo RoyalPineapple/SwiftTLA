@@ -1,6 +1,10 @@
 import Foundation
 
-var strict: StrictTally? = ProcessInfo.processInfo.environment["STRICT"] == nil ? nil : StrictTally()
-if strict != nil { try PlantedCases.run(&strict!) }
-try ComposedFirstRun.run(strict: &strict)
-if let strict { print(strict.summary) }
+if ProcessInfo.processInfo.environment["SELF"] != nil {
+    try SelfCheck.run()
+} else {
+    var strict: StrictTally? = ProcessInfo.processInfo.environment["STRICT"] == nil ? nil : StrictTally()
+    if strict != nil { try PlantedCases.run(&strict!) }
+    try ComposedFirstRun.run(strict: &strict)
+    if let strict { print(strict.summary) }
+}

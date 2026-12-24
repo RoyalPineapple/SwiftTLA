@@ -81,7 +81,9 @@ struct Explore {
     }
 
     /// `seen`: the state the arrival is, or zero for a new one.
+    /// `seen`: the state the arrival is, or zero for a new one. Only a state already found can be seen again.
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
+        try #when(seen <= exploration.discovered)
         try arrival.identity(state: seen, moved: moved)
     }
 
