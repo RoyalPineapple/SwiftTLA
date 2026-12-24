@@ -1676,22 +1676,12 @@ struct FairGroupSearch {
                 _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation))
         }
 
-        public static func perform(_ _action: OwnAction, moving _moving: Int, on _model: inout FairGroupSearch) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout FairGroupSearch) throws {
             switch _action {
             case .`findFairGroups`:
-                try _model._swiftTLAMovedChecks_findFairGroups(_moving)
                 try SwiftTLA._authoredStep(_model.`findFairGroups`())
             case .`judgeNext`:
-                try _model._swiftTLAMovedChecks_judgeNext(_moving)
                 try SwiftTLA._authoredStep(_model.`judgeNext`())
-            }
-        }
-        public static func movedChecks(of _action: OwnAction) -> [SwiftTLA.MovedCheck] {
-            switch _action {
-            case .`findFairGroups`:
-                FairGroupSearch._swiftTLAMovedChecks(of: "findFairGroups")
-            case .`judgeNext`:
-                FairGroupSearch._swiftTLAMovedChecks(of: "judgeNext")
             }
         }
 
@@ -1719,10 +1709,10 @@ struct FairGroupSearch {
         perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
             switch _action {
             case .`findFairGroups`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             case .`judgeNext`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             }
         },
@@ -1836,11 +1826,11 @@ struct FairGroupSearch {
             // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_findFairGroups`(let _own) = _input {
-                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_judgeNext`(let _own) = _input {
-                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             return nil
@@ -1930,7 +1920,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("00b00d69afed1e1599630a7f4d49bf383bcc8a4e8f3995d7d22c09800d2d79fe", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("748642f66964030f2fad0b6aa3e5ccb4a53daa945070c2808bb6fd092c834b35", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1963,31 +1953,6 @@ struct FairGroupSearch {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("FairGroupSearch", "5191a92d07ad9465")
-    }
-
-    func _swiftTLAChecks_findFairGroups() throws {
-        try SwiftTLA._when(phase == .ready, "phase == .ready does not hold")
-    }
-
-    func _swiftTLAChecks_judgeNext() throws {
-        try SwiftTLA._when(phase == .searching && !splitter.asked, "phase == .searching && !splitter.asked does not hold")
-    }
-
-    func _swiftTLAMovedChecks_findFairGroups(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_judgeNext(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    /// The member calls of each action whose checks run before the calls written above them, with their lines.
-    static func _swiftTLAMovedChecks(of _action: String) -> [SwiftTLA.MovedCheck] {
-        switch _action {
-
-        default:
-            []
-        }
     }
 }
 

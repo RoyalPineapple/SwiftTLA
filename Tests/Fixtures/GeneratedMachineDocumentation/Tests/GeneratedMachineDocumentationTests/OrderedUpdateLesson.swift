@@ -35,7 +35,7 @@ struct OrderedUpdateLesson {
     }
 
     @Action mutating func refused() throws {
+        try #when(right < left)
         left = 3
-        try #when(left < right)
     }
 }

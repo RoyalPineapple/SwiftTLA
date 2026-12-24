@@ -1389,37 +1389,18 @@ struct CallRouting {
 
 
 
-        public static func perform(_ _action: OwnAction, moving _moving: Int, on _model: inout CallRouting) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout CallRouting) throws {
             switch _action {
             case .`askFirst`:
-                try _model._swiftTLAMovedChecks_askFirst(_moving)
                 try SwiftTLA._authoredStep(_model.`askFirst`())
             case .`askSecond`:
-                try _model._swiftTLAMovedChecks_askSecond(_moving)
                 try SwiftTLA._authoredStep(_model.`askSecond`())
             case .`serve`:
-                try _model._swiftTLAMovedChecks_serve(_moving)
                 try SwiftTLA._authoredStep(_model.`serve`())
             case .`replace`:
-                try _model._swiftTLAMovedChecks_replace(_moving)
                 try SwiftTLA._authoredStep(_model.`replace`())
             case .`deliver`:
-                try _model._swiftTLAMovedChecks_deliver(_moving)
                 try SwiftTLA._authoredStep(_model.`deliver`())
-            }
-        }
-        public static func movedChecks(of _action: OwnAction) -> [SwiftTLA.MovedCheck] {
-            switch _action {
-            case .`askFirst`:
-                CallRouting._swiftTLAMovedChecks(of: "askFirst")
-            case .`askSecond`:
-                CallRouting._swiftTLAMovedChecks(of: "askSecond")
-            case .`serve`:
-                CallRouting._swiftTLAMovedChecks(of: "serve")
-            case .`replace`:
-                CallRouting._swiftTLAMovedChecks(of: "replace")
-            case .`deliver`:
-                CallRouting._swiftTLAMovedChecks(of: "deliver")
             }
         }
 
@@ -1602,7 +1583,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("7edb52942016af5962f01b90a872b796831dc3e59e5a571480d2e2794191bbf4", _build, [CallSlot.self, CallSlot.self])
+        return ("fae13682f7948b4f0565fa19316f400463230e5de80a63737369a5d9cc972c57", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1635,57 +1616,6 @@ struct CallRouting {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CallRouting", "8fdb1e6062f9e80e")
-    }
-
-    func _swiftTLAChecks_askFirst() throws {
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2), "AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2) does not hold")
-    }
-
-    func _swiftTLAChecks_askSecond() throws {
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2), "AdmissionRules.admitsBatch(before: inbox.count, after: inbox.count + 1, capacity: 2) does not hold")
-    }
-
-    func _swiftTLAChecks_serve() throws {
-        try SwiftTLA._when(!inbox.isEmpty, "!inbox.isEmpty does not hold")
-        let depth = reply == 0 ? 0 : 1
-        try SwiftTLA._when(AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1), "AdmissionRules.admitsBatch(before: depth, after: depth + 1, capacity: 1) does not hold")
-    }
-
-    func _swiftTLAChecks_replace() throws {
-        try SwiftTLA._when(!replaced, "!replaced does not hold")
-    }
-
-    func _swiftTLAChecks_deliver() throws {
-        try SwiftTLA._when(reply != 0, "reply != 0 does not hold")
-    }
-
-    func _swiftTLAMovedChecks_askFirst(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_askSecond(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_serve(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_replace(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_deliver(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    /// The member calls of each action whose checks run before the calls written above them, with their lines.
-    static func _swiftTLAMovedChecks(of _action: String) -> [SwiftTLA.MovedCheck] {
-        switch _action {
-
-        default:
-            []
-        }
     }
 }
 
