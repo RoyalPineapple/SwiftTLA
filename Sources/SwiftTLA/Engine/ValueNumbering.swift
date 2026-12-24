@@ -2298,7 +2298,7 @@ package struct ValueNumbering {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -2329,7 +2329,10 @@ package struct ValueNumbering {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2631,6 +2634,13 @@ package struct ValueNumbering {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     init(count: Int, code: [Int], offsets: [Int], targets: [Int], roots: [Int], visited: [Bool], value: [Int], frames: [Int], cursors: [Int], admitted: Int, classes: [[Int]: Int], counts: [Int], costs: [Int], order: [Int], node: Int, number: Int, edge: Int) {
         self.count = count
         self.code = code
@@ -2670,7 +2680,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("3979a8e8ebaf7e630149d81bf8ebfef59186cb788651fa9042fa1e101884351d", _build, [])
+        return ("904770538c94d4cdd60990d4ba011259468cbaf45b8484c703a784d90f2331d4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

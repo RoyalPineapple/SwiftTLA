@@ -59,10 +59,11 @@ public struct CheckMacro: ExpressionMacro {
         // `.failure` matches every nonzero exit code and every signal. The child exits nonzero even when the model
         // holds, so Swift Testing never records an issue of its own and the library records one issue for the outcome.
         // The first child writes its report on standard output; `_checkReport` makes the result discardable.
+        let records = "gateRecorded: \(model)._swiftTLAGateRecorded, sentByHolder: \(model)._swiftTLASentByHolder"
         let source = """
             SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in
                 #if os(macOS) || os(Linux)
-                return try await SwiftTLATesting._checkModel(\(site), gateRecorded: \(model)._swiftTLAGateRecorded, checking: {
+                return try await SwiftTLATesting._checkModel(\(site), \(records), checking: {
                     await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
                         SwiftTLATesting._runCheckInChild(\(child))
                     }

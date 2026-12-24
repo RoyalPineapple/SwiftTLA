@@ -45,29 +45,34 @@ public protocol _HeldRunning: _HeldMachine, LiveMachine {
     func _heldSame(as other: Self) -> Bool
 }
 
-/// The run loop on the author's struct: the input as one step in place, then the inside steps round robin, as
+/// The run loop on the author's struct: the input, if any, as one step in place, then the inside steps round robin, as
 /// `SystemScheduling` orders them, until none can run. Each step that said something delivers it with the machine at
 /// the state after that step. False, with `machine` unchanged and nothing delivered, when the input does not run in
 /// place: the caller then runs it the other way, which explains a refusal.
 @_documentation(visibility: internal)
 public func _runHeld<Machine: _HeldRunning>(
-    _ machine: inout Machine, input: Machine.Action, everyStep: Bool = false, committed: inout Int,
+    _ machine: inout Machine, input: Machine.Action?, everyStep: Bool = false, committed: inout Int,
     deliver: ([Machine.Output], Machine) throws -> Void
 ) throws -> Bool {
     var model = try machine._heldLoaded()
-    guard Machine._heldApply(input, on: &model) else { return false }
-    committed += 1
+    if let input {
+        guard Machine._heldApply(input, on: &model) else { return false }
+        committed += 1
+    }
     let turns = Machine._heldTurns
     // The machine after a step holds what that step said, as the check's state after it does, so it is made before
     // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
+    // The machine left at the end is the state after the last step, with what that step said, as the check's is.
+    var last: Machine?
     func publish() throws -> Bool {
-        let said = everyStep || Machine._heldSaid(model)
-        let after = said ? Machine._heldMachine(model) : nil
+        let said = Machine._heldSaid(model)
+        let after = said || everyStep ? Machine._heldMachine(model) : nil
+        last = said ? after : nil
         let outputs = Machine._heldTakeOutputs(&model)
         if let after { try deliver(outputs, after) }
         return !outputs.isEmpty
     }
-    _ = try publish()
+    if input != nil { _ = try publish() }
     var order = SystemScheduling.firstOrder(count: turns.count)
     var taken = 0
     // A turn that changes nothing and says nothing is no step: the checker sees it as stuttering. The struct cannot
@@ -76,12 +81,14 @@ public func _runHeld<Machine: _HeldRunning>(
     // there too: the app may do less than the check allows.
     var silent: (since: Machine, steps: Int)?
     running: while true {
+        // At the budget the run stops before taking another step, so the steps it took stand and no more.
+        if !SystemScheduling.continuesRun(taken: taken) {
+            if Machine._heldIsQuiet(model) { break }
+            machine = last ?? Machine._heldMachine(model)
+            throw MachineRunError.stillRunning(steps: taken)
+        }
         for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false)
         where Machine._heldTake(turns[position - 1], on: &model) {
-            guard SystemScheduling.continuesRun(taken: taken) else {
-                machine = Machine._heldMachine(model)
-                throw MachineRunError.stillRunning(steps: taken)
-            }
             order = SystemScheduling.afterRunning(position, in: order)
             taken += 1
             committed += 1
@@ -98,7 +105,7 @@ public func _runHeld<Machine: _HeldRunning>(
         }
         break
     }
-    machine = Machine._heldMachine(model)
+    machine = last ?? Machine._heldMachine(model)
     return true
 }
 

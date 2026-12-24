@@ -615,7 +615,7 @@ struct ProcessReader {
             return try built(at) { () throws(Expr.Malformed) in
                 try .setLiteral([.bool(false, at: at), .bool(true, at: at)], of: .bool, at: at)
             }
-        case (.wholeType, _):
+        case (.wholeType, _), (.sentByHolder, _):
             // A check supplies a pool for action inputs. The running machine needs
             // to create the process positions before any such input can arrive.
             throw Refusal(message: "A process family needs a fixed population. Give it a domain with `@In(...)`.", span: at)

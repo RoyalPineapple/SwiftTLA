@@ -1575,7 +1575,7 @@ package struct LassoCandidateControl {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1595,7 +1595,7 @@ package struct LassoCandidateControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1870,6 +1870,13 @@ package struct LassoCandidateControl {
         _action
     }
 
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+        nil
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, componentSizes _field0: (()) throws -> [Int], initialCount _field1: (()) throws -> Int, requiresPrefix _field2: (()) throws -> Bool, requiredPrefixCount _field3: (()) throws -> Int, phase _field4: @escaping (_Source) throws -> Phase, component _field5: @escaping (_Source) throws -> Int, root _field6: @escaping (_Source) throws -> Int, initial _field7: @escaping (_Source) throws -> Int, required _field8: @escaping (_Source) throws -> Int, cyclesAnswered _field9: @escaping (_Source) throws -> Int, prefixesAnswered _field10: @escaping (_Source) throws -> Int, producedCandidate _field11: @escaping (_Source) throws -> Bool, candidateCount _field12: @escaping (_Source) throws -> Int, cycleFound _field13: @escaping (_Source) throws -> Bool, prefixFound _field14: @escaping (_Source) throws -> Bool, continuationFound _field15: @escaping (_Source) throws -> Bool, continuationAnswered _field16: @escaping (_Source) throws -> Bool, successfulAnswers _field17: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1889,7 +1896,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("d7a00be7a2879e213c0a46238d51eee5db657e5efeb49a1eff0767263d40750b", _build, [])
+        return ("f9b36f7f09246379385c1578c40fae9d96a3558089abbbc32f05c60a73a59cf6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

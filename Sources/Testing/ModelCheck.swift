@@ -102,7 +102,7 @@ func missingGateRecord(_ model: String) -> String {
 @_documentation(visibility: internal)
 public func _checkModel(
     named model: String, failing: Set<String>, maximumStates: Int, location: SourceLocation,
-    gateRecorded: Bool, checking: @Sendable () async -> ExitTest.Result?,
+    gateRecorded: Bool, sentByHolder: String?, checking: @Sendable () async -> ExitTest.Result?,
     recovering: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
 ) async throws -> CheckReport {
     disableErrorBacktraces()
@@ -112,6 +112,11 @@ public func _checkModel(
     // only with the current gate record of the target that declares it.
     guard gateRecorded else {
         Issue.record(Comment(rawValue: missingGateRecord(model)), sourceLocation: location)
+        throw CheckReportUnavailable(model: model)
+    }
+    // A value only the holder sends has nothing to try here: checking the model alone would pass on no input.
+    if let sentByHolder {
+        Issue.record(Comment(rawValue: sentByHolder), sourceLocation: location)
         throw CheckReportUnavailable(model: model)
     }
     // Without a result Swift Testing could not run the child, and it has already recorded why.
