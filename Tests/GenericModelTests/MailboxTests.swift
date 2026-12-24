@@ -39,10 +39,18 @@ struct MailboxTests {
 struct OrderDeskTests {
     @Test("the check finds every state counted by hand")
     func statesMatchTheHandCount() async throws {
-        // Any orders waiting, at most two, beside any dishes served, at most three, each over two dishes.
         let report = try await #check(OrderDesk.self)
         #expect(report.outcome == .held)
-        #expect(report.distinctStates == mailboxStates(capacity: 2, values: 2) * mailboxStates(capacity: 3, values: 2))
+        // The desk treats soup and salad alike, so the check keeps one state for each pair that swapping them makes.
+        let searches = try #require(report.swappedSearches)
+        #expect(searches.count == 1)
+        let search = try #require(searches.first)
+        #expect(Set(search.swapped) == ["soup", "salad"])
+        // Counted by hand: any orders waiting, at most two, beside any dishes served, at most three, each of two
+        // dishes. A swap pairs every state with another, except the one with nothing ordered or served.
+        let states = mailboxStates(capacity: 2, values: 2) * mailboxStates(capacity: 3, values: 2)
+        #expect(states == 105)
+        #expect(search.states == (states + 1) / 2)
         // Dish is the desk's own type, not a stand-in: the check is exhaustive.
         #expect(report.bounds.isEmpty)
     }
