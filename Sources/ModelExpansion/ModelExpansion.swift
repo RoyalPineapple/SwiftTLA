@@ -132,9 +132,8 @@ extension ModelExpansion {
         of node: AttributeSyntax, declaration original: some DeclGroupSyntax,
         includeSurface: Bool, in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        // A stand-in's service is a member to the machine a check runs: the app's own calls still go to its gateway.
-        let declaration = Gate.StandIn.lowered(try AuthoredSwiftSource.complete(original))
-        let context: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow || declaration.id != original.id
+        let declaration = try AuthoredSwiftSource.complete(original)
+        let context: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
             ? RecoveredExpansionContext(base: host, original: original, reparsed: declaration) : host
         var checked: Gate.DeclarationResult?
         var system: WiredSystemSyntax.System?
@@ -153,29 +152,15 @@ extension ModelExpansion {
                 result.diagnostics.forEach { context.diagnose($0) }
                 guard result.diagnostics.isEmpty else { return [] }
                 checked = result
-                do {
-                    system = try WiredSystemSyntax.read(model, checked: result)
-                    // A stand-in's property is the app's gateway; the member is kept beside it.
-                    if let written = original.as(StructDeclSyntax.self), system != nil {
-                        let standIns = Set(written.memberBlock.members.compactMap { member -> String? in
-                            guard let variable = member.decl.as(VariableDeclSyntax.self), Gate.StandIn.type(of: variable) != nil
-                            else { return nil }
-                            return variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
-                        })
-                        for index in system?.members.indices ?? 0..<0 where standIns.contains(system?.members[index].handle ?? "") {
-                            system?.members[index].standIn = true
-                        }
-                    }
-                } catch let diagnostic as SourceParseDiagnostic {
+                do { system = try WiredSystemSyntax.read(model, checked: result) } catch let diagnostic as SourceParseDiagnostic {
                     context.diagnose(parserDiagnostic(diagnostic, in: declaration))
                     return []
                 }
             }
         }
-        var members = try emitMembers(of: node, declaration: declaration, written: original, checked: checked, system: system,
+        let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system,
             includeSurface: includeSurface, in: context)
         guard !members.isEmpty else { return [] }
-        if let written = original.as(StructDeclSyntax.self) { members += standInGateways(of: written) }
         if let model = original.as(StructDeclSyntax.self), let token = InvariantQueryCollision.first(in: model, generated: members) {
             let message = "Rename '\(token.sourceIdentifierName)'. SwiftTLA generates this name for invariant queries."
             host.diagnose(Diagnostic(node: Syntax(token), message: ModelDiagnostic("invariant-query-collision", message: message)))
@@ -231,7 +216,7 @@ extension ModelExpansion {
     }
 
     private static func emitMembers(
-        of node: AttributeSyntax, declaration: some DeclGroupSyntax, written: some DeclGroupSyntax, checked: Gate.DeclarationResult?,
+        of node: AttributeSyntax, declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult?,
         system: WiredSystemSyntax.System?, includeSurface: Bool, in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         if SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads" {
@@ -275,10 +260,8 @@ extension ModelExpansion {
                     return location(from: method, through: method, in: context).map { (handler.memberHandle, $0) }
                 })
                 try refuseMemberOutputReads(host, system: system)
-                // The services as the author wrote them: a stand-in's property is the app's gateway.
-                let serviceHost = written.as(StructDeclSyntax.self) ?? host
                 guard let own = system.own else {
-                    let members = try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: serviceHost, system: system)
+                    let members = try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
                         own: nil, sites: sites) + modelInitializers(host, system: system)
                     return identified(members, model: host, system: system,
@@ -288,7 +271,7 @@ extension ModelExpansion {
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(model: own.view, declaration: declaration,
                     includeSurface: includeSurface, ownPart: true, system: system, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
-                    try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: serviceHost, system: system)
+                    try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
                 }
@@ -331,53 +314,6 @@ extension ModelExpansion {
     }
 
     /// The services a model with members asks: its own `@Service` properties' protocols and each member's `Services`.
-    /// The app's gateway for each `@Service(standIn:)` property, as the author wrote it. A check holds the stand-in as a
-    /// member and answers on the machine, so the author's own calls reach the gateway only in an app: the run's, until
-    /// the struct is connected to it.
-    private static func standInGateways(of model: StructDeclSyntax) -> [DeclSyntax] {
-        let access = model.modifiers.contains { $0.name.tokenKind == .keyword(.public) } ? "public " : ""
-        let protocols = model.memberBlock.members.compactMap { $0.decl.as(ProtocolDeclSyntax.self) }
-        let assumptions = model.memberBlock.members.compactMap { member -> String? in
-            guard let variable = member.decl.as(VariableDeclSyntax.self), let standIn = Gate.StandIn.type(of: variable),
-                  let property = Gate.ServiceProperty(variable) else { return nil }
-            return "\(property.name) answers as \(standIn)"
-        }
-        let report: [DeclSyntax] = assumptions.isEmpty ? [] : ["""
-            @_documentation(visibility: internal)
-            public static var _swiftTLAStandIns: [SwiftTLA.TLAValue.StringLiteralType] { \(literal: assumptions) }
-            """]
-        return report + model.memberBlock.members.compactMap { member -> DeclSyntax? in
-            guard let variable = member.decl.as(VariableDeclSyntax.self), Gate.StandIn.type(of: variable) != nil,
-                  let property = Gate.ServiceProperty(variable),
-                  let declared = protocols.first(where: { $0.name.text == property.requirement }) else { return nil }
-            let witnesses = declared.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.map { requirement in
-                let arguments = requirement.signature.parameterClause.parameters.map { parameter in
-                    let name = (parameter.secondName ?? parameter.firstName).text
-                    return parameter.firstName.tokenKind == .wildcard ? name : "\(parameter.firstName.text): \(name)"
-                }.joined(separator: ", ")
-                let mutating = requirement.modifiers.contains { $0.name.tokenKind == .keyword(.mutating) } ? "mutating " : ""
-                return "    \(mutating)func \(requirement.name.text)\(requirement.signature.trimmedDescription) { "
-                    + "guard var _gateway = SwiftTLA._inPlaceGateway((any \(property.requirement)).self) else { "
-                    + "SwiftTLA._standInRequest() }; return _gateway.\(requirement.name.text)(\(arguments)) }"
-            }
-            return """
-                /// The app's gateway for `\(raw: property.name)`. A check answers it with the stand-in, and never reads this.
-                \(raw: access)var _swiftTLAGateway_\(raw: property.name): any \(raw: property.requirement) = _SwiftTLAGateway_\(raw: property.name)()
-                /// The run's gateway, for a struct the run has not connected.
-                struct _SwiftTLAGateway_\(raw: property.name): \(raw: property.requirement) {
-                \(raw: witnesses.joined(separator: "\n"))
-                }
-                /// Whether the struct is connected to the app's gateway.
-                private var _swiftTLAConnected_\(raw: property.name) = false
-                /// Connects the model to the app's gateway.
-                \(raw: access)mutating func _swiftTLAConnect_\(raw: property.name)(_ gateway: any \(raw: property.requirement)) {
-                    _swiftTLAGateway_\(raw: property.name) = gateway
-                    _swiftTLAConnected_\(raw: property.name) = true
-                }
-                """
-        }
-    }
-
     /// The app's one gateway conforms to it, and every member's requests go to that gateway.
     private static func services(of host: StructDeclSyntax, system: WiredSystemSyntax.System) -> [DeclSyntax] {
         var seen: Set<String> = []
@@ -695,7 +631,7 @@ extension ModelExpansion {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        guard let declaration = (try? AuthoredSwiftSource.complete(original)).map(Gate.StandIn.lowered),
+        guard let declaration = try? AuthoredSwiftSource.complete(original),
               (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
         let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
         let says = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_SaysOutputs" }

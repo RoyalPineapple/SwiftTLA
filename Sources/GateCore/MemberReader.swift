@@ -83,8 +83,6 @@ struct Held {
     /// Copies of the member in a dictionary keyed by `MemberID`, rather than one member.
     var copies: Copies?
     var bindings: [String: String] = [:]
-    /// The stand-in of a service (`@Service(standIn:)`): the app's gateway answers every request, so no answer may refuse.
-    var standIn = false
     /// Immutable arguments in the holder's checked scope, in the member's setting order.
     var settings: [Expr] = []
 
@@ -356,11 +354,6 @@ extension StmtReader {
         }
         // A value the action returns is read after its body, in its own scope, carried into the holder's.
         let carried = try carry(action, of: held, arguments: arguments, returning: action.result.map { [$0] } ?? [], &scope)
-        // The app's gateway always answers: a stand-in that could say no would let the app take a step no check saw.
-        if held.standIn, action.body.contains(where: \.refuses) {
-            throw expressions.refuse(call, "`\(held.member.model.name.swift).\(method)` answers a service, and the app's "
-                + "gateway always answers: remove its `#when` and `#oneOf`, so that it never says no.")
-        }
         return (statements + carried.statements, carried.values.first)
     }
 

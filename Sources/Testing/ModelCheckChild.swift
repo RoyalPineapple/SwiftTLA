@@ -24,7 +24,7 @@ enum CheckChildExit: CInt {
 @_documentation(visibility: internal)
 public func _runCheckInChild<Machine: StateMachine>(
     recovering: Bool = false, named model: String, claims selection: [String], failing: [String], fairness: String?,
-    maximumStates: Int, standIns: [String] = [], _ initialMachines: @escaping @Sendable () throws -> [Machine]
+    maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {
         let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
@@ -49,7 +49,6 @@ public func _runCheckInChild<Machine: StateMachine>(
             report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,
                                       recovering: recovering)
         }
-        report.standIns = standIns
         try writeUnbuffered(ReportOutput.text(report), to: 1)
         finishChild(.reported)
     } catch let error as ClaimSelectionError {
@@ -181,7 +180,7 @@ struct PropertySelectionError: Error, CustomStringConvertible {
 @_documentation(visibility: internal)
 public func _runTracedCheckInChild<Machine: StateMachine>(
     named model: String, claims selection: [String], failing: [String], fairness: String?,
-    maximumStates: Int, standIns: [String] = [], _ initialMachines: @escaping @Sendable () throws -> [Machine]
+    maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {
         let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)

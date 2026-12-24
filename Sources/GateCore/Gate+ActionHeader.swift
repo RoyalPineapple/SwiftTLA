@@ -24,11 +24,8 @@ extension Gate {
         init(_ method: FunctionDeclSyntax, mark: AttributeSyntax, parameters: [InputParameter], in model: StructDeclSyntax) throws(HeaderError) {
             self.method = method
             self.parameters = parameters
-            // An action that changes nothing is a question: it is asked only for the value it returns.
-            let mutating = method.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) })
-            guard mutating || method.signature.returnClause != nil, method.body != nil else {
-                throw HeaderError(message: "An action is a `mutating func` with a body, or a `func` that returns a value "
-                    + "and changes nothing.", source: method.name)
+            guard method.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), method.body != nil else {
+                throw HeaderError(message: "An action is a `mutating func` with a body.", source: method.name)
             }
             guard !method.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
                   method.signature.effectSpecifiers?.asyncSpecifier == nil, hasPlainThrows(method),

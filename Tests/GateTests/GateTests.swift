@@ -257,7 +257,7 @@ import Testing
         ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
             "An action says no with `try #when(condition)`; `throw` is not in the subset.", "throw CancellationError()"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = true ? 1 : false }", "This does not type-check in the subset: the arms differ: int and bool.", "true ? 1 : false"),
-        ("private(set) var a = 0\n    @Action func f() { }", "An action is a `mutating func` with a body, or a `func` that returns a value and changes nothing.", "f"),
+        ("private(set) var a = 0\n    @Action func f() { }", "An action is a `mutating func` with a body.", "f"),
         ("private(set) var s: Set<Int> = Set(1...3)\n    @Action mutating func f() { s = s.unsupported() }", "`.unsupported(...)` on set(int) is not in the subset.",
             "unsupported"),
         ("private(set) var d: [Int: Int] = [:]\n    var n: Int { d.values.sorted().count }",

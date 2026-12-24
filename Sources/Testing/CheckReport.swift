@@ -162,9 +162,6 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     /// The fairness the search assumed, as the report writes it: `weak advance`, `strong serve`. Nil when the check
     /// crashed before the fairness was known.
     public let fairnessAssumed: [String]?
-    /// What the check assumed of each service a stand-in answers, as the report writes it: `numbers answers as
-    /// IssuedNumbers`. What holds, holds for the replies the stand-in can give; an app's gateway may give others.
-    public internal(set) var standIns: [String] = []
     /// The state limit of the check, as `#check` was given it. A recovered check gives its concrete search the whole
     /// limit.
     public let maximumStates: Int

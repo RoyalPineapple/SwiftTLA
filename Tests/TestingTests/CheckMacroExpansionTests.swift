@@ -31,7 +31,7 @@ struct CheckMacroExpansionTests {
         #expect(expanded.hasPrefix("SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in"))
         #expect(expanded.contains("return try await SwiftTLATesting._checkModel("))
         let child = #"(named: "TicketOffice", claims: [], failing: [], fairness: nil, maximumStates: 1_000_000, "#
-            + "standIns: TicketOffice._swiftTLAStandIns, { try TicketOffice.Machine.initialMachines() })"
+            + "{ try TicketOffice.Machine.initialMachines() })"
         #expect(expanded.contains("SwiftTLATesting._runCheckInChild" + child))
         #expect(expanded.contains("SwiftTLATesting._runTracedCheckInChild" + child))
         #expect(expanded.contains(#"_checkModel(named: "TicketOffice", failing: [], maximumStates: 1_000_000, "#))
@@ -46,7 +46,7 @@ struct CheckMacroExpansionTests {
     func arguments() throws {
         let expanded = try expand("#check(DraftSave.self, configuration: .init(acknowledgeEveryEdit: false), maximumStates: 64)")
         let child = #"named: "DraftSave", claims: [], failing: [], fairness: nil, maximumStates: 64, "#
-            + "standIns: DraftSave._swiftTLAStandIns, { try DraftSave.Machine.initialMachines(configuration: .init(acknowledgeEveryEdit: false)) }"
+            + "{ try DraftSave.Machine.initialMachines(configuration: .init(acknowledgeEveryEdit: false)) }"
         #expect(expanded.ranges(of: child).count == 3)
     }
 

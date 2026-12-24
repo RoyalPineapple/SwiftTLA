@@ -231,14 +231,6 @@ public func _inPlaceRequest<Reply: Sendable>(_ replies: [Reply]) -> Reply {
     return reply
 }
 
-/// A request to a service with a stand-in, made by the author's own code where no app gateway is running. A check
-/// answers those requests with the stand-in, on the machine, and never runs this code.
-@_documentation(visibility: internal)
-// swiftlint:disable:next unavailable_function
-public func _standInRequest() -> Never {
-    preconditionFailure("A check answers this service with its stand-in, and only an app's gateway answers the model's own code.")
-}
-
 /// A request answered in place that replies with nothing, in a check: it changes nothing the check sees.
 @_documentation(visibility: internal)
 public func _inPlaceRequest() {

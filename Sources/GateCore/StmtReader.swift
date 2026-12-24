@@ -270,17 +270,6 @@ struct StmtReader {
         }
         if let infix = expression.as(InfixOperatorExprSyntax.self) {
             let target = try place(infix.leftOperand, &scope)
-            // `last = try member.next()`: the member's step, then the place gets the value it returns.
-            if infix.operator.is(AssignmentExprSyntax.self), let made = try memberValue(infix.rightOperand, &scope) {
-                guard made.value.type == target.type else {
-                    throw expressions.refuse(infix.rightOperand, "This action returns \(made.value.type), not \(target.type).")
-                }
-                do {
-                    return made.statements + [.assign(target.id, try target.replacing { (_: Expr) throws(Expr.Malformed) in made.value }, at)]
-                } catch {
-                    throw expressions.refuse(infix, "This does not type-check in the subset: \(error.description).")
-                }
-            }
             let compound = infix.operator.as(BinaryOperatorExprSyntax.self).flatMap { Subset.compound[$0.operator.text] }
             if infix.operator.is(AssignmentExprSyntax.self) || compound != nil {
                 let operand = try expressions.read(infix.rightOperand, &scope, expecting: target.type)

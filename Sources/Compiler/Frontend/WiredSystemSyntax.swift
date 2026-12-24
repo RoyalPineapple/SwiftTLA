@@ -37,11 +37,6 @@ package enum WiredSystemSyntax {
             package var requiresLink = false
             package var initializedInInit = false
             package var bindings: [Binding] = []
-            /// A service's stand-in (`@Service(standIn:)`): its property is the app's gateway, and the member is kept
-            /// beside it, in `_handle`.
-            package var standIn = false
-            /// Where the model keeps the member: its property, or a stand-in's storage.
-            package var place: String { standIn ? "_" + handle : handle }
         }
 
         package struct Binding {
@@ -112,7 +107,7 @@ package enum WiredSystemSyntax {
             package let outputs: [String]
         }
 
-        package var members: [Member]
+        package let members: [Member]
         package let requirements: [Member]
         /// The `@Outputs(of: \.member)` methods: each takes every output of its member, in a step of the model's own.
         package let handlers: [Handler]
@@ -563,10 +558,8 @@ package enum WiredSystemSyntax {
         if let annotation = binding.typeAnnotation?.type, annotation.trimmedDescription != typeName {
             throw SourceParseDiagnostic(message: "Give the member '\(name)' one model type.", source: variable)
         }
-        // `@Linked` locks the getter and gives no setter, so it needs no `private(set)`; its macro refuses one. A
-        // stand-in's property is the service's, whose accessors the `@Service` macro writes.
-        guard variable.bindingSpecifier.tokenKind == .keyword(.var), role.isLinked || Gate.StandIn.isStandIn(variable)
-            || variable.modifiers.contains(where: {
+        // `@Linked` locks the getter and gives no setter, so it needs no `private(set)`; its macro refuses one.
+        guard variable.bindingSpecifier.tokenKind == .keyword(.var), role.isLinked || variable.modifiers.contains(where: {
             ["private", "fileprivate"].contains($0.name.text) && $0.detail?.detail.text == "set"
         }) else {
             throw SourceParseDiagnostic(message: "Declare the member as `private(set) var \(name) = \(typeName)()`: "

@@ -12,8 +12,7 @@ enum CheckReportText {
             "Claims: " + list(report.claimsChecked.map { "\($0) \(text(report.claims[$0] ?? .undetermined))" }),
             "Left out: " + list(report.claimsLeftOut),
             "Constraints: " + list(report.constraintsApplied),
-            "Fairness: " + (report.fairnessAssumed.map(list) ?? "not known: the check crashed before the search began")
-        ] + (report.standIns.isEmpty ? [] : ["Stand-ins: " + list(report.standIns)]) + [
+            "Fairness: " + (report.fairnessAssumed.map(list) ?? "not known: the check crashed before the search began"),
             "State limit: \(report.maximumStates)"
         ] + (report.bounds.isEmpty ? [] : ["Bounded: " + list(report.bounds)])
           + (report.recovery.map { ["Searched concrete states: " + $0.reason.rawValue] } ?? [])))
@@ -80,10 +79,6 @@ enum CheckReportText {
         let model = report.model
         switch report.outcome {
         case .held:
-            if !report.standIns.isEmpty {
-                return "\(model) held, assuming each service answers as its stand-in: \(list(report.standIns)). "
-                    + "Every checked claim holds for those replies" + (report.bounds.isEmpty ? "." : ", within the bound.")
-            }
             guard report.bounds.isEmpty else {
                 return "\(model) held, bounded: \(list(report.bounds)). Every checked claim holds within the bound."
             }

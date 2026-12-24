@@ -339,8 +339,9 @@ struct ModelReader {
                     continue
                 } else if member.decl.is(EnumDeclSyntax.self) || member.decl.is(StructDeclSyntax.self) || member.decl.is(TypeAliasDeclSyntax.self) {
                     continue
-                } else if member.decl.is(ProtocolDeclSyntax.self) {
-                    // What a `@Service` property can be asked, its stand-in's too: a type, which holds no state.
+                } else if let declared = member.decl.as(ProtocolDeclSyntax.self),
+                          Gate.ServiceProperty.all(in: declaration).contains(where: { $0.requirement == declared.name.text }) {
+                    // What a `@Service` property can be asked: its calls become steps of the process.
                     continue
                 } else {
                     throw expressions.refuse(member.decl, "This kind of member is not accepted by the new reader yet.")
@@ -540,13 +541,6 @@ struct ModelReader {
             let (name, field, member, node, queues) = (declared.name, declared.field, declared.member, declared.node, declared.queues)
             do throws(Refusal) {
                 var held = Held(name: name, field: field, member: member, helperBase: helpers.count, queues: queues)
-                held.standIn = Gate.StandIn.isStandIn(node)
-                if held.standIn, !member.model.processes.isEmpty || member.outputs != nil
-                    || member.inputs.cases.count > member.authored {
-                    // In the app the gateway answers, and the stand-in must not act on its own.
-                    throw Refusal(message: "`\(member.model.name.swift)` stands in for a service, so it may only answer requests: "
-                        + "give it no `@Process`, no outputs and no linked members.", span: expressions.span(node))
-                }
                 held.bindings = bindings[String(name.drop(while: { $0 == "$" }))] ?? [:]
                 if declared.copies {
                     // What the member's code reads as its own state is the copy under this id, for each id the

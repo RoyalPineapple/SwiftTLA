@@ -841,7 +841,6 @@ extension SwiftBackend {
                                 inPlace: Set<String>, linked: Set<String>, copies: Set<String>, wired: Bool) -> String {
         guard !wired, linked.isEmpty, copies.isEmpty, system.own?.hasProcess != true, !system.members.isEmpty else { return "" }
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
-        func place(_ handle: String) -> String { system.members.first { $0.handle == handle }?.place ?? handle }
         let ownRole = WiredSystemSyntax.ownRole
         let own = system.passthroughs.filter { $0.memberHandle == ownRole }.map { passthrough in
             "case .\(name(WiredSystemSyntax.inputCaseName(passthrough.publicName)))(let _own): return _own"
@@ -853,7 +852,7 @@ extension SwiftBackend {
             "case .\(name(action)): try perform(_action, moving: movedChecks(of: _action).count, on: &_model)\nreturn true"
         } + (actions.allSatisfy(inPlace.contains) ? [] : ["default: return false"])
         let turns = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
-            "case \(position): return try \(member.machine)._authoredTurn(_number, on: &_model.\(name(place(member.handle))))"
+            "case \(position): return try \(member.machine)._authoredTurn(_number, on: &_model.\(name(member.handle)))"
         }
         return """
             @_documentation(visibility: internal)
@@ -895,7 +894,7 @@ extension SwiftBackend {
         let first = system.own == nil ? 0 : 1
         let owned = system.members.enumerated().filter { !$0.element.isLinked && !$0.element.isCopies }
         let take = owned.map { offset, member in
-            "case \(first + offset): return try \(member.typeName).Machine._authoredTurn(_place.turn, on: &self.\(name(member.place)))"
+            "case \(first + offset): return try \(member.typeName).Machine._authoredTurn(_place.turn, on: &self.\(name(member.handle)))"
         }
         let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))

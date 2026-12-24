@@ -194,7 +194,7 @@ private struct Pass {
                 continue
             }
             // `@Service` gives the property only a getter, which the model never runs.
-            if marked(variable.attributes, Vocabulary.service) || Gate.StandIn.isStandIn(variable) {
+            if marked(variable.attributes, Vocabulary.service) {
                 continue
             }
             // A computed property with a setter changes state just as a stored `var` does.

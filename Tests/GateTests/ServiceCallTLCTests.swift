@@ -15,9 +15,6 @@ extension CheckedOutputTLCTests {
             ("FailingPayment", "ServiceThrowsFixtures.swift", 12, 16),
             ("FailingRefund", "ServiceThrowsFixtures.swift", 43, 78),
             ("LibraryVisit", "ServiceCallFixtures.swift", 7, 10),
-            // A hand count, which this test holds TLC to: the stand-in's number 0 to 3, the last number taken equal to
-            // it, and the list last looked at, 17 states; each takes both actions, 34 steps.
-            ("TicketDesk", "ServiceCallFixtures.swift", 17, 34),
         ]
         for (name, fileName, states, edges) in expected {
             let file = folder.appendingPathComponent(fileName)
