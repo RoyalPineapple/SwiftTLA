@@ -285,8 +285,7 @@ package func nativeComparisonDescription(_ report: NativeValidationReport) -> St
         // state as well as with another turned-away one: every pair of the two counts together.
         let count = report.states
         let excluded = report.excludedFingerprints ?? 0
-        let n = Double(count + excluded)
-        let estimate = String(format: "%.1e", -expm1(-n * (n - 1) / 0x1p65))
+        let estimate = String(format: "%.1e", NativeStateComparison.fingerprintCollisionEstimate(storedIdentities: count + excluded))
         let sample = excluded == 0 ? "\(count) retained identities"
             : "\(count) retained identities and \(excluded) excluded-state fingerprints"
         return "identity=\(identity) comparison=fingerprint64 fingerprint-collision-estimate=\(estimate) "

@@ -198,6 +198,11 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     public internal(set) var swappedSearches: [SwappedSearch]?
     /// Why the check searched without swaps although the compiler proved some values interchangeable.
     public internal(set) var swapsUnavailable: String?
+    /// For a check whose VIEW values were compared by 64-bit fingerprints: the chance that two of the
+    /// `distinctStates` stored fingerprints are equal, assuming uniform independent hashes. A collision merges two
+    /// different VIEW values, so the result is probabilistic. Nil when the check compared VIEW values exactly or
+    /// had no VIEW.
+    public internal(set) var viewFingerprintCollisionOdds: Double?
     /// The transitions between them that the search kept. Nil when the check crashed.
     public let transitions: Int?
     /// The highest breadth-first level the search reached: 1 when only starting states were reached. Nil when the
