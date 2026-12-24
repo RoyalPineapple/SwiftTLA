@@ -123,8 +123,9 @@ struct UnpromisedLock {
     @AlwaysEventually var locksAgain: Bool { locked }
 }
 
-/// A reply type whose `allCases` lists only `.yes`, written in an extension the gate cannot see from the model. A check
-/// tries only `.yes`, so a gateway that answers `.no` would take the model where no check went: the actor stops.
+/// A reply type whose `allCases` lists only `.yes`, written in an extension. Where the SwiftTLAGate plugin runs, the
+/// build refuses it at the extension; the macro sees only the model, and this target has no gate. A check would try only
+/// `.yes`, so a gateway that answers `.no` would take the model where no check went: the actor stops.
 @TLAModel
 struct NarrowedReply {
     protocol Oracle: Sendable {
