@@ -210,7 +210,8 @@ struct ModelReader {
                             }
                             let source = binding.initializer?.value ?? assigned.map(ExprSyntax.init)
                             if source == nil, role.isLinked, let type = binding.typeAnnotation?.type.trimmedDescription {
-                                guard role.bound == nil, members[type] != nil else {
+                                // Read alone, the model cannot see the linked model's declaration: its holder checks it.
+                                guard role.bound == nil, members[type] != nil || declarationOnly else {
                                     throw expressions.refuse(variable, "A required link names a linked model. Set capacity on its owner.")
                                 }
                                 requirements[name] = type

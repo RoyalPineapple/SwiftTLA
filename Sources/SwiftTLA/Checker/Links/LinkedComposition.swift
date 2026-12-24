@@ -174,6 +174,8 @@ struct LinkedComposition {
     var members: [LinkedMember]
     /// The top model's inputs, as the checker tries them in every state.
     let inputs: [AnyHashable]
+    /// Every call site that awaits an answer, numbered as the routes of the system's return addresses.
+    var callers: [LinkedCaller] = []
 
     init(members: [LinkedMember], inputs: [AnyHashable]) {
         self.members = members

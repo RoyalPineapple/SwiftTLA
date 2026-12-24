@@ -52,11 +52,22 @@ public protocol _LinkedModel: Sendable {
     /// does not look: the composer explores no input while a turn of the model can run, and an actor runs a turn
     /// before it delivers.
     static var _inputsWaitForIdle: Bool { get }
+    /// Takes `input` in place as a request a caller awaits: the answer, or nil when `#when` refused it before any
+    /// write, and nothing was written. The answer goes back to the caller through the model's outbox, which counts it
+    /// as one more message on port 0.
+    mutating func _answer(_ input: _Input) -> TransitionEffectObservation?
 }
 
 extension _LinkedModel {
     /// A model takes its inputs between any of its turns unless it says otherwise.
     @inlinable public static var _inputsWaitForIdle: Bool { false }
+
+    // swiftlint:disable unavailable_function
+    /// A model whose actions return nothing is never awaited: the gate refuses `await` on such an action.
+    public mutating func _answer(_: _Input) -> TransitionEffectObservation? {
+        preconditionFailure("Only an action that returns a value is awaited.")
+    }
+    // swiftlint:enable unavailable_function
 
     /// The value's turns now, in reading order, as a list.
     @inlinable public var _turnList: [_Turn] {

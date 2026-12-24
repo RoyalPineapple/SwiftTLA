@@ -58,6 +58,10 @@ package struct LinkedSendCount {
             }
         }
 
+        static func += (left: inout Self, right: Self) {
+            left = left + right
+        }
+
         static func larger(_ left: Self, _ right: Self) -> Self {
             switch (left, right) {
             case (.known(let left), .known(let right)): .known(max(left, right))

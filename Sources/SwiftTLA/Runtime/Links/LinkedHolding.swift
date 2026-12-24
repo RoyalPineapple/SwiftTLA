@@ -14,6 +14,9 @@ public enum _LinkedHolding {
         public let role: String
         let message: TransitionEffectObservation
 
+        /// Where the answer goes, when the model's process awaits one: nil for a plain send.
+        public var address: LinkedReturnAddress? { message.address }
+
         /// The member's action the message carries.
         public func action<Action>(as _: Action.Type) -> Action {
             guard let action = try? LinkedDoorSend.action(message, as: Action.self) else {

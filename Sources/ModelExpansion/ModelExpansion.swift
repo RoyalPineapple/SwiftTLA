@@ -673,7 +673,7 @@ extension ModelExpansion {
             if let system, let own = system.own {
                 // The own machine loads its state and settings for its turns and its input domains. The members it
                 // does not hold keep stand-ins until the system loads the whole model.
-                let loading = loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)),
+                let loading = loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.gateView)),
                                                  members: system.members)
                 extensions.append(try loadingExtension(of: type, members: [loading]))
             }
@@ -805,6 +805,7 @@ extension ModelExpansion {
             }
             """,
             "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}",
+            answerSource(of: model, inputs: Set(inputs.map(\.name.unescapedSwift))),
             // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
             "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
         ] + (says ? [
@@ -819,6 +820,37 @@ extension ModelExpansion {
             "public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {}",
             "public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}"
         ])
+    }
+
+    /// `_answer`: an action that returns a value, which a caller awaits, called once on the struct in place, with its
+    /// result as the answer. Every refusal comes before the action's first write, so a refused one wrote nothing.
+    private static func answerSource(of model: some DeclGroupSyntax, inputs: Set<String>) -> String {
+        let answering = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { method in
+            method.signature.returnClause != nil && inputs.contains(method.name.text)
+                && method.attributes.contains { $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Action" }
+        }
+        guard !answering.isEmpty else { return "" }
+        let cases = answering.map { method in
+            let parameters = method.signature.parameterClause.parameters
+            let values = parameters.indices.map { "_\(parameters.distance(from: parameters.startIndex, to: $0))" }
+            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
+            let arguments = zip(parameters, values).map { parameter, value in
+                parameter.firstName.text == "_" ? value : "\(parameter.firstName.text): \(value)"
+            }
+            let name = method.name.text
+            return """
+                case .`\(name)`\(pattern):
+                    return try? SwiftTLA._linkedResult(self.`\(name)`(\(
+                        arguments.joined(separator: ", "))), operation: Machine._LinkedOperation_\(name))
+                """
+        }
+        return """
+            public mutating func _answer(_ _input: _Input) -> SwiftTLA.TransitionEffectObservation? {
+                switch _input {
+                \((cases + (answering.count < inputs.count ? ["default: return nil"] : [])).joined(separator: "\n"))
+                }
+            }
+            """
     }
 
     /// Whether the model declares its own `@Outputs` enum.

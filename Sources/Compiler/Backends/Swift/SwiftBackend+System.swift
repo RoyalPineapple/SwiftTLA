@@ -1,4 +1,5 @@
 import enum SwiftTLACheckedModel.LinkedWire
+import enum SwiftTLAGateCore.Gate
 import struct SwiftTLACheckedModel.Model
 import SwiftSyntax
 import SwiftTLA
@@ -923,12 +924,18 @@ extension SwiftBackend {
     /// the struct's values, and each owned member's state under its role. A member the composer cannot read is never composed
     /// (`_LinkWiring.owned`).
     static func ownedFormal(_ system: WiredSystemSyntax.System) -> String {
-        let position = (system.own?.hasProcess == true ? system.own.flatMap { WiredSystemSyntax.positionName(of: $0.view) } : nil)
+        let position = (system.own?.hasProcess == true ? system.own.flatMap { WiredSystemSyntax.positionName(of: $0.gateView) } : nil)
             .map { ", position: " + String(reflecting: $0) } ?? ""
+        // The values its process keeps are the export's variables of the same names; one that may be missing is `None`.
+        let formal = system.own?.hasProcess == true ? system.own.flatMap { Gate.check(declaration: $0.gateView).model } : nil
+        let locals = (formal?.processes.first?.plan?.locals ?? []).map { local in
+            "\(String(reflecting: local.storageName)): \(local.storedAsArray || formal?.fields[local.field.index].type.isOptional == true)"
+        }
+        let kept = locals.isEmpty ? "" : ", locals: [\(locals.joined(separator: ", "))]"
         let members = system.members.filter { !$0.isLinked }.map { member in
             "SwiftTLA._LinkedFormal.owned(self.`\(member.handle)`, role: \(String(reflecting: member.handle)), in: &_formal)"
         }
-        let own = "SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot)\(position))"
+        let own = "SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot)\(position)\(kept))"
         return """
             let _machine = OwnMachine._heldMachine(self)
             \(members.isEmpty ? "return " + own : "var _formal = " + own)
@@ -1104,6 +1111,9 @@ extension SwiftBackend {
         }
         let methods = methodsByName
         let nothing = slots(Array(repeating: .known(0), count: links.count + 1))
+        // The turns of its process that await an answer on a link: the call site is the turn's number in the plan.
+        let plan = own.hasProcess ? Gate.check(declaration: own.gateView).model?.processes.first?.plan : nil
+        let awaits = (plan?.turns ?? []).enumerated().compactMap { turn in turn.element.call.map { (site: turn.offset, role: $0.role) } }
         var inputCases: [String] = []
         // The author names the `@Outputs` enum; `_Outputs.Output` is it, whatever its name.
         var saidCases = says ? ["case _output(_Outputs.Output)"] : []
@@ -1122,9 +1132,21 @@ extension SwiftBackend {
         for member in links {
             let role = name(member.handle), type = member.typeName
             saidCases.append("case \(role)(\(type).Machine.Action)")
-            takes.append("case \(String(reflecting: member.handle)): "
-                + "_swiftTLALinkSaid.append(.\(role)(_message.action(as: \(type).Machine.Action.self)))")
-            let carries = "carries: { if case .\(role)(let _action) = $0 { _action } else { nil } }"
+            var carries = "carries: { if case .\(role)(let _action) = $0 { _action } else { nil } }"
+            if awaits.contains(where: { $0.role == member.handle }) {
+                // What its process awaits on the link carries where the answer goes back to.
+                let asked = name("_ask_" + member.handle)
+                saidCases.append("case \(asked)(\(type).Machine.Action, SwiftTLA.LinkedReturnAddress)")
+                takes.append("""
+                    case \(String(reflecting: member.handle)):
+                        let _action = _message.action(as: \(type).Machine.Action.self)
+                        _swiftTLALinkSaid.append(_message.address.map { .\(asked)(_action, $0) } ?? .\(role)(_action))
+                    """)
+                carries += ", asks: { if case .\(asked)(let _action, let _address) = $0 { (_action, _address) } else { nil } }"
+            } else {
+                takes.append("case \(String(reflecting: member.handle)): "
+                    + "_swiftTLALinkSaid.append(.\(role)(_message.action(as: \(type).Machine.Action.self)))")
+            }
             // A link its holder gives it: what it sends goes to that member, whose outputs go to their own holder.
             guard !member.requiresLink else {
                 wiring.append("_wiring.given(role: \(String(reflecting: member.handle)), to: \(type).self, \(carries))")
@@ -1152,13 +1174,33 @@ extension SwiftBackend {
         let mostAnyTurn = turnMethods.compactMap { $0.flatMap { methods[$0] } }.map(count.most(in:))
             .reduce(into: Array(repeating: .known(0), count: links.count + 1)) { $0 = LinkedSendCount.larger($0, $1) }
         let turnSends = turnMethods.enumerated().map { turn in
-            "case \(turn.offset + 1): \(slots(turn.element.flatMap { methods[$0] }.map(count.most(in:)) ?? mostAnyTurn))"
+            var most = turn.element.flatMap { methods[$0] }.map(count.most(in:)) ?? mostAnyTurn
+            // A turn that awaits an answer sends its request on the link.
+            if let call = plan?.turns.indices.contains(turn.offset) == true ? plan?.turns[turn.offset].call : nil,
+               let port = links.firstIndex(where: { $0.handle == call.role }) {
+                most[port + 1] += .known(1)
+            }
+            return "case \(turn.offset + 1): \(slots(most))"
         }
         let turnNames = turnMethods.enumerated().map { "case \($0.offset + 1): \(String(reflecting: $0.element ?? "\($0.offset + 1)"))" }
         // With owned members, a turn is the own process's or an owned member's (`ownedTurnMembers`).
         let ownedTurns = owned.isEmpty ? nil : ownedTurnMembers(owned, system: system, hasTurns: hasTurns, count: count,
                                                                   nothing: nothing, slots: slots, turnSends: turnSends,
                                                                   turnNames: turnNames)
+        if !awaits.isEmpty {
+            // The answer its process waits for moves the process on, on its own machine loaded from the struct.
+            inputCases.append("case _answer(SwiftTLA.TransitionEffectObservation, SwiftTLA.LinkedReturnAddress)")
+            applies.append("""
+                case ._answer(let _reply, let _address):
+                    guard let _next = try? OwnMachine._heldMachine(self)._systemReceiving(_reply, address: _address)._systemModel()
+                    else { return false }
+                    self = _next
+                    return true
+                """)
+            formals.append("case ._answer(let _reply, _): (try? _reply.formalValue) ?? SwiftTLA.TLAValue.tuple([])")
+            names.append("case ._answer(let _reply, _): \"_answer_\\(_reply)\"")
+            wiring.insert("_wiring.awaits(sites: \(awaits.map(\.site)))", at: 0)
+        }
         let record = """
             for _message in _sent {
                 switch _message.role {
@@ -1206,7 +1248,10 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {}
             """)
-        let ports = (says ? ["case ._output: 0"] : []) + links.enumerated().map { "case .\(name($0.element.handle)): \($0.offset + 1)" }
+        let ports = (says ? ["case ._output: 0"] : []) + links.enumerated().map { link in
+            let asked = awaits.contains { $0.role == link.element.handle } ? ", .\(name("_ask_" + link.element.handle))" : ""
+            return "case .\(name(link.element.handle))\(asked): \(link.offset + 1)"
+        }
         let said = says ? """
             public var _said: [_Said] {
                 get { _swiftTLAOutputs._said.map(_Said._output) + _swiftTLALinkSaid }
@@ -1307,6 +1352,11 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public static func _linkedInput(_ _action: Machine.Action) -> _Input { ._action(_action) }
+            \(awaits.isEmpty ? "" : """
+            @_documentation(visibility: internal)
+            public static func _linkedAnswered(_ _reply: SwiftTLA.TransitionEffectObservation, to _address: SwiftTLA.LinkedReturnAddress)
+                -> _Input? { ._answer(_reply, _address) }
+            """)
             \(outputs)
             """
     }
