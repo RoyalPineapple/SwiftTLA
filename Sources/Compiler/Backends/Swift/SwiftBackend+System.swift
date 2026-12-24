@@ -33,7 +33,14 @@ extension SwiftBackend {
     ) throws -> [DeclSyntax] {
         let queries = SystemQueries(system, host: host, model: model, own: own)
         let calls = own?.calledOperations ?? [:]
-        let inPlace = own?.surface.authoredStruct?.inPlaceSteps ?? []
+        // An own action that asks `isEnabled` gets its answer from the machine for now: a holder's struct has no
+        // in-place answer yet.
+        let asking = own.map { own in
+            Set(own.methods.compactMap { id, method in
+                own.program.behavior.enabledActionDependencies[id]?.isEmpty == false ? method.name : nil
+            })
+        } ?? []
+        let inPlace = (own?.surface.authoredStruct?.inPlaceSteps ?? []).subtracting(asking)
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls, inPlace: inPlace)
             + linkedModelSource(system, host: host.name.text, inPlace: inPlace)
             + linkedHolderSource(system, host: host, own: own)

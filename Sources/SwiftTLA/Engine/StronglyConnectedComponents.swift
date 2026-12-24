@@ -466,7 +466,7 @@ package struct StronglyConnectedComponents {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1430,7 +1430,8 @@ package struct StronglyConnectedComponents {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2169,7 +2170,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("b4e62cb4f4779945bfa699f45abc30cd55ac5abb015477779363d9be73f3a3da", _build, [])
+        return ("02a57bfd7bc72582e4656ad5be96f444256d92267a55c5bd7a86202c88981a89", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

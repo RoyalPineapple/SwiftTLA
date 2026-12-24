@@ -672,7 +672,7 @@ package struct TemporalPolicy {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -2232,7 +2232,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("2951f86950e54010aa0215da67182564e143c71f70137702767c66bb418090b2", _build, [])
+        return ("b6fee97d108ce8fcc7c309da387f9b94939aca67e2b139567529f4ebc5c6dc08", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

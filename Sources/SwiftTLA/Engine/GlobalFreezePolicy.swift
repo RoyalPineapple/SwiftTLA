@@ -188,7 +188,7 @@ package struct GlobalFreezePolicy {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1171,7 +1171,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("2431e309dc7ffb95edcc25a7604d515caead209d8e85824ac94ed676fb884db4", _build, [])
+        return ("af840148017c899573ae546f315200b374061cf803a310d96e907322ab90fc3c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -107,8 +107,9 @@ struct GeneratorDriverAgreementTests {
             let context = BasicMacroExpansionContext()
             let generated = try MacroExpansionHost.expandEngineModel(file, in: context)
             #expect(context.diagnostics.isEmpty)
-            // Exactly one use to guard a sent action and one to enumerate action candidates.
-            #expect(generated.components(separatedBy: expected).count == 3)
+            // Exactly one use to guard a sent action, one to guard it in place (`_admits`) and one to enumerate action
+            // candidates.
+            #expect(generated.components(separatedBy: expected).count == 4)
             #expect(generated.contains("SwiftTLA._authoredDomain(Signal.allCases)"))
             #expect(generated.contains("SwiftTLA._authoredDomain(Set(Signal.allCases))"))
             expansions.append(generated)

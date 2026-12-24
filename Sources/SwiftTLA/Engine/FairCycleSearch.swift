@@ -636,7 +636,7 @@ package struct FairCycleSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1796,7 +1796,8 @@ package struct FairCycleSearch {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2754,7 +2755,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("0b02a184429b01cae65ed273409b0d726f78bf2ccaa1ad356fec9da522a2fdde", _build, [])
+        return ("2959be6658f04ff8d08e6257eee1ee2c950ef057b4a80f69f3f45dad73d3f4b5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

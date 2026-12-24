@@ -654,7 +654,7 @@ package struct RefinementSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -2583,7 +2583,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("c167cc00d62e01f54fb398c5a1e50d9521399d700a653f90255f6e2a79b1d7a9", _build, [])
+        return ("a6a0ecb425501d554268cc2d482942d0c929da1e19c8eb3e3cd292995f638295", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

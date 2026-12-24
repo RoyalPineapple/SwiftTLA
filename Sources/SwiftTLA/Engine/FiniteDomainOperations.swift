@@ -413,7 +413,7 @@ package struct FiniteDomainOperations {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1768,7 +1768,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("380d868062b254db0ff95272f9154e0b2090d014e127c783b6d4ed8aeb9efab5", _build, [])
+        return ("547a519d23ad5657b10ea4529480932e635f5dae38d6dc649caa37bc6589f9ba", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

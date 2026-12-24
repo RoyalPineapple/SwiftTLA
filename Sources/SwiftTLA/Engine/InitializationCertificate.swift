@@ -343,7 +343,7 @@ package struct InitializationCertificate {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1248,7 +1248,8 @@ package struct InitializationCertificate {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -1948,7 +1949,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("a05c5061e11e16cfc53b4907bd057cc5d161087d8ca3e0f46a70538a2b0ed111", _build, [])
+        return ("eaa90b7d4f825ecf9dad89a1784c9044b715c2a28b4d09d7108f748914ae3204", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

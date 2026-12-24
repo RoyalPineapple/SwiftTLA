@@ -994,7 +994,19 @@ struct ProcessReader {
             guard let body else { continue }
             // A turn keeps the step rule: every refusal comes before its first write (`StmtReader.lateWhen`).
             var progress = StmtReader.Progress()
-            if let late = StmtReader.lateWhen(body, &progress, choices: false) { throw late }
+            // A turn that reads a service's answer holds that answer as it starts: the app keeps the answer until a
+            // turn takes it, so a turn that said no would say no to the same answer on every try, where the check
+            // would try the other answers. Past the turn's own position test, reading the answer counts as a write.
+            let answers = Set(shape.sites.compactMap { $0.service ? $0.local.map { kept($0).field.index } : nil })
+            let readsAnswer = !answers.isEmpty && body.contains { statement in
+                statement.expressions.contains { !$0.readFields.isDisjoint(with: answers) }
+            }
+            let leading = readsAnswer ? body.prefix { if case .when = $0 { true } else { false } }.count : 0
+            if let late = StmtReader.lateWhen(Array(body.prefix(leading)), &progress, choices: false) { throw late }
+            progress.assigned = progress.assigned || readsAnswer
+            if let late = StmtReader.lateWhen(Array(body.dropFirst(leading)), &progress, choices: false) {
+                throw readsAnswer ? Refusal(message: StmtReader.refusalAfterAnswer, span: late.span) : late
+            }
             // The machine checks the sites read from syntax; the export checks the resolved statements. Both ask
             // `Gate.runsAsStatement` and `Gate.Assertion`. A turn the sites refuse is reported by the authoring pass.
             guard sites.refused != nil || Set(body.flatMap(\.assertionSites)) == sites.assertions else {

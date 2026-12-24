@@ -317,7 +317,7 @@ package struct ChoiceEnumeration {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1490,7 +1490,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("a959554f81186288a30184b6030fe27f5793f998c9db198a955383da51bd8b9d", _build, [])
+        return ("2a6e0be1855b7c9c0a69f84054b8b9089374adf7c48b792a719052903f517c2b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

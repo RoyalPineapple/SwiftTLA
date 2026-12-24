@@ -223,7 +223,7 @@ package struct LinkedPartition {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1472,7 +1472,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("47fd51e249bdb6cae7727596a9ae6c30df520e233e574ecd1581ee13f11377f2", _build, [])
+        return ("ccc979558a7b52c2c51af0e0730c014de3dcea65433249e2ae1ea67e2230c760", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

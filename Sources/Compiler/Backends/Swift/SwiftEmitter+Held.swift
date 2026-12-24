@@ -98,8 +98,13 @@ extension SwiftEmitter {
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
             let admits = values.isEmpty ? "" : "guard _admits(_input, on: _model) else { return false }\n"
-            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n" + admits
-                + "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))\nreturn true\n}"
+            var step = "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))"
+            // It asks before its first write (`inPlaceSteps`), so the struct it asks about holds the state it started in.
+            if asksEnabledness(action.compiledAction) {
+                step = "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: Action, _start: \(model.typeName)) in "
+                    + "try _heldMachine(_start).isEnabled(_action) }) { \(step) }"
+            }
+            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n" + admits + "\(step)\nreturn true\n}"
         }
     }
 

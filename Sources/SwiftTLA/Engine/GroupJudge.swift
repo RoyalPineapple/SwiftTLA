@@ -223,7 +223,7 @@ struct GroupJudge {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1114,7 +1114,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("d5becb0113c26926f011a80776bf6ad2ab2672448065636f887a88391ee5420c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("30a9d36c4dc965da451540d431d4070b11053f398ccac61eddd8f7b62adc0acc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

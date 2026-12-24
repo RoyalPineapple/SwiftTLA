@@ -28,8 +28,36 @@ extension Gate {
                 guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
                 return Array(body.dropFirst())
             }
+            // A step in place answers `isEnabled` from the struct itself, which holds the state the step started from
+            // only until the step's first write.
+            let queries = Model.helperQueries(model.helpers)
+            func asks(_ expression: Expr) -> Bool {
+                !expression.queriedActions.isEmpty
+                    || expression.calledHelpers.contains { queries.indices.contains($0) && !queries[$0].isEmpty }
+            }
+            func asksBeforeWriting(_ body: [Stmt], _ written: inout Bool) -> Bool {
+                for statement in body {
+                    guard case .branch(let test, let then, let otherwise, _) = statement else {
+                        if written, statement.expressions.contains(where: asks) { return false }
+                        switch statement {
+                        case .assign, .send: written = true
+                        case .when, .assertion, .local, .pick, .branch: break
+                        }
+                        continue
+                    }
+                    if written, asks(test) { return false }
+                    var inThen = written
+                    var inElse = written
+                    guard asksBeforeWriting(then, &inThen), asksBeforeWriting(otherwise, &inElse) else { return false }
+                    written = inThen || inElse
+                }
+                return true
+            }
             return Set(methods.compactMap { name, actions in
-                actions.allSatisfy { StmtReader.canRunInPlace(authored($0.body)) } ? name : nil
+                actions.allSatisfy { action in
+                    var written = false
+                    return StmtReader.canRunInPlace(authored(action.body)) && asksBeforeWriting(authored(action.body), &written)
+                } ? name : nil
             })
         }
 
