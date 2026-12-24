@@ -246,9 +246,12 @@ extension SwiftEmitter {
         // template, so its own position can be stale.
         let authoredTurn = try authoredTurnSource()
         let moved = try storesPositionFromStruct() ? counter(of: 0)?.id : nil
+        // So are the process's kept values, which the struct stores beside its position (`keptFields`).
+        let kept = keptFields() ?? []
         let stored = hidden.map { field in
             ", \(variable(field.id)): " + (field.id == slot?.id ? "[]"
-                : field.id == moved ? "Self._authoredLocation(_model._swiftTLAPosition)" : "_execution.\(variable(field.id))")
+                : field.id == moved ? "Self._authoredLocation(_model._swiftTLAPosition)"
+                : kept.first(where: { $0.variable == field.id }).map { "_model.\($0.property)" } ?? "_execution.\(variable(field.id))")
         }.joined()
         // A step of an own action of a model holding this one runs on this model's struct and stores it back. A model
         // with effects marks its requests with `_swiftTLARequester`, which its `effects` member passes on.
@@ -1530,12 +1533,12 @@ extension SwiftEmitter {
                 : "Self._authoredPosition\(suffix)(\(slot))"))
         }
         let load = authoredLoad(model.surface.typeName, arguments: arguments, defaultsChoose: authored.defaultsChoose)
-        let body: String
+        // The struct keeps the process's kept values beside its position (`keptFields`).
+        var setting = (keptFields() ?? []).map { "model.\($0.property) = state.\(variable($0.variable))" }
         if model.effectsType != nil, let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
-            body = "var model = \(load)\nmodel._swiftTLAArriving = state.\(variable(slot.id))\nreturn model"
-        } else {
-            body = "return \(load)"
+            setting.append("model._swiftTLAArriving = state.\(variable(slot.id))")
         }
+        let body = setting.isEmpty ? "return \(load)" : "var model = \(load)\n\(setting.joined(separator: "\n"))\nreturn model"
         return """
         private static func _authoredModel(_ state: Snapshot\(configurationParameters)) throws -> \(model.surface.typeName) {
             \(body)
