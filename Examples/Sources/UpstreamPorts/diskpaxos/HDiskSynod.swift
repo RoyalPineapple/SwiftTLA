@@ -88,7 +88,7 @@ package struct HDiskSynodModel {
     func hasRead(_ p: Int, _ d: Int, _ q: Int) -> Bool { blocksRead[p][d].contains { read in read.proc == q } }
 
     func allBlocksRead(_ p: Int) -> Set<DiskBlock> {
-        Set(disks.flatMap { d in blocksRead[p][d].map { read in read.block } })
+        Set(disks.flatMap { d in Set(blocksRead[p][d].map { read in read.block }) })
     }
 
     private mutating func initializePhase(_ p: Int) {
@@ -98,7 +98,8 @@ package struct HDiskSynodModel {
 
     /// HNext's history: the first output becomes `chosen`, and every input joins `allInput`.
     private mutating func recordHistory() {
-        if chosen == Value.notAnInput, processes.contains(where: { p in output[p] != Value.notAnInput }) {
+        let decided = processes.contains { p in output[p] != Value.notAnInput }
+        if chosen == Value.notAnInput && decided {
             chosen = output[#choose(from: processes) { p in output[p] != Value.notAnInput }]
         }
         allInput.formUnion(Set(processes.map { p in input[p] }))
@@ -199,10 +200,13 @@ package struct HDiskSynodModel {
 
     var majoritySets: Set<Set<Int>> { Set.all(subsetsOf: disks).filter { d in isMajority(d) } }
 
+    /// The blocks of `p` that process `q` read from any disk.
+    func readBlocks(by q: Int, of p: Int) -> Set<DiskBlock> {
+        Set(disks.flatMap { d in Set(blocksRead[q][d].filter { entry in entry.proc == p }.map { entry in entry.block }) })
+    }
+
     func blocksOf(_ p: Int) -> Set<DiskBlock> {
-        let read = Set(processes.flatMap { q in
-            disks.flatMap { d in blocksRead[q][d].filter { entry in entry.proc == p }.map { entry in entry.block } }
-        })
+        let read = Set(processes.flatMap { q in readBlocks(by: q, of: p) })
         return Set(disks.map { d in disk[d][p] }).union([dblock[p]]).union(read)
     }
 
