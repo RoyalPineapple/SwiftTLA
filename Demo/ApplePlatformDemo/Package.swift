@@ -1,16 +1,20 @@
 // swift-tools-version: 5.9
 
 import CompilerPluginSupport
-import Foundation
 import PackageDescription
 
-// SwiftPM executables need an embedded usage description when macOS asks for access.
-func privacyInfo(_ directory: String) -> [LinkerSetting] {
-    let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .appendingPathComponent("Resources/\(directory)/Info.plist").path
-    return [.unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT",
-                          "-Xlinker", "__info_plist", "-Xlinker", path])]
-}
+// The demo models and their checks. Everything here builds and is tested on Linux as well as macOS.
+// The apps, and the code that talks to Apple's frameworks, are in ../MacApps.
+//
+// Two SwiftUI views stay beside the models they show, because those models are internal to their module.
+// They are compiled only where SwiftUI exists.
+#if os(Linux) || os(Windows)
+let accessoryResetViews = ["AccessoryResetDemoView.swift"]
+let ticketBookingViews = ["TicketOfficeView.swift"]
+#else
+let accessoryResetViews: [String] = []
+let ticketBookingViews: [String] = []
+#endif
 
 let package = Package(
     name: "ApplePlatformDemo",
@@ -21,14 +25,7 @@ let package = Package(
         .library(name: "AVPipeline", targets: ["AVPipeline"]),
         .library(name: "TicketBooking", targets: ["TicketBooking"]),
         .library(name: "MergeAlgorithm", targets: ["MergeAlgorithm"]),
-        .library(name: "SortAlgorithms", targets: ["SortAlgorithms"]),
-        .executable(name: "accessory-reset-demo", targets: ["AccessoryResetDemo"]),
-        .executable(name: "bluetooth-demo", targets: ["BluetoothDemo"]),
-        .executable(name: "bluetooth-cli", targets: ["BluetoothCLI"]),
-        .executable(name: "av-pipeline-demo", targets: ["AVPipelineDemo"]),
-        .executable(name: "ticket-office-demo", targets: ["TicketOfficeDemo"]),
-        .executable(name: "sorted-merge-demo", targets: ["SortedMergeDemo"]),
-        .executable(name: "sort-visualizer", targets: ["SortVisualizer"])
+        .library(name: "SortAlgorithms", targets: ["SortAlgorithms"])
     ],
     dependencies: [
         .package(name: "SwiftTLA", path: "../.."),
@@ -53,6 +50,7 @@ let package = Package(
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
+            exclude: accessoryResetViews,
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
@@ -77,6 +75,7 @@ let package = Package(
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
+            exclude: ticketBookingViews,
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
@@ -95,43 +94,12 @@ let package = Package(
             ],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
-        .executableTarget(
-            name: "AccessoryResetDemo",
-            dependencies: ["AccessoryReset"]
-        ),
-        .executableTarget(
-            name: "SortVisualizer",
-            dependencies: ["SortAlgorithms"]
-        ),
-        .executableTarget(
-            name: "BluetoothDemo",
-            dependencies: ["Bluetooth"],
-            linkerSettings: privacyInfo("Bluetooth")
-        ),
-        .executableTarget(
-            name: "BluetoothCLI",
-            dependencies: ["Bluetooth"],
-            linkerSettings: privacyInfo("Bluetooth")
-        ),
-        .executableTarget(
-            name: "AVPipelineDemo",
-            dependencies: ["AVPipeline"],
-            linkerSettings: privacyInfo("AVPipeline")
-        ),
-        .executableTarget(
-            name: "SortedMergeDemo",
-            dependencies: ["MergeAlgorithm"]
-        ),
-        .executableTarget(
-            name: "TicketOfficeDemo",
-            dependencies: ["TicketBooking"]
-        ),
         .testTarget(
             name: "ApplePlatformDemoTests",
             dependencies: [
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
                 .product(name: "SwiftTLATesting", package: "SwiftTLA"),
-                "AccessoryReset", "Bluetooth", "AVPipeline", "AVPipelineDemo", "MergeAlgorithm", "SortVisualizer", "TicketBooking"
+                "AccessoryReset", "Bluetooth", "AVPipeline", "MergeAlgorithm", "TicketBooking"
             ]
         )
     ]
