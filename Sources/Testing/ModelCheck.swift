@@ -100,7 +100,7 @@ public func _checkModel(
     named model: String, failing: Set<String>, maximumStates: Int, location: SourceLocation,
     gateRecorded: Bool, checking: @Sendable () async -> ExitTest.Result?,
     recovering: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
-) async throws -> CheckReport {
+) async throws(CheckReportUnavailable) -> CheckReport {
     disableErrorBacktraces()
     let gateNotice: String? = gateRecorded ? nil
         : "No current SwiftTLAGate record for \(model). Add SwiftTLAGate to the target that declares the model and rebuild it."
@@ -187,7 +187,7 @@ private func signalName(_ signal: CInt) -> String {
 @_documentation(visibility: internal)
 public func _recordUnsupportedModelCheck(
     named model: String, fileID: String, filePath: String, line: Int, column: Int
-) throws -> CheckReport {
+) throws(CheckReportUnavailable) -> CheckReport {
     Issue.record(Comment(rawValue: "Model checks run on macOS and Linux test targets. \(model) was not checked here."),
                  sourceLocation: SourceLocation(fileID: fileID, filePath: filePath, line: line, column: column))
     throw CheckReportUnavailable(model: model)

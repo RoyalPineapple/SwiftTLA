@@ -79,11 +79,11 @@ struct OrderedAssignmentLoweringTests {
           arguments: [
             ("Sources/EngineModels/ExplorationControl.swift", "ExplorationControl"),
             ("Sources/EngineModels/SimulationControl.swift", "SimulationControl"),
-            ("Demo/ApplePlatformDemo/Sources/SortAlgorithms/SortModels.swift", "BubbleSort"),
-            ("Demo/ApplePlatformDemo/Sources/SortAlgorithms/SortModels.swift", "InsertionSort"),
-            ("Demo/ApplePlatformDemo/Sources/SortAlgorithms/SortModels.swift", "SelectionSort"),
-            ("Demo/ApplePlatformDemo/Sources/SortAlgorithms/SortModels.swift", "MergeSort"),
-            ("Demo/ApplePlatformDemo/Sources/MergeAlgorithm/SortedMerge.swift", "SortedMerge"),
+            ("Demo/Models/Sources/SortAlgorithms/SortModels.swift", "BubbleSort"),
+            ("Demo/Models/Sources/SortAlgorithms/SortModels.swift", "InsertionSort"),
+            ("Demo/Models/Sources/SortAlgorithms/SortModels.swift", "SelectionSort"),
+            ("Demo/Models/Sources/SortAlgorithms/SortModels.swift", "MergeSort"),
+            ("Demo/Models/Sources/MergeAlgorithm/SortedMerge.swift", "SortedMerge"),
           ])
     func productModelsAgreeWithWitness(_ path: String, _ name: String) throws {
         let root = packageRoot()

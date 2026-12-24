@@ -210,7 +210,7 @@ jobs:
           git config --global http.https://github.com/.extraheader \
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
       - name: Run the demo models' tests on Linux
-        working-directory: Demo/ApplePlatformDemo
+        working-directory: Demo/Models
         run: |
           set -euo pipefail
           swift --version

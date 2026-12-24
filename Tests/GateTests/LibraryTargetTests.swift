@@ -74,7 +74,7 @@ struct LibraryTargetTests {
 
     @Test func aDirectLibraryDependencySuppliesItsAuthoredMethods() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Demo/ApplePlatformDemo/Sources")
+            .deletingLastPathComponent().appendingPathComponent("Demo/Models/Sources")
         func source(_ name: String) throws -> (file: String, source: String) {
             let path = root.appendingPathComponent(name)
             return (path.path, try String(contentsOf: path, encoding: .utf8))

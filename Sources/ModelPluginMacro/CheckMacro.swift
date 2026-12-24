@@ -62,7 +62,7 @@ public struct CheckMacro: ExpressionMacro {
         // holds, so Swift Testing never records an issue of its own and the library records one issue for the outcome.
         // The first child writes its report on standard output; `_checkReport` makes the result discardable.
         let source = """
-            SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in
+            SwiftTLATesting._checkReport({ () async throws(SwiftTLATesting.CheckReportUnavailable) -> SwiftTLATesting.CheckReport in
                 #if os(macOS) || os(Linux)
                 return try await SwiftTLATesting._checkModel(\(site), gateRecorded: \(model)._swiftTLAGateRecorded, checking: {
                     await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {

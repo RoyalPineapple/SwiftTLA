@@ -271,7 +271,7 @@ session then hands `.stopWriter(attempt:)` to the connected handler.
 AVFoundation's callback sends `.writerFinished(attempt:)` with the original
 writer's attempt ID. The machine selects whether to discard or keep the clip.
 The file URL stays in the camera adapter. The Bluetooth example uses the same
-pattern. [Apple example apps](../Demo/ApplePlatformDemo/README.md)
+pattern. [Apple example apps](../Demo/Models/README.md)
 
 To deliver one model's outputs to another model's actions, hold both as members
 of one model and wire them: see [Checking machines together](CheckingMachinesTogether.md).
