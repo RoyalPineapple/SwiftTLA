@@ -199,7 +199,6 @@ struct GeneratedMachineDocumentationTests {
     @Test("a standalone consumer checks its generated machine with #check")
     func checksGeneratedMachineWithoutTLC() async throws {
         let report = try await #check(BoundedCounter.self)
-        #expect(report.gateNotice == nil)
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 2)
     }

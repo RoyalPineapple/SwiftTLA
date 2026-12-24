@@ -3137,6 +3137,145 @@ struct SimulationControl {
         return _all
     }
 
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = Never
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            []
+        }
+        // A model without an `@Outputs` enum says nothing.
+        set {
+        }
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`admitInitial` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`initialViolation` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`initialFailure` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`finishAdmission` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`noInitialStates` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`startTrace` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`inspectAction` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`step` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`successorViolation` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`deadlock` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`deadEnd` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`reachMaximumDepth` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`walkFailure` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`finishInconclusive` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`temporalViolation` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`finishFailure` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`reportFailure` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`continueRun` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`returnResult` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldTake(_turn, on: &self)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self)
+    }
+
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        let _machine = Machine._heldMachine(self)
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, traceCount _field0: (()) throws -> Int, maximumDepth _field1: (()) throws -> Int, phase _field2: @escaping (_Source) throws -> Phase, outcome _field3: @escaping (_Source) throws -> Outcome, result _field4: @escaping (_Source) throws -> TraceResult, eligible _field5: @escaping (_Source) throws -> Bool, tracesDone _field6: @escaping (_Source) throws -> Int, depth _field7: @escaping (_Source) throws -> Int, inspection _field8: @escaping (_Source) throws -> Inspection, rawSuccessorSeen _field9: @escaping (_Source) throws -> Bool, observedRawSinceLastStep _field10: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -3156,7 +3295,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("69e22bdf7028e8d587a23db41d661c14065760242b3aa9e4afddcd439eebc71e", _build, [])
+        return ("53d72e50f679788cfc97a49feef83bca56947a0c8eeb9fc950b50559cfb322b6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3308,4 +3447,7 @@ extension SimulationControl {
         self.`traceCount` = _swiftTLAConfiguration.`traceCount`
         self.`maximumDepth` = _swiftTLAConfiguration.`maximumDepth`
     }
+}
+
+extension SimulationControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

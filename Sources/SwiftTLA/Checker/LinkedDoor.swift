@@ -20,6 +20,10 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     let sender: Int
     var copyNumber: Int?
 
+    /// The member as it starts: the composer builds the member's own state from it.
+    @_documentation(visibility: internal)
+    public var _start: Member { member }
+
     @_documentation(visibility: internal)
     public init(_ member: Member, role: String, sender: Int = 1) {
         instance = member

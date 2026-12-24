@@ -7,7 +7,7 @@ import Testing
 struct RetiredCallerTLCTests {
     static func read() throws -> Model {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("TestingTests")
+            .appendingPathComponent("CheckFixtures")
         let fixture = folder.appendingPathComponent("RetiredCallerFixtures.swift")
         let services = try String(contentsOf: folder.appendingPathComponent("DirectedCallsFixtures.swift"), encoding: .utf8)
         let source = services + "\n" + (try String(contentsOf: fixture, encoding: .utf8))
