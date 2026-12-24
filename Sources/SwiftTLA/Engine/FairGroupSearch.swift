@@ -343,20 +343,15 @@ struct FairGroupSearch {
 
     var _swiftTLAOutputs = OutputRequests._ModelBinding()
 
-    /// What the move into this state said, in order. Only the checker knows it: read it in an @Invariant.
+    @available(*, unavailable, message: "A model with members keeps no outputs in its state, so a claim cannot read them.")
     var lastOutputs: [Output] {
-        guard let _arriving = _swiftTLAArriving else {
-            preconditionFailure("`lastOutputs` is what the move into this state said. Read it only in an @Invariant.")
-        }
-        return _arriving.map {
-            try! OutputRequests._output($0)
-        }
+        []
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
     /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the `@Outputs` method that took each output by it.
+    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
     private static func _swiftTLAMembersMakeNoServiceCalls() {
@@ -1025,7 +1020,7 @@ struct FairGroupSearch {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1045,7 +1040,7 @@ struct FairGroupSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FairGroupSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1721,7 +1716,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("137250bf68087afca9fbfd5c338cd5bc9460dbbe83a229057bb6ae224b126b14", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("b665cb48321ec4225db47ae1fe6b664b8352aa7c611eecc5bf7a91213cad403e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2292,7 +2292,7 @@ package struct ShortestTraceSearch {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -2323,7 +2323,10 @@ package struct ShortestTraceSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2590,7 +2593,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("6b6ab8aa25a9eaf93967e963d7fdb0b2e3c29479f38a1d6276683e32ade94da0", _build, [])
+        return ("9d12a9559f50d1e1cce78a7992a33a964ea4990dc7f080de0cbf4d3ef7827e1b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

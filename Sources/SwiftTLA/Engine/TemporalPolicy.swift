@@ -1652,7 +1652,7 @@ package struct TemporalPolicy {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1672,7 +1672,7 @@ package struct TemporalPolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2118,7 +2118,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("e53f3ef6eda394d3997dca117c7ec127e22bc3ad7dc9d86480a38468e80624e3", _build, [])
+        return ("533ec83f04d450c0c623f869f32eb2f29b16d48efb8cbe0655f7bae093b9fcec", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

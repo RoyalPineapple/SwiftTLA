@@ -1193,7 +1193,7 @@ package struct ChoiceEnumeration {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1213,7 +1213,7 @@ package struct ChoiceEnumeration {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1369,7 +1369,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("2642c9483e5bd60855bc5cadf7afd1bec257a473a620c28991a6d1abc3433343", _build, [])
+        return ("f67753dd285d3ce78c64fe84cd865c1a62d9efc43ff9f49c1e0dd147b340a34b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

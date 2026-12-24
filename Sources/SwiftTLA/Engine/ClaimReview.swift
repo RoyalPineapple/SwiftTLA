@@ -252,20 +252,15 @@ struct ClaimReview {
 
     var _swiftTLAOutputs = OutputRequests._ModelBinding()
 
-    /// What the move into this state said, in order. Only the checker knows it: read it in an @Invariant.
+    @available(*, unavailable, message: "A model with members keeps no outputs in its state, so a claim cannot read them.")
     var lastOutputs: [Output] {
-        guard let _arriving = _swiftTLAArriving else {
-            preconditionFailure("`lastOutputs` is what the move into this state said. Read it only in an @Invariant.")
-        }
-        return _arriving.map {
-            try! OutputRequests._output($0)
-        }
+        []
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
     /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the `@Outputs` method that took each output by it.
+    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
     private static func _swiftTLAMembersMakeNoServiceCalls() {
@@ -1022,7 +1017,7 @@ struct ClaimReview {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1042,7 +1037,7 @@ struct ClaimReview {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ClaimReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1931,7 +1926,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("f2512ff1d39ad61713257c4f9d76a423fd2df7dfb755d2c5c441b3aa45ea41e4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("56a47b1993c3620d930dcf9d994c364054860f1334da8f215bfbb5997ebcfe66", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

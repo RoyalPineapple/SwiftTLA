@@ -2718,7 +2718,7 @@ struct SystemScheduling {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -2738,7 +2738,7 @@ struct SystemScheduling {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -3206,7 +3206,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("84a8bfcdad588a3c8f2df2b1abe0c04928da836ee8367794b70bf9d7cce3fa09", _build, [])
+        return ("f2ef521b3a9fb2be9d5729702176cd31d3a1b6d432912b04b357b6d54d2f3521", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1588,7 +1588,7 @@ package struct FairComponentVerdict {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1619,7 +1619,10 @@ package struct FairComponentVerdict {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1837,7 +1840,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("297d4adfef9a837b207e0363dc2cfaf1e4dbd48dd9bb955b1589f354ebea7f9b", _build, [])
+        return ("080aa694d9953402b49581217d7f70b0df03e15885f2f25b67dbad04d816216f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

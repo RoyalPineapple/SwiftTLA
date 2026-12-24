@@ -1887,7 +1887,7 @@ package struct StronglyConnectedComponents {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1918,7 +1918,10 @@ package struct StronglyConnectedComponents {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout StronglyConnectedComponents) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2160,7 +2163,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("af084346b101783603960285a350f411a11938570acc147a92777e7b0f21dd87", _build, [])
+        return ("d93cf27dc2f27f4bb2a819cf78400906993ed028741d5237cc9b8f8c19b19717", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

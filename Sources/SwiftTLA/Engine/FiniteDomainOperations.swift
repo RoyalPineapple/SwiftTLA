@@ -1404,7 +1404,7 @@ package struct FiniteDomainOperations {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1424,7 +1424,7 @@ package struct FiniteDomainOperations {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1621,7 +1621,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("260fdf6717a86da1f072a720390b42e14188fec9fc8c82c2408da92bc9ad0661", _build, [])
+        return ("0b040162e0218c99c0609a6d6f0aca9d7e94c78e36db4651bc018802d5a87a8a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

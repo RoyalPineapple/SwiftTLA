@@ -1047,7 +1047,7 @@ package struct PublicActionVerdict {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1067,7 +1067,7 @@ package struct PublicActionVerdict {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1263,7 +1263,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("68606e8e2868f22714bc6b73b08cb5262e80c573a8b87b40a5cacd8cc7645046", _build, [])
+        return ("89ba18e3932823ef7d4408be89e57ae41fc0e89ca6c227e7f6d44b203cdddf84", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
