@@ -72,22 +72,22 @@ struct ForwardedRetirementTests {
 
     @Test("Nested copy bounds govern checked enumeration while live callers supply an explicit ID")
     func inheritedCopyBounds() throws {
-        #expect(throws: SystemMachineError.copiesUnbounded("buyers")) {
+        #expect(throws: SystemMachineError.copiesUnbounded("shop.buyers")) {
             _ = try Machine.initialMachines()
         }
 
         let first = MemberID<Checkout>(number: 1)
         let second = MemberID<Checkout>(number: 2)
-        let starts = try Machine.initialMachines(copies: ["buyers": 2])
+        let starts = try Machine.initialMachines(copies: ["shop.buyers": 2])
         let start = try #require(starts.first)
         let nested = try shop(start)
-        #expect(start.copyBounds == ["buyers": 2])
+        #expect(start.copyBounds == ["shop.buyers": 2])
         #expect(nested.copyBounds == ["buyers": 2])
         var context = CheckingContext(registers: Machine.CheckingRegisters())
         let choices = try start.steps(checking: &context)
         #expect(Set(choices.map(\.action)) == [.add(id: first), .add(id: second)])
 
-        let zeroStarts = try Machine.initialMachines(copies: ["buyers": 0])
+        let zeroStarts = try Machine.initialMachines(copies: ["shop.buyers": 0])
         let zero = try #require(zeroStarts.first)
         let emptyShop = try shop(zero)
         #expect(emptyShop.copyBounds == ["buyers": 0])
@@ -106,7 +106,7 @@ struct ForwardedRetirementTests {
     @Test("Retiring a forwarded caller updates the outer service's message and preserves the replacement", arguments: [false, true])
     func forwardedRetirement(servedBeforeRemoval: Bool) throws {
         let id = MemberID<Checkout>(number: 1)
-        let starts = try Machine.initialMachines(copies: ["buyers": 1])
+        let starts = try Machine.initialMachines(copies: ["shop.buyers": 1])
         let start = try #require(starts.first)
         var machine = start
         let first = try start._recordedTurn(nil, from: nil, to: start.snapshot)
@@ -186,7 +186,7 @@ struct ForwardedRetirementTests {
 
         // Replay the manually chosen schedule with the full forwarded addresses.
         let replay = try SystemReplay<ForwardedRetirementStore._SwiftTLASystem>(
-            configuration: start.configuration, copies: ["buyers": 1], turns: turns, cycleStart: nil, property: .reinserted)
+            configuration: start.configuration, copies: ["shop.buyers": 1], turns: turns, cycleStart: nil, property: .reinserted)
         var verified = replay.start
         try replay.run(&verified)
         #expect(verified.snapshot == machine.snapshot)
