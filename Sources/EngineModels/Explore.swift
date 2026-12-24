@@ -17,6 +17,8 @@ struct Explore {
         /// Questions for the outer edge.
         case initialStates
         case expand(state: StateID)
+        /// Whether the author's model stops at `state`, asked only while a violation waits for a shorter stop.
+        case checkStop(state: StateID)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         /// What happened to the arrival. A new state takes the next number.
         case admitted(state: StateID)
@@ -36,10 +38,13 @@ struct Explore {
     }
 
     /// The most states the check admits, how many goals the author's model has, whether a view decides which
-    /// states are the same, and whether a violation or a goal ends it.
+    /// states are the same, how many fields a global freeze watches, whether a stop later in the level of a
+    /// violation is reported instead of it, and whether a violation or a goal ends it.
     let budget: Int
     let goals: Int
     let usesView: Bool
+    let frozenFields: Int
+    let shorterStops: Bool
     let stopOnViolation: Bool
     let stopOnReachability: Bool
 
@@ -53,11 +58,20 @@ struct Explore {
     private(set) var targets: [Int] = []
     /// The goals some arrival has met so far. A goal past the end of `reached` has not been met.
     private(set) var reached = GoalSet(members: [])
+    /// For each watched field, the level where it first held the freeze's goal, or zero. A field past the end has none.
+    private(set) var firstHits: [Int] = []
+    /// Some move from the source being expanded was not frozen.
+    private(set) var unfrozenMove = false
+    /// The source whose arrival broke a claim, while the rest of its level is checked for a stop.
+    private(set) var violationFrom: Int = 0
 
-    init(budget: Int, goals: Int, usesView: Bool, stopOnViolation: Bool, stopOnReachability: Bool) {
+    init(budget: Int, goals: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool, stopOnViolation: Bool,
+         stopOnReachability: Bool) {
         self.budget = budget
         self.goals = goals
         self.usesView = usesView
+        self.frozenFields = frozenFields
+        self.shorterStops = shorterStops
         self.stopOnViolation = stopOnViolation
         self.stopOnReachability = stopOnReachability
         exploration = ExplorationControl(budget: budget)
@@ -70,17 +84,32 @@ struct Explore {
         outputs.initialStates()
     }
 
-    /// An initial state, or a successor of the state being expanded, arrives.
-    @Action mutating func arrive(@In([false, true]) frozen: Bool, @In([false, true]) permitted: Bool) throws {
+    /// An initial state, or a successor of the state being expanded, arrives. `changed` and `containsGoal` say, for
+    /// each watched field, whether the move changes it and whether it now holds the freeze's goal. A successor that
+    /// changes a field frozen at an earlier level is frozen; any other move records the fields it first brings the
+    /// goal to. `permitted`: the action constraint allows the move.
+    @Action mutating func arrive(@In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) changed: FieldSet,
+                                 @In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) containsGoal: FieldSet,
+                                 @In([false, true]) permitted: Bool) throws {
         try #when(phase == .admitting || (phase == .expanding && exploration.visiting))
+        try #when(changed.members.count == frozenFields && containsGoal.members.count == frozenFields)
+        let successor = phase == .expanding
+        let level = exploration.level + 1
+        let frozen = successor && !FreezeRules.permits(firstHits: hits, changed: changed.members, level: level)
         try arrival.arrive(frozen: frozen, permitted: permitted)
+        if successor && !frozen {
+            firstHits = FreezeRules.recordedHits(firstHits: hits, containsGoal: containsGoal.members, level: level)
+            unfrozenMove = true
+        }
     }
+
+    /// Each watched field's first-hit level, zero for none.
+    var hits: [Int] { (0..<frozenFields).map { field in field < firstHits.count ? firstHits[field] : 0 } }
 
     @Action mutating func constraint(@In([false, true]) holds: Bool) throws {
         try arrival.constraint(holds: holds)
     }
 
-    /// `seen`: the state the arrival is, or zero for a new one.
     /// `seen`: the state the arrival is, or zero for a new one. Only a state already found can be seen again.
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
         try #when(seen <= exploration.discovered)
@@ -121,11 +150,13 @@ struct Explore {
         }
     }
 
-    /// Every successor of the state being expanded has arrived. `stopped`: it has none, and the author's model is
-    /// stopped there, so it is a deadlock.
-    @Action mutating func expanded(@In([false, true]) stopped: Bool) throws {
+    /// Every successor of the state being expanded has arrived. Whether the author's model is stopped there, a
+    /// deadlock, depends on whether it has a move: `stoppedWithMoves` is the answer if some move was not frozen, and
+    /// `stoppedWithout` if none was.
+    @Action mutating func expanded(@In([false, true]) stoppedWithMoves: Bool,
+                                   @In([false, true]) stoppedWithout: Bool) throws {
         try #when(phase == .expanding && exploration.visiting && arrival.phase == .idle)
-        if stopped {
+        if unfrozenMove ? stoppedWithMoves : stoppedWithout {
             try exploration.successorViolation()
             phase = .done
             outputs.deadlock(at: StateID(number: exploration.head), graph: graph)
@@ -133,6 +164,30 @@ struct Explore {
             try exploration.finishSource()
             offsets.append(targets.count)
             try expandNext()
+        }
+    }
+
+    /// Whether the author's model stops at the source asked about while a violation waits. A stop is the shorter
+    /// finding; without one the next source of the level is asked, and at the level's end the violation stands.
+    @Action mutating func stop(@In([false, true]) found: Bool) throws {
+        try #when(phase == .expanding && exploration.violationHeld && exploration.visiting)
+        if found {
+            try exploration.successorViolation()
+            phase = .done
+            outputs.deadlock(at: StateID(number: exploration.head), graph: graph)
+        } else {
+            try exploration.noStop()
+            checkNextStop()
+        }
+    }
+
+    /// While a violation waits: the source to check for a stop, or the violation once none remains.
+    private mutating func checkNextStop() {
+        if exploration.phase == .done {
+            phase = .done
+            outputs.broken(from: violationFrom, graph: graph)
+        } else {
+            outputs.checkStop(state: StateID(number: exploration.head))
         }
     }
 
@@ -149,6 +204,7 @@ struct Explore {
         }
         if exploration.head < exploration.layerEnd {
             try exploration.takeSource()
+            unfrozenMove = false
             outputs.expand(state: StateID(number: exploration.head))
         } else {
             try exploration.exhaust()
@@ -186,7 +242,16 @@ struct Explore {
                 outputs.admitted(state: StateID(number: admitted))
             }
         case .violation:
-            if initialArrival { try exploration.initialViolation() } else { try exploration.successorViolation() }
+            if initialArrival {
+                try exploration.initialViolation()
+            } else {
+                let from = source
+                try exploration.arrivalViolation(lookForShorterStop: shorterStops)
+                if exploration.violationHeld {
+                    violationFrom = from
+                    return checkNextStop()
+                }
+            }
             phase = .done
             outputs.broken(from: source, graph: graph)
         case .goal:

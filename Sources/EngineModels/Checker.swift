@@ -15,6 +15,8 @@ struct Checker {
         /// Exploring's questions for the outer edge, passed through.
         case initialStates
         case expand(state: StateID)
+        /// Whether the author's model stops at `state`, asked while a violation waits for a shorter stop.
+        case checkStop(state: StateID)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         case admitted(state: StateID)
         case retained, skipped
@@ -29,9 +31,12 @@ struct Checker {
     }
 
     let budget: Int
-    /// How many goals (`@Reachable` claims) the model has, and whether a view decides which states are the same.
+    /// How many goals (`@Reachable` claims) the model has, whether a view decides which states are the same, how
+    /// many fields a global freeze watches, and whether a stop later in a violation's level is the shorter finding.
     let goals: Int
     let usesView: Bool
+    let frozenFields: Int
+    let shorterStops: Bool
     /// Whether the model has temporal claims, which this check does not decide yet.
     let temporalClaims: Bool
 
@@ -39,17 +44,22 @@ struct Checker {
     @Owned private(set) var paths = PathSearch()
     @Owned private(set) var replay = Replay()
 
-    init(budget: Int, goals: Int, usesView: Bool, temporalClaims: Bool) {
+    init(budget: Int, goals: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool, temporalClaims: Bool) {
         self.budget = budget
         self.goals = goals
         self.usesView = usesView
+        self.frozenFields = frozenFields
+        self.shorterStops = shorterStops
         self.temporalClaims = temporalClaims
-        explore = Explore(budget: budget, goals: goals, usesView: usesView, stopOnViolation: true, stopOnReachability: false)
+        explore = Explore(budget: budget, goals: goals, usesView: usesView, frozenFields: frozenFields,
+                          shorterStops: shorterStops, stopOnViolation: true, stopOnReachability: false)
     }
 
     @Action mutating func start() throws { try explore.start() }
-    @Action mutating func arrive(@In([false, true]) frozen: Bool, @In([false, true]) permitted: Bool) throws {
-        try explore.arrive(frozen: frozen, permitted: permitted)
+    @Action mutating func arrive(@In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) changed: FieldSet,
+                                 @In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) containsGoal: FieldSet,
+                                 @In([false, true]) permitted: Bool) throws {
+        try explore.arrive(changed: changed, containsGoal: containsGoal, permitted: permitted)
     }
     @Action mutating func constraint(@In([false, true]) holds: Bool) throws { try explore.constraint(holds: holds) }
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
@@ -61,7 +71,10 @@ struct Checker {
     }
     @Action mutating func safety(@In([false, true]) violation: Bool) throws { try explore.safety(violation: violation) }
     @Action mutating func initialsDone() throws { try explore.initialsDone() }
-    @Action mutating func expanded(@In([false, true]) stopped: Bool) throws { try explore.expanded(stopped: stopped) }
+    @Action mutating func expanded(@In([false, true]) stoppedWithMoves: Bool, @In([false, true]) stoppedWithout: Bool) throws {
+        try explore.expanded(stoppedWithMoves: stoppedWithMoves, stoppedWithout: stoppedWithout)
+    }
+    @Action mutating func stop(@In([false, true]) found: Bool) throws { try explore.stop(found: found) }
     @Action mutating func stepped(@In([false, true]) taken: Bool) throws { try replay.stepped(taken: taken) }
 
     @Outputs(of: \Self.explore)
@@ -69,6 +82,7 @@ struct Checker {
         switch output {
         case .initialStates: outputs.initialStates()
         case .expand(let state): outputs.expand(state: state)
+        case .checkStop(let state): outputs.checkStop(state: state)
         case .checkConstraint: outputs.checkConstraint()
         case .lookUpIdentity: outputs.lookUpIdentity()
         case .probeTemporal: outputs.probeTemporal()

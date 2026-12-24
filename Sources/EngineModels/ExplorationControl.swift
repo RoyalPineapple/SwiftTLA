@@ -67,6 +67,8 @@ struct ExplorationControl {
     private(set) var visiting: Bool = false
     /// An evaluation failure was recorded and the run went on. It decides how an exhausted run ends.
     private(set) var failureRecorded: Bool = false
+    /// A violation at an arrival waits while the rest of its level is checked for a stop.
+    private(set) var violationHeld: Bool = false
 
     static func hasRoom(discovered: Int, budget: Int) -> Bool { discovered < budget }
 
@@ -113,7 +115,7 @@ struct ExplorationControl {
     }
 
     @Action mutating func startLayer() throws {
-        try #when(phase == .expanding && !visiting
+        try #when(phase == .expanding && !visiting && !violationHeld
             && head == layerEnd && head < discovered)
         level += 1
         layerStart = head
@@ -127,7 +129,7 @@ struct ExplorationControl {
     }
 
     @Action mutating func discoverSuccessor() throws {
-        try #when(phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget))
+        try #when(phase == .expanding && visiting && !violationHeld && Self.hasRoom(discovered: discovered, budget: budget))
         discovered += 1
     }
 
@@ -143,6 +145,34 @@ struct ExplorationControl {
         phase = .done
         outcome = .violation
         visiting = false
+    }
+
+    /// A successor broke a claim. A violation at an arrival has one more move than a stop at a source of the same
+    /// level, so when the check asks for the shorter finding and sources of the level remain, the violation waits
+    /// and the next source is taken to be checked for a stop.
+    @Action mutating func arrivalViolation(@In([false, true]) lookForShorterStop: Bool) throws {
+        try #when(phase == .expanding && visiting && !violationHeld)
+        if lookForShorterStop && head < layerEnd {
+            violationHeld = true
+            head += 1
+        } else {
+            phase = .done
+            outcome = .violation
+            visiting = false
+        }
+    }
+
+    /// The source checked while a violation waits does not stop. The next source of the level is taken, or, when
+    /// none remains, the violation is the finding.
+    @Action mutating func noStop() throws {
+        try #when(phase == .expanding && visiting && violationHeld)
+        if head < layerEnd {
+            head += 1
+        } else {
+            phase = .done
+            outcome = .violation
+            visiting = false
+        }
     }
 
     @Action mutating func successorReachability() throws {
@@ -170,14 +200,14 @@ struct ExplorationControl {
     }
 
     @Action mutating func exhaust() throws {
-        try #when(phase == .expanding && !visiting && head == discovered
+        try #when(phase == .expanding && !visiting && !violationHeld && head == discovered
             && !failureRecorded)
         phase = .done
         outcome = .exhausted
     }
 
     @Action mutating func exhaustAfterFailure() throws {
-        try #when(phase == .expanding && !visiting
+        try #when(phase == .expanding && !visiting && !violationHeld
             && head == discovered && failureRecorded)
         phase = .done
         outcome = .evaluationFailure
@@ -186,6 +216,11 @@ struct ExplorationControl {
     @Invariant var ordered: Bool {
         head >= 0 && layerStart >= 0 && level >= 0 && layerStart <= head
             && head <= layerEnd && layerEnd <= discovered && discovered <= budget
+    }
+
+    /// A waiting violation keeps the search inside its level, and ends it as a violation.
+    @Invariant var heldViolationStaysInItsLevel: Bool {
+        !violationHeld || (head <= layerEnd && (phase != .done || outcome == .violation))
     }
 
     @Invariant var doneHasOutcome: Bool {

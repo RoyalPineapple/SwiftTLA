@@ -87,7 +87,7 @@ func composedTable<Machine: StateMachine>(_ machines: [Machine], checking: Model
                                          identify: ((Machine, Int) throws -> AnyHashable)? = nil,
                                          describe: (Machine.Snapshot) -> String) throws -> ClaimTable {
     let run = try ComposedRun(machines, properties: checking.properties, budget: budget,
-                              checkDeadlock: checking.checkDeadlock, identify: identify)
+                              checkDeadlock: checking.checkDeadlock, identify: identify, freeze: checking.globalFreeze)
     let invariants = Set(Machine.invariantProperties)
     let violated = Set(run.violated.map { name($0, of: Machine.self) })
     var table = ClaimTable(confirms: run.confirms)
@@ -117,6 +117,94 @@ func composedTable<Machine: StateMachine>(_ machines: [Machine], checking: Model
 }
 
 // MARK: - Planted-bug cases, each with its hand-worked expectation
+
+/// A process that chooses phase 1 or 2 and then finishes only from phase 1, held by an owner whose invariant says the
+/// process never finishes. By hand: level 2 has phase 1 and phase 2. Expanding phase 1 reaches phase 3, which breaks
+/// the invariant with a trace of three states. Phase 2, later in the same level, has no move while its process is
+/// unfinished: a stop with a trace of two, so with deadlock checked the stop is the finding (today's checker's
+/// shorter-stop rule, RootShortestStopTests). Without deadlock checking the violation stands.
+@TLAModel
+struct PlantedShorterStopProcess {
+    private(set) var phase = 0
+
+    @Process private static func run() async throws {
+        try await choose()
+        try await finish()
+    }
+
+    @Step private mutating func choose() throws {
+        let branch = try #oneOf(1...2)
+        phase = branch
+    }
+
+    @Step private mutating func finish() throws {
+        try #when(phase == 1)
+        phase = 3
+    }
+}
+
+@TLAModel
+struct PlantedShorterStop {
+    @Owned private(set) var job = PlantedShorterStopProcess()
+
+    @Invariant var neverFinished: Bool { job.phase != 3 }
+}
+
+/// A global freeze on `bins` when it holds 1. Moves: `fill` sets x to 1 from the start; `tick` counts steps to 2;
+/// `bump` sets x from 1 to 2; `rest` loops once steps reach 2. By hand: `fill` reaches x1 s0 at level 2, so from
+/// level 3 on `bins` is frozen and every `bump` is turned away. States x0/x1 by s0...s2 = 6; moves fill, tick from
+/// x0 s0, tick from x1 s0, x0 s1, x1 s1, and rest from x0 s2, x1 s2 = 7. `neverTwo` holds; without the freeze it breaks.
+@TLAModel
+struct PlantedFreeze {
+    private(set) var bins: [String: Int] = ["x": 0]
+    private(set) var steps = 0
+
+    @Action mutating func fill() throws {
+        try #when(bins["x"] == 0 && steps == 0)
+        bins["x"] = 1
+    }
+
+    @Action mutating func tick() throws {
+        try #when(steps < 2)
+        steps += 1
+    }
+
+    @Action mutating func bump() throws {
+        try #when(bins["x"] == 1)
+        bins["x"] = 2
+    }
+
+    @Action mutating func rest() throws {
+        try #when(steps == 2)
+        steps = 2
+    }
+
+    @Invariant var neverTwo: Bool { bins["x"] != 2 }
+}
+
+/// As `PlantedFreeze`, but x1 can only `bump`. By hand: x1 s0 arrives at level 2 and freezes `bins`; at level 3 its
+/// only move is turned away, so it has no move left and is stuck: trace x0 s0, x1 s0. A checker that counts a frozen
+/// move as a move misses the stop; x0 s0 itself is never stuck (it can tick).
+@TLAModel
+struct PlantedFreezeStop {
+    private(set) var bins: [String: Int] = ["x": 0]
+    private(set) var steps = 0
+
+    @Action mutating func fill() throws {
+        try #when(bins["x"] == 0 && steps == 0)
+        bins["x"] = 1
+    }
+
+    @Action mutating func tick() throws {
+        try #when(bins["x"] == 0)
+        steps = (steps + 1) % 2
+    }
+
+    @Action mutating func bump() throws {
+        try #when(bins["x"] == 1)
+        bins["x"] = 2
+    }
+}
 
 /// From 0 the model can jump to any of 1...6, a layer of six states; from each of those it adds 10, and from 11...16
 /// it starts again at 0. Everything holds and nothing stops. By hand: states 0, 1...6 and 11...16 = 13; moves
@@ -424,6 +512,43 @@ enum PlantedCases {
                               },
                               describe: describe)
         }
+        // Global freeze
+        func frozen<Machine: GeneratedModelMachine>(_ name: String, _ request: CheckRequest<Machine>,
+                                                    expected: ClaimTable,
+                                                    describe: @escaping (Machine.Snapshot) -> String) throws
+            where Machine.Configuration == EmptyModelConfiguration {
+            let machines = try request.initialMachines()
+            try tally.compare(name, machines, checking: request.checking, budget: 1_000, expected: expected,
+                              report: { try request.checkReport(initial: machines, maximumStates: 1_000) },
+                              describe: describe)
+        }
+        try frozen("PlantedFreeze",
+                   CheckRequest<PlantedFreeze.Machine>("freeze", checking: [.neverTwo],
+                       freezing: try FreezeOnFirstHit<PlantedFreeze.State>([\.bins], whenContaining: 1)),
+                   expected: ClaimTable(claims: ["neverTwo": "held", "deadlock": "absent"], states: 6, edges: 7),
+                   describe: { "x\($0.state.bins["x"] ?? -1) s\($0.state.steps)" })
+        try frozen("PlantedFreezeStop",
+                   CheckRequest<PlantedFreezeStop.Machine>("freezeStop", checking: [],
+                       freezing: try FreezeOnFirstHit<PlantedFreezeStop.State>([\.bins], whenContaining: 1)),
+                   expected: ClaimTable(claims: ["deadlock": "present"], trace: ["x0 s0", "x1 s0"]),
+                   describe: { "x\($0.state.bins["x"] ?? -1) s\($0.state.steps)" })
+        // Shorter stop
+        // A state prints as its process's phase.
+        let starts = try PlantedShorterStop.Machine.initialMachines()
+        var phases: [PlantedShorterStop.Machine.Snapshot: Int] = [:]
+        var frontier = starts
+        while let machine = frontier.popLast() {
+            guard phases[machine.snapshot] == nil else { continue }
+            phases[machine.snapshot] = try machine._systemModel().job.phase
+            frontier += try machine.successors().map(\.machine)
+        }
+        try compare("PlantedShorterStop", starts,
+                    expected: ClaimTable(claims: ["neverFinished": "undecided", "deadlock": "present"],
+                                         trace: ["0", "2"]),
+                    describe: { phases[$0].map { "\($0)" } ?? "?" })
+        try compare("PlantedShorterStopUnchecked", starts, checkDeadlock: false,
+                    expected: ClaimTable(claims: ["neverFinished": "violated"], trace: ["0", "1", "3"]),
+                    describe: { phases[$0].map { "\($0)" } ?? "?" })
         try swapped("PlantedSwappedLights",
                     CheckRequest<PlantedSwappedLights.Machine>("swapped", checking: [.atMostThree, .allOn]),
                     expected: ClaimTable(claims: ["atMostThree": "held", "allOn": "reached", "deadlock": "absent"],

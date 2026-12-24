@@ -37,6 +37,13 @@ package struct GoalSet: Hashable, Sendable {
     package let members: [Bool]
 }
 
+/// Some of the fields a global freeze watches, numbered from one in the order the check names them:
+/// `members[f - 1]` says whether field `f` is in the set.
+@TLAShared
+package struct FieldSet: Hashable, Sendable {
+    package let members: [Bool]
+}
+
 /// What a check says about each goal: the goals some state met are reached. Any other goal is unreached when the
 /// search went through every state it could reach, and undecided when it stopped early.
 @TLAShared

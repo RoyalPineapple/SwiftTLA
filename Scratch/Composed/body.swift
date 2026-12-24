@@ -144,14 +144,41 @@ struct ComposedRun<Machine: StateMachine> {
     var goals: GoalReport?
 
     /// `identify` gives a state's identity under the check's view, at a level; without one, a state is its snapshot.
+    /// `freeze` names the fields a global freeze watches and the value that freezes them.
     init(_ initial: [Machine], properties: Set<Machine.Property>, budget: Int, checkDeadlock: Bool,
-         identify: ((Machine, Int) throws -> AnyHashable)? = nil) throws {
+         identify: ((Machine, Int) throws -> AnyHashable)? = nil, freeze: GlobalFreeze? = nil) throws {
         func identity(_ machine: Machine, atLevel level: Int) throws -> AnyHashable {
             try identify?(machine, level) ?? AnyHashable(machine.snapshot)
         }
+        let watched = try (freeze?.fields ?? []).map { field in
+            guard let token = TLAStateProjection.Token(validating: field.formalName) else {
+                throw ComposedRefusal(action: "freeze field \(field.formalName)")
+            }
+            return token
+        }
+        /// For each watched field, whether the move changes it and whether it now holds the freeze's goal.
+        func freezeFields(from source: Machine?, to target: Machine) throws -> (changed: FieldSet, containsGoal: FieldSet) {
+            guard let freeze, !watched.isEmpty else { return (FieldSet(members: []), FieldSet(members: [])) }
+            let after = try target.formalProjection(of: target.snapshot)
+            let before = try source.map { try $0.formalProjection(of: $0.snapshot) }
+            let changed = watched.map { token in before.map { $0.value(for: token) != after.value(for: token) } ?? false }
+            let containsGoal = try watched.map { token in
+                guard case .function(let values) = after.value(for: token) else {
+                    throw ComposedRefusal(action: "freeze field is not a function")
+                }
+                return values.values.contains(.int(freeze.goal))
+            }
+            return (FieldSet(members: changed), FieldSet(members: containsGoal))
+        }
+        func stops(_ machine: Machine, hasSuccessor: Bool) throws -> Bool {
+            try checkDeadlock && machine._isStopped(hasSuccessor: hasSuccessor)
+        }
         let temporalClaims = !(try initial.first?.temporalProperties(checking: properties).isEmpty ?? true)
+        // Today's checker looks for a shorter stop only in linked models with deadlock checked and no freeze.
+        let shorterStops = checkDeadlock && freeze == nil && Machine.self is any LinkedProvider.Type
         var checker = try SwiftTLA.Checker.Machine.makeMachine(configuration: .init(budget: budget,
-            goals: Machine.reachabilityProperties.count, usesView: identify != nil, temporalClaims: temporalClaims))
+            goals: Machine.reachabilityProperties.count, usesView: identify != nil, frozenFields: watched.count,
+            shorterStops: shorterStops, temporalClaims: temporalClaims))
         var pending: [Output] = []
         var arrivals: [Machine] = []
         var current: Machine?
@@ -163,7 +190,8 @@ struct ComposedRun<Machine: StateMachine> {
         // the input, then take turns until none runs. Otherwise every send goes through the generated machine.
         let direct = ProcessInfo.processInfo.environment["DIRECT"] != nil
         var model = SwiftTLA.Checker(budget: budget, goals: Machine.reachabilityProperties.count,
-                                     usesView: identify != nil, temporalClaims: temporalClaims)
+                                     usesView: identify != nil, frozenFields: watched.count, shorterStops: shorterStops,
+                                     temporalClaims: temporalClaims)
         func send(_ action: SwiftTLA.Checker.Machine.Action) throws {
             sends += 1
             guard direct else { return pending += try checker.send(action) }
@@ -196,20 +224,23 @@ struct ComposedRun<Machine: StateMachine> {
                 if expanding == 0 {
                     try send(.initialsDone)
                 } else {
+                    // Which answer counts depends on whether a move survived the freeze, which the Checker decides.
                     let source = stored[expanding - 1]
-                    let moves = try source.successors().isEmpty
-                    let stopped = try source._isStopped(hasSuccessor: false)
-                    stuck = checkDeadlock && moves && stopped
-                    try send(.expanded(stopped: stuck))
+                    let withMoves = try stops(source, hasSuccessor: true)
+                    let without = try stops(source, hasSuccessor: false)
+                    stuck = withMoves || without
+                    try send(.expanded(stoppedWithMoves: withMoves, stoppedWithout: without))
                 }
             } else {
                 current = arrivals.removeFirst()
                 var permitted = true
-                if expanding > 0 {
-                    var context = CheckingContext(registers: try stored[expanding - 1].initialCheckingRegisters())
-                    permitted = try stored[expanding - 1].satisfiesActionConstraint(to: current!, checking: &context)
+                let source = expanding > 0 ? stored[expanding - 1] : nil
+                if let source {
+                    var context = CheckingContext(registers: try source.initialCheckingRegisters())
+                    permitted = try source.satisfiesActionConstraint(to: current!, checking: &context)
                 }
-                try send(.arrive(frozen: false, permitted: permitted))
+                let fields = try freezeFields(from: source, to: current!)
+                try send(.arrive(changed: fields.changed, containsGoal: fields.containsGoal, permitted: permitted))
             }
         }
         try send(.start)
@@ -223,9 +254,15 @@ struct ComposedRun<Machine: StateMachine> {
             case .expand(let id):
                 let state = id.number
                 expanding = state
+                stuck = false
                 level = levels[state - 1] + 1
                 arrivals = try stored[state - 1].successors().map(\.machine)
                 try nextArrival()
+            case .checkStop(let id):
+                // The same test as a deadlock at expansion: no move at all, and the model is stopped there.
+                let source = stored[id.number - 1]
+                stuck = try source.successors().isEmpty && stops(source, hasSuccessor: false)
+                try send(.stop(found: stuck))
             case .checkConstraint: try send(.constraint(holds: try current!.satisfiesStateConstraint()))
             case .lookUpIdentity:
                 // A view can make the arrival the same state as one stored with a different snapshot: it moved.
@@ -319,7 +356,7 @@ private func composedCheck<Machine: StateMachine>(_ machines: [Machine], checkin
                                                   budget: Int) throws -> Finding {
     let start = Date()
     let run = try ComposedRun(machines, properties: checking.properties, budget: budget,
-                              checkDeadlock: checking.checkDeadlock)
+                              checkDeadlock: checking.checkDeadlock, freeze: checking.globalFreeze)
     var found = Finding(kind: "no verdict", states: run.stored.count, edges: run.edges)
     if let verdict = run.verdict { found.kind = verdict }
     found.sends = run.sends
@@ -381,7 +418,6 @@ enum ComposedFirstRun {
             // The strict comparison takes views, fairness and temporal claims too: today's report decides them.
             if scenario.usesView && strict == nil { reasons.append("view") }
             if scenario.selectedFairnessProfileName != nil && strict == nil { reasons.append("fairness") }
-            if scenario.checking.globalFreeze != nil { reasons.append("freeze") }
             if scenario.usesSampledInitialStates { reasons.append("sampled starts") }
             if strict == nil, !(try first.temporalProperties(checking: scenario.checking.properties)).isEmpty {
                 reasons.append("temporal")
@@ -460,12 +496,17 @@ enum SelfCheck {
         }
         for budget in [1, 2] {
             for temporalClaims in [false, true] {
-                typealias Machine = SwiftTLA.Checker.Machine
-                let machines = try Machine.initialMachines(configuration: .init(budget: budget,
-                                                                                temporalClaims: temporalClaims))
-                let found = try todaysCheck(machines, checking: .init(properties: Set(Machine.Property.allCases),
-                    checkDeadlock: false), budget: 2_000_000)
-                print("Checker budget \(budget) temporalClaims \(temporalClaims): \(found.line)")
+                // Without a freeze or shorter stops, and with both.
+                for frozenFields in [0, 1] {
+                    typealias Machine = SwiftTLA.Checker.Machine
+                    let machines = try Machine.initialMachines(configuration: .init(budget: budget, goals: 1,
+                        usesView: false, frozenFields: frozenFields, shorterStops: frozenFields == 1,
+                        temporalClaims: temporalClaims))
+                    let found = try todaysCheck(machines, checking: .init(properties: Set(Machine.Property.allCases),
+                        checkDeadlock: false), budget: 2_000_000)
+                    print("Checker budget \(budget) temporalClaims \(temporalClaims) frozenFields \(frozenFields) "
+                        + "shorterStops \(frozenFields == 1): \(found.line)")
+                }
             }
         }
     }

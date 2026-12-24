@@ -60,19 +60,19 @@ package struct FreezeTraversal {
         let after = try target.formalProjection(of: target.snapshot)
         var before: TLAStateProjection?
         var changed = Array(repeating: false, count: tokens.count)
-        for index in tokens.indices where GlobalFreezePolicy.frozenBefore(hit: hitLevels[index], level: successorLevel) {
+        for index in tokens.indices where FreezeRules.frozenBefore(hit: hitLevels[index], level: successorLevel) {
             if before == nil { before = try source.formalProjection(of: source.snapshot) }
             changed[index] = before?.value(for: tokens[index]) != after.value(for: tokens[index])
         }
-        guard GlobalFreezePolicy.permits(firstHits: hitLevels, changed: changed, level: successorLevel) else { return false }
+        guard FreezeRules.permits(firstHits: hitLevels, changed: changed, level: successorLevel) else { return false }
         var containsGoal = Array(repeating: false, count: tokens.count)
-        for index in tokens.indices where GlobalFreezePolicy.needsGoalObservation(hit: hitLevels[index]) {
+        for index in tokens.indices where FreezeRules.needsGoalObservation(hit: hitLevels[index]) {
             guard case .function(let values) = after.value(for: tokens[index]) else {
                 throw ExplorationError.configurationMismatch
             }
             containsGoal[index] = values.values.contains(.int(policy.goal))
         }
-        hitLevels = GlobalFreezePolicy.recordedHits(firstHits: hitLevels, containsGoal: containsGoal, level: successorLevel)
+        hitLevels = FreezeRules.recordedHits(firstHits: hitLevels, containsGoal: containsGoal, level: successorLevel)
         return true
     }
 }

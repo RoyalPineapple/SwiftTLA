@@ -61,6 +61,18 @@ package struct GoalSet: Hashable, Sendable {
     }
 }
 
+/// Some of the fields a global freeze watches, numbered from one in the order the check names them:
+/// `members[f - 1]` says whether field `f` is in the set.
+package struct FieldSet: Hashable, Sendable {
+    package let members: [Bool]
+
+    package static let _tlaSource: Swift.String = "struct FieldSet: Hashable, Sendable {\n    package let members: [Bool]\n}"
+
+    package static func expression(`members` _field0: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
+        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "members", value: _field0.stateExpr)])))
+    }
+}
+
 /// What a check says about each goal: the goals some state met are reached. Any other goal is unreached when the
 /// search went through every state it could reach, and undecided when it stopped early.
 package struct GoalReport: Hashable, Sendable {
@@ -562,6 +574,67 @@ extension GoalSet: SwiftTLA.TLAValueType {
 extension GoalSet: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "GoalSet"
+    }
+    package static var tlaLinkage: SwiftTLA.TLALinkage {
+        .source(_tlaSource)
+    }
+}
+
+extension FieldSet: SwiftTLA._GeneratedRecordValue {
+    package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    SwiftTLA._formalValuesEqual(lhs.`members`, rhs.`members`)
+    }
+    package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.record(namesWord: 0x4346f184312dae8f, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`members`, into: &hasher)
+    }
+    package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _formallyEqual(lhs, rhs)
+    }
+    package static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        _formalHash(value, into: &hasher)
+    }
+    package static var _formalKind: SwiftTLA._FormalKind {
+        .record(namesWord: 0x4346f184312dae8f)
+    }
+    package static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+        if keyPath == \Self.`members` {
+        return "members"
+    }
+        return nil
+    }
+    package static var defaultValue: Self {
+        Self(members: Self._formalRecordDefault(for: \Self.`members`))
+    }
+    package static var formalValueShape: SwiftTLA.FormalValueShape {
+        .record([.init(name: "members", shape: Self._formalRecordShape(for: \Self.`members`))])
+    }
+    package var tlaValue: SwiftTLA.TLAValue {
+        .record(SwiftTLA.TLARecord([.init("members", self.`members`.tlaValue)]))
+    }
+    package init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue,
+    record.fields.count == 1,
+    record.fields[0].name.utf8.elementsEqual("members".utf8),
+    let raw0 = record.value(named: "members"), let value0 = Self._formalRecordValue(raw0, for: \Self.`members`) else {
+        return nil
+    }
+        self.init(members: value0)
+    }
+    package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs.`members` == rhs.`members`
+    }
+    package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(`members`)
+    }
+}
+
+extension FieldSet: SwiftTLA.TLAValueType {
+}
+
+extension FieldSet: SwiftTLA.TLALinked {
+    package static var tlaSwiftName: Swift.String {
+        "FieldSet"
     }
     package static var tlaLinkage: SwiftTLA.TLALinkage {
         .source(_tlaSource)
