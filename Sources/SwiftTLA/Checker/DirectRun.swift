@@ -115,6 +115,13 @@ extension SystemMachine {
             }
             preconditionFailure("No member has the inside step \(position).")
         }
+        // A turn that changes nothing and says nothing is no step (`SystemScheduling.isMove`), but a turn taken in
+        // place cannot tell without a copy. So while turns say nothing, the run compares the members at checkpoints
+        // spaced ever further apart: when two match, it hands the run to the system machine, which asks each turn
+        // whether it is a step. A loop that says nothing and changes something pays one comparison per doubling.
+        let turns = max(counts.reduce(0, +), 1)
+        var silent = 0, checkpoint = turns
+        var mark: [SystemMemberState]?
         running: while true {
             for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) {
                 let (box, turn) = place(position)
@@ -128,6 +135,18 @@ extension SystemMachine {
                     taken += 1
                     committed += 1
                     try flush(taking.outputs)
+                    guard taking.outputs.isEmpty else {
+                        (silent, checkpoint, mark) = (0, turns, nil)
+                        continue running
+                    }
+                    silent += 1
+                    if silent == checkpoint {
+                        try store()
+                        if snapshot.members == mark { return .handOver(order: order, taken: taken) }
+                        mark = snapshot.members
+                        snapshot.members = templates
+                        checkpoint *= 2
+                    }
                     continue running
                 case false?:
                     continue

@@ -96,6 +96,12 @@ struct MachineRun<Machine: LiveMachine> {
     /// Whether the run stops at the step guard (`SystemScheduling.continuesRun`): every run of an application's model
     /// does. The library's own runs of its engine models do not.
     let guarded: Bool
+    /// Steps taken in place since the last checkpoint, the next checkpoint, and the state at the last one. A step taken
+    /// in place cannot tell whether it changed anything without a copy, so the run compares states at checkpoints
+    /// spaced ever further apart; when two match, it asks each turn on a copy from then on (`moves`), so a turn that is
+    /// no step is not taken for ever.
+    private var inPlace = (count: 0, checkpoint: 1, mark: nil as Machine.Snapshot?)
+    private var askEachTurn = false
 
     init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls = ServiceCalls(),
          guarded: Bool = true) {
@@ -161,13 +167,18 @@ struct MachineRun<Machine: LiveMachine> {
                 number += 1
             }
             guard !held.contains(number + 1) else { continue }
-            if populations[number] == 1, SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
+            if populations[number] == 1, !askEachTurn, SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
                 services.reading(number + 1)
                 switch try machine._liveTakeInPlace(number + 1) {
                 case true?:
                     services.taken(number + 1)
                     order = SystemScheduling.afterRunning(position, in: order)
                     taken += 1
+                    inPlace.count += 1
+                    if inPlace.count == inPlace.checkpoint {
+                        if machine.snapshot == inPlace.mark { askEachTurn = true }
+                        inPlace = (count: 0, checkpoint: inPlace.checkpoint * 2, mark: machine.snapshot)
+                    }
                     return (number: position, taken: .inPlace)
                 case false?:
                     continue

@@ -211,6 +211,9 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     /// For a model with an input whose every run stops: the most inside steps one run takes, after an input or at
     /// the start. Nil when the model takes no input, or when the check did not get that far.
     public internal(set) var longestRun: Int?
+    /// Why the built-in claim "every input leads to idle" was not judged, when it was not: a model with no input has
+    /// no `send` to hang, so the claim leaves it alone, and its outcome says nothing about whether its runs stop.
+    public internal(set) var idleNotJudged: String?
     /// The bound the check put on each of the model's dictionary members, by name, `["devices": 3]`: what holds,
     /// holds within them. Empty for a model without one, whose check is exhaustive.
     public let copies: [String: Int]

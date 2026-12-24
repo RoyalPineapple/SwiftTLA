@@ -108,4 +108,12 @@ struct SettleCheckTests {
             #expect(try await !actor.model.early)
         }
     }
+
+    @Test("A turn taken in place that changes nothing is not taken for ever: the run stops, as the check says")
+    func inPlaceWaitStops() throws {
+        var machine = try GatedHost.Machine.makeMachine()
+        guard case .settles = try GatedHost.Machine._checkSettling(from: [machine], maximumStates: 100)
+        else { Issue.record("GatedHost did not settle"); return }
+        try machine.send(.poke)
+    }
 }

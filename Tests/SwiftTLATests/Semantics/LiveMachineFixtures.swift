@@ -333,3 +333,45 @@ struct MixedOnceGate {
 
     @Invariant var neverEarly: Bool { !early }
 }
+
+/// A waiter armed by an input, then waiting with a turn that changes nothing.
+@TLAModel
+struct GatedWaiter {
+    private(set) var armed = false
+    private(set) var ready = false
+
+    @Action mutating func arm() throws {
+        try #when(!armed)
+        armed = true
+    }
+
+    @Process private static func run() async throws {
+        while true {
+            while try await waiting() {}
+            try await serve()
+        }
+    }
+
+    @Step private mutating func waiting() throws -> Bool {
+        try #when(armed)
+        return !ready
+    }
+
+    @Step private mutating func serve() {
+        armed = false
+        ready = false
+    }
+}
+
+/// Its holder arms it: the holder's own run takes the member's waiting turn in place.
+@TLAModel
+struct GatedHost {
+    @Owned private(set) var waiter = GatedWaiter()
+    private(set) var pokes = 0
+
+    @Action mutating func poke() throws {
+        try #when(pokes == 0)
+        pokes = 1
+        try waiter.arm()
+    }
+}

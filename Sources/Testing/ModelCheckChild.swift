@@ -82,7 +82,8 @@ private func settling<Running: ActorMachine>(_ report: CheckReport, _: Running.T
     case .settles(let longest):
         report.longestRun = longest
     case .takesNoInput:
-        break
+        report.idleNotJudged = "the model has no input, so whether its own steps stop is not checked"
+
     case .runsForever(let path, let cycleStart):
         report.outcome = .neverIdle
         report.trace = try trace(path, cycleStart: cycleStart)

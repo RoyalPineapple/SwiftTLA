@@ -43,11 +43,13 @@ struct EveryInputLeadsToIdleTests {
         #expect(report?.trace?.cycleStart != nil)
     }
 
-    @Test("A model with members and no input has no send to hang, so a process of it may run for ever")
+    @Test("A model with members and no input is not judged, and the report says so rather than claiming it stops")
     func noInput() async throws {
         let report = try await #check(AnnouncementListener.self)
         #expect(report.outcome == .held)
         #expect(report.longestRun == nil)
+        #expect(report.idleNotJudged != nil)
+        #expect(report.description.contains("Every input leads to idle: not judged"))
     }
 
     @Test("A model with an input whose process runs from its start is a finding: its actor never finishes starting")
