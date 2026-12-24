@@ -413,7 +413,7 @@ package struct FiniteDomainOperations {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -968,6 +968,14 @@ package struct FiniteDomainOperations {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .draw(choice: let _choice_13) = _input {
+                return _model._swiftTLADomain_draw_0(contains: _choice_13)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1438,6 +1446,9 @@ package struct FiniteDomainOperations {
                 return true
             }
             if case .draw(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`draw`(choice: _0))
                 return true
             }
@@ -1757,7 +1768,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("64fb4444b6920637bd07eab3dc142a798d868529186429dc97a4bd05dc63fb7d", _build, [])
+        return ("547a519d23ad5657b10ea4529480932e635f5dae38d6dc649caa37bc6589f9ba", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

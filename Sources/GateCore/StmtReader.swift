@@ -159,9 +159,10 @@ struct StmtReader {
                 progress.assigned = true
                 progress.write(statement)
             case .local: break
-            case .assertion(_, let at):
-                // The machine asks a copy of the step before it runs an asserting one, and a run in place has none.
-                if inPlace { return Refusal(message: "An assertion requires a copy of the step.", span: at) }
+            case .assertion:
+                // A step that runs in place runs its asserting copy (`Gate.assertionMethods`) on the struct: a false
+                // assertion stops the program there, as `assert` does.
+                break
             case .branch(let test, let then, let otherwise, _):
                 var inThen = progress
                 var inElse = progress

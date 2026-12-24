@@ -5,12 +5,15 @@ import Testing
 
 extension CheckedOutputTLCTests {
     private func callRouting(mutatingParent mutate: (String) throws -> String = { $0 }) throws -> Model {
-        let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Sources/EngineModels")
-        let sources = try ["AdmissionRules", "CallSlot", "CallRouting"].map { name in
-            let file = directory.appendingPathComponent(name + ".swift")
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let files = ["Sources/EngineModels/AdmissionRules.swift", "Tests/SwiftTLATests/Engine/CallSlotFixtures.swift",
+                     "Tests/SwiftTLATests/Engine/CallRoutingFixtures.swift"]
+        let sources = try files.map { path in
+            let file = root.appendingPathComponent(path)
+            let name = file.deletingPathExtension().lastPathComponent
             let source = try String(contentsOf: file, encoding: .utf8)
-            return (file: file.path, source: name == "CallRouting" ? try mutate(source) : source)
+            return (file: file.path, source: name == "CallRoutingFixtures" ? try mutate(source) : source)
         }
         let result = Gate.check(sources: sources)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")

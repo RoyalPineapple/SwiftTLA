@@ -266,7 +266,7 @@ package struct WitnessSelection {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -679,6 +679,12 @@ package struct WitnessSelection {
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -1304,7 +1310,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("fa6c5e952e8aaaf2e4cc9ed25ce4653c398d0dba051cde83c8b85746c92ae411", _build, [])
+        return ("faa5ad2ff57996564909b3063a81221be8793b42e68fd5de60770bac6683c3dd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

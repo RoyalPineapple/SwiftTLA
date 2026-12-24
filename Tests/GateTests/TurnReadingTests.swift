@@ -122,8 +122,8 @@ struct TurnReadingTests {
     }
     #endif
 
-    @Test("A step that asserts, itself or through a helper, never runs in place")
-    func assertingStepsRunOnACopy() throws {
+    @Test("A step that asserts, itself or through a helper, runs in place")
+    func assertingStepsRunInPlace() throws {
         let source = """
             @TLAModel struct M {
                 private(set) var log: [Int] = []
@@ -147,7 +147,40 @@ struct TurnReadingTests {
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: model)
         #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
-        #expect(checked.inPlaceSteps == ["plain"])
+        #expect(checked.inPlaceSteps == ["write", "check", "plain"])
+    }
+
+    @Test("A step that asks isEnabled runs in place only when it asks before its first write")
+    func enablednessAsksBeforeWriting() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var opened = false
+                private(set) var count = 0
+                @Action mutating func open() throws {
+                    try #when(!opened)
+                    opened = true
+                }
+                @Action mutating func early() throws {
+                    try #when(!isEnabled(.action(.open)) && count < 3)
+                    count += 1
+                }
+                @Action mutating func late() throws {
+                    try #when(count < 3)
+                    count += 1
+                    if isEnabled(.action(.open)) { count += 10 }
+                }
+                @Action mutating func throughHelper() throws {
+                    try #when(count < 3)
+                    count += 1
+                    if canOpen { count += 10 }
+                }
+                private var canOpen: Bool { isEnabled(.action(.open)) }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        #expect(checked.inPlaceSteps == ["open", "early"])
     }
 
     @Test("A tried call on a type another file declares may refuse, so the model's shape stays unread")
