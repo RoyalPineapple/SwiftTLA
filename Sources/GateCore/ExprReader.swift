@@ -935,7 +935,8 @@ struct ExprReader {
     }
 
     static let valuesAreAsked =
-        "`.values` is asked only which values it holds: `Set(d.values)`, `.contains(v)`, `.allSatisfy { }`, `.contains { }`."
+        "`.values` is asked which values it holds, or how many keys hold a passing one: `Set(d.values)`, `.contains(v)`, "
+            + "`.allSatisfy { }`, `.contains { }`, `.count(where: { })`."
 
     /// `d.values` on a dictionary, as the set of the values. `nil` when the node is something else.
     private func values(_ node: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr? {

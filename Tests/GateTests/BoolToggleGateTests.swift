@@ -14,6 +14,6 @@ struct BoolToggleGateTests {
             """, file: "Spinner.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let tla = try #require(result.models.first).exported().tla
-        #expect(tla.contains("ticked' = ~ticked"), "\(tla)")
+        #expect(tla.contains("ticked' = (~ticked)"), "\(tla)")
     }
 }
