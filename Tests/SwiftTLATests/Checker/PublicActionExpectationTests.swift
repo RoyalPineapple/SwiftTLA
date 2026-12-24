@@ -365,6 +365,6 @@ struct PublicActionExpectationTests {
 
 
 private func cameraSource(in root: URL) throws -> String {
-    let source = root.appendingPathComponent("Demo/ApplePlatformDemo/Sources/AVPipeline")
+    let source = root.appendingPathComponent("Demo/Models/Sources/AVPipeline")
     return try String(contentsOf: source.appendingPathComponent("CameraWorkflow.swift"), encoding: .utf8)
 }

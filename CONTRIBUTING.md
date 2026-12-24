@@ -40,7 +40,7 @@ For a guard correction, choose a legal action and the closely related action
 the guard must refuse. Check both outcomes and verify the refusal leaves the
 machine unchanged. For example, Ticket Office admits the first hold and
 refuses the second when reservations are enabled. Its
-[actor tests](Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/TicketOfficeTests.swift)
+[actor tests](Demo/Models/Tests/DemoModelsTests/TicketOfficeTests.swift)
 exercise that boundary.
 
 For a new port, follow [KVsnap](Examples/README.md) to locate a published input,

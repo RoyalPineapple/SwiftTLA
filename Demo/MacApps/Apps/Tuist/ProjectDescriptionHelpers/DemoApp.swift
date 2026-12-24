@@ -21,7 +21,7 @@ extension Project {
         let names: [String: Plist.Value] = ["CFBundleDisplayName": .string(displayName), "CFBundleName": .string(displayName)]
         return Project(
             name: name,
-            packages: [.package(path: "../.."), .package(path: "../../../ApplePlatformDemo")],
+            packages: [.package(path: "../.."), .package(path: "../../../Models")],
             targets: [
                 .target(
                     name: name,

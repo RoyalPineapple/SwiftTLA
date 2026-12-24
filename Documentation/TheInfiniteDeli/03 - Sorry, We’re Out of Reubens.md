@@ -119,11 +119,13 @@ That is the [whole deli](Sources/03/StaleDeli.swift). It looks careful. The coun
 
 ## Check, then act
 
-The kitchen’s rule is simple. Never promise a portion that is not in the walk-in.
+The kitchen’s rule is simple. Never promise a portion that is not in the walk-in. A bin holds two. The portions not yet promised, plus the slips on the rail that have claimed one, can never come to more than that.
 
 ```swift
 @Invariant var neverOversold: Bool {
-    MenuItem.allCases.allSatisfy { item in onHand[item] >= 0 }
+    MenuItem.allCases.allSatisfy { item in
+        onHand[item] >= 0 && onHand[item] + rail.filter { slip in slip.item == item }.count <= 2
+    }
 }
 ```
 
@@ -228,13 +230,85 @@ private mutating func kitchenSaid(_ call: Kitchen.Call) throws {
 
 There is no board any more. The counter has nothing to read that could go stale, and it still knows nothing about the walk-in or the van.
 
+Here is the whole deli as a drawing. Solid arrows are things someone does. Dotted arrows are messages that come back later.
+
+```mermaid
+flowchart LR
+    You(["Customer"])
+    subgraph Deli["Deli (no state of its own)"]
+        direction LR
+        subgraph Counter["Counter"]
+            Rack[("rack of buzzers<br/>last back, first out")]
+            Window[("to-go window<br/>bags, slip stapled on")]
+        end
+        subgraph Kitchen["Kitchen (an actor)"]
+            Rail[("order rail<br/>oldest first")]
+            Grill["grill"]
+            Stock[("walk-in<br/>2 portions of each filling")]
+        end
+    end
+    subgraph Van["Van (an actor only the kitchen holds)"]
+        Route["serves 1 or 2<br/>other customers first"]
+    end
+
+    You -- "order(item)" --> Counter
+    Counter -- "accept(number, item)" --> Kitchen
+    Kitchen -. "taken(number)" .-> Counter
+    Kitchen -. "eightySixed(number, item)" .-> Counter
+    Counter -. "buzzer, or 86" .-> You
+    Rail --> Grill
+    Kitchen -. "ready(number, ordered, made)" .-> Window
+    Window -. "buzz" .-> You
+    You -- "pickup(buzzer)" --> Window
+    Window -. "sandwich" .-> You
+    Kitchen -- "call, when a bin hits 0" --> Van
+    Van -. "arrived: every bin back to 2" .-> Stock
+```
+
+And here is one Reuben, start to finish.
+
+```mermaid
+sequenceDiagram
+    actor You as Customer
+    participant C as Counter
+    participant K as Kitchen
+    participant V as Van
+    You->>C: order(.reuben)
+    Note over C: takes the top buzzer off the rack
+    C->>K: accept(number: 1, item: .reuben)
+    alt a portion is left that no slip has claimed
+        Note over K: one fewer portion, slip 1 goes on the rail
+        opt that was the last one
+            K->>V: call
+        end
+        K-->>C: taken(number: 1)
+        C-->>You: buzzer 1
+    else none left
+        K-->>C: eightySixed(number: 1, item: .reuben)
+        Note over C: buzzer 1 goes back on top of the rack
+        C-->>You: 86 on the Reuben
+    end
+    Note over K: the grill cooks the oldest slip on the rail
+    K-->>C: ready(number: 1, ordered: .reuben, made: .reuben)
+    Note over C: the bag goes in the to-go window
+    C-->>You: buzz 1
+    You->>C: pickup(1)
+    Note over C: buzzer in, sandwich out, buzzer on top of the rack
+    C-->>You: a Reuben
+    Note over V: one or two other stops first
+    V-->>K: arrived
+    Note over K: every bin back to 2
+```
+
 Now [run the lunch on the real actors](Sources/03/Service.swift), a hundred times. Two people order Reubens and pick them up, and then I ask for a third. Here is [the tally](Reports/03/service.txt).
 
 ```text
-Third Reuben: 86ed 0 times, van got there first 100 times
+Third Reuben: 86ed 92 times, van got there first 8 times
 ```
 
-The van got there first every time. In a hundred runs the “86” branch never ran once. You could ship this deli with every test green and never see that line of code execute. The checker ran it.
+The third Reuben is a race. The van fills each bin back to two, and a Reuben on a slip that hasn’t been cooked is still in the bin. If the van pulls up while both slips are on the rail, the bin is already full, and the van has nothing to add. If the grill finishes both first, the van fills an empty bin.
+
+Both answers happen, and the run picks one. A test that expected either answer would pass on some days and fail on others. The checker doesn’t pick. It tries both, in every order.
 
 ## Every order of events
 
@@ -252,9 +326,9 @@ Checked
   Left out: none
 ...
 Reached
-  Distinct states: 16481
-  Transitions: 49038
-  Depth: 51
+  Distinct states: 15889
+  Transitions: 46812
+  Depth: 44
 ```
 
 “Sorry, we’re out of Reubens” is a perfectly good answer to “Can I have a Reuben?”

@@ -57,7 +57,7 @@ One customer pays, and the deli just sits there: nothing makes anyone call `serv
 
 ## Two buyers, one seat
 
-While the [Ticket Office actor](Demo/ApplePlatformDemo/Sources/TicketBooking/TicketPurchaseSession.swift) waits for Alice’s payment, Bob starts a purchase. Can they both get a ticket?
+While the [Ticket Office actor](Demo/Models/Sources/TicketBooking/TicketPurchaseSession.swift) waits for Alice’s payment, Bob starts a purchase. Can they both get a ticket?
 
 ```swift
 @Invariant var oneSeat: Bool { booked.count <= 1 }
@@ -74,7 +74,7 @@ From booked: [], pending: [] [snapshot 0]
 .approve(buyer: 2) → booked: [1, 2], pending: [] [snapshot 4]
 ```
 
-The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat while she pays. [Ticket Office model](Demo/ApplePlatformDemo/Sources/TicketBooking/TicketOffice.swift#L13-L18)
+The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat while she pays. [Ticket Office model](Demo/Models/Sources/TicketBooking/TicketOffice.swift#L13-L18)
 
 ```diff
  try #when(booked.isEmpty, "The seat is already booked")
@@ -89,7 +89,7 @@ The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat
 
 ### Check that a loop finishes
 
-A `@Process` is an ordinary Swift `async` function. Each `await` of a `@Step` method is one atomic turn, and a plain Swift loop repeats a turn. [Sorted Merge](Demo/ApplePlatformDemo/Sources/MergeAlgorithm/SortedMerge.swift) asks whether its loop always finishes:
+A `@Process` is an ordinary Swift `async` function. Each `await` of a `@Step` method is one atomic turn, and a plain Swift loop repeats a turn. [Sorted Merge](Demo/Models/Sources/MergeAlgorithm/SortedMerge.swift) asks whether its loop always finishes:
 
 ```swift
 @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
@@ -125,8 +125,8 @@ A lock that never opens satisfies this rule. [Checking progress](Documentation/S
 
 | Explore | Swift models |
 |---|---|
-| Apps and devices | [Camera](Demo/ApplePlatformDemo/README.md#capture-a-clip) · [Bluetooth](Demo/ApplePlatformDemo/README.md#browse-a-peripheral) · [Ticket Office](Demo/ApplePlatformDemo/README.md#ticket-office) |
-| Algorithms | [Four animated sorts](Demo/ApplePlatformDemo/README.md#watch-four-sorts-run) · [Sorted Merge](Demo/ApplePlatformDemo/README.md#merge-two-sorted-lists) |
+| Apps and devices | [Camera](Demo/Models/README.md#capture-a-clip) · [Bluetooth](Demo/Models/README.md#browse-a-peripheral) · [Ticket Office](Demo/Models/README.md#ticket-office) |
+| Algorithms | [Four animated sorts](Demo/Models/README.md#watch-four-sorts-run) · [Sorted Merge](Demo/Models/README.md#merge-two-sorted-lists) |
 | Consensus | [Paxos](Examples/Sources/UpstreamPorts/Paxos/TuringPaxos.swift) · [Multi-Paxos](Examples/Sources/UpstreamPorts/MultiPaxos-SMR/MultiPaxosSMR.swift) |
 | Transactions | [Two-phase commit](Examples/Sources/UpstreamPorts/transaction_commit/TwoPhaseCommit.swift) · [Snapshot isolation](Examples/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift) |
 | Distributed systems | [Termination detection](Examples/Sources/UpstreamPorts/ewd840/EWD840.swift) · [NanoBlockchain](Examples/Sources/UpstreamPorts/NanoBlockchain/NanoBlockchain.swift) · [Browse the ports](Examples/README.md) |
@@ -142,7 +142,7 @@ try merge.step(.append)
 print(merge.state.merged)  // [1]
 ```
 
-[Compare stepping with a complete run](Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/SortedMergeCorrectnessTests.swift#L65-L86)
+[Compare stepping with a complete run](Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L65-L86)
 
 ## Installation
 

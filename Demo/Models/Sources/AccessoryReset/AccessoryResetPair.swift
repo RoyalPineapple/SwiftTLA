@@ -27,17 +27,22 @@ struct AccessoryResetPair {
 
         fileprivate(set) var powered = false
         fileprivate(set) var sendsResetNotice = false
+        /// A link request that arrived while the hub was off. Powering on answers it.
+        fileprivate(set) var linkWaiting = false
 
         @Action mutating func installResetNotice() throws {
             try #when(!powered && !sendsResetNotice, "Install the reset notice while the hub is off, once")
             sendsResetNotice = true
-            // A reset may already have left the accessory connected while the hub was off.
+            // A reset may already have left the accessory connected while the hub was off. The notice also ends a
+            // request that is still waiting.
+            linkWaiting = false
             outputs.linkLost()
         }
 
         @Action mutating func powerOn() throws {
             try #when(!powered, "The hub is already on")
             powered = true
+            linkWaiting = false
         }
 
         @Action mutating func reset() throws {
@@ -46,9 +51,9 @@ struct AccessoryResetPair {
             if sendsResetNotice { outputs.linkLost() }
         }
 
-        @Action mutating func linkRequested() throws {
-            try #when(powered, "The hub is off")
-            powered = true
+        /// A hub without power keeps the request until it powers on.
+        @Action mutating func linkRequested() {
+            if !powered { linkWaiting = true }
         }
     }
 
@@ -92,11 +97,11 @@ struct AccessoryResetPair {
         try accessory.connect()
     }
 
-    /// The accessory's request reaches the hub inside the connect: a hub without power refuses it, and so the connect.
+    /// The accessory's request reaches the hub inside the connect. A hub without power keeps it waiting.
     @Outputs(of: \Self.accessory)
-    private mutating func accessorySaid(_ output: Accessory.Output) throws {
+    private mutating func accessorySaid(_ output: Accessory.Output) {
         switch output {
-        case .requestLink: try hub.linkRequested()
+        case .requestLink: hub.linkRequested()
         }
     }
 
@@ -108,14 +113,14 @@ struct AccessoryResetPair {
         }
     }
 
-    /// The shared rule: a connected accessory needs a powered hub.
+    /// The shared rule, whenever no link request waits: a connected accessory needs a powered hub.
     @Invariant var accessoryNeedsPower: Bool {
-        ResetPolicy.accepts(accessory.connected, hub.powered)
+        hub.linkWaiting || ResetPolicy.accepts(accessory.connected, hub.powered)
     }
 
     /// The same rule, once the reset notice is installed.
     @Invariant var installedNoticeKeepsAccessorySafe: Bool {
-        !hub.sendsResetNotice || ResetPolicy.accepts(accessory.connected, hub.powered)
+        !hub.sendsResetNotice || hub.linkWaiting || ResetPolicy.accepts(accessory.connected, hub.powered)
     }
 
     @Reachable var resetNoticeInstalled: Bool { hub.sendsResetNotice }

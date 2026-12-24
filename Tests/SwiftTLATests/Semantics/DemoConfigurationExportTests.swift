@@ -6,7 +6,7 @@ import Testing
 /// The demo tests check typed Swift projections. Check the same names and values at the TLC boundary.
 struct DemoConfigurationExportTests {
     private func export(_ path: String, settings: [String: String]) throws -> CheckedGraphSpecification {
-        let file = packageRoot().appendingPathComponent("Demo/ApplePlatformDemo/Sources/\(path).swift")
+        let file = packageRoot().appendingPathComponent("Demo/Models/Sources/\(path).swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path, values: settings)
         return try CheckedGraphSpecification(result: result, declaration: file.deletingPathExtension().lastPathComponent)
     }
