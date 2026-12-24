@@ -44,6 +44,7 @@ struct QueuedStates<Machine: StateMachine> {
     private(set) var peakDiskBytes = 0
     private(set) var encodedStates = 0
     private(set) var encodedBytes = 0
+    private(set) var wholeStates = 0
 
     init(memoryCeiling: Int? = nil, verifies: Bool? = nil) {
         coding = Machine.self as? any _QueuedStateCoding.Type
@@ -79,6 +80,7 @@ struct QueuedStates<Machine: StateMachine> {
         }
         tail.append(Record.whole.rawValue)
         wholeMachines.append(machine)
+        wholeStates += 1
         sealIfFull()
     }
 
@@ -175,7 +177,7 @@ struct QueuedStates<Machine: StateMachine> {
 
     var statistics: String {
         let perState = encodedStates == 0 ? 0 : Double(encodedBytes) / Double(encodedStates)
-        return "queue: \(encodedStates) states encoded, \(String(format: "%.1f", perState)) bytes each; "
+        return "queue: \(encodedStates) states encoded, \(String(format: "%.1f", perState)) bytes each, \(wholeStates) kept whole; "
             + "peak \(peakMemoryBytes >> 20) MB in memory, \(peakDiskBytes >> 20) MB on disk\n"
     }
 
