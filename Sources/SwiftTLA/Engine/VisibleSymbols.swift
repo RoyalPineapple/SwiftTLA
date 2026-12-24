@@ -2123,142 +2123,6 @@ package struct VisibleSymbols {
         }
     }
 
-    public typealias _Input = Machine.Action
-
-    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
-
-    public typealias _Said = Never
-
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
-    public var _said: [_Said] {
-        get {
-            []
-        }
-        // A model without an `@Outputs` enum says nothing.
-        set {
-        }
-    }
-
-    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
-            try _visit(_turn)
-        }
-    }
-
-    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        case 2:
-            SwiftTLA.LinkSlots([0])
-        case 3:
-            SwiftTLA.LinkSlots([2])
-        case 4:
-            SwiftTLA.LinkSlots([1])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
-    }
-
-    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-
-        return SwiftTLA.LinkSlots([0])
-    }
-
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
-    }
-
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
-    }
-
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
-    }
-
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
-    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-        switch _turn {
-        case 1:
-            "nextModule"
-        case 2:
-            "nextSymbol"
-        case 3:
-            "qualify"
-        case 4:
-            "insert"
-        default:
-            "\(_turn)"
-        }
-    }
-
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("internTableHoldsEachPairOnce", .invariant, holds: {
-                    $0.`internTableHoldsEachPairOnce`
-                }),
-            SwiftTLA._LinkedClaim("eachModuleShowsEachSymbolOnce", .invariant, holds: {
-                    $0.`eachModuleShowsEachSymbolOnce`
-                }),
-            SwiftTLA._LinkedClaim("foldedModuleShowsExactly", .invariant, holds: {
-                    $0.`foldedModuleShowsExactly`
-                }),
-            SwiftTLA._LinkedClaim("clashIsFirstDuplicate", .invariant, holds: {
-                    $0.`clashIsFirstDuplicate`
-                }),
-            SwiftTLA._LinkedClaim("finishedRunHasTheSymbolsOrTheFirstClash", .invariant, holds: {
-                    $0.`finishedRunHasTheSymbolsOrTheFirstClash`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        _swiftTLAPosition == .finished
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`start`), Swift.AnyHashable(self.`members`), Swift.AnyHashable(self.`pairAtoms`), Swift.AnyHashable(self.`pairSymbols`), Swift.AnyHashable(self.`module`), Swift.AnyHashable(self.`local`), Swift.AnyHashable(self.`edge`), Swift.AnyHashable(self.`member`), Swift.AnyHashable(self.`fromEdge`), Swift.AnyHashable(self.`value`), Swift.AnyHashable(self.`high`), Swift.AnyHashable(self.`low`), Swift.AnyHashable(self.`clash`), Swift.AnyHashable(self.`atomCount`), Swift.AnyHashable(self.`chainOffsets`), Swift.AnyHashable(self.`chainAtoms`), Swift.AnyHashable(self.`moduleCount`), Swift.AnyHashable(self.`localOffsets`), Swift.AnyHashable(self.`locals`), Swift.AnyHashable(self.`edgeOffsets`), Swift.AnyHashable(self.`edgeTargets`), Swift.AnyHashable(self.`edgeChains`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
-    }
-
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
-        _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
-    }
-
     init(atomCount: Int, chainOffsets: [Int], chainAtoms: [Int], moduleCount: Int, localOffsets: [Int], locals: [Int], edgeOffsets: [Int], edgeTargets: [Int], edgeChains: [Int], start: [Int], members: [Int], pairAtoms: [Int], pairSymbols: [Int], module: Int, local: Int, edge: Int, member: Int, fromEdge: Bool, value: Int, high: Int, low: Int, clash: Int) {
         self.atomCount = atomCount
         self.chainOffsets = chainOffsets
@@ -2303,7 +2167,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("265153c65d1b4fd4ff0d4d1fedf347561ddfc08df90de49917685ec5917bfc33", _build, [])
+        return ("7b7db7f8e327587b1152950a94f11e82582c603221854e78b30a6b7c49c2f1cd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2404,7 +2268,4 @@ extension VisibleSymbols {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }
     }
-}
-
-extension VisibleSymbols: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

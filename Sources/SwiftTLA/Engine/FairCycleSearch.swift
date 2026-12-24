@@ -2700,173 +2700,6 @@ package struct FairCycleSearch {
         }
     }
 
-    public typealias _Input = Machine.Action
-
-    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
-
-    public typealias _Said = Never
-
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
-    public var _said: [_Said] {
-        get {
-            []
-        }
-        // A model without an `@Outputs` enum says nothing.
-        set {
-        }
-    }
-
-    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
-            try _visit(_turn)
-        }
-    }
-
-    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        case 2:
-            SwiftTLA.LinkSlots([0])
-        case 3:
-            SwiftTLA.LinkSlots([5])
-        case 4:
-            SwiftTLA.LinkSlots([0])
-        case 5:
-            SwiftTLA.LinkSlots([0])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
-    }
-
-    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-
-        return SwiftTLA.LinkSlots([0])
-    }
-
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
-    }
-
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
-    }
-
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
-    }
-
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
-    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-        switch _turn {
-        case 1:
-            "start"
-        case 2:
-            "take"
-        case 3:
-            "scan"
-        case 4:
-            "startCycle"
-        case 5:
-            "extendCycle"
-        default:
-            "\(_turn)"
-        }
-    }
-
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("configurationsAreNumberedOnce", .invariant, holds: {
-                    $0.`configurationsAreNumberedOnce`
-                }),
-            SwiftTLA._LinkedClaim("startsWithTheRootConfiguration", .invariant, holds: {
-                    $0.`startsWithTheRootConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("queueCursorsAreValid", .invariant, holds: {
-                    $0.`queueCursorsAreValid`
-                }),
-            SwiftTLA._LinkedClaim("configurationsFollowTheirEdge", .invariant, holds: {
-                    $0.`configurationsFollowTheirEdge`
-                }),
-            SwiftTLA._LinkedClaim("queueIsInLevelOrder", .invariant, holds: {
-                    $0.`queueIsInLevelOrder`
-                }),
-            SwiftTLA._LinkedClaim("keptCompletionIsFair", .invariant, holds: {
-                    $0.`keptCompletionIsFair`
-                }),
-            SwiftTLA._LinkedClaim("finishedCycleIsAFairClosedWalk", .invariant, holds: {
-                    $0.`finishedCycleIsAFairClosedWalk`
-                }),
-            SwiftTLA._LinkedClaim("expandedEdgesAreAccountedFor", .invariant, holds: {
-                    $0.`expandedEdgesAreAccountedFor`
-                }),
-            SwiftTLA._LinkedClaim("keptCompletionIsShortest", .invariant, holds: {
-                    $0.`keptCompletionIsShortest`
-                }),
-            SwiftTLA._LinkedClaim("notFoundMeansNoFairCycle", .invariant, holds: {
-                    $0.`notFoundMeansNoFairCycle`
-                }),
-            SwiftTLA._LinkedClaim("foundExpandedTheWinningLevel", .invariant, holds: {
-                    $0.`foundExpandedTheWinningLevel`
-                }),
-            SwiftTLA._LinkedClaim("finishedCycleIsTheKeptCompletion", .invariant, holds: {
-                    $0.`finishedCycleIsTheKeptCompletion`
-                }),
-            SwiftTLA._LinkedClaim("configurationsDescribeTheirWalks", .invariant, holds: {
-                    $0.`configurationsDescribeTheirWalks`
-                }),
-            SwiftTLA._LinkedClaim("completionsMatchFairnessDefinition", .invariant, holds: {
-                    $0.`completionsMatchFairnessDefinition`
-                }),
-            SwiftTLA._LinkedClaim("finishedCycleIsFairByDefinition", .invariant, holds: {
-                    $0.`finishedCycleIsFairByDefinition`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        _swiftTLAPosition == .finished
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`node`), Swift.AnyHashable(self.`visited`), Swift.AnyHashable(self.`status`), Swift.AnyHashable(self.`level`), Swift.AnyHashable(self.`parent`), Swift.AnyHashable(self.`parentEdge`), Swift.AnyHashable(self.`numbered`), Swift.AnyHashable(self.`head`), Swift.AnyHashable(self.`current`), Swift.AnyHashable(self.`edge`), Swift.AnyHashable(self.`bestParent`), Swift.AnyHashable(self.`bestEdge`), Swift.AnyHashable(self.`found`), Swift.AnyHashable(self.`walker`), Swift.AnyHashable(self.`cycle`), Swift.AnyHashable(self.`cycleEdges`), Swift.AnyHashable(self.`nodeCount`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self.`ranks`), Swift.AnyHashable(self.`conditionCount`), Swift.AnyHashable(self.`strong`), Swift.AnyHashable(self.`takes`), Swift.AnyHashable(self.`enabled`), Swift.AnyHashable(self.`required`), Swift.AnyHashable(self.`root`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
-    }
-
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
-        _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
-    }
-
     init(nodeCount: Int, offsets: [Int], targets: [Int], ranks: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], required: [Bool], root: Int, node: [Int], visited: [Bool], status: [Int], level: [Int], parent: [Int], parentEdge: [Int], numbered: [[Int]: Int], head: Int, current: Int, edge: Int, bestParent: Int, bestEdge: Int, found: Bool, walker: Int, cycle: [Int], cycleEdges: [Int]) {
         self.nodeCount = nodeCount
         self.offsets = offsets
@@ -2915,7 +2748,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("41d20b3abf9c58b0b0ec319418f0ba6fd440bf0790ddd1a38c70da0029a74c61", _build, [])
+        return ("d4b64e3b53b9cc70f719b2675df4e56f55ef4c1b0d4c3b2d1411bfbfe3959e51", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3073,7 +2906,4 @@ extension FairCycleSearch {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }
     }
-}
-
-extension FairCycleSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

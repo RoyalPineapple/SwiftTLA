@@ -976,7 +976,7 @@ struct GroupJudge {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Output
+    public typealias _Said = _Outputs.Output
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -1023,6 +1023,10 @@ struct GroupJudge {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1050,30 +1054,15 @@ struct GroupJudge {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        []
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`nodeCount`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self.`conditionCount`), Swift.AnyHashable(self.`strong`), Swift.AnyHashable(self.`takes`), Swift.AnyHashable(self.`enabled`)] as [Swift.AnyHashable])
-    }
-
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Output? {
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
         _said
     }
 
-    public static func _linkedOutputFormal(_ _output: Output) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
@@ -1104,7 +1093,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("280bcf8cfed20618167bced49632bf569955e1575d59ca7c10374ac49bfcedde", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a78a124a926970e7ea94e48b193f3582543907a318f61b5fa21794028bc201d5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

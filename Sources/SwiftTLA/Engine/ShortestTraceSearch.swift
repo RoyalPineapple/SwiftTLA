@@ -2553,173 +2553,6 @@ package struct ShortestTraceSearch {
         }
     }
 
-    public typealias _Input = Machine.Action
-
-    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
-
-    public typealias _Said = Never
-
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
-    public var _said: [_Said] {
-        get {
-            []
-        }
-        // A model without an `@Outputs` enum says nothing.
-        set {
-        }
-    }
-
-    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
-            try _visit(_turn)
-        }
-    }
-
-    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([1])
-        case 2:
-            SwiftTLA.LinkSlots([0])
-        case 3:
-            SwiftTLA.LinkSlots([1])
-        case 4:
-            SwiftTLA.LinkSlots([0])
-        case 5:
-            SwiftTLA.LinkSlots([0])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
-    }
-
-    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-
-        return SwiftTLA.LinkSlots([0])
-    }
-
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
-    }
-
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
-    }
-
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
-    }
-
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
-    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-        switch _turn {
-        case 1:
-            "admit"
-        case 2:
-            "take"
-        case 3:
-            "scan"
-        case 4:
-            "startTrace"
-        case 5:
-            "extendTrace"
-        default:
-            "\(_turn)"
-        }
-    }
-
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("queueHoldsEachVisitedStateOnce", .invariant, holds: {
-                    $0.`queueHoldsEachVisitedStateOnce`
-                }),
-            SwiftTLA._LinkedClaim("queueIsInLevelOrder", .invariant, holds: {
-                    $0.`queueIsInLevelOrder`
-                }),
-            SwiftTLA._LinkedClaim("initialRootsKeepFirstOccurrence", .invariant, holds: {
-                    $0.`initialRootsKeepFirstOccurrence`
-                }),
-            SwiftTLA._LinkedClaim("parentsUseTheFirstOrderedEdge", .invariant, holds: {
-                    $0.`parentsUseTheFirstOrderedEdge`
-                }),
-            SwiftTLA._LinkedClaim("queueKeepsFirstDiscoveryOrder", .invariant, holds: {
-                    $0.`queueKeepsFirstDiscoveryOrder`
-                }),
-            SwiftTLA._LinkedClaim("foundGoalHasExpandedEarlierLevels", .invariant, holds: {
-                    $0.`foundGoalHasExpandedEarlierLevels`
-                }),
-            SwiftTLA._LinkedClaim("levelIsOneMoreThanParentsLevel", .invariant, holds: {
-                    $0.`levelIsOneMoreThanParentsLevel`
-                }),
-            SwiftTLA._LinkedClaim("expandedStatesHaveEverySuccessorVisited", .invariant, holds: {
-                    $0.`expandedStatesHaveEverySuccessorVisited`
-                }),
-            SwiftTLA._LinkedClaim("scannedEdgesLeadToVisitedStates", .invariant, holds: {
-                    $0.`scannedEdgesLeadToVisitedStates`
-                }),
-            SwiftTLA._LinkedClaim("foundMeansTheGoalIsVisited", .invariant, holds: {
-                    $0.`foundMeansTheGoalIsVisited`
-                }),
-            SwiftTLA._LinkedClaim("finishedSearchVisitedReachableStates", .invariant, holds: {
-                    $0.`finishedSearchVisitedReachableStates`
-                }),
-            SwiftTLA._LinkedClaim("traceFollowsTheStatesFoundFrom", .invariant, holds: {
-                    $0.`traceFollowsTheStatesFoundFrom`
-                }),
-            SwiftTLA._LinkedClaim("traceIsWrittenFromTheGoalBack", .invariant, holds: {
-                    $0.`traceIsWrittenFromTheGoalBack`
-                }),
-            SwiftTLA._LinkedClaim("finishedTraceReachesAnInitialState", .invariant, holds: {
-                    $0.`finishedTraceReachesAnInitialState`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        _swiftTLAPosition == .finished
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`level`), Swift.AnyHashable(self.`parent`), Swift.AnyHashable(self.`parentEdge`), Swift.AnyHashable(self.`queue`), Swift.AnyHashable(self.`admitted`), Swift.AnyHashable(self.`head`), Swift.AnyHashable(self.`current`), Swift.AnyHashable(self.`edge`), Swift.AnyHashable(self.`candidate`), Swift.AnyHashable(self.`found`), Swift.AnyHashable(self.`walker`), Swift.AnyHashable(self.`trace`), Swift.AnyHashable(self.`traceEdges`), Swift.AnyHashable(self.`stateCount`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self.`initial`), Swift.AnyHashable(self.`goal`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
-    }
-
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
-        _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
-    }
-
     init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int, level: [Int], parent: [Int], parentEdge: [Int], queue: [Int], admitted: Int, head: Int, current: Int, edge: Int, candidate: Int, found: Bool, walker: Int, trace: [Int], traceEdges: [Int]) {
         self.stateCount = stateCount
         self.offsets = offsets
@@ -2760,7 +2593,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("b476fa4bca78dc5e053953c6fa14ddff575002a0614b0967d34f535888aa4614", _build, [])
+        return ("9d12a9559f50d1e1cce78a7992a33a964ea4990dc7f080de0cbf4d3ef7827e1b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2832,7 +2665,4 @@ extension ShortestTraceSearch {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }
     }
-}
-
-extension ShortestTraceSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

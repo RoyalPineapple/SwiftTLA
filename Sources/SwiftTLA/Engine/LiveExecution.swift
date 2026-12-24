@@ -1552,6 +1552,10 @@ package struct LiveExecution {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1577,44 +1581,6 @@ package struct LiveExecution {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validLimit", .assumption, holds: {
-                    $0.`validLimit`
-                }),
-            SwiftTLA._LinkedClaim("commitWithinBudget", .invariant, holds: {
-                    $0.`commitWithinBudget`
-                }),
-            SwiftTLA._LinkedClaim("failureBeforeCommitIsRecoverable", .invariant, holds: {
-                    $0.`failureBeforeCommitIsRecoverable`
-                }),
-            SwiftTLA._LinkedClaim("committedFailureStops", .invariant, holds: {
-                    $0.`committedFailureStops`
-                }),
-            SwiftTLA._LinkedClaim("stoppingIsPermanent", .invariant, holds: {
-                    $0.`stoppingIsPermanent`
-                }),
-            SwiftTLA._LinkedClaim("rejectsStoppedOrOutOfDomainInputs", .invariant, holds: {
-                    $0.`rejectsStoppedOrOutOfDomainInputs`
-                }),
-            SwiftTLA._LinkedClaim("rejectsClosedOrReentrantSessions", .invariant, holds: {
-                    $0.`rejectsClosedOrReentrantSessions`
-                }),
-            SwiftTLA._LinkedClaim("cancellationPrecedesBudget", .invariant, holds: {
-                    $0.`cancellationPrecedesBudget`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`committed`), Swift.AnyHashable(self.`failed`), Swift.AnyHashable(self.`everStopped`), Swift.AnyHashable(self.`stepLimit`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1654,7 +1620,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("74e9dbf7040eb7e27f125946be4cf27303e3ea847d75d2b175cbf7e39fedcad1", _build, [])
+        return ("dc3613f39c25735b4d1bd298739ebffb787aae47d3d7eb853991076520ab0559", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

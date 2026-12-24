@@ -2126,155 +2126,6 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    public typealias _Input = Machine.Action
-
-    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
-
-    public typealias _Said = Never
-
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
-    public var _said: [_Said] {
-        get {
-            []
-        }
-        // A model without an `@Outputs` enum says nothing.
-        set {
-        }
-    }
-
-    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
-            try _visit(_turn)
-        }
-    }
-
-    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        case 2:
-            SwiftTLA.LinkSlots([0])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
-    }
-
-    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-
-        return SwiftTLA.LinkSlots([0])
-    }
-
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
-    }
-
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
-    }
-
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
-    }
-
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
-    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-        switch _turn {
-        case 1:
-            "nextRoot"
-        case 2:
-            "walk"
-        default:
-            "\(_turn)"
-        }
-    }
-
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("indicesNumberTheDiscoveredStates", .invariant, holds: {
-                    $0.`indicesNumberTheDiscoveredStates`
-                }),
-            SwiftTLA._LinkedClaim("statesBeforeTheRootAreDiscovered", .invariant, holds: {
-                    $0.`statesBeforeTheRootAreDiscovered`
-                }),
-            SwiftTLA._LinkedClaim("stackHoldsExactlyTheOpenStates", .invariant, holds: {
-                    $0.`stackHoldsExactlyTheOpenStates`
-                }),
-            SwiftTLA._LinkedClaim("lowlinkNamesAStateOfTheSameComponent", .invariant, holds: {
-                    $0.`lowlinkNamesAStateOfTheSameComponent`
-                }),
-            SwiftTLA._LinkedClaim("searchPathFollowsReadEdges", .invariant, holds: {
-                    $0.`searchPathFollowsReadEdges`
-                }),
-            SwiftTLA._LinkedClaim("readEdgesBoundTheLowlink", .invariant, holds: {
-                    $0.`readEdgesBoundTheLowlink`
-                }),
-            SwiftTLA._LinkedClaim("componentsFinishInDepthFirstOrder", .invariant, holds: {
-                    $0.`componentsFinishInDepthFirstOrder`
-                }),
-            SwiftTLA._LinkedClaim("discoveryFollowsRootAndEdgeOrder", .invariant, holds: {
-                    $0.`discoveryFollowsRootAndEdgeOrder`
-                }),
-            SwiftTLA._LinkedClaim("componentNumbersAreDense", .invariant, holds: {
-                    $0.`componentNumbersAreDense`
-                }),
-            SwiftTLA._LinkedClaim("finishedEdgesLeadToEarlierComponents", .invariant, holds: {
-                    $0.`finishedEdgesLeadToEarlierComponents`
-                }),
-            SwiftTLA._LinkedClaim("finishedComponentsAreStronglyConnected", .invariant, holds: {
-                    $0.`finishedComponentsAreStronglyConnected`
-                }),
-            SwiftTLA._LinkedClaim("finishedRunPutsEveryStateInAComponent", .invariant, holds: {
-                    $0.`finishedRunPutsEveryStateInAComponent`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        _swiftTLAPosition == .finished
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`index`), Swift.AnyHashable(self.`lowlink`), Swift.AnyHashable(self.`component`), Swift.AnyHashable(self.`parent`), Swift.AnyHashable(self.`cursor`), Swift.AnyHashable(self.`stack`), Swift.AnyHashable(self.`top`), Swift.AnyHashable(self.`discovered`), Swift.AnyHashable(self.`components`), Swift.AnyHashable(self.`root`), Swift.AnyHashable(self.`current`), Swift.AnyHashable(self.`candidate`), Swift.AnyHashable(self.`count`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
-    }
-
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
-        _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
-    }
-
     init(count: Int, offsets: [Int], targets: [Int], index: [Int], lowlink: [Int], component: [Int], parent: [Int], cursor: [Int], stack: [Int], top: Int, discovered: Int, components: Int, root: Int, current: Int, candidate: Int) {
         self.count = count
         self.offsets = offsets
@@ -2312,7 +2163,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("b4a9c99156e231b81a7100f1e2998df3aa16cb3deae4d843e1c08e8373dd3e19", _build, [])
+        return ("d93cf27dc2f27f4bb2a819cf78400906993ed028741d5237cc9b8f8c19b19717", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2389,7 +2240,4 @@ extension StronglyConnectedComponents {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }
     }
-}
-
-extension StronglyConnectedComponents: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

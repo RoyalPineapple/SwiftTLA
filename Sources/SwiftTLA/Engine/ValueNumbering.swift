@@ -2527,162 +2527,6 @@ package struct ValueNumbering {
         }
     }
 
-    public typealias _Input = Machine.Action
-
-    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
-
-    public typealias _Said = Never
-
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
-    public var _said: [_Said] {
-        get {
-            []
-        }
-        // A model without an `@Outputs` enum says nothing.
-        set {
-        }
-    }
-
-    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
-            try _visit(_turn)
-        }
-    }
-
-    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        case 2:
-            SwiftTLA.LinkSlots([2])
-        case 3:
-            SwiftTLA.LinkSlots([1])
-        case 4:
-            SwiftTLA.LinkSlots([0])
-        case 5:
-            SwiftTLA.LinkSlots([3])
-        case 6:
-            SwiftTLA.LinkSlots([1])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
-    }
-
-    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-
-        return SwiftTLA.LinkSlots([0])
-    }
-
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
-    }
-
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
-    }
-
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
-    }
-
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
-    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-        switch _turn {
-        case 1:
-            "nextRoot"
-        case 2:
-            "startWalk"
-        case 3:
-            "descend"
-        case 4:
-            "leave"
-        case 5:
-            "number"
-        case 6:
-            "price"
-        default:
-            "\(_turn)"
-        }
-    }
-
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("walkIsAPathOfOpenNodes", .invariant, holds: {
-                    $0.`walkIsAPathOfOpenNodes`
-                }),
-            SwiftTLA._LinkedClaim("classesAreTheKeysOfNumberedNodes", .invariant, holds: {
-                    $0.`classesAreTheKeysOfNumberedNodes`
-                }),
-            SwiftTLA._LinkedClaim("classesHaveDistinctKeys", .invariant, holds: {
-                    $0.`classesHaveDistinctKeys`
-                }),
-            SwiftTLA._LinkedClaim("childrenAreNumberedFirst", .invariant, holds: {
-                    $0.`childrenAreNumberedFirst`
-                }),
-            SwiftTLA._LinkedClaim("costsAreCapped", .invariant, holds: {
-                    $0.`costsAreCapped`
-                }),
-            SwiftTLA._LinkedClaim("finishedRunNumbersEveryEligibleNode", .invariant, holds: {
-                    $0.`finishedRunNumbersEveryEligibleNode`
-                }),
-            SwiftTLA._LinkedClaim("costsAreTheCostsOfTheKeys", .invariant, holds: {
-                    $0.`costsAreTheCostsOfTheKeys`
-                }),
-            SwiftTLA._LinkedClaim("finishedRunCountsEveryUse", .invariant, holds: {
-                    $0.`finishedRunCountsEveryUse`
-                }),
-            SwiftTLA._LinkedClaim("finishedVisitsExactlyTheRootClosure", .invariant, holds: {
-                    $0.`finishedVisitsExactlyTheRootClosure`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        _swiftTLAPosition == .finished
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`visited`), Swift.AnyHashable(self.`value`), Swift.AnyHashable(self.`frames`), Swift.AnyHashable(self.`cursors`), Swift.AnyHashable(self.`admitted`), Swift.AnyHashable(self.`classes`), Swift.AnyHashable(self.`counts`), Swift.AnyHashable(self.`costs`), Swift.AnyHashable(self.`order`), Swift.AnyHashable(self.`node`), Swift.AnyHashable(self.`number`), Swift.AnyHashable(self.`edge`), Swift.AnyHashable(self.`count`), Swift.AnyHashable(self.`code`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self.`roots`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
-    }
-
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
-        _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
-    }
-
     init(count: Int, code: [Int], offsets: [Int], targets: [Int], roots: [Int], visited: [Bool], value: [Int], frames: [Int], cursors: [Int], admitted: Int, classes: [[Int]: Int], counts: [Int], costs: [Int], order: [Int], node: Int, number: Int, edge: Int) {
         self.count = count
         self.code = code
@@ -2722,7 +2566,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("e5096bb46412e1e6c70f53140516d51932e09229b901825357871ff5da6adde9", _build, [])
+        return ("8297ecc122afe5f6d8ba39c5fadda15b5b96db3bb442a0455b66fa4bf9f96e84", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2802,7 +2646,4 @@ extension ValueNumbering {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }
     }
-}
-
-extension ValueNumbering: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

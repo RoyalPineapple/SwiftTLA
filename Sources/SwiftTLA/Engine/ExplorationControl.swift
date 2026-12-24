@@ -2412,6 +2412,10 @@ struct ExplorationControl {
         Machine._heldApply(_input, on: &self)
     }
 
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -2437,56 +2441,6 @@ struct ExplorationControl {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("positiveBudget", .assumption, holds: {
-                    $0.`positiveBudget`
-                }),
-            SwiftTLA._LinkedClaim("ordered", .invariant, holds: {
-                    $0.`ordered`
-                }),
-            SwiftTLA._LinkedClaim("doneHasOutcome", .invariant, holds: {
-                    $0.`doneHasOutcome`
-                }),
-            SwiftTLA._LinkedClaim("everyLayerIsNonempty", .invariant, holds: {
-                    $0.`everyLayerIsNonempty`
-                }),
-            SwiftTLA._LinkedClaim("exhaustedMeansNothingPending", .invariant, holds: {
-                    $0.`exhaustedMeansNothingPending`
-                }),
-            SwiftTLA._LinkedClaim("exhaustedMeansNoRecordedFailure", .invariant, holds: {
-                    $0.`exhaustedMeansNoRecordedFailure`
-                }),
-            SwiftTLA._LinkedClaim("visitingOnlyWhileExpanding", .invariant, holds: {
-                    $0.`visitingOnlyWhileExpanding`
-                }),
-            SwiftTLA._LinkedClaim("admissionHasNoActiveLayer", .invariant, holds: {
-                    $0.`admissionHasNoActiveLayer`
-                }),
-            SwiftTLA._LinkedClaim("startedLayerContainsASource", .invariant, holds: {
-                    $0.`startedLayerContainsASource`
-                }),
-            SwiftTLA._LinkedClaim("initialAbsenceHasNoAdmissions", .invariant, holds: {
-                    $0.`initialAbsenceHasNoAdmissions`
-                }),
-            SwiftTLA._LinkedClaim("stateLimitRequiresFullBudget", .invariant, holds: {
-                    $0.`stateLimitRequiresFullBudget`
-                }),
-            SwiftTLA._LinkedClaim("completedSearchHasFinishedLayer", .invariant, holds: {
-                    $0.`completedSearchHasFinishedLayer`
-                })]
-    }
-
-    @_documentation(visibility: internal)
-    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`outcome`), Swift.AnyHashable(self.`discovered`), Swift.AnyHashable(self.`head`), Swift.AnyHashable(self.`layerStart`), Swift.AnyHashable(self.`layerEnd`), Swift.AnyHashable(self.`level`), Swift.AnyHashable(self.`visiting`), Swift.AnyHashable(self.`failureRecorded`), Swift.AnyHashable(self.`budget`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -2518,7 +2472,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("f930c7c378216ea83ed4171fa41c11dcae1f6f6cb84ee0418569dc25f5f70dfa", _build, [])
+        return ("b620632dd058f815549e6c518da9a81bba787378d760f523506ef5c11547cc4f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
