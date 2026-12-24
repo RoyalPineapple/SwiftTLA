@@ -38,7 +38,7 @@ extension ExprReader {
 
     private func samePopulation(_ left: Model.Domain, _ right: Model.Domain) -> Bool {
         switch (left, right) {
-        case (.wholeType, .wholeType): true
+        case (.wholeType, .wholeType), (.sentByHolder, .sentByHolder): true
         case (.members(let first), .members(let second)): StmtReader.sameTest(first, second)
         default: false
         }

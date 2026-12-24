@@ -168,6 +168,24 @@ extension ModelExpansion {
         }
         guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
         return members + outputGraph(of: model, header: header, system: system, in: context)
+            + (sentByHolder(checked?.model).map { [$0] } ?? [])
+    }
+
+    /// Why the model is not checked alone: an action takes a value only its holder sends. `#check` of the model
+    /// records this and checks nothing; a check of its holder covers it.
+    private static func sentByHolder(_ model: Model?) -> DeclSyntax? {
+        guard let model, model.checkedOnlyInHolder else { return nil }
+        let sent = model.actions.flatMap { action in
+            action.parameters.filter { $0.domain == .sentByHolder }.map { "`\(action.name.swift)`'s `\($0.name.swift)`" }
+        }
+        let list = sent.count == 1 ? sent[0] : sent.dropLast().joined(separator: ", ") + " and " + sent.last!
+        let message = "\(model.name.swift) takes values only its holder sends (\(list)), so it is checked inside the "
+            + "model that holds it: check that model. To check \(model.name.swift) alone, give each such parameter "
+            + "the values to try with `@In(...)`."
+        return """
+            @_documentation(visibility: internal)
+            public static var _swiftTLASentByHolder: SwiftTLA.TLAValue.StringLiteralType? { \(literal: message) }
+            """
     }
 
     /// The model's `_swiftTLAOutputGraph`: what its actions and `@Outputs` methods say and call, with the line of each

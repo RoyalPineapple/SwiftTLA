@@ -375,8 +375,9 @@ struct ModelReader {
         } catch { refusals.append(error) }
 
         var steps: [Gate.ActionHeader] = []
-        /// `@In` parameters: each with the values it can take. Leaves them in scope.
-        func domains(_ inputs: [Gate.InputParameter]) throws(Refusal) -> [Model.Parameter] {
+        /// `@In` parameters: each with the values it can take. Leaves them in scope. An action's parameter without
+        /// `@In` takes what the model's holder sends: inside a holder only the holder calls the action.
+        func domains(_ inputs: [Gate.InputParameter], holderSends: Bool = false) throws(Refusal) -> [Model.Parameter] {
             var parameters: [Model.Parameter] = []
             scope.parameters = []
             for input in inputs {
@@ -394,6 +395,8 @@ struct ModelReader {
                     domain = .wholeType
                 } else if case .enumeration(let declared) = type, expressions.enums[declared.name]?.isCaseIterable == true {
                     domain = .wholeType
+                } else if holderSends {
+                    domain = .sentByHolder
                 } else {
                     throw expressions.refuse(
                         parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.")
@@ -1367,7 +1370,12 @@ struct ModelReader {
                 }
                 var resultType: ModelType?
                 if let type = input.result { resultType = try types.read(type) }
-                let parameters = try domains(input.parameters)
+                let parameters = try domains(input.parameters, holderSends: true)
+                if [.weakEach, .strongEach].contains(input.fairness),
+                   let sent = zip(parameters, input.parameters).first(where: { $0.0.domain == .sentByHolder }) {
+                    throw expressions.refuse(sent.1.syntax, "`@Fair(.each)` makes a promise for each value of `\(sent.1.name)`: "
+                        + "say which values it can take with `@In(...)`.")
+                }
                 var projection: Expr?
                 if let (property, path) = input.projection {
                     guard let value = scope.member(property.text, at: expressions.span(path)) else {

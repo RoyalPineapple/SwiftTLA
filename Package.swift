@@ -278,8 +278,9 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity", "ParityModels",
-            // The composed graph comparison reads fixtures through the gate and the export.
-            "SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLAFormalStrings", "SwiftTLAIntegerEncoding",
+            // The composed graph comparison reads fixtures through the gate and the export; some live in CheckFixtures,
+            // whose gate plugin also reads them at build time.
+            "CheckFixtures", "SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLAFormalStrings", "SwiftTLAIntegerEncoding",
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),

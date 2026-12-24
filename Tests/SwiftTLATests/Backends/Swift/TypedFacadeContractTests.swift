@@ -216,7 +216,9 @@ struct TypedFacadeContractTests {
 
     #expect(build.status != 0)
     #expect(build.output.contains("The domain of 'person' is a finite collection of the parameter's type."))
-    #expect(build.output.contains("'person' has infinitely many values: write its domain"))
+    // An action parameter without `@In` is no longer refused by the macro, which sees one model: the model may be
+    // held, and then the parameter takes what its holder sends. The gate, which reads the whole module, refuses it
+    // in a model nothing holds (`GateTests`), and `#check` refuses a model checked alone (`HolderSentCheckTests`).
 
     let unknownField = try buildExternalConsumer("InvalidTypedDSLUnknownField")
     #expect(unknownField.status != 0)

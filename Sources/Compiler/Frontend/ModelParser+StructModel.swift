@@ -449,7 +449,7 @@ extension ParserSession {
         return (domain, element)
     }
 
-    func parameterDomain(_ parameter: StructModelSyntax.Parameter, model: String)
+    func parameterDomain(_ parameter: StructModelSyntax.Parameter, model: String, holderSends: Bool = false)
         throws(SourceParseDiagnostic) -> (domain: StateExpr, element: CompiledValueType) {
         let type = try? sourceTypeResolver.resolve(parameter.type)
         if let written = parameter.domain {
@@ -465,6 +465,9 @@ extension ParserSession {
         // A `MemberID` ranges over the ids the check's bound allows: TLA+'s `CONSTANT` set of them.
         if parameter.isMemberID, let type, case .parameter(let name) = type { return (.typeParameterValues(name), type) }
         if let type, let domain = wholeTypeDomain(type) { return (domain, type) }
+        // Only the holder calls the action and runs the author's method with the value it computed. The model alone
+        // has no value to try, and `#check` of it alone is refused (`_swiftTLASentByHolder`).
+        if holderSends, let type { return (.value(.set([])), type) }
         throw SourceParseDiagnostic(message: "'\(parameter.name)' has infinitely many values: write its domain "
             + "on the parameter, as in `@In(0...2) \(parameter.name): Int`.", source: parameter.syntax)
     }
@@ -482,7 +485,7 @@ extension ParserSession {
             let domain: StateExpr
             let element: CompiledValueType
             do {
-                (domain, element) = try parameterDomain(parameter, model: model)
+                (domain, element) = try parameterDomain(parameter, model: model, holderSends: true)
             } catch {
                 components.diagnostics.append(error)
                 return nil
