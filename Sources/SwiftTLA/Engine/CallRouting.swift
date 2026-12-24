@@ -141,7 +141,7 @@ struct CallRouting {
         _ = CallSlot._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
+    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = CallRouting.State
         public typealias Action = CallRouting.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -220,6 +220,18 @@ struct CallRouting {
         private init(execution: Snapshot) {
             _execution = execution
 
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.inbox, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.reply, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.winner, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.replaced, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(inbox: try SwiftTLA._queuedDecode(from: &reader), reply: try SwiftTLA._queuedDecode(from: &reader), winner: try SwiftTLA._queuedDecode(from: &reader), replaced: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state))
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State) -> Self {
@@ -762,7 +774,7 @@ struct CallRouting {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -1387,7 +1399,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("b7feb20d4665ef444ac398a5c368ba48ba116d87508db7a8db2e8e1de4d2bbaa", _build, [CallSlot.self, CallSlot.self])
+        return ("9f889fd1eaa9fc191c10b1e6eaa653fbe2e193813a3c521f62919936b4ed2955", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

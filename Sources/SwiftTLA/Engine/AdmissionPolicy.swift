@@ -510,7 +510,7 @@ package struct AdmissionPolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = AdmissionPolicy.State
         public typealias Action = AdmissionPolicy.Action
         public typealias Configuration = AdmissionPolicy.Configuration
@@ -680,6 +680,23 @@ package struct AdmissionPolicy {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.viewFirst, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.checkInitial, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.beforeIdentity, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.afterIdentity, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.claims, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.finding, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.sampled, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.fingerprint, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.finished, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(viewFirst: try SwiftTLA._queuedDecode(from: &reader), checkInitial: try SwiftTLA._queuedDecode(from: &reader), beforeIdentity: try SwiftTLA._queuedDecode(from: &reader), afterIdentity: try SwiftTLA._queuedDecode(from: &reader), claims: try SwiftTLA._queuedDecode(from: &reader), finding: try SwiftTLA._queuedDecode(from: &reader), sampled: try SwiftTLA._queuedDecode(from: &reader), fingerprint: try SwiftTLA._queuedDecode(from: &reader), finished: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -1234,7 +1251,7 @@ package struct AdmissionPolicy {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
         }
         public typealias SystemModel = AdmissionPolicy
@@ -1587,7 +1604,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("e26d6fa297e86cc1fc5a1449fe40c4bf8f6d8d6930dbb050666def4162b5ad24", _build, [])
+        return ("3c47c2dbe84b790f990e68d50732b0d11ccc6c86f17a2bfd0cf79d9309f8ec72", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1626,16 +1643,141 @@ package struct AdmissionPolicy {
 extension AdmissionPolicy.BeforeIdentity: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension AdmissionPolicy.BeforeIdentity: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`actionBoundary`:
+            writer._writeCase(0)
+        case .`stateConstraint`:
+            writer._writeCase(1)
+        case .`lookup`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`actionBoundary`
+        case 1:
+            return .`stateConstraint`
+        case 2:
+            return .`lookup`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension AdmissionPolicy.AfterIdentity: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension AdmissionPolicy.AfterIdentity: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`retain`:
+            writer._writeCase(0)
+        case .`probeAndRetain`:
+            writer._writeCase(1)
+        case .`inspect`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`retain`
+        case 1:
+            return .`probeAndRetain`
+        case 2:
+            return .`inspect`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension AdmissionPolicy.Claim: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension AdmissionPolicy.Claim: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`reachability`:
+            writer._writeCase(0)
+        case .`invariant`:
+            writer._writeCase(1)
+        case .`temporal`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`reachability`
+        case 1:
+            return .`invariant`
+        case 2:
+            return .`temporal`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension AdmissionPolicy.Finding: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension AdmissionPolicy.Finding: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`keepGoing`:
+            writer._writeCase(0)
+        case .`violation`:
+            writer._writeCase(1)
+        case .`reachability`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`keepGoing`
+        case 1:
+            return .`violation`
+        case 2:
+            return .`reachability`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension AdmissionPolicy.Sampled: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension AdmissionPolicy.Sampled: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`violation`:
+            writer._writeCase(0)
+        case .`actionBoundary`:
+            writer._writeCase(1)
+        case .`stateConstraint`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`violation`
+        case 1:
+            return .`actionBoundary`
+        case 2:
+            return .`stateConstraint`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension AdmissionPolicy.State: SwiftTLA._AuthoredModelState {

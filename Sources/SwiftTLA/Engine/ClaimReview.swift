@@ -249,7 +249,7 @@ struct ClaimReview {
         _ = ClaimResolution._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
+    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = ClaimReview.State
         public typealias Action = ClaimReview.Action
         public typealias Effects = ClaimReview.Effects
@@ -328,6 +328,15 @@ struct ClaimReview {
         private init(execution: Snapshot) {
             _execution = execution
 
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution._value__swiftTLA_effects_0, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State()
+            return Self(execution: Snapshot(state: _state, _value__swiftTLA_effects_0: try SwiftTLA._queuedDecode(from: &reader)))
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -845,7 +854,7 @@ struct ClaimReview {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -1742,7 +1751,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("2d21f3c6901577381754da3acef8e83ac46b0f5cd5ca83ed24d7430a234d8d55", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("0f50717236f1d8a7e745579ac280dc05512834618661cebf7f69306fa1248cb5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -787,7 +787,7 @@ struct SimulationControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = SimulationControl.State
         public typealias Action = SimulationControl.Action
         public typealias Configuration = SimulationControl.Configuration
@@ -1106,6 +1106,23 @@ struct SimulationControl {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.phase, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.outcome, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.result, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.eligible, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.tracesDone, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.depth, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.inspection, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.rawSuccessorSeen, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.observedRawSinceLastStep, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(phase: try SwiftTLA._queuedDecode(from: &reader), outcome: try SwiftTLA._queuedDecode(from: &reader), result: try SwiftTLA._queuedDecode(from: &reader), eligible: try SwiftTLA._queuedDecode(from: &reader), tracesDone: try SwiftTLA._queuedDecode(from: &reader), depth: try SwiftTLA._queuedDecode(from: &reader), inspection: try SwiftTLA._queuedDecode(from: &reader), rawSuccessorSeen: try SwiftTLA._queuedDecode(from: &reader), observedRawSinceLastStep: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -2484,7 +2501,7 @@ struct SimulationControl {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -3092,7 +3109,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("b272510b164bbcfcdbf7b6c8061c4e40187d18cca8a584d9c2be00455d801b1e", _build, [])
+        return ("049b7eed1bbc387aa78015edd26417626c425d63d0c7d79246ce41ba15f61332", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3209,16 +3226,169 @@ struct SimulationControl {
 extension SimulationControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension SimulationControl.Phase: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`admitting`:
+            writer._writeCase(0)
+        case .`ready`:
+            writer._writeCase(1)
+        case .`walking`:
+            writer._writeCase(2)
+        case .`finishing`:
+            writer._writeCase(3)
+        case .`reporting`:
+            writer._writeCase(4)
+        case .`done`:
+            writer._writeCase(5)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`admitting`
+        case 1:
+            return .`ready`
+        case 2:
+            return .`walking`
+        case 3:
+            return .`finishing`
+        case 4:
+            return .`reporting`
+        case 5:
+            return .`done`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension SimulationControl.Outcome: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension SimulationControl.Outcome: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`running`:
+            writer._writeCase(0)
+        case .`returned`:
+            writer._writeCase(1)
+        case .`failed`:
+            writer._writeCase(2)
+        case .`noInitialStates`:
+            writer._writeCase(3)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`running`
+        case 1:
+            return .`returned`
+        case 2:
+            return .`failed`
+        case 3:
+            return .`noInitialStates`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension SimulationControl.TraceResult: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension SimulationControl.TraceResult: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`none`:
+            writer._writeCase(0)
+        case .`maximumDepth`:
+            writer._writeCase(1)
+        case .`deadEnd`:
+            writer._writeCase(2)
+        case .`violation`:
+            writer._writeCase(3)
+        case .`deadlock`:
+            writer._writeCase(4)
+        case .`temporalViolation`:
+            writer._writeCase(5)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`none`
+        case 1:
+            return .`maximumDepth`
+        case 2:
+            return .`deadEnd`
+        case 3:
+            return .`violation`
+        case 4:
+            return .`deadlock`
+        case 5:
+            return .`temporalViolation`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension SimulationControl.Inspection: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension SimulationControl.Inspection: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`searching`:
+            writer._writeCase(0)
+        case .`selected`:
+            writer._writeCase(1)
+        case .`violation`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`searching`
+        case 1:
+            return .`selected`
+        case 2:
+            return .`violation`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension SimulationControl.TemporalVerdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension SimulationControl.TemporalVerdict: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`unavailable`:
+            writer._writeCase(0)
+        case .`violated`:
+            writer._writeCase(1)
+        case .`keepLooking`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`unavailable`
+        case 1:
+            return .`violated`
+        case 2:
+            return .`keepLooking`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension SimulationControl.State: SwiftTLA._AuthoredModelState {

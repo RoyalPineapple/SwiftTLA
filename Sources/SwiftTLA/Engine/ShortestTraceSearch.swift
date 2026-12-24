@@ -534,7 +534,7 @@ package struct ShortestTraceSearch {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = ShortestTraceSearch.State
         public typealias Action = ShortestTraceSearch.Action
         public typealias Configuration = ShortestTraceSearch.Configuration
@@ -825,6 +825,28 @@ package struct ShortestTraceSearch {
             }
             }
             return Self(execution: Snapshot(state: state, _value_pc_13: try location(carried.stored_pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.level, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.parent, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.parentEdge, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.queue, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.admitted, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.head, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.current, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.edge, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.candidate, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.found, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.walker, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.trace, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.traceEdges, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value_pc_13, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(level: try SwiftTLA._queuedDecode(from: &reader), parent: try SwiftTLA._queuedDecode(from: &reader), parentEdge: try SwiftTLA._queuedDecode(from: &reader), queue: try SwiftTLA._queuedDecode(from: &reader), admitted: try SwiftTLA._queuedDecode(from: &reader), head: try SwiftTLA._queuedDecode(from: &reader), current: try SwiftTLA._queuedDecode(from: &reader), edge: try SwiftTLA._queuedDecode(from: &reader), candidate: try SwiftTLA._queuedDecode(from: &reader), found: try SwiftTLA._queuedDecode(from: &reader), walker: try SwiftTLA._queuedDecode(from: &reader), trace: try SwiftTLA._queuedDecode(from: &reader), traceEdges: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state, _value_pc_13: try SwiftTLA._queuedDecode(from: &reader)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -2030,7 +2052,7 @@ package struct ShortestTraceSearch {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -2515,7 +2537,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("88f177dfad390b40f44c25af5582842b69497e7383498ea26efe143e7ba717cb", _build, [])
+        return ("9bedb815ebc8a700e43afd088df8d6285c0e415e5efea7c7f2a50d8b3fc4afae", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

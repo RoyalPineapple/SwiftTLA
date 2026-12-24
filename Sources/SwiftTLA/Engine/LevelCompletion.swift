@@ -141,7 +141,7 @@ struct LevelCompletion {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = LevelCompletion.State
         public typealias Action = LevelCompletion.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -279,6 +279,23 @@ struct LevelCompletion {
         private init(execution: Snapshot) {
             _execution = execution
 
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.targets, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.firstWriter, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.returned, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.failed, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.published, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.winner, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.parent, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.edges, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.limited, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(targets: try SwiftTLA._queuedDecode(from: &reader), firstWriter: try SwiftTLA._queuedDecode(from: &reader), returned: try SwiftTLA._queuedDecode(from: &reader), failed: try SwiftTLA._queuedDecode(from: &reader), published: try SwiftTLA._queuedDecode(from: &reader), winner: try SwiftTLA._queuedDecode(from: &reader), parent: try SwiftTLA._queuedDecode(from: &reader), edges: try SwiftTLA._queuedDecode(from: &reader), limited: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state))
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State) -> Self {
@@ -909,7 +926,7 @@ struct LevelCompletion {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -1185,7 +1202,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("ccdc021b02eb5cd8312d050686222e8d25a2faf9660cb297787b2f5346913a99", _build, [])
+        return ("ab9697c6b6a5d0dc89e3af359975af39d3dfc02b3ae0ad9d5ff4bea933c5b94b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

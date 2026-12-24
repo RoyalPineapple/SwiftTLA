@@ -485,7 +485,7 @@ package struct VisibleSymbols {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = VisibleSymbols.State
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
@@ -708,6 +708,28 @@ package struct VisibleSymbols {
             }
             }
             return Self(execution: Snapshot(state: state, _value_pc_13: try location(carried.stored_pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.start, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.members, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.pairAtoms, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.pairSymbols, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.module, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.local, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.edge, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.member, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.fromEdge, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.value, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.high, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.low, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.clash, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value_pc_13, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(start: try SwiftTLA._queuedDecode(from: &reader), members: try SwiftTLA._queuedDecode(from: &reader), pairAtoms: try SwiftTLA._queuedDecode(from: &reader), pairSymbols: try SwiftTLA._queuedDecode(from: &reader), module: try SwiftTLA._queuedDecode(from: &reader), local: try SwiftTLA._queuedDecode(from: &reader), edge: try SwiftTLA._queuedDecode(from: &reader), member: try SwiftTLA._queuedDecode(from: &reader), fromEdge: try SwiftTLA._queuedDecode(from: &reader), value: try SwiftTLA._queuedDecode(from: &reader), high: try SwiftTLA._queuedDecode(from: &reader), low: try SwiftTLA._queuedDecode(from: &reader), clash: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state, _value_pc_13: try SwiftTLA._queuedDecode(from: &reader)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -1721,7 +1743,7 @@ package struct VisibleSymbols {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -2089,7 +2111,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("2b6f8cb5405c83da5670b0e16bdc4c75c59cfc237828dbeea83ec69f18527a9f", _build, [])
+        return ("531cf41b921cc6dc9bdac8d1f860d3862cdfbcd03161d299a96c4c819c32bf15", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

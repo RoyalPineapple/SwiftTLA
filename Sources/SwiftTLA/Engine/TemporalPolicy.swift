@@ -676,7 +676,7 @@ package struct TemporalPolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = TemporalPolicy.State
         public typealias Action = TemporalPolicy.Action
         public typealias Configuration = TemporalPolicy.Configuration
@@ -919,6 +919,22 @@ package struct TemporalPolicy {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.plan, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.failure, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.selection, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.shape, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.nonviolating, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.result, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.behaviorRequest, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.finished, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(plan: try SwiftTLA._queuedDecode(from: &reader), failure: try SwiftTLA._queuedDecode(from: &reader), selection: try SwiftTLA._queuedDecode(from: &reader), shape: try SwiftTLA._queuedDecode(from: &reader), nonviolating: try SwiftTLA._queuedDecode(from: &reader), result: try SwiftTLA._queuedDecode(from: &reader), behaviorRequest: try SwiftTLA._queuedDecode(from: &reader), finished: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -1539,7 +1555,7 @@ package struct TemporalPolicy {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
         }
@@ -2054,7 +2070,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("5771eddc3a8b2a4126c918c3423720ae9482908a9539105505cc36822f0167da", _build, [])
+        return ("2c04f9ca91e193e4fe4f1584ca48f8d10f967b5f86428b78bfa1c8c31386d0c8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2097,22 +2113,257 @@ package struct TemporalPolicy {
 extension TemporalPolicy.Kind: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension TemporalPolicy.Kind: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`always`:
+            writer._writeCase(0)
+        case .`eventually`:
+            writer._writeCase(1)
+        case .`alwaysEventually`:
+            writer._writeCase(2)
+        case .`eventuallyAlways`:
+            writer._writeCase(3)
+        case .`leadsTo`:
+            writer._writeCase(4)
+        case .`eventuallyIfEver`:
+            writer._writeCase(5)
+        case .`conjunction`:
+            writer._writeCase(6)
+        case .`conditional`:
+            writer._writeCase(7)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`always`
+        case 1:
+            return .`eventually`
+        case 2:
+            return .`alwaysEventually`
+        case 3:
+            return .`eventuallyAlways`
+        case 4:
+            return .`leadsTo`
+        case 5:
+            return .`eventuallyIfEver`
+        case 6:
+            return .`conjunction`
+        case 7:
+            return .`conditional`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension TemporalPolicy.Plan: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension TemporalPolicy.Plan: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`safetyPrefix`:
+            writer._writeCase(0)
+        case .`fairTransition`:
+            writer._writeCase(1)
+        case .`lasso`:
+            writer._writeCase(2)
+        case .`conjunction`:
+            writer._writeCase(3)
+        case .`conditional`:
+            writer._writeCase(4)
+        case .`unavailable`:
+            writer._writeCase(5)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`safetyPrefix`
+        case 1:
+            return .`fairTransition`
+        case 2:
+            return .`lasso`
+        case 3:
+            return .`conjunction`
+        case 4:
+            return .`conditional`
+        case 5:
+            return .`unavailable`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension TemporalPolicy.Status: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension TemporalPolicy.Status: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`none`:
+            writer._writeCase(0)
+        case .`satisfied`:
+            writer._writeCase(1)
+        case .`violated`:
+            writer._writeCase(2)
+        case .`unavailable`:
+            writer._writeCase(3)
+        case .`vacuous`:
+            writer._writeCase(4)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`none`
+        case 1:
+            return .`satisfied`
+        case 2:
+            return .`violated`
+        case 3:
+            return .`unavailable`
+        case 4:
+            return .`vacuous`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension TemporalPolicy.GraphFailure: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension TemporalPolicy.GraphFailure: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`none`:
+            writer._writeCase(0)
+        case .`incomplete`:
+            writer._writeCase(1)
+        case .`initials`:
+            writer._writeCase(2)
+        case .`topology`:
+            writer._writeCase(3)
+        case .`actions`:
+            writer._writeCase(4)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`none`
+        case 1:
+            return .`incomplete`
+        case 2:
+            return .`initials`
+        case 3:
+            return .`topology`
+        case 4:
+            return .`actions`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension TemporalPolicy.Selection: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension TemporalPolicy.Selection: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`keep`:
+            writer._writeCase(0)
+        case .`replace`:
+            writer._writeCase(1)
+        case .`stop`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`keep`
+        case 1:
+            return .`replace`
+        case 2:
+            return .`stop`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension TemporalPolicy.LassoShape: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension TemporalPolicy.LassoShape: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`none`:
+            writer._writeCase(0)
+        case .`negativeThroughout`:
+            writer._writeCase(1)
+        case .`negativeCycle`:
+            writer._writeCase(2)
+        case .`visitsNegative`:
+            writer._writeCase(3)
+        case .`afterTrigger`:
+            writer._writeCase(4)
+        case .`triggeredThroughout`:
+            writer._writeCase(5)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`none`
+        case 1:
+            return .`negativeThroughout`
+        case 2:
+            return .`negativeCycle`
+        case 3:
+            return .`visitsNegative`
+        case 4:
+            return .`afterTrigger`
+        case 5:
+            return .`triggeredThroughout`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension TemporalPolicy.BehaviorRequest: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension TemporalPolicy.BehaviorRequest: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`absent`:
+            writer._writeCase(0)
+        case .`stuttering`:
+            writer._writeCase(1)
+        case .`components`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`absent`
+        case 1:
+            return .`stuttering`
+        case 2:
+            return .`components`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension TemporalPolicy.State: SwiftTLA._AuthoredModelState {

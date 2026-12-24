@@ -263,7 +263,7 @@ package struct ExactExplorationVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = ExactExplorationVerdict.State
         public typealias Action = ExactExplorationVerdict.Action
         public typealias Configuration = ExactExplorationVerdict.Configuration
@@ -409,6 +409,17 @@ package struct ExactExplorationVerdict {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.limit, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.applies, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.finished, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(limit: try SwiftTLA._queuedDecode(from: &reader), applies: try SwiftTLA._queuedDecode(from: &reader), finished: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -881,7 +892,7 @@ package struct ExactExplorationVerdict {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
         }
@@ -1127,7 +1138,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("e28c6d478145141c0cdfd467a826e7d6a7edd1c0304a30bd2dcdd467dd997e93", _build, [])
+        return ("842559046d70538158be6c0bcfaf441a2abf21abc37be53bc44a79892d7c891e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1168,6 +1179,63 @@ package struct ExactExplorationVerdict {
 }
 
 extension ExactExplorationVerdict.Limit: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension ExactExplorationVerdict.Limit: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`projected`:
+            writer._writeCase(0)
+        case .`fingerprints`:
+            writer._writeCase(1)
+        case .`starts`:
+            writer._writeCase(2)
+        case .`stopped`:
+            writer._writeCase(3)
+        case .`excluded`:
+            writer._writeCase(4)
+        case .`traversalDependent`:
+            writer._writeCase(5)
+        case .`unavailable`:
+            writer._writeCase(6)
+        case .`propertiesNotSelected`:
+            writer._writeCase(7)
+        case .`propertiesUndetermined`:
+            writer._writeCase(8)
+        case .`deadlockNotSelected`:
+            writer._writeCase(9)
+        case .`deadlockUndetermined`:
+            writer._writeCase(10)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`projected`
+        case 1:
+            return .`fingerprints`
+        case 2:
+            return .`starts`
+        case 3:
+            return .`stopped`
+        case 4:
+            return .`excluded`
+        case 5:
+            return .`traversalDependent`
+        case 6:
+            return .`unavailable`
+        case 7:
+            return .`propertiesNotSelected`
+        case 8:
+            return .`propertiesUndetermined`
+        case 9:
+            return .`deadlockNotSelected`
+        case 10:
+            return .`deadlockUndetermined`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension ExactExplorationVerdict.State: SwiftTLA._AuthoredModelState {

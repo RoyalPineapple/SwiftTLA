@@ -73,7 +73,7 @@ struct CallSlot {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = CallSlot.State
         public typealias Action = CallSlot.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -162,6 +162,17 @@ struct CallSlot {
         private init(execution: Snapshot) {
             _execution = execution
 
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.site, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.answered, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.won, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(site: try SwiftTLA._queuedDecode(from: &reader), answered: try SwiftTLA._queuedDecode(from: &reader), won: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state))
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State) -> Self {
@@ -668,7 +679,7 @@ struct CallSlot {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -862,7 +873,7 @@ struct CallSlot {
         #else
         let _build = "release"
         #endif
-        return ("400d2b6d148ba86f725e8ba1698d8a1eca47d8d52f0fe6d058de62c3e3cd6984", _build, [])
+        return ("903ba420422b465250029b13878b44821015c6f4a4730785c8e8f42e809f78b7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

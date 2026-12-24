@@ -396,7 +396,7 @@ package struct LassoCandidateControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = LassoCandidateControl.State
         public typealias Action = LassoCandidateControl.Action
         public typealias Configuration = LassoCandidateControl.Configuration
@@ -573,6 +573,28 @@ package struct LassoCandidateControl {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.phase, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.component, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.root, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.initial, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.required, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.cyclesAnswered, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.prefixesAnswered, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.producedCandidate, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.candidateCount, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.cycleFound, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.prefixFound, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.continuationFound, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.continuationAnswered, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.successfulAnswers, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(phase: try SwiftTLA._queuedDecode(from: &reader), component: try SwiftTLA._queuedDecode(from: &reader), root: try SwiftTLA._queuedDecode(from: &reader), initial: try SwiftTLA._queuedDecode(from: &reader), required: try SwiftTLA._queuedDecode(from: &reader), cyclesAnswered: try SwiftTLA._queuedDecode(from: &reader), prefixesAnswered: try SwiftTLA._queuedDecode(from: &reader), producedCandidate: try SwiftTLA._queuedDecode(from: &reader), candidateCount: try SwiftTLA._queuedDecode(from: &reader), cycleFound: try SwiftTLA._queuedDecode(from: &reader), prefixFound: try SwiftTLA._queuedDecode(from: &reader), continuationFound: try SwiftTLA._queuedDecode(from: &reader), continuationAnswered: try SwiftTLA._queuedDecode(from: &reader), successfulAnswers: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -1370,7 +1392,7 @@ package struct LassoCandidateControl {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -1725,7 +1747,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("70a12127642dcad0408900bff628f09466ad548488f676edeabea600013fc2cd", _build, [])
+        return ("3bf4fe6f6f8f13f1f19107bc230850db500b10c1f0b28e21861cbe9567c61fb0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1782,6 +1804,47 @@ package struct LassoCandidateControl {
 }
 
 extension LassoCandidateControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension LassoCandidateControl.Phase: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`advanceRoot`:
+            writer._writeCase(0)
+        case .`cycle`:
+            writer._writeCase(1)
+        case .`directPrefix`:
+            writer._writeCase(2)
+        case .`prefixToRequired`:
+            writer._writeCase(3)
+        case .`continuation`:
+            writer._writeCase(4)
+        case .`advancePrefix`:
+            writer._writeCase(5)
+        case .`done`:
+            writer._writeCase(6)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`advanceRoot`
+        case 1:
+            return .`cycle`
+        case 2:
+            return .`directPrefix`
+        case 3:
+            return .`prefixToRequired`
+        case 4:
+            return .`continuation`
+        case 5:
+            return .`advancePrefix`
+        case 6:
+            return .`done`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension LassoCandidateControl.State: SwiftTLA._AuthoredModelState {

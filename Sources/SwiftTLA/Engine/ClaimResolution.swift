@@ -162,7 +162,7 @@ struct ClaimResolution {
 
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = ClaimResolution.State
         public typealias Action = ClaimResolution.Action
         public typealias Effects = ClaimResolution.Effects
@@ -250,6 +250,18 @@ struct ClaimResolution {
         static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried) throws -> Self {
 
             return Self(execution: Snapshot(state: state, _value__swiftTLA_effects_3: carried.stored__swiftTLA_effects))
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.stopOnViolation, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.stopOnReachability, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.pending, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value__swiftTLA_effects_3, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(stopOnViolation: try SwiftTLA._queuedDecode(from: &reader), stopOnReachability: try SwiftTLA._queuedDecode(from: &reader), pending: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state, _value__swiftTLA_effects_3: try SwiftTLA._queuedDecode(from: &reader)))
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -715,7 +727,7 @@ struct ClaimResolution {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
         }
@@ -930,7 +942,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("8b7ed91401d3f6e6d282da16076a203e99040b3a52d17856d43747c725bf61f6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("47555932a7d0bb601cb2382fb1c9fa13faf2993d126d9713dd9b8ef47ab99ef6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

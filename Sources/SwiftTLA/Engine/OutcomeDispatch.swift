@@ -342,7 +342,7 @@ package struct OutcomeDispatch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = OutcomeDispatch.State
         public typealias Action = OutcomeDispatch.Action
         public typealias Configuration = OutcomeDispatch.Configuration
@@ -511,6 +511,21 @@ package struct OutcomeDispatch {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.visited, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.observations, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.successes, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.failures, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.firstFailure, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.outcome, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.phase, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(visited: try SwiftTLA._queuedDecode(from: &reader), observations: try SwiftTLA._queuedDecode(from: &reader), successes: try SwiftTLA._queuedDecode(from: &reader), failures: try SwiftTLA._queuedDecode(from: &reader), firstFailure: try SwiftTLA._queuedDecode(from: &reader), outcome: try SwiftTLA._queuedDecode(from: &reader), phase: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -1120,7 +1135,7 @@ package struct OutcomeDispatch {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -1420,7 +1435,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("7f6a9db0fb115cae4e71bf87334051298a2f4e32d9b31f9a3991c5b50e72ef0f", _build, [])
+        return ("322e22a52b9feacd155f5a4d56af17ddf0032561e245da377677af570ed4b255", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1467,10 +1482,85 @@ package struct OutcomeDispatch {
 extension OutcomeDispatch.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension OutcomeDispatch.Verdict: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`missing`:
+            writer._writeCase(0)
+        case .`one`:
+            writer._writeCase(1)
+        case .`ambiguous`:
+            writer._writeCase(2)
+        case .`failed`:
+            writer._writeCase(3)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`missing`
+        case 1:
+            return .`one`
+        case 2:
+            return .`ambiguous`
+        case 3:
+            return .`failed`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension OutcomeDispatch.Selection: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension OutcomeDispatch.Selection: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`enumerate`:
+            writer._writeCase(0)
+        case .`one`:
+            writer._writeCase(1)
+        case .`empty`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`enumerate`
+        case 1:
+            return .`one`
+        case 2:
+            return .`empty`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension OutcomeDispatch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension OutcomeDispatch.Phase: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`visiting`:
+            writer._writeCase(0)
+        case .`done`:
+            writer._writeCase(1)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`visiting`
+        case 1:
+            return .`done`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension OutcomeDispatch.State: SwiftTLA._AuthoredModelState {

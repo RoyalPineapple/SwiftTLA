@@ -810,7 +810,7 @@ struct SystemScheduling {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = SystemScheduling.State
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
@@ -1014,6 +1014,30 @@ struct SystemScheduling {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.length, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.sent, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.removed, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.queueIDs, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.lastRemoved, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.accepting, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.replies, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.ready, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.order, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.ran, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.outcome, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.ranAccepted, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.ranSent, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.ranAdmitted, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.progress, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.overtaken, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(length: try SwiftTLA._queuedDecode(from: &reader), sent: try SwiftTLA._queuedDecode(from: &reader), removed: try SwiftTLA._queuedDecode(from: &reader), queueIDs: try SwiftTLA._queuedDecode(from: &reader), lastRemoved: try SwiftTLA._queuedDecode(from: &reader), accepting: try SwiftTLA._queuedDecode(from: &reader), replies: try SwiftTLA._queuedDecode(from: &reader), ready: try SwiftTLA._queuedDecode(from: &reader), order: try SwiftTLA._queuedDecode(from: &reader), ran: try SwiftTLA._queuedDecode(from: &reader), outcome: try SwiftTLA._queuedDecode(from: &reader), ranAccepted: try SwiftTLA._queuedDecode(from: &reader), ranSent: try SwiftTLA._queuedDecode(from: &reader), ranAdmitted: try SwiftTLA._queuedDecode(from: &reader), progress: try SwiftTLA._queuedDecode(from: &reader), overtaken: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -2419,7 +2443,7 @@ struct SystemScheduling {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -3142,7 +3166,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("a265f72667a234eae792706f89d4dc574ff716a4a7ed30046783c4cdca892e98", _build, [])
+        return ("eac587664361a090938a6ad670f630d01f0bb7cddd5dc589bbfd7030d45ae2a5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3226,10 +3250,81 @@ struct SystemScheduling {
 extension SystemScheduling.Delivery: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension SystemScheduling.Delivery: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`deliver`:
+            writer._writeCase(0)
+        case .`wait`:
+            writer._writeCase(1)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`deliver`
+        case 1:
+            return .`wait`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension SystemScheduling.ReturnRoute: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension SystemScheduling.ReturnRoute: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`resume`:
+            writer._writeCase(0)
+        case .`retire`:
+            writer._writeCase(1)
+        case .`invalid`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`resume`
+        case 1:
+            return .`retire`
+        case 2:
+            return .`invalid`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension SystemScheduling.Outcome: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension SystemScheduling.Outcome: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`nothing`:
+            writer._writeCase(0)
+        case .`delivered`:
+            writer._writeCase(1)
+        case .`processTurn`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`nothing`
+        case 1:
+            return .`delivered`
+        case 2:
+            return .`processTurn`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension SystemScheduling.State: SwiftTLA._AuthoredModelState {

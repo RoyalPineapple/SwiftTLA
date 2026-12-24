@@ -364,7 +364,7 @@ package struct TemporalEvidence {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = TemporalEvidence.State
         public typealias Action = TemporalEvidence.Action
         public typealias Configuration = TemporalEvidence.Configuration
@@ -546,6 +546,19 @@ package struct TemporalEvidence {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.missing, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.request, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.decision, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.validIdentity, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.finished, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(missing: try SwiftTLA._queuedDecode(from: &reader), request: try SwiftTLA._queuedDecode(from: &reader), decision: try SwiftTLA._queuedDecode(from: &reader), validIdentity: try SwiftTLA._queuedDecode(from: &reader), finished: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -1081,7 +1094,7 @@ package struct TemporalEvidence {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
         }
@@ -1375,7 +1388,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("df587fd5067351b1a57017ac6c90346c6127c5fd72c4d3b9b56d14b50dbae728", _build, [])
+        return ("f554448e6d5d2ca8db004cd8c12fa30d9432a993b3cbdb144fbce4781a21c846", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1418,10 +1431,93 @@ package struct TemporalEvidence {
 extension TemporalEvidence.MissingGoal: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension TemporalEvidence.MissingGoal: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`unreachable`:
+            writer._writeCase(0)
+        case .`view`:
+            writer._writeCase(1)
+        case .`traversal`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`unreachable`
+        case 1:
+            return .`view`
+        case 2:
+            return .`traversal`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension TemporalEvidence.Request: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension TemporalEvidence.Request: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`evaluate`:
+            writer._writeCase(0)
+        case .`safetyOnly`:
+            writer._writeCase(1)
+        case .`preserveBoundary`:
+            writer._writeCase(2)
+        case .`unavailable`:
+            writer._writeCase(3)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`evaluate`
+        case 1:
+            return .`safetyOnly`
+        case 2:
+            return .`preserveBoundary`
+        case 3:
+            return .`unavailable`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension TemporalEvidence.Decision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension TemporalEvidence.Decision: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`retainBoundary`:
+            writer._writeCase(0)
+        case .`retainResult`:
+            writer._writeCase(1)
+        case .`viewOmitted`:
+            writer._writeCase(2)
+        case .`fingerprintOmitted`:
+            writer._writeCase(3)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`retainBoundary`
+        case 1:
+            return .`retainResult`
+        case 2:
+            return .`viewOmitted`
+        case 3:
+            return .`fingerprintOmitted`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension TemporalEvidence.State: SwiftTLA._AuthoredModelState {

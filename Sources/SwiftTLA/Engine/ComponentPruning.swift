@@ -357,7 +357,7 @@ package struct ComponentPruning {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = ComponentPruning.State
         public typealias Action = ComponentPruning.Action
         public typealias Configuration = ComponentPruning.Configuration
@@ -516,6 +516,27 @@ package struct ComponentPruning {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.phase, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.requested, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.budget, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.pending, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.position, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.partitionCounts, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.lastVerdict, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.lastRemaining, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.reductionPending, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.classified, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.accepted, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.fairCount, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.rejectedCount, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(phase: try SwiftTLA._queuedDecode(from: &reader), requested: try SwiftTLA._queuedDecode(from: &reader), budget: try SwiftTLA._queuedDecode(from: &reader), pending: try SwiftTLA._queuedDecode(from: &reader), position: try SwiftTLA._queuedDecode(from: &reader), partitionCounts: try SwiftTLA._queuedDecode(from: &reader), lastVerdict: try SwiftTLA._queuedDecode(from: &reader), lastRemaining: try SwiftTLA._queuedDecode(from: &reader), reductionPending: try SwiftTLA._queuedDecode(from: &reader), classified: try SwiftTLA._queuedDecode(from: &reader), accepted: try SwiftTLA._queuedDecode(from: &reader), fairCount: try SwiftTLA._queuedDecode(from: &reader), rejectedCount: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -1224,7 +1245,7 @@ package struct ComponentPruning {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -1590,7 +1611,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("2680f4b5557a6974d9d57c45be77745a5bbdbbd29ac495432a8a1fd1f28d74a6", _build, [])
+        return ("8d6e0a81aca7d4fd606665ae2c0b77d5efe937b57a06814974d4d8ac87531cc1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1649,7 +1670,61 @@ package struct ComponentPruning {
 extension ComponentPruning.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension ComponentPruning.Phase: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`partition`:
+            writer._writeCase(0)
+        case .`advance`:
+            writer._writeCase(1)
+        case .`component`:
+            writer._writeCase(2)
+        case .`done`:
+            writer._writeCase(3)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`partition`
+        case 1:
+            return .`advance`
+        case 2:
+            return .`component`
+        case 3:
+            return .`done`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension ComponentPruning.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension ComponentPruning.Verdict: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`fair`:
+            writer._writeCase(0)
+        case .`unfair`:
+            writer._writeCase(1)
+        case .`reducible`:
+            writer._writeCase(2)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`fair`
+        case 1:
+            return .`unfair`
+        case 2:
+            return .`reducible`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension ComponentPruning.State: SwiftTLA._AuthoredModelState {

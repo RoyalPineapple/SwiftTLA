@@ -658,7 +658,7 @@ package struct RefinementSearch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = RefinementSearch.State
         public typealias Action = RefinementSearch.Action
         public typealias Configuration = RefinementSearch.Configuration
@@ -942,6 +942,26 @@ package struct RefinementSearch {
         private init(execution: Snapshot, configuration: Configuration) {
             _execution = execution
             self.configuration = configuration
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.phase, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.verdict, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.initial, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.source, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.edge, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.condition, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.approvedEdges, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.approvedConditions, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.approvedProbes, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.rejectedEdge, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.rejectedCondition, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.behaviorAnswer, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(phase: try SwiftTLA._queuedDecode(from: &reader), verdict: try SwiftTLA._queuedDecode(from: &reader), initial: try SwiftTLA._queuedDecode(from: &reader), source: try SwiftTLA._queuedDecode(from: &reader), edge: try SwiftTLA._queuedDecode(from: &reader), condition: try SwiftTLA._queuedDecode(from: &reader), approvedEdges: try SwiftTLA._queuedDecode(from: &reader), approvedConditions: try SwiftTLA._queuedDecode(from: &reader), approvedProbes: try SwiftTLA._queuedDecode(from: &reader), rejectedEdge: try SwiftTLA._queuedDecode(from: &reader), rejectedCondition: try SwiftTLA._queuedDecode(from: &reader), behaviorAnswer: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public static func _machineForRefinement(_ state: State, configuration: Configuration) -> Self {
@@ -1830,7 +1850,7 @@ package struct RefinementSearch {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -2360,7 +2380,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("82c3a69fe5f05592b94384e776190a2b69fa80d206d12aabbc8670c7b51538c5", _build, [])
+        return ("ff338b2d62a580dcb486ea0b15eb5edb68861500619fb4551c4831c122d30c86", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2419,13 +2439,161 @@ package struct RefinementSearch {
 extension RefinementSearch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension RefinementSearch.Phase: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`initials`:
+            writer._writeCase(0)
+        case .`edges`:
+            writer._writeCase(1)
+        case .`probing`:
+            writer._writeCase(2)
+        case .`fairness`:
+            writer._writeCase(3)
+        case .`fairBehavior`:
+            writer._writeCase(4)
+        case .`done`:
+            writer._writeCase(5)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`initials`
+        case 1:
+            return .`edges`
+        case 2:
+            return .`probing`
+        case 3:
+            return .`fairness`
+        case 4:
+            return .`fairBehavior`
+        case 5:
+            return .`done`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension RefinementSearch.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension RefinementSearch.Verdict: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`pending`:
+            writer._writeCase(0)
+        case .`satisfied`:
+            writer._writeCase(1)
+        case .`initialFailure`:
+            writer._writeCase(2)
+        case .`transitionFailure`:
+            writer._writeCase(3)
+        case .`fairnessFailure`:
+            writer._writeCase(4)
+        case .`traversalContext`:
+            writer._writeCase(5)
+        case .`viewOmitted`:
+            writer._writeCase(6)
+        case .`fingerprintOmitted`:
+            writer._writeCase(7)
+        case .`fairnessUnavailable`:
+            writer._writeCase(8)
+        case .`noFairBehavior`:
+            writer._writeCase(9)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`pending`
+        case 1:
+            return .`satisfied`
+        case 2:
+            return .`initialFailure`
+        case 3:
+            return .`transitionFailure`
+        case 4:
+            return .`fairnessFailure`
+        case 5:
+            return .`traversalContext`
+        case 6:
+            return .`viewOmitted`
+        case 7:
+            return .`fingerprintOmitted`
+        case 8:
+            return .`fairnessUnavailable`
+        case 9:
+            return .`noFairBehavior`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension RefinementSearch.Scope: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
+extension RefinementSearch.Scope: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`full`:
+            writer._writeCase(0)
+        case .`traversal`:
+            writer._writeCase(1)
+        case .`view`:
+            writer._writeCase(2)
+        case .`fingerprint`:
+            writer._writeCase(3)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`full`
+        case 1:
+            return .`traversal`
+        case 2:
+            return .`view`
+        case 3:
+            return .`fingerprint`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
+}
+
 extension RefinementSearch.EvidenceSelection: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension RefinementSearch.EvidenceSelection: SwiftTLA._QueuedValue {
+    public func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        switch self {
+        case .`concreteFailure`:
+            writer._writeCase(0)
+        case .`specificUnavailable`:
+            writer._writeCase(1)
+        case .`scopeUnavailable`:
+            writer._writeCase(2)
+        case .`satisfied`:
+            writer._writeCase(3)
+        }
+    }
+    public static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        switch try reader._readCase() {
+        case 0:
+            return .`concreteFailure`
+        case 1:
+            return .`specificUnavailable`
+        case 2:
+            return .`scopeUnavailable`
+        case 3:
+            return .`satisfied`
+        default:
+            throw SwiftTLA._QueuedStateDecodingError.malformed
+        }
+    }
 }
 
 extension RefinementSearch.State: SwiftTLA._AuthoredModelState {

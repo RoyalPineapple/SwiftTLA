@@ -405,7 +405,7 @@ struct TarjanSplitter {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._QueuedStateCoding {
         public typealias State = TarjanSplitter.State
         public typealias Action = TarjanSplitter.Action
         public typealias Configuration = TarjanSplitter.Configuration
@@ -603,6 +603,30 @@ struct TarjanSplitter {
             }
             }
             return Self(execution: Snapshot(state: state, _value__swiftTLA_effects_14: carried.stored__swiftTLA_effects, _value_pc_15: try location(carried.stored_pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _encodeQueuedState(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+            try SwiftTLA._queuedEncode(_execution.state.asked, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.nodes, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.index, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.lowlink, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.next, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.slot, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.reached, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.base, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.order, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.tried, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.stack, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.height, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.path, into: &writer)
+            try SwiftTLA._queuedEncode(_execution.state.groups, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value__swiftTLA_effects_14, into: &writer)
+            try SwiftTLA._queuedEncode(_execution._value_pc_15, into: &writer)
+        }
+        @_documentation(visibility: internal)
+        public func _decodingQueuedState(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+            let _state = State(asked: try SwiftTLA._queuedDecode(from: &reader), nodes: try SwiftTLA._queuedDecode(from: &reader), index: try SwiftTLA._queuedDecode(from: &reader), lowlink: try SwiftTLA._queuedDecode(from: &reader), next: try SwiftTLA._queuedDecode(from: &reader), slot: try SwiftTLA._queuedDecode(from: &reader), reached: try SwiftTLA._queuedDecode(from: &reader), base: try SwiftTLA._queuedDecode(from: &reader), order: try SwiftTLA._queuedDecode(from: &reader), tried: try SwiftTLA._queuedDecode(from: &reader), stack: try SwiftTLA._queuedDecode(from: &reader), height: try SwiftTLA._queuedDecode(from: &reader), path: try SwiftTLA._queuedDecode(from: &reader), groups: try SwiftTLA._queuedDecode(from: &reader))
+            return Self(execution: Snapshot(state: _state, _value__swiftTLA_effects_14: try SwiftTLA._queuedDecode(from: &reader), _value_pc_15: try SwiftTLA._queuedDecode(from: &reader)), configuration: configuration)
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -1548,7 +1572,7 @@ struct TarjanSplitter {
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable, SwiftTLA._QueuedValue {
             case location0 = 0
             case location1 = 1
             case location2 = 2
@@ -1927,7 +1951,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("440569487721f37bd417ceae196123691b449ca505c66a6a3176508bd5fcb304", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5ff2eafb72ed12647a0b29b1e5335b59319f0ef195f4f73a436018d5d0c942a8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

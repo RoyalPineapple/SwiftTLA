@@ -131,6 +131,17 @@ extension NumberedGraph: SwiftTLA._GeneratedRecordValue {
     }
 }
 
+extension NumberedGraph: SwiftTLA._QueuedValue {
+    package func _queuedEncode(into writer: inout SwiftTLA._QueuedStateWriter) throws {
+        try SwiftTLA._queuedEncode(self.`count`, into: &writer)
+        try SwiftTLA._queuedEncode(self.`offsets`, into: &writer)
+        try SwiftTLA._queuedEncode(self.`targets`, into: &writer)
+    }
+    package static func _queuedDecode(from reader: inout SwiftTLA._QueuedStateReader) throws -> Self {
+        Self(count: try SwiftTLA._queuedDecode(from: &reader), offsets: try SwiftTLA._queuedDecode(from: &reader), targets: try SwiftTLA._queuedDecode(from: &reader))
+    }
+}
+
 extension NumberedGraph: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "NumberedGraph"
