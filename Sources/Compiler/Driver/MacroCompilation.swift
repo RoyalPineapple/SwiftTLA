@@ -709,7 +709,7 @@ package enum SwiftBackend {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
         }
-        if emitter.writesQueuedState { conformance += ", SwiftTLA._QueuedStateCoding" }
+        conformance += ", SwiftTLA._QueuedStateCoding"
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }
             for member in members { member }
