@@ -919,7 +919,7 @@ extension SwiftBackend {
         let owned = system.members.enumerated().filter { !$0.element.isLinked }
         // A member's turn goes through the member's property, so its outputs reach the `@Outputs(of:)` method; a copy's
         // goes through the dictionary, to the copy the turn names.
-        let take = owned.map { offset, member in
+        var take = owned.map { offset, member in
             let machine = member.typeName + ".Machine.self", property = "&self." + name(member.handle)
             return member.isCopies
                 ? "case \(first + offset): return try SwiftTLA._takeOwnedCopyTurn(\(machine), _turn, on: \(property))"

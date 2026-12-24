@@ -636,7 +636,7 @@ package struct FairCycleSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1580,6 +1580,12 @@ package struct FairCycleSearch {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1790,7 +1796,8 @@ package struct FairCycleSearch {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2750,7 +2757,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("18b4a885581f4de0556a5cca1587399ff70d52524673e13f6e5095d24882f879", _build, [])
+        return ("66c06fe4e2fabf5396f7fe677ca99c34b8c1db026d0fa6f39f1ecbe22b76a13b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -353,7 +353,7 @@ package struct ComponentPruning {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -945,6 +945,17 @@ package struct ComponentPruning {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .partitioned(count: let _count_1) = _input {
+                return _model._swiftTLADomain_partitioned_0(contains: _count_1)
+            }
+            if case .classify(size: let _size_18, verdict: let _verdict_19, remaining: let _remaining_20) = _input {
+                return _model._swiftTLADomain_classify_0(contains: _size_18) && SwiftTLA._authoredDomain([Verdict.`fair`, Verdict.`reducible`, Verdict.`unfair`] as [Verdict]).contains(_verdict_19) && _model._swiftTLADomain_classify_2(contains: _remaining_20)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1420,6 +1431,9 @@ package struct ComponentPruning {
         public static func _heldApply(_ _input: Action, on _model: inout ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .partitioned(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`partitioned`(count: _0))
                 return true
             }
@@ -1428,6 +1442,9 @@ package struct ComponentPruning {
                 return true
             }
             if case .classify(let _0, let _1, let _2) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`classify`(size: _0, verdict: _1, remaining: _2))
                 return true
             }
@@ -1794,7 +1811,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("133905eecfd268098a0c7b47b57ff9922f4d7482f66c3f3815bf40f12987849f", _build, [])
+        return ("7f47dbb6daf358ef68c3ea38645f123c436dd3db751d135a9b322062185385e8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -338,7 +338,7 @@ package struct OutcomeDispatch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -831,6 +831,14 @@ package struct OutcomeDispatch {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .visit(succeeds: let _succeeds_2) = _input {
+                return _model._swiftTLADomain_visit_0(contains: _succeeds_2)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1274,6 +1282,9 @@ package struct OutcomeDispatch {
         public static func _heldApply(_ _input: Action, on _model: inout OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .visit(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`visit`(succeeds: _0))
                 return true
             }
@@ -1613,7 +1624,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("8a2914ec551afe203f3bace6e3474664a87d417f8e198b7e913dc006315c0658", _build, [])
+        return ("f2e9e06a7e5cc89d8d7bc6540cc9496671aa5e3c9085f7da4ea61b05b3e18dee", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

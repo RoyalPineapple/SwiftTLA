@@ -177,7 +177,7 @@ package struct OrderedSelection {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -543,6 +543,12 @@ package struct OrderedSelection {
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: OrderedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -1118,7 +1124,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("b050d0b398e3e0bfd9ac8c12b62ee25582a147026f1ba7cef139d0a125faa961", _build, [])
+        return ("b388995fc19523a5932bc8def710b0a1a81f0aebf9e64e13c2f5ead87a5fb402", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

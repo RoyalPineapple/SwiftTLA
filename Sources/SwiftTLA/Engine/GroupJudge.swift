@@ -223,7 +223,7 @@ struct GroupJudge {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -552,6 +552,14 @@ struct GroupJudge {
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .judge(group: let _group_7) = _input {
+                return _model._swiftTLADomain_judge_0(contains: _group_7)
+            }
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -916,6 +924,9 @@ struct GroupJudge {
         public static func _heldApply(_ _input: Action, on _model: inout GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .judge(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`judge`(_0))
                 return true
             }
@@ -1107,7 +1118,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("38e80c9c9c802d839614d598cfd9040c4fdde218bb84f6da005d666a0050799b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d06a241be88d88e86641e417dd99e4e03f1ea4db9d69657f812175704fd87a35", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
