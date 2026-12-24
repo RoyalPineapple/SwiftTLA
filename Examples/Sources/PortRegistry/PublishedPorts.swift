@@ -24,6 +24,8 @@ package func publishedPorts() -> PortCatalog {
     let nanoView: [String: PortCatalog.TupleRecord] = ["View": .init(fields: ["ledgers", "received"])]
     let nanoLedgers: [String: PortCatalog.UntaggedVariant] = [
         "View": .init(at: [.field("ledgers"), .values, .values], cases: [.record: "signed", .named("NoBlockVal"): "absent"])]
+    // Upstream's board squares are <<x, y>> tuples; the port's are Position records.
+    let board: [String: PortCatalog.TupleRecord] = ["board": .init(in: [.set, .set], fields: ["x", "y"])]
     let slush = PortCatalog.ProcessCounter(ids: ["ClientRequest": "ClientRequest"])
     // Upstream's writers and readers share the labels Advance and Access; the port waits at its next step's name.
     // Upstream leaves an unwritten slot NULL and a written one its bare sequence number.
@@ -46,6 +48,7 @@ package func publishedPorts() -> PortCatalog {
                           "game-of-life-0": ["grid": .init(in: [.domain], fields: ["column", "row"])],
                           "mc-internal-memory": interface, "mc-live-internal-memory": interface,
                           "mc-write-through-cache": memoryQueue,
+                          "sliding-puzzles": board, "sliding-puzzles-animation": board,
                           "nano-small": nanoView, "nano-medium": nanoView, "nano-large": nanoView],
         referenceConstants: ["ap-acp-sb": ["yes", "no", "undecided", "commit", "abort", "waiting", "notsent"]],
         referenceVariants: ["disruptor-spmc": slots, "disruptor-mpmc": slots, "disruptor-mpmc-liveliness": slots,
