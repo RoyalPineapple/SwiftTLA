@@ -313,7 +313,7 @@ struct ProcessMemberModelTests {
             _ = try CompiledModel(source: source, declarationNamed: "Dispatcher")
             Issue.record("Dispatcher compiled")
         } catch {
-            #expect(String(describing: error).contains("The process step 'dispatch' uses a member of 'Dispatcher'"), "\(error)")
+            #expect(String(describing: error).contains("The process step 'dispatch' uses a linked member, a door or copies of 'Dispatcher'"), "\(error)")
         }
     }
 }
