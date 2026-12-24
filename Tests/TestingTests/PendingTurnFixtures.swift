@@ -117,3 +117,132 @@ struct PendingAnnouncementListener {
 
     @Eventually var hears: Bool { heard }
 }
+
+/// An owned member says an output while it waits, on one branch only. The turn is a step on that branch: the holder
+/// hears it, so `hears` is reached (before, TLC on the export proved `!heard` invariant). The export decides the wait
+/// path by path, as the checker does.
+@TLAModel
+struct PendingHearer {
+    @TLAModel
+    struct Pinger {
+        @Outputs enum Output: Hashable, Sendable { case ping }
+        private(set) var open = false
+        private(set) var loud = true
+
+        @Action mutating func unlock() throws {
+            try #when(!open)
+            open = true
+        }
+
+        @Process private static func run() async throws {
+            try await waitOpen()
+        }
+
+        @Step private mutating func waitOpen() -> Progress<Void> {
+            guard open else {
+                if loud { outputs.ping() }
+                return .pending
+            }
+            return .completed()
+        }
+    }
+
+    @Owned private(set) var pinger = Pinger()
+    private(set) var heard = false
+
+    @Outputs(of: \Self.pinger)
+    private mutating func said(_ output: Pinger.Output) {
+        switch output {
+        case .ping: heard = true
+        }
+    }
+
+    @Action mutating func unlock() throws {
+        try pinger.unlock()
+    }
+
+    @Reachable var hears: Bool { heard }
+}
+
+/// A lone process says an output while it waits, unless `hush` turned it quiet: a step while loud, a wait once quiet.
+@TLAModel
+struct PendingHalfOutput {
+    @Outputs enum Output: Hashable, Sendable { case ping }
+    private(set) var open = false
+    private(set) var loud = true
+
+    @Action mutating func unlock() throws {
+        try #when(!open)
+        open = true
+    }
+
+    @Action mutating func hush() throws {
+        try #when(loud)
+        loud = false
+    }
+
+    @Process private static func run() async throws {
+        try await waitOpen()
+    }
+
+    @Step private mutating func waitOpen() -> Progress<Void> {
+        guard open else {
+            if loud { outputs.ping() }
+            return .pending
+        }
+        return .completed()
+    }
+}
+
+/// An owned member that waits in a loop of a step that changes nothing leaves the holder's input open, as a wait at
+/// `.pending` does: a turn that changes nothing keeps no one busy.
+@TLAModel
+struct LoopingOwnedMember {
+    @TLAModel
+    struct Door {
+        private(set) var open = false
+
+        @Action mutating func unlock() throws {
+            try #when(!open)
+            open = true
+        }
+
+        @Process private static func run() async throws {
+            while try await poll() { }
+        }
+
+        @Step private func poll() -> Bool { !open }
+    }
+
+    @Owned private(set) var door = Door()
+
+    @Action mutating func unlock() throws {
+        try door.unlock()
+    }
+
+    @Reachable var opened: Bool { door.open }
+}
+
+/// `PendingAfterOutput` written as a loop: after `flip` makes an output, a `poll` that only clears the requests is no
+/// fair step of the process, so the strong fairness still makes it finish.
+@TLAModel
+struct LoopAfterOutput {
+    @Outputs enum Output: Hashable, Sendable { case flipped }
+    private(set) var open = false
+    private(set) var done = false
+
+    @Fair @Action mutating func flip() {
+        open = !open
+        outputs.flipped()
+    }
+
+    @Fair(.strong) @Process private static func taker() async throws {
+        while try await poll() { }
+        try await finish()
+    }
+
+    @Step private func poll() -> Bool { !open }
+    @Step private mutating func finish() { done = true }
+
+    @Eventually var finishes: Bool { done }
+}

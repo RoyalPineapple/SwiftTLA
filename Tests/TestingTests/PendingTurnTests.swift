@@ -72,4 +72,48 @@ struct PendingTurnTests {
         let report = try await #check(PendingAnnouncementListener.self)
         #expect(report.outcome == .held)
     }
+
+    @Test("An output on one branch before .pending makes that path a step: the holder hears it")
+    func oneBranchOutputIsAStep() async throws {
+        let report = try await #check(PendingHearer.self)
+        #expect(report.outcome == .held)
+        #expect(report.claims["hears"] == .reached)
+        var machine = try PendingHearer.Machine.makeMachine()
+        let turns = try machine.successors().map(\.action)
+        // The member's loud wait is a step, so it keeps the holder busy: the input waits.
+        #expect(turns.count == 1 && !turns.contains(.unlock), "\(turns)")
+        if let turn = turns.first { try machine.step(turn) }
+        // Once heard, another ping changes nothing in the holder, so it keeps no one busy: the input is open.
+        #expect(try machine.successors().map(\.action).contains(.unlock))
+    }
+
+    @Test("A lone wait that outputs on one branch: a step while loud, a wait once quiet")
+    func lonePartialOutput() async throws {
+        // While loud, the wait says `ping` on every turn: a step for ever, so the model never goes idle.
+        var report: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            report = try await #check(PendingHalfOutput.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("PendingHalfOutput never goes idle") }
+        }
+        #expect(report?.outcome == SwiftTLATesting.CheckReport.Outcome.neverIdle)
+        // TLC on the export finds the same seven states (`PendingTurnTLCTests`).
+        #expect(report?.distinctStates == 7)
+        #expect(report?.transitions == 13)
+    }
+
+    @Test("An owned member looping on a step that changes nothing leaves the holder's input open")
+    func ownedLoopLeavesInputsOpen() async throws {
+        let report = try await #check(LoopingOwnedMember.self)
+        #expect(report.outcome == .held)
+        #expect(report.claims["opened"] == .reached)
+        #expect(report.distinctStates == 3)
+    }
+
+    @Test("A loop turn that only clears the requests is no fair step")
+    func clearingRequestsIsNoFairStep() async throws {
+        let report = try await #check(LoopAfterOutput.self)
+        #expect(report.outcome == .held)
+        #expect(report.claims["finishes"] == .held)
+    }
 }

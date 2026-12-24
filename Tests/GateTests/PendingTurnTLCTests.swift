@@ -41,4 +41,31 @@ extension CheckedOutputTLCTests {
             return ends.count == 2 && ends[0].hasPrefix(ends[1] + " -")
         }, "\(moves.sorted())")
     }
+
+    @Test func anOutputOnOneBranchBeforeAWaitIsAStep() throws {
+        // The holder hears the member's output on the loud path: TLC reaches `hears`, as the checker does.
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (status, log, _) = try runTLC(try pendingTurnModel("PendingHearer"), in: directory, reaching: "hears")
+        #expect(status != 0 && log.contains("Invariant hears_unreached is violated"), "\(log)")
+        // Seven states, as `PendingTurnTests` counts: the loud wait that pinged is a state of its own.
+        let half = try graph(try pendingTurnModel("PendingHalfOutput"), count: 7)
+        #expect(half.filter { $0.contains("-> ") }.count == 13, "\(half.sorted())")
+    }
+
+    @Test func anOwnedMembersLoopThatChangesNothingLeavesTheHolderOpen() throws {
+        // Looping, unlocked, finished: the holder's input is open while the member's turn changes nothing.
+        _ = try graph(try pendingTurnModel("LoopingOwnedMember"), count: 3)
+    }
+
+    @Test func clearingTheRequestsIsNoFairStep() throws {
+        // `finishes` holds: a poll that only clears the output of `flip` does not satisfy the strong fairness.
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (status, log, _) = try runTLC(try pendingTurnModel("LoopAfterOutput"), in: directory)
+        #expect(status == 0, "\(log)")
+    }
 }
+

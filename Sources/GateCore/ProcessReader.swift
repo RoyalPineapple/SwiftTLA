@@ -1111,35 +1111,59 @@ struct ProcessReader {
     /// is no step: the process waits, as `try #when` would make it. `waits` are the refusals `leave(.stay)` puts at each
     /// `return .pending`. Each becomes `#when(false)` on a path that writes nothing, no check on a path that surely
     /// makes an output or a send or already refused, or otherwise `#when` some written field differs from its value
-    /// when the step began. `resets` are the fields every turn clears first; writing one is an output.
+    /// when the step began. `resets` are the fields every turn clears first; writing one is an output. Where only one
+    /// arm of a branch makes an output or a send, each arm takes its own copy of what follows, so the guard is decided
+    /// path by path, as the Swift checker decides each turn.
     private func pendingWaits(
         _ body: [Stmt], at waits: Set<SourceSpan>, resets: Set<FieldID>, _ scope: inout Scope
     ) throws(Refusal) -> [Stmt] {
         guard !waits.isEmpty else { return body }
         var before: [(field: FieldID, local: LocalID, type: ModelType, at: SourceSpan)] = []
-        // `surely`: this path has made an output or a send, or a `#when(false)` has already refused it.
-        func walk(_ list: [Stmt], _ written: inout Set<FieldID>, _ surely: inout Bool) throws(Refusal) -> [Stmt] {
+        // `written`: the fields some path wrote. `surely`: every path has made an output or a send, or a `#when(false)`
+        // has already refused it. `maybe`: some path has.
+        struct Path { var written: Set<FieldID> = [], surely = false, maybe = false }
+        func reaches(_ list: [Stmt]) -> Bool {
+            list.contains { statement in
+                switch statement {
+                case .when(_, let at): waits.contains(at)
+                case .branch(_, let yes, let no, _): reaches(yes) || reaches(no)
+                default: false
+                }
+            }
+        }
+        func walk(_ list: [Stmt], _ path: inout Path) throws(Refusal) -> [Stmt] {
             var result: [Stmt] = []
-            for statement in list {
+            for (offset, statement) in list.enumerated() {
                 switch statement {
                 case .assign(let field, _, _):
-                    if resets.contains(field) { surely = true } else { written.insert(field) }
+                    if resets.contains(field) { (path.surely, path.maybe) = (true, true) } else { path.written.insert(field) }
                 case .send:
-                    surely = true
+                    (path.surely, path.maybe) = (true, true)
                 case .branch(let test, let yes, let no, let at):
-                    var (thenWritten, thenSurely, elseWritten, elseSurely) = (written, surely, written, surely)
-                    let then = try walk(yes, &thenWritten, &thenSurely)
-                    let otherwise = try walk(no, &elseWritten, &elseSurely)
-                    written = thenWritten.union(elseWritten)
-                    surely = thenSurely && elseSurely
+                    var (yesPath, noPath) = (path, path)
+                    var then = try walk(yes, &yesPath)
+                    var otherwise = try walk(no, &noPath)
+                    let rest = Array(list[(offset + 1)...])
+                    if (yesPath.maybe || noPath.maybe) && !(yesPath.surely && noPath.surely), reaches(rest) {
+                        // An output or a send on some paths only: a wait after the branch is a step on those paths
+                        // alone, so each arm decides its own copy of the rest.
+                        (yesPath, noPath) = (path, path)
+                        then = try walk(yes + rest, &yesPath)
+                        otherwise = try walk(no + rest, &noPath)
+                        path = Path(written: yesPath.written.union(noPath.written), surely: yesPath.surely && noPath.surely,
+                            maybe: yesPath.maybe || noPath.maybe)
+                        return result + [.branch(test, then: then, else: otherwise, at)]
+                    }
+                    path = Path(written: yesPath.written.union(noPath.written), surely: yesPath.surely && noPath.surely,
+                        maybe: yesPath.maybe || noPath.maybe)
                     result.append(.branch(test, then: then, else: otherwise, at))
                     continue
                 case .when(let test, let at) where !waits.contains(at) && test.kind == .bool(false):
-                    surely = true
+                    (path.surely, path.maybe) = (true, true)
                 case .when(let test, let at) where waits.contains(at) && test.kind == .bool(false):
-                    if surely { continue }
+                    if path.surely { continue }
                     var changed: Expr?
-                    for field in written.sorted(by: { $0.index < $1.index }) {
+                    for field in path.written.sorted(by: { $0.index < $1.index }) {
                         let type = scope.fields[field.index].type
                         let local: LocalID
                         if let known = before.first(where: { $0.field == field }) {
@@ -1163,8 +1187,8 @@ struct ProcessReader {
             }
             return result
         }
-        var written: Set<FieldID> = [], surely = false
-        let checked = try walk(body, &written, &surely)
+        var path = Path()
+        let checked = try walk(body, &path)
         return before.map { .local($0.local, .field($0.field, $0.type, at: $0.at), $0.at) } + checked
     }
 

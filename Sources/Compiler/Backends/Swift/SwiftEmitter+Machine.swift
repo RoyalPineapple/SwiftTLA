@@ -2341,6 +2341,21 @@ extension SwiftEmitter {
             methodName: "fairnessConditions", suffix: "Default",
             configurationParameters: configurationParameters, arguments: arguments,
             captureList: captureList)
+        // Clearing the requests the step before made is no move for fairness; making one is (`moves` in the export).
+        if model.surface.authoredStruct != nil,
+           let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }),
+           stateMemberNames[effects.id] == nil {
+            var changed = ["before.state != after.state"]
+            for field in program.layout.variables where stateMemberNames[field.id] == nil && field.id != effects.id {
+                changed.append("before.\(variable(field.id)) != after.\(variable(field.id))")
+            }
+            changed.append("!after.\(variable(effects.id)).isEmpty")
+            declarations += try fragments.declarations("""
+            public static func _moves(from before: Snapshot, to after: Snapshot) -> \(nativeBoolType) {
+                before != after && (\(changed.joined(separator: " || ")))
+            }
+            """)
+        }
         for (index, profile) in program.behavior.fairnessProfiles.enumerated() {
             declarations += try fairnessDeclarations(profile.fairness,
                 methodName: "_fairnessProfile\(index)Conditions", suffix: "Profile\(index)",
@@ -2386,7 +2401,7 @@ extension SwiftEmitter {
                 let (projections, (changed, preserved)) = try projectingTransitionOnce { emitter in
                     let changed = try condition.projection.map {
                         "\(try emitter.expression($0)) != \(try emitter.expression($0, state: "nextState."))"
-                    } ?? "state != nextState"
+                    } ?? "Self._moves(from: state, to: nextState)"
                     let preserved = try condition.preserved.map {
                         "\(try emitter.expression($0)) == \(try emitter.expression($0, state: "nextState."))"
                     }
