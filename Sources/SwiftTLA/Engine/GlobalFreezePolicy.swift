@@ -1195,10 +1195,6 @@ package struct GlobalFreezePolicy {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("GlobalFreezePolicy", "105dd87993d21386")
     }
-
-    func _swiftTLAChecks_decide() throws {
-        try SwiftTLA._when(!finished, "!finished does not hold")
-    }
 }
 
 extension GlobalFreezePolicy.State: SwiftTLA._AuthoredModelState {

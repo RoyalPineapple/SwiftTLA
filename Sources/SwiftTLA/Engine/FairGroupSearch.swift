@@ -1676,22 +1676,12 @@ struct FairGroupSearch {
                 _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation))
         }
 
-        public static func perform(_ _action: OwnAction, moving _moving: Int, on _model: inout FairGroupSearch) throws {
+        public static func perform(_ _action: OwnAction, on _model: inout FairGroupSearch) throws {
             switch _action {
             case .`findFairGroups`:
-                try _model._swiftTLAMovedChecks_findFairGroups(_moving)
                 try SwiftTLA._authoredStep(_model.`findFairGroups`())
             case .`judgeNext`:
-                try _model._swiftTLAMovedChecks_judgeNext(_moving)
                 try SwiftTLA._authoredStep(_model.`judgeNext`())
-            }
-        }
-        public static func movedChecks(of _action: OwnAction) -> [SwiftTLA.MovedCheck] {
-            switch _action {
-            case .`findFairGroups`:
-                FairGroupSearch._swiftTLAMovedChecks(of: "findFairGroups")
-            case .`judgeNext`:
-                FairGroupSearch._swiftTLAMovedChecks(of: "judgeNext")
             }
         }
 
@@ -1719,10 +1709,10 @@ struct FairGroupSearch {
         perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
             switch _action {
             case .`findFairGroups`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             case .`judgeNext`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             }
         },
@@ -1737,6 +1727,12 @@ struct FairGroupSearch {
                 return nil
             }
         })
+        // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
+    @_documentation(visibility: internal)
+        public static func _authoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Model)
+        -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _model._swiftTLAAuthoredTurn(_number)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -1803,6 +1799,12 @@ struct FairGroupSearch {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
+        -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+    }
+
+    @_documentation(visibility: internal)
     public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1824,11 +1826,11 @@ struct FairGroupSearch {
             // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_findFairGroups`(let _own) = _input {
-                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_judgeNext`(let _own) = _input {
-                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             return nil
@@ -1841,6 +1843,56 @@ struct FairGroupSearch {
             }
         _said.append(contentsOf: _outputs)
         return true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self)
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
+    }
+
+    // Its members are owned: they live inside it, and it declares no link.
+    @_documentation(visibility: internal)
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
+        _said
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], splitter: TarjanSplitter, judge: GroupJudge, phase: Phase, waiting: [Set<Int>], retry: Set<Int>, fair: [Set<Int>], rejected: [Set<Int>]) {
@@ -1868,7 +1920,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("84556a6c7cd65989d79a752918be9dae470a233fdaa22b436b303218b92882af", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("748642f66964030f2fad0b6aa3e5ccb4a53daa945070c2808bb6fd092c834b35", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1902,31 +1954,6 @@ struct FairGroupSearch {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("FairGroupSearch", "5191a92d07ad9465")
     }
-
-    func _swiftTLAChecks_findFairGroups() throws {
-        try SwiftTLA._when(phase == .ready, "phase == .ready does not hold")
-    }
-
-    func _swiftTLAChecks_judgeNext() throws {
-        try SwiftTLA._when(phase == .searching && !splitter.asked, "phase == .searching && !splitter.asked does not hold")
-    }
-
-    func _swiftTLAMovedChecks_findFairGroups(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_judgeNext(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    /// The member calls of each action whose checks run before the calls written above them, with their lines.
-    static func _swiftTLAMovedChecks(of _action: String) -> [SwiftTLA.MovedCheck] {
-        switch _action {
-
-        default:
-            []
-        }
-    }
 }
 
 extension FairGroupSearch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
@@ -1938,7 +1965,7 @@ extension FairGroupSearch.State: SwiftTLA._AuthoredModelState {
 extension FairGroupSearch: SwiftTLA.SystemMemberModel {
 }
 
-extension FairGroupSearch: SwiftTLA._LinkedModel {
+extension FairGroupSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension FairGroupSearch {

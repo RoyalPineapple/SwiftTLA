@@ -212,7 +212,6 @@ extension ModelExpansion {
             }
             """
         return [DeclSyntax(stringLiteral: source), record, symmetry, witness]
-            + MovedChecksSyntax.declarations(of: model, header: header, system: system, line: line).map { DeclSyntax(stringLiteral: $0) }
     }
 
     private static func emitMembers(
@@ -642,9 +641,9 @@ extension ModelExpansion {
         if Gate.hasMembers(declaration) {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
             let system = try? WiredSystemSyntax.read(declaration)
-            // The member macro writes the protocol's members for the same answer (`SwiftBackend.linkedModelSource`).
+            // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedModelSource`).
             if linkedModel, system?.holdsOnlyOwned == true {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel {}"))
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedHolderSource`).
             if linkedModel, system?.holdsOnlyLinked == true {
@@ -707,6 +706,7 @@ extension ModelExpansion {
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> [String]? {
         // A refinement target's machine is no system member (`MacroCompilation.isSystemMember`): it has no `_held*`.
         guard !Gate.hasMembers(model), !ModelSourceCompiler.isParameterlessRefinementTarget(model), checked.loadsFromStruct,
+              !WiredSystemSyntax.declaresProcedures(model),
               let formal = checked.model
         else { return nil }
         func most(_ action: Model.Action) -> Int { Stmt.mostMessages(in: action.body).values.reduce(0, +) }

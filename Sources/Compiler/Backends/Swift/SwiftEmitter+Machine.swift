@@ -244,7 +244,7 @@ extension SwiftEmitter {
         // loaded from a machine, and a turn taken on the struct moves it. The holder's machine for the member is only a
         // template, so its own position can be stale.
         let authoredTurn = try authoredTurnSource()
-        let moved = !authoredTurn.isEmpty || (authoredProcesses.count == 1 && locatesPosition) ? counter(of: 0)?.id : nil
+        let moved = try storesPositionFromStruct() ? counter(of: 0)?.id : nil
         let stored = hidden.map { field in
             ", \(variable(field.id)): " + (field.id == slot?.id ? "[]"
                 : field.id == moved ? "Self._authoredLocation(_model._swiftTLAPosition)" : "_execution.\(variable(field.id))")
@@ -1364,11 +1364,6 @@ extension SwiftEmitter {
             return AuthoredDomain(values: "\(loaded).\(function)()",
                 membership: { "\(loaded).\(function)(contains: \($0))" }, readsModel: true)
         }
-        // A type parameter ranges over every value of the type the check names for it.
-        if case .typeParameterValues(let parameter) = binding.domain.operation {
-            let values = "SwiftTLA._authoredDomain(try SwiftTLA._nativeTypeParameterValues(of: \(parameter).self))"
-            return AuthoredDomain(values: values, membership: { "\(values).contains(\($0))" }, readsModel: false)
-        }
         // A Bool or a finite enum ranges over every value of its type, which the compiler knows.
         let members: [CompiledValue]
         if let literal = binding.literalMembers {
@@ -1554,10 +1549,10 @@ extension SwiftEmitter {
             if Set(positions.map(\.0)).count < program.layout.controlLocations.count {
                 arms.append(#"default: Swift.preconditionFailure("The process stands at a location that is no step of its function.")"#)
             }
-            // A member whose turns run on its struct (`_authoredTurn`), the one runtime (`_heldMachine`) and a holder's
-            // step on the struct (`_systemStored`, whenever the struct says where its process stands) store where the
-            // process stands from the struct.
-            let onStruct = try !authoredTurnSource().isEmpty || heldStored() != nil || locatesPosition
+            // A member whose turns run on its struct (`_authoredTurn`), and the one runtime (`_heldMachine`), store where
+            // the process stands from the struct.
+            // A member stored from its struct reads it too (`_systemStored`, `storesPositionFromStruct`).
+            let onStruct = try storesPositionFromStruct() || heldStored() != nil
             let back = ordinal == 0 && process.family == nil && Set(positions.map(\.1)).count == positions.count
                 && onStruct ? """
 

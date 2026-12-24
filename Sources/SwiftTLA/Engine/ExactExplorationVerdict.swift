@@ -1329,14 +1329,6 @@ package struct ExactExplorationVerdict {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ExactExplorationVerdict", "f203f25be8a8bdee")
     }
-
-    func _swiftTLAChecks_assess(reason: @autoclosure () -> Limit) throws {
-        try SwiftTLA._when(!finished, "!finished does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(finished, "finished does not hold")
-    }
 }
 
 extension ExactExplorationVerdict.Limit: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
