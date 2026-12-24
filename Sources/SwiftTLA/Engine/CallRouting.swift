@@ -1491,6 +1491,17 @@ struct CallRouting {
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
         _model._swiftTLAAuthoredTurn(_number)
         }
+        // Held by another model, it lists its turns when they change from state to state, and takes them in
+        // place (`SystemSpecification._ownedTurns`).
+        @_documentation(visibility: internal)
+        public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
+            Model._swiftTLAFixedShape ? nil : _model._turnList
+        }
+        @_documentation(visibility: internal)
+        public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
+            -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            _model._swiftTLAOwnedTake(_turn)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -1531,24 +1542,39 @@ struct CallRouting {
         }
     }
 
-    /// The model's turns, each with the member box and member turn that take it: worked out once, since a
-    /// holder of owned members has the same turns in every state.
+    /// The model's turns, each with the member box and member turn that take it: worked out once for a model
+    /// that has the same turns in every state.
     private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
+
+    /// Whether the model has the same turns in every state: it holds no copies at any depth.
+    @_documentation(visibility: internal)
+    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Self._swiftTLATurns {
-            try _visit(_turn)
+        guard !Self._swiftTLAFixedShape else {
+            for _turn in Self._swiftTLATurns {
+                try _visit(_turn)
+            }
+            return
         }
+        // Each box's turns in this state, numbered as the system machine numbers them.
+        var _number = 1
+        for _turn in Self._swiftTLATurns where _turn.box == 0 {
+            try _visit(_turn);
+            _number += 1
+        }
+        try SwiftTLA._visitOwnedTurns(CallSlot.Machine.self, self.`_first`, box: 1, copy: nil, number: &_number, _visit)
+        try SwiftTLA._visitOwnedTurns(CallSlot.Machine.self, self.`_second`, box: 2, copy: nil, number: &_number, _visit)
     }
 
     private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
         SwiftTLA._stepInPlace {
             switch _turn.box {
             case 1:
-                return try CallSlot.Machine._authoredTurn(_turn.turn, on: &self.`first`)
+                return try SwiftTLA._takeOwnedTurn(CallSlot.Machine.self, _turn, on: &self.`first`)
             case 2:
-                return try CallSlot.Machine._authoredTurn(_turn.turn, on: &self.`second`)
+                return try SwiftTLA._takeOwnedTurn(CallSlot.Machine.self, _turn, on: &self.`second`)
             default:
                 return nil
             }
@@ -1558,7 +1584,19 @@ struct CallRouting {
     @_documentation(visibility: internal)
     public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        guard !Self._swiftTLAFixedShape else {
+            return _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        }
+        guard let _turn = _turnList.first(where: { $0.number == _number
+            }) else {
+            return false
+        }
+        return _swiftTLATakeInPlace(_turn)
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _swiftTLAOwnedTake(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _swiftTLATakeInPlace(_turn)
     }
 
     @_documentation(visibility: internal)
@@ -1668,7 +1706,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("b7f38bcb8b610d3f74af73e7ca8def72848b460d8d0dbf19ba79abc74c6c54f9", _build, [CallSlot.self, CallSlot.self])
+        return ("be34fcaaf9c3a9612ba5e861e43707ecb5ac1a432e9d18ffea7f91d0ef624fee", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
