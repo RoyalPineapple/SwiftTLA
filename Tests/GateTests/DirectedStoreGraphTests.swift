@@ -10,7 +10,7 @@ import Testing
 /// change on delivery; the next process turn commits the entire answer.
 struct DirectedStoreGraphTests {
     static let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("TestingTests/DirectedCallsFixtures.swift")
+        .appendingPathComponent("CheckFixtures/DirectedCallsFixtures.swift")
 
     enum Variant: String, CaseIterable, Sendable {
         case store = "Store"

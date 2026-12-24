@@ -9,7 +9,7 @@ extension CheckedOutputTLCTests {
     /// `FairProgressTests` expects the native checker to give the same verdicts.
     @Test func fairProgressOverEveryVariable() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("TestingTests/FairProgressFixtures.swift")
+            .appendingPathComponent("CheckFixtures/FairProgressFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         let verdicts: [(model: String, violated: String?)] = [
             ("FairTallyHolder", nil), ("FairChoiceHolder", "finished"), ("AnnouncementListener", nil)
