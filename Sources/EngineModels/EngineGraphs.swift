@@ -37,6 +37,30 @@ package struct Trace: Hashable, Sendable {
     package let loop: [Int]
 }
 
+/// The fairness the author asked for: one condition for each fairness mark, in declaration order.
+/// Condition `c` is strong when `strong[c - 1]`. It takes edge `e` (numbered from one, in `targets` order) when
+/// `takes[(c - 1) * edgeCount + e - 1]`, and is enabled at state `n` when `enabled[(c - 1) * stateCount + n - 1]`.
+@TLAShared
+package struct Fairness: Hashable, Sendable {
+    package let strong: [Bool]
+    package let takes: [Bool]
+    package let enabled: [Bool]
+}
+
+/// Why a check could not decide a claim.
+@TLAShared
+package enum Reason: String, CaseIterable, Hashable, Sendable {
+    case stateLimit, statesExcluded, searchStopped
+}
+
+/// What a check says about one claim. A broken claim carries a trace the author's code has replayed.
+@TLAShared
+package enum Verdict: Hashable, Sendable {
+    case holds
+    case broken(trace: Trace)
+    case undecided(reason: Reason)
+}
+
 /// A finite graph whose nodes are numbered from one, as the engine models number them.
 ///
 /// The edges that leave node `n` are positions `offsets[n] + 1` through `offsets[n + 1]` of `targets`, in order,

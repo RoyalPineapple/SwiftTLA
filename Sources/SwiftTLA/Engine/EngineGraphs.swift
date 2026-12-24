@@ -61,6 +61,79 @@ package struct Trace: Hashable, Sendable {
     }
 }
 
+/// The fairness the author asked for: one condition for each fairness mark, in declaration order.
+/// Condition `c` is strong when `strong[c - 1]`. It takes edge `e` (numbered from one, in `targets` order) when
+/// `takes[(c - 1) * edgeCount + e - 1]`, and is enabled at state `n` when `enabled[(c - 1) * stateCount + n - 1]`.
+package struct Fairness: Hashable, Sendable {
+    package let strong: [Bool]
+    package let takes: [Bool]
+    package let enabled: [Bool]
+
+    package static let _tlaSource: Swift.String = "struct Fairness: Hashable, Sendable {\n    package let strong: [Bool]\n    package let takes: [Bool]\n    package let enabled: [Bool]\n}"
+
+    package static func expression(`strong` _field0: some SwiftTLA.TypedExpression<[Bool]>, `takes` _field1: some SwiftTLA.TypedExpression<[Bool]>, `enabled` _field2: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
+        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "strong", value: _field0.stateExpr), .init(name: "takes", value: _field1.stateExpr), .init(name: "enabled", value: _field2.stateExpr)])))
+    }
+}
+
+/// Why a check could not decide a claim.
+package enum Reason: String, CaseIterable, Hashable, Sendable {
+    case stateLimit, statesExcluded, searchStopped
+
+    package static let _tlaSource: Swift.String = "enum Reason: String, CaseIterable, Hashable, Sendable {\n    case stateLimit, statesExcluded, searchStopped\n}"
+
+    private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
+        switch self {
+        case .stateLimit:
+            return 0
+        case .statesExcluded:
+            return 1
+        case .searchStopped:
+            return 2
+        }
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs._formalSetIndex == rhs._formalSetIndex
+    }
+
+    public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(_formalSetIndex)
+    }
+
+    public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs._formalSetIndex == rhs._formalSetIndex
+    }
+
+    public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(value._formalSetIndex)
+    }
+
+    private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+        SwiftTLA._FormalHash.inputs(of: [.stateLimit, .statesExcluded, .searchStopped] as [Self])
+
+    public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
+    }
+
+    public static var defaultValue: Self {
+        .stateLimit
+    }
+
+    public static var finiteValues: [Self] {
+        [.stateLimit, .statesExcluded, .searchStopped]
+    }
+}
+
+/// What a check says about one claim. A broken claim carries a trace the author's code has replayed.
+package enum Verdict: Hashable, Sendable {
+    case holds
+    case broken(trace: Trace)
+    case undecided(reason: Reason)
+
+    package static let _tlaSource: Swift.String = "enum Verdict: Hashable, Sendable {\n    case holds\n    case broken(trace: Trace)\n    case undecided(reason: Reason)\n}"
+}
+
 /// A finite graph whose nodes are numbered from one, as the engine models number them.
 ///
 /// The edges that leave node `n` are positions `offsets[n] + 1` through `offsets[n + 1]` of `targets`, in order,
@@ -441,6 +514,99 @@ extension Trace: SwiftTLA._GeneratedRecordValue {
 extension Trace: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "Trace"
+    }
+    package static var tlaLinkage: SwiftTLA.TLALinkage {
+        .source(_tlaSource)
+    }
+}
+
+extension Fairness: SwiftTLA._GeneratedRecordValue {
+    package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    SwiftTLA._formalValuesEqual(lhs.`strong`, rhs.`strong`) && SwiftTLA._formalValuesEqual(lhs.`takes`, rhs.`takes`) && SwiftTLA._formalValuesEqual(lhs.`enabled`, rhs.`enabled`)
+    }
+    package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.record(namesWord: 0x3a3d790d3f334a41, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`enabled`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`strong`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`takes`, into: &hasher)
+    }
+    package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _formallyEqual(lhs, rhs)
+    }
+    package static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        _formalHash(value, into: &hasher)
+    }
+    package static var _formalKind: SwiftTLA._FormalKind {
+        .record(namesWord: 0x3a3d790d3f334a41)
+    }
+    package static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+        if keyPath == \Self.`strong` {
+        return "strong"
+    }
+    if keyPath == \Self.`takes` {
+        return "takes"
+    }
+    if keyPath == \Self.`enabled` {
+        return "enabled"
+    }
+        return nil
+    }
+    package static var defaultValue: Self {
+        Self(strong: Self._formalRecordDefault(for: \Self.`strong`), takes: Self._formalRecordDefault(for: \Self.`takes`), enabled: Self._formalRecordDefault(for: \Self.`enabled`))
+    }
+    package static var formalValueShape: SwiftTLA.FormalValueShape {
+        .record([.init(name: "strong", shape: Self._formalRecordShape(for: \Self.`strong`)), .init(name: "takes", shape: Self._formalRecordShape(for: \Self.`takes`)), .init(name: "enabled", shape: Self._formalRecordShape(for: \Self.`enabled`))])
+    }
+    package var tlaValue: SwiftTLA.TLAValue {
+        .record(SwiftTLA.TLARecord([.init("strong", self.`strong`.tlaValue), .init("takes", self.`takes`.tlaValue), .init("enabled", self.`enabled`.tlaValue)]))
+    }
+    package init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue,
+    record.fields.count == 3,
+    record.fields[0].name.utf8.elementsEqual("enabled".utf8),
+    record.fields[1].name.utf8.elementsEqual("strong".utf8),
+    record.fields[2].name.utf8.elementsEqual("takes".utf8),
+    let raw0 = record.value(named: "strong"), let value0 = Self._formalRecordValue(raw0, for: \Self.`strong`),
+    let raw1 = record.value(named: "takes"), let value1 = Self._formalRecordValue(raw1, for: \Self.`takes`),
+    let raw2 = record.value(named: "enabled"), let value2 = Self._formalRecordValue(raw2, for: \Self.`enabled`) else {
+        return nil
+    }
+        self.init(strong: value0, takes: value1, enabled: value2)
+    }
+    package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs.`strong` == rhs.`strong` && lhs.`takes` == rhs.`takes` && lhs.`enabled` == rhs.`enabled`
+    }
+    package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(`strong`)
+    hasher.combine(`takes`)
+    hasher.combine(`enabled`)
+    }
+}
+
+extension Fairness: SwiftTLA.TLALinked {
+    package static var tlaSwiftName: Swift.String {
+        "Fairness"
+    }
+    package static var tlaLinkage: SwiftTLA.TLALinkage {
+        .source(_tlaSource)
+    }
+}
+
+extension Reason: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension Reason: SwiftTLA.TLALinked {
+    package static var tlaSwiftName: Swift.String {
+        "Reason"
+    }
+    package static var tlaLinkage: SwiftTLA.TLALinkage {
+        .source(_tlaSource)
+    }
+}
+
+extension Verdict: SwiftTLA.TLALinked {
+    package static var tlaSwiftName: Swift.String {
+        "Verdict"
     }
     package static var tlaLinkage: SwiftTLA.TLALinkage {
         .source(_tlaSource)
