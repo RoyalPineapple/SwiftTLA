@@ -6393,6 +6393,26 @@
       "moduleSHA256": "4d42886bd6e5b42346611c254d209fbfb9ea102b058f98d9857f3567c004950c",
       "cfgSHA256": "6a92c263b04a68fd728b7e8efb8c6507173811ffd04b3bdb84ee0842a53e71dd",
       "timeoutSeconds": 3600
+    },
+    {
+      "id": "aba-asyn-byz",
+      "sourceModel": "aba-asyn-byz",
+      "scenario": "aba_asyn_byz",
+      "module": "aba-asyn-byz/aba_asyn_byz.tla",
+      "configuration": "aba-asyn-byz/aba_asyn_byz.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/aba-asyn-byz/aba_asyn_byz.tla",
+        "sha256": "8d58bba250c826ed5655364210152c873b52f9837c5592d1a688020abe4eab6c"
+      },
+      "exploration": {
+        "maximumStateLimit": 8000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "8d58bba250c826ed5655364210152c873b52f9837c5592d1a688020abe4eab6c",
+      "cfgSHA256": "07d4cdd82bab8afc2055adcf3d7202ade9223e573b9fdc41e03e978601df97f2",
+      "timeoutSeconds": 7200
     }
   ]
 }

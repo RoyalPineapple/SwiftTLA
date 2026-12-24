@@ -60,7 +60,7 @@ package func publishedPorts() -> PortCatalog {
         referenceCounters: ["two-phase-btm": .init(ids: ["TManager": 0, "BTManager": 10]),
                             "slush-small": slush, "slush-medium": slush, "slush-large": slush,
                             "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
-        unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
+        unnamedReferenceActions: ["bcastfolklore", "aba-asyn-byz", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }
 
@@ -79,6 +79,7 @@ private let models: [PortModel] = [
     .init(id: "raynal-atomic-commit", file: "nbacc_ray97/RaynalAtomicCommit.swift", checks: { [RaynalAtomicCommitChecks.upstream, RaynalAtomicCommitChecks.oneProcess] }),
     .init(id: "simplifiedfastpaxos-paxos", file: "SimplifiedFastPaxos/SimplifiedPaxos.swift", checks: { try SimplifiedPaxosChecks.scenarios }),
     .init(id: "simplifiedfastpaxos-fastpaxos", file: "SimplifiedFastPaxos/FastPaxos.swift", checks: { try FastPaxosChecks.scenarios }),
+    .init(id: "aba-asyn-byz", file: "aba-asyn-byz/AsynchronousByzantineAgreement.swift", checks: { AsynchronousByzantineAgreementChecks.scenarios }),
     .init(id: "transaction-commit-paxoscommit", file: "transaction_commit/PaxosCommit.swift", checks: { try [PaxosCommitChecks.published] }),
     .init(id: "byzantine-broadcast", file: "bcastByz/ByzantineBroadcast.swift", checks: { ByzantineBroadcastChecks.scenarios }),
     .init(id: "yoyo-no-pruning", file: "YoYo/YoYoNoPruning.swift", checks: { YoYoNoPruningChecks.scenarios }),

@@ -328,14 +328,16 @@
       "path": "specifications/aba-asyn-byz",
       "name": "Asynchronous Byzantine Consensus",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "aba_asyn_byz.cfg is ported as Sources/UpstreamPorts/aba-asyn-byz/AsynchronousByzantineAgreement.swift (case aba-asyn-byz). Upstream publishes success after 10 minutes, with no state count. Hosted run 51495940279 (b5be0d56) is exact against both generated and upstream TLC: 5,843,977 states, the complete edge set and all four verdicts. Upstream's Next is a one-conjunct conjunction, so TLC names every step Next, and the upstream comparison is listed in unnamedReferenceActions. Module disposition and legacy cleanup remain open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/aba-asyn-byz/aba_asyn_byz.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/aba-asyn-byz/AsynchronousByzantineAgreement.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -344,10 +346,16 @@
           "module": "specifications/aba-asyn-byz/aba_asyn_byz.tla",
           "configuration": "specifications/aba-asyn-byz/aba_asyn_byz.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/aba-asyn-byz/AsynchronousByzantineAgreement.swift",
+              "scenario": "aba_asyn_byz",
+              "caseID": "aba-asyn-byz"
+            }
+          ],
           "evidence": []
         }
       ],
