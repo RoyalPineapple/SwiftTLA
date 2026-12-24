@@ -24,17 +24,7 @@ extension SwiftEmitter {
         """ : """
         private static var __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] { [\(tokens)] }
         """)
-        // Fields are visited in the projection's canonical order: the UTF-8 order of their formal names.
-        let order = fields.indices.sorted { fields[$0].formalName.utf8.lexicographicallyPrecedes(fields[$1].formalName.utf8) }
-        let visits = try order.map { index in
-            let field = fields[index]
-            let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
-            let read = try stateValue(field.id, prefix: "snapshot.")
-            if program.layout.variables[field.id.ordinal].declaration.name == TransitionEffectCall.root {
-                return "try sink.field(\(token), \(read)) { try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
-            }
-            return "try sink.field(\(token), \(read), \(try formalVisit(field.type)))"
-        }
+        let visits = try formalVisits(fields) { try stateValue($0, prefix: "snapshot.") }
         var sinkType = "__SwiftTLAProjectionSink"
         while fields.contains(where: { field in (try? swiftType(field.type))?.contains(sinkType) ?? false }) { sinkType += "_" }
         let walk = DeclSyntax(stringLiteral: """
@@ -65,7 +55,48 @@ extension SwiftEmitter {
             }
             """)
         }
-        return [table, projection, walk]
+        return [table, projection, walk] + (try heldFormalDeclaration(fields))
+    }
+
+    /// Each field's visit of the projection sink, in the projection's canonical order: the UTF-8 order of the formal
+    /// names. `read` is where the field's value is read.
+    private func formalVisits(
+        _ fields: [(formalName: String, id: VariableID, type: CompiledValueType)], read: (VariableID) throws -> String
+    ) throws -> [String] {
+        let order = fields.indices.sorted { fields[$0].formalName.utf8.lexicographicallyPrecedes(fields[$1].formalName.utf8) }
+        return try order.map { index in
+            let field = fields[index]
+            let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
+            let value = try read(field.id)
+            if program.layout.variables[field.id.ordinal].declaration.name == TransitionEffectCall.root {
+                return "try sink.field(\(token), \(value)) { try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
+            }
+            return "try sink.field(\(token), \(value), \(try formalVisit(field.type)))"
+        }
+    }
+
+    /// The export of the author's struct, read from the struct itself: the one runtime and the composed checker hold
+    /// only the struct, so the export reads it with no machine between. Only a model whose struct holds every field
+    /// (`heldStored`) has one.
+    private func heldFormalDeclaration(
+        _ fields: [(formalName: String, id: VariableID, type: CompiledValueType)]
+    ) throws -> [DeclSyntax] {
+        guard model.isSystemMember, heldStored() != nil else { return [] }
+        let counter = authoredProcesses.count == 1 ? counter(of: 0)?.id : nil
+        let visits = try formalVisits(fields) { id in
+            if let field = stateMemberNames[id] { return try nativeStateValue(id, from: "_model.\(field)") }
+            if id == counter { return "Self._authoredLocation(_model._swiftTLAPosition)" }
+            return model.effectsType == nil ? "[SwiftTLA.TransitionEffectObservation]()"
+                : "_model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)"
+        }
+        return [DeclSyntax(stringLiteral: """
+        @_documentation(visibility: internal)
+        public static func _heldFormal(_ _model: \(model.typeName)) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            \(visits.joined(separator: "\n"))
+            return try sink.projection()
+        }
+        """)]
     }
 
     func formalValueExpression(_ value: String, type: CompiledValueType) throws -> String {
