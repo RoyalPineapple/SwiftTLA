@@ -392,11 +392,14 @@ struct ModelReader {
                 } else if case .identifier = type {
                     // Every id of the check's pool.
                     domain = .wholeType
+                } else if case .key = type {
+                    // Every value of the type the check names for the type parameter.
+                    domain = .wholeType
                 } else if case .enumeration(let declared) = type, expressions.enums[declared.name]?.isCaseIterable == true {
                     domain = .wholeType
                 } else {
                     throw expressions.refuse(
-                        parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.")
+                        parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool, a `CaseIterable` enum and a type parameter need none.")
                 }
                 parameters.append(.init(name: Name(name), type: type, domain: domain, span: expressions.span(parameter)))
                 scope.parameters.append((name, type))
