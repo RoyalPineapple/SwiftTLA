@@ -831,6 +831,14 @@ package struct OutcomeDispatch {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .visit(succeeds: let _succeeds_2) = _input {
+                return _model._swiftTLADomain_visit_0(contains: _succeeds_2)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1274,6 +1282,9 @@ package struct OutcomeDispatch {
         public static func _heldApply(_ _input: Action, on _model: inout OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .visit(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`visit`(succeeds: _0))
                 return true
             }
@@ -1599,7 +1610,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("ae44e1827bec8b44b717f1c4206ed4a45d97de6011d1517063217fa2c3d92b14", _build, [])
+        return ("630108ef872ceed165b2f97af976a718ce5606fa770499a3ea138cccd36db237", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

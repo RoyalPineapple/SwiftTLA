@@ -809,6 +809,12 @@ package struct ChoiceEnumeration {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1484,7 +1490,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("9914482dc87a21aa36bab0238cbdaeffe7f7f58fae5529646610ca10057c3384", _build, [])
+        return ("2a6e0be1855b7c9c0a69f84054b8b9089374adf7c48b792a719052903f517c2b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

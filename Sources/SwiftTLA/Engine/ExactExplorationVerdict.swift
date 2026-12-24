@@ -650,6 +650,14 @@ package struct ExactExplorationVerdict {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .assess(reason: let _reason_14) = _input {
+                return SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit]).contains(_reason_14)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1019,6 +1027,9 @@ package struct ExactExplorationVerdict {
         public static func _heldApply(_ _input: Action, on _model: inout ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .assess(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`assess`(reason: _0))
                 return true
             }
@@ -1299,7 +1310,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("f5bf1372aa0dd9172fe184bc5ed798f89cccb02bdaf45b01c500b41db001d0e1", _build, [])
+        return ("4c99779f2f99209f62419348a2af5e0c55a2aa6dac67da7884f65404395f8768", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

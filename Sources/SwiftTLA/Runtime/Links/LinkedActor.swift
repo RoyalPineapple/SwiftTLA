@@ -5,6 +5,8 @@ public enum LinkStop: Error, Equatable, Sendable {
     case unacceptedMessage(model: String)
     /// The system took `SystemScheduling.maximumInsideSteps` steps since it was last quiet, and could take another.
     case stillRunning(model: String)
+    /// A step sent to a copy whose inbox had no room (`LinkCopyPut.noRoom`).
+    case noRoomForCopy(model: String)
 }
 
 /// What every actor of one running system shares: how many runs are in flight (for `settle`), the steps taken since
@@ -110,38 +112,31 @@ public final actor LinkedActor<Model: _LinkedModel> {
         }
     }
 
-    /// Wiring, before the system starts: the mailboxes this actor takes from (alone, or with others, each message
-    /// naming its receiver), and its links, numbered as the model's `LinkSlots` number them. Its deliveries are its
-    /// steps after its turns: those of the mailboxes it alone takes from, then those of the ones it shares, each in the
-    /// order given. Every mailbox must be of the actor's system.
-    public func connect(inboxes: [LinkInbox<Model._Input>], ports: [LinkPort<Model._Said>]) {
-        let system = core.system
-        for port in ports {
-            precondition(port.system === system, """
-                Actor '\(core.name)' links to a mailbox of another LinkSystem. A step lands whole only if every \
-                sender into a mailbox holds the same publishing lock: make the mailbox in the actor's system.
-                """)
+    /// An actor wired as `connect` wires it, made from a step of a running system: a copy its holder just inserted.
+    @inlinable public init(_ model: Model, name: String, system: LinkSystem, inboxes: [LinkInbox<Model._Input>],
+                           ports: [LinkPort<Model._Said>]) {
+        let waker = LinkWaker(system: system)
+        self.waker = waker
+        var core = LinkedCore(model: model, name: name, system: system, waker: waker)
+        core.wire(inboxes: inboxes, ports: ports, copies: [])
+        self.core = core
+        waker.runs.withLock {
+            $0 = LinkWaker.Runs(drain: { await self.drain() }, once: { await self.once() })
         }
-        for inbox in inboxes {
-            precondition((inbox.own?.system ?? inbox.shared?.system) === system, """
-                Actor '\(core.name)' takes from a mailbox of another LinkSystem: make the mailbox in the actor's \
-                system.
-                """)
-        }
-        core.inboxes = inboxes.compactMap(\.own)
-        core.shared = inboxes.compactMap(\.shared)
-        core.ports = ports
-        core.earlier = ports.indices.map { port in
-            (0..<port).filter { ports[$0].mailbox == ports[port].mailbox }
-        }
-        core.used = Array(repeating: 0, count: ports.count)
-        core.deliveries = inboxes.count
-        core.count = core.turns.count + inboxes.count
-        core.last = core.count
-        core.order = Model._strong ? (0..<core.count).map { $0 + 1 } : []
-        for inbox in core.inboxes { inbox.setReceiver(waker) }
-        for inbox in core.shared { inbox.attach(waker) }
     }
+
+    /// Wiring, before the system starts: the mailboxes this actor takes from (alone, or with others, each message
+    /// naming its receiver), its links, numbered as the model's `LinkSlots` number them, and its copies links, each on
+    /// one of those links. Its deliveries are its steps after its turns: those of the mailboxes it alone takes from,
+    /// then those of the ones it shares, each in the order given, then one for each copies link, which takes from its
+    /// copies' outboxes. Every mailbox must be of the actor's system.
+    public func connect(inboxes: [LinkInbox<Model._Input>], ports: [LinkPort<Model._Said>],
+                        copies: [LinkCopies<Model>] = []) {
+        core.wire(inboxes: inboxes, ports: ports, copies: copies)
+    }
+
+    /// Stops the actor for good: its copy was removed. A step it is taking ends; it takes no other.
+    public nonisolated func retire() { waker.retired.store(1) }
 
     /// Starts the actor: it takes what it can now, on a task of its own.
     public nonisolated func start() { waker.wake() }
@@ -188,6 +183,9 @@ public final actor LinkedActor<Model: _LinkedModel> {
     @usableFromInline var inboxes: [Mailbox<Model._Input>] = []
     @usableFromInline var shared: [LinkInbox<Model._Input>.Shared] = []
     @usableFromInline var ports: [LinkPort<Model._Said>] = []
+    /// The model's copies links, and for each link the copies link on it, if any (an index into `copies`, or -1).
+    @usableFromInline var copies: [LinkCopies<Model>] = []
+    @usableFromInline var copiesOn: [Int] = []
     /// How many steps the actor has, numbered from 1 as `SystemScheduling` numbers them: the turns of the model's
     /// value (`turns`), then one delivery for each mailbox.
     @usableFromInline var count: Int
@@ -229,6 +227,39 @@ public final actor LinkedActor<Model: _LinkedModel> {
         out.reserveCapacity(4)
     }
 
+    /// Wiring, before the actor's first pass (`LinkedActor.connect`).
+    @usableFromInline mutating func wire(inboxes: [LinkInbox<Model._Input>], ports: [LinkPort<Model._Said>],
+                                         copies: [LinkCopies<Model>]) {
+        for port in ports {
+            precondition(port.system === system, """
+                Actor '\(name)' links to a mailbox of another LinkSystem. A step lands whole only if every \
+                sender into a mailbox holds the same publishing lock: make the mailbox in the actor's system.
+                """)
+        }
+        for inbox in inboxes {
+            precondition((inbox.own?.system ?? inbox.shared?.system) === system, """
+                Actor '\(name)' takes from a mailbox of another LinkSystem: make the mailbox in the actor's \
+                system.
+                """)
+        }
+        self.inboxes = inboxes.compactMap(\.own)
+        shared = inboxes.compactMap(\.shared)
+        self.ports = ports
+        earlier = ports.indices.map { port in
+            (0..<port).filter { ports[$0].mailbox == ports[port].mailbox }
+        }
+        used = Array(repeating: 0, count: ports.count)
+        self.copies = copies
+        copiesOn = ports.indices.map { port in copies.firstIndex { $0.port == port } ?? -1 }
+        for link in copies { link.outboxes.attach(waker) }
+        deliveries = inboxes.count + copies.count
+        count = turns.count + deliveries
+        last = count
+        order = Model._strong ? (0..<count).map { $0 + 1 } : []
+        for inbox in self.inboxes { inbox.setReceiver(waker) }
+        for inbox in shared { inbox.attach(waker) }
+    }
+
     /// Takes steps in `SystemScheduling`'s order until none can run: round robin after the step that ran last, or for
     /// `@Fair(.strong)` the one that ran longest ago first. Never suspends.
     @inlinable mutating func pass() {
@@ -237,7 +268,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
     }
 
     @inlinable mutating func pass<Observing: LinkObserving>(_: Observing.Type) {
-        if system.stopped { return }
+        if system.stopped || waker.retired.load() != 0 { return }
         refreshTurns()
         if count == 0 { return }
         // The budget counts the whole system's steps since it was last quiet. The actor adds its own in chunks: when it
@@ -336,7 +367,10 @@ public final actor LinkedActor<Model: _LinkedModel> {
         }
         let delivery = step - 1 - turns.count
         if delivery < inboxes.count { return deliver(from: inboxes[delivery], Observing.self) }
-        return deliver(from: shared[delivery - inboxes.count], Observing.self)
+        if delivery < inboxes.count + shared.count {
+            return deliver(from: shared[delivery - inboxes.count], Observing.self)
+        }
+        return deliver(from: copies[delivery - inboxes.count - shared.count].outboxes, Observing.self)
     }
 
     /// Runs `turn`, the model's turn `index` (from 0), if it can run.
@@ -344,7 +378,8 @@ public final actor LinkedActor<Model: _LinkedModel> {
         _ turn: Model._Turn, index: Int, _: Observing.Type
     ) -> Bool {
         let most = Model._sends(turn)
-        if most.sendsNothing {
+        // A holder of copies publishes every step: one that sends nothing can still insert or remove a copy.
+        if most.sendsNothing && copies.isEmpty {
             if Observing.observed, let observer = system.observer { return observedSilentTurn(index, observer) }
             guard model._take(turn) else { return false }
             precondition(model._said.isEmpty, "A step sent more than its send sites allow.")
@@ -371,7 +406,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
         // Only this actor takes the front message when it names this actor, so it stays put until this step takes it.
         guard let message = inbox.front() else { return false }
         let most = Model._sends(message)
-        if most.sendsNothing {
+        if most.sendsNothing && copies.isEmpty {
             if Observing.observed, let observer = system.observer {
                 return observedSilentDelivery(message, from: inbox, observer)
             }
@@ -445,13 +480,30 @@ public final actor LinkedActor<Model: _LinkedModel> {
         // Take what the step emitted out of the model's slot; the slot gets back the empty buffer, so no step allocates.
         swap(&out, &model._said)
         defer { out.removeAll(keepingCapacity: true) }
-        if most.sendsNothing {
+        if most.sendsNothing && copies.isEmpty {
             precondition(out.isEmpty, "A step sent more than its send sites allow.")
             return
         }
         for port in used.indices { used[port] = 0 }
         for send in out {
             let port = Model._port(send)
+            if !copies.isEmpty, copiesOn[port] >= 0 {
+                switch copies[copiesOn[port]].put(send, model, &woken) {
+                case .removed: continue
+                case .put(let mailbox, let message):
+                    if Observing.observed {
+                        if let known = puts.firstIndex(where: { $0.mailbox == mailbox }) {
+                            puts[known].messages.append(message)
+                        } else {
+                            puts.append((mailbox, [message]))
+                        }
+                    }
+                case .noRoom: system.stop(.noRoomForCopy(model: name))
+                }
+                used[port] += 1
+                precondition(used[port] <= most[port], "A step sent more than its send sites allow.")
+                continue
+            }
             used[port] += 1
             precondition(used[port] <= most[port], "A step sent more than its send sites allow.")
             if Observing.observed {
@@ -465,6 +517,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
                 ports[port].commit(send, &woken)
             }
         }
+        for link in copies { link.start(model, &woken) }
     }
 
     /// Whether every link has room for the most the step may send there, counting what it may send on earlier links

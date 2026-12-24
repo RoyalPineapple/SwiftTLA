@@ -42,8 +42,8 @@ struct GuardedProcesses {
         try #when(entryReady == 1)
         let quotient = 1 / entryReady
         let choice = try #oneOf(0...1)
+        try #when(quotient * choice == 1)
         value = quotient * choice
-        try #when(value == 1)
     }
 
     private mutating func choose(_ divisor: Int) async throws {
@@ -65,8 +65,8 @@ struct GuardedProcesses {
         try #when(divisor > 0 && bodyReady == 1)
         let quotient = 1 / divisor
         let choice = try #oneOf(0...2)
+        try #when(quotient * choice > 0)
         value = quotient * choice
-        try #when(value > 0)
     }
 
     @Step private func finish(_ node: Node) {}
@@ -91,6 +91,7 @@ struct PrioritizedStep {
     private(set) var value = 0
 
     @Action mutating func select() throws {
+        try #when(input != 3)
         if input == 0 {
             value = 10
         } else if 6 / input >= 3 {
@@ -100,6 +101,5 @@ struct PrioritizedStep {
         } else {
             value = 40
         }
-        try #when(value != 40)
     }
 }

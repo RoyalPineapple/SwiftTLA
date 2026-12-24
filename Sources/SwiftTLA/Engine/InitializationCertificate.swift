@@ -1043,6 +1043,12 @@ package struct InitializationCertificate {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1242,7 +1248,8 @@ package struct InitializationCertificate {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -1942,7 +1949,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("fea8299da5f8eff8a3cae63bb6e17c15fe22e66597a683e33d018348a261b042", _build, [])
+        return ("eaa90b7d4f825ecf9dad89a1784c9044b715c2a28b4d09d7108f748914ae3204", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

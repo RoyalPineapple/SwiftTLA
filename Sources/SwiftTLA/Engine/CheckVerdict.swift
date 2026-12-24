@@ -1177,6 +1177,14 @@ package struct CheckVerdict {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6) = _input {
+                return SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation]).contains(_observed_4) && SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation]).contains(_explicit_5) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_goal_6)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1662,6 +1670,9 @@ package struct CheckVerdict {
         public static func _heldApply(_ _input: Action, on _model: inout CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .record(let _0, let _1, let _2) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`record`(observed: _0, explicit: _1, goal: _2))
                 return true
             }
@@ -2120,7 +2131,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("80aaeaf84c1787359185aab6ed5d1d3ef1cc62324347b07a58f13130c83f1569", _build, [])
+        return ("76c06d15e8a203195a7a7356c371a73b0f6415e34c5e7a63718d6bbc3a20fdc4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

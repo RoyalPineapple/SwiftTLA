@@ -32,6 +32,10 @@ public protocol LiveMachine: StateMachine {
     /// The number of the model's inside steps, numbered from 1.
     @_documentation(visibility: internal)
     static var _liveInsideStepCount: Int { get }
+    /// Whether `action` is an input, not one of the model's inside steps. An inside step named as an input is refused
+    /// without running anything.
+    @_documentation(visibility: internal)
+    static func _isInput(_ action: Action) -> Bool
     /// The inside steps that each `@Linked` member's actor takes, one set for each linked member at any depth: the
     /// messages arriving at its door and its own inside steps. A `MachineActor` leaves them to those actors; a `send` on
     /// a value takes them in its run.
@@ -258,7 +262,9 @@ struct MachineRun<Machine: LiveMachine> {
         do {
             return .copy(try input(action, to: machine))
         } catch GeneratedMachineError.noMatchingSuccessor(let reason) {
-            guard let first = try take(&machine)?.taken else { throw GeneratedMachineError.noMatchingSuccessor(reason: reason) }
+            guard Machine._isInput(action), let first = try take(&machine)?.taken else {
+                throw GeneratedMachineError.noMatchingSuccessor(reason: reason)
+            }
             var step: Taken? = first
             while let taken = step {
                 try Self.finish(taken, on: &machine, committed: &committed, deliver: deliver)
@@ -288,6 +294,10 @@ struct MachineRun<Machine: LiveMachine> {
 }
 
 extension LiveMachine {
+    /// A model whose every action is an input.
+    @_documentation(visibility: internal)
+    public static func _isInput(_: Action) -> Bool { true }
+
     /// A model without `@Linked` members: its own actor takes every inside step.
     @_documentation(visibility: internal)
     public static var _liveLinkedRunners: [Set<Int>] { [] }

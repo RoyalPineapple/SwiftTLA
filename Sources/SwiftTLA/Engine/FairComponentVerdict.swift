@@ -958,6 +958,12 @@ package struct FairComponentVerdict {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: FairComponentVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1143,7 +1149,8 @@ package struct FairComponentVerdict {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -1840,7 +1847,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("d2ce3a10e667f30736247a0dc5fc8fe253e04d84baf67d644a3be72c0b1ae245", _build, [])
+        return ("494703017ad64af6d4711f00f40665a5cb3473c5293f331e96b73e927046450a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

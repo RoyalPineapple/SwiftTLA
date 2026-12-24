@@ -59,7 +59,7 @@ struct TurnReadingTests {
             @Step private mutating func a() throws { try bump() }
             private mutating func bump() throws(Never) { count += 1 }
             """).diagnostics.map(\.message)
-        #expect(found.contains("A helper says no with `try #when`: write `throws` without an error type."), "\(found)")
+        #expect(found.contains("A helper says no with `try #when`: write `throws(Refusal)`."), "\(found)")
     }
 
     @Test("`break` with statements after it on its path is refused where it is written")
@@ -150,7 +150,7 @@ struct TurnReadingTests {
         #expect(checked.inPlaceSteps == ["write", "check", "plain"])
     }
 
-    @Test("A step that asks isEnabled runs in place only when it asks before its first write")
+    @Test("A step that asks isEnabled before its first write runs in place, directly or through a helper")
     func enablednessAsksBeforeWriting() throws {
         let source = """
             @TLAModel struct M {
@@ -164,15 +164,9 @@ struct TurnReadingTests {
                     try #when(!isEnabled(.action(.open)) && count < 3)
                     count += 1
                 }
-                @Action mutating func late() throws {
-                    try #when(count < 3)
-                    count += 1
-                    if isEnabled(.action(.open)) { count += 10 }
-                }
                 @Action mutating func throughHelper() throws {
-                    try #when(count < 3)
+                    try #when(canOpen && count < 3)
                     count += 1
-                    if canOpen { count += 10 }
                 }
                 private var canOpen: Bool { isEnabled(.action(.open)) }
             }
@@ -180,7 +174,57 @@ struct TurnReadingTests {
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: model)
         #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
-        #expect(checked.inPlaceSteps == ["open", "early"])
+        // An ask after a write is refused (the module gate's rule), so every step that compiles runs in place.
+        #expect(checked.inPlaceSteps == ["open", "early", "throughHelper"])
+    }
+
+    @Test("A tried call on a type another file declares may refuse, so the model's shape stays unread")
+    func triedHelperCallLeavesTheShapeUnread() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var count = 0
+                private(set) var open = false
+                @Action mutating func bump() throws {
+                    try #when(!Rules.full(count) && Rules.allows(count, open: open))
+                    count = open ? Rules.next(count) : count + 1
+                }
+                @Action mutating func toggle() {
+                    open = Rules.flip(open) ? !open : open
+                }
+                @Action mutating func risky() throws {
+                    try Rules.check(count)
+                    count += 1
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        // The one-declaration read can't see `Rules`, so it has no model; the module gate checks the real one.
+        #expect(checked.model == nil)
+        // A placeholder of the expected type stands for each untried call; a tried one may refuse, so it stays unread.
+        #expect(checked.shapeModel == nil)
+    }
+
+    @Test("A step that calls a type another file declares runs in place when every such call is untried")
+    func untriedHelperCallsKeepTheShape() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var count = 0
+                private(set) var open = false
+                @Action mutating func bump() throws {
+                    try #when(!Rules.full(count) && Rules.allows(count, open: open))
+                    count = Rules.wraps(count) ? 0 : count + 1
+                }
+                @Action mutating func toggle() {
+                    open = Rules.flip(open) ? !open : open
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.model == nil)
+        #expect(checked.shapeModel != nil)
+        #expect(checked.inPlaceSteps == ["bump", "toggle"])
     }
 
     @Test("`Swift.assert` in a model is refused: the model's `assert` is the one the check sees")

@@ -10,11 +10,15 @@ extension Gate {
     package struct DeclarationResult: Sendable {
         package let header: ModelHeader?
         package let model: Model?
+        /// The model read with calls on types from other files as placeholders (`ExprReader.opaqueTypeCalls`), when
+        /// `model` could not be read for that reason alone. Only the shape of its steps is used: `inPlaceSteps` and
+        /// `stillSteps`. The module gate, which sees every file, checks the real model.
+        package var shapeModel: Model?
 
         /// A method without a resolved body must keep the machine's rollback copy.
         /// If a method is reached in several contexts, all of them must be safe.
         package var inPlaceSteps: Set<String> {
-            guard let model else { return [] }
+            guard let model = model ?? shapeModel else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             // A model with outputs starts each step by emptying the step's requests. That slot is the machine's, not
             // the author's struct's, so a refusal after it still leaves the struct unchanged.
@@ -60,7 +64,7 @@ extension Gate {
         /// the step's own emptying of its requests. A turn of such a method that leaves the process where it stood is a
         /// stutter, no step: it changes nothing a check can see.
         package var stillSteps: Set<String> {
-            guard let model else { return [] }
+            guard let model = model ?? shapeModel else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
             let positions = Set(model.fields.indices.filter { model.fields[$0].storage == .position }.map(FieldID.init))
@@ -153,6 +157,13 @@ extension Gate {
             linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, undeclared: definite)
         checked.serviceSteps = reader.serviceSteps
+        // A name only another file declares stops the read here, though the steps' shape is plain. Read that shape.
+        if result?.model == nil, !reader.refusals.isEmpty, reader.refusals.allSatisfy({ !$0.definite }) {
+            var shape = ModelReader(file: declaration.name.text)
+            shape.declarationOnly = true
+            shape.opaqueTypeCalls = true
+            if let read = readNested(folded, header: header, into: &shape), shape.refusals.isEmpty { checked.shapeModel = read.model }
+        }
         return checked
     }
 
@@ -207,6 +218,7 @@ extension Gate {
                   let header = try? modelHeader(nested) else { continue }
             var child = ModelReader(file: reader.file)
             child.declarationOnly = reader.declarationOnly
+            child.opaqueTypeCalls = reader.opaqueTypeCalls
             guard let result = readNested(nested, header: header, into: &child) else { continue }
             reader.members[nested.name.text] = result.member
             reader.targets[nested.name.text] = result.model

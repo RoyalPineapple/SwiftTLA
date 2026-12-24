@@ -93,6 +93,50 @@ extension Gate {
             if let other = [Vocabulary.action, Vocabulary.process, Vocabulary.step].first(where: { function.attributes.has($0) }) {
                 throw HeaderError(message: "A handler is not also @\(other): it runs when its member's output arrives.", source: function.attributes)
             }
+            // An owned member's output arrives inside its step, after the member's writes. A linked member's waits in its
+            // outbox, and a refusal leaves it there.
+            if !door, let body = function.body, let refusal = Self.refusal(in: Syntax(body)) { throw refusal }
+        }
+
+        static let cannotRefuse = "An `@Outputs(of:)` method cannot say no to an owned member: the member has already "
+            + "changed the model when it speaks, and Swift does not undo that. Test the condition in the step that calls the "
+            + "member, before its first change."
+
+        /// A way the method itself says no, read from its source so that the attached macro refuses it too: a `#when` or
+        /// a `#oneOf` that can be empty. A refusal it reaches through a call into a member is the module gate's to find
+        /// (`MemberReader.carry`): the macro sees one declaration.
+        private static func refusal(in node: Syntax) -> HeaderError? {
+            if node.is(ClosureExprSyntax.self) { return nil }
+            if let macro = node.as(MacroExpansionExprSyntax.self) {
+                switch macro.macroName.text {
+                case Vocabulary.when: return HeaderError(message: cannotRefuse, source: macro)
+                case Vocabulary.oneOf where !neverEmpty(macro.arguments.first?.expression):
+                    return HeaderError(message: cannotRefuse, source: macro)
+                default: break
+                }
+            }
+            for child in node.children(viewMode: .sourceAccurate) {
+                if let found = refusal(in: child) { return found }
+            }
+            return nil
+        }
+
+        /// A literal list or a range of integer literals, which always has a value to pick.
+        private static func neverEmpty(_ values: ExprSyntax?) -> Bool {
+            if let list = values?.as(ArrayExprSyntax.self) { return !list.elements.isEmpty }
+            let parts: [ExprSyntax]
+            if let infix = values?.as(InfixOperatorExprSyntax.self) {
+                parts = [infix.leftOperand, infix.operator, infix.rightOperand]
+            } else if let sequence = values?.as(SequenceExprSyntax.self) {
+                parts = Array(sequence.elements)
+            } else { return false }
+            guard parts.count == 3, let lower = parts[0].as(IntegerLiteralExprSyntax.self).flatMap({ Int($0.literal.text) }),
+                  let upper = parts[2].as(IntegerLiteralExprSyntax.self).flatMap({ Int($0.literal.text) }) else { return false }
+            switch parts[1].trimmedDescription {
+            case "...": return lower <= upper
+            case "..<": return lower < upper
+            default: return false
+            }
         }
 
         private static let memberForm = "Name a member marked @Owned or @Linked with a key path to it: "

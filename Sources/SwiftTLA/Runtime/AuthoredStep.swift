@@ -304,7 +304,6 @@ public func _assertionHolds<Model>(
 /// What the author's struct reads to answer `isEnabled(.action(...))` while the machine runs one of its steps.
 enum _AuthoredEnabledness {
     @TaskLocal static var current: (@Sendable (Any) throws -> Bool)?
-    @TaskLocal static var next: (@Sendable () throws -> Bool)?
     /// The answer while a step runs in place on the author's struct: asked of the struct itself, which still holds the
     /// state the step started in, since the compiler runs a step in place only when it asks before its first write.
     @TaskLocal static var inPlace: (@Sendable (Any, Any) throws -> Bool)?
@@ -340,34 +339,8 @@ public func _withAuthoredEnabledness<Action, Result>(
     }, operation: body)
 }
 
-/// Runs `body`, a claim of the author's struct, with `answer` as the answer to `isEnabled(.action(...))` and `next` as
-/// the answer to `isEnabled(.next)`: whether some action of the model can step from the claim's state.
-@_documentation(visibility: internal)
-public func _withAuthoredEnabledness<Action, Result>(
-    _ answer: @escaping @Sendable (Action) throws -> Bool, next: @escaping @Sendable () throws -> Bool,
-    _ body: () throws -> Result
-) rethrows -> Result {
-    try _AuthoredEnabledness.$next.withValue(next) {
-        try _withAuthoredEnabledness(answer, body)
-    }
-}
-
-/// `isEnabled(.next)` in the author's struct: whether some action could run from the state of the claim the machine
-/// checks. A failure stops the program, as it does in a step.
-@_documentation(visibility: internal)
-public func _authoredIsNextEnabled() -> Bool {
-    guard let answer = _AuthoredEnabledness.next else {
-        preconditionFailure("isEnabled(.next) has an answer while the generated machine checks a claim of this model.")
-    }
-    do {
-        return try answer()
-    } catch {
-        preconditionFailure("isEnabled(.next) failed: \(error)")
-    }
-}
-
-/// `isEnabled(.action(...))` in the author's struct `model`: whether the action could run from the state the step
-/// started in. A failure stops the program, as it does in a step: an answer of false would hide it.
+/// `isEnabled(.action(...))` in the author's struct: whether the action could run from the state the step started in.
+/// A failure stops the program, as it does in a step: an answer of false would hide it.
 @_documentation(visibility: internal)
 public func _authoredIsEnabled<Action, Model>(_ action: Action, in model: Model) -> Bool {
     do {
@@ -449,14 +422,16 @@ public protocol _OutputBinding {
 /// checker installs a watcher while it explains a trace, so that the trace names the method that took each output.
 enum _TakenOutputs {
     @TaskLocal static var observer: (@Sendable (TransitionEffectObservation, Int) -> Void)?
-    /// How many watchers are installed now, in any task. While none is, an accessor reads no task-local value.
-    static let watchers = Atomic<Int>(0)
+    /// How many watchers are installed now, in any task. While none is, an accessor reads no task-local value, which
+    /// costs about 200 instructions. On Apple platforms the count is behind an unfair lock (`LinkCounter`: `Atomic`
+    /// needs macOS 15). It goes with the system machine's trace explanation, its only watcher.
+    static let watchers = LinkCounter(0)
 
     /// Runs `body` with `watch` installed.
     static func watching<R>(_ watch: @escaping @Sendable (TransitionEffectObservation, Int) -> Void,
                             _ body: () throws -> R) rethrows -> R {
-        watchers.add(1, ordering: .relaxed)
-        defer { watchers.subtract(1, ordering: .relaxed) }
+        _ = watchers.add(1)
+        defer { _ = watchers.add(-1) }
         return try $observer.withValue(watch, operation: body)
     }
 }
@@ -471,6 +446,6 @@ public func _observeTakenOutput<Binding: _OutputBinding>(_ output: Binding.Outpu
 @usableFromInline
 func _takenOutputObserver() -> (@Sendable (TransitionEffectObservation, Int) -> Void)? {
     // The same task counts its watcher before it reads, so a count of 0 means no watcher in this task.
-    guard _TakenOutputs.watchers.load(ordering: .relaxed) > 0 else { return nil }
+    guard _TakenOutputs.watchers.load() > 0 else { return nil }
     return _TakenOutputs.observer
 }
