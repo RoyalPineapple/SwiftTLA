@@ -36,7 +36,7 @@ extension SwiftBackend {
         let inPlace = InPlaceOwn(system, host: host, authored: own?.surface.authoredStruct)
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls, inPlace: inPlace)
             + linkedModelSource(system, host: host.name.text, inPlace: inPlace)
-            + linkedHolderSource(system, host: host, own: own)
+            + linkedHolderSource(system, host: host, own: own) + "\n" + inPlace.refusesInOutputsSource()
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember else {
             throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
@@ -1251,11 +1251,16 @@ extension SwiftBackend {
 /// refusal comes before its first write (`inPlaceSteps`), or when it refuses after a write (`undoSteps`): then the
 /// step saves the struct first and puts it back on a refusal. A step that reaches a member whose `@Outputs(of:)`
 /// method can refuse (`SwiftBackend.refusingOutputs`) takes that method's refusal too, since the member writes first.
+/// So does a step that reaches a member whose own type refuses inside a call (`_swiftTLARefusesInOutputs`): the
+/// holder's gate cannot see that member's methods, so the generated step asks the type, a constant, when it runs.
 struct InPlaceOwn {
     private(set) var steps: Set<String> = []
     private(set) var undo: Set<String> = []
     private(set) var outputs: Set<String> = []
     private(set) var refusing: Set<String> = []
+    /// The owned member types each own action reaches, and each owned member's type.
+    private(set) var reached: [String: [String]] = [:]
+    private(set) var types: [String: String] = [:]
 
     init(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, authored: GeneratedSurface.AuthoredStruct?) {
         let plain = authored?.inPlaceSteps ?? [], undone = authored?.undoSteps ?? []
@@ -1263,23 +1268,49 @@ struct InPlaceOwn {
         steps = plain.union(undone)
         outputs = steps.intersection(SwiftBackend.actions(reaching: refusing, in: host))
         undo = undone.union(outputs)
+        for member in system.members where !member.isLinked {
+            types[member.handle] = member.typeName
+            for action in SwiftBackend.actions(reaching: [member.handle], in: host).intersection(steps) {
+                reached[action, default: []].append(member.typeName)
+            }
+        }
     }
 
     func contains(_ action: String) -> Bool { steps.contains(action) }
 
     /// The call of own action `action` on `model`, which `call` writes for the name it is given.
     func own(_ action: String, on model: String, _ call: (String) -> String) -> String {
-        guard undo.contains(action) else { return call(model) }
-        return Self.undoing(on: model, outputs: outputs.contains(action), call)
+        if outputs.contains(action) { return Self.undoing(on: model, outputs: true, call) }
+        let written = undo.contains(action) ? Self.undoing(on: model, outputs: false, call) : call(model)
+        return Self.asking(Array(Set(reached[action] ?? [])).sorted(), model: model, call, otherwise: written)
     }
 
-    /// A turn of member `handle` on `model`: with the undo when its holder's `@Outputs(of:)` method can refuse.
+    /// A turn of member `handle` on `model`: with the undo when its holder's `@Outputs(of:)` method can refuse, or
+    /// when the member's own type can refuse inside a call.
     func turn(of handle: String, on model: String, _ call: (String) -> String) -> String {
-        guard refusing.contains(handle) else { return call(model) }
-        return Self.undoing(on: model, outputs: true, call)
+        if refusing.contains(handle) { return Self.undoing(on: model, outputs: true, call) }
+        return Self.asking(types[handle].map { [$0] } ?? [], model: model, call, otherwise: call(model))
+    }
+
+    /// `otherwise`, unless one of `types` refuses inside a call: then the call with the undo that takes that refusal.
+    private static func asking(_ types: [String], model: String, _ call: (String) -> String, otherwise: String) -> String {
+        guard !types.isEmpty else { return otherwise }
+        let test = types.map { "\($0)._swiftTLARefusesInOutputs" }.joined(separator: " || ")
+        return "if \(test) {\n\(undoing(on: model, outputs: true, call))\n} else {\n\(otherwise)\n}"
     }
 
     private static func undoing(on model: String, outputs: Bool, _ call: (String) -> String) -> String {
         "try SwiftTLA.\(outputs ? "_undoingOwnedOutputs" : "_undoing")(&\(model)) { _undo in \(call("_undo")) }"
+    }
+
+    /// The holder's own answer to `_swiftTLARefusesInOutputs`: whether a call into it can refuse inside an
+    /// `@Outputs(of:)` method, its own or one of an owned member's, after something was written.
+    func refusesInOutputsSource() -> String {
+        let members = Set(types.values).sorted().map { "\($0)._swiftTLARefusesInOutputs" }
+        let answer = refusing.isEmpty ? (members.isEmpty ? "false" : members.joined(separator: " || ")) : "true"
+        return """
+            @_documentation(visibility: internal)
+            public static var _swiftTLARefusesInOutputs: SwiftTLA.TLAValue.BooleanLiteralType { \(answer) }
+            """
     }
 }

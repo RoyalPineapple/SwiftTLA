@@ -265,6 +265,16 @@ public protocol ModelDefinition: CheckableModel, Sendable where Machine: Generat
     associatedtype Action: Hashable & Sendable
     associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
     associatedtype Effects: Sendable = Never
+    /// Whether a call into the model can refuse inside an `@Outputs(of:)` method, its own or an owned member's, after
+    /// a member wrote. A holder's gate cannot see those methods, so its in-place step asks this before it calls in, and
+    /// saves itself first when it is true (`_undoingOwnedOutputs`). A model that holds no member never refuses so.
+    static var _swiftTLARefusesInOutputs: Bool { get }
+}
+
+extension ModelDefinition {
+    @_documentation(visibility: internal)
+    @inlinable
+    public static var _swiftTLARefusesInOutputs: Bool { false }
 }
 
 /// A machine's `State` carries no conformance requirement here. An authored state gets its conformances from a

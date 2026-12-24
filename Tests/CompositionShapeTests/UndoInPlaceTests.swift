@@ -27,6 +27,49 @@ struct LatePresses {
     @Invariant var everyPressCounted: Bool { presses == counter.count }
 }
 
+/// A tally that counts and says so: it never refuses.
+@TLAModel
+struct SayingTally {
+    @Outputs enum Output: Hashable, Sendable { case counted }
+    private(set) var n = 0
+
+    @Action mutating func add() {
+        n += 1
+        outputs.counted()
+    }
+}
+
+/// A holder whose poke writes its tally, and whose own `@Outputs(of:)` method then refuses past one: the refusal comes
+/// after the tally wrote, inside the tally's accessor.
+@TLAModel
+struct HearingGate {
+    @Owned private(set) var tally = SayingTally()
+    private(set) var heard = 0
+
+    @Action mutating func poke() {
+        tally.add()
+    }
+
+    @Outputs(of: \Self.tally)
+    private mutating func counted(_ output: SayingTally.Output) throws {
+        try #when(heard < 1)
+        heard += 1
+    }
+}
+
+/// A holder of that holder. Its gate sees one call into `gate`, with no write before it, so only the member's type can
+/// say that the call may refuse after a write (`_swiftTLARefusesInOutputs`).
+@TLAModel
+struct GatePoker {
+    @Owned private(set) var gate = HearingGate()
+
+    @Action mutating func poke() throws {
+        try gate.poke()
+    }
+
+    @Invariant var everyCountHeard: Bool { gate.tally.n == gate.heard }
+}
+
 /// A step that refuses after it writes runs in place on the struct and puts the struct back when it refuses, as the
 /// check takes it: the step is not there.
 @Suite("A step that refuses after a write runs in place and is undone")
@@ -55,4 +98,16 @@ struct UndoInPlaceTests {
         _ = try machine.send(.press)
         #expect(throws: (any Error).self) { _ = try machine.send(.press) }
     }
+
+    /// The soundness review's two-down case: the refusal comes from the member's own `@Outputs(of:)` method, which the
+    /// outer holder cannot see, and still leaves the whole model as it was.
+    @Test func aRefusalTwoMembersDownIsUndone() {
+        #expect(HearingGate._swiftTLARefusesInOutputs && GatePoker._swiftTLARefusesInOutputs)
+        #expect(!LatePresses._swiftTLARefusesInOutputs)
+        var model = GatePoker()
+        let first = model._apply(.poke), second = model._apply(.poke)
+        #expect(first && !second)
+        #expect(model.gate.tally.n == 1 && model.gate.heard == 1)
+    }
+
 }
