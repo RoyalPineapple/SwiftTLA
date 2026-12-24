@@ -15,7 +15,11 @@ import Testing
         standInStart: try KitchenStandIn.Machine.initialMachines(), fullStart: try Deli.Machine.initialMachines(),
         memberName: "Kitchen", role: "kitchen",
         claimsReadingTheWall: try claimsReadingIdleOrPending(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent()),
-        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Kitchen"))
+        droppedOutputs: try outputsTheHarnessDrops(inDirectory: URL(fileURLWithPath: #filePath).deletingLastPathComponent(), member: "Kitchen"),
+        // The any-sender kitchen harness has more than 100,000 states (a sweep to 400,000 did not finish in 20 minutes;
+        // the full deli has 137,843; RESULTS.md), so the kit's searches stop here and say so: P1 and P3 fail at the limit and the
+        // harness sweep is incomplete. 250,000 still covers the full sweep of SmallDeliStaleCounter (214,505 states).
+        replayLimit: 250_000, premiseLimit: 250_000)
     let table = try await split.verdicts { await PieceCheck.quietly("Deli") { try await #check(Deli.self) } }
     print("KITTABLE SmallDeliStaleCounter\n\(table.markdown)\nENDKITTABLE")
     #expect(table.mismatches.isEmpty)

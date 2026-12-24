@@ -48,7 +48,7 @@ public func sweepInvariants<Machine: StateMachine>(_ initial: [Machine], maximum
     var complete = true
     while !level.isEmpty {
         var next: [Machine] = []
-        for machine in level {
+        for machine in level where complete {
             for property in try machine.violatedInvariants(checking: Set(properties), atLevel: depth) {
                 if let found = name(property) { violated.insert(found) }
             }

@@ -203,19 +203,40 @@ the wall, a wall the generator refuses (loops over dropped state and the other r
 ### What the prototype code does today
 
 - **Generator** (`split-gen`, Sources/SplitGenCore) applies R1 to R9 as described in "Pieces of one wall", each with a
-  unit test (Tests/SplitGenTests/AttackRuleTests.swift, HarnessAndHolderTests.swift) and the deli golden. Limits:
-  R3 splits `#when` guards only (an `if` over a kept and a dropped conjunct still becomes one whole choice, so a
-  stand-in may trap where the real `M` cannot; replay catches it); R4's "something else under data reduction" does
-  not arise (no data reduction); R6's bound is an upper bound. Its output for every system is in `Systems/*/Split.gen/`
-  and has **not been compiled or checked yet**. Known gap (catalog run, H1): a handler arm that only breaks drops the
-  output before it waits in the outbox, which breaks R6's "may drain late"; the harness must keep every output.
+  unit test (Tests/SplitGenTests: AttackRuleTests.swift, HarnessAndHolderTests.swift, StandInRuleTests.swift) and the
+  deli golden. Limits: R3 splits `#when` guards only (an `if` over a kept and a dropped conjunct still becomes one
+  whole choice, so a stand-in may trap where the real `M` cannot; replay catches it); R4's "something else under data
+  reduction" does not arise (no data reduction); R6's bound is an upper bound. It refuses RedTeamReserve's wall (a
+  typed request) and finds no wall in CatalogSS8.
+- **Its output is what runs.** `Systems/<Name>/Split/` is split-gen's output for all 30 non-catalog walls it splits
+  (the old hand-written door harnesses are in git history only). It all compiles through the gate, including the
+  constructs that had never been built: `try #when(true)` as a kept output arm and as `afterRefusal`, and R7's
+  `@Unfair @Step` choice step (only `Systems/RedTeamProcessChoice` produces one). A kept arm keeps the output waiting
+  in the outbox (catalog finding H1 holds for the generated harness: only a case `H` drops is `break`).
+- **Catalog systems keep their hand-written `Split/`.** split-gen's output for them (run outside the tree) differs
+  only in the harness's keep mechanism (`try #when(true)` instead of flipping `tookOutput`) and the extra
+  `afterRefusal` action for SL1, SL3, SS1, SS4, SS5 and SS11 (stand-ins and holder sides the same code up to comments;
+  SL2's stand-in adds `throws`); SL7's hand-written `Split/` has only the harness; SL8 (a `warmUp` step), SL9 (the
+  van process with an unfair `refill`) and SS6 (a free choice where the hand-written stand-in states the derived
+  promise) differ in the stand-in. None is equivalent state for state, so none was replaced. SL5 (ring) and SS8
+  are not split.
 - **Kit** (`Sources/SplitCheckKit`) follows the claim-kind table, R10 and the result words, replays findings to the
-  same claim on real states, and checks P1 and P3 in their cheap form (below).
-- **Pieces actually run** are the hand-written `Systems/*/Split/` (SmallDeli's updated to the new rules; the others
-  follow the original rules, holding `M` `@Owned`). P3 fails for every old-rule harness (R5), which voids both sides.
-  So today **no claim of any system is *held (by pieces)***: every *held* in RESULTS.md comes from the full check.
-  The next step is to build and run `Split.gen/` so P1 and P3 can pass. Eventually claims go to the full check
-  (rounds are not built; see "What rounds need from the library").
+  same claim on real states, and checks P1 and P3 in their cheap form (below). Changes for linked harnesses: P1 no
+  longer counts the harness draining a linked member's outbox as a member output; P1 leaves out the output cases the
+  harness's handler drops (read from its code); P3 recognises a linked harness by the member's inbox (a member with no
+  outputs has no outbox) and lets it drain any case it keeps; a member-side *held* decided by the kit's sweep (the
+  harness's own check stops at its first refused message) reports the sweep's states; the sweep stops at its limit
+  inside a level.
+- **What pieces decide now** (RESULTS.md, 35 system variants, one wall each): P1 and P3 hold for every wall but
+  RedTeamReserve (no harness), ThermostatBugEagerVent (unbounded: both stop at their limit) and the three SmallDeli
+  variants (the any-sender kitchen harness has more than 100,000 states, more than the whole deli's 137,843 at the
+  limits used, so both stop at their limit). Claims *held (by pieces)* are listed in RESULTS.md; no split verdict
+  differs from the full check's. Eventually claims, `NoUnacceptedMessage` and stopping still go to the full check.
+- **Cost.** The split is not cheaper anywhere yet. The harness sends anything, so the member's piece is usually larger
+  than the full system (BankVault: 5,600 harness states against 898 in full; ParkingLot: 11,200 against 376), and
+  the cheap P1 and P3 walk that graph again with every state's fields printed (seconds where the full check takes
+  tenths). A harness that sends only what the derived promise allows would need state of its own (and the product
+  form of P1 and P3).
 
 ### Premise checks in the kit (cheap form, ARGUMENT.md section 3)
 
