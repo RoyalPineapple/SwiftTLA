@@ -2738,6 +2738,40 @@ struct SystemScheduling {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .input(let _0, let _1, let _2) = _input {
+                try SwiftTLA._authoredStep(_model.`input`(box: _0, first: _1, second: _2))
+                return true
+            }
+            if case .accept(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`accept`(wire: _0))
+                return true
+            }
+            if case .refuse(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`refuse`(wire: _0))
+                return true
+            }
+            if case .answer(let _0, let _1) = _input {
+                try SwiftTLA._authoredStep(_model.`answer`(step: _0, sending: _1))
+                return true
+            }
+            if case .enable(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`enable`(step: _0))
+                return true
+            }
+            if case .disable(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`disable`(step: _0))
+                return true
+            }
+            if case .pick = _input {
+                try SwiftTLA._authoredStep(_model.`pick`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -3206,7 +3240,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("f2ef521b3a9fb2be9d5729702176cd31d3a1b6d432912b04b357b6d54d2f3521", _build, [])
+        return ("aa88e0118e438a49baad9dac050eb8433bd93664c0fef471114b9d38b93ff729", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

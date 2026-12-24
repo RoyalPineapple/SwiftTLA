@@ -13,4 +13,12 @@ package enum WhenReason {
         let reason = StringLiteralExprSyntax(content: "\(text) does not hold")
         return "\(condition.trimmedDescription), \(reason.description)"
     }
+
+    /// The arguments of `#oneOf` with the reason it gives when there is no value: the collection as written.
+    package static func oneOfArguments(_ arguments: LabeledExprListSyntax) -> String {
+        guard arguments.count == 1, let elements = arguments.first?.expression else { return arguments.trimmedDescription }
+        let text = elements.trimmed.description.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        let reason = StringLiteralExprSyntax(content: "#oneOf(\(text)) has no value to choose")
+        return "\(elements.trimmedDescription), \(reason.description)"
+    }
 }

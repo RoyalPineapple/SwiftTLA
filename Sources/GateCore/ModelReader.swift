@@ -10,6 +10,8 @@ import SwiftTLAOutputGraph
 struct ModelReader {
     let file: String
     var declarationOnly = false
+    /// Read a call on a type no visible declaration names as a placeholder (`ExprReader.opaqueTypeCalls`).
+    var opaqueTypeCalls = false
     private(set) var refusals: [Refusal] = []
     /// What an accepted model will do that its author may not mean, where it is.
     private(set) var warnings: [Refusal] = []
@@ -64,6 +66,7 @@ struct ModelReader {
         assertionMethods = []
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
+        expressions.opaqueTypeCalls = opaqueTypeCalls
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
