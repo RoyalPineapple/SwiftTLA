@@ -35,4 +35,11 @@ struct PrintedValueEvidenceTests {
             try TLCEvaluationOutput(reading: output)
         }
     }
+
+    @Test("a record that TLC wraps across lines keeps its field names")
+    func wrappedRecordFieldNames() throws {
+        let printed = try TLCValueParser.parsePrint("[ label |-> \"x\",\n  record |-> [a |-> 1] ]  TRUE")
+        #expect(printed == .returning(.record(["label": .string("x"), "record": .record(["a": .integer(1)])]), .boolean(true)))
+        #expect(throws: TLCGraphEventError.self) { try TLCValueParser.parsePrint("[ la bel |-> 1 ]") }
+    }
 }

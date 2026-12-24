@@ -436,9 +436,12 @@ enum TLCValueParser {
                 guard let separator = field.range(of: "|->") else {
                     throw TLCGraphEventError.unsupportedValue(text)
                 }
-                let name = String(field[..<separator.lowerBound]).trimmingCharacters(in: .whitespaces)
-                let rhs = String(field[separator.upperBound...]).trimmingCharacters(in: .whitespaces)
-                guard !name.isEmpty else { throw TLCGraphEventError.unsupportedValue(text) }
+                // TLC wraps a long record across lines, so a field can start after a newline.
+                let name = String(field[..<separator.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+                let rhs = String(field[separator.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard name.range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) != nil else {
+                    throw TLCGraphEventError.unsupportedValue(text)
+                }
                 return (name, try parse(rhs))
             }
             guard Set(fields.map(\.0)).count == fields.count else { throw TLCGraphEventError.unsupportedValue(text) }
@@ -505,7 +508,7 @@ enum TLCValueParser {
                 depth -= 1
                 guard depth >= 0 else { throw TLCGraphEventError.unsupportedValue(text) }
             } else if depth == 0, text[index...].hasPrefix(separator) {
-                parts.append(String(text[start..<index]).trimmingCharacters(in: .whitespaces))
+                parts.append(String(text[start..<index]).trimmingCharacters(in: .whitespacesAndNewlines))
                 index = text.index(index, offsetBy: separator.count)
                 start = index
                 continue
@@ -513,7 +516,7 @@ enum TLCValueParser {
             index = text.index(after: index)
         }
         guard !quoted, depth == 0 else { throw TLCGraphEventError.unsupportedValue(text) }
-        let last = String(text[start...]).trimmingCharacters(in: .whitespaces)
+        let last = String(text[start...]).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !last.isEmpty else { throw TLCGraphEventError.unsupportedValue(text) }
         parts.append(last)
         return parts
