@@ -45,6 +45,23 @@ import Testing
         }
         """
 
+    @Test func aKeywordFieldIsOneNameWithOrWithoutBackticks() throws {
+        let model = try Self.model("""
+            @TLAModel struct Example {
+                struct Packet: Hashable { var `Type`: Int }
+                private(set) var sent: Set<Packet> = []
+                @Action mutating func send() throws {
+                    try #when(sent.isEmpty)
+                    sent.insert(Packet(Type: 1))
+                }
+                @Invariant var typed: Bool { sent.allSatisfy { $0.`Type` == 1 } }
+            }
+            """)
+        let tla = try model.exported().tla
+        #expect(tla.contains("Type |-> 1"))
+        #expect(!tla.contains("`"))
+    }
+
     @Test func counterSourceBecomesTheGoldenModule() throws {
         #expect(try Self.model(Self.counter).exported().tla == Self.golden("Counter", "Counter"))
     }
