@@ -34,7 +34,9 @@ let package = Package(
         ]),
         .target(name: "SplitCheckKit", dependencies: [
             .product(name: "SwiftTLA", package: "SwiftTLA"),
-            .product(name: "SwiftTLATesting", package: "SwiftTLA")
+            .product(name: "SwiftTLATesting", package: "SwiftTLA"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftParser", package: "swift-syntax")
         ])
     ]
 )

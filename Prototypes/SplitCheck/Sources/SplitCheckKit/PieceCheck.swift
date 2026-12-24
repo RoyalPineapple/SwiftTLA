@@ -1,6 +1,7 @@
 import Foundation
 import SwiftTLA
 import SwiftTLATesting
+import Testing
 
 /// One `#check` of a piece (or of the full system), with how long it took.
 ///
@@ -21,6 +22,16 @@ public struct PieceCheck: Sendable {
         let start = Date()
         let report = try await check()
         return PieceCheck(name: name, report: report, seconds: Date().timeIntervalSince(start))
+    }
+
+    /// A check whose findings are data, not test failures: `#check` records an issue for each finding, which this
+    /// marks as known. Nil when the check could not run.
+    public static func quietly(_ name: String, _ check: () async throws -> SwiftTLATesting.CheckReport) async -> PieceCheck? {
+        var result: PieceCheck?
+        await withKnownIssue("a finding of \(name) is data for the verdict table", isIntermittent: true) {
+            result = try await run(name, check)
+        }
+        return result
     }
 
     public var states: Int? { report.distinctStates }

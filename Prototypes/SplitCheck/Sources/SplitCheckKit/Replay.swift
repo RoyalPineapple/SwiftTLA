@@ -26,31 +26,47 @@ public struct ReplayError: Error, CustomStringConvertible {
     public let description: String
 }
 
+/// Where a replay must end on the full system.
+public enum ReplayGoal: Sendable, Equatable {
+    /// Anywhere the projected run ends: only the visible run is matched. Not enough to report a finding (a visible
+    /// run can replay while the claim holds: catalog SS5).
+    case visibleRunOnly
+    /// In a state where the full system's invariant `claim` fails, by the full system's own check.
+    case breaks(String)
+    /// In a state where the full system's `@Reachable` claim `claim` is true.
+    case reaches(String)
+}
+
 /// Searches the full system for a run whose states, projected onto `projection`, are the piece's `trace` projected
 /// the same way, with stuttering allowed: a full step that leaves the projection unchanged is free, and so is a piece
 /// step that leaves it unchanged.
 ///
 /// Breadth-first over pairs (full state, position in the trace): a pair at position `i` has the projection of trace
 /// state `i`; a step keeps the position when the projection stays the same and moves to `i + 1` when it becomes
-/// trace state `i + 1`; any other step is dropped. With `claim`, the run must also end in a state where the full
-/// system's claim fails, so a found run is a counterexample of the full system itself. `maximumStates` bounds the
-/// pairs visited.
+/// trace state `i + 1`; any other step is dropped. With a goal other than `.visibleRunOnly`, the run must also end in
+/// a state where the full system's own claim fails (or, for `.reaches`, is true), so a found run is a counterexample
+/// (or witness) of the full system itself, judged on its real states. `maximumStates` bounds the pairs visited.
 public func replay<Full: StateMachine>(
-    _ trace: [Fields], projectedOnto projection: Projection, in initial: [Full], claim: String? = nil,
+    _ trace: [Fields], projectedOnto projection: Projection, in initial: [Full], goal: ReplayGoal,
     maximumStates: Int = 1_000_000
 ) throws -> ReplayResult {
     var target: [Fields] = []
     for state in trace.map(projection.piece) where target.last != state { target.append(state) }
     guard !target.isEmpty else { throw ReplayError(description: "The trace is empty.") }
-    var property: Full.Property?
-    if let claim {
-        guard let found = Full.property(named: claim) else {
-            throw ReplayError(description: "The full system has no claim named \(claim).")
+    let test: ReplayTest<Full.Property>
+    switch goal {
+    case .visibleRunOnly:
+        test = .none
+    case .breaks(let claim):
+        guard let found = Full.property(named: claim), Full.invariantProperties.contains(found) else {
+            throw ReplayError(description: "\(claim) is not an invariant of the full system: it cannot be replayed.")
         }
-        guard Full.invariantProperties.contains(found) else {
-            throw ReplayError(description: "\(claim) is not decided by one state: it cannot be replayed.")
+        test = .breaks(found)
+    case .reaches(let claim):
+        guard let found = Full.property(named: claim), Full.reachabilityProperties.contains(found) else {
+            throw ReplayError(description: "\(claim) is not a @Reachable claim of the full system.")
         }
-        property = found
+        test = .reaches(found)
     }
 
     typealias Key = ReplayKey<Full>
@@ -59,8 +75,13 @@ public func replay<Full: StateMachine>(
     var seen: Set<Key> = []
     func isGoal(_ node: Node) throws -> Bool {
         guard node.position == target.count - 1 else { return false }
-        guard let property else { return true }
-        return try node.machine.violatedInvariants(checking: [property], atLevel: node.depth + 1).contains(property)
+        switch test {
+        case .none: return true
+        case .breaks(let property):
+            return try node.machine.violatedInvariants(checking: [property], atLevel: node.depth + 1).contains(property)
+        case .reaches(let property):
+            return try node.machine.matchedReachabilityProperties(checking: [property]).contains(property)
+        }
     }
     func run(to index: Int) throws -> [RunStep] {
         var steps: [RunStep] = []
@@ -155,4 +176,10 @@ public func shortestCounterexample<Machine: StateMachine>(
         next += 1
     }
     return nil
+}
+
+private enum ReplayTest<Property> {
+    case none
+    case breaks(Property)
+    case reaches(Property)
 }
