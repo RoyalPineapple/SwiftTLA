@@ -2,11 +2,11 @@
 /// each step is the system machine's step on the state that struct holds, loaded back into the struct. The macro writes
 /// the conformance's members onto the author's struct and calls these.
 ///
-/// This is the first, slow form of the one model protocol for holders: every step stores the struct into a machine and
-/// loads it back. The fast form calls the author's methods on the struct in place (`DirectRun`), and replaces this
-/// body without changing what the protocol says.
+/// This is the slow form of the one model protocol for holders: every step stores the struct into a machine and loads
+/// it back. The macro writes the fast form, the author's methods called on the struct in place, for every step it can
+/// (`SwiftBackend.inPlaceStepSource`); only the steps it cannot write yet come here.
 @_documentation(visibility: internal)
-public enum _OwnedHolding<Spec: SystemSpecification> where Spec.Configuration == EmptyModelConfiguration {
+public enum _OwnedHolding<Spec: SystemSpecification> {
     typealias Machine = SystemMachine<Spec>
 
     /// The most a step says, on the model's one link (to its holder). A member's turn says what the holder's
@@ -19,7 +19,7 @@ public enum _OwnedHolding<Spec: SystemSpecification> where Spec.Configuration ==
     /// The machine at the state `model` holds: the model's start, with every member stored from the struct. A holder
     /// of owned members has the same boxes in every state, so any start gives the shape.
     static func machine(_ model: Spec.Model) throws -> Machine {
-        guard let start = try Machine.initialMachines(configuration: EmptyModelConfiguration()).first else {
+        guard let start = try Machine.initialMachines(configuration: Spec._refinementConfiguration(of: model)).first else {
             preconditionFailure("A model with owned members has a start.")
         }
         return try start._systemStored(model)
@@ -32,9 +32,16 @@ public enum _OwnedHolding<Spec: SystemSpecification> where Spec.Configuration ==
         for number in numbers { try visit(number) }
     }
 
-    @usableFromInline static var numbers: [Int] {
+    /// The model's turns. Worked out from the system's layout, so the struct keeps them (`_swiftTLATurnNumbers`).
+    public static var numbers: [Int] {
         let layout = Machine.initialLayout
         return (1..<layout.count + 1).filter { !layout.exempt.contains($0) }
+    }
+
+    /// For each inside step, by its number less one: the member box that takes it and the member's own turn number.
+    /// A holder of owned members has no wires, so every inside step is a member's turn.
+    public static var places: [(box: Int, turn: Int)] {
+        Machine.initialLayout.memberCounts.enumerated().flatMap { box, count in (0..<count).map { (box, $0 + 1) } }
     }
 
     /// Takes inside step `turn` on `model`: the model after it and what left it, or nil, with `model` unchanged, when
@@ -57,4 +64,11 @@ public enum _OwnedHolding<Spec: SystemSpecification> where Spec.Configuration ==
         model = next
         return said
     }
+}
+
+/// A step the struct took in place threw an error that is not a refusal: an author's `throw`, or a failed `@Outputs`
+/// method. `_LinkedModel`'s steps cannot throw yet, and the struct may be half written, so the run stops here.
+@_documentation(visibility: internal)
+public func _failInPlaceStep(_ error: any Error) -> Never {
+    preconditionFailure("A step of the model failed: \(error)")
 }
