@@ -9,198 +9,160 @@ import Testing
         }
         """
 
-    static let claim = """
-            @AlwaysEventually var everyMessageLeavesTheDoor: TotalMap<Bool, Bool> {
-                TotalMap(keys: [false, true]) { parity in senderBrokeAGuard || door.isEmpty || deliveredParity != parity }
-            }
-        """
-
-    @Test func anActionWithSeveralParametersGetsOneMessageStructAndItsGuards() {
+    /// R5: the real member, linked with the wall's capacity; each action is a send into its inbox. R8: an action
+    /// without parameters needs no message type. R9: `afterRefusal`. The handler takes what the holder takes.
+    @Test func theHarnessLinksTheRealMemberAndSendsEachAction() {
         let outcome = split("""
             @Outputs
             enum Output: Hashable, Sendable {
                 case placed(item: Item)
+                case noise
             }
 
             private(set) var busy = false
-            private(set) var limit = 2
 
             @Action mutating func place(_ item: Item, @In(1...3) count: Int, for table: Bool) throws {
-                try #when(count <= limit)
                 try #when(!busy, "busy")
                 outputs.placed(item: item)
             }
+
+            @Action mutating func ping() {
+                outputs.noise()
+            }
+        """, holderExtra: """
+            @Outputs(of: \\Self.$m)
+            private mutating func mSaid(_ output: M.Output) {
+                switch output {
+                case .placed(let item): seen = item
+                case .noise: break
+                }
+            }
+
+            private(set) var seen: Item = .tea
+
+            @Action mutating func go(_ item: Item) throws {
+                try $m.send(.place(item, count: 1, for: true))
+            }
         """, more: Self.item)
-        expectStruct(piece(outcome, "MHarness.swift"), "MHarness", """
+        let harness = piece(outcome, "MHarness.swift")
+        expectStruct(harness, "MHarness", """
             @TLAModel
             struct MHarness {
-                struct Place: Hashable, Sendable, FormalCollectionElement {
-                    let item: Item
-                    let count: Int
-                    let table: Bool
-                }
-
-                @Owned private(set) var m = M()
-                private(set) var door: [Place] = []
-                private(set) var deliveredParity = false
-                private(set) var senderBrokeAGuard = false
+                @Linked(capacity: 2) var m = M()
 
                 @Action mutating func sendPlace(item: Item, @In(1...3) count: Int, table: Bool) throws {
-                    try #when(!senderBrokeAGuard && door.count < 2)
-                    door.append(Place(item: item, count: count, table: table))
+                    try $m.send(.place(item, count: count, for: table))
                 }
 
-                @Fair @Action mutating func deliver() throws {
-                    try #when(!senderBrokeAGuard && !door.isEmpty)
-                    let message = door[0]
-                    try #when(message.count <= m.limit)
-                    try #when(!m.busy)
-                    try m.place(message.item, count: message.count, for: message.table)
-                    door.remove(at: 0)
-                    deliveredParity = !deliveredParity
+                @Action mutating func sendPing() throws {
+                    try $m.send(.ping)
                 }
 
-                @Fair @Action mutating func setAsideRefused() throws {
-                    try #when(!senderBrokeAGuard && !door.isEmpty)
-                    let message = door[0]
-                    try #when(!(message.count <= m.limit) || m.busy)
-                    senderBrokeAGuard = true
+                @Action mutating func afterRefusal() throws {
+                    try #when(true)
                 }
 
-                @Outputs(of: \\Self.m)
-                private mutating func mSaid(_ output: M.Output) {
+                @Outputs(of: \\Self.$m)
+                private mutating func mSaid(_ output: M.Output) throws {
+                    switch output {
+                    case .placed: try #when(true)
+                    case .noise: break
+                    }
                 }
-
-            \(Self.claim)
             }
             """)
+        #expect(harness.contains("// split-gen: batch 1 because Holder sends at most 1 message to m in one step"))
+        #expect(harness.contains("// split-gen: outputs handled placed; dropped noise, as Holder's handler does"))
     }
 
-    @Test func twoActionsShareOneMessageWithAKind() {
+    /// R6: the holder's owned member sends up to two messages in one step, and each output it says makes the holder's
+    /// handler send one more: the bound is 4 (an upper bound: a branch counts its larger side for sends and for
+    /// outputs separately; the real most is 3), and the environment sends batches of up to two (the inbox holds two).
+    @Test func theEnvironmentSendsBatchesAsLargeAsTheHolders() {
         let outcome = split("""
-            @Outputs
-            enum Output: Hashable, Sendable {
-                case done
+            @Action mutating func ping() {
             }
 
-            private(set) var open = true
+            @Action mutating func pong(_ loud: Bool) {
+            }
+        """, holderExtra: """
+            @Owned private(set) var front = Front(m: \\Self.$m)
 
-            @Action mutating func order(_ item: Item) throws {
-                try #when(open)
-                outputs.done()
+            @Action mutating func go(_ twice: Bool) throws {
+                try front.go(twice)
             }
 
-            @Action mutating func cancel(_ item: Item, all: Bool) {
-                outputs.done()
+            @Outputs(of: \\Self.front)
+            private mutating func frontSaid(_ output: Front.Output) throws {
+                switch output {
+                case .sent: try $m.send(.pong(true))
+                }
             }
-
-            @Action mutating func close(@In([2, 3]) after: Int) {
-                open = false
-            }
-
-            @Step private mutating func tidy() {
-                open = true
-            }
-        """, more: Self.item)
-        expectStruct(piece(outcome, "MHarness.swift"), "MHarness", """
+        """, more: """
             @TLAModel
-            struct MHarness {
-                enum Kind: Hashable, Sendable, CaseIterable, FormalCollectionElement {
-                    case order, cancel, close
+            struct Front {
+                @Outputs
+                enum Output: Hashable, Sendable {
+                    case sent
                 }
 
-                struct Message: Hashable, Sendable, FormalCollectionElement {
-                    let kind: Kind
-                    let item: Item
-                    let all: Bool
-                    let after: Int
+                @Linked var m: M
+
+                @Action mutating func go(_ twice: Bool) throws {
+                    try $m.send(.ping)
+                    if twice {
+                        try $m.send(.ping)
+                    } else {
+                        outputs.sent()
+                    }
+                    outputs.sent()
                 }
-
-                @Owned private(set) var m = M()
-                private(set) var door: [Message] = []
-                private(set) var deliveredParity = false
-                private(set) var senderBrokeAGuard = false
-
-                @Action mutating func sendOrder(item: Item) throws {
-                    try #when(!senderBrokeAGuard && door.count < 2)
-                    door.append(Message(kind: .order, item: item, all: false, after: 2))
-                }
-
-                @Action mutating func sendCancel(item: Item, all: Bool) throws {
-                    try #when(!senderBrokeAGuard && door.count < 2)
-                    door.append(Message(kind: .cancel, item: item, all: all, after: 2))
-                }
-
-                @Action mutating func sendClose(@In([2, 3]) after: Int) throws {
-                    try #when(!senderBrokeAGuard && door.count < 2)
-                    door.append(Message(kind: .close, item: Item.allCases[0], all: false, after: after))
-                }
-
-                @Fair @Action mutating func deliverOrder() throws {
-                    try #when(!senderBrokeAGuard && !door.isEmpty)
-                    let message = door[0]
-                    try #when(message.kind == .order)
-                    try #when(m.open)
-                    try m.order(message.item)
-                    door.remove(at: 0)
-                    deliveredParity = !deliveredParity
-                }
-
-                @Fair @Action mutating func setAsideRefusedOrder() throws {
-                    try #when(!senderBrokeAGuard && !door.isEmpty)
-                    let message = door[0]
-                    try #when(message.kind == .order)
-                    try #when(!m.open)
-                    senderBrokeAGuard = true
-                }
-
-                @Fair @Action mutating func deliverCancel() throws {
-                    try #when(!senderBrokeAGuard && !door.isEmpty)
-                    let message = door[0]
-                    try #when(message.kind == .cancel)
-                    m.cancel(message.item, all: message.all)
-                    door.remove(at: 0)
-                    deliveredParity = !deliveredParity
-                }
-
-                @Fair @Action mutating func deliverClose() throws {
-                    try #when(!senderBrokeAGuard && !door.isEmpty)
-                    let message = door[0]
-                    try #when(message.kind == .close)
-                    m.close(after: message.after)
-                    door.remove(at: 0)
-                    deliveredParity = !deliveredParity
-                }
-
-                @Outputs(of: \\Self.m)
-                private mutating func mSaid(_ output: M.Output) {
-                }
-
-            \(Self.claim)
             }
             """)
-        // The stand-in keeps both actions and the step; the guard on a dropped field is gone.
-        let standIn = piece(outcome, "MStandIn.swift")
-        #expect(standIn.contains("@Action mutating func cancel(_ item: Item, all: Bool)"))
-        #expect(standIn.contains("@Step private mutating func tidy()"))
-        #expect(!standIn.contains("try #when(open)\n"))
+        let harness = piece(outcome, "MHarness.swift")
+        #expect(harness.contains("// split-gen: batch 2 because Holder sends at most 4 messages to m in one step"), "\(harness)")
+        #expect(harness.contains("@Action mutating func sendPingThenPong(_ loud2: Bool) throws") == false)
+        #expect(harness.contains("@Action mutating func sendPingThenPong(loud2: Bool) throws {"))
+        #expect(harness.contains("        try $m.send(.ping)\n        try $m.send(.pong(loud2))"))
+        #expect(harness.contains("@Action mutating func sendPongThenPong(loud1: Bool, loud2: Bool) throws {"))
+        #expect(!harness.contains("ThenPingThen"))
     }
 
-    @Test func aGuardOnAPrivateHelperRefusesTheWall() {
+    @Test func aSendInALoopOfTheHolderRefusesTheWall() {
         let outcome = split("""
-            private(set) var open = true
-
-            @Action mutating func order() throws {
-                try #when(isOpen())
+            @Action mutating func ping() {
             }
-
-            private func isOpen() -> Bool { open }
+        """, holderExtra: """
+            @Action mutating func go(@In(1...2) times: Int) throws {
+                for _ in 0..<times {
+                    try $m.send(.ping)
+                }
+            }
         """)
         guard case .refused(let refusal)? = outcome else {
             Issue.record("expected a refusal, got \(String(describing: outcome))")
             return
         }
-        #expect(refusal.message.contains("private to M"))
+        #expect(refusal.message.contains("cannot bound how many messages `Holder.go` sends to `m`"))
+    }
+
+    @Test func anotherLinkedMemberGivenTheWallsRoleRefusesTheWall() {
+        let outcome = split("""
+            @Action mutating func ping() {
+            }
+        """, holderExtra: """
+            @Linked var other = Other(m: \\Self.$m)
+        """, more: """
+            @TLAModel
+            struct Other {
+                @Linked var m: M
+            }
+            """)
+        guard case .refused(let refusal)? = outcome else {
+            Issue.record("expected a refusal, got \(String(describing: outcome))")
+            return
+        }
+        #expect(refusal.message.contains("two senders into one inbox"))
     }
 
     @Test func theHolderAndEveryModelThatNamesTheWallAreRenamed() {

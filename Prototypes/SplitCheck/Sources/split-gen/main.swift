@@ -1,11 +1,17 @@
 import Foundation
 import SplitGenCore
 
-// split-gen <system dir>: reads every .swift file in the folder (not Split/), finds the walls of the top model and
-// writes the stand-in, the holder's side and the harness of each into <system dir>/Split/.
-let arguments = CommandLine.arguments.dropFirst()
+// split-gen <system dir> [--output-dir <dir>]: reads every .swift file in the folder (not its subfolders), finds the
+// walls of the top model and writes the stand-in, the holder's side and the harness of each into <dir>
+// (default <system dir>/Split).
+var arguments = Array(CommandLine.arguments.dropFirst())
+var outputPath: String?
+if let index = arguments.firstIndex(of: "--output-dir"), index + 1 < arguments.count {
+    outputPath = arguments[index + 1]
+    arguments.removeSubrange(index...(index + 1))
+}
 guard arguments.count == 1, let directory = arguments.first else {
-    FileHandle.standardError.write(Data("usage: split-gen <system dir>\n".utf8))
+    FileHandle.standardError.write(Data("usage: split-gen <system dir> [--output-dir <dir>]\n".utf8))
     exit(2)
 }
 let folder = URL(fileURLWithPath: directory)
@@ -21,14 +27,14 @@ if walls.isEmpty {
     exit(1)
 }
 var refused = false
-let output = folder.appendingPathComponent("Split")
+let output = outputPath.map { URL(fileURLWithPath: $0) } ?? folder.appendingPathComponent("Split")
 for wall in walls {
     switch wall.outcome {
     case .generated(let files):
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         for file in files {
             try file.text.write(to: output.appendingPathComponent(file.name), atomically: true, encoding: .utf8)
-            print("wrote Split/\(file.name)")
+            print("wrote \(output.appendingPathComponent(file.name).path)")
         }
     case .refused(let refusal):
         refused = true

@@ -275,49 +275,6 @@ import Testing
         #expect(refusal.message.contains("the loop `while left > 0`"))
     }
 
-    @Test func aDroppedGuardIsRemovedAndRecorded() {
-        let outcome = split("""
-            @Outputs
-            enum Output: Hashable, Sendable {
-                case served(table: Bool)
-            }
-
-            private(set) var open = true
-
-            @Action mutating func serve(table: Bool) throws {
-                try #when(open, "closed")
-                outputs.served(table: table)
-            }
-
-            @Action mutating func close() {
-                open = false
-            }
-        """)
-        let standIn = piece(outcome, "MStandIn.swift")
-        expectStruct(standIn, "MStandIn", """
-            @TLAModel
-            struct MStandIn {
-                @Outputs
-                enum Output: Hashable, Sendable {
-                    case served(table: Bool)
-                }
-
-                @Action mutating func serve(table: Bool) throws {
-                    outputs.served(table: table)
-                }
-
-                @Action mutating func close() {
-                }
-            }
-            """)
-        #expect(standIn.contains("removed guard System.swift:14 `try #when(open, \"closed\")`"))
-        #expect(standIn.contains("dropped open: never leaves in an output; guard at System.swift:14 removed"))
-        // The harness still tests the real guard.
-        let harness = piece(outcome, "MHarness.swift")
-        #expect(harness.contains("try #when(m.open)"))
-        #expect(harness.contains("try #when(!m.open)"))
-    }
-
     @Test func aLinkedMemberWhoseOutputsOnlyChangeDroppedFieldsIsDropped() {
         let outcome = split("""
             @Outputs
@@ -475,39 +432,5 @@ import Testing
                 }
             }
             """)
-    }
-
-    @Test func aStepWhoseResultDependsOnDroppedStateRefusesTheWall() {
-        let outcome = split("""
-            @Outputs
-            enum Output: Hashable, Sendable {
-                case served
-            }
-
-            private(set) var tips = 0
-
-            @Process private static func work() async throws {
-                while true {
-                    let rich = try await count()
-                    if rich {
-                        try await serve()
-                    }
-                }
-            }
-
-            @Step private mutating func count() -> Bool {
-                tips += 1
-                return tips > 2
-            }
-
-            @Step private mutating func serve() {
-                outputs.served()
-            }
-        """)
-        guard case .refused(let refusal)? = outcome else {
-            Issue.record("expected a refusal, got \(String(describing: outcome))")
-            return
-        }
-        #expect(refusal.message.contains("count"))
     }
 }

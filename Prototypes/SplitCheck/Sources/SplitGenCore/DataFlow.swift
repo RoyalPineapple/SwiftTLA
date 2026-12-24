@@ -45,7 +45,10 @@ final class DataFlow {
         for (name, function) in model.methods {
             guard let body = function.body, let scope = scopes[name] else { continue }
             collect(Syntax(body), scope: scope)
-            if model.methodRoles[name] == .action, function.signature.returnClause != nil {
+            // R2: a value an action returns leaves M; a value a step returns steers M's process, which the gate
+            // will not let branch on a fresh choice, so it is kept as if it left.
+            if model.methodRoles[name] == .action || model.methodRoles[name] == .step,
+               function.signature.returnClause != nil {
                 add(.leaves, [.returned(name)])
             }
             if function.signature.returnClause != nil { implicitReturn(body.statements, scope: scope) }
@@ -336,6 +339,23 @@ extension FunctionCallExprSyntax {
             return access.declName.baseName.text
         }
         return nil
+    }
+
+    /// Whether the call is the operand of a `try` (through `await`).
+    var isUnderTry: Bool {
+        var node = parent
+        while let current = node {
+            if current.is(TryExprSyntax.self) { return true }
+            if !current.is(AwaitExprSyntax.self) { return false }
+            node = current.parent
+        }
+        return false
+    }
+
+    /// `$role.send(...)`.
+    var isSend: Bool {
+        guard let callee = calledExpression.as(MemberAccessExprSyntax.self) else { return false }
+        return callee.base?.isProjectedRole == true && callee.declName.baseName.text == "send"
     }
 
     var trailingClosures: [ClosureExprSyntax] {

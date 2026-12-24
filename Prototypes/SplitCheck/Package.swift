@@ -52,7 +52,8 @@ for name in systems.sorted() where !name.hasPrefix(".") {
             .product(name: "SwiftTLATesting", package: "SwiftTLA")
         ],
         path: "Systems/" + name,
-        exclude: ["README.md"].filter { FileManager.default.fileExists(atPath: Context.packageDirectory + "/Systems/\(name)/\($0)") },
+        // Split.gen/ holds split-gen's output for comparison with the hand-written Split/; it is not built.
+        exclude: ["README.md", "Split.gen"].filter { FileManager.default.fileExists(atPath: Context.packageDirectory + "/Systems/\(name)/\($0)") },
         plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     ))
 }

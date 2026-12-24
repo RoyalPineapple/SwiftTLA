@@ -15,66 +15,92 @@ otherwise it says *checked in full* (or *not decided*) and why. Never a false *h
 
 A wall is `@Linked(capacity: c) var m = M()` in a holder `H` (the holder may also pass it to owned members, as
 `Counter(kitchen: \Self.$kitchen)`). The generator `split-gen` reads the module's Swift source (SwiftSyntax) and
-writes three ordinary SwiftTLA files into `Systems/<Name>/Split/`:
+writes three ordinary SwiftTLA files into `Systems/<Name>/Split/` (or the folder given by `--output-dir`):
 
-1. **`MStandIn`** — a copy of `M` that keeps only what can leave it.
+1. **`MStandIn`** — a copy of `M` that keeps only what can leave it, and every guard (R1 to R4, R7).
    - *Kept fields*: the smallest set closed under data flow that contains every field read in the payload of an
-     `outputs.x(...)` call, in the payload of a `$link.send(...)` to a kept member, or in a value assigned to a kept
-     field (including through local `let`s, pattern bindings such as `case .cooking(let slip)`, and arguments).
-     Control flow does not keep a field.
+     `outputs.x(...)` call, in the payload of a `$link.send(...)` to a kept member, in a value assigned to a kept
+     field (including through local `let`s, pattern bindings such as `case .cooking(let slip)`, and arguments), in a
+     value an action or a step returns (R2: a step's value steers the process), and (R1) everything that decides
+     whether a public `@Action` of `M`, or a method it calls, can refuse: what a `#when`, a `#oneOf`/`#choose` set
+     or a refusing call (a call under `try` other than `$link.send`) reads, and the `if`/`switch`/`guard`/loop
+     conditions around it. A `$link.send` is held back by a full queue, not refused: what decides it is not kept,
+     and a dropped send makes its step unfair (R4). Other control flow does not keep a field.
    - *Dropped fields*: all others. Also dropped: linked members of `M` whose `@Outputs(of:)` handler only writes
      dropped fields, together with that handler and every `send` to them.
    - Statements that only write dropped fields or send to dropped members are removed.
    - `if c { A } else { B }` where `c` reads a dropped field: if both branches are now empty, remove it; otherwise
      replace `c` with `try #oneOf([true, false])` and keep the branches. `switch` over a dropped value: each case
      becomes a branch of a nested `#oneOf` choice. Loops over dropped state: refuse the wall (fall back to full).
-   - `try #when(c)` where `c` reads a dropped field: removed (the step may run more often). Record it: the
-     wall then needs a liveness fallback for that step (see Liveness).
-   - Kept as written: `@Outputs` enum, nested non-model types, actions, processes, steps, fairness marks.
+     In a process body (R7) the `if`'s choice goes in a new step, `let splitChoiceN = try await splitChoiceN()`,
+     with `@Unfair @Step private mutating func splitChoiceN() throws -> Bool { let choice = try #oneOf([true,
+     false]); return choice }`; a `switch` over dropped state in a process body refuses the wall.
+   - `try #when(c)` where `c` reads a dropped field (never a public action's guard, by R1): split at its top-level
+     `&&` (R3); only the conjuncts that read dropped state go, the rest and the reason string stay. A `c` whose top
+     level has `||`, `?:` or `=` is one conjunct.
+   - R4: a step, action or handler that lost a guard conjunct, a send or a refusing call, or chooses over dropped
+     state (a replaced `if`/`switch`, or a removed `let x = try #oneOf(...)`/`#choose`), itself or in a helper it
+     calls, is not fair in the stand-in. A step gets `@Unfair` (process steps are fair by default) and loses
+     `@Fair`; an action loses `@Fair`; a `@Fairness` property naming one is removed; `@Fair` on the model struct is
+     removed. A handler and an action's delivery from the inbox are deliveries, always fair, and cannot be marked:
+     they are listed, and liveness that needs them is not decided by pieces. A process body that would itself lose
+     something refuses the wall (a turn of a process body is no step that can be marked).
+   - Kept as written: `@Outputs` enum, nested non-model types, actions, processes, steps, other fairness marks.
    - Not copied: `M`'s own claims (they are checked on M's side).
-   - Header comment lists each dropped field and each replaced site with `file:line` and the original text, and
-     each replaced condition carries `// file:line original` on its line.
+   - Header comment lists each dropped field, each replaced site and each removed guard conjunct with `file:line`
+     and the original text, each field kept only by R1 (`kept f: decides a refusal at file:line`), and one
+     machine-readable line per unfair step: `// split-gen: unfair <name> because <reason>; <reason> [<mark change>]`.
+     Each replaced condition carries `// file:line original` on its line.
 2. **`HWith<M>StandIn`** — a copy of `H` and of every model in `H` that names `M` (for example `Counter`), renamed with
    the suffix `With<M>StandIn`, with `M` replaced by `MStandIn` (types, `M.Call`, initialisers). Claims kept.
-3. **`MHarness`** — the real `M`, held `@Owned`, fed by any sender and drained by a fair taker:
-   - One message type per public `@Action` of `M`, a struct named after the action (`Accept`) with the action's
-     labels as fields, `FormalCollectionElement`. (Enums with payloads cannot be collection elements yet.) With
-     several actions: `struct Message` holding a `kind` enum plus one field per distinct parameter name and type,
-     filled with the first value of its domain when unused. Generator agent: pick the simplest shape that builds.
-   - `door: [Message]` (at most `c`), `deliveredParity: Bool`, `senderBrokeAGuard: Bool`.
-   - One `@Action send<Action>(…)` per message, unfair, `#when(!senderBrokeAGuard && door.count < c)`. Parameter
-     domains as in `M` (types that are `CaseIterable`/`Bool`, or the same `@In`).
-   - `@Fair @Action deliver()`: `#when(!senderBrokeAGuard && !door.isEmpty)`, `let message = door[0]`, then the
-     leading `#when` guards of the `M` action with `self.` fields qualified as `m.` and parameters taken from the
-     message, then `try m.action(...)`, then `door.remove(at: 0)` and flip `deliveredParity`. The member call comes
-     before the harness's own writes: the gate refuses a `#when` (inside the member) after an assignment.
-   - `@Fair @Action setAsideRefused()`: true when the front message fails one of those guards; sets
-     `senderBrokeAGuard` (the run stops sending and delivering).
-   - `@Outputs(of: \Self.m)`: an empty handler. Outputs leave the wall in the same step; the holder's side checks
-     what it does with them. (A handler with a `#when` is refused: it runs after `M`'s assignments.)
-   - Claim `@AlwaysEventually var everyMessageLeavesTheDoor: TotalMap<Bool, Bool>` =
-     `TotalMap(keys: [false, true]) { parity in senderBrokeAGuard || door.isEmpty || deliveredParity != parity }`
-     (if deliveries stop with a message waiting, the parity stops changing and one entry stays false).
+3. **`MHarness`** — the real `M`, held as in `H` (R5), fed by any sender in batches (R6):
+   - `@Linked(capacity: c) var m = M()`, with the wall's attribute and capacity: `M` takes messages from its inbox
+     between its own process steps and its outputs wait in its outbox, as in the real system.
+   - One `@Action send<Action>(…)` per public `@Action` of `M`, unfair, whose body is
+     `try $m.send(.action(label: value, …))`: the delivery is the harness's action putting the message into `M`'s
+     inbox, and the inbox's own delivery step (weakly fair, as everywhere) takes it to `M`. Parameter domains as in
+     `M` (types that are `CaseIterable`/`Bool`, or the same `@In` with `Self.` read as `M.`). No message type: a
+     parameterless action is `try $m.send(.ping)` (R8 holds by construction).
+   - R6 batches: `k` = the most messages `H` puts into `M`'s inbox in one step, read from `H`'s code (see below);
+     for every sequence of 2 to `min(k, c)` actions one more action `send<A>Then<B>…` sends them all in one step,
+     parameters numbered by position (`number1`, `item2`). A batch larger than `c` overfills an empty inbox, which
+     is `NoQueueOverfill` on `H`'s side. The header says `// split-gen: batch <n> because …`.
+   - `@Action afterRefusal()`: `try #when(true)`, a step that changes nothing (R9), so a refused message (a full
+     inbox behind it) does not end the run as *stopped*. The harness cannot see a refusal (own code cannot read a
+     linked member), so it does not stop sending; messages behind a refused one just wait.
+   - `@Outputs(of: \Self.$m)`: one arm per output case of `M`. A case `H`'s handler drops (by the gate's rule: an
+     arm that is only `break`, names the case without a payload test and has no `where`) is `case .x: break` and is
+     dropped before the outbox, as in the real system; every other case is `case .x: try #when(true)`, so it waits
+     in the outbox until the harness's handler step takes it (outputs may be drained late, R6). The header lists
+     both sets.
+   - Refusals: a message `M` refuses fails `NoUnacceptedMessage` in the harness, which goes to the full check
+     (R5, R10). There is no door, parity or `senderBrokeAGuard`, and no door claim.
+   - `H`'s sends per step: a step is an action of `H`, a process step or process turn, or a delivery from a linked
+     member's outbox (its handler), anywhere in `H`'s owned tree. `$m.send` and a typed request through the bound
+     role count 1; an owned member's action counts its sends plus, per output it says, what `H`'s handler for that
+     member does (same step); a step awaited by a process counts on its own; branches count their larger side, for
+     sends and outputs separately (an upper bound). A send in a loop or a closure, or a recursive call, refuses the
+     wall, as does a linked member of `H` given the wall's role (two senders, A2).
+   - `M` with no public action gets no send actions (only its processes run). An action that returns a value is a
+     typed request: refused (the harness would need a process to ask it).
 
 Build notes: model files import `SwiftTLA` and `SwiftTLAMacros`; nested structs used in arrays or sets conform to
 `FormalCollectionElement`; shared enums live in `Sources/SplitShared` with `@TLAShared` and are registered in
 `Sources/SplitPlugin/Plugin.swift`; each system declares `macro TLAModel` from `SplitPlugin` (see
-`Systems/SmallDeli/Model.swift`).
+`Systems/SmallDeli/Model.swift`). `Split.gen/` folders are excluded from the system targets (Package.swift).
 
-`Systems/SmallDeli/Split/` holds the expected output for the small deli, written by hand. The generator must
-produce the same models (formatting may differ).
+`Systems/SmallDeli/Split/` holds the expected output for the small deli, written by hand to these rules. The generator
+must produce the same models (formatting may differ) and the same `// split-gen:` header lines. The other systems'
+`Split/` folders are the earlier hand-written pieces (old door harness); `Split.gen/` next to them is what split-gen
+writes today, not compiled or checked yet.
 
 ## Where each claim is checked
 
 | Claim | Checked in |
 | --- | --- |
 | `H`'s claims and claims of models `H` owns | `HWith<M>StandIn` |
-| `NoUnacceptedMessage`, stopping, stuck | the full check (see Claim kinds) |
+| `NoUnacceptedMessage`, stopping, stuck | the full check (see Claim kinds); in `MHarness` a refusal shows as `NoUnacceptedMessage` and goes there too |
 | `M`'s claims and claims of models inside `M` | `MHarness` |
-| `everyMessageLeavesTheDoor` (the stand-in's door promise) | `MHarness` |
-
-A system with several walls: split one wall at a time (the prototype handles one wall per system; more walls are
-future work and fall back to full).
 
 ## Soundness: what a split result may say, and every assumption it rests on
 
@@ -106,9 +132,10 @@ the one-way assume-guarantee rule applied twice (sound for safety; not circular)
 ### Assumptions (each one is a way the result can be wrong if it fails)
 
 - **A1 semantics.** The split pieces and the full check run under the same rules for doors, outboxes, refusal,
-  room, the quiet rule and fairness. Open: the prototype's door blocks on a guard in `deliver`; the composer treats
-  a refused delivery as a finding and needs room in nested mailboxes (ARGUMENT.md section 3, last paragraph). The
-  door's meaning must be settled before split sizes describe the product.
+  room, the quiet rule and fairness. The generated harness now holds `M` linked (R5), so its side runs under the
+  composer's own rules (a refused delivery is `NoUnacceptedMessage`; nested mailboxes need room). Still open: the
+  study's split sizes and the other systems' hand-written `Split/` used the blocking door of the old harness
+  (ARGUMENT.md section 3, last paragraph), so they do not describe the product until re-measured.
 - **A2 one wall, two parties.** Exactly one sender (`H`) reaches `M`'s inbox and `M` has no other sender. Several
   senders into one inbox (copies, two holders, an owned member of `H` sending too, a ring) break the one-way
   argument: such walls go to the full check (catalog S3, L5).
@@ -173,11 +200,17 @@ the wall, a wall the generator refuses (loops over dropped state and the other r
 
 ### What the prototype code does today
 
-The generator and kit were written before the attacks. Today they implement the original rules: R1, R4 (beyond
-`#when`), R5, R6, R9 and the claim-kind table are **not** implemented yet; R2, R3, R7, R8 are partly handled by hand
-in the systems. The kit decides liveness by the full check and replays safety findings (R10 for the door promise is
-by hand). So **no split result from this branch may be read as *held* by the argument above** until those rules
-land; the comparison tables below say which verdicts agreed with the full check, which is evidence, not proof.
+The generator (`split-gen`, Sources/SplitGenCore) applies R1 to R9 as described in "Pieces of one wall", each with a
+unit test (Tests/SplitGenTests/AttackRuleTests.swift, HarnessAndHolderTests.swift) and the deli golden. Limits:
+R3 splits `#when` guards only (an `if` over a kept and a dropped conjunct still becomes one whole choice, so a
+stand-in may trap where the real `M` cannot; replay catches it); R4's "something else under data reduction" does
+not arise (the generator does no data reduction); R6's bound is an upper bound (branches count sends and outputs
+separately). The generated harness uses `try #when(true)` as a handler arm that takes an output and as
+`afterRefusal`; none of the `Split.gen/` output has been compiled or checked yet. The kit was not changed: it still
+decides liveness by the full check and replays safety findings, R10 is by hand, and the claim-kind table is not
+enforced in code. So **no split result from this branch may be read as *held* by the argument above** until the kit
+follows the table and P1/P3 are checked; the comparison tables below say which verdicts agreed with the full check,
+which is evidence, not proof.
 
 ## Replay and fallback (SplitCheckKit)
 

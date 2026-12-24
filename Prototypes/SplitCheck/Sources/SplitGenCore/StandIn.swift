@@ -1,3 +1,4 @@
+import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxBuilder
@@ -17,6 +18,12 @@ final class Keeping {
     /// Dropped fields and members, and every local, parameter and result whose value depends on one.
     private(set) var tainted: Set<Symbol> = []
 
+    /// R1: the places in `M`'s public actions (and the methods they call) that can refuse, each with what it reads
+    /// and what decides whether it is reached.
+    private(set) var refusalSites: [(site: String, reads: Set<Symbol>)] = []
+    /// Fields kept only because they decide a refusal (R1), with the sites, for the header.
+    private(set) var keptForRefusal: [(field: String, sites: [String])] = []
+
     var droppedFields: [String] { model.fields.filter { !keptFields.contains($0) } }
     var droppedMembers: [String] { model.memberOrder.filter { !keptMembers.contains($0) } }
 
@@ -27,20 +34,83 @@ final class Keeping {
             keptMembers.insert(name)
         }
         keptMembers.formUnion(flow.forcedMembers.filter { model.members[$0] != nil })
+        refusalSites = Self.refusalSites(model, flow)
+        let refusalReads = refusalSites.reduce(into: Set<Symbol>()) { $0.formUnion($1.reads) }
+        var baseSeeds: Set<Symbol> = []
         while true {
-            var seeds: Set<Symbol> = [.leaves]
-            for name in model.configLets { seeds.insert(.field(name)) }
+            baseSeeds = [.leaves]
+            for name in model.configLets { baseSeeds.insert(.field(name)) }
             for name in keptMembers {
-                seeds.insert(model.members[name]?.kind == .owned ? .field(name) : .member(name))
+                baseSeeds.insert(model.members[name]?.kind == .owned ? .field(name) : .member(name))
             }
-            let needed = flow.needed(from: seeds)
+            let needed = flow.needed(from: baseSeeds.union(refusalReads))
             keptFields = Set(model.fields.filter { needed.contains(.field($0)) })
             let newlyKept = model.memberOrder.filter { !keptMembers.contains($0) && handlerMatters(for: $0) }
             if newlyKept.isEmpty { break }
             keptMembers.formUnion(newlyKept)
         }
+        let withoutRefusals = flow.needed(from: baseSeeds)
+        for field in model.fields where keptFields.contains(field) && !withoutRefusals.contains(.field(field)) {
+            let sites = refusalSites.filter { flow.needed(from: $0.reads).contains(.field(field)) }.map(\.site)
+            keptForRefusal.append((field, sites))
+        }
         let dropped = Set(droppedFields.map { Symbol.field($0) } + droppedMembers.map { Symbol.member($0) })
         tainted = flow.tainted(from: dropped)
+    }
+
+    /// R1. A refusal is a `#when`, a `#oneOf` or `#choose` (an empty choice refuses), or a call under `try` that is
+    /// not a `$link.send` (a full queue holds a send back; it does not refuse). Each site reads its own arguments and
+    /// every condition that decides whether it is reached: the `if`, `switch`, `guard` and loop headers around it,
+    /// and every `guard` of its method.
+    private static func refusalSites(_ model: Model, _ flow: DataFlow) -> [(site: String, reads: Set<Symbol>)] {
+        var work = model.decl.memberBlock.members.compactMap { item -> String? in
+            guard let function = item.decl.as(FunctionDeclSyntax.self), model.methodRoles[function.name.text] == .action,
+                  !function.modifiers.contains(where: { $0.name.text == "private" || $0.name.text == "fileprivate" })
+            else { return nil }
+            return function.name.text
+        }
+        var seen = Set(work)
+        var result: [(site: String, reads: Set<Symbol>)] = []
+        while let name = work.popLast() {
+            guard let function = model.methods[name], let body = function.body, let scope = flow.scopes[name] else { continue }
+            for call in body.descendants(FunctionCallExprSyntax.self) {
+                if let callee = call.modelMethodName, model.methods[callee] != nil, seen.insert(callee).inserted {
+                    work.append(callee)
+                }
+            }
+            var guards: Set<Symbol> = []
+            for guardStmt in body.descendants(GuardStmtSyntax.self) { guards.formUnion(flow.reads(guardStmt.conditions, in: scope)) }
+            var sites: [Syntax] = []
+            for macro in body.descendants(MacroExpansionExprSyntax.self) where ["when", "oneOf", "choose"].contains(macro.macroName.text) {
+                sites.append(Syntax(macro))
+            }
+            for call in body.descendants(FunctionCallExprSyntax.self) where call.isUnderTry && !call.isSend {
+                sites.append(Syntax(call))
+            }
+            for site in sites {
+                var reads = flow.reads(site, in: scope).union(guards)
+                var node = site.parent
+                while let current = node, current.id != body.id {
+                    if let ifExpr = current.as(IfExprSyntax.self) {
+                        reads.formUnion(flow.reads(ifExpr.conditions, in: scope))
+                    } else if let switchExpr = current.as(SwitchExprSyntax.self) {
+                        reads.formUnion(flow.reads(switchExpr.subject, in: scope))
+                    } else if let switchCase = current.as(SwitchCaseSyntax.self) {
+                        reads.formUnion(flow.reads(switchCase.label, in: scope))
+                    } else if let loop = current.as(ForStmtSyntax.self) {
+                        reads.formUnion(flow.reads(loop.sequence, in: scope))
+                        if let whereClause = loop.whereClause { reads.formUnion(flow.reads(whereClause, in: scope)) }
+                    } else if let loop = current.as(WhileStmtSyntax.self) {
+                        reads.formUnion(flow.reads(loop.conditions, in: scope))
+                    } else if let loop = current.as(RepeatStmtSyntax.self) {
+                        reads.formUnion(flow.reads(loop.condition, in: scope))
+                    }
+                    node = current.parent
+                }
+                result.append((model.file.site(site), reads))
+            }
+        }
+        return result.sorted { $0.site < $1.site }
     }
 
     /// A linked member's handler matters if it does anything other than write dropped fields or send to
@@ -97,6 +167,14 @@ struct Site {
     let fields: [String]
 }
 
+/// One step, action or handler of the stand-in that is not fair (R4), and why.
+struct Unfair {
+    let name: String
+    let reasons: [String]
+    /// What was done to its fairness mark.
+    let mark: String
+}
+
 /// Writes `MStandIn`: a copy of `M` that keeps only what can leave it.
 final class StandInWriter {
     let keeping: Keeping
@@ -105,11 +183,32 @@ final class StandInWriter {
     private(set) var removedIfs: [Site] = []
     private(set) var removedGuards: [Site] = []
     private(set) var removedHelpers: [String] = []
+    /// R4: the steps, actions and handlers that are not fair in the stand-in.
+    private(set) var unfair: [Unfair] = []
+    /// R4: fairness marks of the whole model that were taken away.
+    private(set) var removedFairness: [String] = []
+    /// R4: why each method lost behaviour, in the order found.
+    private var losses: [String: [String]] = [:]
+    /// The method being written.
+    private var current = ""
     /// Set when a choice (`try #oneOf`) was written into the current body.
     private var introducedChoice = false
+    /// R7: the steps written to hold a choice that a process body needs, with the site they replace.
+    private var choiceSteps: [(name: String, site: Site)] = []
+    /// R7: `let splitChoiceN = try await splitChoiceN()` lines to put before the statement being written.
+    private var hoists: [String] = []
 
     init(keeping: Keeping) {
         self.keeping = keeping
+    }
+
+    private func lose(_ reason: String) {
+        losses[current, default: []].append(reason)
+    }
+
+    private var isPublicAction: Bool {
+        guard model.methodRoles[current] == .action, let function = model.methods[current] else { return false }
+        return !function.modifiers.contains { $0.name.text == "private" || $0.name.text == "fileprivate" }
     }
 
     func write() throws(WallRefusal) -> StructDeclSyntax {
@@ -148,6 +247,7 @@ final class StandInWriter {
                     continue
                 }
                 introducedChoice = false
+                current = name
                 let statements = try block(body.statements, in: scope)
                 var result = function.with(\.body, body.with(\.statements, statements))
                 if introducedChoice && !function.isThrowing {
@@ -158,13 +258,112 @@ final class StandInWriter {
                 items.append(item)
             }
         }
-        return model.decl.with(\.memberBlock, model.decl.memberBlock.with(\.members, MemberBlockItemListSyntax(items)))
+        try markUnfair(&items)
+        var decl = model.decl
+        if !unfair.isEmpty, decl.attributes.has("Fair") {
+            removedFairness.append("@Fair on \(model.name) (the whole next step)")
+            decl.attributes = decl.attributes.removing("Fair")
+        }
+        return decl.with(\.memberBlock, decl.memberBlock.with(\.members, MemberBlockItemListSyntax(items)))
+    }
+
+    /// R4: a step, action or handler that lost a guard conjunct, a send or a call, or chooses over dropped state,
+    /// directly or in a method it calls, is not fair in the stand-in. A step gets `@Unfair` (a process step is fair by
+    /// default), an action loses `@Fair`, a `@Fairness` property that names one goes. A handler (a delivery, always
+    /// fair) and an action's delivery from the inbox cannot be marked: they are listed, and liveness that needs them is
+    /// not decided by pieces.
+    private func markUnfair(_ items: inout [MemberBlockItemSyntax]) throws(WallRefusal) {
+        var calls: [String: Set<String>] = [:]
+        for (name, function) in model.methods {
+            calls[name] = Set(function.body?.descendants(FunctionCallExprSyntax.self).compactMap(\.modelMethodName)
+                .filter { model.methods[$0] != nil } ?? [])
+        }
+        func reasons(of name: String) -> [String] {
+            var result: [String] = []
+            var seen: Set<String> = [name]
+            var work = [name]
+            while !work.isEmpty {
+                let next = work.removeFirst()
+                for reason in losses[next] ?? [] {
+                    result.append(next == name ? reason : reason + " (in `\(next)`)")
+                }
+                for callee in (calls[next] ?? []).sorted() where seen.insert(callee).inserted
+                    && model.methodRoles[callee] == .helper {
+                    work.append(callee)
+                }
+            }
+            return result
+        }
+        var unfairNames: Set<String> = []
+        for item in model.decl.memberBlock.members {
+            guard let function = item.decl.as(FunctionDeclSyntax.self), let role = model.methodRoles[function.name.text]
+            else { continue }
+            let name = function.name.text
+            let found = reasons(of: name)
+            guard !found.isEmpty else { continue }
+            switch role {
+            case .step:
+                let fair = function.attributes.has("Fair") ? "; @Fair removed" : ""
+                unfair.append(Unfair(name: name, reasons: found, mark: "@Unfair added" + fair))
+            case .action:
+                let mark = function.attributes.has("Fair") ? "@Fair removed; its delivery from the inbox stays fair"
+                    : "no fairness of its own; its delivery from the inbox stays fair"
+                unfair.append(Unfair(name: name, reasons: found, mark: mark))
+            case .handler:
+                unfair.append(Unfair(name: name, reasons: found, mark: "a delivery: always fair, cannot be marked"))
+            case .process:
+                throw refusal(function.name, "the process body itself " + found.joined(separator: "; ")
+                    + ", and a process body is no step that can be marked unfair (R4)")
+            case .helper:
+                continue
+            }
+            unfairNames.insert(name)
+        }
+        for entry in choiceSteps {
+            unfair.append(Unfair(name: entry.name, reasons: ["chooses over dropped state at \(entry.site.site) "
+                + "(R7: the process body's choice, as a step)"], mark: "written @Unfair"))
+            unfairNames.insert(entry.name)
+        }
+        guard !unfairNames.isEmpty else { return }
+        items = items.compactMap { item in
+            if let function = item.decl.as(FunctionDeclSyntax.self), unfairNames.contains(function.name.text) {
+                var attributes = function.attributes.removing("Fair")
+                if model.methodRoles[function.name.text] == .step && !attributes.has("Unfair") {
+                    attributes = attributes.adding("Unfair")
+                }
+                return item.with(\.decl, DeclSyntax(function.with(\.attributes, attributes)))
+            }
+            if let variable = item.decl.as(VariableDeclSyntax.self), variable.attributes.has("Fairness"),
+               let name = variable.bindings.first?.pattern.trimmedDescription {
+                let words = Set(variable.tokens(viewMode: .sourceAccurate).map(\.text))
+                if !words.isDisjoint(with: unfairNames) {
+                    removedFairness.append("@Fairness \(name)")
+                    return nil
+                }
+            }
+            return item
+        }
+        for entry in choiceSteps {
+            let text = """
+
+                /// R7: the choice at \(entry.site.site) (`\(entry.site.text)`) as a step: the gate refuses a branch on a
+                /// fresh choice in a process body.
+                @Unfair @Step private mutating func \(entry.name)() throws -> Bool {
+                    let choice = try #oneOf([true, false])
+                    return choice
+                }
+            """
+            if let decl = Parser.parse(source: text).statements.first?.item.as(FunctionDeclSyntax.self) {
+                items.append(MemberBlockItemSyntax(decl: DeclSyntax(decl)))
+            }
+        }
     }
 
     private func computed(_ variable: VariableDeclSyntax, name: String) throws(WallRefusal) -> VariableDeclSyntax {
         guard let scope = keeping.flow.scopes[name], var binding = variable.bindings.first,
               let accessor = binding.accessorBlock, case .getter(let items) = accessor.accessors else { return variable }
         introducedChoice = false
+        current = name
         binding.accessorBlock = accessor.with(\.accessors, .getter(try block(items, in: scope)))
         if introducedChoice {
             throw refusal(variable, "a choice cannot be written into a computed property")
@@ -180,8 +379,18 @@ final class StandInWriter {
 
     private func block(_ items: CodeBlockItemListSyntax, in scope: Scope) throws(WallRefusal) -> CodeBlockItemListSyntax {
         var result: [CodeBlockItemSyntax] = []
+        let outer = hoists
+        defer { hoists = outer }
         for item in items {
-            result.append(contentsOf: try statement(item, in: scope))
+            hoists = []
+            let written = try statement(item, in: scope)
+            let indent = item.leadingTrivia.indentation ?? ""
+            for line in hoists {
+                if let parsed = Parser.parse(source: line).statements.first {
+                    result.append(parsed.with(\.leadingTrivia, .newline + .spaces(indent.count)))
+                }
+            }
+            result.append(contentsOf: written)
         }
         return CodeBlockItemListSyntax(result)
     }
@@ -198,6 +407,9 @@ final class StandInWriter {
             if bound.contains(where: keeping.tainted.contains) {
                 if variable.hasEffects(in: model) {
                     throw refusal(variable, "this step's work is bound to a value that depends on state that never leaves")
+                }
+                if variable.descendants(MacroExpansionExprSyntax.self).contains(where: { ["oneOf", "choose"].contains($0.macroName.text) }) {
+                    lose("chooses over dropped state at \(model.file.site(variable)) (`\(variable.trimmedDescription)` removed)")
                 }
                 return []
             }
@@ -274,9 +486,7 @@ final class StandInWriter {
         }
         if core.macroName() == "when" {
             guard keeping.isTainted(core, in: scope) else { return [item] }
-            removedGuards.append(Site(site: model.file.site(item), text: item.trimmedDescription,
-                                      fields: keeping.origins(of: core, in: scope)))
-            return []
+            return try splitGuard(item, core, in: scope)
         }
         if let written = assignment(in: core) {
             if let root = keeping.flow.root(of: written.target, in: scope), !root.symbols.isDisjoint(with: keeping.tainted) {
@@ -288,7 +498,11 @@ final class StandInWriter {
         if let call = core.as(FunctionCallExprSyntax.self) {
             if let callee = call.calledExpression.as(MemberAccessExprSyntax.self), let base = callee.base {
                 if let role = base.as(DeclReferenceExprSyntax.self), role.baseName.text.hasPrefix("$") {
-                    if keeping.droppedMembers.contains(String(role.baseName.text.dropFirst())) { return [] }
+                    let member = String(role.baseName.text.dropFirst())
+                    if keeping.droppedMembers.contains(member) {
+                        lose("lost a send to \(member) at \(model.file.site(item))")
+                        return []
+                    }
                 } else if !base.isSelfReference, !base.isOutputs, let root = keeping.flow.root(of: base, in: scope),
                           !root.symbols.isDisjoint(with: keeping.tainted) {
                     return []
@@ -297,6 +511,7 @@ final class StandInWriter {
             if let name = call.modelMethodName, model.methods[name] != nil {
                 if keeping.tainted.contains(.returned(name)) && model.methodRoles[name] == .helper
                     && model.methods[name]?.isMutating == false {
+                    if call.isUnderTry { lose("lost the call `\(call.trimmedDescription)` at \(model.file.site(item))") }
                     return []
                 }
                 if keeping.isTainted(call.arguments, in: scope) {
@@ -307,6 +522,57 @@ final class StandInWriter {
         }
         if keeping.isTainted(core, in: scope) { throw refusal(item, "uses state that never leaves") }
         return [item]
+    }
+
+    /// R3: a guard that reads dropped state is split at its top-level `&&`; only the conjuncts that read dropped state
+    /// go. R1: a public action's guard never reads dropped state (Keeping keeps what it reads).
+    private func splitGuard(_ item: CodeBlockItemSyntax, _ core: ExprSyntax, in scope: Scope) throws(WallRefusal)
+        -> [CodeBlockItemSyntax] {
+        guard let macro = core.as(MacroExpansionExprSyntax.self), let condition = macro.arguments.first?.expression else {
+            throw refusal(item, "a `#when` without a condition")
+        }
+        if isPublicAction {
+            throw refusal(item, "a guard of a public action reads state the stand-in drops (R1 keeps it; generator bug)")
+        }
+        let conjuncts = topLevelConjuncts(condition)
+        let gone = conjuncts.filter { group in group.contains { keeping.isTainted($0, in: scope) } }
+        let kept = conjuncts.filter { group in !group.contains { keeping.isTainted($0, in: scope) } }
+        let goneText = gone.map(conjunctText).joined(separator: " && ")
+        removedGuards.append(Site(site: model.file.site(item), text: goneText,
+                                  fields: keeping.origins(of: condition, in: scope)))
+        lose("lost the guard conjunct `\(goneText)` at \(model.file.site(item))")
+        guard !kept.isEmpty else { return [] }
+        let start = condition.positionAfterSkippingLeadingTrivia.utf8Offset - item.position.utf8Offset
+        let end = condition.endPositionBeforeTrailingTrivia.utf8Offset - item.position.utf8Offset
+        let original = Array(item.description.utf8)
+        let text = String(decoding: original[..<start], as: UTF8.self) + kept.map(conjunctText).joined(separator: " && ")
+            + String(decoding: original[end...], as: UTF8.self)
+        guard let parsed = Parser.parse(source: text).statements.first else { return [] }
+        return [parsed.with(\.leadingTrivia, item.leadingTrivia)]
+    }
+
+    /// The top-level `&&` operands of a condition, each as its sequence elements; the whole condition when its top
+    /// level has an operator that binds looser than `&&` (`||`, `?:`, `=`).
+    private func topLevelConjuncts(_ condition: ExprSyntax) -> [[ExprSyntax]] {
+        guard let sequence = condition.as(SequenceExprSyntax.self) else { return [[condition]] }
+        let elements = Array(sequence.elements)
+        for element in elements {
+            if element.is(UnresolvedTernaryExprSyntax.self) || element.is(AssignmentExprSyntax.self) { return [[condition]] }
+            if let op = element.as(BinaryOperatorExprSyntax.self)?.operator.text, op == "||" { return [[condition]] }
+        }
+        var groups: [[ExprSyntax]] = [[]]
+        for element in elements {
+            if element.as(BinaryOperatorExprSyntax.self)?.operator.text == "&&" {
+                groups.append([])
+            } else {
+                groups[groups.count - 1].append(element)
+            }
+        }
+        return groups
+    }
+
+    private func conjunctText(_ group: [ExprSyntax]) -> String {
+        group.map(\.description).joined().trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Replaces each condition that reads dropped state by a free choice.
@@ -324,14 +590,26 @@ final class StandInWriter {
             first = first ?? element
             originals.append(element.condition.trimmedDescription)
             origins.append(contentsOf: keeping.origins(of: element.condition, in: scope).filter { !origins.contains($0) })
-            let choice = ConditionElementSyntax(condition: .expression(ExprSyntax("try #oneOf([true, false])")),
+            var choiceText = "try #oneOf([true, false])"
+            if model.methodRoles[current] == .process {
+                // R7: the gate refuses a branch on a fresh choice in a process body; the choice goes in a step.
+                let name = "splitChoice\(choiceSteps.count + 1)"
+                choiceSteps.append((name, Site(site: model.file.site(element), text: element.condition.trimmedDescription,
+                                               fields: [])))
+                hoists.append("let \(name) = try await \(name)()")
+                choiceText = name
+            }
+            let choice = ConditionElementSyntax(condition: .expression(ExprSyntax("\(raw: choiceText)")),
                                                 trailingComma: element.trailingComma)
             elements.append(choice.with(\.leadingTrivia, element.leadingTrivia).with(\.trailingTrivia, element.trailingTrivia))
         }
         guard let first else { return (conditions, nil) }
         let site = Site(site: model.file.site(first), text: originals.joined(separator: ", "), fields: origins)
         replaced.append(site)
-        introducedChoice = true
+        if model.methodRoles[current] != .process {
+            introducedChoice = true
+            lose("chooses over dropped state at \(site.site)")
+        }
         return (ConditionElementListSyntax(elements), Trivia(pieces: [.spaces(2), .lineComment("// \(site.site) \(site.text)")]))
     }
 
@@ -404,6 +682,10 @@ final class StandInWriter {
             return [item.replacingExpression(with: ExprSyntax(result))]
         }
         let site = model.file.site(switchExpr)
+        if model.methodRoles[current] == .process {
+            throw refusal(switchExpr.subject, "a process body switches over state that never leaves; the gate refuses a "
+                + "branch on a fresh choice in a process body and the generator moves only an `if` into a step (R7)")
+        }
         replaced.append(Site(site: site, text: "switch " + switchExpr.subject.trimmedDescription,
                              fields: keeping.origins(of: switchExpr.subject, in: scope)))
         let bodies = cases.map { entry in
@@ -412,6 +694,7 @@ final class StandInWriter {
         if bodies.count == 1 {
             return Array(bodies[0])
         }
+        lose("chooses over dropped state at \(site)")
         introducedChoice = true
         let indent = switchExpr.switchKeyword.leadingTrivia.indentation ?? item.leadingTrivia.indentation ?? ""
         var text = ""

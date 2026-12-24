@@ -4,6 +4,9 @@
 //   dropped onHand: never leaves in an output; tested at Deli.swift:77 -> free choice
 //   dropped vanCalled: never leaves in an output
 //   dropped van: its outputs only change dropped fields
+//   replaced Deli.swift:77 `onHand[item] > 0` -> free choice
+//   removed Deli.swift:80 `if onHand[item] == 0 && !vanCalled`: nothing left in it
+// split-gen: unfair accept because lost a send to van at Deli.swift:82; chooses over dropped state at Deli.swift:77 [no fairness of its own; its delivery from the inbox stays fair]
 import SwiftTLA
 import SwiftTLAMacros
 import SplitShared

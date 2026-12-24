@@ -187,6 +187,26 @@ extension AttributeListSyntax.Element {
 extension AttributeListSyntax {
     func has(_ name: String) -> Bool { attribute(name) != nil }
 
+    /// Without every attribute of that name; the first one left takes the leading trivia of the list.
+    func removing(_ name: String) -> AttributeListSyntax {
+        let trivia = first?.leadingTrivia ?? []
+        var kept = Array(filter { $0.attributeName != name })
+        if let head = kept.first, let index = kept.indices.first {
+            kept[index] = head.with(\.leadingTrivia, trivia)
+        }
+        return AttributeListSyntax(kept)
+    }
+
+    /// With `@name ` in front.
+    func adding(_ name: String) -> AttributeListSyntax {
+        let trivia = first?.leadingTrivia ?? []
+        let attribute = AttributeSyntax(attributeName: IdentifierTypeSyntax(name: .identifier(name)))
+            .with(\.leadingTrivia, trivia).with(\.trailingTrivia, .space)
+        var rest = Array(self)
+        if let head = rest.first { rest[0] = head.with(\.leadingTrivia, []) }
+        return AttributeListSyntax([.attribute(attribute)] + rest)
+    }
+
     func attribute(_ name: String) -> AttributeSyntax? {
         for element in self {
             if let attribute = element.as(AttributeSyntax.self), attribute.attributeName.trimmedDescription == name {
