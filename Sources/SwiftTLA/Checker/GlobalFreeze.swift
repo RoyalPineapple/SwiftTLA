@@ -8,8 +8,8 @@ public struct FreezeOnFirstHit<State>: Sendable {
         try self.init(selecting: fields, whenContaining: goal)
     }
 
-    /// The same selection over fields that are total maps.
-    public init(_ fields: [KeyPath<State, TotalMap<String, Int>>], whenContaining goal: Int) throws
+    /// The same selection over fields that are total maps, whatever their keys.
+    public init<Key: Hashable>(_ fields: [KeyPath<State, TotalMap<Key, Int>>], whenContaining goal: Int) throws
     where State: GeneratedModelFields {
         try self.init(selecting: fields, whenContaining: goal)
     }

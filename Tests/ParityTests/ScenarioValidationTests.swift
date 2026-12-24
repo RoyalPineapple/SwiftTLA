@@ -161,7 +161,7 @@ private let prefixChecks: [String: Set<String>] = [
     largeElevator: ["TypeInvariant", "SafetyInvariant"],
     "diagnostic-test-mc-reachability-graphdh": ["Termination", "Live"],
     "diagnostic-test-graphs-workers-graphdh": [
-        "__step_assert_initPost_0", "__step_assert_scsr_0", "__step_assert_trc_0", "Termination", "Live", "Refinement"
+        "__pcal_assert_0", "__pcal_assert_1", "Termination", "Live", "Refinement"
     ],
     "keyvaluestore-mckvssafetymedium": ["TypeInvariant", "TxLifecycle"],
     "keyvaluestore-mckvssafetylarge": ["TypeInvariant", "TxLifecycle"],

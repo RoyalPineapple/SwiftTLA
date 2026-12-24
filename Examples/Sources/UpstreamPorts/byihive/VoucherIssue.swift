@@ -115,6 +115,9 @@ package struct VoucherIssueModel {
         holderState[holder] = .aborted
     }
 
+    // Upstream's receive actions need a participant still `waiting` (VoucherIssue.tla:171), but VTPIssue sends
+    // Issue only once every participant has prepared. So `holding` and `issued` are unreachable, and VTPConsistent
+    // holds vacuously. This is upstream's own bug; the port keeps it so the state graph matches.
     @TLAName("HRcvIssueMsg") @Action mutating func holderReceivesIssue(@In(\Self.holders) holder: Participant) throws {
         // Upstream also restates the type of vState and vlcState here, which their Swift types already prove.
         try #when(holderState[holder] == .waiting)

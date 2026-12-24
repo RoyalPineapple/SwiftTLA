@@ -6,10 +6,16 @@ import SwiftTLAMacros
 
 @TLAName("MCConsensus") @TLAModel
 package struct PaxosInductiveConsensusModel {
-    @TLAName("Value") package let values: Set<String>
-    private(set) package var chosen: Set<String>
+    /// A value that may be chosen: upstream's strings, and the port's four-value check.
+    package enum Value: String, CaseIterable, Sendable {
+        case a, b, c
+        case red, green, blue, orange
+    }
 
-    init(values: Set<String>) {
+    @TLAName("Value") package let values: Set<Value>
+    private(set) package var chosen: Set<Value>
+
+    init(values: Set<Value>) {
         self.values = values
         chosen = #anyOf(Set.all(subsetsOf: values).filter { subset in subset.count <= 1 })
     }

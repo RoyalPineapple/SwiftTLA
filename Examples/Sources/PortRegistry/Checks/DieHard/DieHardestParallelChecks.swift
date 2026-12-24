@@ -6,7 +6,7 @@ package enum DieHardestParallelChecks {
     package typealias Run = PortCheck<DieHardestParallelModel.Machine>
 
     private static let ordinary = DieHardestParallelModel.Configuration(
-        capacities: [TotalMap(["j1": 9, "j2": 10]), TotalMap(["j1": 1, "j2": 3])], goal: 2, freeze: false)
+        capacities: [TotalMap([.j1: 9, .j2: 10]), TotalMap([.j1: 1, .j2: 3])], goal: 2, freeze: false)
 
     package static var nextParallel: Run {
         get throws {
@@ -20,7 +20,7 @@ package enum DieHardestParallelChecks {
     package static var nextParallelFreeze: Run {
         get throws {
             .init("NextParallelFreeze",
-                     configuration: .init(capacities: [TotalMap(["j1": 9, "j2": 10]), TotalMap(["j1": 1, "j2": 3])], goal: 2, freeze: true),
+                     configuration: .init(capacities: [TotalMap([.j1: 9, .j2: 10]), TotalMap([.j1: 1, .j2: 3])], goal: 2, freeze: true),
                      checking: [],
                      expectingViolations: [.NotSolved])
         }

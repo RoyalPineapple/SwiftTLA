@@ -6,11 +6,6 @@ import SwiftTLAMacros
 @Fair
 @TLAName("TestGraphs") @TLAModel
 package struct OrderedGraphChecker {
-    /// The PlusCal labels; each raw value is the upstream `pc` string.
-    package enum Label: String, CaseIterable, Sendable {
-        case scan = "init", finishScan = "initPost", dequeue = "scsr", visit = "each", trace = "trc", done = "Done"
-    }
-
     /// Upstream `state`: `null` before the first node, then the node being scanned or expanded.
     package enum Current: Hashable, Sendable {
         case null
@@ -29,12 +24,14 @@ package struct OrderedGraphChecker {
     package let witnesses: Set<[Int]>
     @TLAName("K") package let workers: Int
 
-    private(set) package var pc: Label = .scan
-    @TLAName("S") private(set) package var s: [Int]
-    @TLAName("C") private(set) package var c: Set<Int> = []
+    /// The unexplored nodes, in the order the checker dequeues them.
+    @TLAName("S") private(set) package var unexplored: [Int]
+    /// The nodes already explored.
+    @TLAName("C") private(set) package var explored: Set<Int> = []
     private(set) package var state: Current = .null
     private(set) package var successors: Set<Int> = []
-    private(set) package var i: Int = 1
+    /// The one-based position in `unexplored` of the next initial node to scan.
+    @TLAName("i") private(set) package var nextInitial: Int = 1
     private(set) package var counterexample: [Int] = []
     @TLAName("T") private(set) package var tree: [Edge] = []
     @TLAName("L") private(set) package var levels: [Int: Int] = [:]
@@ -45,101 +42,102 @@ package struct OrderedGraphChecker {
         self.graph = graph
         self.witnesses = witnesses
         self.workers = workers
-        s = #anyOf(Array.all(of: initials, counts: initials.count...initials.count).filter { permutation in
+        unexplored = #anyOf(Array.all(of: initials, counts: initials.count...initials.count).filter { permutation in
             initials.allSatisfy { node in permutation.contains(node) }
         })
     }
 
-    @TLAName("init") @Action mutating func scan() throws {
-        try #when(pc == .scan)
-        if i <= s.count {
-            let node = s[i - 1]
-            state = .node(node)
-            c.insert(node)
-            levels.updateValue(0, forKey: node)
-            i += 1
+    /// Upstream's PlusCal `ModelChecker`. A violation found while scanning the initial nodes, a deadlock, or a
+    /// violating successor each go to `trc`, which rebuilds the counterexample. An exhausted frontier is done.
+    @TLAName("ModelChecker") @Process
+    private static func modelChecker() async throws {
+        if try await scan() {
+            try await finishScan()
+            while true {
+                guard let deadlocked = try await dequeue() else { return }
+                if deadlocked { break }
+                if try await visit() { break }
+            }
+        }
+        try await trace()
+    }
+
+    /// Scans one initial node. Completes with `true` once every initial node is scanned, or `false` at a violation.
+    @TLAName("init") @Step private mutating func scan() -> Progress<Bool> {
+        guard nextInitial <= unexplored.count else { return .completed(true) }
+        let node = unexplored[nextInitial - 1]
+        state = .node(node)
+        explored.insert(node)
+        levels.updateValue(0, forKey: node)
+        nextInitial += 1
+        if violations.contains(node) {
+            counterexample = [node]
+            return .completed(false)
+        }
+        return .pending
+    }
+
+    @TLAName("initPost") @Step private mutating func finishScan() {
+        assert(explored == Set(unexplored))
+    }
+
+    /// Takes one of the first `K` unexplored nodes. Returns `nil` when none is left, and whether the node is a deadlock.
+    @TLAName("scsr") @Step private mutating func dequeue() throws -> Bool? {
+        if unexplored.isEmpty { return nil }
+        let limit = workers <= unexplored.count ? workers : unexplored.count
+        let position = try #oneOf(1...limit)
+        let index = position - 1
+        let node = unexplored[index]
+        let neighbors = graph[node - 1].subtracting([node])
+        state = .node(node)
+        unexplored.remove(at: index)
+        successors = neighbors.subtracting(explored)
+        if neighbors.isEmpty {
+            counterexample = [node]
+            return true
+        }
+        return false
+    }
+
+    /// Visits one successor of the dequeued node. Completes with `false` when none is left, or `true` at a violation.
+    @TLAName("each") @Step private mutating func visit() throws -> Progress<Bool> {
+        if successors.isEmpty { return .completed(false) }
+        let node = try #oneOf(successors)
+        // `scsr` stored the node whose successors these are.
+        switch state {
+        case .node(let parent):
+            successors.remove(node)
+            explored.insert(node)
+            unexplored.append(node)
+            tree.append(Edge(source: parent, target: node))
+            levels.updateValue(Self.level(of: parent, in: levels) + 1, forKey: node)
             if violations.contains(node) {
-                counterexample = [node]
-                pc = .trace
+                counterexample = [parent, node]
             }
-        } else {
-            pc = .finishScan
+        default: break
         }
+        if state != .null && violations.contains(node) { return .completed(true) }
+        return .pending
     }
 
-    @TLAName("initPost") @Action mutating func finishScan() throws {
-        try #when(pc == .finishScan)
-        assert(c == Set(s))
-        pc = .dequeue
-    }
-
-    @TLAName("scsr") @Action mutating func dequeue() throws {
-        try #when(pc == .dequeue)
-        if s.isEmpty {
-            assert(s.isEmpty)
-            pc = .done
-        } else {
-            let limit = workers <= s.count ? workers : s.count
-            let position = try #oneOf(1...limit)
-            let index = position - 1
-            let node = s[index]
-            let neighbors = graph[node - 1].subtracting([node])
-            state = .node(node)
-            s.remove(at: index)
-            successors = neighbors.subtracting(c)
-            if neighbors.isEmpty {
-                counterexample = [node]
-                pc = .trace
-            } else {
-                pc = .visit
-            }
-        }
-    }
-
-    @TLAName("each") @Action mutating func visit() throws {
-        try #when(pc == .visit)
-        if successors.isEmpty {
-            pc = .dequeue
-        } else {
-            let node = try #oneOf(successors)
-            // `scsr` stored the node whose successors these are.
-            switch state {
-            case .node(let parent):
-                successors.remove(node)
-                c.insert(node)
-                s.append(node)
-                tree.append(Edge(source: parent, target: node))
-                levels.updateValue(Self.level(of: parent, in: levels) + 1, forKey: node)
-                if violations.contains(node) {
-                    counterexample = [parent, node]
-                    pc = .trace
-                }
-            default: break
-            }
-        }
-    }
-
-    @TLAName("trc") @Action mutating func trace() throws {
-        try #when(pc == .trace)
+    @TLAName("trc") @Step private mutating func trace() -> Progress<Void> {
         if initials.contains(counterexample[0]) {
             assert(!counterexample.isEmpty)
-            pc = .done
-        } else {
-            let incoming = tree.filter { edge in edge.target == counterexample[0] }
-            counterexample = [incoming[0].source] + counterexample
+            return .completed()
         }
+        let incoming = tree.filter { edge in edge.target == counterexample[0] }
+        counterexample = [incoming[0].source] + counterexample
+        return .pending
     }
 
-    @TLAName("Terminating") @Action mutating func stop() throws { try #when(pc == .done) }
-
-    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(pc == .done) }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
 
     @TLAName("Live") @Temporal var live: TemporalProperty {
         .conditional(!violations.isEmpty, then: .eventuallyAlways(witnesses.contains(counterexample)
             && (workers != 1 || witnesses.allSatisfy { path in counterexample.count <= path.count })), else: .always(true))
     }
 
-    var frontier: Set<Int> { Set(s) }
+    var frontier: Set<Int> { Set(unexplored) }
 
     /// `L[node]` for a node of `C`. `L` gains a key when `C` gains the node, so its keys are `C` and grow during
     /// a run. Every visited node has a level.
@@ -148,7 +146,7 @@ package struct OrderedGraphChecker {
     }
 
     var startsAtLevelZero: Bool {
-        pc == .scan || pc == .finishScan || (pc == .dequeue && successors.isEmpty && c == frontier)
+        position == .scan || position == .finishScan || (position == .dequeue && successors.isEmpty && explored == frontier)
     }
 
     /// The successors still to visit, with the node that found them. `successors` is empty until `scsr` stores a node.
@@ -172,7 +170,7 @@ package struct OrderedGraphChecker {
     @TLAName("Refinement") @Refinement
     var abstract: AbstractGraphChecker {
         AbstractGraphChecker(
-            initials: initials, violations: violations, graph: graph, s: SwiftTLA.formalProjection(frontier), c: c,
+            initials: initials, violations: violations, graph: graph, s: SwiftTLA.formalProjection(frontier), c: explored,
             successors: SwiftTLA.formalProjection(pending), done: SwiftTLA.formalProjection(!counterexample.isEmpty),
             tree: SwiftTLA.formalProjection(predecessors), counterexample: counterexample, levels: levels
         )

@@ -32,9 +32,10 @@ struct DieHardestParallelCorpusCheckingTests {
         let scenario = try #require(DieHardestParallelChecks.scenarios.map(\.request).first { $0.name == name })
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.initialStates.count == 1)
-        func next(_ contents: [String: Int], capacities: [String: Int]) -> Set<[String: Int]> {
+        func next(_ contents: [DieHardestParallelModel.Jug: Int], capacities: [DieHardestParallelModel.Jug: Int])
+            -> Set<[DieHardestParallelModel.Jug: Int]> {
             if freeze && contents.values.contains(2) { return [contents] }
-            var result: Set<[String: Int]> = []
+            var result: Set<[DieHardestParallelModel.Jug: Int]> = []
             for j in capacities.keys {
                 var filled = contents
                 filled[j] = capacities[j]
@@ -55,11 +56,11 @@ struct DieHardestParallelCorpusCheckingTests {
         for (source, transitions) in graph.transitions {
             let state = source.state
             #expect(state.s1 == 0 && state.s2 == 0)
-            func entries(_ map: TotalMap<String, Int>) -> [String: Int] {
+            func entries(_ map: TotalMap<DieHardestParallelModel.Jug, Int>) -> [DieHardestParallelModel.Jug: Int] {
                 Dictionary(uniqueKeysWithValues: map.keys.map { ($0, map[$0]) })
             }
-            let expected = Set(next(entries(state.c1), capacities: ["j1": 9, "j2": 10]).flatMap { first in
-                next(entries(state.c2), capacities: ["j1": 1, "j2": 3]).map { second in
+            let expected = Set(next(entries(state.c1), capacities: [.j1: 9, .j2: 10]).flatMap { first in
+                next(entries(state.c2), capacities: [.j1: 1, .j2: 3]).map { second in
                     DieHardestParallelModel.Machine.State(c1: TotalMap(first), c2: TotalMap(second), s1: 0, s2: 0)
                 }
             })
