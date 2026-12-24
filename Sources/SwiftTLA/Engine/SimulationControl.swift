@@ -783,7 +783,7 @@ struct SimulationControl {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -980,14 +980,14 @@ struct SimulationControl {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rawSuccessorSeen")!, value: SwiftTLA.TLAValue.bool(state.rawSuccessorSeen)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedRawSinceLastStep")!, value: SwiftTLA.TLAValue.bool(state.observedRawSinceLastStep))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1957,6 +1957,14 @@ struct SimulationControl {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: SimulationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_raw_16) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_violation_17) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_hasEligible_18)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -2471,8 +2479,8 @@ struct SimulationControl {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2732,6 +2740,9 @@ struct SimulationControl {
                 return true
             }
             if case .inspectAction(let _0, let _1, let _2) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`inspectAction`(raw: _0, violation: _1, hasEligible: _2))
                 return true
             }
@@ -3383,7 +3394,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("dd9803a407234d6ffb978b99311cab7f176d41e1c19149c3b94175f132c7590e", _build, [])
+        return ("8b9c49b0ce0baa8388474daac9d9f39c5ad49ff6086b1b4b240a7350f95e1ddd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

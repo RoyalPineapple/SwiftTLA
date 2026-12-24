@@ -10,7 +10,7 @@ extension Gate {
         let modifiers = method.modifiers.map(\.name.tokenKind)
         return modifiers.contains(.keyword(.private)) && !modifiers.contains(.keyword(.static)) && !modifiers.contains(.keyword(.class))
             && method.signature.returnClause == nil && method.signature.effectSpecifiers?.asyncSpecifier == nil
-            && method.signature.effectSpecifiers?.throwsClause?.type == nil
+            && (method.signature.effectSpecifiers?.throwsClause.map(Gate.throwsRefusal) ?? true)
             && method.genericParameterClause == nil && method.genericWhereClause == nil
             && method.attributes.isEmpty && method.body != nil
             && !method.signature.parameterClause.parameters.contains { parameter in
@@ -38,8 +38,8 @@ struct MutatingHelper {
             if let async = effects.asyncSpecifier {
                 throw expressions.refuse(async, "A helper runs inside its step's turn, so it is not `async`.")
             }
-            if let thrown = effects.throwsClause?.type {
-                throw expressions.refuse(thrown, "A helper says no with `try #when`: write `throws` without an error type.")
+            if let clause = effects.throwsClause, let thrown = clause.type, !Gate.throwsRefusal(clause) {
+                throw expressions.refuse(thrown, "A helper says no with `try #when`: write `throws(Refusal)`.")
             }
         }
         guard Gate.runsAsStatement(function), let code = function.body else {

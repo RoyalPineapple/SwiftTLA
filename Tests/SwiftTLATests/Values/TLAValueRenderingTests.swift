@@ -4,6 +4,21 @@ import TLAPlusSyntax
 @testable import SwiftTLACompiler
 
 struct TLAValueRenderingTests {
+    /// Apps print values without the TLA+ syntax library; reports and export build syntax trees. Both must spell a
+    /// value the same, so compare them on many generated values, including the awkward ones.
+    @Test("The plain spelling of a value matches its TLA+ syntax tree")
+    func plainSpellingMatchesSyntax() throws {
+        var generator = SpellingValues(seed: 0x5EED)
+        var compared = 0
+        for _ in 0..<4_000 {
+            let value = generator.value(depth: 3)
+            guard let form = try? value._tlaForm() else { continue }
+            #expect(value.description == form.description, "\(String(reflecting: value))")
+            compared += 1
+        }
+        #expect(compared > 3_000)
+    }
+
     @Test("Structured values retain tuple order, lexical set order and ordered record fields")
     func nestedValue() throws {
         let value = TLAValue.tuple([
@@ -105,5 +120,43 @@ struct TLAValueRenderingTests {
         let negativeKey = TLAValue.function([.int(-1): .int(2), .int(0): .int(3)])
         #expect(negativeKey.expressionSyntax?.is(FunctionConstructorExprSyntax.self) == true)
         #expect(negativeKey.description == #"[__tla_fn_0 \in {-1, 0} |-> CASE (__tla_fn_0 = -1) -> 2 [] (__tla_fn_0 = 0) -> 3]"#)
+    }
+}
+
+/// Values for comparing spellings: deterministic, small, and heavy on the cases a printer gets wrong.
+private struct SpellingValues {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+
+    mutating func next(_ bound: Int) -> Int {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return Int((z ^ (z >> 31)) % UInt64(bound))
+    }
+
+    static let integers = [0, 1, -1, 7, -42, 1_000_000_000, -1_000_000_000, 1_000_000_001, -1_000_000_001,
+                           3_000_000_007, -3_000_000_007, Int.max, Int.min, 2_000_000_000_000_000_000]
+    static let strings = ["", "a", "say \"hi\"", "back\\slash", "line\nbreak", "tab\tcr\r", "feed\u{0C}", "caf\u{E9}",
+                          "bell\u{07}", "__SwiftTLA_UTF8_V1__41", "__tla_fn_0", "{x}", "[] ->"]
+    static let names = ["a", "z", "x1", "Symbol", "__tla_fn_0", "__tla_fn_1", "M!x", "bad name", "TRUE", "1a", ""]
+
+    mutating func value(depth: Int) -> TLAValue {
+        let kind = next(depth > 0 ? 8 : 4)
+        switch kind {
+        case 0: return .int(Self.integers[next(Self.integers.count)])
+        case 1: return .bool(next(2) == 0)
+        case 2: return .string(Self.strings[next(Self.strings.count)])
+        case 3: return .constant(Self.names[next(Self.names.count)])
+        case 4: return .set(Set((0..<next(4)).map { _ in value(depth: depth - 1) }))
+        case 5: return .tuple((0..<next(4)).map { _ in value(depth: depth - 1) })
+        case 6: return .record(TLARecord((0..<next(4)).map { _ in .init(Self.names[next(Self.names.count)], value(depth: depth - 1)) }))
+        default:
+            var mapping: [TLAValue: TLAValue] = [:]
+            let constant = next(3) == 0 ? value(depth: depth - 1) : nil
+            for _ in 0..<next(4) { mapping[value(depth: depth - 1)] = constant ?? value(depth: depth - 1) }
+            return .function(mapping)
+        }
     }
 }

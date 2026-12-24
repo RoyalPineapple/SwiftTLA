@@ -395,7 +395,7 @@ package struct LiveExecution {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -500,14 +500,14 @@ package struct LiveExecution {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failed")!, value: SwiftTLA.TLAValue.bool(state.failed)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "everStopped")!, value: SwiftTLA.TLAValue.bool(state.everStopped))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -893,6 +893,14 @@ package struct LiveExecution {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .begin(inDomain: let _inDomain_2) = _input {
+                return _model._swiftTLADomain_begin_0(contains: _inDomain_2)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1183,8 +1191,8 @@ package struct LiveExecution {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1345,6 +1353,9 @@ package struct LiveExecution {
         public static func _heldApply(_ _input: Action, on _model: inout LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .begin(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`begin`(inDomain: _0))
                 return true
             }
@@ -1642,7 +1653,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("0fc3165545563e042829cfaf0f2306a182bc0459e1291bde2a214c5000d2508c", _build, [])
+        return ("1f70e4d54d0183c86dd91b566004d561529fddd106cab991e2b19678504bc2d6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

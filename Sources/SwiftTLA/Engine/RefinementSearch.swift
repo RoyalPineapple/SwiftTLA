@@ -654,7 +654,7 @@ package struct RefinementSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -834,14 +834,14 @@ package struct RefinementSearch {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rejectedCondition")!, value: SwiftTLA._nativeFormalInt(state.rejectedCondition)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "behaviorAnswer")!, value: SwiftTLA._nativeFormalInt(state.behaviorAnswer))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1415,6 +1415,20 @@ package struct RefinementSearch {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .answerTransition(allowed: let _allowed_22) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_allowed_22)
+            }
+            if case .answerFairness(holds: let _holds_30) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_holds_30)
+            }
+            if case .answerFairBehavior(exists: let _exists_39) = _input {
+                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_exists_39)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1817,8 +1831,8 @@ package struct RefinementSearch {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2059,14 +2073,23 @@ package struct RefinementSearch {
                 return true
             }
             if case .answerTransition(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answerTransition`(allowed: _0))
                 return true
             }
             if case .answerFairness(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answerFairness`(holds: _0))
                 return true
             }
             if case .answerFairBehavior(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answerFairBehavior`(exists: _0))
                 return true
             }
@@ -2560,7 +2583,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("24d375a845974d01006533bcf9f1b49e39efeb6d3c47a5317d9ce77ca42b1738", _build, [])
+        return ("2924462e7c6979b4a5e75f3c3de32a3965e1758aaa5641e412095a0b953ceb76", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

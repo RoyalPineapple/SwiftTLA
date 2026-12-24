@@ -72,7 +72,8 @@ public protocol StateMachine: Sendable {
     static var reachabilityProperties: [Property] { get }
     static var refinementProperties: [Property] { get }
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property]
-    func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>) throws -> [Property: RefinementFailure<Snapshot, Action>]
+    /// Hands each selected refinement claim to `visitor`, which checks it.
+    func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws
     func successors() throws -> [(action: Action, machine: Self)]
     /// Finds a successor of an application action by its complete execution snapshot.
     func successor(for action: Action, matching target: Snapshot) throws -> Self?
@@ -120,18 +121,9 @@ public protocol StateMachine: Sendable {
     static var _formalFairnessGroupNames: [String] { get }
     @_documentation(visibility: internal)
     func _fairnessGroupConditions(_ group: Int) throws -> [MachineFairnessCondition<Snapshot, Action>]
-    /// The search in which the view at `view` decides when two states are the same.
+    /// Hands the view at `view` to `visitor`: what makes two states the same under it, and how to show that value.
     @_documentation(visibility: internal)
-    static func _search(
-        view: Int, initialOutcomes: InitialEvaluationOutcomes<Self>, maximumStates: Int,
-        checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Snapshot, Action>],
-        emit: (MachineValidationEvent<Self>) throws -> Void) throws -> MachineValidationSummary<Property>
-    @_documentation(visibility: internal)
-    static func _capture(
-        view: Int, initialMachines: [Self], maximumStates: Int, checking: ModelChecks<Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool, fairness: [MachineFairnessCondition<Snapshot, Action>],
-        observe: (MachineValidationObservation<Self>) throws -> Void) throws -> MachineValidationSummary<Property>
+    static func _visitView(_ view: Int, _ visitor: some _ViewVisitor<Self>) throws
     /// The view's value at `snapshot`, as the TLA+ export writes it.
     @_documentation(visibility: internal)
     func _viewProjection(_ view: Int, of snapshot: Snapshot, atLevel level: Int) throws -> TLAStateProjection
@@ -139,6 +131,24 @@ public protocol StateMachine: Sendable {
     /// configuration.
     @_documentation(visibility: internal)
     func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property>
+}
+
+/// Takes a model's `@StateView`. The model reads the view's value from a state; the checker decides what to do with it.
+public protocol _ViewVisitor<Machine>: AnyObject {
+    associatedtype Machine: StateMachine
+    /// `identity` gives the view's value of a state at a checking level; equal values are the same state. `project`
+    /// writes a value as TLA+.
+    func visit<Identity: Hashable & Sendable>(identity: (Machine, Int) throws -> Identity,
+                                              project: (Identity) throws -> ValidationCaptureIdentity) throws
+}
+
+/// Takes a model's refinement claims one at a time. The model names the abstract machine, its starts and the mapping;
+/// the checker decides what holds.
+public protocol _RefinementVisitor<Machine>: AnyObject {
+    associatedtype Machine: StateMachine
+    func visit<Abstract: StateMachine>(_ property: Machine.Property, initialMachines: [Abstract],
+                                       abstractBehavior: ModelBehavior,
+                                       mapping: (Machine.Snapshot) throws -> Abstract) throws
 }
 
 extension StateMachine {
@@ -197,18 +207,7 @@ extension StateMachine {
         throw ExplorationError.configurationMismatch
     }
     @_documentation(visibility: internal)
-    public static func _search(
-        view: Int, initialOutcomes: InitialEvaluationOutcomes<Self>, maximumStates: Int,
-        checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Snapshot, Action>],
-        emit: (MachineValidationEvent<Self>) throws -> Void) throws -> MachineValidationSummary<Property> {
-        throw ExplorationError.configurationMismatch
-    }
-    @_documentation(visibility: internal)
-    public static func _capture(
-        view: Int, initialMachines: [Self], maximumStates: Int, checking: ModelChecks<Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool, fairness: [MachineFairnessCondition<Snapshot, Action>],
-        observe: (MachineValidationObservation<Self>) throws -> Void) throws -> MachineValidationSummary<Property> {
+    public static func _visitView(_ view: Int, _ visitor: some _ViewVisitor<Self>) throws {
         throw ExplorationError.configurationMismatch
     }
     @_documentation(visibility: internal)
@@ -299,11 +298,13 @@ extension GeneratedModelMachine {
 
 /// A generated machine whose model declares public-action expectations (`Expect`).
 @_documentation(visibility: internal)
-public protocol _PublicActionChecking: GeneratedModelMachine where State: Sendable {
-    static func _formalInteractions(_ interactions: [PublicActionExpectation<State, Action>]) throws
-        -> [FormalPublicActionContract]
-    static func _checkInteractions(_ interactions: [PublicActionExpectation<State, Action>],
-                                   configuration: Configuration) throws -> [PublicActionResult]
+public protocol _PublicActionChecking: PublicDispatchMachine where State: Sendable & Equatable {
+    /// The model's public state as TLA+ values, for the expectation's formal contract.
+    static func _interactionProjection(_ state: State) throws -> TLAStateProjection
+    /// The action as a TLA+ call, for the expectation's formal contract.
+    static func _interactionCall(for action: Action) throws -> FormalActionCall
+    /// A machine that starts at `state`, which the checker sends the expected action to.
+    static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self
 }
 
 /// A member needs only the legal starts for its configuration. Composed
@@ -1304,6 +1305,34 @@ extension ReachabilityGraph {
         case .noFairBehavior: throw ExplorationError.refinementUnavailable(.noFairBehavior)
         case .satisfied: return nil
         case .pending: throw ExplorationError.configurationMismatch
+        }
+    }
+}
+
+extension StateMachine {
+    /// Checks each refinement claim the model makes against `graph`, which holds the model's reachable states.
+    public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases))
+        throws -> [Property: RefinementFailure<Snapshot, Action>] {
+        let refinements = GraphRefinements(graph)
+        try _visitRefinements(checking: checking, refinements)
+        graph = refinements.graph
+        return refinements.failures
+    }
+}
+
+/// Checks each refinement claim a model hands over against this graph.
+private final class GraphRefinements<Machine: StateMachine>: _RefinementVisitor {
+    var graph: ReachabilityGraph<Machine>
+    var failures: [Machine.Property: RefinementFailure<Machine.Snapshot, Machine.Action>] = [:]
+
+    init(_ graph: ReachabilityGraph<Machine>) { self.graph = graph }
+
+    func visit<Abstract: StateMachine>(_ property: Machine.Property, initialMachines: [Abstract],
+                                       abstractBehavior: ModelBehavior,
+                                       mapping: (Machine.Snapshot) throws -> Abstract) throws {
+        if let failure = try graph._checkRefinement(property, initialMachines: initialMachines,
+                                                     abstractBehavior: abstractBehavior, mapping: mapping) {
+            failures[property] = failure
         }
     }
 }

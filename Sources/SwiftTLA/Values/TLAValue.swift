@@ -1,6 +1,4 @@
 import SwiftTLAFormalStrings
-import TLAPlusSyntax
-import TLAPlusSyntaxBuilder
 
 @usableFromInline
 package enum FormalStringIdentity {
@@ -112,11 +110,11 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
 
     /// The TLA+ spelling, or for a value TLA+ cannot spell (a model value whose name is not
     /// a TLA+ name, a record with repeated fields) a readable approximation of one.
-    public var description: String { (try? _tlaForm().description) ?? displayText }
+    public var description: String { _spelling() ?? displayText }
 
     private var displayText: String {
         switch self {
-        case .int, .bool, .string: (try? _tlaForm().description) ?? ""
+        case .int, .bool, .string: _spelling() ?? ""
         case .constant(let name): name
         case .set(let values): "{\(values.map(\.description).sorted().joined(separator: ", "))}"
         case .tuple(let values): "<<\(values.map(\.description).joined(separator: ", "))>>"
@@ -126,76 +124,100 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    /// Literal syntax using the value's names as supplied. The caller resolves model-value symbols before rendering.
-    package var expressionSyntax: TLAPlusSyntax.ExprSyntax? { try? _tlaForm().expression }
-
-    package func _tlaForm(_ depth: Int = 0) throws -> TLAExpressionSource {
+    /// The TLA+ spelling of a value TLA+ can spell, written without the TLA+ syntax library so apps don't link it.
+    /// `Formal/TLAValue+Syntax.swift` builds the same text as a syntax tree; a test keeps the two equal.
+    private func _spelling(_ depth: Int = 0) -> String? {
         switch self {
-        case .int(let n): return .syntax(Self.integerSyntax(n))
-        case .bool(let b): return .syntax(.boolean(b))
-        case .string(let value): return .syntax(Self.stringSyntax(value))
+        case .int(let n): return Self._integerSpelling(n)
+        case .bool(let b): return b ? "TRUE" : "FALSE"
+        case .string(let value): return Self._stringSpelling(value)
         case .set(let values):
-            return try .orderedSet(values.map { try $0._tlaForm(depth) })
-        case .tuple(let values): return try .tuple(values.map { try $0._tlaForm(depth) })
-        case .record(let record): return try Self._recordForm(record, depth: depth)
-        case .function(let mapping): return try Self._functionForm(mapping, depth: depth)
-        case .constant(let name): return try .reference(name)
+            var parts: [String] = []
+            parts.reserveCapacity(values.count)
+            for value in values {
+                guard let part = value._spelling(depth) else { return nil }
+                parts.append(part)
+            }
+            parts.sort { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+            return "{" + parts.joined(separator: ", ") + "}"
+        case .tuple(let values):
+            var parts: [String] = []
+            parts.reserveCapacity(values.count)
+            for value in values {
+                guard let part = value._spelling(depth) else { return nil }
+                parts.append(part)
+            }
+            return "<<" + parts.joined(separator: ", ") + ">>"
+        case .record(let record): return Self._recordSpelling(record, depth: depth)
+        case .function(let mapping): return Self._functionSpelling(mapping, depth: depth)
+        case .constant(let name):
+            let isName = name.split(separator: "!", omittingEmptySubsequences: false)
+                .allSatisfy { DeclarationNames.isTLADeclarationName(String($0)) }
+            return isName ? name : nil
         }
     }
 
-    private static func _recordForm(_ record: TLARecord, depth: Int) throws -> TLAExpressionSource {
+    private static func _recordSpelling(_ record: TLARecord, depth: Int) -> String? {
         let names = record.fields.map(\.name)
-        let values = try record.fields.map { try $0.value._tlaForm(depth).expression }
-        if let literal = TLAExpressionSource.record(.literal, names: names, values: values) {
-            return .syntax(literal)
+        if !names.isEmpty, names.allSatisfy(DeclarationNames.isTLARecordFieldName) {
+            var parts: [String] = []
+            for field in record.fields {
+                guard let value = field.value._spelling(depth) else { return nil }
+                parts.append("\(field.name) |-> \(value)")
+            }
+            return "[" + parts.joined(separator: ", ") + "]"
         }
-        guard Set(names).count == names.count else {
-            throw TLASyntaxAssemblyError(spelling: "[\(names.joined(separator: ", "))]")
-        }
-        let entries = record.fields.map { (Self.string($0.name), $0.value) }
-        return try _functionForm(Dictionary(uniqueKeysWithValues: entries), depth: depth)
+        guard Set(names).count == names.count else { return nil }
+        return _functionSpelling(Dictionary(uniqueKeysWithValues: record.fields.map { (Self.string($0.name), $0.value) }),
+                                 depth: depth)
     }
 
-    private static func _functionForm(_ mapping: [Self: Self], depth: Int) throws -> TLAExpressionSource {
-        let entries = try mapping.sorted { $0.key < $1.key }.map {
-            (key: try $0.key._tlaForm(depth + 1), value: try $0.value._tlaForm(depth + 1))
+    private static func _functionSpelling(_ mapping: [Self: Self], depth: Int) -> String? {
+        var entries: [(key: String, value: String)] = []
+        entries.reserveCapacity(mapping.count)
+        for (key, value) in mapping.sorted(by: { $0.key < $1.key }) {
+            guard let key = key._spelling(depth + 1), let value = value._spelling(depth + 1) else { return nil }
+            entries.append((key, value))
         }
         var name = "__tla_fn_\(depth)"
-        while entries.contains(where: { $0.key.containsBinderSpelling(name) || $0.value.containsBinderSpelling(name) }) { name += "_" }
-        let constantValue = Set(mapping.values).count == 1
-        var template: TLASourceTemplate = "[\(raw: name) \\in "
-        template.append(.list(entries.map(\.key), open: "{", separator: ", ", close: "}"))
-        template.append(" |-> ")
+        while entries.contains(where: { $0.key.contains(name) || $0.value.contains(name) }) { name += "_" }
+        var text = "[\(name) \\in {" + entries.map(\.key).joined(separator: ", ") + "} |-> "
         if entries.isEmpty {
-            template.append("TRUE")
-        } else if constantValue {
-            template.append(entries[0].value)
+            text += "TRUE"
+        } else if Set(mapping.values).count == 1 {
+            text += entries[0].value
         } else {
-            template.append("CASE ")
+            text += "CASE "
             for (index, entry) in entries.enumerated() {
-                template.append(index == 0 ? "(\(name) = " : " [] (\(name) = ")
-                template.append(entry.key)
-                template.append(") -> ")
-                template.append(entry.value)
+                text += (index == 0 ? "(" : " [] (") + "\(name) = \(entry.key)) -> \(entry.value)"
             }
         }
-        template.append("]")
-        return try .assembled(template)
+        return text + "]"
     }
 
-    package static func integerSyntax(_ value: Int) -> ExprSyntax {
+    private static func _integerSpelling(_ value: Int) -> String {
         // TLC parses only 32-bit natural literals; split larger values into small operands.
         let radix = 1_000_000_000
-        if (-radix...radix).contains(value) { return .integer(value) }
-        let quotient = integerSyntax(value / radix)
+        if (-radix...radix).contains(value) { return String(value) }
         let remainder = value % radix
         // Multiplication binds before unary minus in the spelling "-q * radix".
-        let sign = remainder < 0 ? "-" : "+"
-        return ExprSyntax.parsed("(\(quotient) * \(radix) \(sign) \(remainder.magnitude))")!
+        return "(\(_integerSpelling(value / radix)) * \(radix) \(remainder < 0 ? "-" : "+") \(remainder.magnitude))"
     }
 
-    package static func stringSyntax(_ value: String) -> ExprSyntax {
-        ExprSyntax(StringLiteralExprSyntax(content: FormalStringEncoding.encode(value)))
+    private static func _stringSpelling(_ value: String) -> String {
+        var result = "\""
+        for scalar in FormalStringEncoding.encode(value).unicodeScalars {
+            switch scalar {
+            case "\"": result += "\\\""
+            case "\\": result += "\\\\"
+            case "\n": result += "\\n"
+            case "\r": result += "\\r"
+            case "\t": result += "\\t"
+            case "\u{0C}": result += "\\f"
+            default: result.unicodeScalars.append(scalar)
+            }
+        }
+        return result + "\""
     }
 }
 

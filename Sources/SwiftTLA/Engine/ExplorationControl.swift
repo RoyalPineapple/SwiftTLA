@@ -32,9 +32,7 @@
 /// - If every admitted state has been expanded, `exhaust` or `exhaustAfterFailure` produces the terminal result.
 ///
 /// A violation, a reachability finding, or an evaluation failure can stop the run early. Admission stops at the budget, and a search with no initial states cannot start expansion.
-/// The driver reports the appropriate observation to the model. No step refuses: a holder calls them from inside its own
-/// steps, where nothing may refuse after a write. A call out of order breaks the invariants below, and the holder's check
-/// (`Explore`, `MachineValidation`'s driver) catches it there.
+/// The driver reports the appropriate observation to the model. The action guards reject a transition out of order.
 ///
 /// ## What the invariants check
 ///
@@ -159,125 +157,118 @@ struct ExplorationControl {
     private(set) var visiting: Bool = false
     /// An evaluation failure was recorded and the run went on. It decides how an exhausted run ends.
     private(set) var failureRecorded: Bool = false
-    /// A violation at an arrival waits while the rest of its level is checked for a stop.
-    private(set) var violationHeld: Bool = false
 
     static func hasRoom(discovered: Int, budget: Int) -> Bool { discovered < budget }
 
     var positiveBudget: Bool { budget > 0 }
 
-    mutating func admitInitial() {
+    mutating func admitInitial() throws {
+        try SwiftTLA._when(phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget), "phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget) does not hold")
         discovered += 1
     }
 
-    mutating func initialOverBudget() {
+    mutating func initialOverBudget() throws {
+        try SwiftTLA._when(phase == .admitting && discovered == budget, "phase == .admitting && discovered == budget does not hold")
         phase = .done
         outcome = .stateLimit
     }
 
-    mutating func initialViolation() {
+    mutating func initialViolation() throws {
+        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
         phase = .done
         outcome = .violation
     }
 
-    mutating func initialReachability() {
+    mutating func initialReachability() throws {
+        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
         phase = .done
         outcome = .reachability
     }
 
-    mutating func initialEvaluationFailure() {
+    mutating func initialEvaluationFailure() throws {
+        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
         phase = .done
         outcome = .evaluationFailure
     }
 
-    mutating func finishAdmission() {
+    mutating func finishAdmission() throws {
+        try SwiftTLA._when(phase == .admitting && discovered > 0, "phase == .admitting && discovered > 0 does not hold")
         phase = .expanding
     }
 
-    mutating func noInitialStates() {
+    mutating func noInitialStates() throws {
+        try SwiftTLA._when(phase == .admitting && discovered == 0, "phase == .admitting && discovered == 0 does not hold")
         phase = .done
         outcome = .noInitialStates
     }
 
-    mutating func startLayer() {
+    mutating func startLayer() throws {
+        try SwiftTLA._when(phase == .expanding && !visiting
+                    && head == layerEnd && head < discovered, "phase == .expanding && !visiting && head == layerEnd && head < discovered does not hold")
         level += 1
         layerStart = head
         layerEnd = discovered
     }
 
-    mutating func takeSource() {
+    mutating func takeSource() throws {
+        try SwiftTLA._when(phase == .expanding && !visiting && head < layerEnd, "phase == .expanding && !visiting && head < layerEnd does not hold")
         head += 1
         visiting = true
     }
 
-    mutating func discoverSuccessor() {
+    mutating func discoverSuccessor() throws {
+        try SwiftTLA._when(phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget), "phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget) does not hold")
         discovered += 1
     }
 
-    mutating func successorOverBudget() {
+    mutating func successorOverBudget() throws {
+        try SwiftTLA._when(phase == .expanding && visiting && discovered == budget, "phase == .expanding && visiting && discovered == budget does not hold")
         phase = .done
         outcome = .stateLimit
         visiting = false
     }
 
-    mutating func successorViolation() {
+    mutating func successorViolation() throws {
+        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
         phase = .done
         outcome = .violation
         visiting = false
     }
 
-    /// A successor broke a claim. A violation at an arrival has one more move than a stop at a source of the same
-    /// level, so when the check asks for the shorter finding and sources of the level remain, the violation waits
-    /// and the next source is taken to be checked for a stop.
-    mutating func arrivalViolation(@In([false, true]) lookForShorterStop: Bool) {
-        if lookForShorterStop && head < layerEnd {
-            violationHeld = true
-            head += 1
-        } else {
-            phase = .done
-            outcome = .violation
-            visiting = false
-        }
-    }
-
-    /// The source checked while a violation waits does not stop. The next source of the level is taken, or, when
-    /// none remains, the violation is the finding.
-    mutating func noStop() {
-        if head < layerEnd {
-            head += 1
-        } else {
-            phase = .done
-            outcome = .violation
-            visiting = false
-        }
-    }
-
-    mutating func successorReachability() {
+    mutating func successorReachability() throws {
+        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
         phase = .done
         outcome = .reachability
         visiting = false
     }
 
-    mutating func successorEvaluationFailure() {
+    mutating func successorEvaluationFailure() throws {
+        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
         phase = .done
         outcome = .evaluationFailure
         visiting = false
     }
 
-    mutating func recordEvaluationFailure() {
+    mutating func recordEvaluationFailure() throws {
+        try SwiftTLA._when(phase != .done && !failureRecorded, "phase != .done && !failureRecorded does not hold")
         failureRecorded = true
     }
 
-    mutating func finishSource() {
+    mutating func finishSource() throws {
+        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
         visiting = false
     }
 
-    mutating func exhaust() {
+    mutating func exhaust() throws {
+        try SwiftTLA._when(phase == .expanding && !visiting && head == discovered
+                    && !failureRecorded, "phase == .expanding && !visiting && head == discovered && !failureRecorded does not hold")
         phase = .done
         outcome = .exhausted
     }
 
-    mutating func exhaustAfterFailure() {
+    mutating func exhaustAfterFailure() throws {
+        try SwiftTLA._when(phase == .expanding && !visiting
+                    && head == discovered && failureRecorded, "phase == .expanding && !visiting && head == discovered && failureRecorded does not hold")
         phase = .done
         outcome = .evaluationFailure
     }
@@ -285,11 +276,6 @@ struct ExplorationControl {
     var ordered: Bool {
         head >= 0 && layerStart >= 0 && level >= 0 && layerStart <= head
             && head <= layerEnd && layerEnd <= discovered && discovered <= budget
-    }
-
-    /// A waiting violation keeps the search inside its level, and ends it as a violation.
-    var heldViolationStaysInItsLevel: Bool {
-        !violationHeld || (head <= layerEnd && (phase != .done || outcome == .violation))
     }
 
     var doneHasOutcome: Bool {
@@ -347,7 +333,6 @@ struct ExplorationControl {
         var level: Int = 0
         var visiting: Bool = false
         var failureRecorded: Bool = false
-        var violationHeld: Bool = false
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = ExplorationControl(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -388,13 +373,10 @@ struct ExplorationControl {
             if !Machine._readInvariant10(_value) {
                 _all = false
             }
-            if !Machine._readInvariant11(_value) {
-                _all = false
-            }
             return _all
         }
 
-        public init(phase: Phase = .admitting, outcome: Outcome = .running, discovered: Int = 0, head: Int = 0, layerStart: Int = 0, layerEnd: Int = 0, level: Int = 0, visiting: Bool = false, failureRecorded: Bool = false, violationHeld: Bool = false) {
+        public init(phase: Phase = .admitting, outcome: Outcome = .running, discovered: Int = 0, head: Int = 0, layerStart: Int = 0, layerEnd: Int = 0, level: Int = 0, visiting: Bool = false, failureRecorded: Bool = false) {
             self.phase = phase
             self.outcome = outcome
             self.discovered = discovered
@@ -404,17 +386,16 @@ struct ExplorationControl {
             self.level = level
             self.visiting = visiting
             self.failureRecorded = failureRecorded
-            self.violationHeld = violationHeld
         }
 
         public typealias Effects = Never
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.discovered: .init(swiftName: "discovered", formalName: "discovered"), \State.head: .init(swiftName: "head", formalName: "head"), \State.layerStart: .init(swiftName: "layerStart", formalName: "layerStart"), \State.layerEnd: .init(swiftName: "layerEnd", formalName: "layerEnd"), \State.level: .init(swiftName: "level", formalName: "level"), \State.visiting: .init(swiftName: "visiting", formalName: "visiting"), \State.failureRecorded: .init(swiftName: "failureRecorded", formalName: "failureRecorded"), \State.violationHeld: .init(swiftName: "violationHeld", formalName: "violationHeld")]
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.discovered: .init(swiftName: "discovered", formalName: "discovered"), \State.head: .init(swiftName: "head", formalName: "head"), \State.layerStart: .init(swiftName: "layerStart", formalName: "layerStart"), \State.layerEnd: .init(swiftName: "layerEnd", formalName: "layerEnd"), \State.level: .init(swiftName: "level", formalName: "level"), \State.visiting: .init(swiftName: "visiting", formalName: "visiting"), \State.failureRecorded: .init(swiftName: "failureRecorded", formalName: "failureRecorded")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.outcome: "outcome", \State.discovered: "discovered", \State.head: "head", \State.layerStart: "layerStart", \State.layerEnd: "layerEnd", \State.level: "level", \State.visiting: "visiting", \State.failureRecorded: "failureRecorded", \State.violationHeld: "violationHeld"]
+            [\State.phase: "phase", \State.outcome: "outcome", \State.discovered: "discovered", \State.head: "head", \State.layerStart: "layerStart", \State.layerEnd: "layerEnd", \State.level: "level", \State.visiting: "visiting", \State.failureRecorded: "failureRecorded"]
         }
     }
 
@@ -442,50 +423,25 @@ struct ExplorationControl {
         }
     }
 
-    enum Action: Hashable, Sendable {
-        case admitInitial
-        case initialOverBudget
-        case initialViolation
-        case initialReachability
-        case initialEvaluationFailure
-        case finishAdmission
-        case noInitialStates
-        case startLayer
-        case takeSource
-        case discoverSuccessor
-        case successorOverBudget
-        case successorViolation
-        case arrivalViolation(lookForShorterStop: Bool)
-        case noStop
-        case successorReachability
-        case successorEvaluationFailure
-        case recordEvaluationFailure
-        case finishSource
-        case exhaust
-        case exhaustAfterFailure
-
-        public enum Label: String, CaseIterable, Sendable {
-            case `admitInitial` = "admitInitial"
-            case `initialOverBudget` = "initialOverBudget"
-            case `initialViolation` = "initialViolation"
-            case `initialReachability` = "initialReachability"
-            case `initialEvaluationFailure` = "initialEvaluationFailure"
-            case `finishAdmission` = "finishAdmission"
-            case `noInitialStates` = "noInitialStates"
-            case `startLayer` = "startLayer"
-            case `takeSource` = "takeSource"
-            case `discoverSuccessor` = "discoverSuccessor"
-            case `successorOverBudget` = "successorOverBudget"
-            case `successorViolation` = "successorViolation"
-            case `arrivalViolation` = "arrivalViolation"
-            case `noStop` = "noStop"
-            case `successorReachability` = "successorReachability"
-            case `successorEvaluationFailure` = "successorEvaluationFailure"
-            case `recordEvaluationFailure` = "recordEvaluationFailure"
-            case `finishSource` = "finishSource"
-            case `exhaust` = "exhaust"
-            case `exhaustAfterFailure` = "exhaustAfterFailure"
-        }
+    enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {
+        case admitInitial = "admitInitial"
+        case initialOverBudget = "initialOverBudget"
+        case initialViolation = "initialViolation"
+        case initialReachability = "initialReachability"
+        case initialEvaluationFailure = "initialEvaluationFailure"
+        case finishAdmission = "finishAdmission"
+        case noInitialStates = "noInitialStates"
+        case startLayer = "startLayer"
+        case takeSource = "takeSource"
+        case discoverSuccessor = "discoverSuccessor"
+        case successorOverBudget = "successorOverBudget"
+        case successorViolation = "successorViolation"
+        case successorReachability = "successorReachability"
+        case successorEvaluationFailure = "successorEvaluationFailure"
+        case recordEvaluationFailure = "recordEvaluationFailure"
+        case finishSource = "finishSource"
+        case exhaust = "exhaust"
+        case exhaustAfterFailure = "exhaustAfterFailure"
     }
 
     private enum _EnabledStep: Sendable {
@@ -495,7 +451,7 @@ struct ExplorationControl {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -504,7 +460,7 @@ struct ExplorationControl {
         public typealias Action = ExplorationControl.Action
         public typealias Configuration = ExplorationControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "b13ce5f6991ebac52800da64faf3329902948d97b878d8382368c0439133c9cd"
+            "66f869ac2fa2fced972dee3f76387cb675b7049471b56c7e16bd3b64777bca55"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget")]
@@ -518,7 +474,6 @@ struct ExplorationControl {
         }
         public enum Property: Hashable, CaseIterable, Sendable {
             case ordered
-            case heldViolationStaysInItsLevel
             case doneHasOutcome
             case everyLayerIsNonempty
             case exhaustedMeansNothingPending
@@ -533,7 +488,6 @@ struct ExplorationControl {
         }
         public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.ordered: "ordered",
-                .heldViolationStaysInItsLevel: "heldViolationStaysInItsLevel",
                 .doneHasOutcome: "doneHasOutcome",
                 .everyLayerIsNonempty: "everyLayerIsNonempty",
                 .exhaustedMeansNothingPending: "exhaustedMeansNothingPending",
@@ -548,7 +502,6 @@ struct ExplorationControl {
         }
         public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.ordered: "ordered",
-                .heldViolationStaysInItsLevel: "heldViolationStaysInItsLevel",
                 .doneHasOutcome: "doneHasOutcome",
                 .everyLayerIsNonempty: "everyLayerIsNonempty",
                 .exhaustedMeansNothingPending: "exhaustedMeansNothingPending",
@@ -563,7 +516,6 @@ struct ExplorationControl {
         }
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.ordered: "ordered",
-                .heldViolationStaysInItsLevel: "heldViolationStaysInItsLevel",
                 .doneHasOutcome: "doneHasOutcome",
                 .everyLayerIsNonempty: "everyLayerIsNonempty",
                 .exhaustedMeansNothingPending: "exhaustedMeansNothingPending",
@@ -580,34 +532,33 @@ struct ExplorationControl {
 
             return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("admitting"), SwiftTLA.TLAValue.string("expanding"), SwiftTLA.TLAValue.string("done")],
             fixed: [0, 1, 2],
-            claims: [.admissionHasNoActiveLayer: [0], .completedSearchHasFinishedLayer: [2], .doneHasOutcome: [2], .everyLayerIsNonempty: [], .exhaustedMeansNoRecordedFailure: [], .exhaustedMeansNothingPending: [], .heldViolationStaysInItsLevel: [2], .initialAbsenceHasNoAdmissions: [], .ordered: [], .startedLayerContainsASource: [], .stateLimitRequiresFullBudget: [], .terminates: [2], .visitingOnlyWhileExpanding: [1]],
+            claims: [.admissionHasNoActiveLayer: [0], .completedSearchHasFinishedLayer: [2], .doneHasOutcome: [2], .everyLayerIsNonempty: [], .exhaustedMeansNoRecordedFailure: [], .exhaustedMeansNothingPending: [], .initialAbsenceHasNoAdmissions: [], .ordered: [], .startedLayerContainsASource: [], .stateLimitRequiresFullBudget: [], .terminates: [2], .visitingOnlyWhileExpanding: [1]],
             choosesAmong: false, isSymmetric: true,
             settings: []),
                     SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("exhausted"), SwiftTLA.TLAValue.string("violation"), SwiftTLA.TLAValue.string("reachability"), SwiftTLA.TLAValue.string("evaluationFailure"), SwiftTLA.TLAValue.string("stateLimit"), SwiftTLA.TLAValue.string("noInitialStates")],
                         fixed: [],
                         claims: [:],
                         choosesAmong: false, isSymmetric: false,
-                        settings: [])], texts: ["admitInitial", "admitting", "arrivalViolation", "discoverSuccessor", "done", "evaluationFailure", "exhaust", "exhaustAfterFailure", "exhausted", "expanding", "finishAdmission", "finishSource", "initialEvaluationFailure", "initialOverBudget", "initialReachability", "initialViolation", "noInitialStates", "noStop", "reachability", "recordEvaluationFailure", "running", "startLayer", "stateLimit", "successorEvaluationFailure", "successorOverBudget", "successorReachability", "successorViolation", "takeSource", "violation"])
+                        settings: [])], texts: ["admitInitial", "admitting", "discoverSuccessor", "done", "evaluationFailure", "exhaust", "exhaustAfterFailure", "exhausted", "expanding", "finishAdmission", "finishSource", "initialEvaluationFailure", "initialOverBudget", "initialReachability", "initialViolation", "noInitialStates", "reachability", "recordEvaluationFailure", "running", "startLayer", "stateLimit", "successorEvaluationFailure", "successorOverBudget", "successorReachability", "successorViolation", "takeSource", "violation"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.ordered: .init(file: "ExplorationControl.swift", line: 195, column: 5, endLine: 198, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .heldViolationStaysInItsLevel: .init(file: "ExplorationControl.swift", line: 201, column: 5, endLine: 203, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .doneHasOutcome: .init(file: "ExplorationControl.swift", line: 205, column: 5, endLine: 207, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .everyLayerIsNonempty: .init(file: "ExplorationControl.swift", line: 209, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .exhaustedMeansNothingPending: .init(file: "ExplorationControl.swift", line: 213, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .exhaustedMeansNoRecordedFailure: .init(file: "ExplorationControl.swift", line: 217, column: 5, endLine: 219, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .visitingOnlyWhileExpanding: .init(file: "ExplorationControl.swift", line: 221, column: 5, endLine: 223, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .admissionHasNoActiveLayer: .init(file: "ExplorationControl.swift", line: 225, column: 5, endLine: 227, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .startedLayerContainsASource: .init(file: "ExplorationControl.swift", line: 229, column: 5, endLine: 232, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .initialAbsenceHasNoAdmissions: .init(file: "ExplorationControl.swift", line: 234, column: 5, endLine: 236, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .stateLimitRequiresFullBudget: .init(file: "ExplorationControl.swift", line: 238, column: 5, endLine: 240, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .completedSearchHasFinishedLayer: .init(file: "ExplorationControl.swift", line: 242, column: 5, endLine: 244, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
+            [.ordered: .init(file: "ExplorationControl.swift", line: 186, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .doneHasOutcome: .init(file: "ExplorationControl.swift", line: 191, column: 5, endLine: 193, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .everyLayerIsNonempty: .init(file: "ExplorationControl.swift", line: 195, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .exhaustedMeansNothingPending: .init(file: "ExplorationControl.swift", line: 199, column: 5, endLine: 201, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .exhaustedMeansNoRecordedFailure: .init(file: "ExplorationControl.swift", line: 203, column: 5, endLine: 205, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .visitingOnlyWhileExpanding: .init(file: "ExplorationControl.swift", line: 207, column: 5, endLine: 209, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .admissionHasNoActiveLayer: .init(file: "ExplorationControl.swift", line: 211, column: 5, endLine: 213, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .startedLayerContainsASource: .init(file: "ExplorationControl.swift", line: 215, column: 5, endLine: 218, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .initialAbsenceHasNoAdmissions: .init(file: "ExplorationControl.swift", line: 220, column: 5, endLine: 222, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .stateLimitRequiresFullBudget: .init(file: "ExplorationControl.swift", line: 224, column: 5, endLine: 226, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .completedSearchHasFinishedLayer: .init(file: "ExplorationControl.swift", line: 228, column: 5, endLine: 230, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "ExplorationControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "b13ce5f6991ebac52800da64faf3329902948d97b878d8382368c0439133c9cd"
+            "66f869ac2fa2fced972dee3f76387cb675b7049471b56c7e16bd3b64777bca55"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -623,17 +574,16 @@ struct ExplorationControl {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "layerEnd")!, value: SwiftTLA._nativeFormalInt(state.layerEnd)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "level")!, value: SwiftTLA._nativeFormalInt(state.level)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "visiting")!, value: SwiftTLA.TLAValue.bool(state.visiting)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failureRecorded")!, value: SwiftTLA.TLAValue.bool(state.failureRecorded)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "violationHeld")!, value: SwiftTLA.TLAValue.bool(state.violationHeld))])
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failureRecorded")!, value: SwiftTLA.TLAValue.bool(state.failureRecorded))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -709,9 +659,6 @@ struct ExplorationControl {
                 if !Machine._readInvariant10(_value) {
                     _all = false
                 }
-                if !Machine._readInvariant11(_value) {
-                    _all = false
-                }
                 return _all
             }
         }
@@ -739,7 +686,7 @@ struct ExplorationControl {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "outcome")!, SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, SwiftTLA._nativeFormalProjectionToken(validating: "head")!, SwiftTLA._nativeFormalProjectionToken(validating: "layerStart")!, SwiftTLA._nativeFormalProjectionToken(validating: "layerEnd")!, SwiftTLA._nativeFormalProjectionToken(validating: "level")!, SwiftTLA._nativeFormalProjectionToken(validating: "visiting")!, SwiftTLA._nativeFormalProjectionToken(validating: "failureRecorded")!, SwiftTLA._nativeFormalProjectionToken(validating: "violationHeld")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "outcome")!, SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, SwiftTLA._nativeFormalProjectionToken(validating: "head")!, SwiftTLA._nativeFormalProjectionToken(validating: "layerStart")!, SwiftTLA._nativeFormalProjectionToken(validating: "layerEnd")!, SwiftTLA._nativeFormalProjectionToken(validating: "level")!, SwiftTLA._nativeFormalProjectionToken(validating: "visiting")!, SwiftTLA._nativeFormalProjectionToken(validating: "failureRecorded")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.phase)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue1(snapshot.state.outcome)),
@@ -749,8 +696,7 @@ struct ExplorationControl {
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(snapshot.state.layerEnd)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(snapshot.state.level)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA.TLAValue.bool(snapshot.state.visiting)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(snapshot.state.failureRecorded)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA.TLAValue.bool(snapshot.state.violationHeld))])
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(snapshot.state.failureRecorded))])
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -762,31 +708,28 @@ struct ExplorationControl {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.level, ExplorationControl.Machine._nativeFormalVisit2)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.outcome, ExplorationControl.Machine._nativeFormalVisit11)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, ExplorationControl.Machine._nativeFormalVisit15)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.violationHeld, ExplorationControl.Machine._nativeFormalVisit3)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.visiting, ExplorationControl.Machine._nativeFormalVisit3)
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["admitInitial": .init(file: "ExplorationControl.swift", line: 79, column: 5, endLine: 81, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "arrivalViolation": .init(file: "ExplorationControl.swift", line: 142, column: 5, endLine: 151, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "discoverSuccessor": .init(file: "ExplorationControl.swift", line: 123, column: 5, endLine: 125, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "exhaust": .init(file: "ExplorationControl.swift", line: 185, column: 5, endLine: 188, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "exhaustAfterFailure": .init(file: "ExplorationControl.swift", line: 190, column: 5, endLine: 193, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "finishAdmission": .init(file: "ExplorationControl.swift", line: 103, column: 5, endLine: 105, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "finishSource": .init(file: "ExplorationControl.swift", line: 181, column: 5, endLine: 183, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "initialEvaluationFailure": .init(file: "ExplorationControl.swift", line: 98, column: 5, endLine: 101, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "initialOverBudget": .init(file: "ExplorationControl.swift", line: 83, column: 5, endLine: 86, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "initialReachability": .init(file: "ExplorationControl.swift", line: 93, column: 5, endLine: 96, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "initialViolation": .init(file: "ExplorationControl.swift", line: 88, column: 5, endLine: 91, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "noInitialStates": .init(file: "ExplorationControl.swift", line: 107, column: 5, endLine: 110, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "noStop": .init(file: "ExplorationControl.swift", line: 155, column: 5, endLine: 163, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "recordEvaluationFailure": .init(file: "ExplorationControl.swift", line: 177, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "startLayer": .init(file: "ExplorationControl.swift", line: 112, column: 5, endLine: 116, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "successorEvaluationFailure": .init(file: "ExplorationControl.swift", line: 171, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "successorOverBudget": .init(file: "ExplorationControl.swift", line: 127, column: 5, endLine: 131, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "successorReachability": .init(file: "ExplorationControl.swift", line: 165, column: 5, endLine: 169, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "successorViolation": .init(file: "ExplorationControl.swift", line: 133, column: 5, endLine: 137, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                "takeSource": .init(file: "ExplorationControl.swift", line: 118, column: 5, endLine: 121, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
+            ["admitInitial": .init(file: "ExplorationControl.swift", line: 75, column: 5, endLine: 78, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "discoverSuccessor": .init(file: "ExplorationControl.swift", line: 129, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "exhaust": .init(file: "ExplorationControl.swift", line: 172, column: 5, endLine: 177, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "exhaustAfterFailure": .init(file: "ExplorationControl.swift", line: 179, column: 5, endLine: 184, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "finishAdmission": .init(file: "ExplorationControl.swift", line: 104, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "finishSource": .init(file: "ExplorationControl.swift", line: 167, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "initialEvaluationFailure": .init(file: "ExplorationControl.swift", line: 98, column: 5, endLine: 102, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "initialOverBudget": .init(file: "ExplorationControl.swift", line: 80, column: 5, endLine: 84, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "initialReachability": .init(file: "ExplorationControl.swift", line: 92, column: 5, endLine: 96, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "initialViolation": .init(file: "ExplorationControl.swift", line: 86, column: 5, endLine: 90, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "noInitialStates": .init(file: "ExplorationControl.swift", line: 109, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "recordEvaluationFailure": .init(file: "ExplorationControl.swift", line: 162, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "startLayer": .init(file: "ExplorationControl.swift", line: 115, column: 5, endLine: 121, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "successorEvaluationFailure": .init(file: "ExplorationControl.swift", line: 155, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "successorOverBudget": .init(file: "ExplorationControl.swift", line: 134, column: 5, endLine: 139, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "successorReachability": .init(file: "ExplorationControl.swift", line: 148, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "successorViolation": .init(file: "ExplorationControl.swift", line: 141, column: 5, endLine: 146, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "takeSource": .init(file: "ExplorationControl.swift", line: 123, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -883,16 +826,7 @@ struct ExplorationControl {
                     guard _selectedInitial == nil || _selectedInitial!.failureRecorded == _value_failureRecorded_8 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1, _value_discovered_2, _value_head_3, _value_layerStart_4, _value_layerEnd_5, _value_level_6, _value_visiting_7, _value_failureRecorded_8] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_discovered_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_head_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_layerStart_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_layerEnd_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_level_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA.TLAValue.bool(_value_visiting_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(_value_failureRecorded_8))])
-                    }
-                    evaluatingInitializerOrdinal = 9
-                    let _value_violationHeld_9: SwiftTLA.TLAValue.BooleanLiteralType = false
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.violationHeld == _value_violationHeld_9 else {
-                        return
-                    }
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, outcome: _value_outcome_1, discovered: _value_discovered_2, head: _value_head_3, layerStart: _value_layerStart_4, layerEnd: _value_layerEnd_5, level: _value_level_6, visiting: _value_visiting_7, failureRecorded: _value_failureRecorded_8, violationHeld: _value_violationHeld_9)))
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, outcome: _value_outcome_1, discovered: _value_discovered_2, head: _value_head_3, layerStart: _value_layerStart_4, layerEnd: _value_layerEnd_5, level: _value_level_6, visiting: _value_visiting_7, failureRecorded: _value_failureRecorded_8)))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -952,7 +886,7 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`admitInitial`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -977,7 +911,7 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`initialOverBudget`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1002,7 +936,7 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`initialViolation`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1027,7 +961,7 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`initialReachability`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1052,7 +986,7 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`initialEvaluationFailure`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1077,7 +1011,7 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`finishAdmission`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1102,7 +1036,7 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`noInitialStates`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1127,7 +1061,7 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`startLayer`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1152,7 +1086,7 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`takeSource`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1177,7 +1111,7 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`discoverSuccessor`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1202,7 +1136,7 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`successorOverBudget`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1227,7 +1161,7 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`successorViolation`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1237,7 +1171,7 @@ struct ExplorationControl {
 
             return []
         }
-        private static func _visitSuccessors12(from state: Snapshot, _lookForShorterStop_26: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ExplorationControl>,
+        private static func _visitSuccessors12(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ExplorationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1249,10 +1183,10 @@ struct ExplorationControl {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`arrivalViolation`(lookForShorterStop: _lookForShorterStop_26))
+                    try SwiftTLA._authoredStep($0.`successorReachability`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1274,10 +1208,10 @@ struct ExplorationControl {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`noStop`())
+                    try SwiftTLA._authoredStep($0.`successorEvaluationFailure`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1299,10 +1233,10 @@ struct ExplorationControl {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`successorReachability`())
+                    try SwiftTLA._authoredStep($0.`recordEvaluationFailure`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1324,10 +1258,10 @@ struct ExplorationControl {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`successorEvaluationFailure`())
+                    try SwiftTLA._authoredStep($0.`finishSource`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1349,10 +1283,10 @@ struct ExplorationControl {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`recordEvaluationFailure`())
+                    try SwiftTLA._authoredStep($0.`exhaust`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1374,60 +1308,10 @@ struct ExplorationControl {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`finishSource`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors18(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ExplorationControl>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`exhaust`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-
-            return []
-        }
-        private static func _visitSuccessors19(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ExplorationControl>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`exhaustAfterFailure`())
                 }) { _next in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded, violationHeld: _next.violationHeld))
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1490,10 +1374,6 @@ struct ExplorationControl {
                 return FormalActionCall(name: "successorOverBudget", arguments: [])
             case .successorViolation:
                 return FormalActionCall(name: "successorViolation", arguments: [])
-            case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_26):
-                return FormalActionCall(name: "arrivalViolation", arguments: [SwiftTLA.TLAValue.bool(_lookForShorterStop_26)])
-            case .noStop:
-                return FormalActionCall(name: "noStop", arguments: [])
             case .successorReachability:
                 return FormalActionCall(name: "successorReachability", arguments: [])
             case .successorEvaluationFailure:
@@ -1566,38 +1446,34 @@ struct ExplorationControl {
             case .successorViolation:
 
                 return try Self._visitSuccessors11(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_26):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_arrivalViolation_0(contains: _lookForShorterStop_26) else {
-                SwiftTLA._noteRefusal("lookForShorterStop is not one of its @In values")
-                return []
-            }
-                return try Self._visitSuccessors12(from: _execution, _lookForShorterStop_26: _lookForShorterStop_26, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .noStop:
-
-                return try Self._visitSuccessors13(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .successorReachability:
 
-                return try Self._visitSuccessors14(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors12(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .successorEvaluationFailure:
 
-                return try Self._visitSuccessors15(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors13(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .recordEvaluationFailure:
 
-                return try Self._visitSuccessors16(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors14(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .finishSource:
 
-                return try Self._visitSuccessors17(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors15(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .exhaust:
 
-                return try Self._visitSuccessors18(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors16(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .exhaustAfterFailure:
 
-                return try Self._visitSuccessors19(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors17(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -1623,7 +1499,7 @@ struct ExplorationControl {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ExplorationControl>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+
             do {
                 try visit(.admitInitial)
             }
@@ -1670,16 +1546,6 @@ struct ExplorationControl {
 
             do {
                 try visit(.successorViolation)
-            }
-
-            do {
-                for _lookForShorterStop_26 in _model._swiftTLADomain_arrivalViolation_0() {
-                    try visit(.arrivalViolation(lookForShorterStop: _lookForShorterStop_26))
-                }
-            }
-
-            do {
-                try visit(.noStop)
             }
 
             do {
@@ -1841,84 +1707,77 @@ struct ExplorationControl {
             return Self._readInvariant0(_model)
         }
         fileprivate static func _readInvariant1(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`heldViolationStaysInItsLevel`
+            return _model.`doneHasOutcome`
         }
         private static func _invariant1(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant1(_model)
         }
         fileprivate static func _readInvariant2(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`doneHasOutcome`
+            return _model.`everyLayerIsNonempty`
         }
         private static func _invariant2(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant2(_model)
         }
         fileprivate static func _readInvariant3(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyLayerIsNonempty`
+            return _model.`exhaustedMeansNothingPending`
         }
         private static func _invariant3(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant3(_model)
         }
         fileprivate static func _readInvariant4(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`exhaustedMeansNothingPending`
+            return _model.`exhaustedMeansNoRecordedFailure`
         }
         private static func _invariant4(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant4(_model)
         }
         fileprivate static func _readInvariant5(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`exhaustedMeansNoRecordedFailure`
+            return _model.`visitingOnlyWhileExpanding`
         }
         private static func _invariant5(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant5(_model)
         }
         fileprivate static func _readInvariant6(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`visitingOnlyWhileExpanding`
+            return _model.`admissionHasNoActiveLayer`
         }
         private static func _invariant6(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant6(_model)
         }
         fileprivate static func _readInvariant7(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`admissionHasNoActiveLayer`
+            return _model.`startedLayerContainsASource`
         }
         private static func _invariant7(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant7(_model)
         }
         fileprivate static func _readInvariant8(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`startedLayerContainsASource`
+            return _model.`initialAbsenceHasNoAdmissions`
         }
         private static func _invariant8(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant8(_model)
         }
         fileprivate static func _readInvariant9(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`initialAbsenceHasNoAdmissions`
+            return _model.`stateLimitRequiresFullBudget`
         }
         private static func _invariant9(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant9(_model)
         }
         fileprivate static func _readInvariant10(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`stateLimitRequiresFullBudget`
+            return _model.`completedSearchHasFinishedLayer`
         }
         private static func _invariant10(in state: Snapshot, model _model: ExplorationControl,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return Self._readInvariant10(_model)
         }
-        fileprivate static func _readInvariant11(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`completedSearchHasFinishedLayer`
-        }
-        private static func _invariant11(in state: Snapshot, model _model: ExplorationControl,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant11(_model)
-        }
         public static var invariantProperties: [Property] {
-            [.ordered, .heldViolationStaysInItsLevel, .doneHasOutcome, .everyLayerIsNonempty, .exhaustedMeansNothingPending, .exhaustedMeansNoRecordedFailure, .visitingOnlyWhileExpanding, .admissionHasNoActiveLayer, .startedLayerContainsASource, .initialAbsenceHasNoAdmissions, .stateLimitRequiresFullBudget, .completedSearchHasFinishedLayer]
+            [.ordered, .doneHasOutcome, .everyLayerIsNonempty, .exhaustedMeansNothingPending, .exhaustedMeansNoRecordedFailure, .visitingOnlyWhileExpanding, .admissionHasNoActiveLayer, .startedLayerContainsASource, .initialAbsenceHasNoAdmissions, .stateLimitRequiresFullBudget, .completedSearchHasFinishedLayer]
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
@@ -1928,37 +1787,34 @@ struct ExplorationControl {
             if SwiftTLA._nativeSetContains(checking, .ordered), try !Self._invariant0(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .ordered)
             }
-            if SwiftTLA._nativeSetContains(checking, .heldViolationStaysInItsLevel), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .heldViolationStaysInItsLevel)
-            }
-            if SwiftTLA._nativeSetContains(checking, .doneHasOutcome), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .doneHasOutcome), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .doneHasOutcome)
             }
-            if SwiftTLA._nativeSetContains(checking, .everyLayerIsNonempty), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .everyLayerIsNonempty), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .everyLayerIsNonempty)
             }
-            if SwiftTLA._nativeSetContains(checking, .exhaustedMeansNothingPending), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .exhaustedMeansNothingPending), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .exhaustedMeansNothingPending)
             }
-            if SwiftTLA._nativeSetContains(checking, .exhaustedMeansNoRecordedFailure), try !Self._invariant5(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .exhaustedMeansNoRecordedFailure), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .exhaustedMeansNoRecordedFailure)
             }
-            if SwiftTLA._nativeSetContains(checking, .visitingOnlyWhileExpanding), try !Self._invariant6(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .visitingOnlyWhileExpanding), try !Self._invariant5(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .visitingOnlyWhileExpanding)
             }
-            if SwiftTLA._nativeSetContains(checking, .admissionHasNoActiveLayer), try !Self._invariant7(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .admissionHasNoActiveLayer), try !Self._invariant6(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .admissionHasNoActiveLayer)
             }
-            if SwiftTLA._nativeSetContains(checking, .startedLayerContainsASource), try !Self._invariant8(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .startedLayerContainsASource), try !Self._invariant7(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .startedLayerContainsASource)
             }
-            if SwiftTLA._nativeSetContains(checking, .initialAbsenceHasNoAdmissions), try !Self._invariant9(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .initialAbsenceHasNoAdmissions), try !Self._invariant8(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .initialAbsenceHasNoAdmissions)
             }
-            if SwiftTLA._nativeSetContains(checking, .stateLimitRequiresFullBudget), try !Self._invariant10(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .stateLimitRequiresFullBudget), try !Self._invariant9(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .stateLimitRequiresFullBudget)
             }
-            if SwiftTLA._nativeSetContains(checking, .completedSearchHasFinishedLayer), try !Self._invariant11(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .completedSearchHasFinishedLayer), try !Self._invariant10(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .completedSearchHasFinishedLayer)
             }
             return result
@@ -1969,7 +1825,7 @@ struct ExplorationControl {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        private static func _temporal12(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        private static func _temporal11(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
             try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
                 let _model = try Self._authoredModel(state, configuration: configuration)
                 return _model.`terminates`
@@ -1979,7 +1835,7 @@ struct ExplorationControl {
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
-                    try Self._temporal12(in: state, nextState: nextState, configuration: configuration)
+                    try Self._temporal11(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result
@@ -2003,8 +1859,8 @@ struct ExplorationControl {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2035,20 +1891,18 @@ struct ExplorationControl {
             case location15 = 15
             case location16 = 16
             case location17 = 17
-            case location18 = 18
-            case location19 = 19
         }
         public typealias SystemModel = ExplorationControl
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
         @_documentation(visibility: internal)
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["admitInitial": "admitInitial", "arrivalViolation": "arrivalViolation", "discoverSuccessor": "discoverSuccessor", "exhaust": "exhaust", "exhaustAfterFailure": "exhaustAfterFailure", "finishAdmission": "finishAdmission", "finishSource": "finishSource", "initialEvaluationFailure": "initialEvaluationFailure", "initialOverBudget": "initialOverBudget", "initialReachability": "initialReachability", "initialViolation": "initialViolation", "noInitialStates": "noInitialStates", "noStop": "noStop", "recordEvaluationFailure": "recordEvaluationFailure", "startLayer": "startLayer", "successorEvaluationFailure": "successorEvaluationFailure", "successorOverBudget": "successorOverBudget", "successorReachability": "successorReachability", "successorViolation": "successorViolation", "takeSource": "takeSource"]
+            ["admitInitial": "admitInitial", "discoverSuccessor": "discoverSuccessor", "exhaust": "exhaust", "exhaustAfterFailure": "exhaustAfterFailure", "finishAdmission": "finishAdmission", "finishSource": "finishSource", "initialEvaluationFailure": "initialEvaluationFailure", "initialOverBudget": "initialOverBudget", "initialReachability": "initialReachability", "initialViolation": "initialViolation", "noInitialStates": "noInitialStates", "recordEvaluationFailure": "recordEvaluationFailure", "startLayer": "startLayer", "successorEvaluationFailure": "successorEvaluationFailure", "successorOverBudget": "successorOverBudget", "successorReachability": "successorReachability", "successorViolation": "successorViolation", "takeSource": "takeSource"]
         }
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
-            State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, failureRecorded: _model.failureRecorded, violationHeld: _model.violationHeld)
+            State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, failureRecorded: _model.failureRecorded)
         }
 
         @_documentation(visibility: internal)
@@ -2057,7 +1911,7 @@ struct ExplorationControl {
         }
         @_documentation(visibility: internal)
         public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-            guard _saved.entries.count == 10 else {
+            guard _saved.entries.count == 9 else {
                 return nil
             }
             guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.phase) else {
@@ -2087,10 +1941,7 @@ struct ExplorationControl {
             guard let _field8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), matching: _execution.state.failureRecorded) else {
                 return nil
             }
-            guard let _field9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), matching: _execution.state.violationHeld) else {
-                return nil
-            }
-            let _result = Self(execution: Snapshot(state: State(phase: _field0, outcome: _field1, discovered: _field2, head: _field3, layerStart: _field4, layerEnd: _field5, level: _field6, visiting: _field7, failureRecorded: _field8, violationHeld: _field9)), configuration: configuration)
+            let _result = Self(execution: Snapshot(state: State(phase: _field0, outcome: _field1, discovered: _field2, head: _field3, layerStart: _field4, layerEnd: _field5, level: _field6, visiting: _field7, failureRecorded: _field8)), configuration: configuration)
             guard try _result.formalProjection(of: _result.snapshot) == _saved else {
                 return nil
             }
@@ -2141,18 +1992,6 @@ struct ExplorationControl {
             public var successorViolation: SwiftTLA.SystemAction<Action> {
                 .init(Action.successorViolation)
             }
-            public var arrivalViolation: _SystemCall_arrivalViolation<Action> {
-                .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .arrivalViolation = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public var noStop: SwiftTLA.SystemAction<Action> {
-                .init(Action.noStop)
-            }
             public var successorReachability: SwiftTLA.SystemAction<Action> {
                 .init(Action.successorReachability)
             }
@@ -2174,21 +2013,9 @@ struct ExplorationControl {
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
                 SwiftTLA.SystemNoAction()
             }
-            public static var arrivalViolation: Self {
-                Self()
-            }
+
         }
-        /// `arrivalViolation` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_arrivalViolation<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(lookForShorterStop _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
-                _lift.wrap(Action.arrivalViolation(lookForShorterStop: _a0))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_arrivalViolation<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
+
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
             (self, [])
@@ -2206,7 +2033,7 @@ struct ExplorationControl {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: ExplorationControl) throws -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, failureRecorded: _model.failureRecorded, violationHeld: _model.violationHeld)), configuration: configuration)
+            Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, failureRecorded: _model.failureRecorded)), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public func _heldLoaded() throws -> ExplorationControl {
@@ -2236,7 +2063,7 @@ struct ExplorationControl {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ExplorationControl) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, failureRecorded: _model.failureRecorded, violationHeld: _model.violationHeld)), configuration: Configuration(budget: _model.`budget`))
+            Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, failureRecorded: _model.failureRecorded)), configuration: Configuration(budget: _model.`budget`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ExplorationControl)
@@ -2292,14 +2119,6 @@ struct ExplorationControl {
             }
             if case .successorViolation = _input {
                 try SwiftTLA._authoredStep(_model.`successorViolation`())
-                return true
-            }
-            if case .arrivalViolation(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`arrivalViolation`(lookForShorterStop: _0))
-                return true
-            }
-            if case .noStop = _input {
-                try SwiftTLA._authoredStep(_model.`noStop`())
                 return true
             }
             if case .successorReachability = _input {
@@ -2480,59 +2299,54 @@ struct ExplorationControl {
                     Machine._readInvariant0($0)
                 })
         }
-        static var `heldViolationStaysInItsLevel`: Self {
-            Self(.heldViolationStaysInItsLevel, read: {
-                    Machine._readInvariant1($0)
-                })
-        }
         static var `doneHasOutcome`: Self {
             Self(.doneHasOutcome, read: {
-                    Machine._readInvariant2($0)
+                    Machine._readInvariant1($0)
                 })
         }
         static var `everyLayerIsNonempty`: Self {
             Self(.everyLayerIsNonempty, read: {
-                    Machine._readInvariant3($0)
+                    Machine._readInvariant2($0)
                 })
         }
         static var `exhaustedMeansNothingPending`: Self {
             Self(.exhaustedMeansNothingPending, read: {
-                    Machine._readInvariant4($0)
+                    Machine._readInvariant3($0)
                 })
         }
         static var `exhaustedMeansNoRecordedFailure`: Self {
             Self(.exhaustedMeansNoRecordedFailure, read: {
-                    Machine._readInvariant5($0)
+                    Machine._readInvariant4($0)
                 })
         }
         static var `visitingOnlyWhileExpanding`: Self {
             Self(.visitingOnlyWhileExpanding, read: {
-                    Machine._readInvariant6($0)
+                    Machine._readInvariant5($0)
                 })
         }
         static var `admissionHasNoActiveLayer`: Self {
             Self(.admissionHasNoActiveLayer, read: {
-                    Machine._readInvariant7($0)
+                    Machine._readInvariant6($0)
                 })
         }
         static var `startedLayerContainsASource`: Self {
             Self(.startedLayerContainsASource, read: {
-                    Machine._readInvariant8($0)
+                    Machine._readInvariant7($0)
                 })
         }
         static var `initialAbsenceHasNoAdmissions`: Self {
             Self(.initialAbsenceHasNoAdmissions, read: {
-                    Machine._readInvariant9($0)
+                    Machine._readInvariant8($0)
                 })
         }
         static var `stateLimitRequiresFullBudget`: Self {
             Self(.stateLimitRequiresFullBudget, read: {
-                    Machine._readInvariant10($0)
+                    Machine._readInvariant9($0)
                 })
         }
         static var `completedSearchHasFinishedLayer`: Self {
             Self(.completedSearchHasFinishedLayer, read: {
-                    Machine._readInvariant11($0)
+                    Machine._readInvariant10($0)
                 })
         }
     }
@@ -2576,9 +2390,6 @@ struct ExplorationControl {
             _all = false
         }
         if !Machine._readInvariant10(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant11(_value) {
             _all = false
         }
         return _all
@@ -2651,12 +2462,6 @@ struct ExplorationControl {
             return SwiftTLA.LinkSlots([0])
         }
         if case .`successorViolation` = _input {
-            return SwiftTLA.LinkSlots([0])
-        }
-        if case .`arrivalViolation` = _input {
-            return SwiftTLA.LinkSlots([0])
-        }
-        if case .`noStop` = _input {
             return SwiftTLA.LinkSlots([0])
         }
         if case .`successorReachability` = _input {
@@ -2733,22 +2538,14 @@ struct ExplorationControl {
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, budget _field0: (()) throws -> Int, phase _field1: @escaping (_Source) throws -> Phase, outcome _field2: @escaping (_Source) throws -> Outcome, discovered _field3: @escaping (_Source) throws -> Int, head _field4: @escaping (_Source) throws -> Int, layerStart _field5: @escaping (_Source) throws -> Int, layerEnd _field6: @escaping (_Source) throws -> Int, level _field7: @escaping (_Source) throws -> Int, visiting _field8: @escaping (_Source) throws -> Bool, failureRecorded _field9: @escaping (_Source) throws -> Bool, violationHeld _field10: @escaping (_Source) throws -> Bool,
+        _ _carry: (_Source) -> _Storage, budget _field0: (()) throws -> Int, phase _field1: @escaping (_Source) throws -> Phase, outcome _field2: @escaping (_Source) throws -> Outcome, discovered _field3: @escaping (_Source) throws -> Int, head _field4: @escaping (_Source) throws -> Int, layerStart _field5: @escaping (_Source) throws -> Int, layerEnd _field6: @escaping (_Source) throws -> Int, level _field7: @escaping (_Source) throws -> Int, visiting _field8: @escaping (_Source) throws -> Bool, failureRecorded _field9: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(budget: _field0(()))
         return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(phase: _field1(_snapshot), outcome: _field2(_snapshot), discovered: _field3(_snapshot), head: _field4(_snapshot), layerStart: _field5(_snapshot), layerEnd: _field6(_snapshot), level: _field7(_snapshot), visiting: _field8(_snapshot), failureRecorded: _field9(_snapshot), violationHeld: _field10(_snapshot))
+            let state = try State(phase: _field1(_snapshot), outcome: _field2(_snapshot), discovered: _field3(_snapshot), head: _field4(_snapshot), layerStart: _field5(_snapshot), layerEnd: _field6(_snapshot), level: _field7(_snapshot), visiting: _field8(_snapshot), failureRecorded: _field9(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
-    }
-
-    private func _swiftTLADomain_arrivalViolation_0() -> [Bool] {
-        SwiftTLA._authoredDomain([false, true])
-    }
-
-    private func _swiftTLADomain_arrivalViolation_0(contains _swiftTLAValue: Bool) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([false, true]).contains(_swiftTLAValue)
     }
 
     @_documentation(visibility: internal)
@@ -2759,7 +2556,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("fd9ad6fa8263fecc2b3f91d093d44859d9811c6a1f660eb3bc14cc27892c2cf8", _build, [])
+        return ("066b4b23d510856a2a870523de8e613cec8b1d9fdf430e1768086ee428b15787", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2768,7 +2565,7 @@ struct ExplorationControl {
         SwiftTLA.OwnedOutputGraph(
             model: "ExplorationControl",
             outputs: [],
-            actions: ["admitInitial": .init(emits: [], calls: []), "initialOverBudget": .init(emits: [], calls: []), "initialViolation": .init(emits: [], calls: []), "initialReachability": .init(emits: [], calls: []), "initialEvaluationFailure": .init(emits: [], calls: []), "finishAdmission": .init(emits: [], calls: []), "noInitialStates": .init(emits: [], calls: []), "startLayer": .init(emits: [], calls: []), "takeSource": .init(emits: [], calls: []), "discoverSuccessor": .init(emits: [], calls: []), "successorOverBudget": .init(emits: [], calls: []), "successorViolation": .init(emits: [], calls: []), "arrivalViolation": .init(emits: [], calls: []), "noStop": .init(emits: [], calls: []), "successorReachability": .init(emits: [], calls: []), "successorEvaluationFailure": .init(emits: [], calls: []), "recordEvaluationFailure": .init(emits: [], calls: []), "finishSource": .init(emits: [], calls: []), "exhaust": .init(emits: [], calls: []), "exhaustAfterFailure": .init(emits: [], calls: [])],
+            actions: ["admitInitial": .init(emits: [], calls: []), "initialOverBudget": .init(emits: [], calls: []), "initialViolation": .init(emits: [], calls: []), "initialReachability": .init(emits: [], calls: []), "initialEvaluationFailure": .init(emits: [], calls: []), "finishAdmission": .init(emits: [], calls: []), "noInitialStates": .init(emits: [], calls: []), "startLayer": .init(emits: [], calls: []), "takeSource": .init(emits: [], calls: []), "discoverSuccessor": .init(emits: [], calls: []), "successorOverBudget": .init(emits: [], calls: []), "successorViolation": .init(emits: [], calls: []), "successorReachability": .init(emits: [], calls: []), "successorEvaluationFailure": .init(emits: [], calls: []), "recordEvaluationFailure": .init(emits: [], calls: []), "finishSource": .init(emits: [], calls: []), "exhaust": .init(emits: [], calls: []), "exhaustAfterFailure": .init(emits: [], calls: [])],
             handlers: [],
             members: [:]
         )
@@ -2776,18 +2573,18 @@ struct ExplorationControl {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ExplorationControl.swift:ExplorationControl:804e615db394af08")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ExplorationControl.swift:ExplorationControl:22065560f638a29")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["ExplorationControl.swift:ExplorationControl:804e615db394af08"]
+        return records["ExplorationControl.swift:ExplorationControl:22065560f638a29"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ExplorationControl", "804e615db394af08")
+        ("ExplorationControl", "22065560f638a29")
     }
 }
 
@@ -2817,7 +2614,6 @@ extension ExplorationControl {
         self.`level` = _swiftTLAState.`level`
         self.`visiting` = _swiftTLAState.`visiting`
         self.`failureRecorded` = _swiftTLAState.`failureRecorded`
-        self.`violationHeld` = _swiftTLAState.`violationHeld`
         self.`budget` = _swiftTLAConfiguration.`budget`
     }
 }

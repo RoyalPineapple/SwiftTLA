@@ -56,7 +56,7 @@ extension SystemMachine {
     }
 
     /// Every combination of the boxes' initial states. An application's machine has no pools: it takes any id it is sent.
-    private static func starts(configuration: Spec.Configuration, pools: MemberIDPools) throws -> [Self] {
+    static func starts(configuration: Spec.Configuration, pools: MemberIDPools) throws -> [Self] {
         let required = Set(Spec._requirements)
         guard required == SystemLinkReference.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
         let targets = required.union(Spec._links.map(\.role))
@@ -399,15 +399,12 @@ extension SystemMachine {
         return conditions
     }
 
-    public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>)
-        throws -> [Property: RefinementFailure<SystemSnapshot, Action>] {
-        var failures: [Property: RefinementFailure<SystemSnapshot, Action>] = [:]
+    public func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {
         for claim in Spec.claims where checking.contains(claim.property) {
             if case .refinement(_, let check) = claim.kind {
-                failures[claim.property] = try check(self, &graph)
+                try check(self, visitor)
             }
         }
-        return failures
     }
 
     public func assumptionsHold() throws -> Bool { true }
@@ -542,6 +539,12 @@ extension SystemMachine: SystemMemberMachine {
     /// A model of members held by another takes its turns in place where its own step does (`_LinkedModel._take`).
     public static func _authoredTurn(_ number: Int, on model: inout Spec.Model) throws -> Bool? {
         Spec._authoredTurn(number, on: &model)
+    }
+
+    public static func _ownedTurns(of model: Spec.Model) -> [_OwnedTurn]? { Spec._ownedTurns(of: model) }
+
+    public static func _ownedTake(_ turn: _OwnedTurn, on model: inout Spec.Model) -> Bool? {
+        Spec._ownedTake(turn, on: &model)
     }
     public typealias SystemEffects = Spec.SystemEffects
     public typealias SystemActions = Spec.SystemActions
