@@ -15,6 +15,7 @@
 /// ## Configuration and indexes
 ///
 /// The driver supplies `componentSizes`, the count of eligible cycle roots for each component in the selected order.
+/// `stateCount` counts the graph's states, which bounds the number of states on a prefix.
 /// `initialCount` counts the initial states. `requiresPrefix` tells whether a required prefix state must appear, and `requiredPrefixCount` gives their count.
 /// `component`, `root`, `initial` and `required` are zero-based indexes into the driver's ordered lists.
 /// The static `shouldSearch` and `componentEligible` helpers exclude impossible requirements before the model asks for any paths.
@@ -23,9 +24,11 @@
 ///
 /// `advanceRoot` visits every component and each root in that component. `answerCycle` records whether a fair cycle exists through that root.
 /// If no cycle exists, the model requests the next root. If a cycle exists, the model requests the prefixes that can lead to it.
-/// `skipRoot` passes over a root without a cycle request when the driver knows that no candidate through it can win:
-/// no prefix reaches it, or every prefix to it is longer than the best candidate's, and prefix length ranks first.
-/// A root whose shortest prefix ties the best candidate's still gets its cycle request.
+/// `skipRoot` passes over a root without a cycle request when no candidate through it can win. The driver gives the
+/// fewest states any prefix to the root can have (zero when no prefix reaches it) and the best candidate's prefix
+/// length (zero before the first candidate). Prefix length ranks first, so the model skips only when no prefix reaches
+/// the root, or when a candidate exists and the root's shortest prefix is longer than the best one. A root whose
+/// shortest prefix ties the best candidate's still gets its cycle request.
 ///
 /// - Without a required prefix state, each initial state receives one direct prefix request in `directPrefix`.
 /// - With a required prefix state, the model requests a path from the initial state to that required state in `prefixToRequired`.
@@ -40,7 +43,8 @@
 ///
 /// The root and prefix counters account for every answered request in order. A candidate can appear only after the model receives sufficient path answers.
 /// The bounds on the candidate count and query positions relate each candidate to one of the configured combinations.
-/// The eligibility claims check the helper decisions about required states. On completion every eligible root has received its cycle request.
+/// The eligibility claims check the helper decisions about required states. On completion every eligible root has received its cycle request
+/// or was skipped, and a skip happened only where the given prefix lengths rule the root out.
 /// `terminates` requires the finite orchestration to finish under `@Fair`. The individual search engines establish the validity and order of each path they supply.
 package struct LassoCandidateControl {
     package enum Phase: String, CaseIterable, Sendable {
@@ -98,6 +102,7 @@ package struct LassoCandidateControl {
     }
 
     package let componentSizes: [Int]
+    package let stateCount: Int
     package let initialCount: Int
     package let requiresPrefix: Bool
     package let requiredPrefixCount: Int
@@ -121,7 +126,7 @@ package struct LassoCandidateControl {
     private(set) package var successfulAnswers: Int = 0
 
     var validCounts: Bool {
-        initialCount >= 0 && requiredPrefixCount >= 0 && componentSizes.allSatisfy { size in size >= 0 }
+        stateCount >= 0 && initialCount >= 0 && requiredPrefixCount >= 0 && componentSizes.allSatisfy { size in size >= 0 }
     }
 
     package static func shouldSearch(hasComponents: Bool, prefixRequired: Bool, prefixExists: Bool,
@@ -165,8 +170,11 @@ package struct LassoCandidateControl {
     }
 
     /// The driver passes over the current root: no candidate through it can be preferred to the candidates it can still get.
-    mutating func skipRoot() throws {
+    var prefixLengths: ClosedRange<Int> { 0...stateCount }
+
+    mutating func skipRoot(@In(\Self.prefixLengths) shortest: Int, @In(\Self.prefixLengths) best: Int) throws {
         try SwiftTLA._when(phase == .cycle, "phase == .cycle does not hold")
+        try SwiftTLA._when(shortest == 0 || (candidateCount > 0 && best > 0 && shortest > best), "shortest == 0 || (candidateCount > 0 && best > 0 && shortest > best) does not hold")
         skippedRoots += 1
         root += 1
         phase = .advanceRoot
@@ -355,16 +363,18 @@ package struct LassoCandidateControl {
 
     package struct Configuration {
         package let componentSizes: [Int]
+        package let stateCount: Int
         package let initialCount: Int
         package let requiresPrefix: Bool
         package let requiredPrefixCount: Int
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\Configuration.componentSizes: "componentSizes", \Configuration.initialCount: "initialCount", \Configuration.requiresPrefix: "requiresPrefix", \Configuration.requiredPrefixCount: "requiredPrefixCount"]
+            [\Configuration.componentSizes: "componentSizes", \Configuration.stateCount: "stateCount", \Configuration.initialCount: "initialCount", \Configuration.requiresPrefix: "requiresPrefix", \Configuration.requiredPrefixCount: "requiredPrefixCount"]
         }
 
-        public init(`componentSizes`: [Int], `initialCount`: Int, `requiresPrefix`: Bool, `requiredPrefixCount`: Int)  {
+        public init(`componentSizes`: [Int], `stateCount`: Int, `initialCount`: Int, `requiresPrefix`: Bool, `requiredPrefixCount`: Int)  {
             self.`componentSizes` = `componentSizes`
+            self.`stateCount` = `stateCount`
             self.`initialCount` = `initialCount`
             self.`requiresPrefix` = `requiresPrefix`
             self.`requiredPrefixCount` = `requiredPrefixCount`
@@ -386,7 +396,7 @@ package struct LassoCandidateControl {
     package enum Action: Hashable, Sendable {
         case advanceRoot
         case answerCycle(found: Bool)
-        case skipRoot
+        case skipRoot(shortest: Int, best: Int)
         case answerPrefix(found: Bool)
         case answerContinuation(found: Bool)
         case advancePrefix
@@ -419,16 +429,18 @@ package struct LassoCandidateControl {
         public typealias Action = LassoCandidateControl.Action
         public typealias Configuration = LassoCandidateControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "d8ad7e30cb7e6258d0145585bd42bc26183ee8050af0e89a9c8f0738fae4358b"
+            "ee8cc987a8ddeec61617feeb73792b812b4f94f6164dbd4fb93fb63888b43c97"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`componentSizes`: .init(swiftName: "componentSizes", formalName: "componentSizes"),
+                \Configuration.`stateCount`: .init(swiftName: "stateCount", formalName: "stateCount"),
                 \Configuration.`initialCount`: .init(swiftName: "initialCount", formalName: "initialCount"),
                 \Configuration.`requiresPrefix`: .init(swiftName: "requiresPrefix", formalName: "requiresPrefix"),
                 \Configuration.`requiredPrefixCount`: .init(swiftName: "requiredPrefixCount", formalName: "requiredPrefixCount")]
         }
         fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "componentSizes")!, value: try LassoCandidateControl.Machine._nativeFormalValue0(input.`componentSizes`)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stateCount")!, value: SwiftTLA._nativeFormalInt(input.`stateCount`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "initialCount")!, value: SwiftTLA._nativeFormalInt(input.`initialCount`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "requiresPrefix")!, value: SwiftTLA.TLAValue.bool(input.`requiresPrefix`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "requiredPrefixCount")!, value: SwiftTLA._nativeFormalInt(input.`requiredPrefixCount`))])
@@ -482,18 +494,18 @@ package struct LassoCandidateControl {
             settings: [])], texts: ["Terminating", "advancePrefix", "advanceRoot", "answerContinuation", "answerCycle", "answerPrefix", "continuation", "cycle", "directPrefix", "done", "prefixToRequired", "skipRoot"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.rootRequestsAreInOrder: .init(file: "LassoCandidateControl.swift", line: 181, column: 5, endLine: 185, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
-                .prefixRequestsAreInOrder: .init(file: "LassoCandidateControl.swift", line: 187, column: 5, endLine: 194, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
-                .candidatesMatchSearchAnswers: .init(file: "LassoCandidateControl.swift", line: 199, column: 5, endLine: 207, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
-                .everyCandidateHasAPrefix: .init(file: "LassoCandidateControl.swift", line: 209, column: 5, endLine: 212, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
-                .eligibilityHonorsRequirements: .init(file: "LassoCandidateControl.swift", line: 214, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
-                .finishedAnsweredEveryRoot: .init(file: "LassoCandidateControl.swift", line: 231, column: 5, endLine: 233, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift")]
+            [.rootRequestsAreInOrder: .init(file: "LassoCandidateControl.swift", line: 189, column: 5, endLine: 193, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                .prefixRequestsAreInOrder: .init(file: "LassoCandidateControl.swift", line: 195, column: 5, endLine: 202, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                .candidatesMatchSearchAnswers: .init(file: "LassoCandidateControl.swift", line: 207, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                .everyCandidateHasAPrefix: .init(file: "LassoCandidateControl.swift", line: 217, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                .eligibilityHonorsRequirements: .init(file: "LassoCandidateControl.swift", line: 222, column: 5, endLine: 237, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                .finishedAnsweredEveryRoot: .init(file: "LassoCandidateControl.swift", line: 239, column: 5, endLine: 241, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "LassoCandidateControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "d8ad7e30cb7e6258d0145585bd42bc26183ee8050af0e89a9c8f0738fae4358b"
+            "ee8cc987a8ddeec61617feeb73792b812b4f94f6164dbd4fb93fb63888b43c97"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -650,13 +662,13 @@ package struct LassoCandidateControl {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["Terminating": .init(file: "LassoCandidateControl.swift", line: 171, column: 5, endLine: 171, endColumn: 77, fileID: "SwiftTLA/LassoCandidateControl.swift"),
-                "advancePrefix": .init(file: "LassoCandidateControl.swift", line: 154, column: 5, endLine: 168, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
-                "advanceRoot": .init(file: "LassoCandidateControl.swift", line: 89, column: 5, endLine: 99, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
-                "answerContinuation": .init(file: "LassoCandidateControl.swift", line: 144, column: 5, endLine: 152, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
-                "answerCycle": .init(file: "LassoCandidateControl.swift", line: 101, column: 5, endLine: 118, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
-                "answerPrefix": .init(file: "LassoCandidateControl.swift", line: 128, column: 5, endLine: 142, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
-                "skipRoot": .init(file: "LassoCandidateControl.swift", line: 121, column: 5, endLine: 126, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift")]
+            ["Terminating": .init(file: "LassoCandidateControl.swift", line: 179, column: 5, endLine: 179, endColumn: 77, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                "advancePrefix": .init(file: "LassoCandidateControl.swift", line: 162, column: 5, endLine: 176, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                "advanceRoot": .init(file: "LassoCandidateControl.swift", line: 94, column: 5, endLine: 104, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                "answerContinuation": .init(file: "LassoCandidateControl.swift", line: 152, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                "answerCycle": .init(file: "LassoCandidateControl.swift", line: 106, column: 5, endLine: 123, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                "answerPrefix": .init(file: "LassoCandidateControl.swift", line: 136, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                "skipRoot": .init(file: "LassoCandidateControl.swift", line: 128, column: 5, endLine: 134, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -874,7 +886,7 @@ package struct LassoCandidateControl {
 
             return []
         }
-        private static func _visitSuccessors1(from state: Snapshot, _found_8: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<LassoCandidateControl>,
+        private static func _visitSuccessors1(from state: Snapshot, _found_9: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<LassoCandidateControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -886,7 +898,7 @@ package struct LassoCandidateControl {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`answerCycle`(found: _found_8))
+                    try SwiftTLA._authoredStep($0.`answerCycle`(found: _found_9))
                 }) { _next in
 
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, skippedRoots: _next.skippedRoots, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
@@ -899,7 +911,7 @@ package struct LassoCandidateControl {
 
             return []
         }
-        private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<LassoCandidateControl>,
+        private static func _visitSuccessors2(from state: Snapshot, _shortest_22: SwiftTLA.TLAValue.IntegerLiteralType, _best_23: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<LassoCandidateControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -911,7 +923,7 @@ package struct LassoCandidateControl {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`skipRoot`())
+                    try SwiftTLA._authoredStep($0.`skipRoot`(shortest: _shortest_22, best: _best_23))
                 }) { _next in
 
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, skippedRoots: _next.skippedRoots, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
@@ -924,7 +936,7 @@ package struct LassoCandidateControl {
 
             return []
         }
-        private static func _visitSuccessors3(from state: Snapshot, _found_24: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<LassoCandidateControl>,
+        private static func _visitSuccessors3(from state: Snapshot, _found_27: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<LassoCandidateControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -936,7 +948,7 @@ package struct LassoCandidateControl {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`answerPrefix`(found: _found_24))
+                    try SwiftTLA._authoredStep($0.`answerPrefix`(found: _found_27))
                 }) { _next in
 
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, skippedRoots: _next.skippedRoots, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
@@ -949,7 +961,7 @@ package struct LassoCandidateControl {
 
             return []
         }
-        private static func _visitSuccessors4(from state: Snapshot, _found_42: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<LassoCandidateControl>,
+        private static func _visitSuccessors4(from state: Snapshot, _found_45: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<LassoCandidateControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -961,7 +973,7 @@ package struct LassoCandidateControl {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`answerContinuation`(found: _found_42))
+                    try SwiftTLA._authoredStep($0.`answerContinuation`(found: _found_45))
                 }) { _next in
 
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, skippedRoots: _next.skippedRoots, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
@@ -1055,14 +1067,14 @@ package struct LassoCandidateControl {
             switch action {
                 case .advanceRoot:
                 return FormalActionCall(name: "advanceRoot", arguments: [])
-            case .answerCycle(found: let _found_8):
-                return FormalActionCall(name: "answerCycle", arguments: [SwiftTLA.TLAValue.bool(_found_8)])
-            case .skipRoot:
-                return FormalActionCall(name: "skipRoot", arguments: [])
-            case .answerPrefix(found: let _found_24):
-                return FormalActionCall(name: "answerPrefix", arguments: [SwiftTLA.TLAValue.bool(_found_24)])
-            case .answerContinuation(found: let _found_42):
-                return FormalActionCall(name: "answerContinuation", arguments: [SwiftTLA.TLAValue.bool(_found_42)])
+            case .answerCycle(found: let _found_9):
+                return FormalActionCall(name: "answerCycle", arguments: [SwiftTLA.TLAValue.bool(_found_9)])
+            case .skipRoot(shortest: let _shortest_22, best: let _best_23):
+                return FormalActionCall(name: "skipRoot", arguments: [SwiftTLA._nativeFormalInt(_shortest_22), SwiftTLA._nativeFormalInt(_best_23)])
+            case .answerPrefix(found: let _found_27):
+                return FormalActionCall(name: "answerPrefix", arguments: [SwiftTLA.TLAValue.bool(_found_27)])
+            case .answerContinuation(found: let _found_45):
+                return FormalActionCall(name: "answerContinuation", arguments: [SwiftTLA.TLAValue.bool(_found_45)])
             case .advancePrefix:
                 return FormalActionCall(name: "advancePrefix", arguments: [])
             case .Terminating:
@@ -1094,27 +1106,35 @@ package struct LassoCandidateControl {
                 case .advanceRoot:
 
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .answerCycle(found: let _found_8):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_8) else {
+            case .answerCycle(found: let _found_9):
+                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_9) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors1(from: _execution, _found_8: _found_8, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .skipRoot:
-
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .answerPrefix(found: let _found_24):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_24) else {
+                return try Self._visitSuccessors1(from: _execution, _found_9: _found_9, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .skipRoot(shortest: let _shortest_22, best: let _best_23):
+                let _model = try _loaded.get()
+            guard _model._swiftTLADomain_skipRoot_0(contains: _shortest_22) else {
+                SwiftTLA._noteRefusal("shortest is not one of its @In values")
+                return []
+            }
+            guard _model._swiftTLADomain_skipRoot_1(contains: _best_23) else {
+                SwiftTLA._noteRefusal("best is not one of its @In values")
+                return []
+            }
+                return try Self._visitSuccessors2(from: _execution, _shortest_22: _shortest_22, _best_23: _best_23, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .answerPrefix(found: let _found_27):
+                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_27) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors3(from: _execution, _found_24: _found_24, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .answerContinuation(found: let _found_42):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_42) else {
+                return try Self._visitSuccessors3(from: _execution, _found_27: _found_27, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .answerContinuation(found: let _found_45):
+                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_45) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors4(from: _execution, _found_42: _found_42, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, _found_45: _found_45, configuration: configuration, model: _loaded, checking: &context, visit)
             case .advancePrefix:
 
                 return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1150,30 +1170,34 @@ package struct LassoCandidateControl {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<LassoCandidateControl>, _ visit: (Action) throws -> Void) throws {
-
+            let _model = try _loaded.get()
             do {
                 try visit(.advanceRoot)
             }
 
             do {
-                for _found_8 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
-                    try visit(.answerCycle(found: _found_8))
+                for _found_9 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                    try visit(.answerCycle(found: _found_9))
                 }
             }
 
             do {
-                try visit(.skipRoot)
-            }
-
-            do {
-                for _found_24 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
-                    try visit(.answerPrefix(found: _found_24))
+                for _shortest_22 in _model._swiftTLADomain_skipRoot_0() {
+                    for _best_23 in _model._swiftTLADomain_skipRoot_1() {
+                        try visit(.skipRoot(shortest: _shortest_22, best: _best_23))
+                    }
                 }
             }
 
             do {
-                for _found_42 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
-                    try visit(.answerContinuation(found: _found_42))
+                for _found_27 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                    try visit(.answerPrefix(found: _found_27))
+                }
+            }
+
+            do {
+                for _found_45 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                    try visit(.answerContinuation(found: _found_45))
                 }
             }
 
@@ -1538,8 +1562,14 @@ package struct LassoCandidateControl {
                         }
                     }))
             }
-            public var skipRoot: SwiftTLA.SystemAction<Action> {
-                .init(Action.skipRoot)
+            public var skipRoot: _SystemCall_skipRoot<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .skipRoot = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
             }
             public var answerPrefix: _SystemCall_answerPrefix<Action> {
                 .init(_lift: SwiftTLA.SystemLift(matching: {
@@ -1571,6 +1601,9 @@ package struct LassoCandidateControl {
             public static var answerCycle: Self {
                 Self()
             }
+            public static var skipRoot: Self {
+                Self()
+            }
             public static var answerPrefix: Self {
                 Self()
             }
@@ -1586,6 +1619,17 @@ package struct LassoCandidateControl {
             }
             public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
                                        _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerCycle<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        /// `skipRoot` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_skipRoot<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(shortest _a0: SwiftTLA.TLAValue.IntegerLiteralType, best _a1: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
+                _lift.wrap(Action.skipRoot(shortest: _a0, best: _a1))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_skipRoot<Outer> {
                 .init(_lift: _lift.lifted(wrap, unwrap))
             }
         }
@@ -1779,14 +1823,30 @@ package struct LassoCandidateControl {
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, componentSizes _field0: (()) throws -> [Int], initialCount _field1: (()) throws -> Int, requiresPrefix _field2: (()) throws -> Bool, requiredPrefixCount _field3: (()) throws -> Int, phase _field4: @escaping (_Source) throws -> Phase, component _field5: @escaping (_Source) throws -> Int, root _field6: @escaping (_Source) throws -> Int, initial _field7: @escaping (_Source) throws -> Int, required _field8: @escaping (_Source) throws -> Int, cyclesAnswered _field9: @escaping (_Source) throws -> Int, skippedRoots _field10: @escaping (_Source) throws -> Int, prefixesAnswered _field11: @escaping (_Source) throws -> Int, producedCandidate _field12: @escaping (_Source) throws -> Bool, candidateCount _field13: @escaping (_Source) throws -> Int, cycleFound _field14: @escaping (_Source) throws -> Bool, prefixFound _field15: @escaping (_Source) throws -> Bool, continuationFound _field16: @escaping (_Source) throws -> Bool, continuationAnswered _field17: @escaping (_Source) throws -> Bool, successfulAnswers _field18: @escaping (_Source) throws -> Int,
+        _ _carry: (_Source) -> _Storage, componentSizes _field0: (()) throws -> [Int], stateCount _field1: (()) throws -> Int, initialCount _field2: (()) throws -> Int, requiresPrefix _field3: (()) throws -> Bool, requiredPrefixCount _field4: (()) throws -> Int, phase _field5: @escaping (_Source) throws -> Phase, component _field6: @escaping (_Source) throws -> Int, root _field7: @escaping (_Source) throws -> Int, initial _field8: @escaping (_Source) throws -> Int, required _field9: @escaping (_Source) throws -> Int, cyclesAnswered _field10: @escaping (_Source) throws -> Int, skippedRoots _field11: @escaping (_Source) throws -> Int, prefixesAnswered _field12: @escaping (_Source) throws -> Int, producedCandidate _field13: @escaping (_Source) throws -> Bool, candidateCount _field14: @escaping (_Source) throws -> Int, cycleFound _field15: @escaping (_Source) throws -> Bool, prefixFound _field16: @escaping (_Source) throws -> Bool, continuationFound _field17: @escaping (_Source) throws -> Bool, continuationAnswered _field18: @escaping (_Source) throws -> Bool, successfulAnswers _field19: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
-        let _configuration = try Configuration(componentSizes: _field0(()), initialCount: _field1(()), requiresPrefix: _field2(()), requiredPrefixCount: _field3(()))
+        let _configuration = try Configuration(componentSizes: _field0(()), stateCount: _field1(()), initialCount: _field2(()), requiresPrefix: _field3(()), requiredPrefixCount: _field4(()))
         return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(phase: _field4(_snapshot), component: _field5(_snapshot), root: _field6(_snapshot), initial: _field7(_snapshot), required: _field8(_snapshot), cyclesAnswered: _field9(_snapshot), skippedRoots: _field10(_snapshot), prefixesAnswered: _field11(_snapshot), producedCandidate: _field12(_snapshot), candidateCount: _field13(_snapshot), cycleFound: _field14(_snapshot), prefixFound: _field15(_snapshot), continuationFound: _field16(_snapshot), continuationAnswered: _field17(_snapshot), successfulAnswers: _field18(_snapshot))
+            let state = try State(phase: _field5(_snapshot), component: _field6(_snapshot), root: _field7(_snapshot), initial: _field8(_snapshot), required: _field9(_snapshot), cyclesAnswered: _field10(_snapshot), skippedRoots: _field11(_snapshot), prefixesAnswered: _field12(_snapshot), producedCandidate: _field13(_snapshot), candidateCount: _field14(_snapshot), cycleFound: _field15(_snapshot), prefixFound: _field16(_snapshot), continuationFound: _field17(_snapshot), continuationAnswered: _field18(_snapshot), successfulAnswers: _field19(_snapshot))
             return Machine._machineForRefinement(state, configuration: _configuration)
         }
+    }
+
+    private func _swiftTLADomain_skipRoot_0() -> [Int] {
+        SwiftTLA._authoredDomain(self.prefixLengths)
+    }
+
+    private func _swiftTLADomain_skipRoot_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        (self.prefixLengths).contains(_swiftTLAValue)
+    }
+
+    private func _swiftTLADomain_skipRoot_1() -> [Int] {
+        SwiftTLA._authoredDomain(self.prefixLengths)
+    }
+
+    private func _swiftTLADomain_skipRoot_1(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        (self.prefixLengths).contains(_swiftTLAValue)
     }
 
     @_documentation(visibility: internal)
@@ -1797,7 +1857,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("413bcf6da7e75122dff63672aa880d04523a45e87ff7c2e6622699f805403b22", _build, [])
+        return ("56a2d113968b576c465424fc494adbbdd7a99cc3c937245d2e09e1226757c037", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1814,18 +1874,18 @@ package struct LassoCandidateControl {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoCandidateControl.swift:LassoCandidateControl:ecf710a83a28162d")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoCandidateControl.swift:LassoCandidateControl:7699fe2a75c4b030")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["LassoCandidateControl.swift:LassoCandidateControl:ecf710a83a28162d"]
+        return records["LassoCandidateControl.swift:LassoCandidateControl:7699fe2a75c4b030"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("LassoCandidateControl", "ecf710a83a28162d")
+        ("LassoCandidateControl", "7699fe2a75c4b030")
     }
 
     func _swiftTLAChecks_advanceRoot() throws {
@@ -1836,8 +1896,11 @@ package struct LassoCandidateControl {
         try SwiftTLA._when(phase == .cycle, "phase == .cycle does not hold")
     }
 
-    func _swiftTLAChecks_skipRoot() throws {
+    func _swiftTLAChecks_skipRoot(shortest: @autoclosure () -> Int, best: @autoclosure () -> Int) throws {
+        let shortest = shortest()
+        let best = best()
         try SwiftTLA._when(phase == .cycle, "phase == .cycle does not hold")
+        try SwiftTLA._when(shortest == 0 || (candidateCount > 0 && best > 0 && shortest > best), "shortest == 0 || (candidateCount > 0 && best > 0 && shortest > best) does not hold")
     }
 
     func _swiftTLAChecks_answerPrefix(found: @autoclosure () -> Bool) throws {
@@ -1887,6 +1950,7 @@ extension LassoCandidateControl {
         self.`continuationAnswered` = _swiftTLAState.`continuationAnswered`
         self.`successfulAnswers` = _swiftTLAState.`successfulAnswers`
         self.`componentSizes` = _swiftTLAConfiguration.`componentSizes`
+        self.`stateCount` = _swiftTLAConfiguration.`stateCount`
         self.`initialCount` = _swiftTLAConfiguration.`initialCount`
         self.`requiresPrefix` = _swiftTLAConfiguration.`requiresPrefix`
         self.`requiredPrefixCount` = _swiftTLAConfiguration.`requiredPrefixCount`

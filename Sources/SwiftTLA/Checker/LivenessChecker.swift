@@ -606,7 +606,7 @@ extension LivenessChecker {
         let levels: [State: Int]? = prefixStates != nil ? nil : try prefixes.levels(from: orderedInitialStates)
         var cycleSearches: [Int: CycleSearchInput] = [:]
         var engine = try LassoCandidateControl.Machine.makeMachine(configuration: .init(
-            componentSizes: groups.map { $0.roots.count }, initialCount: orderedInitialStates.count,
+            componentSizes: groups.map { $0.roots.count }, stateCount: states.count, initialCount: orderedInitialStates.count,
             requiresPrefix: prefixStates != nil, requiredPrefixCount: requiredPrefixStates.count))
         while engine.state.phase != .done {
             let state = engine.state
@@ -617,9 +617,10 @@ extension LivenessChecker {
                 let group = groups[state.component]
                 let root = group.roots[state.root]
                 if let levels {
-                    let level = levels[root] ?? 0
-                    if level == 0 || bestWitness.map({ level > $0.prefix.count }) == true {
-                        try engine.step(.skipRoot)
+                    let shortest = levels[root] ?? 0
+                    let best = bestWitness?.prefix.count ?? 0
+                    if shortest == 0 || (best > 0 && shortest > best) {
+                        try engine.step(.skipRoot(shortest: shortest, best: best))
                         continue
                     }
                 }

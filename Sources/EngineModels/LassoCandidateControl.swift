@@ -16,6 +16,7 @@ import SwiftTLAMacros
 /// ## Configuration and indexes
 ///
 /// The driver supplies `componentSizes`, the count of eligible cycle roots for each component in the selected order.
+/// `stateCount` counts the graph's states, which bounds the number of states on a prefix.
 /// `initialCount` counts the initial states. `requiresPrefix` tells whether a required prefix state must appear, and `requiredPrefixCount` gives their count.
 /// `component`, `root`, `initial` and `required` are zero-based indexes into the driver's ordered lists.
 /// The static `shouldSearch` and `componentEligible` helpers exclude impossible requirements before the model asks for any paths.
@@ -24,9 +25,11 @@ import SwiftTLAMacros
 ///
 /// `advanceRoot` visits every component and each root in that component. `answerCycle` records whether a fair cycle exists through that root.
 /// If no cycle exists, the model requests the next root. If a cycle exists, the model requests the prefixes that can lead to it.
-/// `skipRoot` passes over a root without a cycle request when the driver knows that no candidate through it can win:
-/// no prefix reaches it, or every prefix to it is longer than the best candidate's, and prefix length ranks first.
-/// A root whose shortest prefix ties the best candidate's still gets its cycle request.
+/// `skipRoot` passes over a root without a cycle request when no candidate through it can win. The driver gives the
+/// fewest states any prefix to the root can have (zero when no prefix reaches it) and the best candidate's prefix
+/// length (zero before the first candidate). Prefix length ranks first, so the model skips only when no prefix reaches
+/// the root, or when a candidate exists and the root's shortest prefix is longer than the best one. A root whose
+/// shortest prefix ties the best candidate's still gets its cycle request.
 ///
 /// - Without a required prefix state, each initial state receives one direct prefix request in `directPrefix`.
 /// - With a required prefix state, the model requests a path from the initial state to that required state in `prefixToRequired`.
@@ -41,7 +44,8 @@ import SwiftTLAMacros
 ///
 /// The root and prefix counters account for every answered request in order. A candidate can appear only after the model receives sufficient path answers.
 /// The bounds on the candidate count and query positions relate each candidate to one of the configured combinations.
-/// The eligibility claims check the helper decisions about required states. On completion every eligible root has received its cycle request.
+/// The eligibility claims check the helper decisions about required states. On completion every eligible root has received its cycle request
+/// or was skipped, and a skip happened only where the given prefix lengths rule the root out.
 /// `terminates` requires the finite orchestration to finish under `@Fair`. The individual search engines establish the validity and order of each path they supply.
 @Fair
 @TLAModel
@@ -51,6 +55,7 @@ package struct LassoCandidateControl {
     }
 
     package let componentSizes: [Int]
+    package let stateCount: Int
     package let initialCount: Int
     package let requiresPrefix: Bool
     package let requiredPrefixCount: Int
@@ -74,7 +79,7 @@ package struct LassoCandidateControl {
     private(set) package var successfulAnswers: Int = 0
 
     @Assumption var validCounts: Bool {
-        initialCount >= 0 && requiredPrefixCount >= 0 && componentSizes.allSatisfy { size in size >= 0 }
+        stateCount >= 0 && initialCount >= 0 && requiredPrefixCount >= 0 && componentSizes.allSatisfy { size in size >= 0 }
     }
 
     package static func shouldSearch(hasComponents: Bool, prefixRequired: Bool, prefixExists: Bool,
@@ -118,8 +123,11 @@ package struct LassoCandidateControl {
     }
 
     /// The driver passes over the current root: no candidate through it can be preferred to the candidates it can still get.
-    @Action mutating func skipRoot() throws {
+    var prefixLengths: ClosedRange<Int> { 0...stateCount }
+
+    @Action mutating func skipRoot(@In(\Self.prefixLengths) shortest: Int, @In(\Self.prefixLengths) best: Int) throws {
         try #when(phase == .cycle)
+        try #when(shortest == 0 || (candidateCount > 0 && best > 0 && shortest > best))
         skippedRoots += 1
         root += 1
         phase = .advanceRoot
