@@ -1800,6 +1800,12 @@ struct ClaimReview {
         }
 
 
+        // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
+    @_documentation(visibility: internal)
+        public static func _authoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Model)
+        -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _model._swiftTLAAuthoredTurn(_number)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -1864,6 +1870,12 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
+        -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+    }
+
+    @_documentation(visibility: internal)
     public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1888,6 +1900,56 @@ struct ClaimReview {
         }
         _said.append(contentsOf: _outputs)
         return true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self)
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
+    }
+
+    // Its members are owned: they live inside it, and it declares no link.
+    @_documentation(visibility: internal)
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
+        _said
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init() {
@@ -1954,7 +2016,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("00812beaa128c721f180852483e684bbf8b3eb6371f9e1475f8db194628217d2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("340cc4898b755e3c8d019eb4fb3e54a9dd65379264b0d0204fdbc57c6e291b14", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2040,7 +2102,7 @@ extension ClaimReview.State: SwiftTLA._AuthoredModelState {
 extension ClaimReview: SwiftTLA.SystemMemberModel {
 }
 
-extension ClaimReview: SwiftTLA._LinkedModel {
+extension ClaimReview: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ClaimReview {

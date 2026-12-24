@@ -726,6 +726,14 @@ extension SwiftBackend {
             }
 
             \(direct)
+            \(system.holdsOnlyOwned ? """
+                // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
+                @_documentation(visibility: internal)
+                public static func _authoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Model)
+                    -> SwiftTLA.TLAValue.BooleanLiteralType? {
+                    _model._swiftTLAAuthoredTurn(_number)
+                }
+                """ : "")
         }
         """
     }
@@ -845,10 +853,25 @@ extension SwiftBackend {
     /// gate reads that refusal as coming before the member's step, so the step is not enabled; in Swift the member runs
     /// and writes first and the method refuses after it. So a turn of such a member, and an own action that reaches
     /// it, do not run in place: they run on the system machine, which takes the step as the check does.
+    ///
+    /// A method that calls into a member whose own method can refuse can refuse too, after the first member wrote: so the
+    /// set grows until no method reaches a member in it, directly or through the struct's other methods.
     static func refusingOutputs(_ system: WiredSystemSyntax.System) -> Set<String> {
-        Set(system.handlers.filter { handler in
+        var refusing = Set(system.handlers.filter { handler in
             handler.declaration.body?.tokens(viewMode: .sourceAccurate).contains { $0.tokenKind == .keyword(.try) } ?? true
         }.map(\.memberHandle))
+        while true {
+            let reaching = system.own.map { actions(reaching: refusing, in: $0.view) } ?? []
+            let more = system.handlers.filter { handler in
+                handler.declaration.body?.tokens(viewMode: .sourceAccurate).contains { token in
+                    guard case .identifier(let text) = token.tokenKind else { return false }
+                    return refusing.contains(text) || reaching.contains(text)
+                        || (text.hasPrefix("_") && refusing.contains(String(text.dropFirst())))
+                } ?? true
+            }.map(\.memberHandle)
+            guard !refusing.isSuperset(of: more) else { return refusing }
+            refusing.formUnion(more)
+        }
     }
 
     /// The methods of `host` that name one of `members`, directly or through the struct's other methods.
@@ -977,6 +1000,20 @@ extension SwiftBackend {
                 set {}
             }
             """
+        // What it says goes to its holder, as the composer reads it (`_LinkedComposable`).
+        let outputs = says ? """
+            @_documentation(visibility: internal)
+            public static func _linkedOutput(_ _said: _Said) -> _Said? { _said }
+            @_documentation(visibility: internal)
+            public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
+                SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
+            }
+            """ : """
+            @_documentation(visibility: internal)
+            public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {}
+            @_documentation(visibility: internal)
+            public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}
+            """
         // A turn the struct takes in place: nil when it is not in place yet.
         let inPlaceTurn = cases.take.isEmpty ? "" : """
             private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
@@ -988,6 +1025,18 @@ extension SwiftBackend {
             }
             """
         let take = cases.take.isEmpty ? "" : "if let _ran = _swiftTLATakeInPlace(_turn) { return _ran }"
+        // Its turn `number` as its holder numbers it, which is its own numbering: nil when the turn is not in place.
+        let authoredTurn = cases.take.isEmpty ? """
+            @_documentation(visibility: internal)
+            public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
+                -> SwiftTLA.TLAValue.BooleanLiteralType? { nil }
+            """ : """
+            @_documentation(visibility: internal)
+            public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
+                -> SwiftTLA.TLAValue.BooleanLiteralType? {
+                _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+            }
+            """
         // The model takes no input while one of its members can take a turn, as the system machine refuses it
         // (`SystemMachine.steps`). Whoever runs it keeps to that (`_inputsWaitForIdle`), so the step does not look.
         let apply = cases.apply.isEmpty ? "" : """
@@ -1022,6 +1071,7 @@ extension SwiftBackend {
                 for _turn in Self._swiftTLATurns { try _visit(_turn) }
             }
             \(inPlaceTurn)
+            \(authoredTurn)
             @_documentation(visibility: internal)
             public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType { true }
             @_documentation(visibility: internal)
@@ -1038,6 +1088,24 @@ extension SwiftBackend {
                 _said.append(contentsOf: _outputs)
                 return true
             }
+            @_documentation(visibility: internal)
+            public var _linkedKey: Swift.AnyHashable { \(holding).key(self) }
+            @_documentation(visibility: internal)
+            public var _linkedFormal: SwiftTLA.TLAValue { \(holding).formal(self) }
+            @_documentation(visibility: internal)
+            public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }
+            @_documentation(visibility: internal)
+            public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue { \(holding).formal(_input) }
+            @_documentation(visibility: internal)
+            public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType { \(holding).name(_input) }
+            @_documentation(visibility: internal)
+            public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType { \(holding).name(_turn) }
+            // Its members are owned: they live inside it, and it declares no link.
+            @_documentation(visibility: internal)
+            public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}
+            @_documentation(visibility: internal)
+            public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }
+            \(outputs)
             """
     }
 }
