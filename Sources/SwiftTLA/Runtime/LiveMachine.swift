@@ -106,6 +106,15 @@ struct MachineRun<Machine: LiveMachine> {
         self.guarded = guarded
     }
 
+    /// The outcomes of the inside step `number`, one list for each member, without the turns that are no step
+    /// (`SystemScheduling.isMove`): a turn that waits with `.pending` changes nothing and says nothing.
+    static func moves(of machine: Machine, step number: Int) throws -> [[Outcome]] {
+        let before = machine.snapshot
+        return try machine._liveMemberOutcomes(number).map { outcomes in
+            outcomes.filter { SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: !$0.requests.isEmpty) }
+        }
+    }
+
     /// How many inside steps `machine` has now: a system with copies numbers its steps in each state.
     static func insideStepCount(of machine: Machine) -> Int {
         (machine as? any ScheduledSystem)?.layout.count ?? Machine._liveInsideStepCount
@@ -163,7 +172,7 @@ struct MachineRun<Machine: LiveMachine> {
             }
             services.reading(number + 1)
             if asked[number] == nil {
-                asked[number] = try ChoicePicker.$current.withValue(picker) { try machine._liveMemberOutcomes(number + 1) }
+                asked[number] = try ChoicePicker.$current.withValue(picker) { try Self.moves(of: machine, step: number + 1) }
             }
             let outcomes = asked[number]?[member] ?? []
             guard !outcomes.isEmpty else { continue }
@@ -190,7 +199,7 @@ struct MachineRun<Machine: LiveMachine> {
         var asked: [Int: [[Outcome]]] = [:]
         for number in 0..<count {
             services.reading(number + 1)
-            asked[number] = try ChoicePicker.$current.withValue(picker) { try machine._liveMemberOutcomes(number + 1) }
+            asked[number] = try ChoicePicker.$current.withValue(picker) { try Self.moves(of: machine, step: number + 1) }
         }
         let counts = (0..<count).map { asked[$0]?.count ?? 0 }
         if fixed { populationCounts = counts }

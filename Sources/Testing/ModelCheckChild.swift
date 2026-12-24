@@ -70,7 +70,7 @@ let settleClaimName = "every input leads to idle"
 
 /// The built-in claim "every input leads to idle", for a model with an input whose claims hold: the running model's
 /// inside steps stop after every input and at the start, and no run takes more steps than a running model allows.
-/// A model with no input has no actor and no `send` to hang, so it is not checked.
+/// A model that takes no input in any state it reaches has no `send` to hang, so a process of it may run for ever.
 private func settling<Running: ActorMachine>(_ report: CheckReport, _: Running.Type, starts: [some StateMachine],
                                              maximumStates: Int) throws -> CheckReport {
     let machines = starts.compactMap { $0 as? Running }
@@ -83,15 +83,17 @@ private func settling<Running: ActorMachine>(_ report: CheckReport, _: Running.T
     switch try Running._checkSettling(from: machines, maximumStates: maximumStates) {
     case .settles(let longest):
         report.longestRun = longest
+    case .takesNoInput:
+        break
     case .runsForever(let path, let cycleStart):
         report.outcome = .neverIdle
         report.trace = try trace(path, cycleStart: cycleStart)
     case .runsPastGuard(let path, let steps, let limit):
         report.outcome = .runsPastGuard(steps: steps, guard: limit)
         report.trace = try trace(path)
-    case .stateLimitReached:
-        // The claims held, so this is only the built-in claim's own search, over every state the running model
-        // reaches: it is not decided.
+    case .stateLimitReached, .noBound:
+        // The claims held: only the built-in claim is not decided. Its own search passed the state limit, or found a
+        // cycle the round robin leaves, whose length it cannot compare with the step guard.
         report.outcome = .undetermined(settleClaimName)
     }
     return report

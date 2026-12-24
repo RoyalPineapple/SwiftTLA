@@ -272,6 +272,13 @@ struct SystemScheduling {
         !guarded || taken < maximumInsideSteps()
     }
 
+    /// Whether a turn that ran is a step of the run: it changed the state or said something. A turn that waits (a step
+    /// that returns `.pending`) does neither; like a stuttering step in the check, it is no step, and a run that took
+    /// it would take it for ever.
+    static func isMove(changed: Bool, said: Bool) -> Bool {
+        changed || said
+    }
+
     // MARK: The model's own arithmetic on queue lengths
 
     /// One message on `wire` and none on another, for `count` wires. No message at all for wire zero.

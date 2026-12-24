@@ -143,3 +143,46 @@ struct ReasonDeli {
 
     @Invariant var collectedWereMade: Bool { collected.isSubset(of: made) }
 }
+
+/// A process that waits with `.pending` until the app's input arrives, as the authoring guide writes "wait until".
+@TLAModel
+struct PendingHandoff {
+    fileprivate(set) var ready = false
+    fileprivate(set) var taken = false
+
+    @Action mutating func offer() throws {
+        try #when(!ready)
+        ready = true
+    }
+
+    @Process private static func consumer() async throws {
+        try await take()
+    }
+
+    @Step private mutating func take() -> Progress<Void> {
+        guard ready else { return .pending }
+        taken = true
+        return .completed()
+    }
+}
+
+/// A counter the app starts, whose process then counts round for ever.
+@TLAModel
+struct RunawayCounter {
+    fileprivate(set) var started = false
+    fileprivate(set) var turn = 0
+
+    @Action mutating func start() throws {
+        try #when(!started)
+        started = true
+    }
+
+    @Process private static func run() async throws {
+        while true { try await count() }
+    }
+
+    @Step private mutating func count() throws {
+        try #when(started)
+        turn = turn == 2 ? 0 : turn + 1
+    }
+}

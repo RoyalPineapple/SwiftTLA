@@ -209,8 +209,7 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     /// For each `@Reachable` claim the search reached, the steps to a state where it is true.
     public let witnesses: [String: Trace]
     /// For a model with an input whose every run stops: the most inside steps one run takes, after an input or at
-    /// the start. Nil when the model has no input, when the check did not get that far, or when its inside steps
-    /// have a cycle that the running model's round robin always leaves, so that no bound was found.
+    /// the start. Nil when the model takes no input, or when the check did not get that far.
     public internal(set) var longestRun: Int?
     /// The bound the check put on each of the model's dictionary members, by name, `["devices": 3]`: what holds,
     /// holds within them. Empty for a model without one, whose check is exhaustive.

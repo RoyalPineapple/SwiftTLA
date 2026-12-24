@@ -43,7 +43,7 @@ struct EveryInputLeadsToIdleTests {
         #expect(report?.trace?.cycleStart != nil)
     }
 
-    @Test("A model with no input has no send to hang, so a process of it may run for ever")
+    @Test("A model with members and no input has no send to hang, so a process of it may run for ever")
     func noInput() async throws {
         let report = try await #check(AnnouncementListener.self)
         #expect(report.outcome == .held)

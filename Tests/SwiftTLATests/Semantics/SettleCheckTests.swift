@@ -4,15 +4,23 @@ import Testing
 /// The check behind the built-in claim "every input leads to idle", run on the running model's own steps, and the
 /// step guard it lets the runtime keep only for application runs.
 struct SettleCheckTests {
-    @Test("Inside steps that repeat for ever give the cycle, from a starting state back to the cycle's first state")
-    func spinnerRunsForever() throws {
-        let start = try Spinner.Machine.makeMachine()
-        guard case .runsForever(let path, let cycleStart) = try Spinner.Machine._checkSettling(from: [start], maximumStates: 100)
-        else { Issue.record("Spinner settled"); return }
+    @Test("Inside steps that repeat for ever after an input give the cycle, from a start back to its first state")
+    func pumpRunsForever() throws {
+        let start = try RunawayCounter.Machine.makeMachine()
+        guard case .runsForever(let path, let cycleStart) =
+                try RunawayCounter.Machine._checkSettling(from: [start], maximumStates: 100)
+        else { Issue.record("RunawayCounter settled"); return }
         #expect(path.first?.action == nil)
         #expect(path.count - 1 - cycleStart == 3)
         #expect(path.last?.machine.snapshot == path[cycleStart].machine.snapshot)
-        #expect(path.map(\.machine.state.turn) == [0, 1, 2, 0])
+        #expect(path.map(\.machine.state.turn) == [0, 0, 1, 2, 0])
+    }
+
+    @Test("A model that takes no input is left alone, though its process runs for ever")
+    func spinnerTakesNoInput() throws {
+        let start = try Spinner.Machine.makeMachine()
+        guard case .takesNoInput = try Spinner.Machine._checkSettling(from: [start], maximumStates: 100)
+        else { Issue.record("Spinner was judged"); return }
     }
 
     @Test("A countdown settles, and its longest run is its start")
@@ -44,5 +52,15 @@ struct SettleCheckTests {
         #expect(throws: MachineRunError.stillRunning(steps: limit)) { try guarded.send(.go) }
         try machine.sendTakingOnlyOutcome(.go)
         #expect(machine.state.remaining == 0)
+    }
+
+    @Test("A step waiting with .pending is not a step: the run stops, and the check agrees")
+    func pendingWaitSettles() throws {
+        var machine = try PendingHandoff.Machine.makeMachine()
+        guard case .settles(let longest) = try PendingHandoff.Machine._checkSettling(from: [machine], maximumStates: 100)
+        else { Issue.record("PendingHandoff did not settle"); return }
+        #expect(longest == 1)
+        try machine.send(.offer)
+        #expect(machine.state.taken)
     }
 }
