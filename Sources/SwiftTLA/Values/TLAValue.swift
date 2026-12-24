@@ -129,23 +129,23 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
     /// Literal syntax using the value's names as supplied. The caller resolves model-value symbols before rendering.
     package var expressionSyntax: TLAPlusSyntax.ExprSyntax? { try? _tlaForm().expression }
 
-    package func _tlaForm(_ depth: Int = 0) throws -> TLAExpressionSource {
+    package func _tlaForm(_ depth: Int = 0) throws(TLASyntaxAssemblyError) -> TLAExpressionSource {
         switch self {
         case .int(let n): return .syntax(Self.integerSyntax(n))
         case .bool(let b): return .syntax(.boolean(b))
         case .string(let value): return .syntax(Self.stringSyntax(value))
         case .set(let values):
-            return try .orderedSet(values.map { try $0._tlaForm(depth) })
-        case .tuple(let values): return try .tuple(values.map { try $0._tlaForm(depth) })
+            return try .orderedSet(values.map { value throws(TLASyntaxAssemblyError) in try value._tlaForm(depth) })
+        case .tuple(let values): return try .tuple(values.map { value throws(TLASyntaxAssemblyError) in try value._tlaForm(depth) })
         case .record(let record): return try Self._recordForm(record, depth: depth)
         case .function(let mapping): return try Self._functionForm(mapping, depth: depth)
         case .constant(let name): return try .reference(name)
         }
     }
 
-    private static func _recordForm(_ record: TLARecord, depth: Int) throws -> TLAExpressionSource {
+    private static func _recordForm(_ record: TLARecord, depth: Int) throws(TLASyntaxAssemblyError) -> TLAExpressionSource {
         let names = record.fields.map(\.name)
-        let values = try record.fields.map { try $0.value._tlaForm(depth).expression }
+        let values = try record.fields.map { field throws(TLASyntaxAssemblyError) in try field.value._tlaForm(depth).expression }
         if let literal = TLAExpressionSource.record(.literal, names: names, values: values) {
             return .syntax(literal)
         }
@@ -156,9 +156,9 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         return try _functionForm(Dictionary(uniqueKeysWithValues: entries), depth: depth)
     }
 
-    private static func _functionForm(_ mapping: [Self: Self], depth: Int) throws -> TLAExpressionSource {
-        let entries = try mapping.sorted { $0.key < $1.key }.map {
-            (key: try $0.key._tlaForm(depth + 1), value: try $0.value._tlaForm(depth + 1))
+    private static func _functionForm(_ mapping: [Self: Self], depth: Int) throws(TLASyntaxAssemblyError) -> TLAExpressionSource {
+        let entries = try mapping.sorted { $0.key < $1.key }.map { entry throws(TLASyntaxAssemblyError) in
+            (key: try entry.key._tlaForm(depth + 1), value: try entry.value._tlaForm(depth + 1))
         }
         var name = "__tla_fn_\(depth)"
         while entries.contains(where: { $0.key.containsBinderSpelling(name) || $0.value.containsBinderSpelling(name) }) { name += "_" }
