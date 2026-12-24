@@ -705,7 +705,10 @@ extension ModelExpansion {
     /// caller is not composed yet: a holder that awaits one is not a `_LinkedComposable`, so the composer never reads
     /// it here. Nil for a model with more than one process.
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> [String]? {
-        guard !Gate.hasMembers(model), checked.loadsFromStruct, let formal = checked.model
+        // A refinement target's machine is no system member (`MacroCompilation.isSystemMember`): it has no `_held*`.
+        guard !Gate.hasMembers(model), !ModelSourceCompiler.isParameterlessRefinementTarget(model), checked.loadsFromStruct,
+              !WiredSystemSyntax.declaresProcedures(model),
+              let formal = checked.model
         else { return nil }
         func most(_ action: Model.Action) -> Int { Stmt.mostMessages(in: action.body).values.reduce(0, +) }
         // The machine keeps its process's position as `pc`; the export names it as the gate does.
@@ -716,6 +719,8 @@ extension ModelExpansion {
         let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
         let stepNames = Set(turns.map(\.name.unescapedSwift))
         let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
+        // A model that takes no input has no `Action` to send it: nothing can be linked to it.
+        guard !inputs.isEmpty else { return nil }
         let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
         let turnSends = turns.enumerated().map { "case \($0.offset + 1): SwiftTLA.LinkSlots([\(most($0.element))])" }
         let turnNames = turns.enumerated().map { turn in

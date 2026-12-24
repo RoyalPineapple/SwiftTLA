@@ -1258,12 +1258,12 @@ extension SwiftBackend {
             """
         return """
             @_documentation(visibility: internal)
-            public enum _Input: Hashable, Sendable {
+            public enum _Input: Sendable {
                 case _action(Machine.Action)
                 \(inputCases.joined(separator: "\n"))
             }
             @_documentation(visibility: internal)
-            public enum _Said: Hashable, Sendable {
+            public enum _Said: Sendable {
                 \(saidCases.joined(separator: "\n"))
             }
             \(turnMembers)
@@ -1305,7 +1305,8 @@ extension SwiftBackend {
                 return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
             }
             @_documentation(visibility: internal)
-            public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }
+            // A member's output need not be Hashable: a message is told apart by how the export writes it.
+            public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_linkedFormal(_input)) }
             @_documentation(visibility: internal)
             public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
                 switch _input {
