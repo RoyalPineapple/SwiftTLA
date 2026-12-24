@@ -63,7 +63,8 @@ struct ServiceCallTests {
 
     @Test("A model that makes service calls has a gateway type, so Swift offers no actor initializer without `services:`")
     func gatewayIsRequired() {
+        func makesServiceCalls<Machine: ServiceMachine>(_: Machine.Type) -> Bool { true }
         #expect(ServicePayment.Machine.Gateway.self == (any ServicePayment.Services).self)
-        #expect(ServicePayment.Machine.self is any ServiceMachine.Type)
+        #expect(makesServiceCalls(ServicePayment.Machine.self))
     }
 }
