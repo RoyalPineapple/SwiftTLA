@@ -258,18 +258,19 @@ do {
 try await finish(receipt)
 ```
 
-The request is still one step. A check tries every reply and every error: with
-a reply the process goes on in the `do`, with an error it goes into the
-`catch`. When the `catch` does not read the error, every failure is one
-outcome. On an actor, the error the gateway threw goes into the `catch`. The
-request is the first line of the `do`, and the `do` has one `catch` (`catch`
-or `catch let name`), which can switch on the error. Swift gives the `catch`
-a `PaymentError` only when the request is the one thing in the `do` that
-throws, so a `catch` that reads the error gets the reply into a `let` declared
-before the `do`, as above. A request that can fail
-outside a `do` is refused for now: an error that leaves a process is not
-checked yet. A method that throws an untyped error is refused, because a check
-cannot list its failures.
+The request is still one step. A check tries every reply and every error.
+With a reply, the process keeps it and goes on after the `do`. With an error,
+the process goes into the `catch`. When the `catch` does not read the error,
+every failure is one outcome. On an actor, the error the gateway threw goes
+into the `catch`.
+
+The `do` holds only the request, because Swift's `catch` covers the whole
+`do`. A reply goes into a `let` declared before the `do`, as above. The `do`
+has one `catch` (`catch` or `catch let name`). To act on each case, pass the
+error to a step that switches on it. A request that can fail outside a `do` is
+refused for now, because an error that leaves a process is not checked yet. A
+method that throws an untyped error is refused, because a check cannot list
+its failures.
 
 Three crossings connect a model with the world, and whoever starts an exchange
 decides which one it is:

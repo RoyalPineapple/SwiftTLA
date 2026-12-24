@@ -42,6 +42,8 @@ extension Gate {
         package struct Failure: Sendable {
             /// The error type, as the model names it: `PaymentError`.
             package let type: String
+            /// The service replies with a value, which the process must keep.
+            package let replies: Bool
             package let checked: FunctionDeclSyntax
             package let executable: FunctionDeclSyntax
         }
@@ -245,7 +247,7 @@ extension Gate {
                   let executableCaught = declaration("\(caughtSignature) {\n    \(caughtExecutable)\n}") else {
                 throw HeaderError(message: "The gate could not write the step for this service call.", source: awaited.call)
             }
-            failure = .init(type: failureType, checked: checkedCaught, executable: executableCaught)
+            failure = .init(type: failureType, replies: reply != nil, checked: checkedCaught, executable: executableCaught)
         }
         return ServiceCall(checked: checked, executable: executable, failure: failure)
     }

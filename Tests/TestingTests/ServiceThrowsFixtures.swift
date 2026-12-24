@@ -9,14 +9,15 @@ struct FailingPayment {
         func charge(_ cents: Int) async throws(PaymentError) -> Receipt
     }
 
-    enum Receipt: Hashable, Sendable, CaseIterable { case approved }
+    enum Receipt: Hashable, Sendable, CaseIterable { case approved, partial }
     enum PaymentError: Error, Hashable, Sendable, CaseIterable { case declined, timedOut }
 
-    @Outputs enum Said: Hashable, Sendable { case paid, declined, retrying }
+    @Outputs enum Said: Hashable, Sendable { case paid, partlyPaid, declined, retrying }
 
     @Service @Fair var payments: any PaymentProcessor
     private(set) var paying = false
     private(set) var paid = false
+    private(set) var partlyPaid = false
     private(set) var declined = false
     private(set) var retries = 0
 
@@ -44,8 +45,14 @@ struct FailingPayment {
 
     @Step private mutating func finish(_ receipt: Receipt) {
         paying = false
-        paid = true
-        outputs.paid()
+        switch receipt {
+        case .approved:
+            paid = true
+            outputs.paid()
+        case .partial:
+            partlyPaid = true
+            outputs.partlyPaid()
+        }
     }
 
     @Step private mutating func failed(_ error: PaymentError) {
@@ -62,23 +69,27 @@ struct FailingPayment {
 
     @Invariant var oneEnd: Bool { !(paid && declined) }
     @Reachable var canBePaid: Bool { paid }
+    @Reachable var canBePartlyPaid: Bool { partlyPaid }
     @Reachable var canBeDeclined: Bool { declined }
     @Reachable var canTimeOut: Bool { retries > 0 }
 }
 
-/// A refund that replies with nothing and can fail. The `catch` does not read the error, so no step gives it.
+/// A refund that replies with nothing and can fail. `refund` ignores the error; `recheck`, a second request sent beside it,
+/// reads it.
 @TLAModel
 struct FailingRefund {
     protocol PaymentProcessor: Sendable {
         func refund() async throws(RefundError)
     }
 
-    enum RefundError: Error, Hashable, Sendable, CaseIterable { case refused }
+    enum RefundError: Error, Hashable, Sendable, CaseIterable { case refused, unknownOrder }
 
     @Service @Fair var payments: any PaymentProcessor
     private(set) var asked = false
     private(set) var refunded = false
     private(set) var refused = false
+    private(set) var refusedAgain = false
+    private(set) var noOrder = false
 
     @Action mutating func ask() throws {
         try #when(!asked)
@@ -89,17 +100,36 @@ struct FailingRefund {
         try await waitForAsk()
         do {
             try await payments.refund()
-            try await done()
         } catch {
             try await gaveUp()
+            return
+        }
+        try await done()
+    }
+
+    @Process private mutating func recheck() async throws {
+        try await waitForRecheck()
+        do {
+            try await payments.refund()
+        } catch {
+            try await noted(error)
         }
     }
 
     @Step private mutating func waitForAsk() throws { try #when(asked) }
+    @Step private mutating func waitForRecheck() throws { try #when(asked) }
     @Step private mutating func done() { refunded = true }
     @Step private mutating func gaveUp() { refused = true }
+    @Step private mutating func noted(_ error: RefundError) {
+        switch error {
+        case .refused: refusedAgain = true
+        case .unknownOrder: noOrder = true
+        }
+    }
 
     @Invariant var oneEnd: Bool { !(refunded && refused) }
     @Reachable var canRefund: Bool { refunded }
     @Reachable var canBeRefused: Bool { refused }
+    @Reachable var retryCanBeRefused: Bool { refusedAgain }
+    @Reachable var retryCanFindNoOrder: Bool { noOrder }
 }
