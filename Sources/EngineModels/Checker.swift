@@ -97,7 +97,8 @@ struct Checker {
                             goals: goalReport(searchedAll: true))
         case .stateLimit: outputs.verdict(verdict: .undecided(reason: .stateLimit), goals: goalReport(searchedAll: false))
         case .noInitialStates: outputs.noInitialStates()
-        case .broken(let from, let graph), .goal(let from, let graph): search(to: from, in: graph)
+        case .broken(let from, let graph): search(to: from, in: graph)
+        case .goal(let from, let graph): search(to: from, in: graph)
         case .deadlock(let at, let graph): search(to: at.number, in: graph)
         }
     }
@@ -133,6 +134,8 @@ struct Checker {
 
     /// The goals some state met. The rest are unreached only after a search of every state.
     private func goalReport(searchedAll: Bool) -> GoalReport {
-        GoalReport(reached: explore.met, searchedAll: searchedAll)
+        GoalReport(reached: GoalSet(members: (0..<goals).map { goal in
+            goal < explore.reached.members.count && explore.reached.members[goal]
+        }), searchedAll: searchedAll)
     }
 }

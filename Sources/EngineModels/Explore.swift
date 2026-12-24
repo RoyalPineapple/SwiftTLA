@@ -231,7 +231,7 @@ struct Explore {
             if !initialArrival { targets.append(state) }
             outputs.retained()
         case .admit:
-            if !ExplorationControl.hasRoom(discovered: exploration.discovered, budget: budget) {
+            if exploration.discovered >= budget {
                 if initialArrival { exploration.initialOverBudget() } else { exploration.successorOverBudget() }
                 phase = .done
                 outputs.stateLimit(graph: graph)
@@ -245,15 +245,16 @@ struct Explore {
             if initialArrival {
                 exploration.initialViolation()
             } else {
-                let from = source
                 exploration.arrivalViolation(lookForShorterStop: shorterStops)
-                if exploration.violationHeld {
-                    violationFrom = from
-                    return checkNextStop()
-                }
             }
-            phase = .done
-            outputs.broken(from: source, graph: graph)
+            if exploration.violationHeld {
+                // A stop later in this level would be the shorter finding: look for one first.
+                violationFrom = source
+                checkNextStop()
+            } else {
+                phase = .done
+                outputs.broken(from: source, graph: graph)
+            }
         case .goal:
             if initialArrival { exploration.initialReachability() } else { exploration.successorReachability() }
             phase = .done

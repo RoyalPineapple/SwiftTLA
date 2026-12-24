@@ -73,8 +73,11 @@ struct ModelReader {
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .filter { Gate.modelAttribute(in: $0, names: modelNames) == nil }
         expressions.nestedRecords = Set(ownStructs.map(\.name.text))
-        let enums = shared.filter { !$0.attributes.has(Vocabulary.library) } + nested
         let aliases = declaration.memberBlock.members.compactMap { $0.decl.as(TypeAliasDeclSyntax.self) }
+        // A model's own type hides a shared one of the same name, as it does in Swift.
+        let ownNames = Set(nested.map(\.name.text) + ownStructs.map(\.name.text) + aliases.map { Name.unescaped($0.name.text) })
+        let enums = shared.filter { !$0.attributes.has(Vocabulary.library) && !ownNames.contains($0.name.text) } + nested
+        let sharedStructs = sharedStructs.filter { !ownNames.contains($0.name.text) }
         if !imports.isEmpty {
             let local = enums.map(\.name.text) + (sharedStructs + ownStructs).map(\.name.text) + aliases.map { Name.unescaped($0.name.text) }
             SharedTypes.install(imports, hiding: Set(local), in: &expressions)
