@@ -851,33 +851,6 @@
       "timeoutSeconds": 120
     },
     {
-      "id": "allocator-implementation",
-      "sourceModel": "allocator-implementation",
-      "scenario": "Upstream",
-      "module": "scheduling-allocator/AllocatorImplementation.tla",
-      "configuration": "scheduling-allocator/AllocatorImplementation.cfg",
-      "imports": [
-        "scheduling-allocator/SchedulingAllocator.tla"
-      ],
-      "dependencies": [
-        {
-          "importingModule": "AllocatorImplementation",
-          "importedModule": "SchedulingAllocator"
-        }
-      ],
-      "sourceInput": {
-        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/allocator/AllocatorImplementation.tla",
-        "sha256": "88f1e87887c3a94b616135a4cbd3c9a4c0371f745025b0dfd44ea4b2bdbfd8aa"
-      },
-      "exploration": {
-        "maximumStateLimit": 100000,
-        "symmetryReduction": "disabled"
-      },
-      "moduleSHA256": "88f1e87887c3a94b616135a4cbd3c9a4c0371f745025b0dfd44ea4b2bdbfd8aa",
-      "cfgSHA256": "89187ace6f8b6f743fc8bd0cdf0a7efbfdabbd992ce989f037e22b4edcc08b70",
-      "timeoutSeconds": 3600
-    },
-    {
       "id": "voucher-life-cycle",
       "sourceModel": "voucher-life-cycle",
       "scenario": "published",

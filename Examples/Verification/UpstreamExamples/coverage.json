@@ -501,10 +501,8 @@
         {
           "path": "specifications/allocator/AllocatorImplementation.tla",
           "role": "configured root",
-          "reason": "Published configuration binding. The port keeps the scheduling allocator's steps, adds the clients' state and the message network, and refines the SchedulingAllocator port with its fairness.",
-          "implementations": [
-            "Sources/UpstreamPorts/allocator/AllocatorImplementation.swift"
-          ],
+          "reason": "Published configuration binding.",
+          "implementations": [],
           "dispositionComplete": false
         },
         {
@@ -554,16 +552,10 @@
           "module": "specifications/allocator/AllocatorImplementation.tla",
           "configuration": "specifications/allocator/AllocatorImplementation.cfg",
           "required": true,
-          "status": "implemented",
+          "status": "missing",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [
-            {
-              "file": "Sources/UpstreamPorts/allocator/AllocatorImplementation.swift",
-              "scenario": "Upstream",
-              "caseID": "allocator-implementation"
-            }
-          ],
+          "implementations": [],
           "evidence": []
         },
         {
