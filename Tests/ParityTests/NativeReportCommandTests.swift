@@ -55,6 +55,24 @@ struct NativeReportCommandTests {
         let description = nativeComparisonDescription(hashed.report)
         #expect(description.contains("identity=full-snapshot comparison=fingerprint64"))
         #expect(description.contains("sample=3 retained identities, assuming uniform independent 64-bit hashes"))
+        #expect(description.contains("fingerprint-collision-estimate=1.6e-19 "))
+    }
+
+    @Test("The collision estimate counts the fingerprints kept for states a constraint turned away")
+    func collisionEstimateCountsExcludedFingerprints() throws {
+        let measured = try PortCatalog.$current.withValue(nativeReportCommandCatalog) {
+            let selected = try modelValidationScenarios(caseID: "diagnostic-report-history-full")
+            let scenario = try #require(selected.first).scenario
+            return try NativeValidationRunner.check(scenario: scenario, rendered: try renderCorpusValidation(scenario),
+                maximumStates: 3, stateComparison: .fingerprint64)
+        }
+        var report = measured.report
+        #expect(report.excludedFingerprints == nil)
+        report.excludedFingerprints = 4
+        // Every pair of the 3 seen and 4 excluded fingerprints: 21 / 2^64.
+        let description = nativeComparisonDescription(report)
+        #expect(description.contains("fingerprint-collision-estimate=1.1e-18 "))
+        #expect(description.contains("sample=3 retained identities and 4 excluded-state fingerprints"))
     }
 
     @Test("The plain and retained searches honor the scenario policy and an explicit override")

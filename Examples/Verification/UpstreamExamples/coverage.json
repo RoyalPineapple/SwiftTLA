@@ -1244,14 +1244,16 @@
       "path": "specifications/byzpaxos",
       "name": "Byzantizing Paxos by Refinement",
       "audit": "reference update pending validation",
-      "gap": "Changed reference inputs require fresh comparisons. BPConProof.cfg is not ported: SwiftTLA cannot declare the TLA+ variable name 2avSent, because a declaration name cannot start with a digit. Its state space is also unbounded, because the fake acceptor can forge any of 2,316 messages and bmsgs can hold any subset of them. Native machines cannot hold an optional of a plain enum, so PConProof keeps the model value None as an enum case.",
+      "gap": "Changed reference inputs require fresh comparisons. BPConProof.cfg is ported, but no exhaustive comparison is possible: the fake acceptor can forge any of 2,316 messages and bmsgs can hold any subset of them, so the state space is finite but far beyond any check, and upstream publishes no result. Native machines cannot hold an optional of a plain enum, so PConProof keeps the model value None as an enum case. Two smaller cases, neither an upstream configuration, are compared instead: byzpaxos-bpconproof-forger-small (one real acceptor, one fake acceptor, one value, one ballot; two real acceptors did not finish in an hour) and byzpaxos-bpconproof-honest-small (no fake acceptor, two acceptors, two values, two ballots). A match there is a match at those sizes only.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/byzpaxos/BPConProof.tla",
           "role": "configured root",
           "reason": "The configuration binds two values, three acceptors, one fake acceptor, four Byzantine quorums, six weak quorums, ballots 0 through 2, and None. It selects Spec and Inv. Deadlock checking remains enabled by default.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/byzpaxos/BPConProof.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -1287,10 +1289,16 @@
           "module": "specifications/byzpaxos/BPConProof.tla",
           "configuration": "specifications/byzpaxos/BPConProof.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "unknown",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/byzpaxos/BPConProof.swift",
+              "scenario": "published",
+              "caseID": "byzpaxos-bpconproof"
+            }
+          ],
           "evidence": []
         },
         {
@@ -2217,28 +2225,34 @@
       "path": "specifications/detector_chan96",
       "name": "Failure Detector",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "Ported as one Swift model of EnvironmentController with the Age_Channel and EPFailureDetector instances inlined. Upstream's single Next action is split into Crash, EnvTick and the ProcTick branches; each ends with DELTAConstraint and PHIConstraint on the new state, and the reference is compared with unnamed actions. Upstream publishes success after about 2 hours with no state count. Hosted run 51469345341 on 386e789f did not finish: TLC on the generated TLA+ with the two temporal properties timed out after 4 h at 256,764 distinct states, so the upstream and native comparisons did not run. No match is claimed. Case detector-chan96-small compares the port with N = 2 and T = 0 (no crash; a crashed process never receives, so the ages of messages sent to it grow without bound) (fixture EnvironmentController_small.cfg, not an upstream configuration), so both sides can finish; a match there is a match at the smaller size only.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/detector_chan96/Age_Channel.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/detector_chan96/EnvironmentController.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/detector_chan96/EnvironmentController.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/detector_chan96/EnvironmentController.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/detector_chan96/EPFailureDetector.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/detector_chan96/EnvironmentController.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -2247,10 +2261,16 @@
           "module": "specifications/detector_chan96/EnvironmentController.tla",
           "configuration": "specifications/detector_chan96/EnvironmentController.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/detector_chan96/EnvironmentController.swift",
+              "scenario": "EnvironmentController",
+              "caseID": "detector-chan96"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -2932,35 +2952,43 @@
       "path": "specifications/diskpaxos",
       "name": "SWMR Shared Memory Disk Paxos",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "Ported as one Swift model of HDiskSynod (DiskSynod plus the chosen and allInput history variables) under the MC_HDiskSynod binding. Upstream publishes no result or state count for MC_HDiskSynod.cfg (result unknown). Hosted run 51477025029 on 65ed37c4 did not finish: TLC on the generated TLA+ timed out after 3 h at 14,111,843 distinct states (depth 21, 5,440,803 queued, no violation), so the upstream and native comparisons did not run. No match is claimed. Synod's SynodSpec refinement (temporal existential hiding) is not selected by the configuration and is not ported. Case diskpaxos-hdisksynod-small compares the port with N = 2 and one ballot per process (fixture MC_HDiskSynod_small.cfg, not an upstream configuration), so both sides can finish; a match there is a match at the smaller size only.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/diskpaxos/DiskSynod.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/diskpaxos/HDiskSynod.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/diskpaxos/MC_HDiskSynod.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/diskpaxos/Synod.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -2969,10 +2997,16 @@
           "module": "specifications/diskpaxos/MC_HDiskSynod.tla",
           "configuration": "specifications/diskpaxos/MC_HDiskSynod.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "unknown",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift",
+              "scenario": "MC_HDiskSynod",
+              "caseID": "diskpaxos-hdisksynod"
+            }
+          ],
           "evidence": []
         }
       ],

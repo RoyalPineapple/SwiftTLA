@@ -74,6 +74,15 @@ public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
     where Model.Machine == SystemMachine<Spec>
 
+/// Checks a model with members, one configuration and copies: `configuration:` as for `#check(_:configuration:)`,
+/// `copies:` as for `#check(_:copies:)`. The other arguments are those of `#check(_:)`.
+@discardableResult @freestanding(expression)
+public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
+    _ model: Model.Type, configuration: Spec.Configuration, copies: [PartialKeyPath<Model>: Int],
+    claims: (Model) -> Any..., failing: (Model) -> Any..., maximumStates: Int = defaultCheckStateLimit
+) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
+    where Model.Machine == SystemMachine<Spec>
+
 /// Hands the report on. `#check` wraps its expansion in this call, so a test that only wants the check to pass can
 /// write `try await #check(Model.self)` without using the report.
 @_documentation(visibility: internal)
@@ -91,7 +100,7 @@ public func _checkModel(
     named model: String, failing: Set<String>, maximumStates: Int, location: SourceLocation,
     gateRecorded: Bool, checking: @Sendable () async -> ExitTest.Result?,
     recovering: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
-) async throws -> CheckReport {
+) async throws(CheckReportUnavailable) -> CheckReport {
     disableErrorBacktraces()
     let gateNotice: String? = gateRecorded ? nil
         : "No current SwiftTLAGate record for \(model). Add SwiftTLAGate to the target that declares the model and rebuild it."
@@ -178,7 +187,7 @@ private func signalName(_ signal: CInt) -> String {
 @_documentation(visibility: internal)
 public func _recordUnsupportedModelCheck(
     named model: String, fileID: String, filePath: String, line: Int, column: Int
-) throws -> CheckReport {
+) throws(CheckReportUnavailable) -> CheckReport {
     Issue.record(Comment(rawValue: "Model checks run on macOS and Linux test targets. \(model) was not checked here."),
                  sourceLocation: SourceLocation(fileID: fileID, filePath: filePath, line: line, column: column))
     throw CheckReportUnavailable(model: model)

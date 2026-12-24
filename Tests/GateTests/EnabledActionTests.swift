@@ -7,7 +7,7 @@ import Testing
 struct EnabledActionTests {
     @Test func aCameraHelperCanQuerySeveralActions() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let file = root.appendingPathComponent("Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift")
+        let file = root.appendingPathComponent("Demo/Models/Sources/AVPipeline/CameraWorkflow.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let module = try #require(result.models.first).exported()

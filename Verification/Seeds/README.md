@@ -21,7 +21,7 @@ still pass, the checks have a hole, and it has a name.
 - `example-tests`: a bug in an example package that builds on macOS only. Such a
   seed has two more fields. `package` is the package directory, and `file` is
   under its `Sources/`. `expect_test` is the `xcodebuild -only-testing`
-  identifier to run, for example `ApplePlatformDemoTests/BluetoothLinkCheckTests`.
+  identifier to run, for example `DemoModelsTests/BluetoothLinkCheckTests`.
   `expect_only`, when set, is the one test that must fail; if a different test
   fails, or more than one, the outcome is `caught-by-wrong-tests`. Use it for a
   bug that a check of two machines together must find and the tests of each
