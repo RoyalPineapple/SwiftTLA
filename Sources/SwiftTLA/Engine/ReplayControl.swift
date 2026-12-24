@@ -1941,6 +1941,103 @@ package struct ReplayControl {
         return _all
     }
 
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = Never
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            []
+        }
+        // A model without an `@Outputs` enum says nothing.
+        set {
+        }
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`answerShape` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`answerBranch` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`answerDispatch` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`answerConfiguration` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`answerSnapshot` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldTake(_turn, on: &self)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self)
+    }
+
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        let _machine = Machine._heldMachine(self)
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, traceCount _field0: (()) throws -> Int, phase _field1: @escaping (_Source) throws -> Phase, verdict _field2: @escaping (_Source) throws -> Verdict, step _field3: @escaping (_Source) throws -> Int, dispatched _field4: @escaping (_Source) throws -> Int, matched _field5: @escaping (_Source) throws -> Int, shapesAccepted _field6: @escaping (_Source) throws -> Int, branchesAccepted _field7: @escaping (_Source) throws -> Int, configurationsAccepted _field8: @escaping (_Source) throws -> Int, observedAction _field9: @escaping (_Source) throws -> Bool, observedBranchEvidence _field10: @escaping (_Source) throws -> Bool, observedBranchMatch _field11: @escaping (_Source) throws -> Bool, observedDispatch _field12: @escaping (_Source) throws -> Bool, observedConfiguration _field13: @escaping (_Source) throws -> Bool, observedSnapshot _field14: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1960,7 +2057,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("c575da78afbae898e18bfc29c45edd143600802f3ecc20bb576532c4030ecf36", _build, [])
+        return ("1d57941c6d32b1633502b03041565f0296c39ce6d8e676d6c4f8500c77940be5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2045,4 +2142,7 @@ extension ReplayControl {
         self.`observedSnapshot` = _swiftTLAState.`observedSnapshot`
         self.`traceCount` = _swiftTLAConfiguration.`traceCount`
     }
+}
+
+extension ReplayControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

@@ -2099,6 +2099,94 @@ package struct TemporalPolicy {
         return _all
     }
 
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = Never
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            []
+        }
+        // A model without an `@Outputs` enum says nothing.
+        set {
+        }
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`decide` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`Terminating` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldTake(_turn, on: &self)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self)
+    }
+
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        let _machine = Machine._heldMachine(self)
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, kind _field0: (()) throws -> Kind, safetyPrefixes _field1: (()) throws -> Bool, fairnessAvailable _field2: (()) throws -> Bool, complete _field3: (()) throws -> Bool, initialsValid _field4: (()) throws -> Bool, topologyValid _field5: (()) throws -> Bool, actionsValid _field6: (()) throws -> Bool, previous _field7: (()) throws -> Status, child _field8: (()) throws -> Status, hasBehavior _field9: (()) throws -> Bool, hasWitness _field10: (()) throws -> Bool, rootsExist _field11: (()) throws -> Bool, fairnessEmpty _field12: (()) throws -> Bool, plan _field13: @escaping (_Source) throws -> Plan, failure _field14: @escaping (_Source) throws -> GraphFailure, selection _field15: @escaping (_Source) throws -> Selection, shape _field16: @escaping (_Source) throws -> LassoShape, nonviolating _field17: @escaping (_Source) throws -> Status, result _field18: @escaping (_Source) throws -> Status, behaviorRequest _field19: @escaping (_Source) throws -> BehaviorRequest, finished _field20: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -2118,7 +2206,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("e53f3ef6eda394d3997dca117c7ec127e22bc3ad7dc9d86480a38468e80624e3", _build, [])
+        return ("89bbabacbcf0831d94334771b8b9f28e0594c8d3cd8b0e8e1ab3cebaa960ccb1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2212,4 +2300,7 @@ extension TemporalPolicy {
         self.`rootsExist` = _swiftTLAConfiguration.`rootsExist`
         self.`fairnessEmpty` = _swiftTLAConfiguration.`fairnessEmpty`
     }
+}
+
+extension TemporalPolicy: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
