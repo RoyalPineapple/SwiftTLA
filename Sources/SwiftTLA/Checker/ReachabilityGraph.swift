@@ -239,6 +239,9 @@ public protocol CheckableModel {
     /// sees one declaration, so a model that names a type declared elsewhere gets its facts from here.
     @_documentation(visibility: internal)
     static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { get }
+    /// What the check assumes of each service a stand-in answers: `numbers answers as IssuedNumbers`.
+    @_documentation(visibility: internal)
+    static var _swiftTLAStandIns: [String] { get }
 }
 
 extension CheckableModel {
@@ -246,6 +249,7 @@ extension CheckableModel {
     public static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { nil }
     public static var _swiftTLADeclaration: (name: String, digest: String)? { nil }
     public static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { nil }
+    public static var _swiftTLAStandIns: [String] { [] }
 }
 
 /// The plugin extends this type with a property named for the model's module. An

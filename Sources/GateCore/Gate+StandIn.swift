@@ -52,7 +52,7 @@ extension Gate {
                       let type = type(of: variable) else { return nil }
                 let start = variable.positionAfterSkippingLeadingTrivia.utf8Offset - origin.utf8Offset
                 let end = variable.endPositionBeforeTrailingTrivia.utf8Offset - origin.utf8Offset
-                return Edit(start: start, end: end, text: "@Owned(standIn) private(set) var \(name) = \(type)()")
+                return Edit(start: start, end: end, text: "@Owned(standIn) var \(name) = \(type)()")
             }
         }
 
@@ -61,8 +61,8 @@ extension Gate {
             var bytes = Array(text.utf8)
             for edit in edits.reversed() {
                 let replaced = bytes[edit.start..<edit.end]
+                // `@Service(standIn:G.self)var p:P` is longer than `@Owned(standIn) var p = G()`, however it is spaced.
                 let written = Array(edit.text.utf8)
-                guard written.count <= replaced.count else { continue }
                 let rest = replaced.dropFirst(written.count).map { $0 == UInt8(ascii: "\n") ? $0 : UInt8(ascii: " ") }
                 bytes.replaceSubrange(edit.start..<edit.end, with: written + rest)
             }

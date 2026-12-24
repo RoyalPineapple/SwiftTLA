@@ -563,8 +563,10 @@ package enum WiredSystemSyntax {
         if let annotation = binding.typeAnnotation?.type, annotation.trimmedDescription != typeName {
             throw SourceParseDiagnostic(message: "Give the member '\(name)' one model type.", source: variable)
         }
-        // `@Linked` locks the getter and gives no setter, so it needs no `private(set)`; its macro refuses one.
-        guard variable.bindingSpecifier.tokenKind == .keyword(.var), role.isLinked || variable.modifiers.contains(where: {
+        // `@Linked` locks the getter and gives no setter, so it needs no `private(set)`; its macro refuses one. A
+        // stand-in's property is the service's, whose accessors the `@Service` macro writes.
+        guard variable.bindingSpecifier.tokenKind == .keyword(.var), role.isLinked || Gate.StandIn.isStandIn(variable)
+            || variable.modifiers.contains(where: {
             ["private", "fileprivate"].contains($0.name.text) && $0.detail?.detail.text == "set"
         }) else {
             throw SourceParseDiagnostic(message: "Declare the member as `private(set) var \(name) = \(typeName)()`: "

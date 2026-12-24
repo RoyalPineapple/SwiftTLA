@@ -193,7 +193,9 @@ public macro Service() = #externalMacro(module: "SwiftTLAModelPlugin", type: "Se
 /// `@Service(standIn: GraphAuthor.self) var model: any AuthorModel`: a service whose replies a check cannot list, such as
 /// `[Arrival]`. A check and the TLA+ export answer its requests with the stand-in, a model that conforms to the protocol
 /// and is held as an `@Owned` member: each request is a call of its `@Action` of the same name, and the reply is the
-/// value it returns. A running actor still asks the app's gateway.
+/// value it returns. A running actor still asks the app's gateway. What a check finds holds for the stand-in's replies,
+/// and the report lists that assumption: a gateway that replies otherwise is outside the check. The stand-in only
+/// answers: it has no `@Process`, outputs or linked members, and no answer refuses.
 @attached(accessor, names: named(get))
 @attached(peer, names: prefixed(_))
 public macro Service<StandIn>(standIn: StandIn.Type) = #externalMacro(module: "SwiftTLAModelPlugin", type: "ServiceMacro")

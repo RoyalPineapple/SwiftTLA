@@ -337,7 +337,16 @@ extension ModelExpansion {
     private static func standInGateways(of model: StructDeclSyntax) -> [DeclSyntax] {
         let access = model.modifiers.contains { $0.name.tokenKind == .keyword(.public) } ? "public " : ""
         let protocols = model.memberBlock.members.compactMap { $0.decl.as(ProtocolDeclSyntax.self) }
-        return model.memberBlock.members.compactMap { member -> DeclSyntax? in
+        let assumptions = model.memberBlock.members.compactMap { member -> String? in
+            guard let variable = member.decl.as(VariableDeclSyntax.self), let standIn = Gate.StandIn.type(of: variable),
+                  let property = Gate.ServiceProperty(variable) else { return nil }
+            return "\(property.name) answers as \(standIn)"
+        }
+        let report: [DeclSyntax] = assumptions.isEmpty ? [] : ["""
+            @_documentation(visibility: internal)
+            public static var _swiftTLAStandIns: [SwiftTLA.TLAValue.StringLiteralType] { \(literal: assumptions) }
+            """]
+        return report + model.memberBlock.members.compactMap { member -> DeclSyntax? in
             guard let variable = member.decl.as(VariableDeclSyntax.self), Gate.StandIn.type(of: variable) != nil,
                   let property = Gate.ServiceProperty(variable),
                   let declared = protocols.first(where: { $0.name.text == property.requirement }) else { return nil }

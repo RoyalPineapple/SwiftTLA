@@ -143,9 +143,12 @@ struct ServiceCallTests {
         #expect(report.claims["reachesThree"] == .reached, "\(report)")
         // Hand count: the stand-in's number 0 to 3, the last number taken equal to it, and the list last looked at.
         #expect(report.distinctStates == 17, "\(report)")
+        // What holds, holds for the stand-in's replies, and the report says so.
+        #expect(report.standIns == ["numbers answers as IssuedNumbers"], "\(report)")
+        #expect(report.description.hasPrefix("TicketDesk held, assuming each service answers as its stand-in"), "\(report)")
     }
 
-    @Test("An app asks its gateway, and never the stand-in")
+    @Test("An app asks its gateway, and never the stand-in: its replies may lie outside the check's assumption")
     func standInApp() async throws {
         let actor = try await TicketDesk.Machine.Actor(services: SevenNumbers())
         try await actor.send(.take)
