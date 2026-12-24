@@ -892,7 +892,7 @@ extension SwiftBackend {
     /// write the same call.
     ///
     /// An own action that makes a choice (`picking`) runs in place through `_pickInPlace`, which tries the next value
-    /// when a run is refused; with nothing to pick by, it is not in place.
+    /// when a run is refused.
     static func inPlaceStepSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>,
                                   picking: Set<String> = []) -> (take: [String], apply: [String]) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
@@ -907,7 +907,7 @@ extension SwiftBackend {
             let input = name(WiredSystemSyntax.inputCaseName(action))
             let perform = "try \(specification).perform(_own, on: &self)"
             let take = inPlace.contains(action) ? perform
-                : "guard try SwiftTLA._pickInPlace({ \(perform) }) != nil else { return nil }"
+                : "try SwiftTLA._pickInPlace({ \(perform) })"
             return "if case .\(input)(let _own) = _input {\n\(take)\nreturn true\n}"
         }
         return (take, apply)

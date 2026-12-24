@@ -67,15 +67,14 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
 /// only when every choice and every refusal comes before its first write. When every run is refused, the last refusal
 /// is thrown.
 ///
-/// Inside a run that already enumerates choices (a check, or a holder's step that picks), `step` runs once, on that
-/// run's values. With nothing to pick by, nil: the step is not taken in place, and the machine that runs it says
-/// whether it has one outcome.
+/// Inside a run that already enumerates choices (a check, which tries every value: `forEachSuccessor`, `everyPick`; or
+/// a holder's step that picks), `step` runs once, on that run's values. With no picker, the values come in the check's
+/// order, so the step taken is the first the check tries that is not refused.
 @_documentation(visibility: internal)
 @inlinable
-public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result? {
+public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result {
     if ChoiceScript.current != nil { return try step() }
-    guard let picker = ChoicePicker.current else { return nil }
-    let script = ChoiceScript(picker: picker)
+    let script = ChoiceScript(picker: ChoicePicker.current)
     return try ChoiceScript.$current.withValue(script) {
         while true {
             do {
@@ -85,6 +84,22 @@ public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result? 
                 RefusalReasons.note(refusal.reason)
                 guard script.advance() else { throw refusal }
             }
+        }
+    }
+}
+
+/// Each outcome of `run` over every combination of the choices it makes, in the check's order: `run` takes one step on a
+/// fresh copy and gives nil when the step is refused. A step that picks in place (`_pickInPlace`) takes the values of
+/// the current run of this script, so the checker sees every pick without a machine around the step.
+func everyPick<Outcome>(_ run: () -> Outcome?) -> [Outcome] {
+    let script = ChoiceScript()
+    return ChoiceScript.$current.withValue(script) {
+        ChoicePicker.$current.withValue(nil) {
+            var outcomes: [Outcome] = []
+            repeat {
+                if let outcome = run() { outcomes.append(outcome) }
+            } while script.advance()
+            return outcomes
         }
     }
 }
