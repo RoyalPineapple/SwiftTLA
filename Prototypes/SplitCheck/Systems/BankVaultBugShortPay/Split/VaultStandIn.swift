@@ -2,17 +2,13 @@
 // What the vault's neighbours can rely on, from its code: every field that never leaves in an output is gone,
 // and every test of such a field is a free choice.
 //   dropped tens: never leaves in an output; tested at Bank.swift:43, Bank.swift:53, Bank.swift:60 -> free choice
-//   dropped twenties: never leaves in an output; tested at Bank.swift:50, Bank.swift:60, Bank.swift:64
-//     -> free choice
-//   kept pending: `let slip = pending[0]` (Bank.swift:40) carries it into every output
-//   dropped claims notesNeverNegative, everySlipIsAnswered: checked on the vault's side (VaultHarness)
-//
-// Judgment calls (hand-written golden output):
-// - `switch slip.amount` reads only kept state (slip comes from pending), so the switch stays as written.
-// - `else if c2 { ... }` is `else { if c2 { ... } }`: each condition that reads a dropped field becomes its own
-//   `try #oneOf([true, false])`, in order. `twenties >= 1 && tens >= 1` reads only dropped fields, so the whole
-//   condition is one free choice (not one per conjunct).
-// - No `#when` lost a condition, so no step needs a liveness fallback on this wall.
+//   dropped twenties: never leaves in an output; tested at Bank.swift:50, Bank.swift:64, Bank.swift:60 -> free choice
+//   replaced Bank.swift:43 `tens >= 1` -> free choice
+//   replaced Bank.swift:53 `tens >= 2` -> free choice
+//   replaced Bank.swift:50 `twenties >= 1` -> free choice
+//   replaced Bank.swift:64 `twenties >= 1` -> free choice
+//   replaced Bank.swift:60 `twenties >= 1 && tens >= 1` -> free choice
+// split-gen: unfair payNext because chooses over dropped state at Bank.swift:43; chooses over dropped state at Bank.swift:53; chooses over dropped state at Bank.swift:50; chooses over dropped state at Bank.swift:64; chooses over dropped state at Bank.swift:60 [@Unfair added]
 import SwiftTLA
 import SwiftTLAMacros
 import SplitShared
@@ -43,7 +39,7 @@ struct VaultStandIn {
         }
     }
 
-    @Step private mutating func payNext() throws {
+    @Unfair @Step private mutating func payNext() throws {
         try #when(!pending.isEmpty)
         let slip = pending[0]
         switch slip.amount {

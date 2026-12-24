@@ -1,5 +1,9 @@
 # BankVault
 
+> Historical: the measurements and harness behaviour below are from the first hand-written pieces (old rules: a door
+> harness holding the member `@Owned`). `Split/` now holds split-gen's output (DESIGN.md, "Pieces of one wall"); the
+> current verdicts, premises and sizes are in `../../RESULTS.md`.
+
 A teller (`Teller`, the holder) and the vault behind the counter (`Vault`, the member), one wall:
 `@Linked(capacity: 1) var vault = Vault()`. Two customers, three amounts (10, 20, 30); the vault starts with two
 tens and one twenty and is never refilled. The vault keeps its notes (`tens`, `twenties`) to itself and answers each

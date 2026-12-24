@@ -32,26 +32,26 @@ import Testing
     #expect(report.outcome == .violated("NoUnacceptedMessage"))
 }
 
-// Desk's side: the stand-in serves the hold again at once.
+// Desk's side: the stand-in keeps the catalogue's guards (R1), so its first finding is the same refusal as in full.
 @Test func deskSide() async throws {
     let start = Date()
     var found: SwiftTLATesting.CheckReport?
-    await withKnownIssue("expected finding: violated(noMixUps)", isIntermittent: true) {
+    await withKnownIssue("expected finding: violated(NoUnacceptedMessage)", isIntermittent: true) {
         found = try await #check(DeskWithCatalogueStandIn.self)
     }
     let report = try #require(found)
     print("HSIDE seconds=\(Date().timeIntervalSince(start))\n\(report)\nENDHSIDE")
-    #expect(report.outcome == .violated("noMixUps"))
+    #expect(report.outcome == .violated("NoUnacceptedMessage"))
 }
 
-// Catalogue's side: copiesStayInRange still holds. Stopped: the literal DESIGN.md harness can do nothing after it sets a refused message aside, and the process has not finished (README).
+// Catalogue's side: copiesStayInRange still holds. NoUnacceptedMessage violated: the generated harness holds the member `@Linked` (R5) and sends anything, which the member refuses somewhere; never decided by pieces, and the kit sweeps the harness for the member's invariants.
 @Test func catalogueSide() async throws {
     let start = Date()
     var found: SwiftTLATesting.CheckReport?
-    await withKnownIssue("expected finding: stopped", isIntermittent: true) {
+    await withKnownIssue("expected finding: violated(NoUnacceptedMessage)", isIntermittent: true) {
         found = try await #check(CatalogueHarness.self)
     }
     let report = try #require(found)
     print("MSIDE seconds=\(Date().timeIntervalSince(start))\n\(report)\nENDMSIDE")
-    #expect(report.outcome == .stopped)
+    #expect(report.outcome == .violated("NoUnacceptedMessage"))
 }

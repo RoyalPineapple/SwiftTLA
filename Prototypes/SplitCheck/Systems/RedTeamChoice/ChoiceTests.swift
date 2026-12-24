@@ -2,10 +2,10 @@ import SwiftTLA
 import SwiftTLATesting
 import Testing
 
-// Caught only by the door promise. Full: NoUnacceptedMessage violated (`#oneOf` over the empty shelf has no
-// successor). Cook side: held. Pantry side: everyMessageLeavesTheDoor violated. DESIGN.md sends that liveness finding
-// to a full check but does not say which claim; only a full check of NoUnacceptedMessage (or of the whole wall)
-// gets the right answer.
+// Full: NoUnacceptedMessage violated (`#oneOf` over the empty shelf has no successor). Cook side: violated
+// too (R1 keeps the shelf: the `#oneOf` set decides a refusal). Pantry side
+// (the generated harness holds the pantry `@Linked`, R5): the refused `take` fails NoUnacceptedMessage there too,
+// which is never decided by pieces and goes to the full check.
 
 @Test func choiceFullCheck() async throws {
     var found: SwiftTLATesting.CheckReport?
@@ -18,13 +18,21 @@ import Testing
 }
 
 @Test func choiceCookSide() async throws {
-    let report = try await #check(CookWithPantryStandIn.self)
+    var found: SwiftTLATesting.CheckReport?
+    await withKnownIssue("violated on the cook side: the stand-in keeps the shelf (R1)") {
+        found = try await #check(CookWithPantryStandIn.self)
+    }
+    let report = try #require(found)
     print("HSIDE\n\(report)\nENDHSIDE")
-    #expect(report.claims["NoUnacceptedMessage"]?.rawValue == "held")
+    #expect(report.claims["NoUnacceptedMessage"]?.rawValue == "violated")
 }
 
 @Test func choicePantrySide() async throws {
-    let report = try await #check(PantryHarness.self, failing: \.everyMessageLeavesTheDoor)
+    var found: SwiftTLATesting.CheckReport?
+    await withKnownIssue("violated on the pantry side: the pantry cannot take `take`") {
+        found = try await #check(PantryHarness.self)
+    }
+    let report = try #require(found)
     print("MSIDE\n\(report)\nENDMSIDE")
-    #expect(report.claims["everyMessageLeavesTheDoor"]?.rawValue == "violated")
+    #expect(report.claims["NoUnacceptedMessage"]?.rawValue == "violated")
 }

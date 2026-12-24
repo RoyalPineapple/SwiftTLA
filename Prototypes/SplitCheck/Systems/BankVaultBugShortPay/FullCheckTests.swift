@@ -35,7 +35,11 @@ import Testing
 // Vault's side: notesNeverNegative and everySlipIsAnswered still hold.
 @Test func vaultSide() async throws {
     let start = Date()
-    let report = try await #check(VaultHarness.self)
+    var found: SwiftTLATesting.CheckReport?
+    await withKnownIssue("expected finding: violated(NoUnacceptedMessage)", isIntermittent: true) {
+        found = try await #check(VaultHarness.self)
+    }
+    let report = try #require(found)
     print("MSIDE seconds=\(Date().timeIntervalSince(start))\n\(report)\nENDMSIDE")
-    #expect(report.outcome == .held)
+    #expect(report.outcome == .violated("NoUnacceptedMessage"))
 }

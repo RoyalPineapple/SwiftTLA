@@ -17,26 +17,22 @@ import Testing
     #expect(report.outcome == .held)
 }
 
-// Desk's side: spurious, the stand-in lends the same book twice.
+// Desk's side: held. The generated stand-in keeps what decides a lend (old rules: spurious, it lent the same book twice).
 @Test func deskSide() async throws {
     let start = Date()
-    var found: SwiftTLATesting.CheckReport?
-    await withKnownIssue("expected finding: violated(oneReaderPerBook)", isIntermittent: true) {
-        found = try await #check(DeskWithCatalogueStandIn.self)
-    }
-    let report = try #require(found)
+    let report = try await #check(DeskWithCatalogueStandIn.self)
     print("HSIDE seconds=\(Date().timeIntervalSince(start))\n\(report)\nENDHSIDE")
-    #expect(report.outcome == .violated("oneReaderPerBook"))
+    #expect(report.outcome == .held)
 }
 
-// Catalogue's side: the catalogue is unchanged. Stopped: the literal DESIGN.md harness can do nothing after it sets a refused message aside, and the process has not finished (README).
+// Catalogue's side: the catalogue is unchanged. NoUnacceptedMessage violated: the generated harness holds the member `@Linked` (R5) and sends anything, which the member refuses somewhere; never decided by pieces, and the kit sweeps the harness for the member's invariants.
 @Test func catalogueSide() async throws {
     let start = Date()
     var found: SwiftTLATesting.CheckReport?
-    await withKnownIssue("expected finding: stopped", isIntermittent: true) {
+    await withKnownIssue("expected finding: violated(NoUnacceptedMessage)", isIntermittent: true) {
         found = try await #check(CatalogueHarness.self)
     }
     let report = try #require(found)
     print("MSIDE seconds=\(Date().timeIntervalSince(start))\n\(report)\nENDMSIDE")
-    #expect(report.outcome == .stopped)
+    #expect(report.outcome == .violated("NoUnacceptedMessage"))
 }

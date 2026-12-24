@@ -22,8 +22,8 @@ public enum DecidedWhere: String, Sendable, Equatable {
 
 public typealias Verdict = SwiftTLATesting.CheckReport.ClaimResult
 
-/// How a row depends on a piece written by the old rules.
-public enum OldRuleDependence: String, Sendable, Equatable {
+/// How a row depends on a piece.
+public enum PieceDependence: String, Sendable, Equatable {
     /// The verdict is the piece's *held*.
     case verdict
     /// The run came from the piece; the verdict is the replay's, on the full system.
@@ -48,12 +48,12 @@ public struct VerdictRow: Sendable, Equatable {
     public var replay: ReplayResult?
     /// The comparison verdict is the kit's sweep of every full state: the full check stopped before deciding it.
     public var fullVerdictBySweep = false
-    /// How the row depends on a piece written by the old rules (DESIGN.md, "What the prototype code does today").
-    public var oldRulePiece: OldRuleDependence?
+    /// How the row depends on a piece: its verdict, its run, or its answer that sent the claim to the full check.
+    public var piece: PieceDependence?
 
     public init(claim: String, decided: DecidedWhere, verdict: Verdict?, states: Int?, seconds: Double,
                 fullVerdict: Verdict? = nil, note: String = "", replay: ReplayResult? = nil,
-                oldRulePiece: OldRuleDependence? = nil) {
+                piece: PieceDependence? = nil) {
         self.replay = replay
         self.claim = claim
         self.decided = decided
@@ -62,7 +62,7 @@ public struct VerdictRow: Sendable, Equatable {
         self.seconds = seconds
         self.fullVerdict = fullVerdict
         self.note = note
-        self.oldRulePiece = oldRulePiece
+        self.piece = piece
     }
 
     /// The verdict as the split says it: *held (by pieces)* for a claim the pieces decided.
@@ -111,12 +111,12 @@ public struct VerdictTable: Sendable, CustomStringConvertible {
     public var markdown: String {
         func seconds(_ value: Double) -> String { String(format: "%.2f", value) }
         func cell(_ text: String) -> String { text.replacingOccurrences(of: "|", with: "\\|") }
-        var lines = ["| System | Claim | Decided | Verdict | States | Seconds | Full | Mismatch | Old-rule piece | Note |",
+        var lines = ["| System | Claim | Decided | Verdict | States | Seconds | Full | Mismatch | Piece | Note |",
                      "| --- | --- | --- | --- | ---: | ---: | --- | --- | --- | --- |"]
         for row in rows {
             lines.append("| \(system) | \(row.claim) | \(row.decided.rawValue) | \(row.verdictText) | "
                 + "\(row.states.map(String.init) ?? "-") | \(seconds(row.seconds)) | \(row.fullVerdict?.rawValue ?? "-")\(row.fullVerdictBySweep ? " (sweep)" : "") | "
-                + "\(row.mismatch ? "MISMATCH" : "") | \(row.oldRulePiece?.rawValue ?? "") | \(cell(row.note)) |")
+                + "\(row.mismatch ? "MISMATCH" : "") | \(row.piece?.rawValue ?? "") | \(cell(row.note)) |")
         }
         lines += ["", "| Check | States | Seconds |", "| --- | ---: | ---: |"]
         for check in checks {

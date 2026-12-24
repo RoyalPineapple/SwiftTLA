@@ -31,11 +31,11 @@ import Testing
     }
     let projection = Projection.shared(piece: try start[0].fields, full: try full[0].fields,
                                        renaming: standInRenaming(member: "Store"))
-    let result = try replay(trace, projectedOnto: projection, in: full, claim: "sentTwiceTakenOnce")
+    let result = try replay(trace, projectedOnto: projection, in: full, goal: .breaks("sentTwiceTakenOnce"))
     print("SUMMARY SS5 replay \(result) projection=\(projection.names.sorted())")
     if case .notFound = result {} else { Issue.record("replay should not find the run: \(result)") }
     // Without the claim the projected run (minus heardTaken) is still what the catalog calls the visible run.
     let visible = Projection(names: projection.names.filter { !$0.hasSuffix("heardTaken") })
-    let visibleResult = try replay(trace, projectedOnto: visible, in: full)
+    let visibleResult = try replay(trace, projectedOnto: visible, in: full, goal: .visibleRunOnly)
     print("SUMMARY SS5 visible-run replay \(visibleResult)")
 }

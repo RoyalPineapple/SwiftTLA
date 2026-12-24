@@ -458,5 +458,7 @@ import Testing
             }
             """)
         #expect(standIn.contains("// split-gen: unfair splitChoice1 because chooses over dropped state at System.swift:18"))
+        // The choice step is a member of its own, after a blank line.
+        #expect(standIn.contains("    }\n\n    /// R7: the choice at"))
     }
 }

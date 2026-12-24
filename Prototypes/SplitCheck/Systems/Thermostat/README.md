@@ -1,5 +1,9 @@
 # Thermostat
 
+> Historical: the measurements and harness behaviour below are from the first hand-written pieces (old rules: a door
+> harness holding the member `@Owned`). `Split/` now holds split-gen's output (DESIGN.md, "Pieces of one wall"); the
+> current verdicts, premises and sizes are in `../../RESULTS.md`.
+
 A thermostat (`Thermostat`, the holder) and the furnace it drives (`Furnace`, the member), one wall:
 `@Linked(capacity: 1) var furnace = Furnace()`. Two heat levels. The furnace's flame (`burning`) and its warmth
 (`warmth`, 0 to 2) are private; its two processes warm it one step at a time to the level it was lit for (one step

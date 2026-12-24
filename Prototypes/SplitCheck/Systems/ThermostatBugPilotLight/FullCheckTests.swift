@@ -34,14 +34,14 @@ import Testing
     #expect(report.outcome == .violated("runningAtTheAskedLevel"))
 }
 
-// Furnace's side: warmthInRange still holds. Stopped: the literal DESIGN.md harness can do nothing after it sets a refused message aside, and the process has not finished (README).
+// Furnace's side: warmthInRange still holds. NoUnacceptedMessage violated: the generated harness holds the member `@Linked` (R5) and sends anything, which the member refuses somewhere; never decided by pieces, and the kit sweeps the harness for the member's invariants.
 @Test func furnaceSide() async throws {
     let start = Date()
     var found: SwiftTLATesting.CheckReport?
-    await withKnownIssue("expected finding: stopped", isIntermittent: true) {
+    await withKnownIssue("expected finding: violated(NoUnacceptedMessage)", isIntermittent: true) {
         found = try await #check(FurnaceHarness.self)
     }
     let report = try #require(found)
     print("MSIDE seconds=\(Date().timeIntervalSince(start))\n\(report)\nENDMSIDE")
-    #expect(report.outcome == .stopped)
+    #expect(report.outcome == .violated("NoUnacceptedMessage"))
 }

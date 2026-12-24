@@ -36,12 +36,14 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
     public var role: String
     /// Claims whose names (last part) read `isIdle` or `pendingDeliveries` anywhere in the system's source.
     public var claimsReadingTheWall: Set<String>
+    /// Output cases the holder's handler drops (and the harness's), which never reach the wall: P1 leaves them out.
+    public var droppedOutputs: Set<String>
     public var replayLimit: Int
     public var premiseLimit: Int
 
     public init(system: String, holder: PieceCheck, holderStart: [Holder], member: PieceCheck?, memberStart: [Harness],
                 standInStart: [StandIn], fullStart: [Full], memberName: String, role: String,
-                claimsReadingTheWall: Set<String> = [], replayLimit: Int = 1_000_000, premiseLimit: Int = 2_000_000) {
+                claimsReadingTheWall: Set<String> = [], droppedOutputs: Set<String> = [], replayLimit: Int = 1_000_000, premiseLimit: Int = 2_000_000) {
         self.system = system
         self.holder = holder
         self.holderStart = holderStart
@@ -52,6 +54,7 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
         self.memberName = memberName
         self.role = role
         self.claimsReadingTheWall = claimsReadingTheWall
+        self.droppedOutputs = droppedOutputs
         self.replayLimit = replayLimit
         self.premiseLimit = premiseLimit
     }
@@ -75,7 +78,8 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
                                  seconds: 0, note: "no harness: the member's graph cannot be walked")
         }
         return try checkStandInCoversMember(harness: memberStart, standIn: standInStart, role: role,
-                                            renaming: renaming, maximumStates: premiseLimit)
+                                            renaming: renaming, droppedOutputs: droppedOutputs,
+                                            maximumStates: premiseLimit)
     }
 
     /// P3, checked over the holder's graph against the harness's environment steps. Fails when there is no harness.
@@ -85,7 +89,7 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
                                  seconds: 0, note: "no harness")
         }
         return try checkEnvironmentCoversHolder(holder: holderStart, harness: memberStart, role: role,
-                                                maximumStates: premiseLimit)
+                                                droppedOutputs: droppedOutputs, maximumStates: premiseLimit)
     }
 
     /// Every claim's verdict. `fullCheck` is the `#check` of the full system (the test writes it); it runs once,
@@ -201,12 +205,17 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
             return inFull("eventually claims go to the full check: rounds per step are not built")
         }
         // The sides that check the claim, with their verdicts.
-        var sides: [(side: DecidedWhere, piece: PieceCheck, verdict: Verdict, void: [String])] = []
+        // `swept`: the piece's check stopped before deciding the claim, and the kit's sweep of it did.
+        var sides: [(side: DecidedWhere, piece: PieceCheck, verdict: Verdict, void: [String], swept: InvariantSweep?)] = []
+        func sweepDecided(_ report: SwiftTLATesting.CheckReport, _ sweep: InvariantSweep?) -> InvariantSweep? {
+            let reported = report.claims[claim]
+            return reported == nil || reported == .undetermined ? sweep : nil
+        }
         if holder.report.claims[claim] != nil, let verdict = verdict(of: claim, in: holder.report, sweep: sweeps.holder) {
-            sides.append((.holderSide, holder, verdict, holderVoid))
+            sides.append((.holderSide, holder, verdict, holderVoid, sweepDecided(holder.report, sweeps.holder)))
         }
         if let member, memberClaims[claim] != nil, let verdict = verdict(of: claim, in: member.report, sweep: sweeps.member) {
-            sides.append((.memberSide, member, verdict, memberVoid))
+            sides.append((.memberSide, member, verdict, memberVoid, sweepDecided(member.report, sweeps.member)))
         }
         guard !sides.isEmpty else { return inFull("neither piece checks it") }
 
@@ -219,7 +228,7 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
                     return VerdictRow(claim: claim, decided: .replayed, verdict: .reached, states: states,
                                       seconds: side.piece.seconds,
                                       note: "\(side.piece.name) witness replayed as a full run of \(run.count) states",
-                                      replay: result, oldRulePiece: .trace)
+                                      replay: result, piece: .trace)
                 }
                 replays.append("\(side.piece.name) says reached, replay \(describe(result))")
             }
@@ -243,7 +252,7 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
                 return VerdictRow(claim: claim, decided: .replayed, verdict: .violated, states: states,
                                   seconds: side.piece.seconds + Date().timeIntervalSince(started),
                                   note: "\(side.piece.name) trace of \(trace.count) states replayed as a full run of "
-                                      + "\(run.count) that breaks the claim", replay: result, oldRulePiece: .trace)
+                                      + "\(run.count) that breaks the claim", replay: result, piece: .trace)
             }
             replays.append("\(side.piece.name) finding: replay \(describe(result))")
         }
@@ -259,14 +268,17 @@ public struct SplitCheck<Holder: StateMachine, Harness: StateMachine, StandIn: S
         let void = sides.flatMap { side in side.void.map { "\(side.side == .holderSide ? "holder" : "member") side: \($0)" } }
         if !void.isEmpty { return routed(inFull("held on the pieces, but " + void.joined(separator: "; "))) }
         let decided: DecidedWhere = sides.count == 2 ? .bothSides : sides[0].side
-        return VerdictRow(claim: claim, decided: decided, verdict: .held, states: sides.compactMap(\.piece.states).reduce(0, +),
-                          seconds: sides.map(\.piece.seconds).reduce(0, +), oldRulePiece: .verdict)
+        let swept = sides.compactMap { side in side.swept.map { "\(side.piece.name) by the kit sweep (\($0.states) states): its check stopped first" } }
+        return VerdictRow(claim: claim, decided: decided, verdict: .held,
+                          states: sides.map { $0.swept?.states ?? $0.piece.states ?? 0 }.reduce(0, +),
+                          seconds: sides.map { $0.piece.seconds + ($0.swept?.seconds ?? 0) }.reduce(0, +),
+                          note: swept.joined(separator: "; "), piece: .verdict)
     }
 
-    /// A row that went to the full check because of what an old-rule piece said or failed.
+    /// A row that went to the full check because of what a piece said or failed.
     private func routed(_ row: VerdictRow) -> VerdictRow {
         var row = row
-        row.oldRulePiece = .route
+        row.piece = .route
         return row
     }
 

@@ -1,5 +1,9 @@
 # LibraryDesk
 
+> Historical: the measurements and harness behaviour below are from the first hand-written pieces (old rules: a door
+> harness holding the member `@Owned`). `Split/` now holds split-gen's output (DESIGN.md, "Pieces of one wall"); the
+> current verdicts, premises and sizes are in `../../RESULTS.md`.
+
 A lending desk (`Desk`, the holder) and the catalogue it asks (`Catalogue`, the member), one wall:
 `@Linked(capacity: 2) var catalogue = Catalogue()`. Two readers, two books with one copy each. The catalogue counts
 copies on the shelf (`copies`, private) and keeps a queue of holds (`holds`); it answers `request` with `lend` or

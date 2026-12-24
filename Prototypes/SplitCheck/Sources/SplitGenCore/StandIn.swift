@@ -344,7 +344,9 @@ final class StandInWriter {
             return item
         }
         for entry in choiceSteps {
+            // Two newlines before the doc comment: one ends the member before it, one leaves a blank line.
             let text = """
+
 
                 /// R7: the choice at \(entry.site.site) (`\(entry.site.text)`) as a step: the gate refuses a branch on a
                 /// fresh choice in a process body.

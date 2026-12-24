@@ -4,7 +4,8 @@ import SwiftTLATesting
 import Foundation
 import Testing
 
-// The correct system: every claim holds, in full and on both sides of the wall.
+// The correct system: every claim holds in full. Teller's side: the stand-in's vault steps are unfair (R4), so
+// everyCustomerLeaves fails there (eventually claims go to the full check). Vault's side: NoUnacceptedMessage (below).
 
 // Full.
 @Test func fullCheck() async throws {
@@ -17,15 +18,23 @@ import Testing
 // Teller's side.
 @Test func tellerSide() async throws {
     let start = Date()
-    let report = try await #check(TellerWithVaultStandIn.self)
+    var found: SwiftTLATesting.CheckReport?
+    await withKnownIssue("expected finding: violated(everyCustomerLeaves)", isIntermittent: true) {
+        found = try await #check(TellerWithVaultStandIn.self)
+    }
+    let report = try #require(found)
     print("HSIDE seconds=\(Date().timeIntervalSince(start))\n\(report)\nENDHSIDE")
-    #expect(report.outcome == .held)
+    #expect(report.claims["everyCustomerLeaves"]?.rawValue == "violated")
 }
 
 // Vault's side.
 @Test func vaultSide() async throws {
     let start = Date()
-    let report = try await #check(VaultHarness.self)
+    var found: SwiftTLATesting.CheckReport?
+    await withKnownIssue("expected finding: violated(NoUnacceptedMessage)", isIntermittent: true) {
+        found = try await #check(VaultHarness.self)
+    }
+    let report = try #require(found)
     print("MSIDE seconds=\(Date().timeIntervalSince(start))\n\(report)\nENDMSIDE")
-    #expect(report.outcome == .held)
+    #expect(report.outcome == .violated("NoUnacceptedMessage"))
 }

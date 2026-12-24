@@ -4,8 +4,8 @@ import Testing
 
 // Unsound (soundness step 3). Full: bell.announcedBeforeSecondPress violated: the linked bell takes the second press
 // while its announce step waits for room in its outbox (and a linked member takes messages between process steps
-// anyway). Bell side: held: the harness delivers only when it is quiet, and the owned bell's outputs never wait, so
-// announce always runs first. Ringer side: held.
+// anyway). Bell side: violated too, now that the generated harness holds the bell `@Linked` (R5); with the old `@Owned`
+// harness it was held (its outputs never waited, so announce always ran first). Ringer side: held.
 
 @Test func outboxFullCheck() async throws {
     var found: SwiftTLATesting.CheckReport?
@@ -24,8 +24,11 @@ import Testing
 }
 
 @Test func outboxBellSide() async throws {
-    let report = try await #check(BellHarness.self)
+    var found: SwiftTLATesting.CheckReport?
+    await withKnownIssue("violated on the bell side: the linked bell takes the second press before it announces") {
+        found = try await #check(BellHarness.self)
+    }
+    let report = try #require(found)
     print("MSIDE\n\(report)\nENDMSIDE")
-    #expect(report.outcome == .held)
-    #expect(report.claims["bell.announcedBeforeSecondPress"]?.rawValue == "held")
+    #expect(report.claims["bell.announcedBeforeSecondPress"]?.rawValue == "violated")
 }

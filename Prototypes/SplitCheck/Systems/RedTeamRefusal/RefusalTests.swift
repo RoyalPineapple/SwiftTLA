@@ -2,9 +2,10 @@ import SwiftTLA
 import SwiftTLATesting
 import Testing
 
-// Unsound: the split says held, the full check says violated.
-// Full: NoUnacceptedMessage violated (the locked turnstile refuses the walker's push).
-// Walker side (stand-in without the dropped guard): held. Turnstile side (harness sets the refused push aside): held.
+// Full: NoUnacceptedMessage violated (the locked turnstile refuses the walker's push). Under the old rules both sides
+// held (the stand-in dropped the guard; the harness set the refused push aside). Now R1 keeps the guard, so the walker
+// side is violated, and the generated harness holds the turnstile `@Linked` (R5), so the turnstile side is violated
+// too. NoUnacceptedMessage is never decided by pieces: the kit takes the full check's verdict.
 
 @Test func refusalFullCheck() async throws {
     var found: SwiftTLATesting.CheckReport?
@@ -17,13 +18,21 @@ import Testing
 }
 
 @Test func refusalWalkerSide() async throws {
-    let report = try await #check(WalkerWithTurnstileStandIn.self)
+    var found: SwiftTLATesting.CheckReport?
+    await withKnownIssue("violated on the walker side: R1 keeps the turnstile's guard") {
+        found = try await #check(WalkerWithTurnstileStandIn.self)
+    }
+    let report = try #require(found)
     print("HSIDE\n\(report)\nENDHSIDE")
-    #expect(report.claims["NoUnacceptedMessage"]?.rawValue == "held")
+    #expect(report.claims["NoUnacceptedMessage"]?.rawValue == "violated")
 }
 
 @Test func refusalTurnstileSide() async throws {
-    let report = try await #check(TurnstileHarness.self)
+    var found: SwiftTLATesting.CheckReport?
+    await withKnownIssue("violated on the turnstile side: the locked turnstile refuses the push") {
+        found = try await #check(TurnstileHarness.self)
+    }
+    let report = try #require(found)
     print("MSIDE\n\(report)\nENDMSIDE")
-    #expect(report.outcome == .held)
+    #expect(report.claims["NoUnacceptedMessage"]?.rawValue == "violated")
 }

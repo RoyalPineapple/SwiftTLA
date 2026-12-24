@@ -1,5 +1,9 @@
 # ParkingLot
 
+> Historical: the measurements and harness behaviour below are from the first hand-written pieces (old rules: a door
+> harness holding the member `@Owned`). `Split/` now holds split-gen's output (DESIGN.md, "Pieces of one wall"); the
+> current verdicts, premises and sizes are in `../../RESULTS.md`.
+
 An entry gate (`EntryGate`, the holder) and the lot controller behind it (`LotController`, the member), one wall:
 `@Linked(capacity: 1) var lot = LotController()`. Three cars, two bays. Cars queue in the lot's `lane`; its process
 gives the car at the front the first free bay and says `enter(car:)`, or says `full(car:)`. The gate never learns

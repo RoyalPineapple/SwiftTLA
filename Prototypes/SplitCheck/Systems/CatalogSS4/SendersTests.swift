@@ -30,7 +30,7 @@ import Testing
     }
     let projection = Projection.shared(piece: try start[0].fields, full: try full[0].fields,
                                        renaming: standInRenaming(member: "Register"))
-    let result = try replay(trace, projectedOnto: projection, in: full, claim: "onlyFalse", maximumStates: 1_000_000)
+    let result = try replay(trace, projectedOnto: projection, in: full, goal: .breaks("onlyFalse"), maximumStates: 1_000_000)
     print("SUMMARY SS4 replay \(result) projection=\(projection.names.sorted())")
     if case .found = result {} else { Issue.record("replay did not find the run: \(result)") }
 }

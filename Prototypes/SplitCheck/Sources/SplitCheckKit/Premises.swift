@@ -106,7 +106,8 @@ func sentCall(_ action: String) -> String? {
 /// - an environment step that takes the message at the front of the door: the member's input is that message (the
 ///   kit learns which call each door element is from the send action that put it there);
 /// - another environment step: no input.
-/// The member's outputs in the step come from its recorded turn. The step is covered when it is a stutter (no
+/// The member's outputs in the step come from its recorded turn. Output cases the holder drops (`droppedOutputs`, the
+/// harness drops the same ones) never reach the wall and are left out of the stand-in's outputs. The step is covered when it is a stutter (no
 /// stand-in field changes, no input, no output: the stand-in need not move), or some stand-in state of the set has a
 /// step with the same input (for an internal step: a step that is not an input), the same outputs and the same
 /// fields after. The stand-in states that cover it are carried on.
@@ -115,7 +116,7 @@ func sentCall(_ action: String) -> String? {
 /// machine-checked). It does not cover stuck, stopping, refusals or eventually claims, which never go by pieces.
 public func checkStandInCoversMember<Harness: StateMachine, StandIn: StateMachine>(
     harness: [Harness], standIn: [StandIn], role: String, renaming: [Projection.Renaming], door: String = "door",
-    maximumStates: Int = 2_000_000
+    droppedOutputs: Set<String> = [], maximumStates: Int = 2_000_000
 ) throws -> PremiseResult {
     let started = Date()
     guard let first = standIn.first else { throw ReplayError(description: "The stand-in has no starting state.") }
@@ -193,7 +194,8 @@ public func checkStandInCoversMember<Harness: StateMachine, StandIn: StateMachin
         if let known = standInSteps[machine.snapshot] { return known }
         let result = try machine.successors().map { action, to in
             StandInStep(action: renamed(_reportValue(action)), machine: to, fields: try project(standIn: to), input: nil,
-                        outputs: try to.describeEffects(arrivingAt: to.snapshot).map(renamed).sorted())
+                        outputs: try to.describeEffects(arrivingAt: to.snapshot).map(renamed)
+                            .filter { !droppedOutputs.contains(baseName($0)) }.sorted())
         }
         standInSteps[machine.snapshot] = result
         return result
@@ -283,14 +285,17 @@ func memberInput<Machine: StateMachine>(of role: String, in machine: Machine, ac
 }
 
 /// The outputs the member under `role` gave in one step of a machine that holds it, as Swift prints them, sorted:
-/// those an `@Owned` member's holder handled in the step, and those a `@Linked` member queued for its holder.
+/// those an `@Owned` member's holder handled in the step, and those a `@Linked` member queued for its holder. A
+/// handler taking a `@Linked` member's output from its outbox (a drain) is the environment's step, not the member's:
+/// its output was given, and counted, when it was queued.
 func memberOutputs<Machine: StateMachine>(of role: String, in machine: Machine, action: Machine.Action, to successor: Machine)
     throws -> [String] {
     guard let turn = try machine._recordedTurn(action, from: machine.snapshot, to: successor.snapshot) else {
         throw ReplayError(description: "\(Machine.self) records no turns: it holds no members.")
     }
     let events = turn.events
-    var outputs = events.moves.compactMap(\.output).filter { $0.sender == role }.map(\.text)
+    let drained = events.delivered.filter { $0.sender == role }
+    var outputs = events.moves.compactMap(\.output).filter { $0.sender == role && !drained.contains($0) }.map(\.text)
     outputs += events.queued.filter { $0.sender == role && $0.receiver != role && !$0.receiver.hasPrefix(role + ".") }
         .map(\.text)
     return outputs.sorted()
@@ -304,7 +309,10 @@ func memberOutputs<Machine: StateMachine>(of role: String, in machine: Machine, 
 /// harness graph the same way: a send is a step that lengthens the door, named by the harness's send action
 /// (`sendAccept(number: one, item: blt)` sends `accept(number: one, item: blt)`, one message per step), or, for a
 /// harness that holds the member `@Linked` (R5), the messages a step queues for the member; a drain is a delivery
-/// from the member's outbox. P3 holds when every holder wall step is an environment step.
+/// from the member's outbox, and for a harness that holds the member `@Linked`, a drain of any case its handler keeps
+/// (`try #when(true)`: it takes the case whenever it waits; `droppedOutputs` are the cases it drops). Judging drains by
+/// the harness graph alone would fail P3 wherever the stand-in gives an output the real member never does
+/// (RedTeamReachable, RedTeamStuckChoice). P3 holds when every holder wall step is an environment step.
 ///
 /// A harness that holds the member `@Owned` fails P3 outright (R5: its outputs never wait, and it takes inputs at
 /// other times than the real system, RedTeamOutbox); the edges are still counted. A holder send from a step that is
@@ -313,7 +321,8 @@ func memberOutputs<Machine: StateMachine>(of role: String, in machine: Machine, 
 /// member's state: both the holder's inputs and the environment's are the outermost model's inputs, under the same
 /// quiet rule (an assumption of the cheap form).
 public func checkEnvironmentCoversHolder<Holder: StateMachine, Harness: StateMachine>(
-    holder: [Holder], harness: [Harness], role: String, door: String = "door", maximumStates: Int = 2_000_000
+    holder: [Holder], harness: [Harness], role: String, door: String = "door", droppedOutputs: Set<String> = [],
+    maximumStates: Int = 2_000_000
 ) throws -> PremiseResult {
     let started = Date()
     typealias Send = SendEvent
@@ -365,7 +374,8 @@ public func checkEnvironmentCoversHolder<Holder: StateMachine, Harness: StateMac
     var examples: [String] = []
     var drainsInOwnedHarness = 0
     var sendsOutsideInputs = 0
-    let harnessHasOutbox = try harness.first.map { try value($0.fields, outbox) != nil } ?? false
+    // A `@Linked` member has an inbox (and an outbox only when it has outputs); an `@Owned` one has neither.
+    let harnessHoldsLinked = try harness.first.map { try value($0.fields, inbox) != nil || value($0.fields, outbox) != nil } ?? false
     let holderSearch = try explore(holder) { machine, action, successor in
         edges += 1
         guard let turn = try machine._recordedTurn(action, from: machine.snapshot, to: successor.snapshot) else { return }
@@ -386,10 +396,14 @@ public func checkEnvironmentCoversHolder<Holder: StateMachine, Harness: StateMac
                 what = "sends \(sent) with \(send.before) waiting"
             }
         }
+        // The harness's handler takes each case it keeps whenever it waits in the outbox (`try #when(true)`), so the
+        // environment can drain any kept output at any time; a case the harness drops never waits, so the holder
+        // taking it is uncovered. A drain seen in the harness graph is covered either way.
         for drained in turn.events.delivered
-            where drained.sender == role && !environmentDrains.contains(unqualified(drained.text)) {
+            where drained.sender == role && !environmentDrains.contains(unqualified(drained.text))
+                && !(harnessHoldsLinked && !droppedOutputs.contains(baseName(unqualified(drained.text)))) {
             covered = false
-            if !harnessHasOutbox { drainsInOwnedHarness += 1 }
+            if !harnessHoldsLinked { drainsInOwnedHarness += 1 }
             what += (what.isEmpty ? "" : "; ") + "takes the output \(drained.text)"
         }
         if !covered {
@@ -398,7 +412,7 @@ public func checkEnvironmentCoversHolder<Holder: StateMachine, Harness: StateMac
         }
     }
     var notes: [String] = []
-    if !harnessHasOutbox {
+    if !harnessHoldsLinked {
         notes.append("the harness holds the member @Owned (R5): its outputs never wait and its process runs inside the "
             + "harness's turns, so P3 fails whatever the edges say; \(drainsInOwnedHarness) holder drains have no "
             + "environment step")
@@ -409,7 +423,7 @@ public func checkEnvironmentCoversHolder<Holder: StateMachine, Harness: StateMac
     if !examples.isEmpty { notes.append("uncovered, e.g. " + examples.joined(separator: "; ")) }
     if !holderSearch.complete || !harnessSearch.complete { notes.append("stopped at \(maximumStates) states") }
     return PremiseResult(name: .environmentCoversHolder,
-                         held: harnessHasOutbox && uncovered == 0 && holderSearch.complete && harnessSearch.complete,
+                         held: harnessHoldsLinked && uncovered == 0 && holderSearch.complete && harnessSearch.complete,
                          edges: edges,
                          uncoveredEdges: uncovered, states: holderSearch.states + harnessSearch.states,
                          seconds: Date().timeIntervalSince(started), note: notes.joined(separator: "; "))

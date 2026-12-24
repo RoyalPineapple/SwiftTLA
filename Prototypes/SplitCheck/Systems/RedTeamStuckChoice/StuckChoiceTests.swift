@@ -2,8 +2,9 @@ import SwiftTLA
 import SwiftTLATesting
 import Testing
 
-// Unsound (liveness). Full: twoTicks violated (the beat never runs). App side: held (the stand-in's beat is fair and
-// always enabled; no `#when` was removed, so no liveness fallback was recorded). Logger side: held.
+// Full: twoTicks violated (the beat never runs). App side: violated too: the stand-in's beat lost a choice over
+// dropped state, so R4 makes it `@Unfair`, and nothing forces it to run. (Under the old rules it was fair, and the app
+// side held: unsound.) Eventually claims go to the full check anyway. Logger side: held.
 
 @Test func stuckChoiceFullCheck() async throws {
     let report = try await #check(App.self, failing: \.twoTicks)
@@ -12,10 +13,9 @@ import Testing
 }
 
 @Test func stuckChoiceAppSide() async throws {
-    let report = try await #check(AppWithLoggerStandIn.self)
+    let report = try await #check(AppWithLoggerStandIn.self, failing: \.twoTicks)
     print("HSIDE\n\(report)\nENDHSIDE")
-    #expect(report.outcome == .held)
-    #expect(report.claims["twoTicks"]?.rawValue == "held")
+    #expect(report.claims["twoTicks"]?.rawValue == "violated")
 }
 
 @Test func stuckChoiceLoggerSide() async throws {
