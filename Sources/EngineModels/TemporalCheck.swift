@@ -128,12 +128,12 @@ struct TemporalCheck {
     private mutating func searchNextPart() {
         let later = (homes.count..<current.parts.count).filter { part in isLiveness(part) }
         if later.isEmpty {
-            homes += Array(repeating: Set<Int>(), count: current.parts.count - homes.count)
+            homes.append(contentsOf: Array(repeating: Set<Int>(), count: current.parts.count - homes.count))
             outputs.verdict(claim: ClaimID(number: number),
                             status: current.brokenOutside ? .violated : status(of: 0, rounds: current.parts.count))
             nextClaim()
         } else {
-            homes += Array(repeating: Set<Int>(), count: later[0] - homes.count)
+            homes.append(contentsOf: Array(repeating: Set<Int>(), count: later[0] - homes.count))
             loops.search(graph: stuttering(), fairness: stutteringPromises(), within: loopRegion(later[0]),
                          meeting: StateSet(members: (1..<graph.count + 1).map { state in !holds(later[0], state) }))
         }
