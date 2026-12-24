@@ -117,7 +117,7 @@ struct ArgumentDomainMembershipTests {
         var machine = try Shapes.Machine.makeMachine(configuration: .init(limit: 3, skip: 7, wide: true))
         // Zero is not an argument of `inUnion`.
         #expect(try !machine.isEnabled(.probeUnion))
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value is not one of its @In values")) { try machine.send(.probeUnion) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "isEnabled(.action(.inUnion(value: last))) does not hold; value is not one of its @In values")) { try machine.send(.probeUnion) }
         try machine.send(.inUnion(value: -3))
         // Two, the number `inUnion` records, is in the range.
         #expect(try machine.isEnabled(.probeUnion))

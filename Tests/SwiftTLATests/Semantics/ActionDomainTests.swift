@@ -14,7 +14,7 @@ struct ActionDomainTests {
         #expect(try !machine.isEnabled(.write(packet: outside)))
         #expect(try !machine.isEnabled(.probe))
         let before = machine.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "packet is not one of its @In values")) { try machine.send(.probe) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "isEnabled(.action(.write(packet: query))) does not hold; packet is not one of its @In values")) { try machine.send(.probe) }
         #expect(machine.snapshot == before)
         try machine.send(.write(packet: allowed))
         try machine.send(.probe)
