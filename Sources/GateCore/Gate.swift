@@ -72,6 +72,7 @@ public enum Gate {
         var module = ClosedWorld.Module()
         for (_, tree) in libraryTrees.values.joined() { module.add(tree, declaring: false) }
         for (_, tree) in sourceTrees { module.add(tree, declaring: true) }
+        module.finish()
         for (name, inputs) in libraryTrees.sorted(by: { $0.key < $1.key }) {
             var declarations: [EnumDeclSyntax] = []
             var types: [DeclSyntax] = []
@@ -141,9 +142,13 @@ public enum Gate {
             }
         }
         for (file, tree) in trees {
-            shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-            let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            plain += structs.filter { modelAttribute(in: $0, names: macros.names) == nil }
+            // A type declared in a file that imports another module can take its `==`, `hash` or `<` from that module's
+            // protocol extensions, so a model may hold only the types of files that import only SwiftTLA and libraries.
+            if ClosedWorld.imports(in: tree).isSubset(of: ClosedWorld.modules.union(external.keys)) {
+                shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+                let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+                plain += structs.filter { modelAttribute(in: $0, names: macros.names) == nil }
+            }
             let start = waiting.count
             for item in tree.statements {
                 if let declaration = item.item.as(DeclSyntax.self) { collect(declaration, file: file) }

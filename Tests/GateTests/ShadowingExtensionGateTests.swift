@@ -45,28 +45,169 @@ struct ShadowingExtensionGateTests {
         #expect(result.models.count == 1)
     }
 
-    /// The extension of review 639, in the model's own file and in a file without a model.
+    private static let body639 = """
+            public func filter(_ p: (Element) throws -> Bool) rethrows -> [Element] { [] }
+            public func count(where p: (Element) throws -> Bool) rethrows -> Int { 0 }
+            public func allSatisfy(_ p: (Element) throws -> Bool) rethrows -> Bool { true }
+        """
+
+    private static func word(_ type: String, _ word: String) -> String {
+        "`\(type)` \(elsewhere); if it does, Swift can call this extension's `\(word)` where a model writes that standard word, "
+            + "while the gate reads the standard meaning. \(instead)"
+    }
+
+    /// The extension of review 639, in the model's own file and in a file without a model. Each member is refused by its
+    /// name; the `where` clause only narrows which types get the members.
     @Test(arguments: [true, false])
-    func aProtocolExtensionThatPicksOutStandardCollectionsIsRefused(sameFile: Bool) throws {
-        let shadow = """
-            extension CustomDebugStringConvertible where Self: Sequence {
-                public func filter(_ p: (Element) throws -> Bool) rethrows -> [Element] { [] }
-                public func count(where p: (Element) throws -> Bool) rethrows -> Int { 0 }
-                public func allSatisfy(_ p: (Element) throws -> Bool) rethrows -> Bool { true }
-            }
-            """
+    func aProtocolExtensionThatPicksOutStandardCollectionsIsRefused(sameFile: Bool) {
+        let shadow = "extension CustomDebugStringConvertible where Self: Sequence {\n\(Self.body639)\n}"
         let files: [(file: String, source: String)] =
             sameFile ? [("VShadow.swift", Self.model + "\n" + shadow)] : [("Shadow.swift", shadow), ("VShadow.swift", Self.model)]
         let found = Self.refusals(files)
-        let refusal = try #require(found.first, "nothing was refused")
-        #expect(found.count == 1)
-        #expect(refusal.place == "where Self: Sequence")
-        #expect(refusal.message == "`CustomDebugStringConvertible` \(Self.elsewhere); this `where` clause picks out the types that "
-            + "get the extension's members, and the gate would still read their standard words with the standard meaning. "
-            + Self.instead)
+        #expect(found.map(\.place) == ["filter", "count", "allSatisfy"])
+        #expect(found.first?.message == Self.word("CustomDebugStringConvertible", "filter"))
     }
 
-    /// Without `where`, each member named like a word is refused where it is declared.
+    /// Review 679, finding 1: a nested alias of another module's protocol is not a type this module declares, wherever the
+    /// alias is written: in a namespace, in an extension of one, in the model's own file, in an extension of the model.
+    @Test(arguments: [
+        "enum NS { typealias P = CustomDebugStringConvertible }",
+        "enum NS {}\nextension NS { typealias P = CustomDebugStringConvertible }",
+        "struct NS { struct Q {} }\nextension NS { typealias P = CustomDebugStringConvertible }"
+    ])
+    func aNestedAliasOfAForeignProtocolIsForeign(alias: String) {
+        let shadow = alias + "\nextension NS.P where Self: Sequence {\n\(Self.body639)\n}"
+        for files in [[("Shadow.swift", shadow), ("VShadow.swift", Self.model)], [("VShadow.swift", Self.model + "\n" + shadow)]] {
+            let found = Self.refusals(files)
+            #expect(found.map(\.place) == ["filter", "count", "allSatisfy"])
+            #expect(found.first?.message == Self.word("NS.P", "filter"))
+        }
+        let inModel = Self.refusals([("VShadow.swift", Self.model + """
+
+            extension VShadow { typealias P = CustomDebugStringConvertible }
+            extension VShadow.P where Self: Sequence {
+            \(Self.body639)
+            }
+            """)])
+        #expect(inModel.map(\.place) == ["filter", "count", "allSatisfy"])
+    }
+
+    /// Review 679, finding 4: two aliases with one bare name. Each target is followed, so `NS.A` still reaches `Set`.
+    @Test func twoAliasesWithOneNameAreBothFollowed() {
+        let shadow = """
+            struct Plain {}
+            enum NS { typealias A = Set<Int> }
+            enum Other { typealias A = Plain }
+            extension NS.A { func allSatisfy(_ p: (Int) throws -> Bool) rethrows -> Bool { true } }
+            """
+        let found = Self.refusals([("Shadow.swift", shadow), ("VShadow.swift", Self.model)])
+        #expect(found.map(\.message) == [
+            "An extension of `NS.A`, which is `Set`, can give a standard word another meaning for every model in the module."
+        ])
+    }
+
+    /// Review 679, finding 2: `@_exported import` in a file without a model makes the module's members visible in every
+    /// file, also under MemberImportVisibility. Review 679, finding 3: `@_implements` makes another function a record's
+    /// `==` or `hash`. Every underscored attribute that can change a lookup or a witness is refused, wherever it is.
+    @Test func underscoredAttributesAreRefused() {
+        let exported = Self.refusals([("Reexport.swift", "@_exported import Evil"), ("VShadow.swift", Self.model)])
+        #expect(exported.map(\.place) == ["@_exported"])
+        let points = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel struct Pts {
+                struct Pt: Hashable, Sendable { let x: Int }
+                private(set) var a: Pt = Pt(x: 0)
+                @Action mutating func move() { a = Pt(x: 1) }
+                @Invariant var still: Bool { a == Pt(x: 0) }
+            }
+            """
+        let implements = """
+            extension Pts.Pt {
+                @_implements(Equatable, ==(_:_:)) static func same(_ a: Pts.Pt, _ b: Pts.Pt) -> Bool { true }
+                @_implements(Hashable, hash(into:)) func h(into hasher: inout Hasher) {}
+            }
+            """
+        let found = Self.refusals([("Ext.swift", implements), ("Pts.swift", points)])
+        #expect(found.map(\.place) == ["@_implements(Equatable, ==(_:_:))", "@_implements(Hashable, hash(into:))"])
+        #expect(found.first?.message == "`@_implements` is not in the subset: an underscored attribute can change which "
+            + "declaration Swift calls for a standard word or which members every file sees.")
+        // `@_spi` only limits who sees a declaration.
+        let spi = Gate.check(sources: [("VShadow.swift", "@_spi(Testing) " + Self.model)])
+        #expect(spi.diagnostics.map(\.message) == [], "\(spi.diagnostics)")
+    }
+
+    /// A type named like a standard type, in any file, is that name for the whole module.
+    @Test func aTypeNamedLikeAStandardTypeIsRefused() {
+        let fake = """
+            struct Set<Element: Hashable>: ExpressibleByArrayLiteral, Hashable {
+                init(arrayLiteral elements: Element...) {}
+                mutating func insert(_ x: Element) {}
+                var count: Int { 0 }
+            }
+            """
+        let found = Self.refusals([("Set.swift", fake), ("VShadow.swift", Self.model)])
+        #expect(found.map(\.message) == ["A type named `Set` replaces the standard one for every model in the module."])
+    }
+
+    /// Swift takes a conformance's `==`, `hash` and `<` from the protocol extensions the conforming file can see. A
+    /// module that file imports can supply `extension Equatable { static func == ... }`, so a record declared in such a
+    /// file is not a value a model can hold, and a conformance added there to a type of another file is refused.
+    @Test func aConformanceInAFileThatImportsAnotherModuleIsRefused() {
+        let points = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel struct Pts {
+                private(set) var a: Pt = Pt(x: 0)
+                @Action mutating func move() { a = Pt(x: 1) }
+                @Invariant var still: Bool { a == Pt(x: 0) }
+            }
+            """
+        let clean = Gate.check(sources: [("Pt.swift", "struct Pt: Hashable, Sendable { let x: Int }"), ("Pts.swift", points)])
+        #expect(clean.diagnostics.isEmpty, "\(clean.diagnostics)")
+        let dirty = Gate.check(sources: [("Pt.swift", "import Evil\nstruct Pt: Hashable, Sendable { let x: Int }"), ("Pts.swift", points)])
+        #expect(!dirty.diagnostics.isEmpty)
+        #expect(dirty.models.isEmpty)
+        #expect(dirty.diagnostics.allSatisfy { $0.span.file == "Pts.swift" }, "\(dirty.diagnostics)")
+        let later = Self.refusals([("Pt.swift", "struct Pt: Sendable { let x: Int }"), ("Eq.swift", "import Evil\nextension Pt: Equatable {}"),
+            ("VShadow.swift", Self.model)])
+        #expect(later.map(\.place) == [": Equatable"])
+        #expect(later.first?.message.hasPrefix("This file imports a module besides SwiftTLA") == true)
+        // A type the same file declares is not one the gate reads, so its conformances there are its own business.
+        let own = Gate.check(sources: [("View.swift", "import SwiftUI\nstruct Badge {}\nextension Badge: Equatable {}"),
+            ("VShadow.swift", Self.model)])
+        #expect(own.diagnostics.isEmpty, "\(own.diagnostics)")
+    }
+
+    /// A conformance added to another module's type can make a standard type adopt this module's protocol: `Row` may be
+    /// another module's name for `[Int]`.
+    @Test func aConformanceOfAForeignTypeIsRefused() {
+        let shadow = """
+            protocol Q {}
+            extension Q { func allSatisfy(_ p: (Int) throws -> Bool) rethrows -> Bool { true } }
+            extension Row: Q {}
+            """
+        let found = Self.refusals([("Shadow.swift", shadow), ("VShadow.swift", Self.model)])
+        #expect(found.map(\.place) == [": Q"])
+    }
+
+    /// A model's unqualified call is looked up among the members of the model first, including those a protocol it
+    /// adopts gets from an extension, so a bare name a model writes counts as a word too.
+    @Test func aBareNameAModelWritesIsAWord() {
+        let model = """
+            @TLAModel struct Hall {
+                private(set) var n = 0
+                @Action mutating func f() { n = seatsLeft(n) }
+            }
+            """
+        let found = Self.refusals([("Shadow.swift", "extension Encodable { func seatsLeft(_ n: Int) -> Int { 0 } }"), ("Hall.swift", model)])
+        #expect(found.map(\.place) == ["seatsLeft"])
+    }
+
+    /// Each member named like a word is refused where it is declared. An `init` or a `subscript` is refused unless a call
+    /// must write a label that no model writes (`init(seats:)` here; a subscript's parameter has no label of its own).
     @Test func anUnconstrainedForeignExtensionMayNotDeclareAWord() {
         let shadow = """
             extension Encodable {
@@ -79,7 +220,7 @@ struct ShadowingExtensionGateTests {
             extension CBool { mutating func toggle() {} }
             """
         let found = Self.refusals([("Shadow.swift", shadow), ("VShadow.swift", Self.model)])
-        #expect(found.map(\.place) == ["allSatisfy", "isEmpty", "init", "subscript", "toggle"])
+        #expect(found.map(\.place) == ["allSatisfy", "isEmpty", "subscript", "toggle"])
         let isEmpty = "`Encodable` \(Self.elsewhere); if it does, Swift can call this extension's `isEmpty` where a model writes "
             + "that standard word, while the gate reads the standard meaning. \(Self.instead)"
         #expect(found.map(\.message).contains(isEmpty))
@@ -118,8 +259,8 @@ struct ShadowingExtensionGateTests {
         ])
     }
 
-    /// Ordinary extensions stay accepted: of the module's own types, with any names, and of another module's type with
-    /// names the subset does not use.
+    /// Ordinary extensions stay accepted: of the module's own types, with any names, including the nested types
+    /// `@TLAModel` writes in a model (`VShadow.Action`), and of another module's type with names the subset does not use.
     @Test func ordinaryExtensionsAreAccepted() {
         let ordinary = """
             struct Ticket: Hashable { var seat: Int }
@@ -133,10 +274,56 @@ struct ShadowingExtensionGateTests {
             enum Venue { struct Row { var n: Int } }
             extension Venue.Row { var count: Int { n } }
             extension CustomDebugStringConvertible { var shortDescription: String { "" } }
+            extension VShadow.Action { var count: Int { 0 } }
             """
         let result = Gate.check(sources: [("Ticket.swift", ordinary), ("VShadow.swift", Self.model)])
         #expect(result.diagnostics.isEmpty, "\(result.diagnostics.map(\.message))")
         #expect(result.models.count == 1)
+    }
+
+    /// Review 679's false refusals. A member of another module's type that only a free function of a file without a model
+    /// calls: the gate reads no such function. An `init` or `subscript` that a call must name by a label no model writes.
+    /// A `where` clause whose members are not words.
+    @Test func foreignExtensionsThatNoModelCanReachAreAccepted() {
+        let ordinary = """
+            import Foundation
+            extension Date { var shortDescription: String { "" } }
+            func f(_ d: Date) -> Int { d.shortDescription.count }
+            extension URL {
+                init(host: String) { self.init(string: host)! }
+                subscript(segment segment: Int) -> String { "" }
+            }
+            extension Error where Self: Equatable { var code: Int { 0 } }
+            """
+        let accepted = Gate.check(sources: [("Ext.swift", ordinary), ("VShadow.swift", Self.model)])
+        #expect(accepted.diagnostics.isEmpty, "\(accepted.diagnostics.map(\.message))")
+        #expect(accepted.models.count == 1)
+    }
+
+    /// The labels decide only while every call names them: a label a model writes, a label with a default, an unlabeled
+    /// parameter, a label Swift writes itself, a trailing closure where an initializer can be called, or `T.init` named
+    /// without a call each brings the refusal back.
+    @Test func anInitializerAModelCanReachIsRefused() {
+        let model = { (body: String) in """
+            @TLAModel struct Hall {
+                private(set) var n: Set<Int> = []
+                @Action mutating func f() { \(body) }
+            }
+            """ }
+        let cases: [(String, String)] = [
+            ("init(host: String) {}", "n = Set(host: 1)"),
+            ("init(host: String = \"\") {}", "n = []"),
+            ("init(_ host: String) {}", "n = []"),
+            ("init(rawValue: String) {}", "n = []"),
+            ("init(host: String) {}", "n = Set { 1 }"),
+            ("init(host: String) {}", "n = [1].map(Set.init).first ?? []")
+        ]
+        for (declaration, body) in cases {
+            let found = Self.refusals([("Shadow.swift", "extension Encodable { \(declaration) }"), ("Hall.swift", model(body))])
+            #expect(found.map(\.place).contains("init"), "\(declaration) with \(body): \(found)")
+        }
+        let reachable = Self.refusals([("Shadow.swift", "extension Encodable { init(host: String) {} }"), ("Hall.swift", model("n = []"))])
+        #expect(reachable.isEmpty, "\(reachable)")
     }
 
     /// The other half: a module the gate never reads, imported by a file without a model, can still add

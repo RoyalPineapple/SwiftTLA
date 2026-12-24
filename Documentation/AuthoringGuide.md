@@ -726,7 +726,10 @@ Rules
 
 - Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to the Swift package target that declares the models. The plugin checks the whole target and writes its TLA+ files at build time.
 - Add `swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")]` to the same target. Without it, a member that another module adds to a standard type reaches every file of the target, and the build stops.
-- An extension of a type from another module may not declare a member named like a standard word a model reads (`filter`, `count`, `isEmpty`, ...), an `init` or a `subscript`, and may not have a `where` clause. The gate cannot tell whether `Array` or `Set` adopt that type. Give the member a name of your own, or move the extension to a target without the plugin.
+- An extension of a type from another module may not declare a member named like a word a model reads (`filter`, `count`, `isEmpty`, or a name a model writes), and may not add a conformance. Its `init` or `subscript` needs a parameter with no default whose label no model writes, as in `init(host: String)`. The gate cannot tell whether `Array` or `Set` adopt that type. Give the member a name of your own, or move the extension to a target without the plugin.
+- A record or enum a model holds is declared in a file that imports only SwiftTLA and the libraries the target depends on. Swift takes its `==` and `hash` from what that file imports. A file that imports another module may not add a conformance to a type declared in another file.
+- Underscored attributes such as `@_implements` and `@_exported` are not in the subset. `@_spi` and `@_disfavoredOverload` are.
+- With `MemberImportVisibility`, a test file that calls `#check` imports `SwiftTLA` as well as `SwiftTLATesting`.
 - If the record is missing or out of date, `#check` warns you and sets `report.gateNotice`. The check still runs. The warning alone does not fail the test. Check the plugin on the target that declares the model, then rebuild it.
 - `let report = try await #check(Model.self)` goes in a Swift Testing test (add the `SwiftTLATesting` product). It runs in a child process, so if an action crashes, the test fails with the action, its arguments, the state and the trace, and your test run keeps going.
 - All claims are checked by default. `claims: \.a, \.b` narrows the check to the claims you name; the others are not evaluated, and the report lists them as left out.
@@ -745,6 +748,7 @@ Rules
 Example
 
 ```swift
+import SwiftTLA
 import SwiftTLATesting
 import Testing
 

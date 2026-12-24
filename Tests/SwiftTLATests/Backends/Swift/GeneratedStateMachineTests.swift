@@ -9,6 +9,13 @@ struct GeneratedStateMachineTests {
         let build = try runExternalConsumer("ProcessConsumer")
 
         #expect(build.status == 0, Comment(rawValue: build.output))
+    }
+
+    @Test("A model's expansion names Swift's own types where the model's file shadows them")
+    func primitiveShadowingCompilesExternally() throws {
+        let build = try runExternalConsumer("PrimitiveShadowingConsumer")
+
+        #expect(build.status == 0, Comment(rawValue: build.output))
         #expect(build.output.split(whereSeparator: \.isNewline).contains("Primitive shadowing passed"))
     }
 

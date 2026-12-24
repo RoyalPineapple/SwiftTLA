@@ -100,6 +100,8 @@ let package = Package(
       swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
       plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     ),
+    // Shadows `Int`, `Bool` and `String` in the file of a model, which the gate refuses, so it has no plugin.
+    .executableTarget(name: "PrimitiveShadowingConsumer", dependencies: generatedMachineDependencies),
     .executableTarget(
       name: "ProcessConsumer",
       dependencies: generatedMachineDependencies,

@@ -110,6 +110,7 @@ Add this test in a separate file in the same test target. Keep the `Testing` imp
 **Example ID:** `save-badge-exploration`
 
 ```swift
+import SwiftTLA
 import SwiftTLATesting
 import Testing
 
@@ -180,6 +181,7 @@ Run this test after fixing the completion handler. The regression protects the i
 `#check` runs the whole check of a model from one line of a Swift Testing test and returns the full report. Its arguments (`configuration:`, `claims:`, `maximumStates:`) and the report are described in the [authoring guide](AuthoringGuide.md#checking), with every detail in the [reference](ModelAuthoring.md#6-checking).
 
 ```swift
+import SwiftTLA
 import SwiftTLATesting
 import Testing
 

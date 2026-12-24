@@ -1,7 +1,7 @@
 @testable import GeneratedMachineDocumentation
-import SwiftTLA
 
 // BEGIN save-badge-exploration
+import SwiftTLA
 import SwiftTLATesting
 import Testing
 
