@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// A model whose state holds every kind of value the compact queue writes: integers, flags, finite enums, enums with
-/// payloads, records, optionals, strings, sets, arrays, dictionaries and total maps, nested in each other.
+/// payloads, records, strings, sets, arrays, dictionaries and total maps, nested in each other.
 @TLAModel
 struct QueuedStateCodingShelf {
     enum Item: CaseIterable { case jam, tea, rice }
@@ -20,7 +20,6 @@ struct QueuedStateCodingShelf {
     private(set) var slots: Set<Slot> = []
     private(set) var history: [Item] = []
     private(set) var notes: [Int: Note] = [:]
-    private(set) var last: Item? = nil
     private(set) var label = "shelf"
     private(set) var open = true
     private(set) var balance = -2
@@ -31,7 +30,6 @@ struct QueuedStateCodingShelf {
         slots.insert(Slot(item: item, count: counts[item]))
         history.append(item)
         notes[history.count] = .restocked(item: item, count: counts[item])
-        last = item
         balance -= 3
     }
 
@@ -46,7 +44,6 @@ struct QueuedStateCodingShelf {
         try #when(!history.isEmpty)
         history.removeLast()
         notes[0] = .empty
-        last = nil
         balance += 1
     }
 

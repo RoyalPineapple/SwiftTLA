@@ -12,7 +12,7 @@ struct QueuedStateCodingTests {
         while let machine = pending.popLast() {
             guard seen.insert(machine.snapshot).inserted else { continue }
             order.append(machine)
-            pending += try machine.successors().map(\.machine)
+            pending += try machine.successors().map { $0.machine }
         }
         return order
     }
@@ -26,7 +26,21 @@ struct QueuedStateCodingTests {
 
     @Test("The generated machine writes its state compactly")
     func machineWritesItsState() {
-        #expect(Machine.self is any _QueuedStateCoding.Type)
+        // The queue finds the codec by a cast at run time, so the test asks the same way.
+        let type: Any.Type = Machine.self
+        #expect(type is any _QueuedStateCoding.Type)
+    }
+
+    @Test("Optional values come back as they were written")
+    func optionalsRoundTrip() throws {
+        let values: [Int?] = [nil, 0, -7, nil, 1 << 40]
+        var writer = _QueuedStateWriter(strings: _QueuedStrings())
+        for value in values { try _queuedEncode(value, into: &writer) }
+        var reader = _QueuedStateReader(bytes: writer.bytes, position: 0, strings: _QueuedStrings())
+        for value in values {
+            let decoded: Int? = try _queuedDecode(from: &reader)
+            #expect(decoded == value)
+        }
     }
 
     @Test("Every reachable state comes back from disk equal to the state that was queued, after the states kept in memory")

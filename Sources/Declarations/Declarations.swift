@@ -32,7 +32,8 @@ public macro _TLAVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlu
           named(_formalEqualityClasses), named(_formallyEqual), named(_formalKind), named(tlaValue), named(init(formalValue:)),
           named(==))
 @attached(extension, conformances: TLALinked, FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum, _GeneratedRecordValue,
-          names: named(tlaSwiftName), named(tlaLinkage), named(defaultValue), named(formalValueShape), named(tlaValue),
+          _QueuedValue, names: named(_queuedEncode), named(_queuedDecode), named(tlaSwiftName), named(tlaLinkage),
+          named(defaultValue), named(formalValueShape), named(tlaValue),
           named(init), named(_formalRecordFieldName), named(_formallyEqual), named(_formalHash), named(equal), named(hash),
           named(_formalKind), named(==))
 public macro TLAShared() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "SharedTypeMacro")
