@@ -893,7 +893,7 @@ extension SwiftBackend {
         let first = system.own == nil ? 0 : 1
         let owned = system.members.enumerated().filter { !$0.element.isLinked && !$0.element.isCopies }
         let take = owned.map { offset, member in
-            "case \(first + offset): return try \(member.typeName).Machine._authoredTurn(_place.turn, on: &self.\(name(member.handle)))"
+            "case \(first + offset): return try \(member.typeName).Machine._authoredTurn(_turn.turn, on: &self.\(name(member.handle)))"
         }
         let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))
@@ -931,9 +931,8 @@ extension SwiftBackend {
         // A turn the struct takes in place: nil when it is not in place yet.
         let inPlaceTurn = cases.take.isEmpty ? "" : """
             private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
-                let _place = Self._swiftTLATurnPlaces[_turn - 1]
-                return SwiftTLA._stepInPlace {
-                    switch _place.box {
+                SwiftTLA._stepInPlace {
+                    switch _turn.box {
                     \((cases.take + ["default: return nil"]).joined(separator: "\n"))
                     }
                 }
@@ -954,7 +953,7 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public typealias _Input = Machine.Action
             @_documentation(visibility: internal)
-            public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+            public typealias _Turn = SwiftTLA._OwnedTurn
             @_documentation(visibility: internal)
             public typealias _Said = \(systemSpecificationName).Output
             @_documentation(visibility: internal)
@@ -966,14 +965,12 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType { \(says ? "0" : "") }
             \(said)
-            /// The model's turns, numbered as the system numbers its inside steps, and the member box and member turn
-            /// of each: worked out once, since a holder of owned members has the same turns in every state.
-            private static let _swiftTLATurnNumbers: [SwiftTLA.TLAValue.IntegerLiteralType] = \(holding).numbers
-            private static let _swiftTLATurnPlaces: [(box: SwiftTLA.TLAValue.IntegerLiteralType,
-                                                      turn: SwiftTLA.TLAValue.IntegerLiteralType)] = \(holding).places
+            /// The model's turns, each with the member box and member turn that take it: worked out once, since a
+            /// holder of owned members has the same turns in every state.
+            private static let _swiftTLATurns: [_Turn] = \(holding).turns
             @_documentation(visibility: internal)
             public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-                for _turn in Self._swiftTLATurnNumbers { try _visit(_turn) }
+                for _turn in Self._swiftTLATurns { try _visit(_turn) }
             }
             \(inPlaceTurn)
             @_documentation(visibility: internal)
@@ -981,7 +978,7 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 \(take)
-                guard let _outputs = \(holding).take(_turn, on: &self) else { return false }
+                guard let _outputs = \(holding).take(_turn.number, on: &self) else { return false }
                 _said.append(contentsOf: _outputs)
                 return true
             }

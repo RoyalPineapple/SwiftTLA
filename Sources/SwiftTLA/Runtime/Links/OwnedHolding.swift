@@ -38,10 +38,11 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
         return (1..<layout.count + 1).filter { !layout.exempt.contains($0) }
     }
 
-    /// For each inside step, by its number less one: the member box that takes it and the member's own turn number.
-    /// A holder of owned members has no wires, so every inside step is a member's turn.
-    public static var places: [(box: Int, turn: Int)] {
-        Machine.initialLayout.memberCounts.enumerated().flatMap { box, count in (0..<count).map { (box, $0 + 1) } }
+    /// The model's turns (`numbers`), each with the member box that takes it and the member's own turn number. A
+    /// holder of owned members has no wires, so every inside step is a member's turn.
+    public static var turns: [_OwnedTurn] {
+        let places = Machine.initialLayout.memberCounts.enumerated().flatMap { box, count in (0..<count).map { (box, $0 + 1) } }
+        return numbers.map { _OwnedTurn(number: $0, box: places[$0 - 1].0, turn: places[$0 - 1].1) }
     }
 
     /// Takes inside step `turn` on `model`: the model after it and what left it, or nil, with `model` unchanged, when
@@ -79,12 +80,30 @@ public func _stepInPlace(_ step: () throws -> Bool?) -> Bool? {
     }
 }
 
-@usableFromInline
-func _isRefusal(_ error: any Error) -> Bool { error is Refused }
+/// Whether `error` is a refusal. It compares the error's type rather than casting it: a refused step is the common
+/// case of a run that tries every turn, and a dynamic cast costs more than the step's own work.
+@inlinable
+func _isRefusal(_ error: any Error) -> Bool { type(of: error) == Refused.self }
 
 /// A step the struct took in place threw an error that is not a refusal: an author's `throw`, or a failed `@Outputs`
 /// method. `_LinkedModel`'s steps cannot throw yet, and the struct may be half written, so the run stops here.
 @_documentation(visibility: internal)
 public func _failInPlaceStep(_ error: any Error) -> Never {
     preconditionFailure("A step of the model failed: \(error)")
+}
+
+/// One turn of a model that holds owned members (`_LinkedModel._Turn`): its number, as the system machine numbers its
+/// inside steps, and the member box and member turn that take it, so the step finds its member without a lookup.
+public struct _OwnedTurn: Hashable, Sendable, CustomStringConvertible {
+    public let number: Int
+    public let box: Int
+    public let turn: Int
+
+    init(number: Int, box: Int, turn: Int) {
+        self.number = number
+        self.box = box
+        self.turn = turn
+    }
+
+    public var description: String { String(number) }
 }
