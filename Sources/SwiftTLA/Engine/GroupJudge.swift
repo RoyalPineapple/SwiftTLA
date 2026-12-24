@@ -894,7 +894,7 @@ struct GroupJudge {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -914,7 +914,7 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1093,7 +1093,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("5783665f27e3f05a0f7be4ee83fca6e1dea0643fdf69a187c0fda44c99aa75d2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3cb16b0d5456833ee68471c5b6d18b53d6d27edcacc46a12f0bfc5931521742a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

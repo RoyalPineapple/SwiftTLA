@@ -891,7 +891,7 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public var _said: [_Said] {
                 get { [] }
-                // A model without an `@Outputs` enum says nothing.
+                // A model that declares no outputs says nothing.
                 set {}
             }
             """
