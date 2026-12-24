@@ -1,7 +1,9 @@
 name: CI
 
-# Static checks, the product's tests, the external consumer and the Apple example build, on every
-# pull request and on every push to main. exported-tla.yml also runs on both. There are no schedules.
+# Static checks, the product's tests and the external consumers, on Linux, on every pull request and on
+# every push to main. The macOS apps (Demo/MacApps) build on main and on pull requests that are ready for
+# review; a draft skips them, and swift-tests counts that as not passed. exported-tla.yml also runs on
+# both. There are no schedules.
 # Upstream example comparisons, port tests and the scenario suite run only when this workflow
 # is dispatched with upstream_examples.
 on:
@@ -9,6 +11,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # ready_for_review starts the macOS job, which a draft skips.
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       validation_runner:
@@ -156,6 +160,49 @@ jobs:
       - name: Build and run an external consumer through SwiftPM
         working-directory: Tests/Fixtures/ExternalConsumerContracts
         run: swift run -j 3 GeneratedTypedSurface
+
+  # Everything a client of SwiftTLA writes is portable, so the demo models and the external Swift 6 client
+  # build and pass their tests here. Only Demo/MacApps needs a Mac.
+  portable-clients:
+    name: Run the demo models and the isolation clients on Ubuntu
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+      # SwiftPM clones its dependencies outside the checkout, so checkout's credentials don't reach them, and
+      # anonymous clones from a shared runner can be refused with HTTP 403. The job's read-only token is enough
+      # for public repositories.
+      - name: Let SwiftPM clone from GitHub with the job's token
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git config --global http.https://github.com/.extraheader \
+            "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+      - name: Run the demo models' tests on Linux
+        working-directory: Demo/ApplePlatformDemo
+        run: |
+          set -euo pipefail
+          swift --version
+          swift test -j 3 2>&1 | tee "$RUNNER_TEMP/demo-models.log"
+          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/demo-models.log"
+          grep -Eq 'Executed [1-9][0-9]* tests?, with 0 failures' "$RUNNER_TEMP/demo-models.log"
+      - name: Run the external Swift 6 client under both isolation defaults
+        working-directory: Tests/Fixtures/IsolationClients
+        env:
+          SWIFTTLA_PACKAGE_PATH: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          for mode in nonisolated main-actor; do
+            echo "Testing IsolationClients with $mode default isolation"
+            log="$RUNNER_TEMP/isolation-clients-$mode.log"
+            # One build directory for both modes: SwiftTLA builds once, and only the client rebuilds.
+            SWIFTTLA_ISOLATION_MODE="$mode" swift test -j 3 -Xswiftc -warnings-as-errors 2>&1 | tee "$log"
+            grep -Eq 'Test run with ([3-9]|[1-9][0-9]+) tests? .*passed|Executed ([3-9]|[1-9][0-9]+) tests?, with 0 failures' "$log"
+          done
 
   remote-clients:
     if: github.event_name == 'workflow_dispatch' && inputs.remote_clients
@@ -315,7 +362,8 @@ jobs:
           set -o pipefail
           configuration=release
           case '${{ matrix.suite }}' in
-            ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests') ;;
+            # LinkedRunTests runs in the linked-run-tests job instead; see the comment there.
+            ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests'); selection+=(--skip LinkedRunTests) ;;
             # The two largest test targets build on separate runners: SwiftTLATestingTests (with CompositionShapeTests) here, the rest in ordinary.
             ordinary-testing) configuration=debug; selection=() ;;
             # Every test gated on FINITE_GRAPH_TOOL_ROOT is in these two targets.
@@ -363,9 +411,9 @@ jobs:
             fi
           fi
           flags=(--configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 4 || 1 }}")
-          # The macro plugins (and the swift-syntax they link) run once per expanded declaration, so
-          # most of a debug test build is spent inside unoptimized plugins. Optimize the build tools
-          # only, keeping their assertions; the code under test stays a debug build.
+          # Optimize the build-time tools (the manifest and the package plugins' executables), keeping their
+          # assertions; the code under test stays a debug build. Since Swift 6.4 this flag no longer reaches the
+          # macro plugins or the swift-syntax they link: those build with -Onone like the rest of a debug build.
           flags+=(-Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug)
           # The product tests run in parallel; a suite that needs order says so with `.serialized`. By default
           # Swift Testing starts every test at once, so an asynchronous test queues behind thousands of others and
@@ -434,6 +482,33 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  linked-run-tests:
+    # LinkedRunTests (Tests/SwiftTLATests/Links) runs here, alone and one test at a time. In the parallel ordinary
+    # suite the rest of the tests starve the thread pool its linked runs settle on, so its time limits measured the
+    # queue, not the runtime. swift-tests requires this job.
+    name: LinkedRunTests (alone, one test at a time)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+      - uses: actions/cache/restore@v4
+        with:
+          path: .build
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
+          restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-
+      - name: Run LinkedRunTests alone, one test at a time
+        run: |
+          set -o pipefail
+          stdbuf -oL -eL swift test --configuration debug -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j 4 \
+            -Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug \
+            --no-parallel --filter LinkedRunTests 2>&1 | tee linked-run-tests.log
+          # A filter that matches nothing must not pass.
+          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' linked-run-tests.log
+
   engine-machines:
     # Its own job, so the generator's build runs beside the test build instead of after it.
     name: Require the committed engine machines to be what the current compiler generates
@@ -463,7 +538,7 @@ jobs:
 
   swift-tests:
     name: swift-tests
-    needs: [changes, documentation, swiftlint, swift-test-suites, engine-machines, portable-spec, apple-platform-examples]
+    needs: [changes, documentation, swiftlint, swift-test-suites, linked-run-tests, engine-machines, portable-spec, portable-clients, apple-platform-examples]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -477,8 +552,10 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
           SUITES: ${{ needs.swift-test-suites.result }}
           PORTABLE: ${{ needs.portable-spec.result }}
+          CLIENTS: ${{ needs.portable-clients.result }}
           APPLE: ${{ needs.apple-platform-examples.result }}
           ENGINE: ${{ needs.engine-machines.result }}
+          LINKED: ${{ needs.linked-run-tests.result }}
         run: |
           set -euo pipefail
           echo "$RESULTS"
@@ -489,15 +566,24 @@ jobs:
           if [ "$PROSE_ONLY" = true ]; then expected=skipped; else expected=success; fi
           test "$SUITES" = "$expected"
           test "$PORTABLE" = "$expected"
+          test "$CLIENTS" = "$expected"
+          # A draft skips the macOS job, and a skipped macOS job never passes here: the run that starts when the
+          # pull request is marked ready must pass it.
+          if [ "$PROSE_ONLY" != true ] && [ "$APPLE" = skipped ]; then
+            echo "The macOS apps have not been built yet. Mark the pull request ready for review to build them."
+            exit 1
+          fi
           test "$APPLE" = "$expected"
           test "$ENGINE" = "$expected"
+          test "$LINKED" = "$expected"
 
   # The job id stays apple-platform-examples: branch protection requires it as a status check.
   apple-platform-examples:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
+    # A draft pull request skips the Mac: it waits about an hour for a runner. Marking it ready runs this job.
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: xcode-27
     timeout-minutes: 150
     steps:
@@ -516,26 +602,26 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Prepare Apple-platform adoption evidence
-        working-directory: Demo/ApplePlatformDemo
+        working-directory: Demo/MacApps
         run: |
           mkdir -p .build/adoption-evidence
           git rev-parse HEAD > .build/adoption-evidence/source-sha.txt
 
       - name: Build the camera app
-        working-directory: Demo/ApplePlatformDemo
+        working-directory: Demo/MacApps
         run: |
           set -o pipefail
           xcodebuild SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme av-pipeline-demo -destination 'platform=macOS' -jobs 1 build | tee .build/adoption-evidence/camera-executable-build.log
 
-      # The windowed examples are Tuist projects (Demo/ApplePlatformDemo/Apps). The Tuist version is
+      # The windowed examples are Tuist projects (Demo/MacApps/Apps). The Tuist version is
       # pinned in Apps/mise.toml. The generated Xcode projects are not committed.
       - name: Install the pinned Tuist
         uses: jdx/mise-action@v2
         with:
-          working_directory: Demo/ApplePlatformDemo/Apps
+          working_directory: Demo/MacApps/Apps
 
       - name: Generate and build the demo apps through Tuist
-        working-directory: Demo/ApplePlatformDemo/Apps
+        working-directory: Demo/MacApps/Apps
         run: |
           set -euo pipefail
           tuist generate --no-open
@@ -547,14 +633,14 @@ jobs:
           done
 
       - name: Run the Apple demo tests
-        working-directory: Demo/ApplePlatformDemo
+        working-directory: Demo/MacApps
         run: |
           set -o pipefail
-          xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme ApplePlatformDemo-Package -destination 'platform=macOS,arch=arm64' -only-testing:ApplePlatformDemoTests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 -resultBundlePath .build/adoption-evidence/camera-adoption-contracts.xcresult | tee .build/adoption-evidence/camera-adoption-contracts.log
+          xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme MacApps-Package -destination 'platform=macOS,arch=arm64' -only-testing:MacAppsTests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 -resultBundlePath .build/adoption-evidence/camera-adoption-contracts.xcresult | tee .build/adoption-evidence/camera-adoption-contracts.log
 
       - name: Check every Apple demo suite ran and passed
         if: ${{ !cancelled() }}
-        working-directory: Demo/ApplePlatformDemo
+        working-directory: Demo/MacApps
         run: |
           set -euo pipefail
           for record in \
@@ -573,7 +659,7 @@ jobs:
           xcrun xcresulttool get test-results tests \
             --path .build/adoption-evidence/camera-adoption-contracts.xcresult \
             > .build/adoption-evidence/camera-adoption-test-results.json
-          python3 - Tests/ApplePlatformDemoTests .build/adoption-evidence/camera-adoption-test-results.json <<'PY'
+          python3 - Tests/MacAppsTests .build/adoption-evidence/camera-adoption-test-results.json <<'PY'
           import json, pathlib, re, sys
 
           sources, results = pathlib.Path(sys.argv[1]), json.loads(pathlib.Path(sys.argv[2]).read_text())
@@ -616,38 +702,18 @@ jobs:
           print(f"All {len(expected)} Apple demo suites ran and passed.")
           PY
 
-      # The Xcode and isolation clients (formerly the apple-client job) share this runner, so a pull request
-      # holds one macOS runner instead of two. They run even when a demo step failed, so one run reports both.
+      # The documented client's SwiftUI views need a Mac; its other tests also run on Linux in portable-spec.
+      # It runs even when a demo step failed, so one run reports both.
       - name: Run the documented Xcode client including SwiftUI
         if: ${{ !cancelled() }}
         working-directory: Tests/Fixtures/GeneratedMachineDocumentation
         run: xcodebuild -quiet -scheme GeneratedMachineDocumentation-Package -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 test CODE_SIGNING_ALLOWED=NO
-      - name: Run the external Swift 6 client under both isolation defaults
-        if: ${{ !cancelled() }}
-        working-directory: Tests/Fixtures/IsolationClients
-        env:
-          SWIFTTLA_PACKAGE_PATH: ${{ github.workspace }}
-        run: |
-          set -euo pipefail
-          xcrun swift --version
-          for mode in nonisolated main-actor; do
-            echo "Testing IsolationClients with $mode default isolation"
-            run_path="$RUNNER_TEMP/isolation-clients-$mode"
-            SWIFTTLA_ISOLATION_MODE="$mode" xcodebuild -quiet -scheme IsolationClients-Package \
-              -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 \
-              -derivedDataPath "$run_path" -resultBundlePath "$run_path.xcresult" \
-              -only-testing:IsolationClientTests test CODE_SIGNING_ALLOWED=NO \
-              SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
-            xcrun xcresulttool get test-results summary --path "$run_path.xcresult" \
-              | jq -e 'select(.passedTests >= 3 and .passedTests == .totalTestCount) | {passedTests}'
-          done
-
       - name: Upload the Apple demo test logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6
         with:
           name: apple-platform-adoption-${{ steps.adoption-source.outputs.sha }}
-          path: Demo/ApplePlatformDemo/.build/adoption-evidence
+          path: Demo/MacApps/.build/adoption-evidence
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
