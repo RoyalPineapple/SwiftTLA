@@ -316,7 +316,7 @@ jobs:
           configuration=release
           case '${{ matrix.suite }}' in
             ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests') ;;
-            # The two largest test targets build on separate runners: SwiftTLATestingTests here, the rest in ordinary.
+            # The two largest test targets build on separate runners: SwiftTLATestingTests (with CompositionShapeTests) here, the rest in ordinary.
             ordinary-testing) configuration=debug; selection=() ;;
             # Every test gated on FINITE_GRAPH_TOOL_ROOT is in these two targets.
             tlc-backed)
@@ -375,8 +375,9 @@ jobs:
           # Each ordinary leg builds and runs only its own test products, one product at a time.
           products=()
           case '${{ matrix.suite }}' in
-            ordinary) products=(SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests CompositionShapeTests) ;;
-            ordinary-testing) products=(SwiftTLATestingTests) ;;
+            ordinary) products=(SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests) ;;
+            # CompositionShapeTests builds models that SwiftTLATests does not, so it shares this runner.
+            ordinary-testing) products=(SwiftTLATestingTests CompositionShapeTests) ;;
           esac
           if (( ${#products[@]} )); then
             : > .build/test-diagnostics/swift-test.log
@@ -417,8 +418,8 @@ jobs:
           test -n "$selection"
           result=0
           : > "$log"
-          # This leg builds only these products; SwiftTLATestingTests (the other leg) holds no probe.
-          for product in SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests CompositionShapeTests; do
+          # This leg builds only these products; the other leg's products hold no probe.
+          for product in SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests; do
             swift test --skip-build --test-product "$product" --filter "$selection" 2>&1 | tee -a "$log" || result=$?
           done
           python3 scripts/check-semantic-probes.py --log "$log" | tee -a "$GITHUB_STEP_SUMMARY"
