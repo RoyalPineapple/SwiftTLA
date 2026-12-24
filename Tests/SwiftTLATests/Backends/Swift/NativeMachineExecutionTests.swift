@@ -198,11 +198,11 @@ struct NativeMachineExecutionTests {
         #expect(try machine.enabledActions() == [.select])
         #expect(try Set(machine.successors(for: .select).map { $0.state.selected }) == [1, 2, 3])
         do {
-            try machine.step(.select)
+            try machine._step(.select)
             Issue.record("All three executable choices must remain ambiguous")
         } catch GeneratedMachineError.ambiguousAction {}
         let prior = machine.snapshot
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try machine.step(.select) }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try machine._step(.select) }
         #expect(machine.snapshot == prior && machine.state.selected == 0)
         let graph = try ReachabilityGraph(initialMachines: ConstrainedExecutionChoice.Machine.initialMachines(), maximumStates: 4)
         #expect(Set(graph.transitions.keys.map { $0.state.selected }) == [0, 1])
@@ -243,10 +243,12 @@ struct NativeMachineExecutionTests {
                 #expect(sending.state == machine.state)
             } else {
                 do {
-                    try sending.step(.select)
-                    Issue.record("An ambiguous action must fail")
+                    try sending._step(.select)
+                    Issue.record("An ambiguous action must fail in a check")
                 } catch GeneratedMachineError.ambiguousAction {}
                 #expect(sending.state == machine.state)
+                try sending.step(.select)
+                #expect(nativeNext.map(\.machine.state).contains(sending.state))
             }
             for successor in nativeNext {
                 let target = successor.machine.state.selected

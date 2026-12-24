@@ -2,7 +2,8 @@
 ///
 /// The machine keeps the state after its last completed step. No step is half applied.
 public enum RunToCompletionError: Error, Equatable, Sendable {
-    /// More than one step is possible at `location`. `enabledActions` names the actions that have a successor there.
+    /// More than one step is possible at `location` in a run the checker takes, where no step picks. `enabledActions`
+    /// names the actions that have a successor there. An application's run picks one instead.
     case ambiguousStep(location: String, enabledActions: [String])
     /// No step is possible at `location`, and the algorithm has not terminated.
     case deadlock(location: String)

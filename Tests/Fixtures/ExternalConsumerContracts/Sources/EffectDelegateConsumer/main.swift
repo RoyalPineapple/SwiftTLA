@@ -33,12 +33,13 @@ func exercise() async throws {
     guard initial.attempt == 7 else { throw ContractError.failed }
     guard try session.machine.isEnabled(.cancel), driver.received.isEmpty else { throw ContractError.failed }
     guard driver.received.isEmpty else { throw ContractError.failed }
-    // A step with several outcomes is the check's to take one at a time; it never commits one of them.
+    // A step with several outcomes takes one at random in an app; the check's own step never commits one of them.
     var stepped = session.machine
     do {
-        try stepped.step(.ambiguous)
+        try stepped._step(.ambiguous)
         throw ContractError.failed
     } catch GeneratedMachineError.ambiguousAction {}
+    try stepped.step(.ambiguous)
     var expectedMachine = session.machine
     try expectedMachine.step(.cancel)
     var callbackSnapshots: [Recorder.Machine.Snapshot] = []

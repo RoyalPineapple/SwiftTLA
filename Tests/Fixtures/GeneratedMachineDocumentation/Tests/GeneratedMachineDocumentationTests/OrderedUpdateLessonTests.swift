@@ -23,8 +23,8 @@ struct OrderedUpdateLessonTests {
         let choices = try machine.successors(for: .alternatives)
         #expect(choices.map(\.state.left).sorted() == [3, 4])
         var stepped = machine
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try stepped.step(.alternatives) }
-        #expect(stepped.snapshot == before)
+        try stepped.step(.alternatives)
+        #expect([3, 4].contains(stepped.state.left))
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "right < left does not hold")) { try machine.send(.refused) }
         #expect(machine.snapshot == before)
         try machine.send(.priority)

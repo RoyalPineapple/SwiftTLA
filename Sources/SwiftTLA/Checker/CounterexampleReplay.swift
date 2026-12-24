@@ -28,7 +28,10 @@ public enum CounterexampleReplayError: Error, Sendable, CustomStringConvertible 
 /// A generated machine that exposes action dispatch: `step(_:)` takes one action as one step and nothing more, as a
 /// trace records it. An application's `send(_:)` takes the inside steps after its input too (`LiveMachine`).
 public protocol PublicDispatchMachine: GeneratedModelMachine {
+    /// One step, with a random pick when it has several outcomes.
     mutating func step(_ action: Action) throws
+    /// One step as a check takes it: several outcomes throw `GeneratedMachineError.ambiguousAction`.
+    mutating func _step(_ action: Action) throws
 }
 
 extension StateMachine {
@@ -50,10 +53,10 @@ extension StateMachine {
             switch state.phase {
             case .shape:
                 if index > 0 { try Task.checkCancellation() }
-                try control.step(.answerShape(hasAction: hasCommand(index)))
+                try control._step(.answerShape(hasAction: hasCommand(index)))
             case .branch:
                 let evidence = branch(index)
-                try control.step(.answerBranch(hasEvidence: evidence != nil, matchesArm: evidence == true))
+                try control._step(.answerBranch(hasEvidence: evidence != nil, matchesArm: evidence == true))
             case .dispatch:
                 before = snapshot
                 do {
@@ -62,11 +65,11 @@ extension StateMachine {
                 } catch {
                     dispatchFailure = error
                 }
-                try control.step(.answerDispatch(succeeded: dispatchFailure == nil))
+                try control._step(.answerDispatch(succeeded: dispatchFailure == nil))
             case .configuration:
-                try control.step(.answerConfiguration(matches: hasSameConfiguration(as: configuration)))
+                try control._step(.answerConfiguration(matches: hasSameConfiguration(as: configuration)))
             case .snapshot:
-                try control.step(.answerSnapshot(matches: try matches(self, before, next, index)))
+                try control._step(.answerSnapshot(matches: try matches(self, before, next, index)))
             case .done:
                 break
             }

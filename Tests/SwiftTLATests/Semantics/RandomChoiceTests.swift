@@ -54,12 +54,36 @@ struct RandomChoiceTests {
         #expect((1_870...2_130).contains(ones))
     }
 
-    @Test("step stays the check's single step: several outcomes still throw")
-    func stepStaysStrict() throws {
-        var machine = try RandomStop.Machine.makeMachine()
-        let before = machine.snapshot
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try machine.step(.drive) }
-        #expect(machine.snapshot == before)
+    @Test("step picks one of the outcomes the check took; the check's own step still throws")
+    func stepPicks() throws {
+        let start = try RandomStop.Machine.makeMachine()
+        let outcomes = Set(try start.successors(for: .drive).map(\.snapshot))
+        var picked: Set<RandomStop.Machine.Snapshot> = []
+        var generator = SeededGenerator(state: 11)
+        for _ in 0..<200 {
+            var machine = start
+            try machine.step(.drive, using: &generator)
+            picked.insert(machine.snapshot)
+            var unseeded = start
+            try unseeded.step(.drive)
+            #expect(outcomes.contains(unseeded.snapshot))
+        }
+        #expect(picked == outcomes)
+        var strict = start
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try strict._step(.drive) }
+        #expect(strict.snapshot == start.snapshot)
+    }
+
+    @Test("a seeded step repeats its pick")
+    func seededStepRepeats() throws {
+        let start = try RandomStop.Machine.makeMachine()
+        var first = SeededGenerator(state: 3), second = SeededGenerator(state: 3)
+        for _ in 0..<20 {
+            var a = start, b = start
+            try a.step(.drive, using: &first)
+            try b.step(.drive, using: &second)
+            #expect(a.snapshot == b.snapshot)
+        }
     }
 
     @Test("an actor's process picks its own stop and keeps running")

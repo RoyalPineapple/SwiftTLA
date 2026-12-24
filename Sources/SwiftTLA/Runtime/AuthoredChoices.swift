@@ -10,7 +10,7 @@
 func forEachSuccessor<Model>(
     of state: Model, _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
 ) throws {
-    let picker = ChoicePicker.current
+    let picker = ChoicePicker.picking
     let script = ChoiceScript(picker: picker)
     try ChoiceScript.$current.withValue(script) {
         // A new script starts at the first run: no choices yet.
@@ -22,7 +22,7 @@ func forEachSuccessor<Model>(
                     try body(&copy)
                 } else {
                     // A step the author's method takes inside this one, such as a member's, is not the application's.
-                    try ChoicePicker.$current.withValue(nil) { try body(&copy) }
+                    try ChoicePicker.$current.withValue(ChoicePicker.never) { try body(&copy) }
                 }
             } catch let refusal as Refused {
                 RefusalReasons.note(refusal.reason)
@@ -74,7 +74,7 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
 @inlinable
 public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result {
     if ChoiceScript.current != nil { return try step() }
-    guard let picker = ChoicePicker.current else {
+    guard let picker = ChoicePicker.picking else {
         preconditionFailure("A step that makes a choice ran with neither an application's picker nor a check's script.")
     }
     let script = ChoiceScript(picker: picker)
@@ -82,7 +82,7 @@ public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result {
         while true {
             do {
                 // A step the author's method takes inside this one, such as a member's, is not the application's.
-                return try ChoicePicker.$current.withValue(nil) { try step() }
+                return try ChoicePicker.$current.withValue(ChoicePicker.never) { try step() }
             } catch let refusal as Refused {
                 RefusalReasons.note(refusal.reason)
                 guard script.advance() else { throw refusal }
@@ -97,7 +97,7 @@ public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result {
 func everyPick<Outcome>(_ run: () -> Outcome?) -> [Outcome] {
     let script = ChoiceScript()
     return ChoiceScript.$current.withValue(script) {
-        ChoicePicker.$current.withValue(nil) {
+        ChoicePicker.$current.withValue(ChoicePicker.never) {
             var outcomes: [Outcome] = []
             repeat {
                 if let outcome = run() { outcomes.append(outcome) }

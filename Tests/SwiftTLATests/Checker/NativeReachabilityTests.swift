@@ -21,7 +21,7 @@ import SwiftTLA
         try application.step(.enter)
         #expect(application.state == entered.state)
         #expect(application.snapshot == entered.snapshot)
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try application.step(.choose) }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try application._step(.choose) }
         #expect(application.snapshot == entered.snapshot)
 
         var pending = [initial]
@@ -49,8 +49,10 @@ import SwiftTLA
                     #expect(dispatched.state == successors[0].state)
                     #expect(dispatched.snapshot == successors[0].snapshot)
                 default:
-                    #expect(throws: GeneratedMachineError.ambiguousAction) { try dispatched.step(action) }
+                    #expect(throws: GeneratedMachineError.ambiguousAction) { try dispatched._step(action) }
                     #expect(dispatched.snapshot == machine.snapshot)
+                    try dispatched.step(action)
+                    #expect(successors.map(\.snapshot).contains(dispatched.snapshot))
                 }
                 pending.append(contentsOf: successors)
             }

@@ -54,6 +54,17 @@ struct InPlacePickTests {
         }
     }
 
+    @Test("runToCompletion takes a turn that picks in place, skipping the refused value")
+    func runToCompletionPicks() throws {
+        var rolled: Set<Int> = []
+        for _ in 0..<64 {
+            var machine = try DiceWorker.Machine.makeMachine()
+            _ = try machine.runToCompletion(maximumSteps: 4)
+            rolled.insert(machine.state.rolled)
+        }
+        #expect(rolled == [1, 3])
+    }
+
     @Test("a pick a full wire refuses after the step is skipped, as the check skips it")
     func fullWireRefusesAPick() throws {
         let start = try WireFeeder.Machine.makeMachine()

@@ -477,10 +477,10 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             case .partition:
                 let components = try stronglyConnectedComponents(in: pending, allowsEdge: allowsEdge)
                 let depth = engine.state.pending.count
-                try engine.step(.partitioned(count: components.count))
+                try engine._step(.partitioned(count: components.count))
                 if engine.state.pending.count > depth { frames.append(components) }
             case .advance:
-                try engine.step(.advance)
+                try engine._step(.advance)
                 if frames.count > engine.state.pending.count { frames.removeLast() }
             case .component:
                 let depth = engine.state.pending.count - 1
@@ -497,7 +497,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
                     decision = .reducible
                     pending = remaining
                 }
-                try engine.step(.classify(size: component.count, verdict: decision, remaining: pending.count))
+                try engine._step(.classify(size: component.count, verdict: decision, remaining: pending.count))
                 if engine.state.accepted { fair.append(component) } else { rejected.append(component) }
             case .done: break
             }
@@ -586,31 +586,31 @@ extension LivenessChecker {
             let state = engine.state
             switch state.phase {
             case .advanceRoot:
-                try engine.step(.advanceRoot)
+                try engine._step(.advanceRoot)
             case .cycle:
                 let group = groups[state.component]
                 cycle = try makeCycle(in: group.component, root: group.roots[state.root], requiredStates: group.required,
                     fairness: fairness, enabled: enabled, allowsEdge: allowsCycleEdge, ranks: ranks)
-                try engine.step(.answerCycle(found: cycle != nil))
+                try engine._step(.answerCycle(found: cycle != nil))
             case .directPrefix:
                 let prefix = try prefixes.path(from: orderedInitialStates[state.initial], to: groups[state.component].roots[state.root])
-                try engine.step(.answerPrefix(found: prefix != nil))
+                try engine._step(.answerPrefix(found: prefix != nil))
                 if engine.state.producedCandidate {
                     guard let prefix, let cycle else { preconditionFailure("Candidate lacks its requested paths") }
                     consider(prefix: prefix, cycle: cycle)
                 }
             case .prefixToRequired:
                 first = try prefixes.path(from: orderedInitialStates[state.initial], to: requiredPrefixStates[state.required])
-                try engine.step(.answerPrefix(found: first != nil))
+                try engine._step(.answerPrefix(found: first != nil))
             case .continuation:
                 let second = try continuations?.path(from: requiredPrefixStates[state.required], to: groups[state.component].roots[state.root])
-                try engine.step(.answerContinuation(found: second != nil))
+                try engine._step(.answerContinuation(found: second != nil))
                 if engine.state.producedCandidate {
                     guard let first, let second, let cycle else { preconditionFailure("Candidate lacks its requested paths") }
                     consider(prefix: (first.0 + second.0.dropFirst(), first.1 + second.1), cycle: cycle)
                 }
             case .advancePrefix:
-                try engine.step(.advancePrefix)
+                try engine._step(.advancePrefix)
             case .done: break
             }
         }
@@ -811,7 +811,7 @@ private struct LivenessAdjacency: Sendable {
         let config = ShortestTraceSearch.Configuration(stateCount: offsets.count - 1, offsets: offsets,
             targets: targets, initial: initial, goal: 0)
         var machine = try ShortestTraceSearch.Machine.makeMachine(configuration: config)
-        try machine.runToCompletion(maximumSteps: config.stepBound)
+        try withoutPicking { try machine.runToCompletion(maximumSteps: config.stepBound) }
         return machine.state
     }
 }
