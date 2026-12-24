@@ -1950,7 +1950,7 @@ package struct VisibleSymbols {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1981,7 +1981,10 @@ package struct VisibleSymbols {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2269,7 +2272,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("146bc83995202c49c9971adbc2f3ab5dbd1e032872bd1c91b425321e7eb3c2ed", _build, [])
+        return ("169601234503f00af8e21700427030561776220b148e31dc038219fe514098ca", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

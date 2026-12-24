@@ -1071,7 +1071,7 @@ struct LevelCompletion {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1091,7 +1091,7 @@ struct LevelCompletion {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LevelCompletion) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1346,7 +1346,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("d357201d47f610ce5c179b2bdd7a81c7de43104b4069c90960f9dd21f48e1681", _build, [])
+        return ("4833e6434d7c4303ced98fa862d3bcd6d88d91e49b2a25793d08d135c776a78c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

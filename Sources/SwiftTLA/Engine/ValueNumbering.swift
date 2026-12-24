@@ -2298,7 +2298,7 @@ package struct ValueNumbering {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -2329,7 +2329,10 @@ package struct ValueNumbering {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2676,7 +2679,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("de61b405536bd0b18263e558eb9526beb17f0d3058d1258544011265f3badd97", _build, [])
+        return ("95617f8d41d3c0d69300d74bb3d27837fd47bc0d49a38c8a37a1b13ac0873c98", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

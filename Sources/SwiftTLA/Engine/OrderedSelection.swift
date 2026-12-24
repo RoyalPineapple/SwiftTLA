@@ -881,7 +881,7 @@ package struct OrderedSelection {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -901,7 +901,7 @@ package struct OrderedSelection {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout OrderedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1094,7 +1094,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("030308d3152eb63536faf3318e7bfea7e5b70d1a0d14186f2fc0ed4f13027a72", _build, [])
+        return ("0631cc2390cd5950bfa5f4c791b1d6a2a6cb5dd638a75cc05e1060c69405f300", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1185,7 +1185,7 @@ package struct TemporalEvidence {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1205,7 +1205,7 @@ package struct TemporalEvidence {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1533,7 +1533,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("83f650aa35a788380ab286eb5d212dd8f3b9c64e527993bddfadcda819be98fa", _build, [])
+        return ("ee2cdb8ed83d1c9ccd5b969657e345a4abf9f4fa1b09ab2ff2090282cffd7208", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

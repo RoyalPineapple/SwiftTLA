@@ -1836,7 +1836,7 @@ package struct DependencyOrder {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1867,7 +1867,10 @@ package struct DependencyOrder {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2162,7 +2165,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("b4657b286420837e34822ee5e4a94676b693752e08fe5e09297dd3042ca95e51", _build, [])
+        return ("8c97d98a978b6a23bb004d8bead6b4b324bb7030251adf6175efe901502756ce", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

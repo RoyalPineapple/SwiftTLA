@@ -1426,7 +1426,7 @@ package struct CandidateIndex {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -1446,7 +1446,7 @@ package struct CandidateIndex {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -1757,7 +1757,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("6ab67a1180b9e41563d1a52b14531a3691c9ffb4da35143e839caa52d83e2323", _build, [])
+        return ("66a849847a7163d10100c3dc69c0a4bf3da56e199e280524d8b98c9bd2d3c292", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

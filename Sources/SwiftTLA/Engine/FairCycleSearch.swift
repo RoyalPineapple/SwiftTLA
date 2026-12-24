@@ -2439,7 +2439,7 @@ package struct FairCycleSearch {
             _execution == _other._execution
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
@@ -2470,7 +2470,10 @@ package struct FairCycleSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _heldStep(&_model) {
+            guard _isInput(_input) else {
+                return false
+            }
+            return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
         }
@@ -2854,7 +2857,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("ddf0a7ef0566180e589fc2f9727fe74e0c2ea97e0b2767693c53be30900ee701", _build, [])
+        return ("f6d8a2ff43cef017dda97dee1b903550933dc261f62217a79568014f7eab272d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
