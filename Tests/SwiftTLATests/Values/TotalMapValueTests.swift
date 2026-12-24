@@ -103,4 +103,15 @@ struct TotalMapValueTests {
         #expect(throws: TLAStateProjectionDiagnostic.self) { try SwiftTLA._nativeCheckedProjection([TotalMap(entries)]) as [[Mode: Int]] }
         #expect(throws: TLAStateProjectionDiagnostic.self) { try SwiftTLA._nativeCheckedProjection([entries]) as [TotalMap<Mode, Int>] }
     }
+
+    @Test("Dictionary.all(from:to:) lists each map once, as nested loops over the keys do")
+    func everyDictionaryByHand() {
+        var expected = Set<[String: Int]>()
+        for a in 0...2 { for b in 0...2 { for c in 0...2 { expected.insert(["a": a, "b": b, "c": c]) } } }
+        // Repeated keys and values name the same function space.
+        let maps = Dictionary<String, Int>.all(from: ["a", "b", "c", "a"], to: [0, 1, 2, 2])
+        #expect(maps == expected)
+        #expect(maps.count == 27)
+        #expect(Dictionary<String, Int>.all(from: [String](), to: [1]) == [[:]])
+    }
 }
