@@ -20,20 +20,21 @@ enum Gap: Sendable {
 
 struct CompiledShape: Sendable, CustomTestStringConvertible {
     let name: String
-    let copies: Int?
+    /// The bound of the shape's copies, by their path from the top model, as `#check(copies:)` names them.
+    let copies: [String: Int]?
     let gap: Gap?
     /// The Swift checker's graph, explored by `#check`'s own search with every copy bound to `copies`.
-    let graph: @Sendable (Int?) throws -> ShapeGraph
+    let graph: @Sendable ([String: Int]?) throws -> ShapeGraph
     var testDescription: String { name }
 
-    init<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, copies: Int? = nil, gap: Gap? = nil)
+    init<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, copies: [String: Int]? = nil, gap: Gap? = nil)
     where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
         self.name = name
         self.copies = copies
         self.gap = gap
         graph = { copies in
             typealias M = SystemMachine<Spec>
-            let bounds = copies.map { ["ms": $0] } ?? [:]
+            let bounds = copies ?? [:]
             let report = try CheckRequest<M>(name, checking: [], deadlock: nil,
                 starts: { _ in .init(states: try M.initialMachines(copies: bounds), failures: []) })
                 .checkReport(maximumStates: 100_000)
