@@ -1795,7 +1795,7 @@ extension SwiftEmitter {
                 }
             }
             if let effects, stateMemberNames[effects.id] != nil { throw unsupported("requests kept in State") }
-            waits = "if case .pending = _turn, \(same.joined(separator: ", ")) { return }"
+            waits = "\nif case .pending = _turn, \(same.joined(separator: ", ")) { return }"
         }
         let key = reply ? "SwiftTLA._LinkedCandidate(snapshot: candidate, reply: _reply)" : "candidate"
         let keyType = reply ? "SwiftTLA._LinkedCandidate<Snapshot>" : "Snapshot"
@@ -1813,8 +1813,7 @@ extension SwiftEmitter {
         \(opening.joined(separator: "\n"))
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, { \(call) }\(visitor)
             \(destination)
-            let candidate = \(successor)
-            \(waits)
+            let candidate = \(successor)\(waits)
             let retained = SwiftTLA._nativeInsertCandidate(&emitted, \(key))
             SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
             if retained { try visit(\(visited)) }
