@@ -137,10 +137,6 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
     /// in `transitions` order, and within an edge condition by condition in `fairness` order. Every component verdict
     /// and every fair-cycle search reads these, so they are worked out once here rather than on every pass.
     private let takes: [State: [Bool]]
-    /// Whether the counterexample search passes over a cycle root that cannot give the preferred counterexample. The
-    /// counterexample is the same either way; tests turn it off to compare against asking every root.
-    package var skipsRootsThatCannotWin = true
-
     package init(
         states: Set<State>,
         transitions: [State: [GraphEdge<State, Action>]],
@@ -607,8 +603,7 @@ extension LivenessChecker {
         // With a direct prefix, a candidate through a root has a prefix of at least the root's level in a search from
         // every initial state (the initial states have level one; zero means no prefix reaches the root). Lengths rank
         // first, so a root above the best candidate's prefix length cannot give a preferred candidate.
-        let levels: [State: Int]? = prefixStates != nil || !skipsRootsThatCannotWin
-            ? nil : try prefixes.levels(from: orderedInitialStates)
+        let levels: [State: Int]? = prefixStates != nil ? nil : try prefixes.levels(from: orderedInitialStates)
         var cycleSearches: [Int: CycleSearchInput] = [:]
         var engine = try LassoCandidateControl.Machine.makeMachine(configuration: .init(
             componentSizes: groups.map { $0.roots.count }, initialCount: orderedInitialStates.count,
