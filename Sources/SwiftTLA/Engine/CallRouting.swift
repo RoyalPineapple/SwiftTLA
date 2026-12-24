@@ -1412,6 +1412,11 @@ struct CallRouting {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAHoldsMembers: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
         return records["CallRouting.swift:CallRouting:8fdb1e6062f9e80e"]

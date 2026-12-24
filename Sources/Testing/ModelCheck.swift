@@ -81,8 +81,9 @@ public func _checkReport(_ report: CheckReport) -> CheckReport { report }
 /// Whether `model` holds members (`@Owned` or `@Linked`). `#check` writes the call.
 @_documentation(visibility: internal)
 public func _holdsMembers<Model: CheckableModel>(_ model: Model.Type) -> Bool {
-    // Every model can be held, so `SystemMemberModel` says nothing here; only a holder runs on a system machine.
-    Model.Machine.self is any _MembersMachine.Type
+    // Every model can be held, so `SystemMemberModel` says nothing here. The macro states what it declared, whatever
+    // machine runs the model.
+    model._swiftTLAHoldsMembers
 }
 
 #if os(macOS) || os(Linux)

@@ -87,13 +87,39 @@ struct UnrecordedHolder {
     @Action mutating func press() { lamp.toggle() }
 }
 
+@TLAModel
+struct UnrecordedLinkedHolder {
+    @Linked var lamp = UnrecordedLamp()
+    @Action mutating func press() throws { try $lamp.send(.toggle) }
+}
+
+@TLAModel
+struct UnrecordedCopiesHolder {
+    @Owned private(set) var lamps: [MemberID<UnrecordedLamp>: UnrecordedLamp] = [:]
+    @Action mutating func add(_ id: MemberID<UnrecordedLamp>) throws {
+        try #when(lamps[id] == nil)
+        lamps[id] = UnrecordedLamp()
+    }
+}
+
 extension GateRecordTests {
+    /// Whatever machine runs these, the check of a model that declares members stops without its record.
     @Test func aModelWithMembersIsNotCheckedWithoutItsRecord() async throws {
+        #expect(UnrecordedHolder._swiftTLAHoldsMembers && UnrecordedLinkedHolder._swiftTLAHoldsMembers)
+        #expect(UnrecordedCopiesHolder._swiftTLAHoldsMembers && !UnrecordedLamp._swiftTLAHoldsMembers)
         #expect(!UnrecordedHolder._swiftTLAGateRecorded)
+        await Self.expectRefused("UnrecordedHolder") { _ = try await #check(UnrecordedHolder.self) }
+        await Self.expectRefused("UnrecordedLinkedHolder") { _ = try await #check(UnrecordedLinkedHolder.self) }
+        await Self.expectRefused("UnrecordedCopiesHolder") {
+            _ = try await #check(UnrecordedCopiesHolder.self, copies: [\.lamps: 2])
+        }
+    }
+
+    private static func expectRefused(_ name: String, _ check: () async throws -> Void) async {
         await withKnownIssue {
-            await #expect(throws: CheckReportUnavailable.self) { try await #check(UnrecordedHolder.self) }
+            await #expect(throws: CheckReportUnavailable.self) { try await check() }
         } matching: { issue in
-            issue.comments.contains { $0.rawValue.contains("UnrecordedHolder holds members, so #check needs the SwiftTLAGate record") }
+            issue.comments.contains { $0.rawValue.contains("\(name) holds members, so #check needs the SwiftTLAGate record") }
                 && issue.comments.contains { $0.rawValue.contains(#"plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]"#) }
         }
     }
