@@ -17,7 +17,7 @@ struct ArrivalReview {
         /// Questions for the checker.
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         /// The decision.
-        case skip, retain, admit, violation, goal
+        case skip, retain(state: Int), admit, violation, goal
     }
 
     enum Phase: String, CaseIterable, Sendable {
@@ -43,6 +43,8 @@ struct ArrivalReview {
     private(set) var known = false
     private(set) var redirected = false
     private(set) var decision: Decision = .none
+    /// The state a seen arrival is.
+    private(set) var seenState: Int = 0
 
     init(usesView: Bool, stopOnViolation: Bool, stopOnReachability: Bool) {
         self.usesView = usesView
@@ -83,8 +85,11 @@ struct ArrivalReview {
     }
 
     /// Whether the identity was seen before, and whether a view moved it to another representative.
-    @Action mutating func identity(@In([false, true]) seen: Bool, @In([false, true]) moved: Bool) throws {
+    /// `state`: the state the arrival is, or zero for a new one.
+    @Action mutating func identity(@In(0...3) state: Int, @In([false, true]) moved: Bool) throws {
         try #when(phase == .identity)
+        let seen = state > 0
+        seenState = state
         if seen && !moved {
             known = true
             decide(.retain)
@@ -142,7 +147,7 @@ struct ArrivalReview {
         decision = answer
         switch answer {
         case .skip: outputs.skip()
-        case .retain: outputs.retain()
+        case .retain: outputs.retain(state: seenState)
         case .admit: outputs.admit()
         case .violation: outputs.violation()
         case .goal: outputs.goal()

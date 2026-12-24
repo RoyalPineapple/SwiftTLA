@@ -1,6 +1,60 @@
 @testable import SwiftTLA
 import SwiftTLAMacros
 
+/// A process counts to 3; the action constraint follows only steps that end at 1 or below. (Today's
+/// ActionConstrainedCounter.)
+@TLAModel
+struct ComposedActionConstrained {
+    private(set) var count: Int = 0
+
+    @Process
+    private static func run() async throws {
+        while true {
+            try await advance()
+        }
+    }
+
+    @Step private mutating func advance() throws {
+        try #when(count < 3)
+        count += 1
+    }
+
+    @ActionConstraint func allowed(next: Self) -> Bool { next.count <= 1 }
+    @Invariant var belowTwo: Bool { count < 2 }
+}
+
+/// Counts up to six and resets; the state constraint keeps only states at four or below.
+@TLAModel
+struct ComposedStateConstrained {
+    private(set) var count = 0
+
+    @Action mutating func up() throws {
+        try #when(count < 6)
+        count += 1
+    }
+
+    @Action mutating func reset() throws {
+        try #when(count > 0)
+        count = 0
+    }
+
+    @Constraint var small: Bool { count <= 4 }
+    @Invariant var belowSix: Bool { count < 6 }
+}
+
+/// Starts anywhere from 0 to 2 and steps by two up to 6; 5 breaks its invariant.
+@TLAModel
+struct ComposedManyStarts {
+    private(set) var count = #anyOf([0, 1, 2])
+
+    @Action mutating func up() throws {
+        try #when(count < 5)
+        count += 2
+    }
+
+    @Invariant var notFive: Bool { count != 5 }
+}
+
 /// Counts up to five and can reset; three breaks its invariant.
 @TLAModel
 struct ComposedCountToThree {
@@ -88,7 +142,12 @@ private struct ComposedRun<Machine: StateMachine> {
                 }
             } else {
                 current = arrivals.removeFirst()
-                try send(.arrive(frozen: false, permitted: true))
+                var permitted = true
+                if expanding > 0 {
+                    var context = CheckingContext(registers: try stored[expanding - 1].initialCheckingRegisters())
+                    permitted = try stored[expanding - 1].satisfiesActionConstraint(to: current!, checking: &context)
+                }
+                try send(.arrive(frozen: false, permitted: permitted))
             }
         }
         try send(.start)
@@ -139,9 +198,11 @@ private struct ComposedRun<Machine: StateMachine> {
 }
 
 /// Today's checker on the same model, in the same words.
-private func todaysCheck<Machine: StateMachine>(_ machine: Machine, checkDeadlock: Bool) throws -> String {
-    let report = try machine.checkReport(properties: Set(Machine.Property.allCases), checkDeadlock: checkDeadlock,
-                                         maximumStates: 1_000)
+private func todaysCheck<Machine: StateMachine>(_ machines: [Machine], checkDeadlock: Bool) throws -> String {
+    let report = try CheckReport(initial: machines, checking: .init(properties: Set(Machine.Property.allCases),
+        checkDeadlock: checkDeadlock, stateComparison: nil), maximumStates: 1_000, behavior: .specification,
+        fairness: nil, search: (identity: .fullSnapshot, viewOperator: nil,
+                                run: ReachabilityGraph.search(machines, maximumStates: 1_000)))
     switch report.outcome {
     case .exhausted(let graph): return "holds, \(graph.stateCount) states, \(graph.edgeCount) edges"
     case .counterexample(let found):
@@ -150,8 +211,8 @@ private func todaysCheck<Machine: StateMachine>(_ machine: Machine, checkDeadloc
     }
 }
 
-private func composedCheck<Machine: StateMachine>(_ machine: Machine, checkDeadlock: Bool) throws -> String {
-    let run = try ComposedRun([machine], budget: 1_000, checkDeadlock: checkDeadlock)
+private func composedCheck<Machine: StateMachine>(_ machines: [Machine], checkDeadlock: Bool) throws -> String {
+    let run = try ComposedRun(machines, budget: 1_000, checkDeadlock: checkDeadlock)
     let verdict = run.verdict.map { "\($0)" } ?? "no verdict"
     return "\(verdict), \(run.stored.count) states, \(run.edges) edges, \(run.sends) sends, violated \(run.violated), "
         + "trace \(run.trace.map { "\($0)" }.joined(separator: " -> "))"
@@ -160,19 +221,16 @@ private func composedCheck<Machine: StateMachine>(_ machine: Machine, checkDeadl
 enum ComposedFirstRun {
 
     static func run() throws {
+        func pair<Machine: StateMachine>(_ machines: [Machine]) throws -> (String, String) {
+            (try todaysCheck(machines, checkDeadlock: true), try composedCheck(machines, checkDeadlock: true))
+        }
         let models: [(String, () throws -> (String, String))] = [
-            ("ComposedCountToThree", {
-                let machine = try ComposedCountToThree.Machine.makeMachine()
-                return (try todaysCheck(machine, checkDeadlock: true), try composedCheck(machine, checkDeadlock: true))
-            }),
-            ("ComposedSmallCounter", {
-                let machine = try ComposedSmallCounter.Machine.makeMachine()
-                return (try todaysCheck(machine, checkDeadlock: true), try composedCheck(machine, checkDeadlock: true))
-            }),
-            ("ComposedStuckCounter", {
-                let machine = try ComposedStuckCounter.Machine.makeMachine()
-                return (try todaysCheck(machine, checkDeadlock: true), try composedCheck(machine, checkDeadlock: true))
-            })
+            ("ComposedCountToThree", { try pair([try ComposedCountToThree.Machine.makeMachine()]) }),
+            ("ComposedSmallCounter", { try pair([try ComposedSmallCounter.Machine.makeMachine()]) }),
+            ("ComposedStuckCounter", { try pair([try ComposedStuckCounter.Machine.makeMachine()]) }),
+            ("ComposedActionConstrained", { try pair(try ComposedActionConstrained.Machine.initialMachines()) }),
+            ("ComposedStateConstrained", { try pair(try ComposedStateConstrained.Machine.initialMachines()) }),
+            ("ComposedManyStarts", { try pair(try ComposedManyStarts.Machine.initialMachines()) })
         ]
         for (name, run) in models {
             let (today, composed) = try run()

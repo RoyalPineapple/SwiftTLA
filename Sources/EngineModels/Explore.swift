@@ -44,8 +44,6 @@ struct Explore {
     @Owned private(set) var arrival: ArrivalReview
 
     private(set) var phase: Phase = .idle
-    /// The state a seen arrival is, as the outer edge looked it up.
-    private(set) var target: Int = 0
     /// The graph so far: the initial states, and for each expanded state the end of its moves in `targets`.
     private(set) var initial: [Int] = []
     private(set) var offsets: [Int] = [0]
@@ -77,8 +75,7 @@ struct Explore {
 
     /// `seen`: the state the arrival is, or zero for a new one.
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
-        try arrival.identity(seen: seen > 0, moved: moved)
-        target = seen
+        try arrival.identity(state: seen, moved: moved)
     }
 
     @Action mutating func probed() throws {
@@ -155,8 +152,8 @@ struct Explore {
         case .invariants: outputs.invariants()
         case .temporal: outputs.temporal()
         case .skip: outputs.skipped()
-        case .retain:
-            if !initialArrival { targets.append(target) }
+        case .retain(let state):
+            if !initialArrival { targets.append(state) }
             outputs.retained()
         case .admit:
             if !ExplorationControl.hasRoom(discovered: exploration.discovered, budget: budget) {
