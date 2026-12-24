@@ -405,8 +405,14 @@ package struct OrderedSelection {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -930,7 +936,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("2eae139c18fc40cae367859afe72b568f7b93ae62904ebe35fa4679b0994b1bc", _build, [])
+        return ("6f4b1ed215c34292777a72ba2963cce4726ede51c84395ede658a368385ac787", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

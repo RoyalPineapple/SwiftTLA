@@ -346,6 +346,27 @@ public func _singleNativeOutcome<Outcome: Sendable>(
     }
 }
 
+/// The standard library's generator protocol and system generator, named in library scope: a model's own `Swift` type
+/// would hide them in generated code.
+@_documentation(visibility: internal)
+public typealias _NativeRandomNumberGenerator = RandomNumberGenerator
+@_documentation(visibility: internal)
+public typealias _NativeSystemGenerator = SystemRandomNumberGenerator
+
+/// One of `outcomes`, each equally likely, drawn from `generator`: an application's start of a model with several
+/// initial states. None throws `missing`.
+@_documentation(visibility: internal)
+public func _randomNativeOutcome<Outcome: Sendable>(
+    _ outcomes: [Outcome], missing: GeneratedMachineError, using generator: inout some RandomNumberGenerator
+) throws -> Outcome {
+    switch OutcomeDispatch.classify(successes: outcomes.count, failures: 0) {
+    case .missing: throw missing
+    case .one: return outcomes[0]
+    case .ambiguous: return outcomes[Int.random(in: 0..<outcomes.count, using: &generator)]
+    case .failed: preconditionFailure("The supplied outcomes have no failure.")
+    }
+}
+
 /// Bind formal integer construction in library scope, away from caller extensions.
 @_documentation(visibility: internal)
 public func _nativeFormalInt(_ value: Int) -> TLAValue { .int(value) }
