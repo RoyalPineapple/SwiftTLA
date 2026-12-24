@@ -116,14 +116,14 @@ system breaks the same claim on real states. Nothing else may say *held* or *vio
 ### Premises (one wall: holder `H`, member `M`, stand-in `S`, harness environment `E`)
 
 - **P1 the stand-in covers the member.** Every behaviour of `M` with any environment, seen at the wall and at what
-  claims read, is a behaviour of `S` with that environment. Today asserted by the generator's construction only.
-  Planned: check it each time on `M`'s side as edge inclusion over the harness's own graph (~0.2 s on the deli,
-  ARGUMENT.md section 3), so a generator bug gives a failed premise, never a wrong *held*.
+  claims read, is a behaviour of `S` with that environment. Checked by the kit each time
+  (`checkStandInCoversMember`): edge inclusion over the harness's own graph, so a generator bug gives a failed
+  premise, never a wrong *held*.
 - **P2 holder side.** `H ∥ S` satisfies `H`'s claims and the derived promise `□D` (what `M` compares in incoming
   messages). Checked by `HWith<M>StandIn`.
 - **P3 the environment covers the holder.** Everything `H` does at the wall (what it sends, batches up to its
-  `_sends`, when it drains `M`'s outputs, what it refuses) is something `E` does. Planned: edge inclusion on the
-  holder side's own graph.
+  `_sends`, when it drains `M`'s outputs, what it refuses) is something `E` does. Checked by the kit
+  (`checkEnvironmentCoversHolder`): edge inclusion of the holder side's wall steps in the harness's environment steps.
 - **P4 member side.** `M ∥ E` satisfies `M`'s claims. Checked by `MHarness`.
 
 From P1 and P2, `H ∥ M` satisfies `H`'s claims and `□D`; from that, P3 and P4, it satisfies `M`'s claims. This is
@@ -200,25 +200,95 @@ the wall, a wall the generator refuses (loops over dropped state and the other r
 
 ### What the prototype code does today
 
-The generator (`split-gen`, Sources/SplitGenCore) applies R1 to R9 as described in "Pieces of one wall", each with a
-unit test (Tests/SplitGenTests/AttackRuleTests.swift, HarnessAndHolderTests.swift) and the deli golden. Limits:
-R3 splits `#when` guards only (an `if` over a kept and a dropped conjunct still becomes one whole choice, so a
-stand-in may trap where the real `M` cannot; replay catches it); R4's "something else under data reduction" does
-not arise (the generator does no data reduction); R6's bound is an upper bound (branches count sends and outputs
-separately). The generated harness uses `try #when(true)` as a handler arm that takes an output and as
-`afterRefusal`; none of the `Split.gen/` output has been compiled or checked yet. The kit was not changed: it still
-decides liveness by the full check and replays safety findings, R10 is by hand, and the claim-kind table is not
-enforced in code. So **no split result from this branch may be read as *held* by the argument above** until the kit
-follows the table and P1/P3 are checked; the comparison tables below say which verdicts agreed with the full check,
-which is evidence, not proof.
+- **Generator** (`split-gen`, Sources/SplitGenCore) applies R1 to R9 as described in "Pieces of one wall", each with a
+  unit test (Tests/SplitGenTests/AttackRuleTests.swift, HarnessAndHolderTests.swift) and the deli golden. Limits:
+  R3 splits `#when` guards only (an `if` over a kept and a dropped conjunct still becomes one whole choice, so a
+  stand-in may trap where the real `M` cannot; replay catches it); R4's "something else under data reduction" does
+  not arise (no data reduction); R6's bound is an upper bound. Its output for every system is in `Systems/*/Split.gen/`
+  and has **not been compiled or checked yet**. Known gap (catalog run, H1): a handler arm that only breaks drops the
+  output before it waits in the outbox, which breaks R6's "may drain late"; the harness must keep every output.
+- **Kit** (`Sources/SplitCheckKit`) follows the claim-kind table, R10 and the result words, replays findings to the
+  same claim on real states, and checks P1 and P3 in their cheap form (below).
+- **Pieces actually run** are the hand-written `Systems/*/Split/` (SmallDeli's updated to the new rules; the others
+  follow the original rules, holding `M` `@Owned`). P3 fails for every old-rule harness (R5), which voids both sides.
+  So today **no claim of any system is *held (by pieces)***: every *held* in RESULTS.md comes from the full check.
+  The next step is to build and run `Split.gen/` so P1 and P3 can pass. Eventually claims go to the full check
+  (rounds are not built; see "What rounds need from the library").
+
+### Premise checks in the kit (cheap form, ARGUMENT.md section 3)
+
+- **P1** (`checkStandInCoversMember`): walk the harness breadth first, carrying for each harness state the set of
+  stand-in states (the stand-in model checked alone) that agree with it on the stand-in's fields under the wall's
+  role. For each harness step, the recorded turn names the member's input (its move when the harness's step is not
+  the member's own) and its outputs. The step is covered when it is a stutter (no stand-in field changes, no input,
+  no output) or some stand-in state in the set has a step with the same input (or, for an internal step, a step that
+  is not an input), the same outputs and the same fields after. The stand-in may also take silent steps (internal,
+  no output, no compared field changes: a process moving between turns) at any time. The member's input is the
+  door's front message (the kit learns which call each door element is from the send that put it there) or, for a
+  harness that holds the member `@Linked`, the delivery from its inbox.
+- **P3** (`checkEnvironmentCoversHolder`): the holder side's wall steps are its sends into the member's inbox (with
+  the inbox's length before, as a batch) and its drains of the member's outbox. The environment's steps are read
+  from the harness graph: a send action that lengthens the door by one message, and a delivery from the member's
+  outbox (or, for a harness that holds the member `@Linked`, the messages a step queues for it). Every holder wall
+  step must be an environment step. A harness that holds the member `@Owned` fails P3 outright (R5: its outputs
+  never wait and its inputs come at other times, RedTeamOutbox). A holder send from a process step or an output
+  handler is uncovered: the environment sends only as the harness's input, which waits for the system to be quiet.
+  The cheap form compares a send by the inbox's length and the messages only, so it assumes the environment's send
+  guard reads nothing else (an any-sender environment). An environment with its own state (one that sends only what
+  the derived promise allows) needs the product form, as P1 does. Two more things an R5 harness must do for P1 and
+  P3 to see the outputs: its output handler must keep each case `H` keeps (a case that only breaks drops the output,
+  which then never enters the outbox), and it should send only what `D` allows, or its own check stops at the first
+  refused message (`NoUnacceptedMessage`) and the kit has to sweep a much larger graph (168,388 states for the deli
+  kitchen with an any-sender, against 49 before the check stopped).
+- Both are sound for invariants and step claims by induction on run length, **together** (believed, not
+  machine-checked): the cheap P1 walks the member only under the harness's environment, so it says nothing about a
+  member state the holder reaches and the environment does not. So each side's *held* needs both P1 and P3 (and the
+  holder side the door promise, R10; the member side the derived promise, the holder side's `NoUnacceptedMessage`).
+  A failed premise sends that side's claims to the full check. Neither covers stuck, stopping, refusals or
+  eventually claims, which never go by pieces anyway.
+
+### When the full check stops at its first finding
+
+`#check` stops at its first finding and leaves every other claim *undetermined*, so a full check of a buggy variant
+decides one claim. For the verdict table the kit then walks the same machine's `successors()` and evaluates the
+machine's own invariants and stopping rule in every reachable state (`sweepInvariants`), and says so in the row
+(*full (kit sweep)*). It does the same for a piece that stopped early. It decides no eventually claim, and is not
+used for a machine with constraints or assumptions. The library has no way to ask `#check` to go on past a finding;
+a `claims:` list per claim needs a key path written in the test for each claim.
+
+### What rounds need from the library
+
+Rounds (above) are not built. Each needs something the library does not offer an outside caller:
+
+1. Check a piece with a chosen subset of its fair steps (round 0: none of the stand-in's or the open wall's; round k:
+   those proved earlier). `#check(_:fairness:)` takes only a `@Fairness` group the author declared
+   (`Sources/Testing/ModelCheck.swift`, `fairness:`); the per-step conditions exist
+   (`StateMachine.fairnessConditions()` and `_search(…, fairness:, …)` in
+   `Sources/SwiftTLA/Checker/ReachabilityGraph.swift`) but only as underscored entry points with no report.
+2. State an obligation the author did not write: "the real member's behaviour satisfies the stand-in's fairness for
+   step X, read through the mapping". `temporalProperties(checking:)` and `ModelChecks` select only the model's own
+   claims by `Property`; there is no way to check a `TemporalCondition` built by the caller.
+3. Read the stand-in's step X as enabled on the member's states: that needs a stand-in machine in the state that
+   matches a member state. Machines are only built from starting states (`initialMachines()`) or a formal JSON
+   starting state (`selectedInitialMachine(from:)`), with no process position, so the kit cannot ask "is X enabled
+   here" of an arbitrary matching state without walking the stand-in's whole graph.
+4. The same WF/SF words as the full check, by step name: `MachineFairnessCondition.name` gives the name, but the
+   stand-in's and the member's step names are only matched by printed text today.
 
 ## Replay and fallback (SplitCheckKit)
 
 - A safety finding in a piece: take the shortest run in that piece (own breadth-first search over the generated
   machine's `successors()`), project each state to the fields that piece shares with the full system
   (`describeFieldsForReport` names), and search the full system for a run with the same sequence of projected
-  states (stuttering allowed). Found: report it as real, with that run. Not found: check the claim in full.
-- A piece that could not be generated (a refused wall) or a liveness finding: check in full.
+  states (stuttering allowed) that **ends in a state where the full system's own claim fails** (`ReplayGoal.breaks`,
+  judged by the full machine's `violatedInvariants`). Found: report it as real, with that run. Not found, or the
+  replay's limit: check the claim in full. A visible run alone is never enough (catalog SS5; test
+  `Systems/ReplaySameVisibleRun`).
+- `@Reachable`: *reached* on a piece is replayed the same way to a state where the full system's claim is true
+  (`ReplayGoal.reaches`); *not reached* on a piece always goes to the full check. Compared by `report.claims`: the
+  outcome is `.held` either way.
+- A piece that could not be generated (a refused wall) or a liveness finding: check in full. A full check that ends
+  at its state limit, or stops at another finding first, leaves the claim *undecided*, with the reason.
 - Projection, from real `describeFieldsForReport` output: a model's own fields are named `role.self.x` only when it
   has members of its own, so the real kitchen's `kitchen.self.rail` is the stand-in's `kitchen.rail`. Names are
   compared without their `self` parts (`fieldPath`), and the projection is the paths both sides have (holder:
@@ -227,7 +297,8 @@ which is evidence, not proof.
   so the stand-in's `Slip(number: one, item: blt)` already equals the kitchen's; values naming a stand-in type are
   renamed anyway (`standInRenaming`). The replay must also end where the full system's own claim fails, so a found
   run is a counterexample of the full system, not only of the projection.
-- Every report row says where the claim was decided: *split (H side)*, *split (M side)*, *replayed*, *full*.
+- Every report row says where the claim was decided: *pieces (holder side)*, *pieces (member side)*, *pieces (both
+  sides)*, *replayed*, *full* or *undecided*; a claim decided by pieces says *held (by pieces)*.
 
 ## Comparison
 

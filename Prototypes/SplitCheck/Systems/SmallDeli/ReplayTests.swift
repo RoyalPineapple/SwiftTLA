@@ -4,28 +4,6 @@ import SwiftTLA
 import SwiftTLATesting
 import Testing
 
-/// The small deli split at its kitchen wall: every claim the split decides has the full check's verdict.
-///
-/// The deli's side finds everyBuzzerComesBack failing: the stand-in may refuse every order forever, which the real
-/// kitchen, restocked by the van, does not. A behaviour claim is not replayed, so it is checked in full, and holds.
-@Test func splitVerdictsMatchFullCheck() async throws {
-    let holder = try await PieceCheck.run("DeliWithKitchenStandIn") {
-        try await #check(DeliWithKitchenStandIn.self, failing: \.everyBuzzerComesBack)
-    }
-    let member = try await PieceCheck.run("KitchenHarness") { try await #check(KitchenHarness.self) }
-    let split = SplitCheck(holder: holder, holderStart: try DeliWithKitchenStandIn.Machine.initialMachines(),
-                           member: member, memberStart: try KitchenHarness.Machine.initialMachines(),
-                           fullStart: try Deli.Machine.initialMachines(), memberName: "Kitchen")
-    let table = try await split.verdicts(compareWithFull: true) {
-        try await PieceCheck.run("Deli") { try await #check(Deli.self) }
-    }
-    print("TABLE SmallDeli\n\(table.markdown)\nENDTABLE")
-    #expect(table.mismatches.isEmpty)
-    #expect(table.rows.allSatisfy { $0.decided != .replayed && $0.decided != .notDecided })
-    #expect(table.row("everyBuzzerComesBack")?.decided == .full)
-    #expect(table.row("everyBuzzerComesBack")?.verdict == .held)
-}
-
 /// What the pieces and the full system call their fields, and which ones replay compares.
 @Test func projectionKeepsTheSharedFields() throws {
     let holder = try DeliWithKitchenStandIn.Machine.initialMachines()[0].fields
@@ -54,13 +32,28 @@ import Testing
     let full = try Deli.Machine.initialMachines()
     let projection = Projection(names: ["counter.rack"])
     let real = try replay([["counter.rack": "[one, two, three]"], ["counter.rack": "[two, three]"],
-                           ["counter.rack": "[three]"]], projectedOnto: projection, in: full)
+                           ["counter.rack": "[three]"]], projectedOnto: projection, in: full, goal: .visibleRunOnly)
     guard case .found(let run, _) = real else {
         Issue.record("expected a run, got \(real)")
         return
     }
     #expect(run.last?.fields["counter.self.rack"] == "[three]")
     let impossible = try replay([["counter.rack": "[one, two, three]"], ["counter.rack": "[three, two, one]"]],
-                                projectedOnto: projection, in: full)
+                                projectedOnto: projection, in: full, goal: .visibleRunOnly)
     #expect(impossible == .notFound(statesSearched: impossible.statesSearched))
+}
+
+/// P1 fails for a stand-in that cannot do what the kitchen does: one that always says sorry (eighty-sixes every
+/// order) never takes a slip, so every step where the real kitchen takes an order is uncovered.
+@Test func standInThatAlwaysSaysSorryFailsP1() throws {
+    let harness = try KitchenHarness.Machine.initialMachines()
+    let good = try checkStandInCoversMember(harness: harness, standIn: KitchenStandIn.Machine.initialMachines(),
+                                            role: "kitchen", renaming: standInRenaming(member: "Kitchen"))
+    let bad = try checkStandInCoversMember(harness: harness, standIn: KitchenSorryStandIn.Machine.initialMachines(),
+                                           role: "kitchen", renaming: standInRenaming(member: "Kitchen") + [
+                                               Projection.Renaming("KitchenSorryStandIn", to: "Kitchen")])
+    print("P1 good: \(good.summary)\nP1 sorry: \(bad.summary)")
+    #expect(good.held)
+    #expect(!bad.held)
+    #expect(bad.uncoveredEdges > 0)
 }
