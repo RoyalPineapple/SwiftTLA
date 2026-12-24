@@ -811,7 +811,7 @@ private struct LivenessAdjacency: Sendable {
         let config = ShortestTraceSearch.Configuration(stateCount: offsets.count - 1, offsets: offsets,
             targets: targets, initial: initial, goal: 0)
         var machine = try ShortestTraceSearch.Machine.makeMachine(configuration: config)
-        try withoutPicking { try machine.runToCompletion(maximumSteps: config.stepBound) }
+        _ = try withoutPicking { try machine.runToCompletion(maximumSteps: config.stepBound) }
         return machine.state
     }
 }
