@@ -2049,6 +2049,36 @@ package struct RefinementSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .scanInitial = _input {
+                try SwiftTLA._authoredStep(_model.`scanInitial`())
+                return true
+            }
+            if case .scanEdge = _input {
+                try SwiftTLA._authoredStep(_model.`scanEdge`())
+                return true
+            }
+            if case .answerTransition(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerTransition`(allowed: _0))
+                return true
+            }
+            if case .answerFairness(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerFairness`(holds: _0))
+                return true
+            }
+            if case .answerFairBehavior(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`answerFairBehavior`(exists: _0))
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -2506,7 +2536,6 @@ package struct RefinementSearch {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2531,7 +2560,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("56c6c276ede5ec5d18710d0ab1238435687637ef01fdd489ed41553f54b76841", _build, [])
+        return ("24d375a845974d01006533bcf9f1b49e39efeb6d3c47a5317d9ce77ca42b1738", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

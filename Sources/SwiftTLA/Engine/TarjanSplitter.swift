@@ -1855,6 +1855,16 @@ struct TarjanSplitter {
             guard _isInput(_input) else {
                 return false
             }
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+                if case .split(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`split`(_0))
+                return true
+            }
+                return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -2006,7 +2016,7 @@ struct TarjanSplitter {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Output
+    public typealias _Said = _Outputs.Output
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -2067,7 +2077,7 @@ struct TarjanSplitter {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2104,11 +2114,11 @@ struct TarjanSplitter {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Output? {
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
         _said
     }
 
-    public static func _linkedOutputFormal(_ _output: Output) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
@@ -2159,7 +2169,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("1c3839a9a7b70a2098a1ebc553a7613bd687dbd3b06a4adfc0a70c58bd46cbdb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6b05d6026dad0397bb9cd24ecbd2dfb5a91fafb95aaf9fe553fc630f3a3ccbfd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

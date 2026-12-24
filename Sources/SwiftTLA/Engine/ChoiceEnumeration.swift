@@ -1213,6 +1213,24 @@ package struct ChoiceEnumeration {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .ask = _input {
+                try SwiftTLA._authoredStep(_model.`ask`())
+                return true
+            }
+            if case .endRun = _input {
+                try SwiftTLA._authoredStep(_model.`endRun`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1429,7 +1447,6 @@ package struct ChoiceEnumeration {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1467,7 +1484,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("1730932cd780ea95541ec2ef67f9972882e60176bcef4417a59a65620d7d0b73", _build, [])
+        return ("5d31b23c57a3d1856ad87fd853417b15333e767dd4e8e62c9230b9ea08cf4b59", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

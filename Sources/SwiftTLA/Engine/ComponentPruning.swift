@@ -1418,6 +1418,28 @@ package struct ComponentPruning {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .partitioned(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`partitioned`(count: _0))
+                return true
+            }
+            if case .advance = _input {
+                try SwiftTLA._authoredStep(_model.`advance`())
+                return true
+            }
+            if case .classify(let _0, let _1, let _2) = _input {
+                try SwiftTLA._authoredStep(_model.`classify`(size: _0, verdict: _1, remaining: _2))
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1689,7 +1711,6 @@ package struct ComponentPruning {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1755,7 +1776,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("dabfd92d5a4cfaa93dab3db543c563b71096ca1b1662b86ba3050af2408bfafc", _build, [])
+        return ("fc16467d9d3ea90e558bd9619c809f8085be112a628e4880ecbd7828a99d53a5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

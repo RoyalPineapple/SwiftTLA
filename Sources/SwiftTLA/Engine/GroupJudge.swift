@@ -914,6 +914,16 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .judge(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`judge`(_0))
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -976,7 +986,7 @@ struct GroupJudge {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Output
+    public typealias _Said = _Outputs.Output
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -1058,11 +1068,11 @@ struct GroupJudge {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Output? {
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
         _said
     }
 
-    public static func _linkedOutputFormal(_ _output: Output) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
@@ -1093,7 +1103,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("3cb16b0d5456833ee68471c5b6d18b53d6d27edcacc46a12f0bfc5931521742a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c2ac9c237cf67a7b894243b3a3b432e9a840866a529ae76c237cdd46c27c89f8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -933,6 +933,16 @@ package struct GlobalFreezePolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .decide = _input {
+                try SwiftTLA._authoredStep(_model.`decide`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1131,7 +1141,6 @@ package struct GlobalFreezePolicy {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -1156,7 +1165,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("d81f6c746ce46aad1fc764dca05dd746e5a1a88d94423de04b7157f61b5ef308", _build, [])
+        return ("35e6cdf19b8715d6162fc128b5ba8258b8652b3b044fefd7f96b05dafd2f3167", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

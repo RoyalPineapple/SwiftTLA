@@ -1037,6 +1037,28 @@ struct ClaimReview {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ClaimReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .begin(let _0, let _1, let _2, let _3) = _input {
+                try SwiftTLA._authoredStep(_model.`begin`(excluded: _0, redirected: _1, violations: _2, goals: _3))
+                return true
+            }
+            if case .observedGoal(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`observedGoal`(found: _0))
+                return true
+            }
+            if case .safety(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
+                return true
+            }
+            if case .probed = _input {
+                try SwiftTLA._authoredStep(_model.`probed`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1089,12 +1111,14 @@ struct ClaimReview {
 
     private var _swiftTLAIsIdle = false
 
+    // The outbox is moved out, not copied, so emptying it allocates nothing, and its buffer goes back to the
+    // member for its next step unless the method made the member say more.
     private mutating func _swiftTLATakeOutputs_inspection() {
         guard !_inspection._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        let _said = _inspection._swiftTLAOutputs._said
-        _inspection._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
+        var _said = _inspection._swiftTLAOutputs._said
+        _inspection._swiftTLAOutputs._said = []
         for _output in _said {
             SwiftTLA._observeTakenOutput(_output, of: _inspection._swiftTLAOutputs, requester: _inspection._swiftTLARequester)
             do {
@@ -1103,14 +1127,20 @@ struct ClaimReview {
                 SwiftTLA._failOwnedOutputs(error)
             }
         }
+        _said.removeAll(keepingCapacity: true)
+        if _inspection._swiftTLAOutputs._said.isEmpty {
+            _inspection._swiftTLAOutputs._said = _said
+        }
     }
 
+    // The outbox is moved out, not copied, so emptying it allocates nothing, and its buffer goes back to the
+    // member for its next step unless the method made the member say more.
     private mutating func _swiftTLATakeOutputs_resolution() {
         guard !_resolution._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        let _said = _resolution._swiftTLAOutputs._said
-        _resolution._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
+        var _said = _resolution._swiftTLAOutputs._said
+        _resolution._swiftTLAOutputs._said = []
         for _output in _said {
             SwiftTLA._observeTakenOutput(_output, of: _resolution._swiftTLAOutputs, requester: _resolution._swiftTLARequester)
             do {
@@ -1118,6 +1148,10 @@ struct ClaimReview {
             } catch {
                 SwiftTLA._failOwnedOutputs(error)
             }
+        }
+        _said.removeAll(keepingCapacity: true)
+        if _resolution._swiftTLAOutputs._said.isEmpty {
+            _resolution._swiftTLAOutputs._said = _said
         }
     }
 
@@ -1804,7 +1838,7 @@ struct ClaimReview {
     public typealias _Input = Machine.Action
 
     @_documentation(visibility: internal)
-    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+    public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
     public typealias _Said = _SwiftTLASystem.Output
@@ -1839,14 +1873,41 @@ struct ClaimReview {
         }
     }
 
+    /// The model's turns, each with the member box and member turn that take it: worked out once, since a
+    /// holder of owned members has the same turns in every state.
+    private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
+
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        try SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns(of: self, _visit)
+        for _turn in Self._swiftTLATurns {
+            try _visit(_turn)
+        }
+    }
+
+    private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        SwiftTLA._stepInPlace {
+            switch _turn.box {
+            case 1:
+                return try ClaimInspection.Machine._authoredTurn(_turn.turn, on: &self.`inspection`)
+            case 2:
+                return try ClaimResolution.Machine._authoredTurn(_turn.turn, on: &self.`resolution`)
+            default:
+                return nil
+            }
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     @_documentation(visibility: internal)
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.take(_turn, on: &self) else {
+        if let _ran = _swiftTLATakeInPlace(_turn) {
+            return _ran
+        }
+        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.take(_turn.number, on: &self) else {
             return false
         }
         _said.append(contentsOf: _outputs)
@@ -1855,9 +1916,32 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.apply(_input, on: &self) else {
-            return false
+            // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
+        let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .`_input_begin`(let _own) = _input {
+                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                return true
+            }
+            if case .`_input_observedGoal`(let _own) = _input {
+                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                return true
+            }
+            if case .`_input_safety`(let _own) = _input {
+                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                return true
+            }
+            if case .`_input_probed`(let _own) = _input {
+                try _SwiftTLASystem.perform(_own, moving: _SwiftTLASystem.movedChecks(of: _own).count, on: &self)
+                return true
+            }
+            return nil
         }
+        if let _ran {
+                return _ran
+            }
+        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.apply(_input, on: &self) else {
+                return false
+            }
         _said.append(contentsOf: _outputs)
         return true
     }
@@ -1926,7 +2010,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("56a47b1993c3620d930dcf9d994c364054860f1334da8f215bfbb5997ebcfe66", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("f3926a854cc9687babe2c7e5794c6c9092d91e2213a8f53a4e8102ab56f3e2d3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

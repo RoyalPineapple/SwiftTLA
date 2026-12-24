@@ -2066,6 +2066,84 @@ struct ExplorationControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .admitInitial = _input {
+                try SwiftTLA._authoredStep(_model.`admitInitial`())
+                return true
+            }
+            if case .initialOverBudget = _input {
+                try SwiftTLA._authoredStep(_model.`initialOverBudget`())
+                return true
+            }
+            if case .initialViolation = _input {
+                try SwiftTLA._authoredStep(_model.`initialViolation`())
+                return true
+            }
+            if case .initialReachability = _input {
+                try SwiftTLA._authoredStep(_model.`initialReachability`())
+                return true
+            }
+            if case .initialEvaluationFailure = _input {
+                try SwiftTLA._authoredStep(_model.`initialEvaluationFailure`())
+                return true
+            }
+            if case .finishAdmission = _input {
+                try SwiftTLA._authoredStep(_model.`finishAdmission`())
+                return true
+            }
+            if case .noInitialStates = _input {
+                try SwiftTLA._authoredStep(_model.`noInitialStates`())
+                return true
+            }
+            if case .startLayer = _input {
+                try SwiftTLA._authoredStep(_model.`startLayer`())
+                return true
+            }
+            if case .takeSource = _input {
+                try SwiftTLA._authoredStep(_model.`takeSource`())
+                return true
+            }
+            if case .discoverSuccessor = _input {
+                try SwiftTLA._authoredStep(_model.`discoverSuccessor`())
+                return true
+            }
+            if case .successorOverBudget = _input {
+                try SwiftTLA._authoredStep(_model.`successorOverBudget`())
+                return true
+            }
+            if case .successorViolation = _input {
+                try SwiftTLA._authoredStep(_model.`successorViolation`())
+                return true
+            }
+            if case .successorReachability = _input {
+                try SwiftTLA._authoredStep(_model.`successorReachability`())
+                return true
+            }
+            if case .successorEvaluationFailure = _input {
+                try SwiftTLA._authoredStep(_model.`successorEvaluationFailure`())
+                return true
+            }
+            if case .recordEvaluationFailure = _input {
+                try SwiftTLA._authoredStep(_model.`recordEvaluationFailure`())
+                return true
+            }
+            if case .finishSource = _input {
+                try SwiftTLA._authoredStep(_model.`finishSource`())
+                return true
+            }
+            if case .exhaust = _input {
+                try SwiftTLA._authoredStep(_model.`exhaust`())
+                return true
+            }
+            if case .exhaustAfterFailure = _input {
+                try SwiftTLA._authoredStep(_model.`exhaustAfterFailure`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -2448,7 +2526,6 @@ struct ExplorationControl {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2473,7 +2550,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("8ac5fb4d2a6e468eb5de4de43b1a5542bd1102751da4d68939abd648c903bd2a", _build, [])
+        return ("5c8eab7d1a3fcd5616cbb7a0a4dabcee9ba22e8be6c84209e9f445e0bc8d125a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

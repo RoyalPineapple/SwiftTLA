@@ -2593,7 +2593,7 @@ package struct ValueNumbering {
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2635,7 +2635,6 @@ package struct ValueNumbering {
     }
 
     public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-        nil
     }
 
     public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
@@ -2680,7 +2679,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("904770538c94d4cdd60990d4ba011259468cbaf45b8484c703a784d90f2331d4", _build, [])
+        return ("95617f8d41d3c0d69300d74bb3d27837fd47bc0d49a38c8a37a1b13ac0873c98", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
