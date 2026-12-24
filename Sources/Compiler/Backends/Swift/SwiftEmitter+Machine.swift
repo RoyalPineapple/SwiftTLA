@@ -180,7 +180,7 @@ extension SwiftEmitter {
         if !program.layout.controlLocations.isEmpty {
             declarations += try nativeDeclarations("""
             @_documentation(visibility: internal)
-            public enum _ControlLocation: \(nativeIntType), Hashable, Sendable {
+            public enum _ControlLocation: \(nativeIntType), Hashable, Sendable, SwiftTLA._QueuedValue {
                 \(program.layout.controlLocations.map { "case location\($0.id.ordinal) = \($0.id.ordinal)" }.joined(separator: "\n"))
             }
             """)
@@ -885,7 +885,7 @@ extension SwiftEmitter {
         if !modelValues.isEmpty {
             declarations += try nativeDeclarations("""
             @_documentation(visibility: internal)
-            public enum _ModelValue: \(nativeStringType), Hashable, Sendable {
+            public enum _ModelValue: \(nativeStringType), Hashable, Sendable, SwiftTLA._QueuedValue {
                 \(modelValues.map { "case \($0.value) = \(String(reflecting: $0.key))" }.joined(separator: "\n"))
             }
             """)
