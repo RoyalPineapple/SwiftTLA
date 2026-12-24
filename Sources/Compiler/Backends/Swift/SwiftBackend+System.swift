@@ -881,19 +881,26 @@ extension SwiftBackend {
     /// and takes the slow path (`_OwnedHolding`). One function for every holder, so that owned and linked members
     /// write the same call.
     static func inPlaceStepSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>)
-        -> (take: [String], apply: [String]) {
+        -> (take: [String], probe: [String], apply: [String]) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         let specification = systemSpecificationName
         // Box 0 is the model's own part when it has one; its process turns are not in place yet.
         let first = system.own == nil ? 0 : 1
-        let take = system.members.enumerated().filter { !$0.element.isLinked && !$0.element.isCopies }.map { offset, member in
+        let owned = system.members.enumerated().filter { !$0.element.isLinked && !$0.element.isCopies }
+        let take = owned.map { offset, member in
             "case \(first + offset): return try \(member.typeName).Machine._authoredTurn(_place.turn, on: &self.\(name(member.handle)))"
+        }
+        // Whether a member's turn could run, tried on a copy of the member alone (its storage, past the accessor): a
+        // copy of the whole struct would retain every field of every member for each turn tried.
+        let probe = owned.map { offset, member in
+            "case \(first + offset): var _member = self.\(name("_" + member.handle))\n"
+                + "return try \(member.typeName).Machine._authoredTurn(_place.turn, on: &_member)"
         }
         let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))
             return "case .\(input)(let _own): try \(specification).perform(_own, moving: \(specification).movedChecks(of: _own).count, on: &self)"
         }
-        return (take, apply)
+        return (take, probe, apply)
     }
 
     /// The members of the one model protocol (`_LinkedModel`) on the author's struct of a model that holds only owned
@@ -934,8 +941,8 @@ extension SwiftBackend {
             """
         let take = cases.take.isEmpty ? "" : "if let _ran = _swiftTLATakeInPlace(_turn) { return _ran }"
         // The model takes no input while one of its members can take a turn, as the system machine refuses it
-        // (`SystemMachine.steps`). Each turn is tried on a copy, which a turn that cannot run leaves unwritten, so the
-        // copy shares its storage with the struct. Any turn that is not in place sends the input the slow way.
+        // (`SystemMachine.steps`). Each turn is tried on a copy of its member alone, which a turn that cannot run leaves unwritten,
+        // so the copy shares its storage. Any turn that is not in place sends the input the slow way.
         let apply = cases.apply.isEmpty || cases.take.isEmpty ? "" : """
                 if let _busy = _swiftTLAMemberTurnReady() {
                     if _busy { return false }
@@ -951,8 +958,13 @@ extension SwiftBackend {
         let ready = apply.isEmpty ? "" : """
             private func _swiftTLAMemberTurnReady() -> SwiftTLA.TLAValue.BooleanLiteralType? {
                 for _turn in Self._swiftTLATurnNumbers {
-                    var _probe = self
-                    switch _probe._swiftTLATakeInPlace(_turn) {
+                    let _place = Self._swiftTLATurnPlaces[_turn - 1]
+                    let _ready = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+                        switch _place.box {
+                        \((cases.probe + ["default: return nil"]).joined(separator: "\n"))
+                        }
+                    }
+                    switch _ready {
                     case true?: return true
                     case false?: continue
                     case nil: return nil
