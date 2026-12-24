@@ -20,13 +20,21 @@ public func _serviceAnswer<Domain: Collection>(
     _ call: @escaping @Sendable (any Sendable) async -> Domain.Element
 ) throws -> Domain.Element where Domain.Element: Sendable {
     if let calls = ServiceCalls.current { return try calls.answer(site: site, call) }
+    ServiceReads.note()
     return try _oneOf(domain())
+}
+
+/// Notes that a step the checker works out read a service's answer.
+enum ServiceReads {
+    @TaskLocal static var current: Locked<Bool>?
+
+    static func note() { current?.withLock { $0 = true } }
 }
 
 /// A service call that gives nothing back: a step that waits for the gateway's call to return.
 @_documentation(visibility: internal)
 public func _serviceReturn(site: String, _ call: @escaping @Sendable (any Sendable) async -> Void) throws {
-    if let calls = ServiceCalls.current { try calls.answer(site: site, call) as Void }
+    if let calls = ServiceCalls.current { try calls.answer(site: site, call) as Void } else { ServiceReads.note() }
 }
 
 /// A service call that can fail with a typed error, for a `catch` that does not read the error: any element of `domain`
@@ -37,6 +45,7 @@ public func _serviceAttempt<Domain: Collection, Failure: Error & Sendable>(
     _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Domain.Element
 ) throws -> Domain.Element? where Domain.Element: Sendable {
     guard let calls = ServiceCalls.current else {
+        ServiceReads.note()
         guard try !_oneOf([false, true]) else { return nil }
         return try _oneOf(domain())
     }
@@ -50,7 +59,10 @@ public func _serviceAttempt<Domain: Collection, Failure: Error & Sendable>(
 public func _serviceAttemptReturn<Failure: Error & Sendable>(
     site: String, _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Void
 ) throws -> Bool {
-    guard let calls = ServiceCalls.current else { return try !_oneOf([false, true]) }
+    guard let calls = ServiceCalls.current else {
+        ServiceReads.note()
+        return try !_oneOf([false, true])
+    }
     if case .success = try calls.attempt(site: site, call) { return true }
     return false
 }
@@ -67,6 +79,7 @@ public func _serviceAttempt<Domain: Collection, Failures: Collection>(
     if let calls = ServiceCalls.current {
         outcome = try calls.attempt(site: site, call)
     } else {
+        ServiceReads.note()
         outcome = try _oneOf([false, true]) ? .failure(try _oneOf(failures())) : .success(try _oneOf(domain()))
     }
     switch outcome {
@@ -86,6 +99,7 @@ public func _serviceAttemptReturn<Failures: Collection>(
     if let calls = ServiceCalls.current {
         outcome = try calls.attempt(site: site, call)
     } else {
+        ServiceReads.note()
         outcome = try _oneOf([false, true]) ? .failure(try _oneOf(failures())) : .success(())
     }
     switch outcome {
@@ -148,6 +162,11 @@ final class ServiceCalls: Sendable {
     /// Work out the outcomes of inside step `number`: the answers it reads are its own.
     func reading(_ number: Int) {
         state.withLock { $0.reading = number }
+    }
+
+    /// Whether working out inside step `number` read an answer.
+    func readAnswer(_ number: Int) -> Bool {
+        state.withLock { !($0.read[number] ?? []).isEmpty }
     }
 
     /// Inside step `number` was taken: the answers it read are used up, and its process has moved on.
