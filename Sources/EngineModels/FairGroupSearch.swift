@@ -6,6 +6,9 @@ import SwiftTLAMacros
 /// Out loud: split the states into groups that reach one another, judge each group, and when part of a
 /// group might still work, split that part and judge its groups before the groups still waiting.
 ///
+/// [dent] FairLoopSearch answers the same question with the graph as state; this copy stays until its tests
+/// (FairGroupSearchTests, LivenessSelfCheck, the mutants) move to FairLoopSearch.
+///
 /// The same search as `LivenessChecker.fairComponents`, as a composition; the checker still runs its own loop
 /// until it is switched to this model. The splitter is Tarjan's algorithm, run as its own process; the judge
 /// decides one group in one step. The caller removes edges it does not allow before it numbers the graph, and
@@ -49,14 +52,14 @@ struct FairGroupSearch {
         self.strong = strong
         self.takes = takes
         self.enabled = enabled
-        splitter = TarjanSplitter(nodeCount: nodeCount, offsets: offsets, targets: targets)
-        judge = GroupJudge(nodeCount: nodeCount, offsets: offsets, targets: targets, conditionCount: conditionCount,
-                           strong: strong, takes: takes, enabled: enabled)
+        splitter = TarjanSplitter()
+        judge = GroupJudge()
     }
 
     @Action mutating func findFairGroups() throws {
         try #when(phase == .ready)
-        try splitter.split(Set(1..<nodeCount + 1))
+        splitter.split(graph: graph, Set(1..<nodeCount + 1))
+        judge.load(graph: graph, fairness: Fairness(strong: strong, takes: takes, enabled: enabled))
         phase = .searching
     }
 
@@ -67,7 +70,7 @@ struct FairGroupSearch {
     @Fair @Action mutating func judgeNext() throws {
         try #when(phase == .searching && !splitter.asked)
         if !retry.isEmpty {
-            try splitter.split(retry)
+            splitter.split(graph: graph, retry)
             retry = []
         } else if waiting.isEmpty {
             phase = .done
@@ -75,7 +78,7 @@ struct FairGroupSearch {
         } else {
             let next = waiting[waiting.count - 1]
             waiting.removeLast()
-            try judge.judge(next)
+            judge.judge(next)
         }
     }
 
@@ -97,6 +100,8 @@ struct FairGroupSearch {
             retry = part
         }
     }
+
+    var graph: StateGraph { StateGraph(count: nodeCount, offsets: offsets, targets: targets, initial: []) }
 
     /// The states `seen` reaches inside `nodes`, by at most `rounds` edges.
     func reach(_ seen: Set<Int>, inside nodes: Set<Int>, rounds: Int) -> Set<Int> {

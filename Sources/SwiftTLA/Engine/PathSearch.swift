@@ -151,8 +151,8 @@ struct PathSearch {
     private(set) var path: [Int] = []
 
     /// Only the holder asks, so the graph is whatever the holder sends; PathSearch is checked inside its holder.
-    mutating func find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet) throws {
-        try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
+    /// It never refuses: the holder asks from its output methods, which may not refuse. A new question starts over.
+    mutating func find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet) {
         self.graph = graph
         self.from = (1..<graph.count + 1).filter { state in from.members[state - 1] }
         self.to = to.members
@@ -264,6 +264,18 @@ struct PathSearch {
         var found: Int = 0
         var walker: Int = 0
         var path: [Int] = []
+        public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = PathSearch(_swiftTLALoading: self)
+            return invariant._read(_value)
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = PathSearch(_swiftTLALoading: self)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(phase: Phase = .idle, graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), from: [Int] = [], to: [Bool] = [], within: [Bool] = [], parent: [Int] = [], queue: [Int] = [], started: Int = 0, head: Int = 0, current: Int = 0, edge: Int = 0, found: Int = 0, walker: Int = 0, path: [Int] = []) {
             self.phase = phase
@@ -403,10 +415,17 @@ struct PathSearch {
             [.pathFollowsMoves: "pathFollowsMoves"]
         }
         public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-            guard let record = PathSearch._swiftTLAValueSymmetry else {
-                return .unknown
-            }
-            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("idle"), SwiftTLA.TLAValue.string("starting"), SwiftTLA.TLAValue.string("searching"), SwiftTLA.TLAValue.string("writing")],
+            fixed: [0, 1, 2, 3],
+            claims: [.pathFollowsMoves: [3]],
+            choosesAmong: false, isSymmetric: true,
+            settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("start"), SwiftTLA.TLAValue.string("take"), SwiftTLA.TLAValue.string("scan"), SwiftTLA.TLAValue.string("write"), SwiftTLA.TLAValue.string("Done")],
+                        fixed: [],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: false,
+                        settings: [])], texts: ["Done", "find", "idle", "path", "scan", "searching", "start", "starting", "take", "unreachable", "write", "writing"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.pathFollowsMoves: .init(file: "PathSearch.swift", line: 130, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
@@ -415,7 +434,7 @@ struct PathSearch {
             "PathSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "3686ba1f9aa1cd46b506b0c6a4a61f00bf425c0125f7de83494184140fff5143"
+            "e1be9fb6ce1770249f115564265d845a7394370e30b919b5f490c316e614ab78"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -502,7 +521,20 @@ struct PathSearch {
             }
                 return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_14, stored_pc: label(_value_pc_15))
             }
-
+            public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self)
+            return invariant._read(_value)
+            }
+            var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+                get throws {
+                    let _value = try Machine._authoredModel(self)
+                    var _all = true
+                    if !Machine._readInvariant0(_value) {
+                        _all = false
+                    }
+                    return _all
+                }
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot) {
@@ -576,7 +608,7 @@ struct PathSearch {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["find": .init(file: "PathSearch.swift", line: 39, column: 5, endLine: 55, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+            ["find": .init(file: "PathSearch.swift", line: 40, column: 5, endLine: 55, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
                 "scan": .init(file: "PathSearch.swift", line: 99, column: 5, endLine: 111, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
                 "start": .init(file: "PathSearch.swift", line: 68, column: 5, endLine: 82, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
                 "take": .init(file: "PathSearch.swift", line: 85, column: 5, endLine: 95, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
@@ -856,28 +888,26 @@ struct PathSearch {
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in
-                    try Self(execution: state).isEnabled(_action)
-                }) {
-                try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                        _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
-                    }, said: {
-                        SwiftTLA._takeSaid(&$0)
-                    }, effects: { _next, _effects in
-                    let _to: _ControlLocation
-                        if SwiftTLA._handedValue(_turn) {
-                            _to = _ControlLocation.location2
-                        } else {
-                            _to = _ControlLocation.location3
-                        }
-                    let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, parent: _next.parent, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_14: _effects, _value_pc_15: _to)
-                    let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                    SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                    if retained {
-                            try visit(candidate)
-                        }
-                    })
-            }
+
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
+                }, effects: { _next, _effects in
+                let _to: _ControlLocation
+                    if SwiftTLA._handedValue(_turn) {
+                        _to = _ControlLocation.location2
+                    } else {
+                        _to = _ControlLocation.location3
+                    }
+                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, parent: _next.parent, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_14: _effects, _value_pc_15: _to)
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                        try visit(candidate)
+                    }
+                })
+
             return []
         }
         private static func _visitSuccessors3(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<PathSearch>,
@@ -894,28 +924,26 @@ struct PathSearch {
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in
-                    try Self(execution: state).isEnabled(_action)
-                }) {
-                try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                        _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
-                    }, said: {
-                        SwiftTLA._takeSaid(&$0)
-                    }, effects: { _next, _effects in
-                    let _to: _ControlLocation
-                        if SwiftTLA._handedValue(_turn) {
-                            _to = _ControlLocation.location2
-                        } else {
-                            _to = _ControlLocation.location1
-                        }
-                    let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, parent: _next.parent, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_14: _effects, _value_pc_15: _to)
-                    let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                    SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                    if retained {
-                            try visit(candidate)
-                        }
-                    })
-            }
+
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
+                }, effects: { _next, _effects in
+                let _to: _ControlLocation
+                    if SwiftTLA._handedValue(_turn) {
+                        _to = _ControlLocation.location2
+                    } else {
+                        _to = _ControlLocation.location1
+                    }
+                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, parent: _next.parent, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_14: _effects, _value_pc_15: _to)
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                        try visit(candidate)
+                    }
+                })
+
             return []
         }
         private static func _visitSuccessors4(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<PathSearch>,
@@ -932,28 +960,26 @@ struct PathSearch {
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in
-                    try Self(execution: state).isEnabled(_action)
-                }) {
-                try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                        _turn = .some(try SwiftTLA._authoredResult($0.`write`()))
-                    }, said: {
-                        SwiftTLA._takeSaid(&$0)
-                    }, effects: { _next, _effects in
-                    let _to: _ControlLocation
-                        if SwiftTLA._handedValue(_turn) {
-                            _to = _ControlLocation.location3
-                        } else {
-                            _to = _ControlLocation.location0
-                        }
-                    let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, parent: _next.parent, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_14: _effects, _value_pc_15: _to)
-                    let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                    SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                    if retained {
-                            try visit(candidate)
-                        }
-                    })
-            }
+
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    _turn = .some(try SwiftTLA._authoredResult($0.`write`()))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
+                }, effects: { _next, _effects in
+                let _to: _ControlLocation
+                    if SwiftTLA._handedValue(_turn) {
+                        _to = _ControlLocation.location3
+                    } else {
+                        _to = _ControlLocation.location0
+                    }
+                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, parent: _next.parent, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_14: _effects, _value_pc_15: _to)
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                        try visit(candidate)
+                    }
+                })
+
             return []
         }
         private static func _visitSuccessors5(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<PathSearch>,
@@ -1417,9 +1443,12 @@ struct PathSearch {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`pathFollowsMoves`
+        }
         private static func _invariant0(in state: Snapshot, model _model: PathSearch,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`pathFollowsMoves`
+            return Self._readInvariant0(_model)
         }
         public static var invariantProperties: [Property] {
             [.pathFollowsMoves]
@@ -1473,7 +1502,7 @@ struct PathSearch {
         public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
             return [:]
         }
-        public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
         }
         var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1577,8 +1606,125 @@ struct PathSearch {
                 return []
             }
         }
-
-
+        @_documentation(visibility: internal)
+        public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            var _at = _execution._value_pc_15
+            switch number {
+            case 1:
+            guard case .location0 = _at else {
+                return false
+            }
+            var _model = try Self._authoredModel(_execution)
+            _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: [], to: [], within: [], parent: [], queue: [], started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: []), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+            defer {
+                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+            }
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`start`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard case .location1 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution)
+                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: [], to: [], within: [], parent: [], queue: [], started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: []), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+                defer {
+                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`take`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard case .location2 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution)
+                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: [], to: [], within: [], parent: [], queue: [], started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: []), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+                defer {
+                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PathSearch)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            switch number {
+            case 1:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
+                return false
+            }
+            var _at = _ControlLocation.location0
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`start`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`take`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
+                    return false
+                }
+                var _at = _ControlLocation.location2
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 4:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
+                    return false
+                }
+                var _at = _ControlLocation.location3
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`write`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location0
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            default:
+                return nil
+            }
+        }
         @_documentation(visibility: internal)
         public func _systemReleased() -> Self {
             Self(execution: Snapshot(state: State(phase: _execution.state.phase, graph: _execution.state.graph, from: [], to: [], within: [], parent: [], queue: [], started: _execution.state.started, head: _execution.state.head, current: _execution.state.current, edge: _execution.state.edge, found: _execution.state.found, walker: _execution.state.walker, path: []), _value__swiftTLA_effects_14: _execution._value__swiftTLA_effects_14, _value_pc_15: _execution._value_pc_15))
@@ -1629,7 +1775,13 @@ struct PathSearch {
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PathSearch)
             -> SwiftTLA.TLAValue.BooleanLiteralType {
-
+            do {
+            if let _ran = try _authoredTurn(_turn, on: &_model) {
+                return _ran
+            }
+            } catch {
+            return false
+            }
             return _heldStep(&_model) {
                 try $0._systemInsideSteps(_turn).map {
                     ($0.member, $0.requests)
@@ -1640,6 +1792,16 @@ struct PathSearch {
         public static func _heldApply(_ _input: Action, on _model: inout PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             guard _isInput(_input) else {
                 return false
+            }
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+                if case .find(let _0, let _1, let _2, let _3) = _input {
+                try SwiftTLA._authoredStep(_model.`find`(graph: _0, from: _1, to: _2, within: _3))
+                return true
+            }
+                return nil
+            }
+            if let _ran {
+                return _ran
             }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
@@ -1854,16 +2016,142 @@ struct PathSearch {
 
     public typealias Effects = OutputRequests.Declaration
 
-    public struct MachineInvariant: Sendable {
+    public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
-
-        private init(_ property: Machine.Property) {
+        fileprivate let _read: @Sendable (PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
-
+            self._read = read
         }
         static var `pathFollowsMoves`: Self {
-            Self(.pathFollowsMoves)
+            Self(.pathFollowsMoves, read: {
+                    Machine._readInvariant0($0)
+                })
         }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        return _all
+    }
+
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = _Outputs.Output
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            _swiftTLAOutputs._said
+        }
+        set {
+            _swiftTLAOutputs._said = newValue
+        }
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        case 1:
+            SwiftTLA.LinkSlots([1])
+        case 2:
+            SwiftTLA.LinkSlots([0])
+        case 3:
+            SwiftTLA.LinkSlots([1])
+        case 4:
+            SwiftTLA.LinkSlots([1])
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`find` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldTake(_turn, on: &self)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self)
+    }
+
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        let _machine = Machine._heldMachine(self)
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        case 1:
+            "start"
+        case 2:
+            "take"
+        case 3:
+            "scan"
+        case 4:
+            "write"
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
+        _said
+    }
+
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     static func _swiftTLAProject<_Source, _Result>(
@@ -1890,7 +2178,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("e5cb64f2f27378983d811669b5e6d0566a289d36072457f87c402aff26a5771c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ddec46ff4ab3da89530bbb00fa8a31c520c6fa917d244669b2d990f110c71d51", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1907,22 +2195,18 @@ struct PathSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("PathSearch.swift:PathSearch:adb232d098120475")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("PathSearch.swift:PathSearch:ef0d0e79b0b46810")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["PathSearch.swift:PathSearch:adb232d098120475"]
+        return records["PathSearch.swift:PathSearch:ef0d0e79b0b46810"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("PathSearch", "adb232d098120475")
-    }
-
-    func _swiftTLAChecks_find(graph: @autoclosure () -> StateGraph, from: @autoclosure () -> StateSet, to: @autoclosure () -> StateSet, within: @autoclosure () -> StateSet) throws {
-        try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
+        ("PathSearch", "ef0d0e79b0b46810")
     }
 }
 
@@ -1955,6 +2239,9 @@ extension PathSearch {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }
     }
+}
+
+extension PathSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension PathSearch: SwiftTLA._SaysOutputs {

@@ -36,8 +36,8 @@ struct PathSearch {
     private(set) var path: [Int] = []
 
     /// Only the holder asks, so the graph is whatever the holder sends; PathSearch is checked inside its holder.
-    @Action mutating func find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet) throws {
-        try #when(phase == .idle)
+    /// It never refuses: the holder asks from its output methods, which may not refuse. A new question starts over.
+    @Action mutating func find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet) {
         self.graph = graph
         self.from = (1..<graph.count + 1).filter { state in from.members[state - 1] }
         self.to = to.members

@@ -104,8 +104,8 @@ struct Replay {
     private(set) var replaying = false
 
     /// Only the holder asks, so the trace is whatever the holder sends; Replay is checked inside its holder.
-    mutating func replay(trace: Trace) throws {
-        try SwiftTLA._when(!replaying, "!replaying does not hold")
+    /// Never refuses, for the same reason as `PathSearch.find`. A new trace starts over.
+    mutating func replay(trace: Trace) {
         self.trace = trace
         path = trace.path + trace.loop + (trace.loop.isEmpty ? [] : [trace.loop[0]])
         step = 0
@@ -222,16 +222,14 @@ struct Replay {
             [:]
         }
         public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-            guard let record = Replay._swiftTLAValueSymmetry else {
-                return .unknown
-            }
-            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["confirm", "confirmed", "diverged", "replay", "stepped"])
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "Replay"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "408f861c224abc9ee4b9c47b8be40a34ce9c7bb3b2231520be11f4a42c88d873"
+            "5359dac32482a9cecd8b0e471e9f370723a34acc4fa4a95e26635b4c0b6ec0e1"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -330,7 +328,7 @@ struct Replay {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["replay": .init(file: "Replay.swift", line: 24, column: 5, endLine: 31, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
+            ["replay": .init(file: "Replay.swift", line: 25, column: 5, endLine: 31, endColumn: 6, fileID: "SwiftTLA/Replay.swift"),
                 "stepped": .init(file: "Replay.swift", line: 33, column: 5, endLine: 42, endColumn: 6, fileID: "SwiftTLA/Replay.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
@@ -1019,6 +1017,20 @@ struct Replay {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout Replay) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .replay(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`replay`(trace: _0))
+                return true
+            }
+            if case .stepped(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`stepped`(taken: _0))
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1133,6 +1145,103 @@ struct Replay {
 
     public typealias Effects = OutputRequests.Declaration
 
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = _Outputs.Output
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            _swiftTLAOutputs._said
+        }
+        set {
+            _swiftTLAOutputs._said = newValue
+        }
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`replay` = _input {
+            return SwiftTLA.LinkSlots([1])
+        }
+        if case .`stepped` = _input {
+            return SwiftTLA.LinkSlots([1])
+        }
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldTake(_turn, on: &self)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self)
+    }
+
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        let _machine = Machine._heldMachine(self)
+        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
+        _said
+    }
+
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, trace _field0: @escaping (_Source) throws -> Trace, path _field1: @escaping (_Source) throws -> [Int], step _field2: @escaping (_Source) throws -> Int, replaying _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1165,7 +1274,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("cce148ae80c3d56ba82c09eabf08602564c05c686564f5b73e834d79297e15dc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b3706ada60a9dc2ca4a156bba133135120080a7747f6eb5a7ae8fd24ff40b43c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1182,26 +1291,18 @@ struct Replay {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Replay.swift:Replay:c5baff0c65e4d0e2")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Replay.swift:Replay:46f9e7c850b744d2")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Replay.swift:Replay:c5baff0c65e4d0e2"]
+        return records["Replay.swift:Replay:46f9e7c850b744d2"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Replay", "c5baff0c65e4d0e2")
-    }
-
-    func _swiftTLAChecks_replay(trace: @autoclosure () -> Trace) throws {
-        try SwiftTLA._when(!replaying, "!replaying does not hold")
-    }
-
-    func _swiftTLAChecks_stepped(taken: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(replaying && step + 1 < path.count, "replaying && step + 1 < path.count does not hold")
+        ("Replay", "46f9e7c850b744d2")
     }
 }
 
@@ -1218,6 +1319,9 @@ extension Replay {
         self.`step` = _swiftTLAState.`step`
         self.`replaying` = _swiftTLAState.`replaying`
     }
+}
+
+extension Replay: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension Replay: SwiftTLA._SaysOutputs {

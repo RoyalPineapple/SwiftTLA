@@ -90,12 +90,19 @@ extension Gate {
         }
     }
 
+    /// The source of every linked `@TLAShared` declaration, set by the model macro for its expansion. Without them a
+    /// model whose fields, inputs or outputs carry a shared record could not be read here: it would get no in-place
+    /// steps and escape the checks-before-writes rule.
+    @TaskLocal package static var linkedShared: [String] = []
+
     /// Keep the original syntax for Fix-Its. Only the expression reader needs folded operators.
     package static func check(declaration: StructDeclSyntax, nestedInModel: Bool = false) -> DeclarationResult {
-        CompilerStack.run { read(declaration: declaration, nestedInModel: nestedInModel) }
+        // The compiler stack runs on its own thread, which does not inherit task-local values.
+        let shared = linkedShared
+        return CompilerStack.run { read(declaration: declaration, nestedInModel: nestedInModel, sharedSources: shared) }
     }
 
-    private static func read(declaration: StructDeclSyntax, nestedInModel: Bool) -> DeclarationResult {
+    private static func read(declaration: StructDeclSyntax, nestedInModel: Bool, sharedSources: [String]) -> DeclarationResult {
         let header: ModelHeader
         do { header = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
@@ -113,6 +120,8 @@ extension Gate {
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
         var reader = ModelReader(file: declaration.name.text)
         reader.declarationOnly = true
+        let shared = sharedSources.compactMap { parse($0).statements.first?.item.as(DeclSyntax.self) }
+        if !shared.isEmpty, let types = SharedTypes(module: "SwiftTLALinked", declarations: shared) { reader.imports = [types] }
         let result = readNested(folded, header: header, into: &reader)
         let unresolved = reader.refusals.map { refusal in diagnostic(refusal, in: declaration) }
         // A step body is not lowered, so nothing after the macro reads its names. A field whose type a sibling declares
@@ -180,6 +189,7 @@ extension Gate {
                   let header = try? modelHeader(nested) else { continue }
             var child = ModelReader(file: reader.file)
             child.declarationOnly = reader.declarationOnly
+            child.imports = reader.imports
             guard let result = readNested(nested, header: header, into: &child) else { continue }
             reader.members[nested.name.text] = result.member
             reader.targets[nested.name.text] = result.model

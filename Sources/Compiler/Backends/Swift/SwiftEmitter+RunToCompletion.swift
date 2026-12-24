@@ -479,7 +479,9 @@ extension SwiftEmitter {
     /// `@Outputs` method inside the same step, and nothing is routed after it that could refuse the step. Nil for a turn
     /// that runs on a copy, false when the process is not at the turn or the turn refuses.
     func authoredTurnSource() throws -> String {
-        guard let authored = model.surface.authoredStruct, authored.processes.count == 1 else { return "" }
+        // A turn on the struct moves the struct's `position`, which its machine reads back: only a struct that tells
+        // every place apart can say where the process stands (`locatesPosition`).
+        guard let authored = model.surface.authoredStruct, authored.processes.count == 1, locatesPosition else { return "" }
         let turns = model.insideTurnActions
         let direct = turns.enumerated().compactMap { index, action in
             memberInPlaceTurn(action, index: index, quiet: false).map { (number: index + 1, step: $0) }

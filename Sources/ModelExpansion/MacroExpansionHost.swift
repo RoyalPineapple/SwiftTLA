@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftSyntaxMacros
+import enum SwiftTLAGateCore.Gate
 import SwiftTLADeclarationExpansion
 import SwiftTLACompiler
 import SwiftTLACompilerSupport
@@ -137,8 +138,11 @@ extension MacroExpansionHost {
     package static func expandEngineSource(
         _ file: SourceFileSyntax, target: [SourceFileSyntax] = [], in context: BasicMacroExpansionContext
     ) throws -> String {
-        try LinkedDeclarations.$sourceSharedDeclarations.withValue(sharedDeclarations(in: target)) {
-            try isLinkedDeclarations(file) ? expandDeclarations(file, in: context).description : expandEngineModel(file, in: context)
+        let shared = sharedDeclarations(in: target)
+        return try LinkedDeclarations.$sourceSharedDeclarations.withValue(shared) {
+            try Gate.$linkedShared.withValue(shared.keys.sorted().compactMap { shared[$0] }) {
+                try isLinkedDeclarations(file) ? expandDeclarations(file, in: context).description : expandEngineModel(file, in: context)
+            }
         }
     }
 

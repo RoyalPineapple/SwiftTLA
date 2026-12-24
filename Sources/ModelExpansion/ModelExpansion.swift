@@ -112,7 +112,9 @@ extension ModelExpansion {
         of node: AttributeSyntax, providingMembersOf original: some DeclGroupSyntax,
         conformingTo _: [TypeSyntax], in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        try expandMembers(of: node, declaration: original, includeSurface: true, in: host)
+        try Gate.$linkedShared.withValue(LinkedDeclarations(linked).sharedSourceTexts) {
+            try expandMembers(of: node, declaration: original, includeSurface: true, in: host)
+        }
     }
 
     /// Initializers and the methods that read each `@In` domain belong to the author's struct so
@@ -229,7 +231,6 @@ extension ModelExpansion {
             }
             """
         return [DeclSyntax(stringLiteral: source), record, symmetry, witness]
-            + MovedChecksSyntax.declarations(of: model, header: header, system: system, line: line).map { DeclSyntax(stringLiteral: $0) }
     }
 
     private static func emitMembers(
@@ -634,16 +635,18 @@ extension ModelExpansion {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        guard let declaration = try? AuthoredSwiftSource.complete(original),
-              (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
-        let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
-        let says = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_SaysOutputs" }
-        let linked = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_LinkedModel" }
-        let extensions = try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type,
-            conforming: !protocols.isEmpty, systemMember: systemMember, linkedModel: linked)
-        // What a model with an `@Outputs` enum says is stored on it (`_swiftTLAOutputs`).
-        guard says, declaresOutputs(declaration) else { return extensions }
-        return extensions + [try ExtensionDeclSyntax("extension \(type): SwiftTLA._SaysOutputs {}")]
+        try Gate.$linkedShared.withValue(LinkedDeclarations(linked).sharedSourceTexts) {
+            guard let declaration = try? AuthoredSwiftSource.complete(original),
+                  (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
+            let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
+            let says = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_SaysOutputs" }
+            let linked = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_LinkedModel" }
+            let extensions = try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type,
+                conforming: !protocols.isEmpty, systemMember: systemMember, linkedModel: linked)
+            // What a model with an `@Outputs` enum says is stored on it (`_swiftTLAOutputs`).
+            guard says, declaresOutputs(declaration) else { return extensions }
+            return extensions + [try ExtensionDeclSyntax("extension \(type): SwiftTLA._SaysOutputs {}")]
+        }
     }
 
     /// The model's conformance, when `conforming` (Swift asks for none the type already has), and the initializer the
@@ -659,9 +662,9 @@ extension ModelExpansion {
         if Gate.hasMembers(declaration) {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
             let system = try? WiredSystemSyntax.read(declaration)
-            // The member macro writes the protocol's members for the same answer (`SwiftBackend.linkedModelSource`).
+            // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedModelSource`).
             if linkedModel, system?.holdsOnlyOwned == true {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel {}"))
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedHolderSource`).
             if linkedModel, system?.holdsOnlyLinked == true {
@@ -724,6 +727,7 @@ extension ModelExpansion {
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> [String]? {
         // A refinement target's machine is no system member (`MacroCompilation.isSystemMember`): it has no `_held*`.
         guard !Gate.hasMembers(model), !ModelSourceCompiler.isParameterlessRefinementTarget(model), checked.loadsFromStruct,
+              !WiredSystemSyntax.declaresProcedures(model),
               let formal = checked.model
         else { return nil }
         func most(_ action: Model.Action) -> Int { Stmt.mostMessages(in: action.body).values.reduce(0, +) }

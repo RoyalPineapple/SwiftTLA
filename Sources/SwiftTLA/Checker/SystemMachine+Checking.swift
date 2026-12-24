@@ -538,6 +538,11 @@ extension SystemMachine: SystemMemberMachine {
     }
 
     public typealias SystemModel = Spec.Model
+
+    /// A model of members held by another takes its turns in place where its own step does (`_LinkedModel._take`).
+    public static func _authoredTurn(_ number: Int, on model: inout Spec.Model) throws -> Bool? {
+        Spec._authoredTurn(number, on: &model)
+    }
     public typealias SystemEffects = Spec.SystemEffects
     public typealias SystemActions = Spec.SystemActions
 
