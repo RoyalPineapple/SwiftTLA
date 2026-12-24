@@ -1,56 +1,16 @@
-# SwiftTLA apps for macOS
+# SwiftTLA demo models
 
-Open this folder’s `Package.swift` in Xcode and run one of the macOS apps. The examples use the local SwiftTLA package. macOS will ask for camera or Bluetooth access when the corresponding app uses the device.
+The models behind the six demo apps, and their checks. This package builds and its tests run on Linux and macOS alike.
+The macOS apps, and the adapters that talk to Bluetooth, the camera and SwiftUI, are in [MacApps](../MacApps/README.md).
 
-## Quick start
-
-Generate the workspace with [Tuist](https://tuist.dev) and run a scheme from the table below. This is the route CI
-builds. [Run the examples as apps](#run-the-examples-as-apps) has the details.
-
-```sh
-cd Apps
-mise install    # gets the pinned Tuist version; skip it if Tuist is installed
-tuist generate
-```
-
-Each app is also an executable product of `Package.swift`. Choose it as the scheme after opening `Package.swift` in
-Xcode, or start it with `swift run <executable>` from this folder. Either way it runs as a bare executable, not as an app
-bundle.
-
-| App | Tuist scheme (`Apps/`) | SwiftPM executable (`Package.swift`) | Hardware | Section |
-| --- | --- | --- | --- | --- |
-| Ticket Office | `TicketOffice` | `ticket-office-demo` | None | [Ticket Office](#ticket-office) |
-| Accessory Reset | `AccessoryResetDemo` | `accessory-reset-demo` | None | [Accessory Reset](#accessory-reset) |
-| Bluetooth Browser | `BluetoothBrowser` | `bluetooth-demo` (window), `bluetooth-cli` (Terminal) | Bluetooth and a nearby peripheral | [Browse a peripheral](#browse-a-peripheral) |
-| Camera | `Camera` | `av-pipeline-demo` | Camera | [Capture a clip](#capture-a-clip) |
-| Sorted Merge | `SortedMerge` | `sorted-merge-demo` | None | [Merge two sorted lists](#merge-two-sorted-lists) |
-| Sort Visualizer | `SortVisualizer` | `sort-visualizer` | None | [Watch four sorts run](#watch-four-sorts-run) |
-
-## Run the examples as apps
-
-Each windowed example is its own small [Tuist](https://tuist.dev) project under `Apps/`, in one workspace:
-Accessory Reset, Ticket Office, Sort Visualizer, Sorted Merge, Bluetooth Browser and Camera. A project compiles this package's own SwiftUI
-sources and links this package's library, so there is one copy of the code. The generated Xcode projects
-are not committed. The Tuist version is pinned in `Apps/mise.toml`; with [mise](https://mise.jdx.dev),
-`mise install` in that folder gets it.
-
-```sh
-cd Apps
-tuist generate
-```
-
-That opens the workspace in Xcode. Choose an app's scheme and run it. The first time, Xcode asks you to
-trust the SwiftTLA macros: choose "Trust & Enable". To build from a terminal:
-
-```sh
-tuist generate --no-open
-tuist xcodebuild build -workspace SwiftTLADemo.xcworkspace -scheme SortVisualizer \
-  -derivedDataPath Derived/Build -skipMacroValidation
-open Derived/Build/Build/Products/Debug/SortVisualizer.app
-```
-
-`swift run sort-visualizer` and the other executable products still work. They open from Terminal as bare
-executables, not as app bundles.
+| App | Models | Section |
+| --- | --- | --- |
+| Ticket Office | `TicketBooking` | [Ticket Office](#ticket-office) |
+| Accessory Reset | `AccessoryReset` | [Accessory Reset](#accessory-reset) |
+| Bluetooth Browser | `Bluetooth` | [Browse a peripheral](#browse-a-peripheral) |
+| Camera | `AVPipeline` | [Capture a clip](#capture-a-clip) |
+| Sorted Merge | `MergeAlgorithm` | [Merge two sorted lists](#merge-two-sorted-lists) |
+| Sort Visualizer | `SortAlgorithms` | [Watch four sorts run](#watch-four-sorts-run) |
 
 ## Ticket Office
 
@@ -91,7 +51,7 @@ No Bluetooth hardware is involved.
 
 Connecting the accessory sends a link request to the hub. The request waits until the hub is powered.
 A hub reset can leave the accessory reporting a connection after the hub loses power.
-When no message waits, the model's claims apply the [shared policy](Sources/AccessoryPolicy/ResetPolicy.swift):
+While no link request waits, the model's claims apply the [shared policy](Sources/AccessoryPolicy/ResetPolicy.swift):
 a connected accessory requires a powered hub. The claims and the app call that policy through the same linked library.
 The fix is the reset notice: once it is installed, every reset sends a link-lost notice that disconnects the accessory.
 Installing it also sends a notice, so it repairs a connection left over from an earlier reset.
@@ -115,17 +75,17 @@ Start in [BluetoothLink.swift](Sources/Bluetooth/BluetoothLink.swift), at the mo
 }
 ```
 
-The button in [Device.swift](Sources/Bluetooth/Device.swift) sends one action. Its connected effect handler calls CoreBluetooth after the machine enters discovery:
+The button in [Device.swift](../MacApps/Sources/BluetoothCentral/Device.swift) sends one action. Its connected effect handler calls CoreBluetooth after the machine enters discovery:
 
 ```swift
 try session.send(.beginDiscovery)
 ```
 
-The [device row](Sources/BluetoothDemo/BluetoothDemoApp.swift) asks the same machine whether to enable the button. The CoreBluetooth delegate sends the outcome back. The peripheral and service UUIDs stay in the adapter.
+The [device row](../MacApps/Sources/BluetoothDemo/BluetoothDemoApp.swift) asks the same machine whether to enable the button. The CoreBluetooth delegate sends the outcome back. The peripheral and service UUIDs stay in the adapter.
 
 The adapter retires old device rows when the radio drops. It accepts a callback for the current manager, peripheral object and delegate owner when the link state agrees with the event. An ordinary cancel waits for the disconnect callback before the model allows another connect. CoreBluetooth's callbacks carry no request ID, so a callback with the same manager, peripheral and link state cannot be attributed to an earlier attempt from those fields alone. [Disconnect callback](https://developer.apple.com/documentation/corebluetooth/cbcentralmanagerdelegate/centralmanager(_:diddisconnectperipheral:error:)) · [Service discovery callback](https://developer.apple.com/documentation/corebluetooth/cbperipheraldelegate/peripheral(_:diddiscoverservices:))
 
-The model `Central` in the same file owns the radio lifecycle. The scanner window and [command-line scanner](Sources/BluetoothCLI/BluetoothCLIApp.swift) share the same [central manager](Sources/Bluetooth/Bluetooth.swift). From this package directory:
+The model `Central` in the same file owns the radio lifecycle. The scanner window and [command-line scanner](../MacApps/Sources/BluetoothCLI/BluetoothCLIApp.swift) share the same [central manager](../MacApps/Sources/BluetoothCentral/Bluetooth.swift). From `../MacApps`:
 
 ```sh
 swift run bluetooth-cli --seconds 10
@@ -145,13 +105,13 @@ case .connectionsLost: if device.phase != .disconnected { try device.disconnect(
 
 [The check](Tests/ApplePlatformDemoTests/BluetoothLinkCheckTests.swift) tries every order of the two members' steps. It holds one rule over both: a device that is not disconnected needs a powered radio. Delete `outputs.connectionsLost()` from the central's `resetting` step and each model still passes alone, but the check of `BluetoothLink` fails: the radio turns on, the device connects, the central takes its request, the radio resets, and the device keeps its connection.
 
-The last four lines of `--exercise` run `BluetoothLink` as one machine: `central poweredOff → connect enabled` shows the notice that reached the device, because the device is disconnected again. The app itself has one central and many devices, and the checked model holds one device. So [Bluetooth.swift](Sources/Bluetooth/Bluetooth.swift) still passes these two messages by hand, once for each device.
+The last four lines of `--exercise` run `BluetoothLink` as one machine: `central poweredOff → connect enabled` shows the notice that reached the device, because the device is disconnected again. The app itself has one central and many devices, and the checked model holds one device. So [Bluetooth.swift](../MacApps/Sources/BluetoothCentral/Bluetooth.swift) still passes these two messages by hand, once for each device.
 
 ## Capture a clip
 
 Take a photo, record a clip, then select the clip in the filmstrip to play it. Stop and Save keeps the clip in `~/Pictures/SwiftTLA/camera`, alongside your photos. Discard Recording releases the camera without adding a clip. Reopen the app to see your saved roll.
 
-[CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](Sources/AVPipelineDemo/AVPipelineDemoApp.swift) queries the machine for the available controls and sends actions for startup, photos, recording, preview, and deletion. The selected transition requests work from the [camera driver](Sources/AVPipelineDemo/CameraDriver.swift). Each writer callback carries its original attempt ID. A playback-end callback checks its player and dispatches the close in the same main actor turn. The [camera adapter](Sources/AVPipelineDemo/Camera.swift) keeps file URLs, the capture session, and the player at the platform boundary. The machine uses stable roll item IDs. Deleting the item being previewed requests dismissal before file removal. The delete control is available in Live and Preview.
+[CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](../MacApps/Sources/AVPipelineDemo/AVPipelineDemoApp.swift) queries the machine for the available controls and sends actions for startup, photos, recording, preview, and deletion. The selected transition requests work from the [camera driver](../MacApps/Sources/AVPipelineDemo/CameraDriver.swift). Each writer callback carries its original attempt ID. A playback-end callback checks its player and dispatches the close in the same main actor turn. The [camera adapter](../MacApps/Sources/AVPipelineDemo/Camera.swift) keeps file URLs, the capture session, and the player at the platform boundary. The machine uses stable roll item IDs. Deleting the item being previewed requests dismissal before file removal. The delete control is available in Live and Preview.
 
 The [camera check](Tests/ApplePlatformDemoTests/CameraWorkflowChecks.swift) checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends the attempt and its typed outcome, for example `saveCompleted(attempt: 7, outcome: .succeeded)`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
 
@@ -175,7 +135,7 @@ as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances.
 }
 ```
 
-[MergeSession.swift](Sources/MergeAlgorithm/MergeSession.swift) owns the machine for the [window](Sources/SortedMergeDemo/SortedMergeDemoApp.swift). It refuses to run when `assumptionsHold()` is false.
+[MergeSession.swift](Sources/MergeAlgorithm/MergeSession.swift) owns the machine for the [window](../MacApps/Sources/SortedMergeDemo/SortedMergeDemoApp.swift). It refuses to run when `assumptionsHold()` is false.
 
 ### What the model states
 
@@ -207,7 +167,7 @@ as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances.
 
 The window draws an array as bars and sorts it with bubble sort, insertion sort, selection sort or merge sort. **Step** makes one move. **Play** makes moves on a timer. **Run to End** runs the machine to its end. **Shuffle** makes a new input of 8 to 96 values.
 
-Every move is a step of a generated machine. [SortModels.swift](Sources/SortAlgorithms/SortModels.swift) holds one SwiftTLA model for each algorithm. A [run](Sources/SortAlgorithms/SortRuns.swift) owns the machine generated from one model and changes the array only with `send`. It holds no array of its own. After a move it builds a [frame](Sources/SortAlgorithms/SortFrame.swift) from the machine's state and the actions it sent: the array, the positions compared and written, the settled positions, and for merge sort the two runs and the row of merged values. The [window](Sources/SortVisualizer/SortVisualizerApp.swift) draws the frame.
+Every move is a step of a generated machine. [SortModels.swift](Sources/SortAlgorithms/SortModels.swift) holds one SwiftTLA model for each algorithm. A [run](Sources/SortAlgorithms/SortRuns.swift) owns the machine generated from one model and changes the array only with `send`. It holds no array of its own. After a move it builds a [frame](Sources/SortAlgorithms/SortFrame.swift) from the machine's state and the actions it sent: the array, the positions compared and written, the settled positions, and for merge sort the two runs and the row of merged values. The [window](../MacApps/Sources/SortVisualizer/SortVisualizerApp.swift) draws the frame.
 
 A model writes the array only in a step with no condition, so the generated machine writes in place. A step that compares only moves cursors and selects the next step. One move in the window is therefore one to three machine steps:
 
@@ -237,6 +197,6 @@ The tests are in the main package, which builds the same directory as its target
 
 ## Run the hardware-independent checks
 
-From this directory, run `../../scripts/local-validation.sh xcode-test ApplePlatformDemoTests`. The package exercises generated actions, rejected sends, discovery retries, cancellation, callback identity and the sorted merge. The physical-device walkthroughs above require a camera or a connectable Bluetooth peripheral.
+From this directory, run `swift test` on Linux or macOS. The package exercises generated actions, rejected sends, discovery retries, cancellation, callback identity and the sorted merge. The physical-device walkthroughs above require a camera or a connectable Bluetooth peripheral.
 
 Each app's machine is also tested with the configuration the app uses. The checks make small machines, for example a camera with two recording attempts. The camera app counts attempts and roll items up to `Int.max - 1`, and the merge window offers lists of 200,000 values. Each library makes the app's machine in one place: `CameraWorkflow.Machine.live()`, the `live()` machines of `BluetoothLink.Central` and `BluetoothLink.Device`, and `MergeSession.load`. [LiveConfigurationSessionTests](Tests/ApplePlatformDemoTests/LiveConfigurationSessionTests.swift) runs a whole session of each app on that machine, with every action the app sends, inside a time limit.

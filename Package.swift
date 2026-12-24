@@ -17,12 +17,8 @@ let package = Package(
         .library(name: "SwiftTLAMacros", targets: ["SwiftTLAMacros"]),
         .library(name: "SwiftTLATesting", targets: ["SwiftTLATesting"]),
         .library(name: "SwiftTLADeclarations", targets: ["SwiftTLADeclarations"]),
-        .library(name: "SwiftTLAStandardLibraries", targets: ["SwiftTLAStandardLibraries"]),
-        .library(name: "SwiftTLAPortChecker", targets: ["SwiftTLAPortChecker", "UpstreamParity"]),
         .library(name: "SwiftTLAModelExpansion", targets: ["SwiftTLAModelExpansion"]),
-        .library(name: "SwiftTLACompiler", targets: ["SwiftTLACompiler"]),
         .executable(name: "swifttla-export", targets: ["swifttla-export"]),
-        .plugin(name: "ExportTLA", targets: ["ExportTLA"]),
         .plugin(name: "SwiftTLAGate", targets: ["SwiftTLAGate"])
     ],
     dependencies: [
@@ -86,10 +82,6 @@ let package = Package(
             path: "Tests/GateTests", exclude: ["Models", "Exported", "Exported.expected", "Validation.expected", "WordTable"], swiftSettings: settings),
         // Writes the committed .tla and .cfg files; `--check` is what CI runs.
         .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel", crypto], swiftSettings: settings),
-        .plugin(name: "ExportTLA", capability: .command(
-            intent: .custom(verb: "export-tla", description: "Write each model's TLA+ module and configuration."),
-            permissions: [.writeToPackageDirectory(reason: "Writes the exported .tla and .cfg files.")]),
-            dependencies: ["swifttla-export"]),
         // Runs the gate on a whole target at each build; a thin wrapper around the same tool.
         .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"], path: "Plugins/Gate"),
         .target(name: "GateRecordFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
@@ -215,7 +207,7 @@ let package = Package(
 // The upstream example ports, their comparisons and their tests are built on request only:
 // set SWIFTTLA_UPSTREAM_EXAMPLES=1. The default build is the product and its own tests.
 let hasPorts = Context.environment["SWIFTTLA_UPSTREAM_EXAMPLES"] == "1"
-    && FileManager.default.fileExists(atPath: Context.packageDirectory + "/Examples/Package.swift")
+    && FileManager.default.fileExists(atPath: Context.packageDirectory + "/Examples/Sources/UpstreamPorts")
 if hasPorts {
     package.targets += [
         // The German protocol's shared types (@TLAShared), linked by UpstreamModelPlugin.
@@ -248,8 +240,12 @@ if hasPorts {
     ]
 }
 
-// An optimized build compiles SwiftTLATests as one unit, which needs more memory than a hosted runner has. The
-// release-mode port suites run none of its tests, so they set SWIFTTLA_PARITY_TESTS_ONLY=1.
+// An optimized build compiles each test target as one unit, and several at once need more memory than a hosted
+// runner has. The release-mode port suites run only SwiftTLAParityTests, so they set SWIFTTLA_PARITY_TESTS_ONLY=1
+// and build no other test target.
+if Context.environment["SWIFTTLA_PARITY_TESTS_ONLY"] == "1" {
+    package.targets.removeAll { $0.type == .test && $0.name != "SwiftTLAParityTests" }
+}
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests"),
    Context.environment["SWIFTTLA_PARITY_TESTS_ONLY"] != "1" {
     // Shared declarations in their own module, for the tests of models that name them.

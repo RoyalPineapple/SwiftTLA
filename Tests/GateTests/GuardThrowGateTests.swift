@@ -99,3 +99,97 @@ extension GuardThrowGateTests {
         #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
     }
 }
+
+/// What the review of the first version found (soundness/review-594/REPORT.md in the project files).
+extension GuardThrowGateTests {
+    private static func refused(_ source: String) -> String? {
+        let result = Gate.check(source: source, file: "Model.swift")
+        return result.models.isEmpty ? result.diagnostics.first?.message : nil
+    }
+
+    /// The generated machine treats only the method's own named error as a refusal; any other error would escape the
+    /// check and stop the actor where the TLA+ waits. So a guard that throws needs `throws(SomeError)`.
+    @Test(arguments: ["throws", "", "throws(Never)", "throws(any Error)"])
+    func aGuardThatThrowsNamesItsError(_ clause: String) {
+        #expect(Self.refused(Self.source("guard open else { throw .closed }", throwing: clause)) == Gate.namedError)
+    }
+
+    /// The shape the review found compiling: a plain-throws helper called from a process.
+    @Test func aPlainThrowsHelperIsRefused() {
+        let source = """
+            @TLAModel struct GuardRegion {
+                enum E: Error { case x }
+                private(set) var open = false
+                private(set) var done = false
+                private mutating func finish() throws { guard open else { throw E.x }; done = true }
+                @Process private mutating func reserve() async throws { try finish() }
+                @Action mutating func openUp() { open = true }
+            }
+            """
+        #expect(Self.refused(source) == Gate.namedError)
+    }
+
+    /// The thrown value is never part of the model, so it must not trap or change anything.
+    @Test(arguments: [
+        "guard open else { throw .eightySixed([Item.reuben][1]) }",
+        "guard open else { throw { onHand[item] = 0; return .closed }() }",
+        "guard open else { throw make(.closed) }",
+        "guard open else { throw .eightySixed(item.next) }",
+        "guard open else { throw OrderError.eightySixed(Item.allCases.first!) }",
+    ])
+    func theThrownValueIsACase(_ refusal: String) {
+        #expect(Self.refused(Self.source(refusal)) == Gate.plainReason)
+    }
+
+    @Test(arguments: [
+        "guard open else { throw .closed }",
+        "guard open else { throw OrderError.closed }",
+        "guard open else { throw .eightySixed(item) }",
+        "guard open else { throw OrderError.eightySixed(.reuben) }",
+    ])
+    func aCaseWithNamesIsAccepted(_ refusal: String) {
+        let message = Self.refused(Self.source(refusal))
+        #expect(message == nil || message != Gate.plainReason, "\(message ?? "")")
+    }
+
+    /// In a step body and in a process region, a guard that throws reads as `#when` does there.
+    @Test func aStepAndAProcessSayNoAsWhenDoes() throws {
+        func step(_ refusal: String, _ clause: String) -> String {
+            """
+            @TLAModel struct GuardStep {
+                enum E: Error { case notReady }
+                private(set) var count = 0
+                private(set) var open = false
+                @Step private mutating func go() \(clause) {
+                    \(refusal)
+                    count += 1
+                }
+                @Process private mutating func run() async throws { try await go() }
+                @Action mutating func openUp() { open = true }
+            }
+            """
+        }
+        let guarded = try GateTests.model(step("guard open else { throw .notReady }", "throws(E)")).exported()
+        let when = try GateTests.model(step("try #when(open)", "throws")).exported()
+        #expect(guarded.tla == when.tla)
+        #expect(guarded.configuration == when.configuration)
+
+        func region(_ refusal: String, _ clause: String) -> String {
+            """
+            @TLAModel struct GuardRegion {
+                enum E: Error { case x }
+                private(set) var open = false
+                private(set) var done = false
+                @Process private mutating func reserve() async \(clause) {
+                    \(refusal)
+                    done = true
+                }
+                @Action mutating func openUp() { open = true }
+            }
+            """
+        }
+        let guardedRegion = try GateTests.model(region("guard open else { throw .x }", "throws(E)")).exported()
+        let whenRegion = try GateTests.model(region("try #when(open)", "throws")).exported()
+        #expect(guardedRegion.tla == whenRegion.tla)
+    }
+}
