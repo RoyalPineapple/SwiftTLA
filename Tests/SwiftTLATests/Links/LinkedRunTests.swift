@@ -67,7 +67,8 @@ import Testing
                 }])
             }
             for actor in actors { actor.start() }
-            let answer = await settled(system)
+            let answer = await settled(system, showing:
+                (0..<3).map { shown("r\($0)", actors[$0]) } + (0..<3).map { shown("box \($0)", boxes[$0]) })
             guard case .success = answer else {
                 Issue.record("the relays did not settle cleanly: \(answer)")
                 return
@@ -109,7 +110,8 @@ import Testing
         filler.start()
         first.start()
         second.start()
-        let answer = await settled(system)
+        let answer = await settled(system, showing:
+            [shown("fill", filler), shown("a", first), shown("b", second), shown("a's box", firstBox), shown("b's box", secondBox)])
         guard case .success = answer else {
             Issue.record("the system did not settle cleanly, though the check has no step: \(answer)")
             return
@@ -141,7 +143,8 @@ import Testing
         await second.connect(inboxes: [secondBox], ports: [LinkPort(firstBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         first.start()
         second.start()
-        let answer = await settled(system)
+        let answer = await settled(system, showing:
+            [shown("a", first), shown("b", second), shown("a's box", firstBox), shown("b's box", secondBox)])
         guard case .failure(.stillRunning) = answer else {
             Issue.record("a rally that never goes quiet was not stopped: \(String(describing: answer))")
             return
@@ -167,7 +170,8 @@ import Testing
         await second.connect(inboxes: [secondBox], ports: [LinkPort(thirdBox) { _ in .ball }, LinkPort(unused) { _ in .ball }])
         await third.connect(inboxes: [thirdBox], ports: [LinkPort(secondBox) { _ in .ball }, LinkPort(firstBox) { _ in .ball }])
         first.start()
-        let answer = await settled(system)
+        let answer = await settled(system, showing:
+            [shown("a", first), shown("b", second), shown("c", third), shown("a's box", firstBox), shown("b's box", secondBox), shown("c's box", thirdBox)])
         guard case .failure(.stillRunning) = answer else {
             Issue.record("a rally that never goes quiet was not stopped by the budget: \(answer)")
             return
@@ -224,7 +228,8 @@ import Testing
             tail.start()
             middle.start()
             head.start()
-            let answer = await settled(system)
+            let answer = await settled(system, showing:
+                [shown("head", head), shown("middle", middle), shown("tail", tail), shown("middle's box", middleBox), shown("tail's box", tailBox)])
             guard case .success = answer else {
                 Issue.record("the chain did not settle cleanly: \(answer)")
                 return
@@ -250,7 +255,8 @@ import Testing
             tail.start()
             batch.start()
             lone.start()
-            let answer = await settled(system)
+            let answer = await settled(system, showing:
+                [shown("batch", batch), shown("lone", lone), shown("tail", tail), shown("tail's box", tailBox)])
             guard case .success = answer else {
                 Issue.record("the batch did not settle cleanly: \(answer)")
                 return
