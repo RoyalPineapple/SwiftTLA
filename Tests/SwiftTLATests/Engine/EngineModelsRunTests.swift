@@ -29,8 +29,6 @@ struct EngineModelsRunTests {
         "TarjanSplitter": "FairGroupSearch member (map step 7)",
         "GroupJudge": "FairGroupSearch member (map step 7)",
         "LevelCompletion": "parallel workers (map step 11)",
-        "CallRouting": "composition fixture; moves to the tests (map step 1)",
-        "CallSlot": "composition fixture; moves to the tests (map step 1)",
     ]
 
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

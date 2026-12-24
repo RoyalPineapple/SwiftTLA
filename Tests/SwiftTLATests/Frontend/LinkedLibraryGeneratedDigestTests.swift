@@ -81,7 +81,7 @@ struct LinkedLibraryGeneratedDigestTests {
     }
 
     private static func callSlot() throws -> StructDeclSyntax {
-        let file = packageRoot().appendingPathComponent("Sources/EngineModels/CallSlot.swift")
+        let file = packageRoot().appendingPathComponent("Tests/SwiftTLATests/Engine/CallSlotFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         return try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "CallSlot" })
