@@ -244,7 +244,8 @@ extension SwiftEmitter {
         // loaded from a machine, and a turn taken on the struct moves it. The holder's machine for the member is only a
         // template, so its own position can be stale.
         let authoredTurn = try authoredTurnSource()
-        let moved = !authoredTurn.isEmpty || (authoredProcesses.count == 1 && locatesPosition) ? counter(of: 0)?.id : nil
+        // Only a process whose every place is one case of its `Position` can be stored from it (`_authoredLocation`).
+        let moved = locatesPosition && (!authoredTurn.isEmpty || heldStored() != nil) ? counter(of: 0)?.id : nil
         let stored = hidden.map { field in
             ", \(variable(field.id)): " + (field.id == slot?.id ? "[]"
                 : field.id == moved ? "Self._authoredLocation(_model._swiftTLAPosition)" : "_execution.\(variable(field.id))")
