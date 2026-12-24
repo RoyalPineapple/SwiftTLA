@@ -1882,6 +1882,56 @@ struct FairGroupSearch {
     }
 
     @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self)
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
+    }
+
+    // Its members are owned: they live inside it, and it declares no link.
+    @_documentation(visibility: internal)
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
+        _said
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLARefusesInOutputs: SwiftTLA.TLAValue.BooleanLiteralType {
         GroupJudge._swiftTLARefusesInOutputs || TarjanSplitter._swiftTLARefusesInOutputs
     }
@@ -1911,7 +1961,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("7134b17bcab31ea101797b2cf7ce84fbd61e704d2797e14e55ca50c4651e1706", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("1fef9be0d26ad2cc475ea0778668f76561f548b46c600283fb6b28c94516c1cf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1956,7 +2006,7 @@ extension FairGroupSearch.State: SwiftTLA._AuthoredModelState {
 extension FairGroupSearch: SwiftTLA.SystemMemberModel {
 }
 
-extension FairGroupSearch: SwiftTLA._LinkedModel {
+extension FairGroupSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension FairGroupSearch {

@@ -1516,6 +1516,54 @@ struct CallRouting {
     }
 
     @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self)
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_input)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
+    }
+
+    // Its members are owned: they live inside it, and it declares no link.
+    @_documentation(visibility: internal)
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLARefusesInOutputs: SwiftTLA.TLAValue.BooleanLiteralType {
         CallSlot._swiftTLARefusesInOutputs
     }
@@ -1540,7 +1588,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("3a0e9aa0d80ffa444969d021e3ebfd3b08bbc4da1dc328730724c9f62542e15a", _build, [CallSlot.self, CallSlot.self])
+        return ("b588554baa0cc47c191196338c1714d4937389eb11afa41b48f0d0ab79ca402e", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1582,7 +1630,7 @@ extension CallRouting.State: SwiftTLA._AuthoredModelState {
 extension CallRouting: SwiftTLA.SystemMemberModel {
 }
 
-extension CallRouting: SwiftTLA._LinkedModel {
+extension CallRouting: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension CallRouting {
