@@ -169,7 +169,7 @@ struct ProcessMemberModelTests {
     }
 
     /// A holder's own process takes named steps beside an owned member it leaves alone. The hand count: the desk ticks
-    /// twice and the worker waits for a job that never comes, (0) -tick-> (1) -tick-> (2, finished): 3 states, 2 steps.
+    /// twice and nothing calls the lamp, (0) -tick-> (1) -tock-> (2, finished): 3 states, 2 steps.
     @Test("A holder's own process takes its @Step turns beside an owned member")
     func holderTakesItsOwnSteps() throws {
         guard let tally = try graph(TallyDesk.Interleaving.makeMachine()) else { return }

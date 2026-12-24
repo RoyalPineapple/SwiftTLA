@@ -124,19 +124,3 @@ struct NestedOffice {
 
     @Invariant var finishedOnlyWhenDone: Bool { desk.worker.position != .finished || desk.worker.done == 1 }
 }
-
-/// A holder whose own process takes two named steps and leaves its owned worker alone.
-@TLAModel
-struct TallyDesk {
-    @Owned private(set) var worker = Worker()
-    private(set) var ticks = 0
-
-    @Process private static func run() async throws {
-        try await tick()
-        try await tick()
-    }
-
-    @Step private mutating func tick() {
-        ticks += 1
-    }
-}
