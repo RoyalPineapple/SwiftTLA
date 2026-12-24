@@ -225,10 +225,12 @@ package struct TLCProcessRequest: Equatable, Sendable {
   ) -> [String] {
     let stringEncodingOptions = bundle.usesFormalStringEncoding
       ? ["-Dswifttla.tlc.string-encoding=utf8-v1"] : []
-    // Int64 division in the export is long division, one TLC call per quotient bit. Evaluating Int.min / 1 nests
-    // about 64 of them and takes about 1.5 MB of Java stack, past the JVM's 1 MB default.
     let integerEncodingOptions = bundle.usesConfiguredInt64
-      ? ["-Xss16m", "-Dswifttla.tlc.integer-encoding=int64-v1"] : []
+      ? ["-Dswifttla.tlc.integer-encoding=int64-v1"] : []
+    // Exported Int64 division is long division, one TLC call per quotient bit. Evaluating Int.min / 1 nests about
+    // 64 of them and takes about 1.5 MB of Java stack, past the JVM's 1 MB default. A probe module that extends an
+    // exported model divides the same way, so every run gets the larger stack.
+    let stackOptions = ["-Xss16m"]
     let graphOptions = invocation == .finiteGraph ? [
       "-Dswifttla.tlc.graph.path=\(graphEvents.path)",
       "-Dswifttla.tlc.graph.run-id=\(runID.uuidString.lowercased())",
@@ -242,6 +244,7 @@ package struct TLCProcessRequest: Equatable, Sendable {
     let mainClass = evaluationOutput == nil
       ? "tlc2.TLC" : "org.swifttla.conformance.TLCEvaluationOutput"
     let argumentGroups: [[String]] = [
+      stackOptions,
       stringEncodingOptions,
       integerEncodingOptions,
       graphOptions,
