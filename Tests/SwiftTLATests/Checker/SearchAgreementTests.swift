@@ -12,28 +12,39 @@ struct SearchAgreementTests {
         func hash(into hasher: inout Hasher) { hasher.combine(0) }
     }
 
-    @Test("Colliding caller identities preserve the path to the first invariant failure")
+    @Test("Exact comparison keeps colliding caller identities apart; fingerprints merge them")
     func constantHashIdentity() throws {
         typealias Machine = HashCollisionCounter.Machine
         let start = try Machine.makeMachine()
-        var values: [Int] = []
-        var failure: Int?
-        let result = try MachineValidator.run(
-            initialMachines: [start, start], maximumStates: 3,
-            checking: .init(properties: [.BelowTwo], checkDeadlock: false, stateComparison: .fingerprint64),
-            stopOnViolation: true, identity: { CollidingIdentity(value: $0.state.value) }
-        ) { event in
-            switch event {
-            case .state(_, let snapshot, _, _, _): values.append(snapshot.state.value)
-            case .invariantFailure(.BelowTwo, let snapshot, _, _): failure = snapshot.state.value
-            default: break
+        func search(_ comparison: NativeStateComparison)
+            throws -> (MachineValidationSummary<Machine.Property>, values: [Int], failure: Int?) {
+            var values: [Int] = []
+            var failure: Int?
+            let result = try MachineValidator.run(
+                initialMachines: [start, start], maximumStates: 3,
+                checking: .init(properties: [.BelowTwo], checkDeadlock: false, stateComparison: comparison),
+                stopOnViolation: true, identity: { CollidingIdentity(value: $0.state.value) }
+            ) { event in
+                switch event {
+                case .state(_, let snapshot, _, _, _): values.append(snapshot.state.value)
+                case .invariantFailure(.BelowTwo, let snapshot, _, _): failure = snapshot.state.value
+                default: break
+                }
             }
+            return (result, values, failure)
         }
-        #expect(result.searchIdentity == .view)
-        #expect(result.stateComparison == .exact)
-        #expect(values == [0, 1])
-        #expect(failure == 2)
-        #expect(result.violatedInvariants == [.BelowTwo])
+        let exact = try search(.exact)
+        #expect(exact.0.searchIdentity == .view)
+        #expect(exact.0.stateComparison == .exact)
+        #expect(exact.values == [0, 1])
+        #expect(exact.failure == 2)
+        #expect(exact.0.violatedInvariants == [.BelowTwo])
+
+        // Every identity shares one fingerprint, so the search keeps only the start. The summary says it used fingerprints.
+        let fingerprint = try search(.fingerprint64)
+        #expect(fingerprint.0.searchIdentity == .view)
+        #expect(fingerprint.0.stateComparison == .fingerprint64)
+        #expect(fingerprint.values == [0])
     }
 
     @Test("The retained graph has exactly the states and edges the search reports")
@@ -202,7 +213,7 @@ struct SearchAgreementTests {
             let scope = report.description.split(separator: "\n").dropFirst().prefix(4).map(String.init)
             #expect(scope == [
                 "Search identity · VIEW",
-                "State comparison · exact equality",
+                "State comparison · 64-bit fingerprints",
                 "Different complete snapshots may share this identity. Checks are scoped to retained representatives.",
                 "Invariants and reachability also check applicable constraint boundaries.",
             ])

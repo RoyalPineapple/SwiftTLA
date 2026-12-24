@@ -17,7 +17,9 @@ struct NativeReportCommandTests {
         #expect(hashed.contains("historyBelowTwo  UNDETERMINED · state limit"))
         let view = try report("diagnostic-report-history-byphase", limit: 3, comparison: "fingerprint64")
         #expect(view.contains("Search identity · VIEW\n"))
-        #expect(view.contains("State comparison · exact equality\n"))
+        #expect(view.contains("State comparison · 64-bit fingerprints\n"))
+        let exactView = try report("diagnostic-report-history-byphase", limit: 3, comparison: "exact")
+        #expect(exactView.contains("State comparison · exact equality\n"))
     }
 
     @Test("Invalid comparison options cannot silently select the default search")
@@ -51,7 +53,7 @@ struct NativeReportCommandTests {
         #expect(hashed.report.properties == exact.report.properties)
         #expect(projected.report.states == 2)
         #expect(nativeComparisonDescription(exact.report) == "identity=full-snapshot comparison=exact")
-        #expect(nativeComparisonDescription(projected.report) == "identity=view comparison=exact")
+        #expect(nativeComparisonDescription(projected.report).hasPrefix("identity=view comparison=fingerprint64"))
         let description = nativeComparisonDescription(hashed.report)
         #expect(description.contains("identity=full-snapshot comparison=fingerprint64"))
         #expect(description.contains("sample=3 retained identities, assuming uniform independent 64-bit hashes"))
@@ -64,11 +66,12 @@ struct NativeReportCommandTests {
         try expectReportedSearch(scenario, override: .fingerprint64, identity: .fullSnapshot, comparison: .fingerprint64)
     }
 
-    @Test("The retained VIEW search reports exact equality after a fingerprint request")
+    @Test("The retained VIEW search uses fingerprints unless exact equality is requested")
     func viewComparisonPolicy() throws {
         let scenario = CheckRequest<ReportCommandHistory.Machine>(
             "view", checking: [.historyBelowTwo], deadlock: nil, view: "phaseKey")
-        try expectReportedSearch(scenario, override: .fingerprint64, identity: .view, comparison: .exact)
+        try expectReportedSearch(scenario, override: .fingerprint64, identity: .view, comparison: .fingerprint64)
+        try expectReportedSearch(scenario, override: .exact, identity: .view, comparison: .exact)
     }
 
     private func expectReportedSearch(_ scenario: some ModelValidationScenario, override: NativeStateComparison? = nil,
