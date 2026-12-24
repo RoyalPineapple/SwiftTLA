@@ -841,9 +841,11 @@ public enum MachineValidator {
             return result
         }
 
-        /// The fingerprint is the hash the seen table uses for the same identity.
+        /// The fingerprint is the hash the seen table uses for the same identity. A search that keeps a representative
+        /// per fingerprint detects every seen-table collision, so it keeps excluded states whole too: a collision here
+        /// would skip an inspection with nothing to notice it.
         func firstExclusionInspection(_ identity: Identity) -> Bool {
-            stateComparison == .fingerprint64
+            stateComparison == .fingerprint64 && !comparesRepresentatives
                 ? inspectedExclusionFingerprints.insert(identity.hashValue).inserted
                 : inspectedExclusions.insert(identity).inserted
         }

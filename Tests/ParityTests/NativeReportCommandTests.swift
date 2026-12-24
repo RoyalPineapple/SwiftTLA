@@ -69,9 +69,9 @@ struct NativeReportCommandTests {
         var report = measured.report
         #expect(report.excludedFingerprints == nil)
         report.excludedFingerprints = 4
-        // Three seen pairs and six excluded pairs: 9 / 2^64.
+        // Every pair of the 3 seen and 4 excluded fingerprints: 21 / 2^64.
         let description = nativeComparisonDescription(report)
-        #expect(description.contains("fingerprint-collision-estimate=4.9e-19 "))
+        #expect(description.contains("fingerprint-collision-estimate=1.1e-18 "))
         #expect(description.contains("sample=3 retained identities and 4 excluded-state fingerprints"))
     }
 
