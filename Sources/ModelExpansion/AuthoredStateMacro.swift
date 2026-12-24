@@ -218,7 +218,7 @@ extension FormalNameExpansion {
         }
         // A case of an enum with no raw type names its TLC model value.
         if let element = declaration.as(EnumCaseDeclSyntax.self), let owner = context.lexicalContext.first?.as(EnumDeclSyntax.self),
-           SourceDeclarationTypes.isModelValueEnum(SourceDeclarationTypes.inheritedTypeNames(in: owner.inheritanceClause)) {
+           SourceDeclarationTypes.isModelValueEnum(SourceDeclarationTypes.inheritedTypeNames(of: owner)) {
             guard element.elements.count == 1, element.elements.first?.parameterClause == nil else {
                 throw SourceParseDiagnostic(message: "Put @TLAName on a case declaration that names one case.", source: node.trimmedDescription)
             }

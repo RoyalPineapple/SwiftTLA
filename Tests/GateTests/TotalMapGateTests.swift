@@ -126,7 +126,7 @@ struct TotalMapGateTests {
             """
         let result = Gate.check(source: source, file: "M.swift")
         let error = try #require(result.diagnostics.first)
-        #expect(error.message.contains("CaseIterable"))
+        #expect(error.message.contains("an enum without payloads"))
         #expect(String(decoding: Array(source.utf8)[error.span.utf8], as: UTF8.self) == "TotalMap(repeating: false)")
     }
 }

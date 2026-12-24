@@ -81,7 +81,9 @@ package enum MacroExpansionHost {
     package static let macros: [String: MacroSpec] = [
         "TLAModel": MacroSpec(type: ModelMacro.self, conformances: modelConformances),
         "_TLAActionPayloads": MacroSpec(type: ModelMacro.self),
-        "_TLAFiniteEnum": MacroSpec(type: FiniteEnumMacro.self, conformances: ["FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum"]),
+        "_TLAFiniteEnum": MacroSpec(type: FiniteEnumMacro.self, conformances: [
+            "CaseIterable", "FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum"
+        ]),
         "_TLAValueEnum": MacroSpec(type: ValueEnumMacro.self),
         "_TLARecordValue": MacroSpec(type: RecordValueMacro.self, conformances: ["_GeneratedRecordValue"]),
         "_TLAVariantValue": MacroSpec(type: VariantValueMacro.self, conformances: ["TLAValueType"]),
@@ -119,7 +121,7 @@ package enum MacroExpansionHost {
         "anyOf": MacroSpec(type: AnyOfMacro.self),
         "choose": MacroSpec(type: ChooseMacro.self),
         "TLAShared": MacroSpec(type: SharedTypeMacro.self, conformances: [
-            "TLALinked", "FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum", "_GeneratedRecordValue"
+            "TLALinked", "CaseIterable", "FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum", "_GeneratedRecordValue"
         ]),
         "TLALibrary": MacroSpec(type: LibraryMacro.self, conformances: ["TLALinked"])
     ]

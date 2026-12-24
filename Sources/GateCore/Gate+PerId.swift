@@ -107,6 +107,6 @@ extension Gate {
         package static let fixedForm = "The ids of this claim must be the same in every state: return `TotalMap<Customer, Bool>` and "
             + "write `TotalMap { customer in condition }`, or `TotalMap(keys: customers) { ... }` for ids from a setting or a "
             + "constant. For ids read from state, use `@Eventually` and return `[Customer: Bool]`."
-        package static let finiteKeys = "Ids read from state need a key type with finitely many values: Bool or a `CaseIterable` enum."
+        package static let finiteKeys = "Ids read from state need a key type with finitely many values: Bool or an enum without payloads."
     }
 }

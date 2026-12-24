@@ -238,7 +238,7 @@ struct LinkedMemberTests {
             ("main.swift", "")], run: false)
         #expect(result.status != 0, "\(result.output)")
         #expect(result.output.contains("Holder.swift:7:")
-            && result.output.contains("If HeldChime is a model, a property that holds it is a member: mark it @Owned or @Linked"),
+            && result.output.contains("If `HeldChime` is a model, mark the property that holds it @Owned or @Linked"),
             "\(result.output)")
     }
 }
