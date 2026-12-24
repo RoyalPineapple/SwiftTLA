@@ -153,6 +153,7 @@ private let models: [PortModel] = [
     .init(id: "voucher-transfer", file: "byihive/VoucherTransfer.swift", checks: { [VoucherTransferChecks.published, VoucherTransferChecks.singleVoucher] }),
     .init(id: "barriers", file: "barriers/Barriers.swift", checks: { [BarriersChecks.twoProcesses, BarriersChecks.published] }),
     .init(id: "scheduling-allocator", file: "allocator/SchedulingAllocator.swift", checks: { try SchedulingAllocatorChecks.scenarios }),
+    .init(id: "allocator-implementation", file: "allocator/AllocatorImplementation.swift", checks: { try [AllocatorImplementationChecks.upstream] }),
     .init(id: "voucher-life-cycle", file: "byihive/VoucherLifeCycle.swift", checks: { VoucherLifeCycleChecks.scenarios }),
     .init(id: "btree-kvstore", file: "btree/KeyValueStore.swift", checks: { [KeyValueStoreChecks.published, KeyValueStoreChecks.singleKey] }),
     .init(id: "turing-paxos-consensus", file: "PaxosHowToWinATuringAward/TuringConsensus.swift", checks: { TuringConsensusChecks.scenarios }),
