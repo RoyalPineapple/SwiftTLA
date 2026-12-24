@@ -28,4 +28,4 @@
 
 /// Whether a system that has taken `taken` steps since it was last quiet may take another
 /// (`SystemScheduling.continuesRun`).
-@usableFromInline func linkContinues(taken: Int) -> Bool { SystemScheduling.continuesRun(taken: taken) }
+@usableFromInline func linkContinues(taken: Int) -> Bool { SystemScheduling.continuesRun(taken: taken, guarded: true) }

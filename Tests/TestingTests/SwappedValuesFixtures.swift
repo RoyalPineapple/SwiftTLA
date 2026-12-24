@@ -196,3 +196,48 @@ struct SwapShortRackTill {
     /// Names the BLT, so it keeps the BLT in place and gets a search of its own, after the two claims above.
     @Invariant var noBLTCooked: Bool { !window.contains { sandwich in sandwich.item == .blt } }
 }
+
+/// Picks the least member, so swapping `a` and `b` changes the pick: the owner the pick names is a violation only for
+/// one of them. From the soundness review of #choose over maps (ChooseSymEnum).
+@TLAModel
+struct SwapLeastMemberTill {
+    enum Member: CaseIterable { case b, a }
+    private static let members = Set<Member>([.a, .b])
+    @Symmetry var memberSymmetry: Set<Member> { Set(Member.allCases) }
+    private(set) var owner: Member = #anyOf(Member.allCases)
+    private(set) var started = false
+    private(set) var pick: Set<Member> = []
+
+    @Action mutating func choose() throws {
+        try #when(!started)
+        started = true
+        pick = [#choose(from: Self.members) { _ in true }]
+    }
+
+    @Invariant var ownerPicked: Bool { !started || pick.contains(owner) }
+}
+
+/// The same with the least map: the pick leaves out one owner, and only that owner's state is a violation
+/// (ChooseSymB in the review).
+@TLAModel
+struct SwapLeastMapTill {
+    enum Member: CaseIterable { case b, a }
+    private static let members = Set<Member>([.a, .b])
+    private static let flags = Set<Bool>([false, true])
+    @Symmetry var memberSymmetry: Set<Member> { Set(Member.allCases) }
+    private(set) var owner: Member = #anyOf(Member.allCases)
+    private(set) var started = false
+    private(set) var pick: TotalMap<Member, Bool> = TotalMap(repeating: false)
+
+    private var least: TotalMap<Member, Bool> {
+        #choose(from: TotalMap<Member, Bool>.all(from: Self.members, to: Self.flags)) { m in Self.members.contains { m[$0] } }
+    }
+
+    @Action mutating func choose() throws {
+        try #when(!started)
+        started = true
+        pick = least
+    }
+
+    @Invariant var ownerLeftOut: Bool { !started || !pick[owner] }
+}

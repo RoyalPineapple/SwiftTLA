@@ -205,6 +205,39 @@ struct ProcessMemberModelTests {
         }
     }
 
+    /// The own part's model runs these actions' bodies on the whole struct, and the gate's rule that a step says no
+    /// before it changes anything is checked by the macro: a call on a member changes the model.
+    @Test("A holder's action that says no after calling a member is refused at the #when", arguments: [
+        ("LateWhen", "@Action mutating func press() throws { lamp.toggle(); try #when(ticks == 0) }", "`try #when` comes before"),
+        ("LateChoice", "@Action mutating func press() throws { lamp.toggle(); ticks = try #oneOf(0...1) }", "Choose with `#oneOf`"),
+        ("LateInArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle(); try #when(ticks == 0) } }",
+         "`try #when` comes before"),
+        ("AfterArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle() }; try #when(ticks == 0) }",
+         "`try #when` comes before")
+    ])
+    func lateRefusalIsRefused(name: String, action: String, message: String) {
+        let source = """
+            @TLAModel
+            struct Lamp {
+                private(set) var on = false
+                @Action mutating func toggle() { on = !on }
+            }
+
+            @TLAModel
+            struct \(name) {
+                @Owned private(set) var lamp = Lamp()
+                private(set) var ticks = 0
+                \(action)
+            }
+            """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: name)
+            Issue.record("\(name) compiled")
+        } catch {
+            #expect(String(describing: error).contains(message), "\(error)")
+        }
+    }
+
     /// The own part's process runs on a machine without the members or their doors, so a step that sends through a
     /// linked member's door used to be left out of it, and the generated code did not compile. It is refused at the step.
     @Test("A holder's process step that sends to a linked member is refused at the step")
