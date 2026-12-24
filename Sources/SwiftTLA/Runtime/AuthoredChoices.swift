@@ -74,13 +74,13 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
 @inlinable
 public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result? {
     if ChoiceScript.current != nil { return try step() }
-    guard let picker = ChoicePicker.picking else { return nil }
+    guard let picker = ChoicePicker.current else { return nil }
     let script = ChoiceScript(picker: picker)
     return try ChoiceScript.$current.withValue(script) {
         while true {
             do {
                 // A step the author's method takes inside this one, such as a member's, is not the application's.
-                return try ChoicePicker.$current.withValue(ChoicePicker.never) { try step() }
+                return try ChoicePicker.$current.withValue(nil) { try step() }
             } catch let refusal as Refused {
                 RefusalReasons.note(refusal.reason)
                 guard script.advance() else { throw refusal }
