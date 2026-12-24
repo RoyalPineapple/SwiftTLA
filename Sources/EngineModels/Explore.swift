@@ -4,9 +4,14 @@ import SwiftTLAMacros
 /// Which states can the author's model reach, and does any of them break a safety claim?
 ///
 /// Out loud: ask for the initial states and review each one as it arrives. Then take the states in the order they
-/// were found. For each one, ask for its successors and review each of them. A new state that passes is admitted and
-/// waits its turn; every kept move is written into the graph. A state with nowhere to go is a deadlock. Exploring ends
-/// at the first violation, goal, deadlock or full budget, or when every admitted state has been expanded.
+/// were found. For each one, ask for its successors and review each of them. A new state is admitted and waits its
+/// turn; every kept move is written into the graph. Exploring goes on past what it finds, so that every claim is
+/// decided: the first arrival to break each invariant, and the first state the model stops in. It ends when every
+/// admitted state has been expanded, or at the full budget.
+///
+/// It also notes what a check that ends at its first finding would report, the lead: the first finding, unless a stop
+/// came first, or, when the check asks for the shorter finding, a stop with no move at a later source of the same
+/// level, which is one move shorter.
 ///
 /// `ExplorationControl` keeps the order and the budget. `ArrivalReview` decides what happens to each arrival, and asks
 /// its questions through this model. The outer edge runs the author's model and keeps the seen table; it decides
@@ -17,19 +22,15 @@ struct Explore {
         /// Questions for the outer edge.
         case initialStates
         case expand(state: StateID)
-        /// Whether the author's model stops at `state`, asked only while a violation waits for a shorter stop.
-        case checkStop(state: StateID)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         /// What happened to the arrival. A new state takes the next number.
         case admitted(state: StateID)
         case retained, skipped
-        /// The end of exploring, with the graph explored so far.
-        /// A broken claim or a goal is at an arrival from `from`, which is state zero for an initial arrival.
-        case explored(graph: StateGraph)
-        case broken(from: Int, graph: StateGraph)
-        case goal(from: Int, graph: StateGraph)
-        case deadlock(at: StateID, graph: StateGraph)
-        case stateLimit(graph: StateGraph)
+        /// The arrival is finding `number`: it is the first to break some invariant.
+        case found(number: Int)
+        /// The end of exploring, with the graph and what was found: after every state, or at the budget.
+        case explored(graph: StateGraph, findings: Findings)
+        case stateLimit(graph: StateGraph, findings: Findings)
         case noInitialStates
     }
 
@@ -37,16 +38,15 @@ struct Explore {
         case idle, admitting, expanding, done
     }
 
-    /// The most states the check admits, how many goals the author's model has, whether a view decides which
-    /// states are the same, how many fields a global freeze watches, whether a stop later in the level of a
-    /// violation is reported instead of it, and whether a violation or a goal ends it.
+    /// The most states the check admits, how many goals and invariants the author's model has, whether a view
+    /// decides which states are the same, how many fields a global freeze watches, and whether a stop later in the
+    /// level of the first finding leads instead of it.
     let budget: Int
     let goals: Int
+    let invariants: Int
     let usesView: Bool
     let frozenFields: Int
     let shorterStops: Bool
-    let stopOnViolation: Bool
-    let stopOnReachability: Bool
 
     @Owned private(set) var exploration: ExplorationControl
     @Owned private(set) var arrival: ArrivalReview
@@ -62,20 +62,26 @@ struct Explore {
     private(set) var firstHits: [Int] = []
     /// Some move from the source being expanded was not frozen.
     private(set) var unfrozenMove = false
-    /// The source whose arrival broke a claim, while the rest of its level is checked for a stop.
-    private(set) var violationFrom: Int = 0
+    /// The source being expanded has had an arrival.
+    private(set) var moved = false
+    /// What was found so far, as `Findings` says. `window`: the last source of the first finding's level, while a
+    /// stop there could lead instead of it; zero otherwise. `stopLeads`: the first stop came before any finding.
+    private(set) var sources: [Int] = []
+    private(set) var firstBreaks: [Int] = []
+    private(set) var stop = 0
+    private(set) var stopLeads = false
+    private(set) var shorterStop = 0
+    private(set) var window = 0
 
-    init(budget: Int, goals: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool, stopOnViolation: Bool,
-         stopOnReachability: Bool) {
+    init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool) {
         self.budget = budget
         self.goals = goals
+        self.invariants = invariants
         self.usesView = usesView
         self.frozenFields = frozenFields
         self.shorterStops = shorterStops
-        self.stopOnViolation = stopOnViolation
-        self.stopOnReachability = stopOnReachability
         exploration = ExplorationControl(budget: budget)
-        arrival = ArrivalReview(usesView: usesView, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
+        arrival = ArrivalReview(usesView: usesView, stopOnViolation: false, stopOnReachability: false)
     }
 
     @Action mutating func start() throws {
@@ -97,6 +103,7 @@ struct Explore {
         let level = exploration.level + 1
         let frozen = successor && !FreezeRules.permits(firstHits: hits, changed: changed.members, level: level)
         try arrival.arrive(frozen: frozen, permitted: permitted)
+        moved = successor
         if successor && !frozen {
             firstHits = FreezeRules.recordedHits(firstHits: hits, containsGoal: containsGoal.members, level: level)
             unfrozenMove = true
@@ -132,8 +139,35 @@ struct Explore {
         GoalSet(members: (0..<goals).map { goal in goal < reached.members.count && reached.members[goal] })
     }
 
-    @Action mutating func safety(@In([false, true]) violation: Bool) throws {
-        try arrival.safety(violation: violation)
+    /// The invariants the arrival breaks. The first arrival to break an invariant is a finding.
+    @Action mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
+        try #when(broken.members.count == invariants)
+        try arrival.safety(violation: broken.members.contains(true))
+        if breaksNew(broken) {
+            sources.append(source)
+            firstBreaks = (0..<invariants).map { claim in
+                firstBreak(claim) != 0 || !broken.members[claim] ? firstBreak(claim) : sources.count
+            }
+            if sources.count == 1 && shorterStops && phase == .expanding {
+                window = exploration.layerEnd
+            }
+            outputs.found(number: sources.count)
+        }
+    }
+
+    /// Some invariant in `broken` is broken for the first time.
+    func breaksNew(_ broken: InvariantSet) -> Bool {
+        (0..<invariants).contains { claim in broken.members[claim] && firstBreak(claim) == 0 }
+    }
+
+    /// The finding that first broke invariant `claim` (from zero), or zero.
+    func firstBreak(_ claim: Int) -> Int { claim < firstBreaks.count ? firstBreaks[claim] : 0 }
+
+    /// What was found so far.
+    var findings: Findings {
+        Findings(sources: sources, firstBreaks: (0..<invariants).map { claim in firstBreak(claim) }, stop: stop,
+                 lead: stopLeads || shorterStop != 0 ? 0 : (sources.isEmpty ? 0 : 1),
+                 leadStop: stopLeads ? stop : shorterStop)
     }
 
     /// Every initial state has arrived.
@@ -152,43 +186,22 @@ struct Explore {
 
     /// Every successor of the state being expanded has arrived. Whether the author's model is stopped there, a
     /// deadlock, depends on whether it has a move: `stoppedWithMoves` is the answer if some move was not frozen, and
-    /// `stoppedWithout` if none was.
+    /// `stoppedWithout` if none was. A stop with no move at all, later in the first finding's level, leads instead
+    /// of the finding.
     @Action mutating func expanded(@In([false, true]) stoppedWithMoves: Bool,
                                    @In([false, true]) stoppedWithout: Bool) throws {
         try #when(phase == .expanding && exploration.visiting && arrival.phase == .idle)
-        if unfrozenMove ? stoppedWithMoves : stoppedWithout {
-            exploration.successorViolation()
-            phase = .done
-            outputs.deadlock(at: StateID(number: exploration.head), graph: graph)
-        } else {
-            exploration.finishSource()
-            offsets.append(targets.count)
-            expandNext()
+        let stops = unfrozenMove ? stoppedWithMoves : stoppedWithout
+        if stops && stop == 0 {
+            stop = exploration.head
+            stopLeads = sources.isEmpty
         }
-    }
-
-    /// Whether the author's model stops at the source asked about while a violation waits. A stop is the shorter
-    /// finding; without one the next source of the level is asked, and at the level's end the violation stands.
-    @Action mutating func stop(@In([false, true]) found: Bool) throws {
-        try #when(phase == .expanding && exploration.violationHeld && exploration.visiting)
-        if found {
-            exploration.successorViolation()
-            phase = .done
-            outputs.deadlock(at: StateID(number: exploration.head), graph: graph)
-        } else {
-            exploration.noStop()
-            checkNextStop()
+        if stops && !moved && stoppedWithout && shorterStop == 0 && exploration.head <= window {
+            shorterStop = exploration.head
         }
-    }
-
-    /// While a violation waits: the source to check for a stop, or the violation once none remains.
-    private mutating func checkNextStop() {
-        if exploration.phase == .done {
-            phase = .done
-            outputs.broken(from: violationFrom, graph: graph)
-        } else {
-            outputs.checkStop(state: StateID(number: exploration.head))
-        }
+        exploration.finishSource()
+        offsets.append(targets.count)
+        expandNext()
     }
 
     /// The graph so far. States not yet expanded have no moves.
@@ -205,11 +218,12 @@ struct Explore {
         if exploration.head < exploration.layerEnd {
             exploration.takeSource()
             unfrozenMove = false
+            moved = false
             outputs.expand(state: StateID(number: exploration.head))
         } else {
             exploration.exhaust()
             phase = .done
-            outputs.explored(graph: graph)
+            outputs.explored(graph: graph, findings: findings)
         }
     }
 
@@ -234,30 +248,16 @@ struct Explore {
             if !ExplorationControl.hasRoom(discovered: exploration.discovered, budget: budget) {
                 if initialArrival { exploration.initialOverBudget() } else { exploration.successorOverBudget() }
                 phase = .done
-                outputs.stateLimit(graph: graph)
+                outputs.stateLimit(graph: graph, findings: findings)
             } else {
                 if initialArrival { exploration.admitInitial() } else { exploration.discoverSuccessor() }
                 let admitted = exploration.discovered
                 if initialArrival { initial.append(admitted) } else { targets.append(admitted) }
                 outputs.admitted(state: StateID(number: admitted))
             }
-        case .violation:
-            if initialArrival {
-                exploration.initialViolation()
-            } else {
-                let from = source
-                exploration.arrivalViolation(lookForShorterStop: shorterStops)
-                if exploration.violationHeld {
-                    violationFrom = from
-                    return checkNextStop()
-                }
-            }
-            phase = .done
-            outputs.broken(from: source, graph: graph)
-        case .goal:
-            if initialArrival { exploration.initialReachability() } else { exploration.successorReachability() }
-            phase = .done
-            outputs.goal(from: source, graph: graph)
+        case .violation, .goal:
+            // Never: the arrival review is told to keep going, so its answer is always where the arrival goes.
+            break
         }
     }
 

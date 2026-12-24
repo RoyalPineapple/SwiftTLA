@@ -47,8 +47,9 @@ struct ClaimTable: Equatable, CustomStringConvertible {
     }
 }
 
+/// The claim's own name: display labels can be shared by several claims.
 private func name<Machine: StateMachine>(_ property: Machine.Property, of _: Machine.Type) -> String {
-    Machine.propertyDisplayNames[property] ?? String(describing: property)
+    String(describing: property)
 }
 
 /// Today's full report, claim by claim.
@@ -95,19 +96,13 @@ func composedTable<Machine: StateMachine>(_ machines: [Machine], checking: Model
                               checkDeadlock: checking.checkDeadlock, identify: identify, freeze: checking.globalFreeze,
                               fairness: fairness)
     let invariants = Set(Machine.invariantProperties)
-    let violated = Set(run.violated.map { name($0, of: Machine.self) })
+    let violated = Set(run.broken.map { name($0, of: Machine.self) })
+    let searchedAll = run.goals?.searchedAll ?? false
     var table = ClaimTable(confirms: run.confirms)
-    var invariantVerdict: (String) -> String = { _ in "undecided" }
-    var deadlock = "undecided"
-    switch run.verdict {
-    case "holds":
-        invariantVerdict = { _ in "held" }
-        deadlock = "absent"
-        (table.states, table.edges) = (run.stored.count, run.edges)
-    case "broken": invariantVerdict = { violated.contains($0) ? "violated" : "undecided" }
-    case "deadlock": deadlock = "present"
-    default: break
-    }
+    // Exploring goes on past what it finds: an invariant no finding broke held if every state was explored.
+    let invariantVerdict: (String) -> String = { violated.contains($0) ? "violated" : searchedAll ? "held" : "undecided" }
+    let deadlock = (run.findings?.stop ?? 0) != 0 ? "present" : searchedAll ? "absent" : "undecided"
+    if run.verdict == "holds" { (table.states, table.edges) = (run.stored.count, run.edges) }
     let goals = Machine.reachabilityProperties
     for property in checking.properties {
         let claim = name(property, of: Machine.self)
@@ -517,11 +512,11 @@ struct PlantedSwappedLights {
 /// Counts the strict comparison's outcomes. A model matches only when both checkers decide every claim the same way;
 /// agreeing on "undecided" is not a match.
 struct StrictTally {
-    var fullMatch = 0, agreeUndecided = 0, differ = 0
+    var fullMatch = 0, agreeUndecided = 0, differ = 0, decidesMore = 0
 
     var summary: String {
-        "strict: \(fullMatch) match with every claim decided, \(agreeUndecided) agree but leave a claim undecided, "
-            + "\(differ) differ"
+        "strict: \(fullMatch) match with every claim decided, \(decidesMore) match where today decides and the "
+            + "composed Checker decides every claim, \(agreeUndecided) agree but leave a claim undecided, \(differ) differ"
     }
 
     /// `expected` is the hand-worked table, when there is one; `composedExpected` replaces it for the composed side
@@ -541,6 +536,11 @@ struct StrictTally {
         var agreed = composed
         agreed.confirms = nil
         agreed.lassos = [:]
+        // Claims today's checker leaves undecided because it ends at its first finding: the composed Checker goes
+        // on and decides them. They are listed to check by hand or with TLC, and compared as undecided.
+        let more = today.claims.filter { $0.value == "undecided" && agreed.claims[$0.key] != "undecided" }
+            .map(\.key).sorted()
+        for claim in more { agreed.claims[claim] = "undecided" }
         let mark: String
         if !todayOK || !composedOK || agreed != today {
             differ += 1
@@ -548,6 +548,9 @@ struct StrictTally {
         } else if !composed.undecided.isEmpty {
             agreeUndecided += 1
             mark = "UNDECIDED"
+        } else if !more.isEmpty {
+            decidesMore += 1
+            mark = "DECIDES MORE (\(more.map { "\($0)=\(composed.claims[$0]!)" }.joined(separator: ", ")))"
         } else {
             fullMatch += 1
             mark = "matches"
@@ -663,9 +666,12 @@ enum PlantedCases {
             phases[machine.snapshot] = try machine._systemModel().job.phase
             frontier += try machine.successors().map(\.machine)
         }
+        // Today's checker ends at the stop. The composed Checker goes on: phase 3 breaks the invariant, as below.
         try compare("PlantedShorterStop", starts,
                     expected: ClaimTable(claims: ["neverFinished": "undecided", "deadlock": "present"],
                                          trace: ["0", "2"]),
+                    composedExpected: ClaimTable(claims: ["neverFinished": "violated", "deadlock": "present"],
+                                                 trace: ["0", "2"]),
                     describe: { phases[$0].map { "\($0)" } ?? "?" })
         try compare("PlantedShorterStopUnchecked", starts, checkDeadlock: false,
                     expected: ClaimTable(claims: ["neverFinished": "violated"], trace: ["0", "1", "3"]),

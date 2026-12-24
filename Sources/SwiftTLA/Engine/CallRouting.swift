@@ -1583,7 +1583,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("7427f165312ce3bd043247ee09ca1fae7541c0b455f67118f2ffc29a2c813d45", _build, [CallSlot.self, CallSlot.self])
+        return ("20f89fac106d0f5a8542e098ea3e6b61ee3c312c1412e0f68dd9fe27e7fa9391", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
