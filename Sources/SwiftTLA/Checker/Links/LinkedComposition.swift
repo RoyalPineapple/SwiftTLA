@@ -98,7 +98,7 @@ struct LinkedMember {
         turns = { value in
             guard let model = value.base as? Model else { preconditionFailure("A member's value is of its own type.") }
             return model._turnList.map { turn in
-                LinkedTurn(name: "\(turn)", sends: Model._sends(turn), turn: turn) {
+                LinkedTurn(name: "\(turn)", sends: Model._sends(turn)) {
                     var model = model
                     guard model._take(turn) else { return nil }
                     return taken(&model, most: Model._sends(turn))
@@ -128,8 +128,6 @@ struct LinkedTurn {
     let name: String
     /// The most the turn sends on each of the member's links.
     let sends: LinkSlots
-    /// The member's own `_Turn`, for a checker that names the step by it; nil where the composer was not given it.
-    var turn: Any?
     /// Takes the turn on a copy of the value. Nil: the turn can't run.
     let take: () -> LinkedMember.Taken?
 }
@@ -223,39 +221,20 @@ struct LinkedComposition {
     /// the most it can send (the message it takes no longer counted). `refused` gets each mailbox whose front message
     /// its receiver refused.
     func successors(of state: LinkedState, refused: inout [Int]) -> [(step: String, to: LinkedState)] {
-        steps(of: state, refused: &refused).map { ($0.step, $0.to) }
-    }
-
-    /// One step of `successors(of:refused:)`, with what took it: a member's turn, a top input, or a mailbox's front.
-    struct Step {
-        enum Kind {
-            case turn(member: Int, Any?)
-            case input(Int)
-            case delivery(box: Int)
-        }
-        let step: String
-        let kind: Kind
-        let to: LinkedState
-    }
-
-    /// `successors(of:refused:)`, each step with its kind, in the same order.
-    func steps(of state: LinkedState, refused: inout [Int]) -> [Step] {
-        var result: [Step] = []
+        var result: [(String, LinkedState)] = []
         for (number, member) in members.enumerated() {
             for turn in member.turns(state.values[number]) {
                 guard roomy(state, member: number, sends: turn.sends, popping: nil), let taken = turn.take() else {
                     continue
                 }
-                result.append(Step(step: label(path(of: number), turn.name), kind: .turn(member: number, turn.turn),
-                                   to: after(state, member: number, taken, popping: nil)))
+                result.append((label(path(of: number), turn.name), after(state, member: number, taken, popping: nil)))
             }
         }
         let top = members[0]
-        for (index, input) in inputs.enumerated() {
+        for input in inputs {
             guard roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil),
                   let taken = top.apply(state.values[0], input) else { continue }
-            result.append(Step(step: top.inputName(input), kind: .input(index),
-                               to: after(state, member: 0, taken, popping: nil)))
+            result.append((top.inputName(input), after(state, member: 0, taken, popping: nil)))
         }
         for (box, queue) in state.queues.enumerated() {
             guard let front = queue.first else { continue }
@@ -270,7 +249,7 @@ struct LinkedComposition {
             let step = box % 2 == 0
                 ? label(path(of: owner), "receive")
                 : label(declarer(of: owner, members[owner].holder ?? 0), members[owner].outputsHandler ?? "receive")
-            result.append(Step(step: step, kind: .delivery(box: box), to: after(state, member: front.receiver, taken, popping: box)))
+            result.append((step, after(state, member: front.receiver, taken, popping: box)))
         }
         return result
     }
