@@ -161,6 +161,9 @@ extension Model.Process {
             }
 
             package let result: FieldID?
+            /// A request in a `do` whose `catch` reads the error: the step gives the pair (reply, error), the reply goes
+            /// to `result` and the error here.
+            package let caught: FieldID?
             package let conditional: Bool
             package let completed: [Stmt]
             package let otherwise: [Stmt]?
@@ -175,7 +178,7 @@ extension Model.Process {
 
             package init(
                 method: Name, inputs: [Input], resultKind: TurnResult, payload: String?,
-                fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?,
+                fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?, caught: FieldID? = nil,
                 conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?,
                 isImplicit: Bool = false, call: Call? = nil, captures: [Capture] = [], capturePayload: String? = nil,
                 assertions: [SourceSpan] = [], choiceArms: [SourceSpan] = [], asksEnabledness: Bool = false
@@ -192,6 +195,7 @@ extension Model.Process {
                 self.frame = frame
                 self.bindings = bindings
                 self.result = result
+                self.caught = caught
                 self.conditional = conditional
                 self.completed = completed
                 self.otherwise = otherwise

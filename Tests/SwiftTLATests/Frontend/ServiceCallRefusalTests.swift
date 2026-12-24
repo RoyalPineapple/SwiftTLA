@@ -22,8 +22,11 @@ struct ServiceCallRefusalTests {
                     func charge(_ cents: Int) async -> Receipt
                     func rate() async -> Int
                     func fails() async throws -> Bool
+                    func tries() async throws(PaymentError) -> Receipt
+                    func loose() async throws(Int) -> Receipt
                 }
                 enum Receipt: Hashable, Sendable, CaseIterable { case approved, declined }
+                enum PaymentError: Error, Hashable, Sendable, CaseIterable { case declined, timedOut }
                 \(holding)
                 private(set) var paid = false
                 @Action mutating func pay() throws { try #when(!paid) }
@@ -42,6 +45,25 @@ struct ServiceCallRefusalTests {
                 try await finish(receipt)
             }
             @Step private mutating func finish(_ receipt: Receipt) { paid = receipt == .approved }
+            """) == [])
+    }
+
+    @Test("a request that can fail, caught in a do/catch that reads the error, is accepted")
+    func caughtAccepted() {
+        #expect(messages("""
+            @Service var payments: any PaymentProcessor
+            @Process private mutating func settle() async throws {
+                let receipt: Receipt
+                do {
+                    receipt = try await payments.tries()
+                } catch let failure {
+                    try await failed(failure)
+                    return
+                }
+                try await finish(receipt)
+            }
+            @Step private mutating func finish(_ receipt: Receipt) { paid = receipt == .approved }
+            @Step private mutating func failed(_ failure: PaymentError) { paid = failure == .timedOut }
             """) == [])
     }
 
@@ -99,6 +121,117 @@ struct ServiceCallRefusalTests {
             @Step private mutating func finish(_ failed: Bool) { paid = !failed }
             """)
         #expect(found.contains("`fails` throws any error, so a check can't try every failure. Write `throws(SomeError)` "
-            + "with an error type a check can list, or make the failure a case of the reply's type."), "\(found)")
+            + "with an error enum the model declares, or make the failure a case of the reply's type."), "\(found)")
+    }
+
+    @Test("a typed error the model does not declare as a finite enum is refused")
+    func errorNotFinite() {
+        let found = messages("""
+            @Service var payments: any PaymentProcessor
+            @Process private mutating func settle() async throws {
+                let receipt: Receipt
+                do {
+                    receipt = try await payments.loose()
+                } catch {
+                    try await finish(.declined)
+                    return
+                }
+                try await finish(receipt)
+            }
+            @Step private mutating func finish(_ receipt: Receipt) { paid = receipt == .approved }
+            """)
+        #expect(found.contains("A service throws an error enum the model declares, `CaseIterable` and `Error`, so a check "
+            + "can try every failure. `Int` is not one."), "\(found)")
+    }
+
+    @Test("a request that can fail outside a do is refused: an error that leaves a process is not checked yet")
+    func uncaught() {
+        let found = messages("""
+            @Service var payments: any PaymentProcessor
+            @Process private mutating func settle() async throws {
+                let receipt = try await payments.tries()
+                try await finish(receipt)
+            }
+            @Step private mutating func finish(_ receipt: Receipt) { paid = receipt == .approved }
+            """)
+        #expect(found.contains("`tries` can fail with `PaymentError`. Send the request as the first line of a `do`, and "
+            + "catch the error: a process that lets the error escape is not checked yet."), "\(found)")
+    }
+
+    @Test("a do/catch with patterns is refused, with one catch suggested")
+    func catchPatterns() {
+        let found = messages("""
+            @Service var payments: any PaymentProcessor
+            @Process private mutating func settle() async throws {
+                let receipt: Receipt
+                do {
+                    receipt = try await payments.tries()
+                } catch .declined {
+                    try await finish(.declined)
+                } catch {
+                    try await finish(.declined)
+                }
+            }
+            @Step private mutating func finish(_ receipt: Receipt) { paid = receipt == .approved }
+            """)
+        #expect(found.contains("Catch the error with one `catch`, and pass `error` to a step that switches on it."), "\(found)")
+    }
+
+    @Test("a statement after the request in a do is refused: Swift's catch would catch what it throws too")
+    func statementAfterRequest() {
+        let found = messages("""
+            @Service var payments: any PaymentProcessor
+            @Process private mutating func settle() async throws {
+                let receipt: Receipt
+                do {
+                    receipt = try await payments.tries()
+                    try #when(!paid)
+                } catch {
+                    try await finish(.declined)
+                    return
+                }
+                try await finish(receipt)
+            }
+            @Step private mutating func finish(_ receipt: Receipt) { paid = receipt == .approved }
+            """)
+        #expect(found.contains("Put this after the `do`: the `do` holds only the request to the service, so the `catch` "
+            + "catches only the service's error."), "\(found)")
+    }
+
+    @Test("a request whose reply is thrown away in a do is refused at the request")
+    func discardedReply() {
+        let found = messages("""
+            @Service var payments: any PaymentProcessor
+            @Process private mutating func settle() async throws {
+                do {
+                    try await payments.tries()
+                } catch {
+                    try await finish(.declined)
+                }
+            }
+            @Step private mutating func finish(_ receipt: Receipt) { paid = receipt == .approved }
+            """)
+        #expect(found.contains("Keep the service's reply: declare `let reply: Reply` before the `do`, and write "
+            + "`reply = try await ...` in it."), "\(found)")
+    }
+
+    @Test("a do/catch whose first line is not a request to a service is refused")
+    func doWithoutRequest() {
+        let found = messages("""
+            @Service var payments: any PaymentProcessor
+            @Process private mutating func settle() async throws {
+                do {
+                    try await finish(.approved)
+                    let receipt = try await payments.tries()
+                    try await finish(receipt)
+                } catch {
+                    try await finish(.declined)
+                }
+            }
+            @Step private mutating func finish(_ receipt: Receipt) { paid = receipt == .approved }
+            """)
+        #expect(found.contains("A `do` in a process holds one request to a service that throws a typed error: `try await "
+            + "service.request()`, or `reply = try await service.request()` for a `let reply: Reply` declared before the `do`."),
+            "\(found)")
     }
 }
