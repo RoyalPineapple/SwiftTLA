@@ -1554,9 +1554,10 @@ extension SwiftEmitter {
             if Set(positions.map(\.0)).count < program.layout.controlLocations.count {
                 arms.append(#"default: Swift.preconditionFailure("The process stands at a location that is no step of its function.")"#)
             }
-            // A member whose turns run on its struct (`_authoredTurn`), and the one runtime (`_heldMachine`), store where
-            // the process stands from the struct.
-            let onStruct = try !authoredTurnSource().isEmpty || heldStored() != nil
+            // A member whose turns run on its struct (`_authoredTurn`), the one runtime (`_heldMachine`) and a holder's
+            // step on the struct (`_systemStored`, whenever the struct says where its process stands) store where the
+            // process stands from the struct.
+            let onStruct = try !authoredTurnSource().isEmpty || heldStored() != nil || locatesPosition
             let back = ordinal == 0 && process.family == nil && Set(positions.map(\.1)).count == positions.count
                 && onStruct ? """
 

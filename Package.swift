@@ -93,7 +93,7 @@ let package = Package(
         // Generic models, checked with a stand-in type for each type parameter and held by models that name a real one.
         .target(name: "GenericModelFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Tests/GenericModelFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
-        .testTarget(name: "GenericModelTests", dependencies: ["GenericModelFixtures", "SwiftTLATesting", "SwiftTLA"],
+        .testTarget(name: "GenericModelTests", dependencies: ["GenericModelFixtures", "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros"],
             path: "Tests/GenericModelTests", swiftSettings: settings),
         // Every way of composing models (scripts/composition-shapes.py): its graph is TLC's, or it is a listed gap.
         .testTarget(name: "CompositionShapeTests", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLACompiler"],

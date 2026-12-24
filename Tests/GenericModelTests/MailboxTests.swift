@@ -1,5 +1,6 @@
-import GenericModelFixtures
+@testable import GenericModelFixtures
 import SwiftTLA
+import SwiftTLAMacros
 import SwiftTLATesting
 import Testing
 
@@ -16,10 +17,35 @@ func mailboxStates(capacity: Int, values: Int) -> Int {
 
 @Suite("A generic mailbox, checked with a stand-in message type")
 struct MailboxTests {
-    @Test("the check finds every state counted by hand", arguments: 0...3)
-    func statesMatchTheHandCount(capacity: Int) async throws {
-        let report = try await #check(Mailbox<TwoMessages>.self, configuration: .init(capacity: capacity))
+    @Test("the check finds every state counted by hand")
+    func statesMatchTheHandCount() async throws {
+        let empty = try await #check(Mailbox<TwoMessages>.self, configuration: .init(capacity: 0))
+        #expect(empty.outcome == .held && empty.distinctStates == mailboxStates(capacity: 0, values: 2))
+        let one = try await #check(Mailbox<TwoMessages>.self, configuration: .init(capacity: 1))
+        #expect(one.outcome == .held && one.distinctStates == mailboxStates(capacity: 1, values: 2))
+        let three = try await #check(Mailbox<TwoMessages>.self, configuration: .init(capacity: 3))
+        #expect(three.outcome == .held && three.distinctStates == mailboxStates(capacity: 3, values: 2))
+    }
+}
+
+@Suite("A model holding a generic mailbox")
+struct OrderDeskTests {
+    @Test("the check finds every state counted by hand")
+    func statesMatchTheHandCount() async throws {
+        // Any orders waiting, at most two, beside any dishes served, at most three, each over two dishes.
+        let report = try await #check(OrderDesk.self)
         #expect(report.outcome == .held)
-        #expect(report.distinctStates == mailboxStates(capacity: capacity, values: 2))
+        #expect(report.distinctStates == mailboxStates(capacity: 2, values: 2) * mailboxStates(capacity: 3, values: 2))
+    }
+
+    @Test("the app runs the desk with its mailbox specialized for dishes")
+    func runs() throws {
+        var desk = try OrderDesk.Machine.makeMachine()
+        try desk.send(.order(dish: .soup))
+        try desk.send(.order(dish: .salad))
+        #expect(throws: (any Error).self) { try desk.send(.order(dish: .soup)) }
+        try desk.send(.serve)
+        #expect(desk.state.served == [.soup])
+        #expect(desk.state.orders.messages == [.salad])
     }
 }

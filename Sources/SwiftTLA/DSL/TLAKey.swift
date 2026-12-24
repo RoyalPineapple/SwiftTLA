@@ -30,6 +30,12 @@ extension TLAKey where Self: RawRepresentable, RawValue == String {
     }
 }
 
+/// A key type that lists its values, such as a model's `CaseIterable` enum: its shape is its finite domain, as for every
+/// other enum of the model, and it can stand in for a type parameter in a check.
+extension TLAKey where Self: FiniteTLAValueDomain, Self: RawRepresentable, RawValue == String {
+    public static var formalValueShape: FormalValueShape { .finite(typeName: String(describing: Self.self), values: tlaValues) }
+}
+
 extension TLAKey where Self: RawRepresentable, RawValue == Int {
     public static var formalValueShape: FormalValueShape { .integer }
     public static var _formalKind: _FormalKind { .integer }

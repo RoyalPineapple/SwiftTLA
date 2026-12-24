@@ -1,26 +1,22 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// A first-in, first-out mailbox that holds at most `capacity` messages of any type. It never looks
-/// inside a message: it keeps them, in order, and hands each one out once.
+/// A first-in, first-out mailbox that holds at most `capacity` messages of any type. It never looks inside a message:
+/// it keeps them in order and gives each one up once. Read `messages.first`, then `take()` it.
 @TLAModel
 struct Mailbox<Message: TLAKey> {
-    @Outputs
-    enum Output {
-        case delivered(message: Message)
-    }
-
     let capacity: Int
     private(set) var messages: [Message] = []
 
+    func hasRoom(for count: Int) -> Bool { messages.count + count <= capacity }
+
     @Action mutating func put(_ message: Message) throws {
-        try #when(messages.count < capacity)
+        try #when(hasRoom(for: 1))
         messages.append(message)
     }
 
     @Action mutating func take() throws {
         try #when(!messages.isEmpty)
-        outputs.delivered(message: messages[0])
         messages.removeFirst()
     }
 
