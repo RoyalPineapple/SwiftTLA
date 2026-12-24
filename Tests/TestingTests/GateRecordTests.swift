@@ -18,11 +18,12 @@ import Testing
     }
 
     @Test func aMissingRecordLeavesTheCheckAndItsOutcomeIntact() async throws {
-        let report = try await #check(CyclingCounter.self)
+        // UnrecordedLamp (below) holds no members, and this target runs no gate plugin.
+        let report = try await #check(UnrecordedLamp.self)
         #expect(report.outcome == .held)
-        #expect(report.distinctStates == 3)
+        #expect(report.distinctStates == 2)
         let notice = try #require(report.gateNotice)
-        #expect(notice.contains("No current SwiftTLAGate record for CyclingCounter"))
+        #expect(notice.contains("No current SwiftTLAGate record for UnrecordedLamp"))
         #expect(report.description.contains(notice))
     }
 }
@@ -95,12 +96,6 @@ extension GateRecordTests {
             issue.comments.contains { $0.rawValue.contains("UnrecordedHolder holds members, so #check needs the SwiftTLAGate record") }
                 && issue.comments.contains { $0.rawValue.contains(#"plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]"#) }
         }
-    }
-
-    @Test func aModelWithoutMembersIsStillCheckedWithAWarning() async throws {
-        let report = try await #check(UnrecordedLamp.self)
-        #expect(report.outcome == .held)
-        #expect(report.gateNotice?.contains("No current SwiftTLAGate record for UnrecordedLamp") == true)
     }
 
     @Test func movedFixturesCarryTheirRecord() {

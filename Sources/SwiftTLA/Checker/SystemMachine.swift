@@ -35,6 +35,12 @@ struct SystemConfiguration: Hashable, Sendable {
     func hash(into _: inout Hasher) {}
 }
 
+/// A machine that runs a model holding members: what `#check` asks to require the gate's record.
+@_documentation(visibility: internal)
+public protocol _MembersMachine {}
+
+extension SystemMachine: _MembersMachine {}
+
 /// The machine of a system: its boxes and its queues. Checked, it takes every order of the boxes' own steps and of
 /// the deliveries on the wires. Run, it takes the order `SystemScheduling` picks.
 public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
