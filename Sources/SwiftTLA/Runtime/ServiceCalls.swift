@@ -183,9 +183,10 @@ final class ServiceCalls: Sendable {
     }
 }
 
-extension ModelDefinition {
-    /// A holder names this for each member's model. A model that makes service calls declares it unavailable, with the
-    /// reason, so that Swift refuses to hold it until a member's service calls are built.
+extension CheckableModel {
+    /// A holder names this for each member's model, a single model or one with members of its own. A model that makes
+    /// service calls declares it unavailable, with the reason, so that Swift refuses to hold it until a member's
+    /// service calls are built.
     @_documentation(visibility: internal)
     public typealias _SwiftTLAHoldable = Void
 }
