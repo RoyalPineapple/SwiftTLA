@@ -424,6 +424,16 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     package let traversal: NativeTraversalCoverage?
     package let decisiveArrivalExclusion: NativeCounterexampleAdmission?
     package let checkingContextAccess: NativeCheckingContextAccess?
+    /// What the search kept of the states a `@Constraint` turned away, to inspect each one once.
+    package let rememberedExclusions: RememberedExclusions
+}
+
+/// An excluded state is in no seen table, so the search remembers it apart to inspect it once.
+/// Exact comparison keeps whole states. Fingerprint comparison keeps 64-bit fingerprints, which can collide:
+/// a collision skips one inspection, so the collision estimate counts these fingerprints too.
+package struct RememberedExclusions: Equatable, Sendable {
+    package let wholeStates: Int
+    package let fingerprints: Int
 }
 
 /// Carries the observed prefix when a report requested traversal scope and reached its state budget.
@@ -672,6 +682,7 @@ public enum MachineValidator {
         var reached: Set<Machine.Property> = []
         var deadlockFound = false
         var decisiveArrivalExclusion: NativeCounterexampleAdmission?
+        var inspectedExclusions = Set<Identity>()
         var exclusions: NativeConstraintExclusions? = checking.capturesInvocationScope ? .init() : nil
         let observesContext = retainsGraph || checking.capturesInvocationScope || checking.capturesCheckingContextAccess
         let observations = observesContext ? CheckingContextObservations() : nil
@@ -753,7 +764,8 @@ public enum MachineValidator {
                   orderedActionFailureHistory: orderedActionFailureHistory,
                   fairnessFailure: retainsGraph ? fairnessFailure : nil,
                   identityEvidence: identityEvidence, branchEvidence: branchEvidence, traversal: traversalCoverage(),
-                  decisiveArrivalExclusion: decisiveArrivalExclusion, checkingContextAccess: observations?.observed)
+                  decisiveArrivalExclusion: decisiveArrivalExclusion, checkingContextAccess: observations?.observed,
+                  rememberedExclusions: .init(wholeStates: inspectedExclusions.count, fingerprints: 0))
         }
 
         func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
@@ -792,7 +804,6 @@ public enum MachineValidator {
         context._linkedReplyRecorder = capture?.recordReply
         context.linkedStepRecorder = capture?.recordSystemStep
 
-        var inspectedExclusions = Set<Identity>()
         func checkArrivalEvaluation(_ machine: Machine, atLevel level: Int) throws {
             var probe = CheckingContext(registers: arrivalRegisters?.current ?? initialRegisters, observations: nil, level: level)
             probe.startRecordingArrivalEvaluationFailure()
