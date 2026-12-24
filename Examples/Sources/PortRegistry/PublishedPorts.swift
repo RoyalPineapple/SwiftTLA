@@ -33,6 +33,57 @@ package func publishedPorts() -> PortCatalog {
         "ringbuffer": .init(at: [.field("slots"), .values], cases: [.named("NULL"): "empty", .integer: "written"])]
     let disruptor = PortCatalog.ProcessCounter(labels: ["Writer": ["Advance": "BeginWrite", "Access": "EndWrite"],
                                                         "Reader": ["Advance": "BeginRead", "Access": "EndRead"]])
+    // The port's tagged case: `[tag |-> name]`, or `[tag |-> name, values |-> <<v>>]` with its one payload.
+    func tagged(_ tag: String, _ payload: TLAValue...) -> TLAValue {
+        payload.isEmpty ? .record(["tag": .string(tag)]) : .record(["tag": .string(tag), "values": .tuple(payload)])
+    }
+    // Upstream types every prepared message "Prepared" and tells the senders apart by the message's other field;
+    // the port names the case for the sender's role, such as HolderPrepared. Each published configuration has three
+    // participants in each role.
+    func prepared(_ roles: [(field: String, tag: String, member: String)]) -> [String: [TLAValue: TLAValue]] {
+        var renamed: [TLAValue: TLAValue] = [:]
+        for role in roles {
+            for index in 1...3 {
+                let sender = TLAValue.constant("\(role.member)\(index)")
+                renamed[.record(["type": "Prepared", role.field: sender])] = .record(["type": .string(role.tag), role.field: sender])
+            }
+        }
+        return ["msgs": renamed]
+    }
+    let issuance = prepared([("vh", "HolderPrepared", "holder"), ("vi", "IssuerPrepared", "issuer")])
+    let redemption = prepared([("vh", "HolderPrepared", "holder"), ("vc", "CollectorPrepared", "collector")])
+    let transfer = prepared([("vsh", "SourcePrepared", "src"), ("vdh", "DestinationPrepared", "dst")])
+    // Upstream records each snapshot as <<holders, announcers>>; the port as a record.
+    let snapshots: [String: PortCatalog.TupleRecord] = ["snapshots": .init(in: [.sequence], fields: ["holders", "announcers"])]
+    // Upstream leaves a person's location a bare floor number or the model value of the car they ride; the port
+    // tags which.
+    let riders: [String: PortCatalog.UntaggedVariant] = [
+        "PersonState": .init(at: [.values, .field("location")], cases: [.integer: "floor", .modelValue: "car"])]
+    // Upstream's btree `args` is NIL, <<k>> for a read or <<k, v>> for a write; the port tags each form, and names the
+    // write's key and value.
+    func arguments(empty: TLAValue, unset: String, keys: [TLAValue], values: [TLAValue]) -> [TLAValue: TLAValue] {
+        var forms: [TLAValue: TLAValue] = [empty: tagged(unset)]
+        for key in keys {
+            forms[.tuple([key])] = tagged("key", key)
+            for value in values { forms[.tuple([key, value])] = .record(["tag": "entry", "key": key, "value": value]) }
+        }
+        return forms
+    }
+    func tagging(_ values: [TLAValue], as tag: String) -> [TLAValue: TLAValue] {
+        Dictionary(uniqueKeysWithValues: values.map { ($0, tagged(tag, $0)) })
+    }
+    // Upstream MCbtree keeps a link to a node as the node's number or the model value nil, and an `op` or `ret` as a
+    // bare word string, such as "get", or a model value, such as nil or missing; the port tags each.
+    let link: [PortCatalog.UntaggedVariant.Kind: String] = [.named("nil"): "noNode", .integer: "node"]
+    let replies = tagging(["get", "insert", "update", "ok", "error"], as: "word")
+        .merging(tagging(["nil", "missing", "x", "y", "z"].map(TLAValue.constant), as: "atom")) { $1 }
+    // Upstream keeps a parent as the node's name or NoNode; the port tags which.
+    let parents = tagging(["a", "b", "c"], as: "node").merging([.constant("NoNode"): tagged("NoNode")]) { $1 }
+    // Upstream keeps a colour as a bare string or Faded, and the meeting place as MeetingPlaceEmpty or the waiting
+    // creature's number; the port tags each colour and place, and names the waiting creature.
+    let colours = tagging(["blue", "red", "yellow"], as: "colored").merging([.constant("Faded"): tagged("faded")]) { $1 }
+    let places = Dictionary(uniqueKeysWithValues: (1...4).map { (TLAValue.int($0), TLAValue.record(["tag": "waiting", "creature": .int($0)])) })
+        .merging([.constant("MeetingPlaceEmpty"): tagged("vacant")]) { $1 }
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"],
         sources: .init(module: "UpstreamPorts", digests: SwiftTLAGateRecord()._inputs_UpstreamPorts, shared: ["PortModel.swift"],
@@ -49,17 +100,47 @@ package func publishedPorts() -> PortCatalog {
                           "mc-internal-memory": interface, "mc-live-internal-memory": interface,
                           "mc-write-through-cache": memoryQueue,
                           "sliding-puzzles": board, "sliding-puzzles-animation": board,
-                          "nano-small": nanoView, "nano-medium": nanoView, "nano-large": nanoView],
+                          "nano-small": nanoView, "nano-medium": nanoView, "nano-large": nanoView,
+                          "bcastbyz-bcastbyz": broadcasts, "bcastbyz-bcastbyznobcast": broadcasts,
+                          "stale-shrink": snapshots, "stale-shrink-v3-cascade": snapshots,
+                          "stale-shrink-v6-too-short": snapshots, "stale-shrink-v6-wait-2x": snapshots,
+                          // Upstream queues each message as <<bit, value>>; the port as a record.
+                          "mc-alternating-bit": ["msgQ": .init(in: [.sequence], fields: ["bit", "value"])],
+                          // Upstream records each tree edge as <<source, target>>; the port as a record.
+                          "tlc-test-graphs": ["T": .init(in: [.sequence], fields: ["source", "target"])],
+                          // Upstream keys `childOf` and `valOf` by <<node, key>>; the port by a record.
+                          "btree-bounded": ["childOf": .init(in: [.domain], fields: ["node", "key"]),
+                                            "valOf": .init(in: [.domain], fields: ["node", "key"])],
+                          // Upstream keeps each creature as <<colour, meetings>>; the port as a record.
+                          "chameneos-0": ["chameneoses": .init(in: [.sequence], fields: ["color", "meetings"])]],
         referenceConstants: ["ap-acp-sb": ["yes", "no", "undecided", "commit", "abort", "waiting", "notsent"]],
         referenceVariants: ["disruptor-spmc": slots, "disruptor-mpmc": slots, "disruptor-mpmc-liveliness": slots,
                             "mc-internal-memory": buffers, "mc-live-internal-memory": buffers,
                             "mc-write-through-cache": buffers,
-                            "nano-small": nanoLedgers, "nano-medium": nanoLedgers, "nano-large": nanoLedgers],
+                            "nano-small": nanoLedgers, "nano-medium": nanoLedgers, "nano-large": nanoLedgers,
+                            "elevator-safety-small": riders, "elevator-safety-medium": riders,
+                            "elevator-safety-large": riders, "elevator-liveness-medium": riders,
+                            "elevator-liveness-large": riders,
+                            // Upstream leaves a node without a parent NoPrnt and gives another its parent's bare number.
+                            "spanning": ["prnt": .init(at: [.values], cases: [.named("NoPrnt"): "none", .integer: "node"])],
+                            // Upstream leaves the search's current node null before it starts, then its bare number.
+                            "tlc-test-graphs": ["state": .init(cases: [.named("null"): "null", .integer: "node"])],
+                            "btree-bounded": ["focus": .init(cases: link), "lastOf": .init(at: [.values], cases: link),
+                                              "childOf": .init(at: [.values], cases: link)]],
         // Upstream's Stuttering module defines `top == [top |-> "top"]`; the port's idle case is tagged by `id`.
         // The counter specs move a finished thread to "done"; a finished process is at PlusCal's "Done".
         referenceValues: ["auxiliary-lockhs": ["s": [.record(["top": .string("top")]): .record(["id": .string("top")])]],
                           "specification-refinement-abstract": finished, "specification-refinement-bad": finished,
-                          "specification-refinement-good": finished],
+                          "specification-refinement-good": finished,
+                          "voucher-issue": issuance, "voucher-cancel": issuance, "voucher-redeem": redemption,
+                          "voucher-transfer": transfer,
+                          "btree-kvstore": ["args": arguments(empty: .constant("NIL"), unset: "unset", keys: ["A", "B", "C"],
+                                                              values: ["X", "Y", "Z"].map(TLAValue.constant))],
+                          "btree-bounded": ["args": arguments(empty: .constant("nil"), unset: "noArguments",
+                                                              keys: (1...4).map(TLAValue.int), values: ["x", "y", "z"].map(TLAValue.constant)),
+                                            "op": replies, "ret": replies],
+                          "echo-mc": ["parent": parents],
+                          "chameneos-0": ["chameneoses": colours, "meetingPlace": places]],
         referenceCounters: ["two-phase-btm": .init(ids: ["TManager": 0, "BTManager": 10]),
                             "slush-small": slush, "slush-medium": slush, "slush-large": slush,
                             "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
