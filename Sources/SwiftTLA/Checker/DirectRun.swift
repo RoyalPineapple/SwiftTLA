@@ -41,7 +41,7 @@ extension SystemMachine {
     /// Runs the input `action` and the inside steps after it on the author's struct (`DirectRun`), as `MachineRun.run`
     /// runs them on the system machine: the same steps in the same order, round robin. `deliver` gets each step's
     /// outputs with the machine after it.
-    mutating func runDirectly(_ action: Action, committed: inout Int,
+    mutating func runDirectly(_ action: Action, guarded: Bool = true, committed: inout Int,
                               deliver: ([Spec.Output], Self) throws -> Void) throws -> DirectRunOutcome {
         guard let direct = Spec._direct, let own = direct.ownAction(action) else { return .declined }
         let members = Spec.members
@@ -115,17 +115,40 @@ extension SystemMachine {
             }
             preconditionFailure("No member has the inside step \(position).")
         }
+        // A turn that changes nothing and says nothing is no step (`SystemScheduling.isMove`), but a turn taken in
+        // place cannot tell without a copy. So while turns say nothing, the run compares the members at checkpoints
+        // spaced ever further apart: when two match, it hands the run to the system machine, which asks each turn
+        // whether it is a step. A loop that says nothing and changes something pays one comparison per doubling.
+        let turns = max(counts.reduce(0, +), 1)
+        var silent = 0, checkpoint = turns
+        var mark: [SystemMemberState]?
         running: while true {
             for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) {
                 let (box, turn) = place(position)
                 let taking = try step { try direct.turn(box, turn, &model) }
                 switch taking.ran {
                 case true?:
-                    guard SystemScheduling.continuesRun(taken: taken) else { throw MachineRunError.stillRunning(steps: taken) }
                     order = SystemScheduling.afterRunning(position, in: order)
                     taken += 1
                     committed += 1
                     try flush(taking.outputs)
+                    guard SystemScheduling.continuesRun(taken: taken, guarded: guarded) else {
+                        // Some turns taken here may have been no step: the system machine asks each turn from here.
+                        try store()
+                        return .handOver(order: order, taken: taken)
+                    }
+                    guard taking.outputs.isEmpty else {
+                        (silent, checkpoint, mark) = (0, turns, nil)
+                        continue running
+                    }
+                    silent += 1
+                    if silent == checkpoint {
+                        try store()
+                        if snapshot.members == mark { return .handOver(order: order, taken: taken) }
+                        mark = snapshot.members
+                        snapshot.members = templates
+                        checkpoint *= 2
+                    }
                     continue running
                 case false?:
                     continue
@@ -142,8 +165,8 @@ extension SystemMachine {
 }
 
 extension SystemMachine {
-    public mutating func _liveRunDirectly(_ action: Action, committed: inout Int,
+    public mutating func _liveRunDirectly(_ action: Action, guarded: Bool, committed: inout Int,
                                           deliver: ([Spec.Output], Self) throws -> Void) throws -> _LiveDirectOutcome {
-        _LiveDirectOutcome(try runDirectly(action, committed: &committed, deliver: deliver))
+        _LiveDirectOutcome(try runDirectly(action, guarded: guarded, committed: &committed, deliver: deliver))
     }
 }

@@ -145,7 +145,10 @@ package func publishedPorts() -> PortCatalog {
                             "slush-small": slush, "slush-medium": slush, "slush-large": slush,
                             "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
         unnamedReferenceActions: ["bcastfolklore", "aba-asyn-byz", "specification-refinement-good", "specification-refinement-bad",
-                                  "specification-refinement-abstract"])
+                                  "specification-refinement-abstract"],
+        // Upstream's Next takes a message as `\E m \in network : RReq(m) \/ RAlloc(m) \/ RRet(m)`, over a state
+        // variable, so TLC reports those three steps only as Next; Request, Allocate, Return and Schedule keep names.
+        mergedReferenceActions: ["allocator-implementation": ["RReq", "RAlloc", "RRet"]])
 }
 
 private let models: [PortModel] = [
@@ -226,6 +229,8 @@ private let models: [PortModel] = [
     .init(id: "disruptor-mpmc", file: "Disruptor/DisruptorMPMC.swift", checks: { [DisruptorMPMCChecks.upstream, DisruptorMPMCChecks.livelinessCheck, DisruptorMPMCChecks.smallSafety, DisruptorMPMCChecks.smallLiveness] }),
     .init(id: "ap-german-control", file: "GermanProtocol/APGermanControl.swift", checks: { try APGermanControlChecks.scenarios }),
     .init(id: "ap-german-mutex", file: "GermanProtocol/GermanCMPWithMutex.swift", checks: { try GermanCMPWithMutexChecks.scenarios }),
+    .init(id: "finite-monotonic-crdt", file: "FiniteMonotonic/CRDT.swift", checks: { [CRDTChecks.mcCRDT] }),
+    .init(id: "finite-monotonic-replicated-log", file: "FiniteMonotonic/ReplicatedLog.swift", checks: { [ReplicatedLogChecks.mcReplicatedLog] }),
     .init(id: "flash-with-mutex", file: "FlashProtocol/FlashWithMutex.swift", checks: { try FlashWithMutexChecks.scenarios }),
     .init(id: "ap-german-data", file: "GermanProtocol/APGermanData.swift", checks: { try APGermanDataChecks.scenarios }),
     .init(id: "ap-span-tree", file: "SpanningTree/APSpanTree.swift", checks: { APSpanTreeChecks.scenarios }),
@@ -241,6 +246,7 @@ private let models: [PortModel] = [
     .init(id: "voucher-transfer", file: "byihive/VoucherTransfer.swift", checks: { [VoucherTransferChecks.published, VoucherTransferChecks.singleVoucher] }),
     .init(id: "barriers", file: "barriers/Barriers.swift", checks: { [BarriersChecks.twoProcesses, BarriersChecks.published] }),
     .init(id: "scheduling-allocator", file: "allocator/SchedulingAllocator.swift", checks: { try SchedulingAllocatorChecks.scenarios }),
+    .init(id: "allocator-implementation", file: "allocator/AllocatorImplementation.swift", checks: { try [AllocatorImplementationChecks.upstream] }),
     .init(id: "voucher-life-cycle", file: "byihive/VoucherLifeCycle.swift", checks: { VoucherLifeCycleChecks.scenarios }),
     .init(id: "btree-kvstore", file: "btree/KeyValueStore.swift", checks: { [KeyValueStoreChecks.published, KeyValueStoreChecks.singleKey] }),
     .init(id: "turing-paxos-consensus", file: "PaxosHowToWinATuringAward/TuringConsensus.swift", checks: { TuringConsensusChecks.scenarios }),
