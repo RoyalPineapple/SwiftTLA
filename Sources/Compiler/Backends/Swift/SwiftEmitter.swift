@@ -168,7 +168,6 @@ struct SwiftEmitter {
     private var hasDepthScope = false
     private var enclosingSharedOperator: ResolvedFunctionID?
     private var nextMembershipPredicate = 0
-    var printTOutputName: String?
     var sourceNominalPrefix: String?
 
     init(model: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil) {
@@ -1376,20 +1375,8 @@ struct SwiftEmitter {
             let predicate = try expression(id.children[1], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
             return "((\(before) == \(after)) ? true : \(predicate))"
         case .printT, .printReturning:
-            guard let printTOutputName else { throw unsupported("Print outside generated evaluation") }
-            let value = try expression(id.children[0], state: state, substitutions: substitutions,
-                activeFunctions: activeFunctions)
-            let projected = containsSourceNominal(id.children[0].resultType)
-                ? try formalValue("printed", type: id.children[0].resultType) : "printed.tlaValue"
-            if id.operation == .printT {
-                return "(try { () throws -> \(nativeBoolType) in let printed = \(value); \(printTOutputName).append(.value(\(projected))); return true }())"
-            }
-            let result = try expression(id.children[1], state: state, substitutions: substitutions,
-                activeFunctions: activeFunctions)
-            let returned = containsSourceNominal(id.children[1].resultType)
-                ? try formalValue("returned", type: id.children[1].resultType) : "returned.tlaValue"
-            let type = try swiftType(id.children[1].resultType)
-            return "(try { () throws -> \(type) in let printed = \(value); let returned = \(result); \(printTOutputName).append(.returning(\(projected), \(returned))); return returned }())"
+            // Only an assumption prints, and an assumption runs the author's own getter.
+            throw unsupported("Print outside an assumption")
         case .nextState:
             guard state != "nextState." else { throw unsupported("nested successor-state read") }
             return try expression(id.children[0], state: "nextState.", substitutions: substitutions,

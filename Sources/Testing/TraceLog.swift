@@ -16,6 +16,8 @@ enum TraceEvent: Equatable {
     case step(id: Int, action: String)
     /// The action constraint is about to be evaluated on a step of an action from a state.
     case actionConstraint(id: Int, action: String)
+    /// The `@Assumption` property of an assumption-only model with this Swift name is about to run.
+    case assumption(String)
 
     static let prefix = "SWIFTTLA-TRACE"
 
@@ -37,6 +39,7 @@ enum TraceEvent: Equatable {
         case .properties(let id): ["properties", String(id)]
         case .step(let id, let action): ["step", String(id), action]
         case .actionConstraint(let id, let action): ["actionConstraint", String(id), action]
+        case .assumption(let name): ["assumption", name]
         }
         return ([Self.prefix] + fields.map(Self.escape)).joined(separator: "\t") + "\n"
     }
@@ -62,6 +65,8 @@ enum TraceEvent: Equatable {
         case ("actionConstraint", 4):
             guard let id = Int(fields[2]) else { return nil }
             self = .actionConstraint(id: id, action: fields[3])
+        case ("assumption", 3):
+            self = .assumption(fields[2])
         default:
             return nil
         }
@@ -143,6 +148,8 @@ struct TraceLog {
             trace = self.trace(to: id)
         case .initial:
             during = "building the initial states"
+        case .assumption(let name):
+            during = "assumption " + name
         default:
             during = nil
         }
