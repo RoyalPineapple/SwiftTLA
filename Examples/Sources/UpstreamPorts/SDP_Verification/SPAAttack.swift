@@ -27,6 +27,14 @@ package struct SPAAttackModel {
     package struct ClientConfig: Hashable, Sendable { package let LoginID: Int; package let Key: Int; package let SrcIp: Int }
     package struct AttackerConfig: Hashable, Sendable { package let SrcIp: Int }
     package struct ServiceInfo: Hashable, Sendable { package let IP: Int; package let Port: Int }
+
+    // Swift keeps a struct's memberwise initializer inside its module, so checks in other modules build the
+    // configuration's records through these.
+    package static func clientConfig(LoginID: Int, Key: Int, SrcIp: Int) -> ClientConfig {
+        ClientConfig(LoginID: LoginID, Key: Key, SrcIp: SrcIp)
+    }
+    package static func attackerConfig(SrcIp: Int) -> AttackerConfig { AttackerConfig(SrcIp: SrcIp) }
+    package static func serviceInfo(IP: Int, Port: Int) -> ServiceInfo { ServiceInfo(IP: IP, Port: Port) }
     package struct Account: Hashable, Sendable { package let ClientID: Int; package let Key: Int }
 
     /// An SPA message. `SvrIP` and `SvrPort` are encrypted with the user's key.
