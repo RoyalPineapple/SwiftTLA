@@ -154,7 +154,11 @@ extension ConfiguredInt64 {
                 } else if let op = operators[name] {
                     replacement = "(\(operands[0]) \(op) \(operands[1]))"
                 } else if let check = guards[name] {
-                    replacement = try arithmetic.check(check, operands.map(TLAExpressionSource.parsed)).description
+                    let sources = try operands.map { operand throws(TLASyntaxAssemblyError) in
+                        guard let expression = ExprSyntax.parsed(operand) else { throw TLASyntaxAssemblyError(spelling: operand) }
+                        return TLAExpressionSource.syntax(expression)
+                    }
+                    replacement = try arithmetic.check(check, sources).description
                 } else {
                     throw Self.invalidCheckingView()
                 }
