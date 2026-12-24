@@ -18,13 +18,14 @@ package enum BPConProofChecks {
         }
     }
 
-    /// Not upstream's: two real acceptors, one value and one ballot, so that the fake acceptor can forge only 10 messages.
+    /// Not upstream's: one real acceptor, one fake acceptor, one value and one ballot. Two real acceptors with
+    /// this fake did not finish in an hour.
     package static var forgerSmall: Run {
         get throws {
             .init("BPConProof_forger_small",
-                  configuration: .init(values: [.one], acceptors: [.a1, .a2], fakeAcceptors: [.fa1],
-                                       byzQuorums: [[.a1, .a2, .fa1], [.a1, .a2]],
-                                       weakQuorums: [[.a1, .fa1], [.a2, .fa1], [.a1, .a2]],
+                  configuration: .init(values: [.one], acceptors: [.a1], fakeAcceptors: [.fa1],
+                                       byzQuorums: [[.a1, .fa1], [.a1]],
+                                       weakQuorums: [[.a1, .fa1], [.a1]],
                                        ballots: [0]),
                   checking: [.Inv])
         }

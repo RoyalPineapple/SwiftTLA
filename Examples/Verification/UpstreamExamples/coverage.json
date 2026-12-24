@@ -1228,7 +1228,7 @@
       "path": "specifications/byzpaxos",
       "name": "Byzantizing Paxos by Refinement",
       "audit": "reference update pending validation",
-      "gap": "Changed reference inputs require fresh comparisons. BPConProof.cfg is ported, but no exhaustive comparison is possible: the fake acceptor can forge any of 2,316 messages and bmsgs can hold any subset of them, so the state space is finite but far beyond any check, and upstream publishes no result. Native machines cannot hold an optional of a plain enum, so PConProof keeps the model value None as an enum case. Two smaller cases, neither an upstream configuration, are compared instead: byzpaxos-bpconproof-forger-small (two real acceptors, one value, one ballot, the fake acceptor can forge 10 messages) and byzpaxos-bpconproof-honest-small (no fake acceptor, two acceptors, two values, two ballots). A match there is a match at those sizes only.",
+      "gap": "Changed reference inputs require fresh comparisons. BPConProof.cfg is ported, but no exhaustive comparison is possible: the fake acceptor can forge any of 2,316 messages and bmsgs can hold any subset of them, so the state space is finite but far beyond any check, and upstream publishes no result. Native machines cannot hold an optional of a plain enum, so PConProof keeps the model value None as an enum case. Two smaller cases, neither an upstream configuration, are compared instead: byzpaxos-bpconproof-forger-small (one real acceptor, one fake acceptor, one value, one ballot; two real acceptors did not finish in an hour) and byzpaxos-bpconproof-honest-small (no fake acceptor, two acceptors, two values, two ballots). A match there is a match at those sizes only.",
       "legacyCleanupComplete": false,
       "modules": [
         {
