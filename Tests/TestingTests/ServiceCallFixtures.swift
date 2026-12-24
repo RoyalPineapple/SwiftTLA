@@ -122,3 +122,30 @@ struct UnpromisedLock {
 
     @AlwaysEventually var locksAgain: Bool { locked }
 }
+
+/// A reply type whose `allCases` lists only `.yes`, written in an extension the gate cannot see from the model. A check
+/// tries only `.yes`, so a gateway that answers `.no` would take the model where no check went: the actor stops.
+@TLAModel
+struct NarrowedReply {
+    protocol Oracle: Sendable {
+        func ask() async -> Answer
+    }
+
+    enum Answer: Hashable, Sendable, CaseIterable { case yes, no }
+
+    @Service @Fair var oracle: any Oracle
+    private(set) var heard = false
+
+    @Process private mutating func run() async throws {
+        let answer = await oracle.ask()
+        try await record(answer)
+    }
+
+    @Step private mutating func record(_ answer: Answer) {
+        heard = answer == .yes
+    }
+}
+
+extension NarrowedReply.Answer {
+    static var allCases: [Self] { [.yes] }
+}

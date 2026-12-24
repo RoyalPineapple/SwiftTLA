@@ -67,4 +67,21 @@ struct ServiceCallTests {
         #expect(ServicePayment.Machine.Gateway.self == (any ServicePayment.Services).self)
         #expect(makesServiceCalls(ServicePayment.Machine.self))
     }
+
+    struct SaysNo: NarrowedReply.Services {
+        func ask() async -> NarrowedReply.Answer { .no }
+    }
+
+    @Test("A gateway's reply that the check never tried stops the actor")
+    func replyOutsideTheDomainStops() async throws {
+        let actor = try await NarrowedReply.Machine.Actor(services: SaysNo())
+        var stopped = false
+        for _ in 0..<1_000 where !stopped {
+            await Task.yield()
+            do { try await actor.settle() } catch MachineActorError.stopped(.failed(let reason)) {
+                stopped = reason.contains("never tried")
+            }
+        }
+        #expect(stopped)
+    }
 }

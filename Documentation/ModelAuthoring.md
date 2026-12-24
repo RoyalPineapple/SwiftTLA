@@ -231,7 +231,9 @@ let checkout = try await Checkout.Machine.Actor(services: Backend()) { output, s
 ```
 
 Swift refuses a gateway that leaves out a call. The step waits until the
-gateway replies and then takes the reply, which is always one the check tried.
+gateway replies and then takes the reply. A reply or an error that the check
+never tried, such as a case an `allCases` written in an extension leaves out,
+stops the actor instead.
 Swift offers no actor initializer without `services:` for such a model, so it
 cannot start without a gateway.
 
