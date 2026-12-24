@@ -21,6 +21,11 @@ public final class LinkSystem: Sendable {
     /// How many times the system has gone quiet. Steps an actor took before then and has not added are dropped.
     @usableFromInline let quietTimes = LinkCounter(0)
     @usableFromInline let stoppedFlag = LinkCounter(0)
+    /// Held while a step decides whether it can run (the front message and room for its sends) and while it publishes
+    /// (takes its message, puts every send, gives back unused room). So every other actor sees a step whole or not at
+    /// all, as the check does: a step never shows one mailbox's send before another's. The step itself runs outside
+    /// it, on the actor's own model. It holds the number of steps published, which orders a run.
+    @usableFromInline let publishing = LinkLock(0)
     @inlinable static var stepChunk: Int { 1024 }
 
     public init() {}
@@ -224,24 +229,37 @@ public final actor LinkedActor<Model: _LinkedRunnable> {
 
     @inlinable mutating func runTurn(_ turn: Model._LinkTurn) -> Bool {
         let most = Model._linkMost(turn)
-        guard reserve(most, popping: nil) else { return false }
+        if !most.sendsNothing {
+            guard system.publishing.withLock({ _ in reserve(most, popping: nil) }) else { return false }
+        }
         out.removeAll(keepingCapacity: true)
-        guard model._linkTake(turn, into: &out) else { release(most); return false }
-        publish(most, popping: nil)
+        guard model._linkTake(turn, into: &out) else {
+            if !most.sendsNothing { system.publishing.withLock { _ in release(most) } }
+            return false
+        }
+        if most.sendsNothing {
+            precondition(out.isEmpty, "A step sent more than its send sites allow.")
+        } else {
+            system.publishing.withLock { published in publish(most, popping: nil); published &+= 1 }
+        }
         return true
     }
 
     @inlinable mutating func deliver(from inbox: Mailbox<Model._LinkInput>) -> Bool {
-        guard let message = inbox.front() else { return false }
-        let most = Model._linkMost(message)
-        guard reserve(most, popping: inbox) else { return false }
+        // Only this actor takes from its own mailbox, so the front message stays put until this step publishes.
+        let found = system.publishing.withLock { _ -> (Model._LinkInput, LinkSlots)? in
+            guard let message = inbox.front() else { return nil }
+            let most = Model._linkMost(message)
+            return reserve(most, popping: inbox) ? (message, most) : nil
+        }
+        guard let (message, most) = found else { return false }
         out.removeAll(keepingCapacity: true)
         guard model._linkTake(message, into: &out) else {
-            release(most)
+            system.publishing.withLock { _ in release(most) }
             system.stop(.unacceptedMessage(model: name))
             return false
         }
-        publish(most, popping: inbox)
+        system.publishing.withLock { published in publish(most, popping: inbox); published &+= 1 }
         return true
     }
 

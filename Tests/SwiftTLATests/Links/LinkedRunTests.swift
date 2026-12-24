@@ -200,4 +200,60 @@ import Testing
         #expect(await first.model.n == 90_000)
         #expect(await second.model.n == 90_000)
     }
+
+    /// Chain: the head sends `x` to the middle and `y` to the tail in one step; the middle answers `x` with `z` to the
+    /// tail, which refuses `z` before `y`. In the check the head's step lands whole, so `y` is always first. If the
+    /// runtime let the middle see `x` before `y` landed, the tail could get `z` first and the system would stop. (Batch
+    /// is the one that fails on a runtime that publishes a mailbox at a time; here the middle is woken only after the
+    /// head's pass, so the gap needs a middle that is already running, which this test rarely gets.)
+    @Test(arguments: [1, 2, 4])
+    func aStepsSendsLandTogetherAlongAChain(capacity: Int) async throws {
+        for _ in 0..<500 {
+            let system = LinkSystem()
+            let middleBox = Mailbox<Note>(capacity: capacity)
+            let tailBox = Mailbox<Note>(capacity: capacity)
+            let head = LinkedActor(OneShot(kind: .chain), name: "head", system: system)
+            let middle = LinkedActor(Middle(), name: "middle", system: system)
+            let tail = LinkedActor(Tail(chain: true), name: "tail", system: system)
+            await head.connect(inboxes: [], ports: [LinkPort(middleBox) { $0 }, LinkPort(tailBox) { $0 }])
+            await middle.connect(inboxes: [middleBox], ports: [LinkPort(tailBox) { $0 }])
+            await tail.connect(inboxes: [tailBox], ports: [])
+            tail.start()
+            middle.start()
+            head.start()
+            let answer = await settled(system, within: 5)
+            guard case .success = answer else {
+                Issue.record("the chain did not settle cleanly: \(String(describing: answer))")
+                return
+            }
+            let ended = await tail.model
+            #expect(ended.ys == 1 && ended.others == 1)
+        }
+    }
+
+    /// Batch: one sender puts two `y`s on the tail's mailbox in one step and another puts `e`; the tail refuses `e`
+    /// between the two `y`s, which the check never shows.
+    @Test(arguments: [3, 4])
+    func aStepsSendsToOneMailboxLandTogether(capacity: Int) async throws {
+        for _ in 0..<500 {
+            let system = LinkSystem()
+            let tailBox = Mailbox<Note>(capacity: capacity)
+            let batch = LinkedActor(OneShot(kind: .batch), name: "batch", system: system)
+            let lone = LinkedActor(OneShot(kind: .lone), name: "lone", system: system)
+            let tail = LinkedActor(Tail(chain: false), name: "tail", system: system)
+            await batch.connect(inboxes: [], ports: [LinkPort(tailBox) { $0 }, LinkPort(tailBox) { $0 }])
+            await lone.connect(inboxes: [], ports: [LinkPort(tailBox) { $0 }])
+            await tail.connect(inboxes: [tailBox], ports: [])
+            tail.start()
+            batch.start()
+            lone.start()
+            let answer = await settled(system, within: 5)
+            guard case .success = answer else {
+                Issue.record("the batch did not settle cleanly: \(String(describing: answer))")
+                return
+            }
+            let ended = await tail.model
+            #expect(ended.ys == 2 && ended.others == 1)
+        }
+    }
 }

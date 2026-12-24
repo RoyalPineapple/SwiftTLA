@@ -472,3 +472,84 @@ func settled(_ system: LinkSystem, within seconds: Double) async -> Result<Void,
     }
     return await box.answer
 }
+
+// MARK: - A step's sends land together (Chain and Batch, from the soundness review)
+
+/// The note every model in the Chain and Batch systems passes on.
+enum Note: Hashable, Sendable { case x, y, z, e }
+
+/// Sends once, from one turn: Chain's head puts `x` on link 0 (to the middle) then `y` on link 1 (to the tail);
+/// Batch's puts `y` twice on link 1 (its link 0 is unused); a lone sender puts `e` once on link 0.
+struct OneShot: _LinkedRunnable, Hashable {
+    enum Kind: Hashable, Sendable { case chain, batch, lone }
+    enum Turn: Hashable, Sendable { case go(Kind) }
+    typealias _LinkInput = Note
+    typealias _LinkTurn = Turn
+    typealias _LinkSend = Note
+    let kind: Kind
+    var sent = false
+    static var _linkTurns: [Turn] { [.go(.chain), .go(.batch), .go(.lone)] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Turn) -> LinkSlots {
+        switch turn {
+        case .go(.chain): LinkSlots([1, 1])
+        case .go(.batch): LinkSlots([0, 2])
+        case .go(.lone): LinkSlots([1])
+        }
+    }
+    static func _linkMost(_ input: Note) -> LinkSlots { .none }
+    static func _linkPort(_ send: Note) -> Int { send == .y ? 1 : 0 }
+    mutating func _linkTake(_ turn: Turn, into out: inout [Note]) -> Bool {
+        guard !sent, turn == .go(kind) else { return false }
+        sent = true
+        switch kind {
+        case .chain: out.append(contentsOf: [.x, .y])
+        case .batch: out.append(contentsOf: [.y, .y])
+        case .lone: out.append(.e)
+        }
+        return true
+    }
+    mutating func _linkTake(_ input: Note, into out: inout [Note]) -> Bool { false }
+}
+
+/// Passes each `x` on as `z`.
+struct Middle: _LinkedRunnable, Hashable {
+    typealias _LinkInput = Note
+    typealias _LinkTurn = Never
+    typealias _LinkSend = Note
+    static var _linkTurns: [Never] { [] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Never) -> LinkSlots {}
+    static func _linkMost(_ input: Note) -> LinkSlots { .on(0) }
+    static func _linkPort(_ send: Note) -> Int { 0 }
+    mutating func _linkTake(_ turn: Never, into out: inout [Note]) -> Bool {}
+    mutating func _linkTake(_ input: Note, into out: inout [Note]) -> Bool {
+        guard input == .x else { return false }
+        out.append(.z)
+        return true
+    }
+}
+
+/// Takes `y` notes, and any other note only when every step that sent a `y` has landed whole: Chain's `z` needs the
+/// `y` its head sent beside the `x` (`#when(ys >= 1)`), Batch's `e` must not come between two `y`s (`#when(ys != 1)`).
+/// In the check every step lands whole, so the tail never refuses.
+struct Tail: _LinkedRunnable, Hashable {
+    typealias _LinkInput = Note
+    typealias _LinkTurn = Never
+    typealias _LinkSend = Note
+    let chain: Bool
+    var ys = 0
+    var others = 0
+    static var _linkTurns: [Never] { [] }
+    static var _linkStrong: Bool { false }
+    static func _linkMost(_ turn: Never) -> LinkSlots {}
+    static func _linkMost(_ input: Note) -> LinkSlots { .none }
+    static func _linkPort(_ send: Note) -> Int { 0 }
+    mutating func _linkTake(_ turn: Never, into out: inout [Note]) -> Bool {}
+    mutating func _linkTake(_ input: Note, into out: inout [Note]) -> Bool {
+        if input == .y { ys += 1; return true }
+        guard chain ? ys >= 1 : ys != 1 else { return false }
+        others += 1
+        return true
+    }
+}

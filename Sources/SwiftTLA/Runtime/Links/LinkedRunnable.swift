@@ -14,7 +14,10 @@ public protocol _LinkedRunnable: Sendable {
 
     /// Every turn, in reading order.
     static var _linkTurns: [_LinkTurn] { get }
-    /// Whether the model's turns and deliveries are kept oldest first (`@Fair(.strong)`), not round robin.
+    /// Whether the model's turns and deliveries are kept oldest first (`@Fair(.strong)`), not round robin. That keeps
+    /// strong fairness only for a step whose enabledness is the actor's own. A step that waits for room in another
+    /// model's mailbox can lose that room to another sender each time it frees, so across actors it is only weakly
+    /// fair: it runs once the room stays free. The check must not count it as strongly fair.
     static var _linkStrong: Bool { get }
     /// The most messages a step can put on each of the model's links, from the gate's send sites. A step runs only
     /// once every link it can use has room for that many.
