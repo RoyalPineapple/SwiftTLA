@@ -677,6 +677,9 @@ extension NumberedGraph: SwiftTLA._GeneratedRecordValue {
     }
 }
 
+extension NumberedGraph: SwiftTLA.TLAValueType {
+}
+
 extension NumberedGraph: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "NumberedGraph"
