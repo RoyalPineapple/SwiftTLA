@@ -1024,12 +1024,7 @@ extension SwiftBackend {
             public var _linkedKey: Swift.AnyHashable { \(holding).key(self) }
             @_documentation(visibility: internal)
             public var _linkedFormal: SwiftTLA.TLAValue { \(holding).formal(self) }
-            @_documentation(visibility: internal)
-            public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }
-            @_documentation(visibility: internal)
-            public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue { \(holding).formal(_input) }
-            @_documentation(visibility: internal)
-            public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType { \(holding).name(_input) }
+            // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType { \(holding).name(_turn) }
             // Its members are owned: they live inside it, and it declares no link.

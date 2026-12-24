@@ -1975,21 +1975,7 @@ struct ClaimReview {
         SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
     }
 
-    @_documentation(visibility: internal)
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(_input)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_input)
-    }
-
+    // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
@@ -2079,7 +2065,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("8ff231a2a999728363ef9fe446b966ac54314990eb76014b1c59d98e7b372b41", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("b66f179c272429b4bb3a2171bc106291945e6f8770f07396254beac6fa71514b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

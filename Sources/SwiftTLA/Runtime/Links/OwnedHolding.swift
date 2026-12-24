@@ -97,16 +97,6 @@ extension _OwnedHolding {
         return _LinkedFormal.record(machine.flatMap { try? $0.formalProjection(of: $0.snapshot) })
     }
 
-    /// A message the model takes, as a `@Linked` door names it.
-    public static func formal(_ input: Spec.Action) -> TLAValue {
-        _LinkedFormal.message(try? Machine._systemFormalCall(for: input))
-    }
-
-    /// The export's name of a step that takes `input` from outside.
-    public static func name(_ input: Spec.Action) -> String {
-        (try? Machine._systemFormalCall(for: input).name) ?? "\(input)"
-    }
-
     /// A turn's name: the member that takes it and the member's own turn number.
     public static func name(_ turn: _OwnedTurn) -> String {
         "\(Spec.members[turn.box].role).\(turn.turn)"
