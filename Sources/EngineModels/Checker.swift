@@ -29,8 +29,9 @@ struct Checker {
     }
 
     let budget: Int
-    /// How many goals (`@Reachable` claims) the model has.
+    /// How many goals (`@Reachable` claims) the model has, and whether a view decides which states are the same.
     let goals: Int
+    let usesView: Bool
     /// Whether the model has temporal claims, which this check does not decide yet.
     let temporalClaims: Bool
 
@@ -38,11 +39,12 @@ struct Checker {
     @Owned private(set) var paths = PathSearch()
     @Owned private(set) var replay = Replay()
 
-    init(budget: Int, goals: Int, temporalClaims: Bool) {
+    init(budget: Int, goals: Int, usesView: Bool, temporalClaims: Bool) {
         self.budget = budget
         self.goals = goals
+        self.usesView = usesView
         self.temporalClaims = temporalClaims
-        explore = Explore(budget: budget, goals: goals, stopOnViolation: true, stopOnReachability: false)
+        explore = Explore(budget: budget, goals: goals, usesView: usesView, stopOnViolation: true, stopOnReachability: false)
     }
 
     @Action mutating func start() throws { try explore.start() }

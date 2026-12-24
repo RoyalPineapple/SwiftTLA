@@ -132,7 +132,7 @@ struct ComposedRefusal: Error { let action: String }
 struct ComposedRun<Machine: StateMachine> {
     typealias Output = SwiftTLA.Checker.Machine.Output
     var stored: [Machine] = []
-    var ids: [Machine.Snapshot: Int] = [:]
+    var ids: [AnyHashable: Int] = [:]
     var levels: [Int] = []
     var edges = 0
     var sends = 0
@@ -143,10 +143,15 @@ struct ComposedRun<Machine: StateMachine> {
     /// The goals some state met, and whether the search went through every state.
     var goals: GoalReport?
 
-    init(_ initial: [Machine], properties: Set<Machine.Property>, budget: Int, checkDeadlock: Bool) throws {
+    /// `identify` gives a state's identity under the check's view, at a level; without one, a state is its snapshot.
+    init(_ initial: [Machine], properties: Set<Machine.Property>, budget: Int, checkDeadlock: Bool,
+         identify: ((Machine, Int) throws -> AnyHashable)? = nil) throws {
+        func identity(_ machine: Machine, atLevel level: Int) throws -> AnyHashable {
+            try identify?(machine, level) ?? AnyHashable(machine.snapshot)
+        }
         let temporalClaims = !(try initial.first?.temporalProperties(checking: properties).isEmpty ?? true)
         var checker = try SwiftTLA.Checker.Machine.makeMachine(configuration: .init(budget: budget,
-            goals: Machine.reachabilityProperties.count, temporalClaims: temporalClaims))
+            goals: Machine.reachabilityProperties.count, usesView: identify != nil, temporalClaims: temporalClaims))
         var pending: [Output] = []
         var arrivals: [Machine] = []
         var current: Machine?
@@ -158,7 +163,7 @@ struct ComposedRun<Machine: StateMachine> {
         // the input, then take turns until none runs. Otherwise every send goes through the generated machine.
         let direct = ProcessInfo.processInfo.environment["DIRECT"] != nil
         var model = SwiftTLA.Checker(budget: budget, goals: Machine.reachabilityProperties.count,
-                                     temporalClaims: temporalClaims)
+                                     usesView: identify != nil, temporalClaims: temporalClaims)
         func send(_ action: SwiftTLA.Checker.Machine.Action) throws {
             sends += 1
             guard direct else { return pending += try checker.send(action) }
@@ -222,7 +227,10 @@ struct ComposedRun<Machine: StateMachine> {
                 arrivals = try stored[state - 1].successors().map(\.machine)
                 try nextArrival()
             case .checkConstraint: try send(.constraint(holds: try current!.satisfiesStateConstraint()))
-            case .lookUpIdentity: try send(.identity(seen: ids[current!.snapshot] ?? 0, moved: false))
+            case .lookUpIdentity:
+                // A view can make the arrival the same state as one stored with a different snapshot: it moved.
+                let seen = ids[try identity(current!, atLevel: level)] ?? 0
+                try send(.identity(seen: seen, moved: seen > 0 && stored[seen - 1].snapshot != current!.snapshot))
             case .probeTemporal, .temporal: try send(.probed)
             case .reachability:
                 let met = try current!.matchedReachabilityProperties(checking: properties)
@@ -233,7 +241,7 @@ struct ComposedRun<Machine: StateMachine> {
             case .admitted(let id):
                 let state = id.number
                 stored.append(current!)
-                ids[current!.snapshot] = state
+                ids[try identity(current!, atLevel: level)] = state
                 levels.append(level)
                 if expanding > 0 { edges += 1 }
                 try nextArrival()
@@ -332,8 +340,13 @@ enum ComposedFirstRun {
         var matched = 0, differ = 0, skipped: [String] = []
         var todayTime = 0.0, composedTime = 0.0
         func compare<Machine: StateMachine>(_ name: String, _ machines: [Machine],
-                                            _ checking: ModelChecks<Machine.Property>) throws {
-            if strict != nil { return try strict!.compare(name, machines, checking: checking, budget: budget) }
+                                            _ checking: ModelChecks<Machine.Property>,
+                                            identify: ((Machine, Int) throws -> AnyHashable)? = nil,
+                                            report: (() throws -> CheckReport<Machine>)? = nil) throws {
+            if strict != nil {
+                return try strict!.compare(name, machines, checking: checking, budget: budget, identify: identify,
+                                           report: report)
+            }
             let today = try todaysCheck(machines, checking: checking, budget: budget)
             let composed = try composedCheck(machines, checking: checking, budget: budget)
             if ProcessInfo.processInfo.environment["SENDS"] != nil {
@@ -365,13 +378,20 @@ enum ComposedFirstRun {
             var reasons: [String] = []
             if scenario.behavior != .specification { reasons.append("behavior") }
             if scenario.checkingMode != .exhaustive { reasons.append("not exhaustive") }
-            if scenario.usesView { reasons.append("view") }
-            if scenario.selectedFairnessProfileName != nil { reasons.append("fairness") }
+            // The strict comparison takes views, fairness and temporal claims too: today's report decides them.
+            if scenario.usesView && strict == nil { reasons.append("view") }
+            if scenario.selectedFairnessProfileName != nil && strict == nil { reasons.append("fairness") }
             if scenario.checking.globalFreeze != nil { reasons.append("freeze") }
             if scenario.usesSampledInitialStates { reasons.append("sampled starts") }
-            if !(try first.temporalProperties(checking: scenario.checking.properties)).isEmpty { reasons.append("temporal") }
+            if strict == nil, !(try first.temporalProperties(checking: scenario.checking.properties)).isEmpty {
+                reasons.append("temporal")
+            }
             guard reasons.isEmpty else { return skipped.append("\(name) (\(reasons.joined(separator: ", ")))") }
-            try compare(name, machines, scenario.checking)
+            let identify: ((Scenario.Machine, Int) throws -> AnyHashable)? = scenario.usesView ? { machine, level in
+                AnyHashable(try scenario.formalIdentityProjection(of: machine.snapshot, using: machine, atLevel: level))
+            } : nil
+            try compare(name, machines, scenario.checking, identify: identify,
+                        report: { try scenario.checkReport(initial: machines, maximumStates: budget) })
         }
         let only = ProcessInfo.processInfo.environment["ONLY"]
         // The validation models the parity corpus registers (ModelValidationCorpus.swift), in its order.
@@ -409,6 +429,10 @@ enum ComposedFirstRun {
                 differ += 1
                 print("FAILED \(name): \(error)")
             }
+        }
+        if only == nil || only == "ReportCommandHistory" {
+            try scenario(CheckRequest<ReportCommandHistory.Machine>("byPhase", checking: [.historyBelowTwo], deadlock: nil,
+                                                                    view: "phaseKey"), port: "ReportCommandHistory")
         }
         if only == nil || only == "ComposedGrid" { try own([try ComposedGrid.Machine.makeMachine()]) }
         print("\(matched) match, \(differ) differ, \(skipped.count) skipped (liveness, fairness, views and the like)")

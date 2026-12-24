@@ -35,10 +35,11 @@ struct Explore {
         case idle, admitting, expanding, done
     }
 
-    /// The most states the check admits, how many goals the author's model has, and whether a violation or a goal
-    /// ends it.
+    /// The most states the check admits, how many goals the author's model has, whether a view decides which
+    /// states are the same, and whether a violation or a goal ends it.
     let budget: Int
     let goals: Int
+    let usesView: Bool
     let stopOnViolation: Bool
     let stopOnReachability: Bool
 
@@ -53,13 +54,14 @@ struct Explore {
     /// The goals some arrival has met so far. A goal past the end of `reached` has not been met.
     private(set) var reached = GoalSet(members: [])
 
-    init(budget: Int, goals: Int, stopOnViolation: Bool, stopOnReachability: Bool) {
+    init(budget: Int, goals: Int, usesView: Bool, stopOnViolation: Bool, stopOnReachability: Bool) {
         self.budget = budget
         self.goals = goals
+        self.usesView = usesView
         self.stopOnViolation = stopOnViolation
         self.stopOnReachability = stopOnReachability
         exploration = ExplorationControl(budget: budget)
-        arrival = ArrivalReview(usesView: false, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
+        arrival = ArrivalReview(usesView: usesView, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
     }
 
     @Action mutating func start() throws {

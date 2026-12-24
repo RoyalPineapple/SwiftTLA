@@ -256,8 +256,9 @@ struct Checker {
     }
 
     let budget: Int
-    /// How many goals (`@Reachable` claims) the model has.
+    /// How many goals (`@Reachable` claims) the model has, and whether a view decides which states are the same.
     let goals: Int
+    let usesView: Bool
     /// Whether the model has temporal claims, which this check does not decide yet.
     let temporalClaims: Bool
 
@@ -313,11 +314,12 @@ struct Checker {
 
     private var _replay: Replay
 
-    init(budget: Int, goals: Int, temporalClaims: Bool) {
+    init(budget: Int, goals: Int, usesView: Bool, temporalClaims: Bool) {
         self.budget = budget
         self.goals = goals
+        self.usesView = usesView
         self.temporalClaims = temporalClaims
-        explore = Explore(budget: budget, goals: goals, stopOnViolation: true, stopOnReachability: false)
+        explore = Explore(budget: budget, goals: goals, usesView: usesView, stopOnViolation: true, stopOnReachability: false)
     }
 
     mutating func start() throws { try explore.start() }
@@ -477,16 +479,18 @@ struct Checker {
         public typealias Configuration = Checker.Configuration
         public typealias Effects = Checker.Effects
         fileprivate static var _configurationIdentity: String {
-            "e0bbb2ff2caa231dd5db1461d1c486f269ce06ea26805771b1becd7c9633658a"
+            "89ef0c4d770d4b5a2e4516a62931faa5d100032ed3ed65ab4936661541ce421a"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget"),
                 \Configuration.`goals`: .init(swiftName: "goals", formalName: "goals"),
+                \Configuration.`usesView`: .init(swiftName: "usesView", formalName: "usesView"),
                 \Configuration.`temporalClaims`: .init(swiftName: "temporalClaims", formalName: "temporalClaims")]
         }
         fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "budget")!, value: SwiftTLA._nativeFormalInt(input.`budget`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "goals")!, value: SwiftTLA._nativeFormalInt(input.`goals`)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "usesView")!, value: SwiftTLA.TLAValue.bool(input.`usesView`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "temporalClaims")!, value: SwiftTLA.TLAValue.bool(input.`temporalClaims`))])
         }
         public let configuration: Configuration
@@ -515,7 +519,7 @@ struct Checker {
             "Checker"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "e0bbb2ff2caa231dd5db1461d1c486f269ce06ea26805771b1becd7c9633658a"
+            "89ef0c4d770d4b5a2e4516a62931faa5d100032ed3ed65ab4936661541ce421a"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -598,16 +602,16 @@ struct Checker {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["arrive": .init(file: "Checker.swift", line: 49, column: 5, endLine: 51, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                "constraint": .init(file: "Checker.swift", line: 52, column: 5, endLine: 52, endColumn: 117, fileID: "SwiftTLA/Checker.swift"),
-                "expanded": .init(file: "Checker.swift", line: 62, column: 5, endLine: 62, endColumn: 119, fileID: "SwiftTLA/Checker.swift"),
-                "identity": .init(file: "Checker.swift", line: 53, column: 5, endLine: 55, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                "initialsDone": .init(file: "Checker.swift", line: 61, column: 5, endLine: 61, endColumn: 79, fileID: "SwiftTLA/Checker.swift"),
-                "observedGoals": .init(file: "Checker.swift", line: 57, column: 5, endLine: 59, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                "probed": .init(file: "Checker.swift", line: 56, column: 5, endLine: 56, endColumn: 67, fileID: "SwiftTLA/Checker.swift"),
-                "safety": .init(file: "Checker.swift", line: 60, column: 5, endLine: 60, endColumn: 121, fileID: "SwiftTLA/Checker.swift"),
-                "start": .init(file: "Checker.swift", line: 48, column: 5, endLine: 48, endColumn: 65, fileID: "SwiftTLA/Checker.swift"),
-                "stepped": .init(file: "Checker.swift", line: 63, column: 5, endLine: 63, endColumn: 110, fileID: "SwiftTLA/Checker.swift")]
+            ["arrive": .init(file: "Checker.swift", line: 51, column: 5, endLine: 53, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "constraint": .init(file: "Checker.swift", line: 54, column: 5, endLine: 54, endColumn: 117, fileID: "SwiftTLA/Checker.swift"),
+                "expanded": .init(file: "Checker.swift", line: 64, column: 5, endLine: 64, endColumn: 119, fileID: "SwiftTLA/Checker.swift"),
+                "identity": .init(file: "Checker.swift", line: 55, column: 5, endLine: 57, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "initialsDone": .init(file: "Checker.swift", line: 63, column: 5, endLine: 63, endColumn: 79, fileID: "SwiftTLA/Checker.swift"),
+                "observedGoals": .init(file: "Checker.swift", line: 59, column: 5, endLine: 61, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "probed": .init(file: "Checker.swift", line: 58, column: 5, endLine: 58, endColumn: 67, fileID: "SwiftTLA/Checker.swift"),
+                "safety": .init(file: "Checker.swift", line: 62, column: 5, endLine: 62, endColumn: 121, fileID: "SwiftTLA/Checker.swift"),
+                "start": .init(file: "Checker.swift", line: 50, column: 5, endLine: 50, endColumn: 65, fileID: "SwiftTLA/Checker.swift"),
+                "stepped": .init(file: "Checker.swift", line: 65, column: 5, endLine: 65, endColumn: 110, fileID: "SwiftTLA/Checker.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -695,7 +699,7 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors1(from state: Snapshot, _frozen_5: SwiftTLA.TLAValue.BooleanLiteralType, _permitted_7: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors1(from state: Snapshot, _frozen_6: SwiftTLA.TLAValue.BooleanLiteralType, _permitted_8: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -707,7 +711,7 @@ struct Checker {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`arrive`(frozen: _frozen_5, permitted: _permitted_7))
+                    try SwiftTLA._authoredStep($0.`arrive`(frozen: _frozen_6, permitted: _permitted_8))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -722,7 +726,7 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors2(from state: Snapshot, _holds_10: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors2(from state: Snapshot, _holds_11: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -734,7 +738,7 @@ struct Checker {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`constraint`(holds: _holds_10))
+                    try SwiftTLA._authoredStep($0.`constraint`(holds: _holds_11))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -749,7 +753,7 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors3(from state: Snapshot, _seen_12: SwiftTLA.TLAValue.IntegerLiteralType, _moved_14: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors3(from state: Snapshot, _seen_13: SwiftTLA.TLAValue.IntegerLiteralType, _moved_15: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -761,7 +765,7 @@ struct Checker {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`identity`(seen: _seen_12, moved: _moved_14))
+                    try SwiftTLA._authoredStep($0.`identity`(seen: _seen_13, moved: _moved_15))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -803,7 +807,7 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors5(from state: Snapshot, _found_18: GoalSet, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors5(from state: Snapshot, _found_19: GoalSet, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -815,7 +819,7 @@ struct Checker {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`observedGoals`(found: _found_18))
+                    try SwiftTLA._authoredStep($0.`observedGoals`(found: _found_19))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -830,7 +834,7 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors6(from state: Snapshot, _violation_21: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors6(from state: Snapshot, _violation_22: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -842,7 +846,7 @@ struct Checker {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`safety`(violation: _violation_21))
+                    try SwiftTLA._authoredStep($0.`safety`(violation: _violation_22))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -884,7 +888,7 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors8(from state: Snapshot, _stopped_25: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors8(from state: Snapshot, _stopped_26: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -896,7 +900,7 @@ struct Checker {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`expanded`(stopped: _stopped_25))
+                    try SwiftTLA._authoredStep($0.`expanded`(stopped: _stopped_26))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -911,7 +915,7 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors9(from state: Snapshot, _taken_28: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors9(from state: Snapshot, _taken_29: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -923,7 +927,7 @@ struct Checker {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`stepped`(taken: _taken_28))
+                    try SwiftTLA._authoredStep($0.`stepped`(taken: _taken_29))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -971,24 +975,24 @@ struct Checker {
             switch action {
                 case .start:
                 return FormalActionCall(name: "start", arguments: [])
-            case .arrive(frozen: let _frozen_5, permitted: let _permitted_7):
-                return FormalActionCall(name: "arrive", arguments: [SwiftTLA.TLAValue.bool(_frozen_5), SwiftTLA.TLAValue.bool(_permitted_7)])
-            case .constraint(holds: let _holds_10):
-                return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_10)])
-            case .identity(seen: let _seen_12, moved: let _moved_14):
-                return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_seen_12), SwiftTLA.TLAValue.bool(_moved_14)])
+            case .arrive(frozen: let _frozen_6, permitted: let _permitted_8):
+                return FormalActionCall(name: "arrive", arguments: [SwiftTLA.TLAValue.bool(_frozen_6), SwiftTLA.TLAValue.bool(_permitted_8)])
+            case .constraint(holds: let _holds_11):
+                return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_11)])
+            case .identity(seen: let _seen_13, moved: let _moved_15):
+                return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_seen_13), SwiftTLA.TLAValue.bool(_moved_15)])
             case .probed:
                 return FormalActionCall(name: "probed", arguments: [])
-            case .observedGoals(found: let _found_18):
-                return FormalActionCall(name: "observedGoals", arguments: [try Checker.OwnMachine._nativeFormalValue1(_found_18)])
-            case .safety(violation: let _violation_21):
-                return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_21)])
+            case .observedGoals(found: let _found_19):
+                return FormalActionCall(name: "observedGoals", arguments: [try Checker.OwnMachine._nativeFormalValue1(_found_19)])
+            case .safety(violation: let _violation_22):
+                return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_22)])
             case .initialsDone:
                 return FormalActionCall(name: "initialsDone", arguments: [])
-            case .expanded(stopped: let _stopped_25):
-                return FormalActionCall(name: "expanded", arguments: [SwiftTLA.TLAValue.bool(_stopped_25)])
-            case .stepped(taken: let _taken_28):
-                return FormalActionCall(name: "stepped", arguments: [SwiftTLA.TLAValue.bool(_taken_28)])
+            case .expanded(stopped: let _stopped_26):
+                return FormalActionCall(name: "expanded", arguments: [SwiftTLA.TLAValue.bool(_stopped_26)])
+            case .stepped(taken: let _taken_29):
+                return FormalActionCall(name: "stepped", arguments: [SwiftTLA.TLAValue.bool(_taken_29)])
             }
         }
         private func _successors(for action: Action) throws -> [Snapshot] {
@@ -1016,69 +1020,69 @@ struct Checker {
                 case .start:
 
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .arrive(frozen: let _frozen_5, permitted: let _permitted_7):
+            case .arrive(frozen: let _frozen_6, permitted: let _permitted_8):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_arrive_0(contains: _frozen_5) else {
+            guard _model._swiftTLADomain_arrive_0(contains: _frozen_6) else {
                 SwiftTLA._noteRefusal("frozen is not one of its @In values")
                 return []
             }
-            guard _model._swiftTLADomain_arrive_1(contains: _permitted_7) else {
+            guard _model._swiftTLADomain_arrive_1(contains: _permitted_8) else {
                 SwiftTLA._noteRefusal("permitted is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors1(from: _execution, _frozen_5: _frozen_5, _permitted_7: _permitted_7, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .constraint(holds: let _holds_10):
+                return try Self._visitSuccessors1(from: _execution, _frozen_6: _frozen_6, _permitted_8: _permitted_8, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .constraint(holds: let _holds_11):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_constraint_0(contains: _holds_10) else {
+            guard _model._swiftTLADomain_constraint_0(contains: _holds_11) else {
                 SwiftTLA._noteRefusal("holds is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors2(from: _execution, _holds_10: _holds_10, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .identity(seen: let _seen_12, moved: let _moved_14):
+                return try Self._visitSuccessors2(from: _execution, _holds_11: _holds_11, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .identity(seen: let _seen_13, moved: let _moved_15):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_identity_0(contains: _seen_12) else {
+            guard _model._swiftTLADomain_identity_0(contains: _seen_13) else {
                 SwiftTLA._noteRefusal("seen is not one of its @In values")
                 return []
             }
-            guard _model._swiftTLADomain_identity_1(contains: _moved_14) else {
+            guard _model._swiftTLADomain_identity_1(contains: _moved_15) else {
                 SwiftTLA._noteRefusal("moved is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors3(from: _execution, _seen_12: _seen_12, _moved_14: _moved_14, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, _seen_13: _seen_13, _moved_15: _moved_15, configuration: configuration, model: _loaded, checking: &context, visit)
             case .probed:
 
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .observedGoals(found: let _found_18):
+            case .observedGoals(found: let _found_19):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_observedGoals_0(contains: _found_18) else {
+            guard _model._swiftTLADomain_observedGoals_0(contains: _found_19) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors5(from: _execution, _found_18: _found_18, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .safety(violation: let _violation_21):
+                return try Self._visitSuccessors5(from: _execution, _found_19: _found_19, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .safety(violation: let _violation_22):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_safety_0(contains: _violation_21) else {
+            guard _model._swiftTLADomain_safety_0(contains: _violation_22) else {
                 SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors6(from: _execution, _violation_21: _violation_21, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors6(from: _execution, _violation_22: _violation_22, configuration: configuration, model: _loaded, checking: &context, visit)
             case .initialsDone:
 
                 return try Self._visitSuccessors7(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .expanded(stopped: let _stopped_25):
+            case .expanded(stopped: let _stopped_26):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_expanded_0(contains: _stopped_25) else {
+            guard _model._swiftTLADomain_expanded_0(contains: _stopped_26) else {
                 SwiftTLA._noteRefusal("stopped is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors8(from: _execution, _stopped_25: _stopped_25, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .stepped(taken: let _taken_28):
+                return try Self._visitSuccessors8(from: _execution, _stopped_26: _stopped_26, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .stepped(taken: let _taken_29):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_stepped_0(contains: _taken_28) else {
+            guard _model._swiftTLADomain_stepped_0(contains: _taken_29) else {
                 SwiftTLA._noteRefusal("taken is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors9(from: _execution, _taken_28: _taken_28, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors9(from: _execution, _taken_29: _taken_29, configuration: configuration, model: _loaded, checking: &context, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1114,23 +1118,23 @@ struct Checker {
             }
 
             do {
-                for _frozen_5 in _model._swiftTLADomain_arrive_0() {
-                    for _permitted_7 in _model._swiftTLADomain_arrive_1() {
-                        try visit(.arrive(frozen: _frozen_5, permitted: _permitted_7))
+                for _frozen_6 in _model._swiftTLADomain_arrive_0() {
+                    for _permitted_8 in _model._swiftTLADomain_arrive_1() {
+                        try visit(.arrive(frozen: _frozen_6, permitted: _permitted_8))
                     }
                 }
             }
 
             do {
-                for _holds_10 in _model._swiftTLADomain_constraint_0() {
-                    try visit(.constraint(holds: _holds_10))
+                for _holds_11 in _model._swiftTLADomain_constraint_0() {
+                    try visit(.constraint(holds: _holds_11))
                 }
             }
 
             do {
-                for _seen_12 in _model._swiftTLADomain_identity_0() {
-                    for _moved_14 in _model._swiftTLADomain_identity_1() {
-                        try visit(.identity(seen: _seen_12, moved: _moved_14))
+                for _seen_13 in _model._swiftTLADomain_identity_0() {
+                    for _moved_15 in _model._swiftTLADomain_identity_1() {
+                        try visit(.identity(seen: _seen_13, moved: _moved_15))
                     }
                 }
             }
@@ -1140,14 +1144,14 @@ struct Checker {
             }
 
             do {
-                for _found_18 in _model._swiftTLADomain_observedGoals_0() {
-                    try visit(.observedGoals(found: _found_18))
+                for _found_19 in _model._swiftTLADomain_observedGoals_0() {
+                    try visit(.observedGoals(found: _found_19))
                 }
             }
 
             do {
-                for _violation_21 in _model._swiftTLADomain_safety_0() {
-                    try visit(.safety(violation: _violation_21))
+                for _violation_22 in _model._swiftTLADomain_safety_0() {
+                    try visit(.safety(violation: _violation_22))
                 }
             }
 
@@ -1156,14 +1160,14 @@ struct Checker {
             }
 
             do {
-                for _stopped_25 in _model._swiftTLADomain_expanded_0() {
-                    try visit(.expanded(stopped: _stopped_25))
+                for _stopped_26 in _model._swiftTLADomain_expanded_0() {
+                    try visit(.expanded(stopped: _stopped_26))
                 }
             }
 
             do {
-                for _taken_28 in _model._swiftTLADomain_stepped_0() {
-                    try visit(.stepped(taken: _taken_28))
+                for _taken_29 in _model._swiftTLADomain_stepped_0() {
+                    try visit(.stepped(taken: _taken_29))
                 }
             }
 
@@ -1591,7 +1595,7 @@ struct Checker {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: Checker) -> Self {
-            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)), configuration: Configuration(budget: _model.`budget`, goals: _model.`goals`, temporalClaims: _model.`temporalClaims`))
+            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)), configuration: Configuration(budget: _model.`budget`, goals: _model.`goals`, usesView: _model.`usesView`, temporalClaims: _model.`temporalClaims`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Checker)
@@ -1664,10 +1668,12 @@ struct Checker {
     public struct Configuration: SwiftTLA.GeneratedModelConfiguration {
         public let `budget`: Int
         public let `goals`: Int
+        public let `usesView`: Bool
         public let `temporalClaims`: Bool
-        public init(`budget`: Int, `goals`: Int, `temporalClaims`: Bool) {
+        public init(`budget`: Int, `goals`: Int, `usesView`: Bool, `temporalClaims`: Bool) {
             self.`budget` = `budget`
             self.`goals` = `goals`
+            self.`usesView` = `usesView`
             self.`temporalClaims` = `temporalClaims`
         }
         public static var modelCompilationIdentity: SwiftTLA.TLAValue.StringLiteralType? {
@@ -1679,6 +1685,7 @@ struct Checker {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._systemParameter("budget", self.`budget`),
                     SwiftTLA._systemParameter("goals", self.`goals`),
+                    SwiftTLA._systemParameter("usesView", self.`usesView`),
                     SwiftTLA._systemParameter("temporalClaims", self.`temporalClaims`)])
         }
     }
@@ -1810,7 +1817,7 @@ struct Checker {
         public typealias Model = Checker
         public typealias Configuration = Checker.Configuration
         public static func _refinementConfiguration(of model: Model) -> Configuration {
-        Configuration(budget: model.`budget`, goals: model.`goals`, temporalClaims: model.`temporalClaims`)
+        Configuration(budget: model.`budget`, goals: model.`goals`, usesView: model.`usesView`, temporalClaims: model.`temporalClaims`)
         }
         public typealias OwnAction = Checker.OwnMachine.Action
         public typealias OwnEffect = Checker.OwnMachine.SystemEffects.Effect
@@ -2462,7 +2469,7 @@ struct Checker {
         property: Property.`self`),
             SwiftTLA.SystemMember(Explore.Machine.self, role: "explore",
                 configuration: { _configuration in
-                    Explore.Configuration(budget: _configuration.`budget`, goals: _configuration.`goals`, stopOnViolation: true, stopOnReachability: false)
+                    Explore.Configuration(budget: _configuration.`budget`, goals: _configuration.`goals`, usesView: _configuration.`usesView`, stopOnViolation: true, stopOnReachability: false)
                 },
                 action: Action.`_inside_explore`,
                 memberAction: { action in
@@ -2507,17 +2514,17 @@ struct Checker {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, Explore.Machine.self,
-                    method: "explored", location: .init(file: "Checker.swift", line: 65, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                    method: "explored", location: .init(file: "Checker.swift", line: 67, column: 5, endLine: 89, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`explored`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 2, PathSearch.Machine.self,
-                    method: "found", location: .init(file: "Checker.swift", line: 101, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                    method: "found", location: .init(file: "Checker.swift", line: 103, column: 5, endLine: 109, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`found`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 3, Replay.Machine.self,
-                    method: "replayed", location: .init(file: "Checker.swift", line: 109, column: 5, endLine: 116, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                    method: "replayed", location: .init(file: "Checker.swift", line: 111, column: 5, endLine: 118, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`replayed`(_output))
                     })
@@ -3017,9 +3024,10 @@ struct Checker {
         return true
     }
 
-    init(budget: Int, goals: Int, temporalClaims: Bool, explore: Explore, paths: PathSearch, replay: Replay) {
+    init(budget: Int, goals: Int, usesView: Bool, temporalClaims: Bool, explore: Explore, paths: PathSearch, replay: Replay) {
         self.budget = budget
         self.goals = goals
+        self.usesView = usesView
         self.temporalClaims = temporalClaims
         self._explore = explore
         self._paths = paths
@@ -3106,7 +3114,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("cc0664e091f89c8538d1bf5620cf0e4f043f70e0935dcd6cb642d5112ed84240", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("0b9bbcd503e212b501e0f3e60cd8fc9a6e0aaccf057ebeb92ab9c9b7dd54bdf8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3116,7 +3124,7 @@ struct Checker {
             model: "Checker",
             outputs: ["admitted", "checkConstraint", "checkerBug", "confirm", "expand", "initialStates", "invariants", "lookUpIdentity", "noInitialStates", "probeTemporal", "reachability", "retained", "skipped", "temporal", "verdict"],
             actions: ["start": .init(emits: [], calls: [.init(member: "explore", action: "start")]), "arrive": .init(emits: [], calls: [.init(member: "explore", action: "arrive")]), "constraint": .init(emits: [], calls: [.init(member: "explore", action: "constraint")]), "identity": .init(emits: [], calls: [.init(member: "explore", action: "identity")]), "probed": .init(emits: [], calls: [.init(member: "explore", action: "probed")]), "observedGoals": .init(emits: [], calls: [.init(member: "explore", action: "observedGoals")]), "safety": .init(emits: [], calls: [.init(member: "explore", action: "safety")]), "initialsDone": .init(emits: [], calls: [.init(member: "explore", action: "initialsDone")]), "expanded": .init(emits: [], calls: [.init(member: "explore", action: "expanded")]), "stepped": .init(emits: [], calls: [.init(member: "replay", action: "stepped")])],
-            handlers: [.init(member: "explore", method: "explored", arms: [.init(cases: ["initialStates"], reach: .init(emits: ["initialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 68), .init(cases: ["expand"], reach: .init(emits: ["expand"], calls: []), file: "SwiftTLA/Checker.swift", line: 69), .init(cases: ["checkConstraint"], reach: .init(emits: ["checkConstraint"], calls: []), file: "SwiftTLA/Checker.swift", line: 70), .init(cases: ["lookUpIdentity"], reach: .init(emits: ["lookUpIdentity"], calls: []), file: "SwiftTLA/Checker.swift", line: 71), .init(cases: ["probeTemporal"], reach: .init(emits: ["probeTemporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 72), .init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/Checker.swift", line: 73), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/Checker.swift", line: 74), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 75), .init(cases: ["admitted"], reach: .init(emits: ["admitted"], calls: []), file: "SwiftTLA/Checker.swift", line: 76), .init(cases: ["retained"], reach: .init(emits: ["retained"], calls: []), file: "SwiftTLA/Checker.swift", line: 77), .init(cases: ["skipped"], reach: .init(emits: ["skipped"], calls: []), file: "SwiftTLA/Checker.swift", line: 78), .init(cases: ["explored"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 79), .init(cases: ["stateLimit"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 82), .init(cases: ["noInitialStates"], reach: .init(emits: ["noInitialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 83), .init(cases: ["broken", "goal"], reach: .init(emits: ["verdict"], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/Checker.swift", line: 84), .init(cases: ["deadlock"], reach: .init(emits: ["verdict"], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/Checker.swift", line: 85)]), .init(member: "paths", method: "found", arms: [.init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "replay", action: "replay")]), file: "SwiftTLA/Checker.swift", line: 104), .init(cases: ["unreachable"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 105)]), .init(member: "replay", method: "replayed", arms: [.init(cases: ["confirm"], reach: .init(emits: ["confirm"], calls: []), file: "SwiftTLA/Checker.swift", line: 112), .init(cases: ["diverged"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 113), .init(cases: ["confirmed"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 114)])],
+            handlers: [.init(member: "explore", method: "explored", arms: [.init(cases: ["initialStates"], reach: .init(emits: ["initialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 70), .init(cases: ["expand"], reach: .init(emits: ["expand"], calls: []), file: "SwiftTLA/Checker.swift", line: 71), .init(cases: ["checkConstraint"], reach: .init(emits: ["checkConstraint"], calls: []), file: "SwiftTLA/Checker.swift", line: 72), .init(cases: ["lookUpIdentity"], reach: .init(emits: ["lookUpIdentity"], calls: []), file: "SwiftTLA/Checker.swift", line: 73), .init(cases: ["probeTemporal"], reach: .init(emits: ["probeTemporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 74), .init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/Checker.swift", line: 75), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/Checker.swift", line: 76), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 77), .init(cases: ["admitted"], reach: .init(emits: ["admitted"], calls: []), file: "SwiftTLA/Checker.swift", line: 78), .init(cases: ["retained"], reach: .init(emits: ["retained"], calls: []), file: "SwiftTLA/Checker.swift", line: 79), .init(cases: ["skipped"], reach: .init(emits: ["skipped"], calls: []), file: "SwiftTLA/Checker.swift", line: 80), .init(cases: ["explored"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 81), .init(cases: ["stateLimit"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 84), .init(cases: ["noInitialStates"], reach: .init(emits: ["noInitialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 85), .init(cases: ["broken", "goal"], reach: .init(emits: ["verdict"], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/Checker.swift", line: 86), .init(cases: ["deadlock"], reach: .init(emits: ["verdict"], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/Checker.swift", line: 87)]), .init(member: "paths", method: "found", arms: [.init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "replay", action: "replay")]), file: "SwiftTLA/Checker.swift", line: 106), .init(cases: ["unreachable"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 107)]), .init(member: "replay", method: "replayed", arms: [.init(cases: ["confirm"], reach: .init(emits: ["confirm"], calls: []), file: "SwiftTLA/Checker.swift", line: 114), .init(cases: ["diverged"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 115), .init(cases: ["confirmed"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 116)])],
             members: ["explore": {
                         Explore._swiftTLAOutputGraph
                     }, "paths": {
@@ -3129,18 +3137,18 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Checker.swift:Checker:99cf4a7f89467c39")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Checker.swift:Checker:d257fe22236edc89")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Checker.swift:Checker:99cf4a7f89467c39"]
+        return records["Checker.swift:Checker:d257fe22236edc89"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Checker", "99cf4a7f89467c39")
+        ("Checker", "d257fe22236edc89")
     }
 
     func _swiftTLAChecks_start() throws {
@@ -3246,6 +3254,7 @@ extension Checker {
     fileprivate init(_swiftTLASystemLoading _swiftTLAConfiguration: Configuration, _state _swiftTLAState: State, explore _swiftTLAMember0: Explore, paths _swiftTLAMember1: PathSearch, replay _swiftTLAMember2: Replay) {
         self.`budget` = _swiftTLAConfiguration.`budget`
         self.`goals` = _swiftTLAConfiguration.`goals`
+        self.`usesView` = _swiftTLAConfiguration.`usesView`
         self.`temporalClaims` = _swiftTLAConfiguration.`temporalClaims`
         self.`_explore` = _swiftTLAMember0
         self.`_paths` = _swiftTLAMember1
@@ -3257,8 +3266,9 @@ extension Checker {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
         self.`budget` = _swiftTLAConfiguration.`budget`
         self.`goals` = _swiftTLAConfiguration.`goals`
+        self.`usesView` = _swiftTLAConfiguration.`usesView`
         self.`temporalClaims` = _swiftTLAConfiguration.`temporalClaims`
-        self.`_explore` = Explore(budget: _swiftTLAConfiguration.`budget`, goals: _swiftTLAConfiguration.`goals`, stopOnViolation: true, stopOnReachability: false)
+        self.`_explore` = Explore(budget: _swiftTLAConfiguration.`budget`, goals: _swiftTLAConfiguration.`goals`, usesView: _swiftTLAConfiguration.`usesView`, stopOnViolation: true, stopOnReachability: false)
     }
 }
 

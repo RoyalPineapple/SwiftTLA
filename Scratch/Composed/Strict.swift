@@ -48,9 +48,11 @@ private func name<Machine: StateMachine>(_ property: Machine.Property, of _: Mac
 }
 
 /// Today's full report, claim by claim.
+/// `report` is the scenario's own report, with its view and fairness, when there is one.
 func todaysTable<Machine: StateMachine>(_ machines: [Machine], checking: ModelChecks<Machine.Property>, budget: Int,
+                                       report: (() throws -> CheckReport<Machine>)? = nil,
                                        describe: (Machine.Snapshot) -> String) throws -> ClaimTable {
-    let report = try CheckReport(initial: machines, checking: checking, maximumStates: budget, behavior: .specification,
+    let report = try report?() ?? CheckReport(initial: machines, checking: checking, maximumStates: budget, behavior: .specification,
         fairness: nil, search: (identity: .fullSnapshot, viewOperator: nil,
                                 run: ReachabilityGraph.search(machines, maximumStates: budget)))
     let goals = Set(Machine.reachabilityProperties)
@@ -82,9 +84,10 @@ func todaysTable<Machine: StateMachine>(_ machines: [Machine], checking: ModelCh
 /// The composed Checker's verdict, claim by claim: invariants, goals and deadlock. Every temporal claim is undecided
 /// until the Checker searches for them.
 func composedTable<Machine: StateMachine>(_ machines: [Machine], checking: ModelChecks<Machine.Property>, budget: Int,
+                                         identify: ((Machine, Int) throws -> AnyHashable)? = nil,
                                          describe: (Machine.Snapshot) -> String) throws -> ClaimTable {
     let run = try ComposedRun(machines, properties: checking.properties, budget: budget,
-                              checkDeadlock: checking.checkDeadlock)
+                              checkDeadlock: checking.checkDeadlock, identify: identify)
     let invariants = Set(Machine.invariantProperties)
     let violated = Set(run.violated.map { name($0, of: Machine.self) })
     var table = ClaimTable(confirms: run.confirms)
@@ -243,6 +246,39 @@ struct PlantedUnreachedGoal {
     @Reachable var seven: Bool { count == 7 }
 }
 
+/// 0 → 1 → … → 5, seen through a view of the value's parity. By hand: 0 is admitted, 1 is admitted, and 2 has the
+/// view of 0 with another snapshot, so it moves onto state 0: its claims are not inspected and the edge is kept. The
+/// search ends with 2 states and 2 moves, and `belowThree` holds, because no state past 1 is ever admitted.
+@TLAModel
+struct PlantedParityView {
+    private(set) var value = 0
+
+    @Action mutating func up() throws {
+        try #when(value < 5)
+        value += 1
+    }
+
+    @Invariant var belowThree: Bool { value < 3 }
+    @StateView var parity: Int { value % 2 }
+}
+
+/// 0 → 1 → 2 → 3, seen through a view of `value / 2`, where the constraint turns away 1. By hand: with a view the
+/// constraint comes before identity, so 1 is turned away and its claims inspected, and `belowOne` breaks there:
+/// trace 0, 1. Looked up first, 1 would have moved onto state 0 unchecked and the claim would hold.
+@TLAModel
+struct PlantedViewConstraint {
+    private(set) var value = 0
+
+    @Action mutating func up() throws {
+        try #when(value < 3)
+        value += 1
+    }
+
+    @Constraint var skipsOne: Bool { value != 1 }
+    @Invariant var belowOne: Bool { value < 1 }
+    @StateView var half: Int { value / 2 }
+}
+
 /// Counts the strict comparison's outcomes. A model matches only when both checkers decide every claim the same way;
 /// agreeing on "undecided" is not a match.
 struct StrictTally {
@@ -258,9 +294,12 @@ struct StrictTally {
     mutating func compare<Machine: StateMachine>(_ name: String, _ machines: [Machine],
                                                  checking: ModelChecks<Machine.Property>, budget: Int,
                                                  expected: ClaimTable? = nil, composedExpected: ClaimTable? = nil,
+                                                 identify: ((Machine, Int) throws -> AnyHashable)? = nil,
+                                                 report: (() throws -> CheckReport<Machine>)? = nil,
                                                  describe: (Machine.Snapshot) -> String = { "\($0)" }) throws {
-        let today = try todaysTable(machines, checking: checking, budget: budget, describe: describe)
-        let composed = try composedTable(machines, checking: checking, budget: budget, describe: describe)
+        let today = try todaysTable(machines, checking: checking, budget: budget, report: report, describe: describe)
+        let composed = try composedTable(machines, checking: checking, budget: budget, identify: identify,
+                                         describe: describe)
         let todayOK = expected.map(today.meets) ?? true
         let composedOK = (composedExpected ?? expected).map(composed.meets) ?? true
         var agreed = composed
@@ -314,6 +353,28 @@ enum PlantedCases {
                     expected: ClaimTable(claims: ["belowThree": "violated"], trace: ["0", "1", "2", "3"]),
                     composedExpected: ClaimTable(claims: ["belowThree": "violated"], trace: ["0", "1", "2", "3"], confirms: 2),
                     describe: { "\($0.state.value)" })
+        func viewed<Machine: GeneratedModelMachine>(_ name: String, _ request: CheckRequest<Machine>,
+                                                    expected: ClaimTable,
+                                                    describe: @escaping (Machine.Snapshot) -> String) throws
+            where Machine.Configuration == EmptyModelConfiguration {
+            let machines = try request.initialMachines()
+            try tally.compare(name, machines, checking: request.checking, budget: 1_000, expected: expected,
+                              identify: { machine, level in
+                                  AnyHashable(try request.formalIdentityProjection(of: machine.snapshot, using: machine,
+                                                                                   atLevel: level))
+                              },
+                              report: { try request.checkReport(initial: machines, maximumStates: 1_000) },
+                              describe: describe)
+        }
+        // VIEW
+        try viewed("PlantedParityView", CheckRequest<PlantedParityView.Machine>("parity", checking: [.belowThree],
+                                                                               view: "parity"),
+                   expected: ClaimTable(claims: ["belowThree": "held", "deadlock": "absent"], states: 2, edges: 2),
+                   describe: { "\($0.state.value)" })
+        try viewed("PlantedViewConstraint", CheckRequest<PlantedViewConstraint.Machine>("half", checking: [.belowOne],
+                                                                                       deadlock: nil, view: "half"),
+                   expected: ClaimTable(claims: ["belowOne": "violated"], trace: ["0", "1"]),
+                   describe: { "\($0.state.value)" })
         // F1: claims the composed Checker does not search yet.
         try compare("PlantedLoopNeverThree", [try PlantedLoopNeverThree.Machine.makeMachine()], checkDeadlock: false,
                     expected: ClaimTable(claims: ["reachesThree": "violated"]),
