@@ -252,14 +252,9 @@ struct ClaimReview {
 
     var _swiftTLAOutputs = OutputRequests._ModelBinding()
 
-    /// What the move into this state said, in order. Only the checker knows it: read it in an @Invariant.
+    @available(*, unavailable, message: "A model with members keeps no outputs in its state, so a claim cannot read them.")
     var lastOutputs: [Output] {
-        guard let _arriving = _swiftTLAArriving else {
-            preconditionFailure("`lastOutputs` is what the move into this state said. Read it only in an @Invariant.")
-        }
-        return _arriving.map {
-            try! OutputRequests._output($0)
-        }
+        []
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
@@ -1794,7 +1789,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("309ac871ce4967cbfc57a9af25c03015537b962e8d57b3c0ac967808c967f07c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("df9ad52c271269360b781a27e02512a48da2f7a98a5e213f04b0b8be0e38db17", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

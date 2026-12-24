@@ -343,14 +343,9 @@ struct FairGroupSearch {
 
     var _swiftTLAOutputs = OutputRequests._ModelBinding()
 
-    /// What the move into this state said, in order. Only the checker knows it: read it in an @Invariant.
+    @available(*, unavailable, message: "A model with members keeps no outputs in its state, so a claim cannot read them.")
     var lastOutputs: [Output] {
-        guard let _arriving = _swiftTLAArriving else {
-            preconditionFailure("`lastOutputs` is what the move into this state said. Read it only in an @Invariant.")
-        }
-        return _arriving.map {
-            try! OutputRequests._output($0)
-        }
+        []
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
@@ -1646,7 +1641,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("6280e3dc400ad963dbc75adab473bcbbd030b7958fa3ed73cd2d5adbb073eaba", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("72b6dddad6b2f1d146945c2f117a1c06e1fd155aa8281fa278a1b8ee438b9562", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
