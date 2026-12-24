@@ -136,7 +136,9 @@ struct ArrivalReview {
         phase = .claims
     }
 
+    /// Forgets the last arrival: what was known about it and what was decided.
     private mutating func reset(excluded: Bool) {
+        decision = .none
         known = false
         redirected = false
         self.excluded = excluded

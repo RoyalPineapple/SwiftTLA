@@ -125,6 +125,8 @@ struct ComposedGrid {
     @Invariant var inside: Bool { x + y <= 298 }
 }
 
+struct ComposedRefusal: Error { let action: String }
+
 /// The outer edge of the composed `Checker`: it runs the author's model, keeps the states and the seen table, and
 /// answers the Checker's questions. It decides nothing.
 private struct ComposedRun<Machine: StateMachine> {
@@ -146,9 +148,28 @@ private struct ComposedRun<Machine: StateMachine> {
         var level = 1
         var expanding = 0
         var lastViolation: [Machine.Property] = []
+        // DIRECT=1 drives the author's struct in place (`_LinkedModel`), as an actor of the one runtime would: apply
+        // the input, then take turns until none runs. Otherwise every send goes through the generated machine.
+        let direct = ProcessInfo.processInfo.environment["DIRECT"] != nil
+        var model = SwiftTLA.Checker(budget: budget)
         func send(_ action: SwiftTLA.Checker.Machine.Action) throws {
             sends += 1
-            pending += try checker.send(action)
+            guard direct else { return pending += try checker.send(action) }
+            guard model._apply(action) else { throw ComposedRefusal(action: "\(action)") }
+            pending += model._said
+            model._said.removeAll(keepingCapacity: true)
+            var ran = true
+            while ran {
+                ran = false
+                var turns: [SwiftTLA.Checker._Turn] = []
+                model._turns { turns.append($0) }
+                for turn in turns where model._take(turn) {
+                    ran = true
+                    pending += model._said
+                    model._said.removeAll(keepingCapacity: true)
+                    break
+                }
+            }
         }
         func nextArrival() throws {
             if arrivals.isEmpty {
@@ -235,6 +256,8 @@ private struct Finding: Equatable {
             && (a.kind != "holds" || (a.states == b.states && a.edges == b.edges))
     }
 
+    var sends = 0
+
     var line: String {
         kind + (kind == "holds" ? ", \(states) states, \(edges) edges" : "")
             + (violated.isEmpty ? "" : " \(violated)") + (trace.isEmpty ? "" : ", trace of \(trace.count)")
@@ -279,6 +302,7 @@ private func composedCheck<Machine: StateMachine>(_ machines: [Machine], checkin
     case .checkerBug: found.kind = "checker bug"
     default: break
     }
+    found.sends = run.sends
     found.violated = run.violated.map { "\($0)" }.sorted()
     found.trace = run.trace.map { "\($0)" }
     found.seconds = Date().timeIntervalSince(start)
@@ -296,6 +320,9 @@ enum ComposedFirstRun {
                                             _ checking: ModelChecks<Machine.Property>) throws {
             let today = try todaysCheck(machines, checking: checking, budget: budget)
             let composed = try composedCheck(machines, checking: checking, budget: budget)
+            if ProcessInfo.processInfo.environment["SENDS"] != nil {
+                print("\(name): \(composed.sends) sends for \(composed.states) states")
+            }
             todayTime += today.seconds
             composedTime += composed.seconds
             if today == composed {

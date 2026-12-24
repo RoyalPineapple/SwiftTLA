@@ -1844,12 +1844,25 @@ struct Explore {
         SwiftTLA._dropOwnedOutputs(&_exploration)
     }
 
+    // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
+    // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
+    // next step unless the method made the member say more.
     private mutating func _swiftTLATakeOutputs_arrival() {
         guard !_arrival._swiftTLAOutputs._said.isEmpty else {
             return
         }
-        let _said = _arrival._swiftTLAOutputs._said
-        _arrival._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
+        if _arrival._swiftTLAOutputs._said.count == 1 {
+            let _output = _arrival._swiftTLAOutputs._said.removeLast()
+            SwiftTLA._observeTakenOutput(_output, of: _arrival._swiftTLAOutputs, requester: _arrival._swiftTLARequester)
+            do {
+                try SwiftTLA._authoredStep(`reviewed`(_output))
+            } catch {
+                SwiftTLA._failOwnedOutputs(error)
+            }
+            return
+        }
+        var _said = _arrival._swiftTLAOutputs._said
+        _arrival._swiftTLAOutputs._said = []
         for _output in _said {
             SwiftTLA._observeTakenOutput(_output, of: _arrival._swiftTLAOutputs, requester: _arrival._swiftTLARequester)
             do {
@@ -1857,6 +1870,10 @@ struct Explore {
             } catch {
                 SwiftTLA._failOwnedOutputs(error)
             }
+        }
+        _said.removeAll(keepingCapacity: true)
+        if _arrival._swiftTLAOutputs._said.isEmpty {
+            _arrival._swiftTLAOutputs._said = _said
         }
     }
 
@@ -3036,6 +3053,94 @@ struct Explore {
 
     }
 
+    @_documentation(visibility: internal)
+    public typealias _Input = Machine.Action
+
+    @_documentation(visibility: internal)
+    public typealias _Turn = SwiftTLA._OwnedTurn
+
+    @_documentation(visibility: internal)
+    public typealias _Said = _SwiftTLASystem.Output
+
+    @_documentation(visibility: internal)
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+    }
+
+    @_documentation(visibility: internal)
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    @_documentation(visibility: internal)
+    public var _said: [_Said] {
+        get {
+            _swiftTLAOutputs._said
+        }
+        set {
+            _swiftTLAOutputs._said = newValue
+        }
+    }
+
+    /// The model's turns, each with the member box and member turn that take it: worked out once, since a
+    /// holder of owned members has the same turns in every state.
+    private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
+
+    @_documentation(visibility: internal)
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Self._swiftTLATurns {
+            try _visit(_turn)
+        }
+    }
+
+    private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        SwiftTLA._stepInPlace {
+            switch _turn.box {
+            case 1:
+                return try ExplorationControl.Machine._authoredTurn(_turn.turn, on: &self.`exploration`)
+            default:
+                return nil
+            }
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        if let _ran = _swiftTLATakeInPlace(_turn) {
+            return _ran
+        }
+        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.take(_turn.number, on: &self) else {
+            return false
+        }
+        _said.append(contentsOf: _outputs)
+        return true
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.apply(_input, on: &self) else {
+            return false
+        }
+        _said.append(contentsOf: _outputs)
+        return true
+    }
+
     init(budget: Int, stopOnViolation: Bool, stopOnReachability: Bool, exploration: ExplorationControl, arrival: ArrivalReview, phase: Phase, initial: [Int], offsets: [Int], targets: [Int]) {
         self.budget = budget
         self.stopOnViolation = stopOnViolation
@@ -3120,7 +3225,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("62e6472601d80e87dcc49ce7a3e116dccc4440a635c377ec85c991b3b2e04ad5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("0bf081e36a8520f3859d114cf023bdb519a7da7bf3233212c73e113283f15da7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3244,6 +3349,9 @@ extension Explore.State: SwiftTLA._AuthoredModelState {
 }
 
 extension Explore: SwiftTLA.SystemMemberModel {
+}
+
+extension Explore: SwiftTLA._LinkedModel {
 }
 
 extension Explore {

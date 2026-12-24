@@ -1599,7 +1599,7 @@ struct PathSearch {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: PathSearch) throws -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: [], _value_pc_15: _execution._value_pc_15))
+            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: [], _value_pc_15: Self._authoredLocation(_model._swiftTLAPosition)))
         }
         @_documentation(visibility: internal)
         public func _heldLoaded() throws -> PathSearch {
@@ -1927,7 +1927,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("a371c6f30671ff4ce39cecdff2060339796b15d176f2b096b3316f3226f7e5e8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("70af9806952fccf8a0c2a9e1d1080316cb9c89f07e5a2773f40d88cba0816a3f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
