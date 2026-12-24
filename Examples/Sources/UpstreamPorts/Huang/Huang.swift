@@ -53,9 +53,8 @@ package struct HuangModel {
 
     /// Both denominators are powers of two, so the larger one is a common denominator.
     static func add(_ left: Weight, _ right: Weight) -> Weight {
-        guard left != zero else { return right }
-        let den = max(left.den, right.den)
-        return reduced(Weight(num: left.num * (den / left.den) + right.num * (den / right.den), den: den))
+        let den = left.den > right.den ? left.den : right.den
+        return left == zero ? right : reduced(Weight(num: left.num * (den / left.den) + right.num * (den / right.den), den: den))
     }
 
     static func half(_ value: Weight) -> Weight { reduced(Weight(num: value.num, den: value.den * 2)) }
@@ -69,17 +68,23 @@ package struct HuangModel {
     }
 
     /// `Sum(msgs, Procs)`: every message in transit, one process at a time.
-    func weightInTransit(_ remaining: Set<Process>) -> Weight {
-        guard !remaining.isEmpty else { return Self.zero }
-        let process = #choose(from: remaining) { _ in true }
-        return Self.add(Self.sum(messages[process], from: 0), weightInTransit(remaining.subtracting([process])))
+    func weightInTransit() -> Weight {
+        func total(_ remaining: Set<Process>) -> Weight {
+            guard !remaining.isEmpty else { return Self.zero }
+            let process = #choose(from: remaining) { _ in true }
+            return Self.add(Self.sum(messages[process], from: 0), total(remaining.subtracting([process])))
+        }
+        return total(processes)
     }
 
     /// The weight the processes hold, one process at a time.
-    func weightHeld(_ remaining: Set<Process>) -> Weight {
-        guard !remaining.isEmpty else { return Self.zero }
-        let process = #choose(from: remaining) { _ in true }
-        return Self.add(weight[process], weightHeld(remaining.subtracting([process])))
+    func weightHeld() -> Weight {
+        func total(_ remaining: Set<Process>) -> Weight {
+            guard !remaining.isEmpty else { return Self.zero }
+            let process = #choose(from: remaining) { _ in true }
+            return Self.add(weight[process], total(remaining.subtracting([process])))
+        }
+        return total(processes)
     }
 
     // MARK: Steps
@@ -131,7 +136,7 @@ package struct HuangModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         processes.allSatisfy { process in messages[process].allSatisfy { value in Self.isDyadic(value) } && Self.isDyadic(weight[process]) }
-            && Self.add(weightHeld(processes), weightInTransit(processes)) == Self.one
+            && Self.add(weightHeld(), weightInTransit()) == Self.one
     }
 
     var terminationDetected: Bool { !active[leader] && weight[leader] == Self.one }

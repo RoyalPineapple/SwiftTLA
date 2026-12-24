@@ -25,17 +25,17 @@ package struct TransitiveClosureModel {
 
     /// `TC1`: `s` reaches `t` along a path of at most `|S| + 1` nodes.
     static func pathClosure(_ relation: Set<Edge>) -> Set<Edge> {
-        /// Every sequence of at most `length` nodes.
-        func paths(_ nodes: Set<Int>, _ length: Int) -> Set<[Int]> {
+        /// Every sequence of at most `length` nodes of the support.
+        func paths(_ length: Int) -> Set<[Int]> {
             guard length > 0 else { return Set([[]]) }
-            let shorter = paths(nodes, length - 1)
-            return shorter.union(Set(shorter.flatMap { path in nodes.map { node in path + [node] } }))
+            let shorter = paths(length - 1)
+            return shorter.union(Set(shorter.flatMap { path in support(relation).map { node in path + [node] } }))
         }
         let nodes = support(relation)
-        let candidates = paths(nodes, nodes.count + 1)
+        let candidates = paths(nodes.count + 1)
         return pairs(nodes).filter { pair in
             candidates.contains { path in
-                path.count > 1 && path.first == pair.from && path.last == pair.to
+                path.count > 1 && path[0] == pair.from && path[path.count - 1] == pair.to
                     && (0..<(path.count - 1)).allSatisfy { i in relation.contains(Edge(from: path[i], to: path[i + 1])) }
             }
         }
@@ -55,20 +55,22 @@ package struct TransitiveClosureModel {
             guard n > 0 else { return relation }
             return closure(n - 1).union(compose(closure(n - 1), relation))
         }
-        return relation.isEmpty ? [] : closure(support(relation).count - 1)
+        // Upstream's `IF R = {} THEN {}`: an empty relation is its own closure.
+        return relation.isEmpty ? relation : closure(support(relation).count - 1)
     }
 
-    /// `TC3`: square the relation until squaring adds nothing.
+    /// `TC3`: add the square of the relation to it until squaring adds nothing.
     ///
-    /// Each squaring that adds something adds a pair of the support, so the support's pairs
-    /// bound the rounds; the bound only proves the recursion ends and never stops it early.
+    /// Upstream stops at the first round that adds nothing; every later round adds nothing too, so the
+    /// result is the same after any number of rounds past it. Round `k` covers paths of up to `2^k` edges,
+    /// and a closure needs paths of at most `|S|` edges, so `|S|` rounds always reach that fixed point.
     static func squaringClosure(_ relation: Set<Edge>) -> Set<Edge> {
-        func closure(_ current: Set<Edge>, _ rounds: Int) -> Set<Edge> {
-            let squared = compose(current, current)
-            guard rounds > 0, !squared.isSubset(of: current) else { return current }
-            return closure(current.union(squared), rounds - 1)
+        func closure(_ rounds: Int) -> Set<Edge> {
+            guard rounds > 0 else { return relation }
+            let current = closure(rounds - 1)
+            return current.union(compose(current, current))
         }
-        return closure(relation, pairs(support(relation)).count)
+        return closure(support(relation).count)
     }
 
     /// `TC4`: Warshall's algorithm, one intermediate node at a time.
@@ -86,12 +88,13 @@ package struct TransitiveClosureModel {
 
     /// `TC5`: the closure asked for one pair, reading the relation one pair at a time on `nodes`.
     static func reaches(_ relation: Set<Edge>, _ nodes: Set<Int>, from: Int, to: Int) -> Bool {
-        func related(_ s: Int, _ t: Int) -> Bool { relation.contains(Edge(from: s, to: t)) }
-        func reachable(_ n: Int, _ node: Int) -> Bool {
-            guard n > 0 else { return related(from, node) }
-            return reachable(n - 1, node) || nodes.contains { other in reachable(n - 1, other) && related(other, node) }
+        /// `{v \in S : CR[n, v]}`: the nodes reached from `from` in at most `n + 1` steps.
+        func reachable(_ n: Int) -> Set<Int> {
+            guard n > 0 else { return nodes.filter { node in relation.contains(Edge(from: from, to: node)) } }
+            let shorter = reachable(n - 1)
+            return shorter.union(nodes.filter { node in shorter.contains { other in relation.contains(Edge(from: other, to: node)) } })
         }
-        return nodes.contains(from) && nodes.contains(to) && reachable(nodes.count - 1, to)
+        return nodes.contains(from) && nodes.contains(to) && reachable(nodes.count - 1).contains(to)
     }
 
     /// Every relation on `1...n` for `n` from 0 to 3.
