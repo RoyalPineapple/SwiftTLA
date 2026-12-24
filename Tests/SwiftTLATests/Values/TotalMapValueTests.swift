@@ -89,5 +89,8 @@ struct TotalMapValueTests {
         let back = try SwiftTLA._nativeCheckedProjection(dictionary) as TotalMap<Int, Int>
         #expect(back == map)
         #expect(storage(try SwiftTLA._nativeCheckedProjection(back) as [Int: Int]) == storage(entries))
+        let maps = try SwiftTLA._nativeCheckedProjection([map, back]) as [[Int: Int]]
+        #expect(maps.map(storage) == [storage(entries), storage(entries)])
+        #expect(try SwiftTLA._nativeCheckedProjection(maps) as [TotalMap<Int, Int>] == [map, map])
     }
 }

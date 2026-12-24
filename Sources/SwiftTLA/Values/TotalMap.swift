@@ -128,6 +128,21 @@ where Key: TLAValueType, Value: TLAValueType {
     TotalMap(storage: source)
 }
 
+/// The Swift dictionaries the generated machine computes with, for an array of total maps, such as a configuration
+/// field `[TotalMap<String, Int>]`.
+@_documentation(visibility: internal)
+public func _nativeCheckedProjection<Key, Value>(_ source: [TotalMap<Key, Value>]) throws -> [[Key: Value]]
+where Key: TLAValueType, Value: TLAValueType {
+    source.map(\.storage)
+}
+
+/// The total maps on the keys of an array of the Swift dictionaries the generated machine computes with.
+@_documentation(visibility: internal)
+public func _nativeCheckedProjection<Key, Value>(_ source: [[Key: Value]]) throws -> [TotalMap<Key, Value>]
+where Key: TLAValueType, Value: TLAValueType {
+    source.map { TotalMap(storage: $0) }
+}
+
 /// Sums a total map over a finite domain, as `sum` does for a dictionary.
 public func sum<Key: Hashable>(_ function: TotalMap<Key, Int>, over domain: Set<Key>) -> Int {
     sum(function.storage, over: domain)
