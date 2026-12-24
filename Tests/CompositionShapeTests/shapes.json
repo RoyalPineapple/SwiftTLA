@@ -841,7 +841,7 @@
   "name": "T_LC_POS",
   "member": "M_POS",
   "copies": "ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": "gateRefusesCopiesThatHoldMembers"
  },
  {
   "name": "WO_O1_POS",
@@ -866,7 +866,7 @@
   "name": "WO_LC_POS",
   "member": "M_POS",
   "copies": "ms",
-  "gap": "copiesThatHoldMembers",
+  "gap": "gateRefusesCopiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
@@ -892,7 +892,7 @@
   "name": "WL_LC_POS",
   "member": "M_POS",
   "copies": "ms",
-  "gap": "copiesThatHoldMembers",
+  "gap": "gateRefusesCopiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
@@ -923,7 +923,7 @@
   "name": "T_LC_POA",
   "member": "M_POA",
   "copies": "ms",
-  "gap": "copiesThatHoldMembers"
+  "gap": "gateRefusesCopiesThatHoldMembers"
  },
  {
   "name": "WO_O1_POA",
@@ -948,7 +948,7 @@
   "name": "WO_LC_POA",
   "member": "M_POA",
   "copies": "ms",
-  "gap": "copiesThatHoldMembers",
+  "gap": "gateRefusesCopiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {
@@ -974,7 +974,7 @@
   "name": "WL_LC_POA",
   "member": "M_POA",
   "copies": "ms",
-  "gap": "copiesThatHoldMembers",
+  "gap": "gateRefusesCopiesThatHoldMembers",
   "checkGap": "checkCannotNameCopiesBelowTop"
  },
  {

@@ -168,16 +168,21 @@ struct ProcessMemberModelTests {
         #expect(linked.transitions.count == 5 && edges(linked) == 4)
     }
 
-    /// Swift generation writes no turn for a named `@Step` of a holder's own process beside an owned member, nor for a
-    /// turn that uses the member: the checker found one state where TLC finds two for `run() { ticks += 1;
-    /// lamp.toggle() }`. Such a model is refused at its process.
-    @Test("A holder's own process with @Step turns beside an owned member is refused at the process", arguments: [
+    /// A holder's own process takes named steps beside an owned member it leaves alone. The hand count: the desk ticks
+    /// twice and the worker waits for a job that never comes, (0) -tick-> (1) -tick-> (2, finished): 3 states, 2 steps.
+    @Test("A holder's own process takes its @Step turns beside an owned member")
+    func holderTakesItsOwnSteps() throws {
+        guard let tally = try graph(TallyDesk.Interleaving.makeMachine()) else { return }
+        #expect(tally.transitions.count == 3 && edges(tally) == 2)
+    }
+
+    /// A process turn that uses an owned member is refused: the checker found one state where TLC finds two for
+    /// `run() { ticks += 1; lamp.toggle() }`.
+    @Test("A holder's own process turn that uses an owned member is refused at the turn", arguments: [
         ("Foreman", "@Process private static func run() async throws { try await assignOne(); try await assignOne() }",
          "@Step private mutating func assignOne() { assigned += 1; worker.assign() }"),
         ("InstanceForeman", "@Process private mutating func run() async throws { try await assignOne(); try await assignOne() }",
          "@Step private mutating func assignOne() { assigned += 1; worker.assign() }"),
-        ("TallyDesk", "@Process private static func run() async throws { try await tick(); try await tick() }",
-         "@Step private mutating func tick() { assigned += 1 }"),
         ("TouchingDesk", "@Process private mutating func run() async throws { assigned += 1; worker.assign() }", "")
     ])
     func holderStepsAreRefused(name: String, process: String, step: String) {
@@ -200,8 +205,7 @@ struct ProcessMemberModelTests {
             _ = try CompiledModel(source: source, declarationNamed: name)
             Issue.record("\(name) compiled")
         } catch {
-            #expect(String(describing: error).contains("A model that holds an @Owned member cannot yet give its own process"),
-                    "\(error)")
+            #expect(String(describing: error).contains("uses a member of '\(name)'"), "\(error)")
         }
     }
 

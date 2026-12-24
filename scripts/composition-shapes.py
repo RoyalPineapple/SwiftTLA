@@ -223,7 +223,7 @@ def gap(s):
         if s["mark"] == "O" and (s["i"] != "N" or s["k"] != "N"):
             return "copiesThatHoldMembers"            # runtime throws copiesNotBuilt
         if s["mark"] == "L" and s["i"] != "N":
-            return "gateRefusesCopiesThatHoldMembers" if member == "NOS" else "copiesThatHoldMembers"
+            return "gateRefusesCopiesThatHoldMembers" if member in ("NOS", "POS", "POA") else "copiesThatHoldMembers"
     return None
 
 # Shapes whose Swift does not compile: kept as text for the compile-time refusal test.
