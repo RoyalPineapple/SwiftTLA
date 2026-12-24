@@ -359,7 +359,7 @@ struct TarjanSplitter {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1324,23 +1324,9 @@ struct TarjanSplitter {
             let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
-        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
+        /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
+        /// application sends an input with `send(_:)`, which takes the inside steps after it too.
         public mutating func step(_ action: Action) throws {
-            try SwiftTLA._pickingChoices {
-                try _step(action)
-            }
-        }
-        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
-        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
-            throws {
-            try SwiftTLA._pickingChoices(using: &generator) {
-                try _step(action)
-            }
-        }
-        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-        /// is part of, and throws `ambiguousAction` in a check.
-        public mutating func _step(_ action: Action) throws {
             try _applySelected(action)
         }
         public typealias Output = OutputRequests.Declaration
@@ -1352,7 +1338,8 @@ struct TarjanSplitter {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             switch action {
             case .split:
                 return true
@@ -1378,7 +1365,7 @@ struct TarjanSplitter {
                 throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             var next = self
-            try next._step(action)
+            try next.step(action)
             return [(machine: next, requests: Self._effectObservations(in: next._execution))]
         }
         @_documentation(visibility: internal)
@@ -2194,7 +2181,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("51c5afaed1b92d4527f709b492b9c23fd7baa42b8beb6114367a60f4a72902db", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8d827a36d65d82face283a003286ef133426e98895276d70c5e50f0585c4b45f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

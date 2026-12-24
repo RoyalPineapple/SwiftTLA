@@ -225,8 +225,8 @@ extension CheckedOutputTLCTests {
     /// A chime that hears only once refuses the second ring, which would wait at its door for
     /// good: TLC finds `NoUnacceptedMessage` false, as the Swift check does.
     @Test func refusedMessageIsAFinding() throws {
-        let model = try LinkedMemberExportTests.model("LinkedDoorbell", replacing: "        heard += 1\n",
-                                                      with: "        try #when(heard < 1)\n        heard += 1\n")
+        let model = try LinkedMemberExportTests.model("LinkedDoorbell", replacing: "        accepted += 1\n        heard += 1\n",
+                                                      with: "        try #when(heard < 1)\n        accepted += 1\n        heard += 1\n")
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }

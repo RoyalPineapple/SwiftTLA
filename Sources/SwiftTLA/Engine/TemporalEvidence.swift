@@ -360,7 +360,7 @@ package struct TemporalEvidence {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -930,23 +930,9 @@ package struct TemporalEvidence {
             let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
-        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
+        /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
+        /// application sends an input with `send(_:)`, which takes the inside steps after it too.
         public mutating func step(_ action: Action) throws {
-            try SwiftTLA._pickingChoices {
-                try _step(action)
-            }
-        }
-        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
-        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
-            throws {
-            try SwiftTLA._pickingChoices(using: &generator) {
-                try _step(action)
-            }
-        }
-        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-        /// is part of, and throws `ambiguousAction` in a check.
-        public mutating func _step(_ action: Action) throws {
             try _applySelected(action)
         }
         public typealias Output = Never
@@ -966,7 +952,7 @@ package struct TemporalEvidence {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             var next = self
-            try next._step(action)
+            try next.step(action)
             return [(machine: next, requests: [])]
         }
         @_documentation(visibility: internal)
@@ -1567,7 +1553,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("bdc3b1ee315a48974cfcb2a5aac0cc7d0da94190b064e1972b7123ec3e3b6d1b", _build, [])
+        return ("67e7b13c4de81c3a6d34490acc01cf26bc9de3a68e3a0908ce4b522b533ca8ef", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

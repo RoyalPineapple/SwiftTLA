@@ -17,6 +17,7 @@ struct AtomicGuardTests {
                 @Action mutating func f() throws {
                     \(body)
                 }
+                @Action mutating func g() { a = 0 }
             }
             """
         return Gate.check(source: source, file: "Model.swift").diagnostics.filter { $0.severity == .error }
@@ -24,17 +25,17 @@ struct AtomicGuardTests {
     }
 
     @Test("`isEnabled` after a write asks about a half-changed state", arguments: [
-        "a = 1; if isEnabled(.action(.f)) { queue.append(1) }",
-        "a = 1; queue.append(isEnabled(.action(.f)) ? 1 : 0)",
-        "outputs.said(value: 1); let open = isEnabled(.action(.f)); a = open ? 1 : 0"
+        "a = 1; if isEnabled(.action(.g)) { queue.append(1) }",
+        "a = 1; queue.append(isEnabled(.action(.g)) ? 1 : 0)",
+        "outputs.said(value: 1); let open = isEnabled(.action(.g)); a = open ? 1 : 0"
     ])
     func enabledAfterAWriteIsRefused(body: String) {
-        #expect(Self.refusals(body) == ["7: `isEnabled` here co"])
+        #expect(Self.refusals(body) == ["7: `isEnabled` here com"])
     }
 
     @Test("`isEnabled` above the first write is the step's own question")
     func enabledBeforeAWriteIsAccepted() {
-        #expect(Self.refusals("let open = isEnabled(.action(.f)); a = 1; if open { queue.append(1) }").isEmpty)
+        #expect(Self.refusals("let open = isEnabled(.action(.g)); a = 1; if open { queue.append(1) }").isEmpty)
     }
 
     /// The refusals of a holder whose method for a linked member's outputs has the body `body`.
@@ -64,6 +65,74 @@ struct AtomicGuardTests {
     func aLinkedOutputMethodKeepsTheRule() {
         #expect(Self.linkedHandlerRefusals("seen += 1; try #when(seen < 2)") == ["12: `try #when` comes be"])
         #expect(Self.linkedHandlerRefusals("try #when(seen < 2); seen += 1").isEmpty)
+    }
+
+    /// The refusals of a hub of linked lights whose `act` has the body `body`.
+    static func hubRefusals(_ body: String, capacity: Int = 1) -> [String] {
+        let source = """
+            @TLAModel struct Light {
+                private(set) var on = false
+                @Action mutating func toggle() { on = !on }
+            }
+            @TLAModel struct Hub {
+                @Linked(capacity: \(capacity)) var lights: [MemberID<Light>: Light] = [:]
+                private(set) var count = 0
+                @Action mutating func act(_ id: MemberID<Light>) throws {
+                    \(body)
+                }
+            }
+            """
+        return Gate.check(source: source, file: "Hub.swift", copies: ["lights": 2]).diagnostics.filter { $0.severity == .error }
+            .map { "\($0.line): \($0.message.prefix(20))" }
+    }
+
+    @Test("A send to a linked copy waits for room, so it comes before the step's first write", arguments: [
+        "count += 1; try $lights[id]?.send(.toggle)",
+        // Inserted under a live id, the copy keeps its mailbox.
+        "$lights.insert(Light(), forKey: id); try $lights[id]?.send(.toggle)",
+        // Two sends to a new copy that holds one.
+        "try #when($lights[id] == nil); $lights.insert(Light(), forKey: id); try $lights[id]?.send(.toggle); try $lights[id]?.send(.toggle)",
+        // Removed between the insert and the send.
+        "try #when($lights[id] == nil); $lights.insert(Light(), forKey: id); $lights.removeValue(forKey: id); try $lights[id]?.send(.toggle)"
+    ])
+    func aCopySendAfterAWriteIsRefused(body: String) {
+        #expect(Self.hubRefusals(body) == ["9: This send waits for "])
+    }
+
+    @Test("A send before the first write, or to a copy this step made, has room", arguments: [
+        ("try $lights[id]?.send(.toggle); count += 1", 1),
+        ("try #when($lights[id] == nil); $lights.insert(Light(), forKey: id); try $lights[id]?.send(.toggle)", 1),
+        ("$lights.removeValue(forKey: id); $lights.insert(Light(), forKey: id); try $lights[id]?.send(.toggle)", 1),
+        ("try #when($lights[id] == nil); $lights.insert(Light(), forKey: id); try $lights[id]?.send(.toggle); "
+            + "try $lights[id]?.send(.toggle)", 2)
+    ])
+    func aCopySendWithRoomIsAccepted(body: String, capacity: Int) {
+        #expect(Self.hubRefusals(body, capacity: capacity).isEmpty)
+    }
+
+    /// The refusals of a model whose process asks a service and then runs `after`.
+    static func serviceRefusals(_ after: String) -> [String] {
+        let source = """
+            @TLAModel struct Poll {
+                protocol Probe: Sendable { func ready() async -> Bool }
+                @Service @Fair var probe: any Probe
+                private(set) var marks = 0
+                @Process private mutating func run() async throws {
+                    while true {
+                        let ok = await probe.ready()
+                        \(after)
+                    }
+                }
+            }
+            """
+        return Gate.check(source: source, file: "Poll.swift").diagnostics.filter { $0.severity == .error }
+            .map { "\($0.line): \($0.message.prefix(20))" }
+    }
+
+    @Test("A turn that reads a service's answer cannot say no: the app would keep the answer and say no forever")
+    func aRefusalAfterAServiceAnswerIsRefused() {
+        #expect(Self.serviceRefusals("try #when(ok); marks += 1") == ["8: This turn reads a se"])
+        #expect(Self.serviceRefusals("if ok { marks += 1 }").isEmpty)
     }
 
     @Test(arguments: [

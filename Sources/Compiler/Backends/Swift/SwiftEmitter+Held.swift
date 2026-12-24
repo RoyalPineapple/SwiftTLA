@@ -62,7 +62,13 @@ extension SwiftEmitter {
             let take = inPlace.contains(method.name) ? call
                 : "try SwiftTLA._pickInPlace({ \(call) })"
             let admits = values.isEmpty ? "" : "guard _admits(_input, on: _model) else { return false }\n"
-            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n" + admits + "\(take)\nreturn true\n}"
+            var step = take
+            // It asks before its first write (`inPlaceSteps`), so the struct it asks about holds the state it started in.
+            if asksEnabledness(action.compiledAction) {
+                step = "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: Action, _start: \(model.typeName)) in "
+                    + "try _heldMachine(_start).isEnabled(_action) }) { \(step) }"
+            }
+            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n" + admits + "\(step)\nreturn true\n}"
         }
     }
 

@@ -13,16 +13,17 @@ struct LateRefusalCaseTests {
 
     @Test(arguments: [
         // A holder's output method refuses after its member's turn wrote.
-        ("A_HandlerRefuse", "try #when(open)", inOutputs),
-        ("A2_ArmedTicker", "try #when(open)", inOutputs),
-        ("A3_EmitThenRefuse", "try #when(open)", inOutputs),
-        ("H_TwoMembers", "try #when(open)", inOutputs),
-        ("I_HandlerChain", "try #when(open)", inOutputs),
-        // The member's turn reaches a refusal through a call: the call is the error.
-        ("C_CallThenHandler", "try bell.ring()", atCall),
-        ("J_TwoDown", "try inner.ring()", atCall),
+        // The macro refuses the method's own `#when`, so no read can miss it.
+        ("A_HandlerRefuse", "#when(open)", inOutputs),
+        ("A2_ArmedTicker", "#when(open)", inOutputs),
+        ("A3_EmitThenRefuse", "#when(open)", inOutputs),
+        ("H_TwoMembers", "#when(open)", inOutputs),
+        ("I_HandlerChain", "#when(open)", inOutputs),
+        // The member's turn reaches a refusing output method through a call; the method is refused.
+        ("C_CallThenHandler", "#when(open)", inOutputs),
+        ("J_TwoDown", "#when(open)", inOutputs),
         // Two levels down: the middle holder's output method refuses inside its own `bump`.
-        ("ThreeDown", "inner.bump()", atCall),
+        ("ThreeDown", "#when(open)", inOutputs),
         // Two member calls in a row; the second refuses through a helper (G26) or a nested member (G27).
         ("G26", "try b.bump()", atCall),
         ("G27", "try mid.bump()", atCall)
@@ -43,6 +44,6 @@ struct LateRefusalCaseTests {
         let refused = Gate.check(source: source, file: file + ".swift").diagnostics.filter { $0.message.hasPrefix(Self.inOutputs) }
         let bytes = Array(source.utf8)
         #expect(refused.map { String(decoding: bytes[$0.span.utf8], as: UTF8.self) }
-            == ["try #when(open)", "try #when(open)", "try #when(value == 1)", "try #when(open)"], "\(refused)")
+            == ["#when(open)", "#when(open)", "#when(value == 1)", "#when(open)"], "\(refused)")
     }
 }
