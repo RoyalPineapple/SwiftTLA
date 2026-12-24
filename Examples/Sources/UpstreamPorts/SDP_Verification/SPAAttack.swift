@@ -246,7 +246,7 @@ package struct SPAAttackModel {
 
     /// Upstream's `EndPointBuildTcpAckPkt`: the client's last handshake packet.
     @TLAName("EndPointBuildTcpAckPkt") static func acknowledgement(of packet: Packet, from origin: Origin) -> Packet {
-        Packet(sIP: packet.dIP, sPort: packet.dPort, dIP: packet.sIP, dPort: packet.sPort, Flg: .ack, `Type`: origin)
+        Packet(sIP: packet.dIP, sPort: packet.dPort, dIP: packet.sIP, dPort: packet.sPort, Flg: .ack, Type: origin)
     }
 
     /// Upstream's `AclMatch3Tuple`: an accepting rule admits any source port.
@@ -314,7 +314,7 @@ package struct SPAAttackModel {
     /// Upstream's `UsrBuildTcpSynPkt`: the SYN of a new link, one port above the latest session's.
     var userSyn: Packet {
         Packet(sIP: userIP, sPort: latestSession.sPort + 1, dIP: userServerInfo.IP, dPort: userServerInfo.Port, Flg: .syn,
-               `Type`: .user)
+               Type: .user)
     }
 
     /// The user authorizes itself to the controller with an SPA message.
@@ -326,7 +326,7 @@ package struct SPAAttackModel {
             SvrIP: Self.encrypt(userServerInfo.IP, key), SvrPort: Self.encrypt(userServerInfo.Port, key),
             HMAC: Self.hmac(userIP, userID, userTimestamp, Self.encrypt(userServerInfo.IP, key),
                             Self.encrypt(userServerInfo.Port, key), key),
-            `Type`: .user)
+            Type: .user)
         userState = .authenticated
         userTimestamp += 1
         authInbox.append(message)
@@ -384,7 +384,7 @@ package struct SPAAttackModel {
             let secret = Self.keyOf(message.ClientID, in: accounts)
             let rule = AclRule(sIP: message.sIP, sPort: matchAny,
                                dIP: Self.encrypt(message.SvrIP, secret), dPort: Self.encrypt(message.SvrPort, secret),
-                               `protocol`: .tcp, action: .accept)
+                               protocol: .tcp, action: .accept)
             firewallControl.append(FirewallInstruction(Rule: rule, op: .add))
             authenticated.insert(message)
         }
@@ -402,7 +402,7 @@ package struct SPAAttackModel {
 
     /// Upstream's `CreateRelatedRule`: the exact rule for the link a packet opens.
     @TLAName("CreateRelatedRule") static func relatedRule(of packet: Packet) -> AclRule {
-        AclRule(sIP: packet.sIP, sPort: packet.sPort, dIP: packet.dIP, dPort: packet.dPort, `protocol`: .tcp, action: .accept)
+        AclRule(sIP: packet.sIP, sPort: packet.sPort, dIP: packet.dIP, dPort: packet.dPort, protocol: .tcp, action: .accept)
     }
 
     /// The firewall forwards a client packet that an exact rule admits. A packet that only a 3-tuple rule admits opens
@@ -443,9 +443,9 @@ package struct SPAAttackModel {
         if serverLinks.allSatisfy({ $0.sIP != packet.sIP || $0.dIP != packet.dIP || $0.sPort != packet.sPort
                                         || $0.dPort != packet.dPort }) {
             serverLinks.insert(ServerLink(dIP: packet.sIP, dPort: packet.sPort, sIP: packet.dIP, sPort: packet.dPort,
-                                          `Type`: packet.`Type`, State: .synReceived))
+                                          Type: packet.`Type`, State: .synReceived))
             let reply = Packet(sIP: packet.dIP, sPort: packet.dPort, dIP: packet.sIP, dPort: packet.sPort, Flg: .synAck,
-                               `Type`: packet.`Type`)
+                               Type: packet.`Type`)
             if packet.`Type` == .user {
                 userInbox.append(reply)
             } else {
@@ -463,7 +463,7 @@ package struct SPAAttackModel {
         try #when(link.State == .synReceived)
         serverInbox.remove(at: 0)
         serverLinks.remove(link)
-        serverLinks.insert(ServerLink(dIP: link.dIP, dPort: link.dPort, sIP: link.sIP, sPort: link.sPort, `Type`: link.`Type`,
+        serverLinks.insert(ServerLink(dIP: link.dIP, dPort: link.dPort, sIP: link.sIP, sPort: link.sPort, Type: link.`Type`,
                                       State: .established))
     }
 
@@ -498,13 +498,13 @@ package struct SPAAttackModel {
     /// Upstream's `SpoofAuthMsg`: a sniffed message with the next counter, to get past the replay check.
     @TLAName("SpoofAuthMsg") static func spoof(of message: AuthMessage) -> AuthMessage {
         AuthMessage(MsgID: .spaAuth, sIP: message.sIP, sPort: message.sPort, dIP: message.dIP, dPort: message.dPort,
-                    ClientID: message.ClientID, Tstamp: message.Tstamp + 1, SvrIP: message.SvrIP, SvrPort: message.SvrPort, HMAC: message.HMAC, `Type`: .attacker)
+                    ClientID: message.ClientID, Tstamp: message.Tstamp + 1, SvrIP: message.SvrIP, SvrPort: message.SvrPort, HMAC: message.HMAC, Type: .attacker)
     }
 
     /// Upstream's `ReplayAuthMsg`: a sniffed message sent again as it was.
     @TLAName("ReplayAuthMsg") static func replay(of message: AuthMessage) -> AuthMessage {
         AuthMessage(MsgID: .spaAuth, sIP: message.sIP, sPort: message.sPort, dIP: message.dIP, dPort: message.dPort,
-                    ClientID: message.ClientID, Tstamp: message.Tstamp, SvrIP: message.SvrIP, SvrPort: message.SvrPort, HMAC: message.HMAC, `Type`: .attacker)
+                    ClientID: message.ClientID, Tstamp: message.Tstamp, SvrIP: message.SvrIP, SvrPort: message.SvrPort, HMAC: message.HMAC, Type: .attacker)
     }
 
     /// Each sniffed message feeds one attack session.
@@ -529,7 +529,7 @@ package struct SPAAttackModel {
         try #when(attackSessions.contains { session in attackerLinks.allSatisfy { session.Tstamp != $0.AuthID } })
         let session = #choose(from: attackSessions) { session in attackerLinks.allSatisfy { session.Tstamp != $0.AuthID } }
         let syn = Packet(sIP: attackerIP, sPort: Self.localPort(attackerCounter, attackerBasePort), dIP: session.SvrIP,
-                         dPort: session.SvrPort, Flg: .syn, `Type`: .attacker)
+                         dPort: session.SvrPort, Flg: .syn, Type: .attacker)
         attackerCounter += 1
         firewallData.append(syn)
         attackerLinks.insert(AttackerLink(sIP: syn.sIP, sPort: syn.sPort, dIP: syn.dIP, dPort: syn.dPort, State: .synSent,
@@ -543,7 +543,7 @@ package struct SPAAttackModel {
         let used = #choose(from: dataKnowledge) { _ in true }
         let target = destination(of: used)
         let syn = Packet(sIP: attackerIP, sPort: Self.localPort(attackerCounter, attackerBasePort), dIP: target.IP,
-                         dPort: target.Port, Flg: .syn, `Type`: .attacker)
+                         dPort: target.Port, Flg: .syn, Type: .attacker)
         attackerCounter += 1
         firewallData.append(syn)
         attackerLinks.insert(AttackerLink(sIP: syn.sIP, sPort: syn.sPort, dIP: syn.dIP, dPort: syn.dPort, State: .synSent,
