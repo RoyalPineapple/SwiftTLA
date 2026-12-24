@@ -68,6 +68,32 @@ struct OwnedMemberExportTests {
         let messages = try Self.refusals(replacing: "try tally.tick()", with: "tally.count += 1")
         #expect(messages.contains("`tally` is a member: change it through its own actions."), "\(messages)")
     }
+
+    /// A member's action is written out inside its owner's, so each field it sets is a write to the
+    /// owner's record of it, and each later read of a field reads that record. Copying each write into
+    /// the next read and write doubled the text at every field. Each such write is now named once.
+    @Test func aMemberThatSetsManyFieldsStaysSmall() throws {
+        let fields = (1...12).map { "f\($0)" }
+        let source = """
+            @TLAModel struct Panel {
+            \(fields.map { "    private(set) var \($0) = 0" }.joined(separator: "\n"))
+                @Action mutating func set() {
+                    f1 = 1
+            \(fields.dropFirst().enumerated().map { "        \($1) = f\($0 + 1) + 1" }.joined(separator: "\n"))
+                }
+            }
+            @TLAModel struct Board {
+                @Owned private(set) var panel = Panel()
+                @Action mutating func press() { panel.set() }
+            }
+            """
+        let result = Gate.check(source: source, file: "Board.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let tla = try #require(result.models.first { $0.name.swift == "Board" }).exported().tla
+        let press = try #require(tla.components(separatedBy: "\n\n").first { $0.hasPrefix("press ==") })
+        #expect(press.count < 2_000, "\(press.count) characters")
+        #expect(press.contains("LET __write"))
+    }
 }
 
 extension CheckedOutputTLCTests {
