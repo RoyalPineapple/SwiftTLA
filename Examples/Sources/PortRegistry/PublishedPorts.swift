@@ -78,6 +78,7 @@ private let models: [PortModel] = [
     .init(id: "checkpoint-coordination", file: "CheckpointCoordination/CheckpointCoordination.swift", checks: { try CheckpointCoordinationChecks.scenarios }),
     .init(id: "raynal-atomic-commit", file: "nbacc_ray97/RaynalAtomicCommit.swift", checks: { [RaynalAtomicCommitChecks.upstream, RaynalAtomicCommitChecks.oneProcess] }),
     .init(id: "simplifiedfastpaxos-paxos", file: "SimplifiedFastPaxos/SimplifiedPaxos.swift", checks: { try SimplifiedPaxosChecks.scenarios }),
+    .init(id: "simplifiedfastpaxos-fastpaxos", file: "SimplifiedFastPaxos/FastPaxos.swift", checks: { try FastPaxosChecks.scenarios }),
     .init(id: "transaction-commit-paxoscommit", file: "transaction_commit/PaxosCommit.swift", checks: { try [PaxosCommitChecks.published] }),
     .init(id: "byzantine-broadcast", file: "bcastByz/ByzantineBroadcast.swift", checks: { ByzantineBroadcastChecks.scenarios }),
     .init(id: "yoyo-no-pruning", file: "YoYo/YoYoNoPruning.swift", checks: { YoYoNoPruningChecks.scenarios }),
