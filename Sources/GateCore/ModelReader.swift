@@ -186,7 +186,10 @@ struct ModelReader {
                                 throw expressions.refuse(variable, "Configured copies require their settings at each insertion.")
                             }
                             if !found.requirements.isEmpty {
-                                let constructors = Gate.linkedConstructors(in: declaration, copies: name)
+                                if let indirect = Gate.indirectCopyWrites(in: declaration, copies: name, of: held.name.text).first {
+                                    throw expressions.refuse(indirect, Gate.inPlaceCopies(name, of: held.name.text))
+                                }
+                                let constructors = Gate.linkedConstructors(in: declaration, copies: name, of: held.name.text)
                                 guard let first = constructors.first else {
                                     throw expressions.refuse(variable, "Insert copies with each of their required @Linked arguments.")
                                 }
@@ -197,10 +200,6 @@ struct ModelReader {
                                     }
                                 }
                                 bindings[name] = routes
-                                if let indirect = Gate.indirectCopyWrites(in: declaration, copies: name).first {
-                                    throw expressions.refuse(indirect, "Put a copy into `\(name)` by calling its constructor in place, "
-                                        + "so its service bindings are the ones checked.")
-                                }
                             }
                         } else {
                             let assigned = initialization.members[Name.unescaped(name)]

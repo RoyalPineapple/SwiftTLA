@@ -3,7 +3,7 @@ import SwiftSyntax
 import Testing
 @testable import SwiftTLACompiler
 
-/// A copy's service bindings come from the constructor calls written into its dictionary. A copy built anywhere else
+/// A copy's service bindings come from the constructor calls written into its dictionary. A copy put in any other way
 /// would run and be checked with those bindings, whatever key path it was built with, so the macro refuses it.
 struct CopyConstructionSyntaxTests {
     private static func read(_ reopen: String) throws -> WiredSystemSyntax.System? {
@@ -12,13 +12,17 @@ struct CopyConstructionSyntaxTests {
                 @Linked var desk = Desk()
                 @Linked var back = Desk()
                 @Owned private(set) var callers: [MemberID<Caller>: Caller] = [:]
+                private(set) var usedBack = false
                 @Action mutating func open(_ id: MemberID<Caller>) throws {
                     try #when(callers[id] == nil)
                     callers[id] = Caller(desk: \\Self.$desk)
                 }
-                @Action mutating func reopen(_ id: MemberID<Caller>) throws {
-                    try #when(callers[id] == nil)
+                @Action mutating func reopen(_ id: MemberID<Caller>, _ other: MemberID<Caller>) throws {
                     \(reopen)
+                }
+                private func build(desk: KeyPath<Hall, LinkedDoor<Desk>>) -> Caller { Caller(desk: \\Self.$back) }
+                private static func put(_ all: inout [MemberID<Caller>: Caller], _ id: MemberID<Caller>, _ made: Caller) {
+                    all[id] = made
                 }
             }
             """)
@@ -26,29 +30,53 @@ struct CopyConstructionSyntaxTests {
         return try WiredSystemSyntax.read(declaration)
     }
 
-    @Test("A copy with links built away from its dictionary is refused", arguments: [
-        "let made = Caller(desk: \\Self.$back)\n        callers[id] = made",
-        "let made = Caller(desk: \\Self.$back)\n        $callers.insert(made, forKey: id)"
+    private static let back = "Caller(desk: \\Self.$back)"
+
+    @Test("A copy with links put in other than by its constructor in place is refused", arguments: [
+        "let made = \(back)\n        callers[id] = made",
+        "callers[id] = usedBack ? Caller(desk: \\Self.$desk) : \(back)",
+        "callers[id] = callers[id] ?? \(back)",
+        "callers[id] = \(back) as Caller",
+        "callers[id] = build(desk: \\Self.$desk)",
+        "callers[id] = Caller.make(desk: \\Self.$back)",
+        "callers[id] = callers[other]",
+        "callers[id] = callers.values.first",
+        "callers.merge([id: \(back)]) { old, _ in old }",
+        "callers.updateValue(\(back), forKey: id)",
+        "var all = callers\n        all[id] = \(back)\n        callers = all",
+        "callers = [id: \(back)]",
+        "self.callers = [:]",
+        "try callers[id, default: \(back)].poke()",
+        "Self.put(&callers, id, \(back))",
+        "callers[id]? = \(back)",
+        "callers[id]! = \(back)"
     ])
     func indirectRefused(_ reopen: String) {
         #expect {
             _ = try Self.read(reopen)
         } throws: { error in
-            "\(error)".contains("Put a copy into callers by calling its constructor in place")
+            "\(error)".contains("Put a copy into `callers` only by calling `Caller(...)` in place")
         }
     }
 
     @Test("A constructor in parentheses is still read, so its other service is refused")
     func parenthesizedRead() {
         #expect {
-            _ = try Self.read("callers[id] = (Caller(desk: \\Self.$back))")
+            _ = try Self.read("callers[id] = (\(Self.back))")
         } throws: { error in
             "\(error)".contains("Use the same service bindings each time you insert into callers.")
         }
     }
 
-    @Test("Removing a copy and writing one in place are both read")
-    func directAccepted() throws {
-        #expect(try Self.read("callers[id] = (Caller(desk: \\Self.$desk))\n        callers[id] = nil") != nil)
+    @Test("Writing a copy in place, taking one out, and reading or calling copies are accepted", arguments: [
+        "callers[id] = (Caller(desk: \\Self.$desk))\n        callers[id] = nil",
+        "self.callers[id] = Caller(desk: \\Self.$desk)",
+        "try callers[id]?.poke()",
+        "try #when(callers[id] != nil && !callers.isEmpty && callers.keys.contains(other))",
+        "for key in callers.keys.sorted() where callers[key] == nil { usedBack = true }",
+        "let all = callers\n        usedBack = all.count > 1"
+    ])
+    func directAccepted(_ reopen: String) throws {
+        #expect(try Self.read(reopen) != nil)
     }
 }

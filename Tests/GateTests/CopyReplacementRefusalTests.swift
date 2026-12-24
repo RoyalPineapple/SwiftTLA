@@ -92,7 +92,8 @@ struct CopyReplacementRefusalTests {
     }
 
     /// An owned copy made with its required link: taking it out retires its outstanding calls, as for a linked copy.
-    /// `OwnedCallerHall` holds the export's graph to TLC's and to the Swift checker's.
+    /// `OwnedCallerHall` holds the export's graph to TLC's; the Swift checker is held to it once the one runtime runs
+    /// owned copies.
     @Test("An owned copy with a linked service is read, and taking it out retires its calls")
     func ownedCopyWithLinkedCallsRetires() throws {
         let source = """
@@ -133,7 +134,10 @@ struct CopyReplacementRefusalTests {
     /// service than the one checked.
     @Test("A copy with links put into its dictionary other than by a constructor call is refused", arguments: [
         ("let made = Caller(desk: \\Self.$back)\n        callers[id] = made", 21),
-        ("callers[id] = (Caller(desk: \\Self.$back))", -1)
+        ("callers[id] = (Caller(desk: \\Self.$back))", -1),
+        ("callers[id] = callers[id] ?? Caller(desk: \\Self.$back)", 20),
+        ("callers.updateValue(Caller(desk: \\Self.$back), forKey: id)", 20),
+        ("callers = [id: Caller(desk: \\Self.$back)]", 20)
     ])
     func indirectCopyWithLinksRefused(_ body: String, line: Int) {
         let source = """
@@ -165,7 +169,7 @@ struct CopyReplacementRefusalTests {
             // In parentheses the call is still read, and its other service is refused.
             #expect(found.map(\.message).contains("Every copy of `callers` uses the same service bindings."), "\(found)")
         } else {
-            #expect(found.map(\.message).contains { $0.hasPrefix("Put a copy into `callers` by calling its constructor") },
+            #expect(found.map(\.message).contains { $0.hasPrefix("Put a copy into `callers` only by calling `Caller(...)` in place") },
                 "\(found)")
             #expect(found.contains { $0.line == line }, "\(found)")
         }
