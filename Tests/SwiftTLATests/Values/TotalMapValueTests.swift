@@ -93,4 +93,14 @@ struct TotalMapValueTests {
         #expect(maps.map(storage) == [storage(entries), storage(entries)])
         #expect(try SwiftTLA._nativeCheckedProjection(maps) as [TotalMap<Int, Int>] == [map, map])
     }
+
+    @Test("Converting a total map refuses two Swift keys with one formal value, as the general conversion does")
+    func projectionRefusesSourceIssue() {
+        let entries: [Mode: Int] = [.on: 1, .alsoOn: 2]
+        #expect(entries.sourceIssue != nil)
+        #expect(throws: TLAStateProjectionDiagnostic.self) { try SwiftTLA._nativeCheckedProjection(TotalMap(entries)) as [Mode: Int] }
+        #expect(throws: TLAStateProjectionDiagnostic.self) { try SwiftTLA._nativeCheckedProjection(entries) as TotalMap<Mode, Int> }
+        #expect(throws: TLAStateProjectionDiagnostic.self) { try SwiftTLA._nativeCheckedProjection([TotalMap(entries)]) as [[Mode: Int]] }
+        #expect(throws: TLAStateProjectionDiagnostic.self) { try SwiftTLA._nativeCheckedProjection([entries]) as [TotalMap<Mode, Int>] }
+    }
 }
