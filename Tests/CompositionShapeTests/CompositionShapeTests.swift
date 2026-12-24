@@ -20,25 +20,25 @@ enum Gap: Sendable {
 
 struct CompiledShape: Sendable, CustomTestStringConvertible {
     let name: String
-    let copies: Int?
+    /// The bound of the shape's copies, by their path from the top model, as `#check(copies:)` names them.
+    let copies: [String: Int]?
     let gap: Gap?
     /// The Swift checker's graph, explored by `#check`'s own search with every copy bound to `copies`.
-    let graph: @Sendable (Int?) throws -> ShapeGraph
+    let graph: @Sendable ([String: Int]?) throws -> ShapeGraph
     /// Runs the shape with `runtime` from every start of the check, once per seed, and confirms every step against the
     /// check's own graph (`RunsStayInCheckTests`).
     let confirmRuns: @Sendable (_ seeds: [UInt64], _ runtime: Runtime) async throws -> RunVerdict
     var testDescription: String { name }
 
-    init<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, copies: Int? = nil, gap: Gap? = nil)
+    init<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, copies: [String: Int]? = nil, gap: Gap? = nil)
     where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration,
         SystemMachine<Spec>.Gateway == NoServices {
         self.name = name
         self.copies = copies
         self.gap = gap
-        @Sendable func explore(_ copies: Int?) throws -> (starts: [SystemMachine<Spec>], graph: ReachabilityGraph<SystemMachine<Spec>>) {
+        @Sendable func explore(_ copies: [String: Int]?) throws -> (starts: [SystemMachine<Spec>], graph: ReachabilityGraph<SystemMachine<Spec>>) {
             typealias M = SystemMachine<Spec>
-            let bounds = copies.map { ["ms": $0] } ?? [:]
-            let starts = try M.initialMachines(copies: bounds)
+            let starts = try M.initialMachines(copies: copies ?? [:])
             let report = try CheckRequest<M>(name, checking: [], deadlock: nil,
                 starts: { _ in .init(states: starts, failures: []) })
                 .checkReport(maximumStates: 100_000)
