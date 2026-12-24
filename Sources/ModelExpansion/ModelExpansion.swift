@@ -195,12 +195,6 @@ extension ModelExpansion {
                 SwiftTLAGateRecord().\(raw: key).contains(\(literal: identity.key))
             }
             """
-        // The macro sees the members it declares; `#check` asks for the gate's record when there are any. A model
-        // without members keeps the protocol's `false`.
-        let holds: [DeclSyntax] = Gate.hasMembers(model) ? ["""
-            @_documentation(visibility: internal)
-            public static var _swiftTLAHoldsMembers: \(raw: nativeBoolTypeTokens.joined()) { true }
-            """] : []
         let symmetryKey = "_symmetry_" + (file.split(separator: "/").first.map(String.init) ?? "")
         let symmetry: DeclSyntax = """
             @_documentation(visibility: internal)
@@ -215,7 +209,7 @@ extension ModelExpansion {
                 (\(literal: identity.name), \(literal: identity.digest))
             }
             """
-        return [DeclSyntax(stringLiteral: source), record] + holds + [symmetry, witness]
+        return [DeclSyntax(stringLiteral: source), record, symmetry, witness]
             + MovedChecksSyntax.declarations(of: model, header: header, system: system, line: line).map { DeclSyntax(stringLiteral: $0) }
     }
 

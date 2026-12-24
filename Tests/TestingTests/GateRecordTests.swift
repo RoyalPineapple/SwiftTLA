@@ -14,17 +14,11 @@ import Testing
         let report = try await #check(RecordedCounter.self)
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 2)
-        #expect(report.gateNotice == nil)
     }
 
-    @Test func aMissingRecordLeavesTheCheckAndItsOutcomeIntact() async throws {
-        // UnrecordedLamp (below) holds no members, and this target runs no gate plugin.
-        let report = try await #check(UnrecordedLamp.self)
-        #expect(report.outcome == .held)
-        #expect(report.distinctStates == 2)
-        let notice = try #require(report.gateNotice)
-        #expect(notice.contains("No current SwiftTLAGate record for UnrecordedLamp"))
-        #expect(report.description.contains(notice))
+    /// UnrecordedLamp (below) holds no members, and this target runs no gate plugin: no record, no report.
+    @Test func aMissingRecordStopsTheCheck() async {
+        await Self.expectRefused("UnrecordedLamp") { _ = try await #check(UnrecordedLamp.self) }
     }
 }
 
@@ -56,11 +50,8 @@ extension GateRecordTests {
         #expect(entries.contains { $0.hasPrefix("NestedCounters.swift:RightCounter.Counter:") })
     }
 
-    @Test func aStaleRecordReportsTheGapWithoutChangingTheOutcome() async throws {
-        let report = try await #check(StaleCounter.self)
-        #expect(report.outcome == .held)
-        #expect(report.distinctStates == 1)
-        #expect(report.gateNotice?.contains("No current SwiftTLAGate record for StaleCounter") == true)
+    @Test func aStaleRecordStopsTheCheck() async {
+        await Self.expectRefused("StaleCounter") { _ = try await #check(StaleCounter.self) }
     }
 
     @Test func everyComparisonFamilyCarriesItsOwnRecord() {
@@ -87,6 +78,10 @@ struct UnrecordedHolder {
     @Action mutating func press() { lamp.toggle() }
 }
 
+struct UnrecordedDoor: CheckableModel {
+    typealias Machine = UnrecordedHolder.Machine
+}
+
 @TLAModel
 struct UnrecordedLinkedHolder {
     @Linked var lamp = UnrecordedLamp()
@@ -102,11 +97,49 @@ struct UnrecordedCopiesHolder {
     }
 }
 
+/// A bypass from the soundness review of PR 600 (soundness/review-600b, case C2): the claim reads the generated
+/// `_swiftTLAArriving`, which the macro leaves to Swift. Truth: violated, since `press` makes the holder say `.heard`.
+/// Without the record the check used to report it held; now it must not report at all.
+@TLAModel
+struct UnrecordedArrivingHolder {
+    @Outputs enum Output: Hashable, Sendable { case heard }
+    @Owned private(set) var lamp = UnrecordedSignalLamp()
+    private(set) var heard = 0
+    @Action mutating func press() throws {
+        try #when(heard == 0)
+        try lamp.turnOn()
+    }
+    @Outputs(of: \Self.lamp) private mutating func lampSaid(_ output: UnrecordedSignalLamp.Output) {
+        heard += 1
+        outputs.heard()
+    }
+    @Invariant var viaArriving: Bool { (_swiftTLAArriving ?? []).isEmpty }
+}
+
+@TLAModel
+struct UnrecordedSignalLamp {
+    @Outputs enum Output: Hashable, Sendable { case lit }
+    private(set) var on = false
+    @Action mutating func turnOn() throws {
+        try #when(!on)
+        on = true
+        outputs.lit()
+    }
+}
+
 extension GateRecordTests {
+    @Test func aReviewBypassEndsInAFailedCheck() async {
+        await Self.expectRefused("UnrecordedArrivingHolder") { _ = try await #check(UnrecordedArrivingHolder.self) }
+    }
+
+    /// From the review of PR 647 (soundness/review-647, Door.swift): a hand-written type that names a holder's machine
+    /// has no record of its own, so it is not checked either.
+    @Test func aTypeThatBorrowsAMachineIsNotChecked() async {
+        await Self.expectRefused("UnrecordedDoor") { _ = try await #check(UnrecordedDoor.self) }
+    }
+
     /// Whatever machine runs these, the check of a model that declares members stops without its record.
     @Test func aModelWithMembersIsNotCheckedWithoutItsRecord() async throws {
-        #expect(UnrecordedHolder._swiftTLAHoldsMembers && UnrecordedLinkedHolder._swiftTLAHoldsMembers)
-        #expect(UnrecordedCopiesHolder._swiftTLAHoldsMembers && !UnrecordedLamp._swiftTLAHoldsMembers)
         #expect(!UnrecordedHolder._swiftTLAGateRecorded)
         await Self.expectRefused("UnrecordedHolder") { _ = try await #check(UnrecordedHolder.self) }
         await Self.expectRefused("UnrecordedLinkedHolder") { _ = try await #check(UnrecordedLinkedHolder.self) }
@@ -119,8 +152,8 @@ extension GateRecordTests {
         await withKnownIssue {
             await #expect(throws: CheckReportUnavailable.self) { try await check() }
         } matching: { issue in
-            issue.comments.contains { $0.rawValue.contains("\(name) holds members, so #check needs the SwiftTLAGate record") }
-                && issue.comments.contains { $0.rawValue.contains(#"plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]"#) }
+            issue.comments.contains { $0.rawValue.contains("#check needs the SwiftTLAGate record of the target that declares \(name),") }
+                && issue.comments.contains { $0.rawValue.contains(#"    plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]"#) }
         }
     }
 

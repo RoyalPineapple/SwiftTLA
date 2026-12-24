@@ -15,7 +15,6 @@ struct NativeReportClientTests {
     @Test("The constraints leave one start and no successors")
     func constraintScope() async throws {
         let report = try await #check(ConstraintReport.self, maximumStates: 1)
-        #expect(report.gateNotice == nil)
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 1)
     }

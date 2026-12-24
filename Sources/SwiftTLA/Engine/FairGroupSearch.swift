@@ -1628,11 +1628,6 @@ struct FairGroupSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _swiftTLAHoldsMembers: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
-    }
-
-    @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
         return records["FairGroupSearch.swift:FairGroupSearch:5191a92d07ad9465"]

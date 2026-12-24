@@ -78,12 +78,17 @@ public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
 @discardableResult
 public func _checkReport(_ report: CheckReport) -> CheckReport { report }
 
-/// Whether `model` holds members (`@Owned` or `@Linked`). `#check` writes the call.
-@_documentation(visibility: internal)
-public func _holdsMembers<Model: CheckableModel>(_ model: Model.Type) -> Bool {
-    // Every model can be held, so `SystemMemberModel` says nothing here. The macro states what it declared, whatever
-    // machine runs the model.
-    model._swiftTLAHoldsMembers
+/// What `#check` says when the target that declares `model` has no current SwiftTLAGate record.
+func missingGateRecord(_ model: String) -> String {
+    """
+    #check needs the SwiftTLAGate record of the target that declares \(model), and that target has no current one. \
+    The gate reads the whole module and refuses code the @TLAModel macro cannot see; without its record, a check could \
+    pass on code the gate refuses. In Package.swift, add the plugin to that target:
+
+        plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
+
+    and rebuild. The build then names any line the gate refuses, and writes the record when it refuses none.
+    """
 }
 
 #if os(macOS) || os(Linux)
@@ -95,29 +100,17 @@ public func _holdsMembers<Model: CheckableModel>(_ model: Model.Type) -> Bool {
 @_documentation(visibility: internal)
 public func _checkModel(
     named model: String, failing: Set<String>, maximumStates: Int, location: SourceLocation,
-    gateRecorded: Bool, holdsMembers: Bool = false, checking: @Sendable () async -> ExitTest.Result?,
+    gateRecorded: Bool, checking: @Sendable () async -> ExitTest.Result?,
     recovering: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
 ) async throws -> CheckReport {
     disableErrorBacktraces()
-    // The macro reads one declaration. Code elsewhere in the module, such as an extension's method or a function that
-    // takes the model, can reach a member where the macro cannot see it; only the gate, which reads the whole module,
-    // refuses it. So a model with members is checked only with its gate record.
-    if holdsMembers, !gateRecorded {
-        Issue.record(Comment(rawValue: "\(model) holds members, so #check needs the SwiftTLAGate record of the target "
-            + "that declares it: the gate reads the whole module and refuses code that reaches a member where the "
-            + "@TLAModel macro cannot see it. Add `plugins: [.plugin(name: \"SwiftTLAGate\", package: \"SwiftTLA\")]` "
-            + "to that target in Package.swift and rebuild; the build then names any line the gate refuses."),
-            sourceLocation: location)
+    // The macro reads one declaration. Code elsewhere in the module, such as an extension's method, a helper that
+    // takes the model, or a hand-written type that names another model's machine, can change what the model means
+    // where the macro cannot see it; only the gate, which reads the whole module, refuses that. So a model is checked
+    // only with the current gate record of the target that declares it.
+    guard gateRecorded else {
+        Issue.record(Comment(rawValue: missingGateRecord(model)), sourceLocation: location)
         throw CheckReportUnavailable(model: model)
-    }
-    let gateNotice: String? = gateRecorded ? nil
-        : "No current SwiftTLAGate record for \(model). Add SwiftTLAGate to the target that declares the model and rebuild it."
-    if let notice = gateNotice {
-        #if compiler(>=6.3)
-        Issue.record(Comment(rawValue: notice), severity: .warning, sourceLocation: location)
-        #else
-        print("\(location.filePath):\(location.line):\(location.column): warning: \(notice)")
-        #endif
     }
     // Without a result Swift Testing could not run the child, and it has already recorded why.
     guard var checked = await checking() else { throw CheckReportUnavailable(model: model) }
@@ -152,7 +145,6 @@ public func _checkModel(
             + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
         throw CheckReportUnavailable(model: model)
     }
-    report.gateNotice = gateNotice
     if let defect = report.checkerDefect {
         Issue.record(Comment(rawValue: defect + "\n\n" + report.description), sourceLocation: location)
     }

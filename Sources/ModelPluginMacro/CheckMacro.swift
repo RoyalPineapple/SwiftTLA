@@ -62,8 +62,7 @@ public struct CheckMacro: ExpressionMacro {
         let source = """
             SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in
                 #if os(macOS) || os(Linux)
-                return try await SwiftTLATesting._checkModel(\(site), gateRecorded: \(model)._swiftTLAGateRecorded,
-                    holdsMembers: SwiftTLATesting._holdsMembers(\(model).self), checking: {
+                return try await SwiftTLATesting._checkModel(\(site), gateRecorded: \(model)._swiftTLAGateRecorded, checking: {
                     await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
                         SwiftTLATesting._runCheckInChild(\(child))
                     }

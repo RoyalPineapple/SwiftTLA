@@ -231,9 +231,6 @@ public protocol CheckableModel {
     associatedtype Machine: StateMachine
     @_documentation(visibility: internal)
     static var _swiftTLAGateRecorded: Bool { get }
-    /// Whether the model declares members (`@Owned`, `@Linked`, copies or an `@Outputs(of:)` handler), as its macro saw.
-    @_documentation(visibility: internal)
-    static var _swiftTLAHoldsMembers: Bool { get }
     @_documentation(visibility: internal)
     static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { get }
     @_documentation(visibility: internal)
@@ -246,7 +243,6 @@ public protocol CheckableModel {
 
 extension CheckableModel {
     public static var _swiftTLAGateRecorded: Bool { false }
-    public static var _swiftTLAHoldsMembers: Bool { false }
     public static var _swiftTLAGeneratedSwift: (digest: String, build: String, owned: [Any.Type])? { nil }
     public static var _swiftTLADeclaration: (name: String, digest: String)? { nil }
     public static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { nil }
