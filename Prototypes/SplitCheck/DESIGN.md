@@ -69,37 +69,115 @@ produce the same models (formatting may differ).
 | Claim | Checked in |
 | --- | --- |
 | `H`'s claims and claims of models `H` owns | `HWith<M>StandIn` |
-| `NoUnacceptedMessage` on the wall (the guards the stand-in kept) | `HWith<M>StandIn` |
+| `NoUnacceptedMessage`, stopping, stuck | the full check (see Claim kinds) |
 | `M`'s claims and claims of models inside `M` | `MHarness` |
 | `everyMessageLeavesTheDoor` (the stand-in's door promise) | `MHarness` |
 
 A system with several walls: split one wall at a time (the prototype handles one wall per system; more walls are
 future work and fall back to full).
 
-## Soundness argument (safety)
+## Soundness: what a split result may say, and every assumption it rests on
 
-1. The stand-in has every behaviour of `M` at its wall, with any sender: it keeps every value that leaves `M` and
-   every guard over those values, and replaces the rest by free choice. So anything `H` can see from `M`, it can
-   see from the stand-in.
-2. Hence a safety claim of `H` that holds against the stand-in holds against `M`. Also: if `H` never sends a
-   message the stand-in refuses, it never sends one `M` refuses (same guards, same kept values).
-3. The harness sends every message any sender could send, except those `M` refuses, which (2) shows `H` never
-   sends. So every behaviour of `M` inside the real system is a behaviour of the harness, and `M`'s safety claims
-   that hold in the harness hold in the system.
-4. No step assumes what it proves: (1) needs nothing; (2) uses (1); (3) uses (2).
+The argument is written and attacked independently by the thread "Prove our checks are sound", in project files
+`soundness/ARGUMENT.md` (sections 3 to 5); its regression cases are `soundness/round2-cost/CATALOG.md`. This file
+follows that argument. Where the two differ, ARGUMENT.md wins and this file is out of date.
 
-Holes the red team must try: anything that breaks (1) (a dropped field that still affects outputs, for example
-through timing, a guard, a refusal, a queue being full, `#choose`, a process position), anything that breaks (3)
-(the harness taking inputs at different times than a linked `M`, because an owned member blocks its holder's
-inputs while its process can run), wrong claim assignment, and nesting.
+**Result words.** A split result says *held (by pieces)* only for a claim kind listed as decidable below, and only
+when every premise and rule for it was met. Otherwise it says *checked in full* (the full check's own answer), or
+*undecided* with the reason when the full check cannot finish. A finding is reported only after replay on the full
+system breaks the same claim on real states. Nothing else may say *held* or *violated*.
 
-## Liveness
+### Premises (one wall: holder `H`, member `M`, stand-in `S`, harness environment `E`)
 
-- The stand-in keeps `M`'s fairness marks. That is sound only if the real `M` really takes each fair step the
-  stand-in is forced to take. The harness proves this for the door (`everyMessageLeavesTheDoor`).
-- A fair step whose `#when` lost a dropped condition: the stand-in promises more than `M` may give. The prototype
-  does not split liveness claims of `H` across such a wall: they are checked in full.
-- Findings on liveness claims are not replayed: they go straight to a full check.
+- **P1 the stand-in covers the member.** Every behaviour of `M` with any environment, seen at the wall and at what
+  claims read, is a behaviour of `S` with that environment. Today asserted by the generator's construction only.
+  Planned: check it each time on `M`'s side as edge inclusion over the harness's own graph (~0.2 s on the deli,
+  ARGUMENT.md section 3), so a generator bug gives a failed premise, never a wrong *held*.
+- **P2 holder side.** `H ∥ S` satisfies `H`'s claims and the derived promise `□D` (what `M` compares in incoming
+  messages). Checked by `HWith<M>StandIn`.
+- **P3 the environment covers the holder.** Everything `H` does at the wall (what it sends, batches up to its
+  `_sends`, when it drains `M`'s outputs, what it refuses) is something `E` does. Planned: edge inclusion on the
+  holder side's own graph.
+- **P4 member side.** `M ∥ E` satisfies `M`'s claims. Checked by `MHarness`.
+
+From P1 and P2, `H ∥ M` satisfies `H`'s claims and `□D`; from that, P3 and P4, it satisfies `M`'s claims. This is
+the one-way assume-guarantee rule applied twice (sound for safety; not circular).
+
+### Assumptions (each one is a way the result can be wrong if it fails)
+
+- **A1 semantics.** The split pieces and the full check run under the same rules for doors, outboxes, refusal,
+  room, the quiet rule and fairness. Open: the prototype's door blocks on a guard in `deliver`; the composer treats
+  a refused delivery as a finding and needs room in nested mailboxes (ARGUMENT.md section 3, last paragraph). The
+  door's meaning must be settled before split sizes describe the product.
+- **A2 one wall, two parties.** Exactly one sender (`H`) reaches `M`'s inbox and `M` has no other sender. Several
+  senders into one inbox (copies, two holders, an owned member of `H` sending too, a ring) break the one-way
+  argument: such walls go to the full check (catalog S3, L5).
+- **A3 the claim can be read on its side.** A claim is checked on a side that can read everything it reads.
+  A claim of `H` that reads `M`'s state, `isIdle`, `pendingDeliveries`, or anything under `M` cannot be split:
+  reading `isIdle` or `pendingDeliveries` counts as reading every guard, wire and member under it (catalog S2).
+- **A4 data.** "Any menu" (any number of values) only when no count or size of a collection holding the value is
+  used; otherwise "held for this menu" (catalog S4).
+- **A5 the generator's rules are applied as written,** including the fixes below. P1 and P3 checks make this
+  assumption unnecessary once built.
+
+### Claim kinds
+
+| Claim kind | Split may decide | Why |
+| --- | --- | --- |
+| Invariants and step claims of `H` | *held* on the H side; finding only after replay | P1, P2 |
+| Invariants and step claims of `M` | *held* on the M side; finding only after replay | P1 to P4 |
+| `@Reachable` | *not reached* is final on a side only if that side covers the full system (P1/P3); *reached* only after replay (red team RedTeamReachable) | a free choice can reach what the real system can't |
+| `NoUnacceptedMessage`, stopping, stuck, "every input leads to idle" | never by pieces: full check | deadlock properties are not kept by a stand-in with more behaviours (catalog S1; systems ThermostatBugCancelStuck, ParkingLotBugGhostDeparture; red team RedTeamRefusal, RedTeamChoice) |
+| `NoQueueOverfill` | on the sender's side, with batches | catalog S6 |
+| Eventually claims (`@AlwaysEventually`, leads-to) | only by the rounds rule below; otherwise full | circular fairness (catalog L1 to L5) |
+
+### Rules the generator and the kit must follow (from the attacks)
+
+- **R1 guards stay.** Every field read by a `#when` of a public `@Action` of `M` is kept, as is every field that
+  decides whether an action can refuse (the set of a `#oneOf`/`#choose`, a call that can refuse). (RedTeamRefusal,
+  ParkingLotBugGhostDeparture.)
+- **R2 returns are sinks.** A value returned from an action or a step that leaves `M` keeps what it reads.
+- **R3 a guard is split at its top-level `&&`;** only conjuncts reading dropped fields go. Literal removal of the
+  whole guard can make the stand-in trap (LibraryDesk).
+- **R4 freed steps are unfair.** A step that lost a guard conjunct, chooses over dropped state (`#oneOf`, `#choose`),
+  lost a send or an owned call, or reads a "something else" value under data reduction, is not fair in the stand-in
+  and creates no obligation. (RedTeamStuckChoice, catalog DataRed.)
+- **R5 the harness holds `M` as `@Linked(capacity: c)`,** with the wall's capacity, not `@Owned`: an owned member's
+  process blocks its holder's inputs and its outputs never wait, so the harness takes inputs at other times than
+  the real system (RedTeamOutbox, ThermostatBugEagerVent). Its output handler keeps exactly the output cases `H`
+  keeps. Refusals then show as `NoUnacceptedMessage` in the harness, which go to the full check (above).
+- **R6 the environment sends batches** up to `H`'s `_sends` per step, and may drain outputs late (catalog S6).
+- **R7 a choice in a process body goes in a step** (`let b = try #oneOf([true, false]); return b`): the gate refuses
+  a branch on a fresh choice in a process body.
+- **R8 parameterless actions** get a message with a `kind` field only; an empty struct is refused by the gate.
+- **R9 after a refusal the harness stops sending but keeps running** (`afterRefusal`), so the check does not end as
+  *stopped* with every claim undetermined (ParkingLot, LibraryDesk, Thermostat M sides).
+- **R10 a failed door promise or derived promise is not a finding by itself:** it voids the other side, whose claims
+  go to the full check.
+
+### Eventually claims: rounds per step
+
+Each fair step of the stand-in becomes an obligation on the real `M`. Discharge obligations in rounds: round 0 proves
+an obligation with no fairness assumed of any stand-in or open wall; round k may assume a stand-in step is fair only
+if its obligation was proved in an earlier round. Open walls: input from outside is unfair, output to outside may
+find the mailbox full. A claim is *held* by pieces only if every fairness it used was proved; a failed obligation
+removes *held* from every claim that used it. What is left goes to the full check or is *undecided*. The fairness
+words are the same as the full check's (WF/SF). The study's liveness numbers drained the door with a fair taker
+assumed of the holder, which is the circular rule: they must be re-run under rounds.
+
+### Not split at all (full check, report says why)
+
+A wall with several senders, a ring of links, copies sharing an inbox, a linked member inside the member (`M`
+holding its own link: the generator only splits top-level walls; nested walls are full), a claim that reads across
+the wall, a wall the generator refuses (loops over dropped state and the other refusals listed by `split-gen`).
+
+### What the prototype code does today
+
+The generator and kit were written before the attacks. Today they implement the original rules: R1, R4 (beyond
+`#when`), R5, R6, R9 and the claim-kind table are **not** implemented yet; R2, R3, R7, R8 are partly handled by hand
+in the systems. The kit decides liveness by the full check and replays safety findings (R10 for the door promise is
+by hand). So **no split result from this branch may be read as *held* by the argument above** until those rules
+land; the comparison tables below say which verdicts agreed with the full check, which is evidence, not proof.
 
 ## Replay and fallback (SplitCheckKit)
 
