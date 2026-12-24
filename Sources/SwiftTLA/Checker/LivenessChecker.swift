@@ -137,6 +137,9 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
     /// in `transitions` order, and within an edge condition by condition in `fairness` order. Every component verdict
     /// and every fair-cycle search reads these, so they are worked out once here rather than on every pass.
     private let takes: [State: [Bool]]
+    /// Whether the counterexample search passes over a cycle root that cannot give the preferred counterexample. The
+    /// counterexample is the same either way; tests turn it off to compare against asking every root.
+    package var skipsRootsThatCannotWin = true
 
     package init(
         states: Set<State>,
@@ -601,6 +604,12 @@ extension LivenessChecker {
         var continuations = prefixStates.map { _ in traversal.prefixPaths(in: prefixContinuationStates) }
         var cycle: ([State], [GraphEdge<State, Action>])?
         var first: ([State], [GraphEdge<State, Action>])?
+        // With a direct prefix, a candidate through a root has a prefix of at least the root's level in a search from
+        // every initial state (the initial states have level one; zero means no prefix reaches the root). Lengths rank
+        // first, so a root above the best candidate's prefix length cannot give a preferred candidate.
+        let levels: [State: Int]? = prefixStates != nil || !skipsRootsThatCannotWin
+            ? nil : try prefixes.levels(from: orderedInitialStates)
+        var cycleSearches: [Int: CycleSearchInput] = [:]
         var engine = try LassoCandidateControl.Machine.makeMachine(configuration: .init(
             componentSizes: groups.map { $0.roots.count }, initialCount: orderedInitialStates.count,
             requiresPrefix: prefixStates != nil, requiredPrefixCount: requiredPrefixStates.count))
@@ -611,8 +620,20 @@ extension LivenessChecker {
                 try engine.step(.advanceRoot)
             case .cycle:
                 let group = groups[state.component]
-                cycle = try makeCycle(in: group.component, root: group.roots[state.root], requiredStates: group.required,
-                    fairness: fairness, enabled: enabled, allowsEdge: allowsCycleEdge, ranks: ranks)
+                let root = group.roots[state.root]
+                if let levels {
+                    let level = levels[root] ?? 0
+                    if level == 0 || bestWitness.map({ level > $0.prefix.count }) == true {
+                        try engine.step(.skipRoot)
+                        continue
+                    }
+                }
+                let input = try cycleSearches[state.component] ?? cycleSearchInput(in: group.component,
+                    requiredStates: group.required, fairness: fairness, enabled: enabled, allowsEdge: allowsCycleEdge,
+                    ranks: ranks)
+                // Each component is numbered and listed once, for all of its roots.
+                cycleSearches = [state.component: input]
+                cycle = try input.cycle(through: root)
                 try engine.step(.answerCycle(found: cycle != nil))
             case .directPrefix:
                 let prefix = try prefixes.path(from: orderedInitialStates[state.initial], to: groups[state.component].roots[state.root])
@@ -639,22 +660,35 @@ extension LivenessChecker {
         return bestWitness
     }
 
-    /// The shortest fair cycle through `root` inside `component`, and of those the first in state order, then in action
-    /// order: the nodes from `root` back to it and the edges between them.
-    ///
-    /// The search is the machine generated from the `FairCycleSearch` model. This function numbers the component's
-    /// states in state order, lists each one's allowed edges inside the component with its stutter edge, ranks the
-    /// edges' actions in action order, says which edge takes and which state enables each condition's action, and maps
-    /// the cycle back.
-    private func makeCycle(
+    /// A component numbered and listed for `FairCycleSearch`, once for all of its roots: its states in state order,
+    /// each one's allowed edges inside it with its stutter edge in edge order, the edges' actions ranked in action
+    /// order, and which edge takes and which state enables each condition's action.
+    private struct CycleSearchInput {
+        let ordered: [State]
+        let nodes: [State: Int]
+        let listed: [GraphEdge<State, Action>]
+        let configuration: FairCycleSearch.Configuration
+
+        /// The shortest fair cycle through `root` inside the component, and of those the first in state order, then in
+        /// action order: the nodes from `root` back to it and the edges between them.
+        func cycle(through root: State) throws -> ([State], [GraphEdge<State, Action>])? {
+            let base = configuration
+            let state = try FairCycleSearch.run(.init(nodeCount: base.nodeCount, offsets: base.offsets,
+                targets: base.targets, ranks: base.ranks, conditionCount: base.conditionCount, strong: base.strong,
+                takes: base.takes, enabled: base.enabled, required: base.required, root: nodes[root] ?? 0))
+            guard state.found else { return nil }
+            return (state.cycle.map { ordered[$0 - 1] }, state.cycleEdges.map { listed[$0 - 1] })
+        }
+    }
+
+    private func cycleSearchInput(
         in component: Set<State>,
-        root: State,
         requiredStates: Set<State>,
         fairness: [(scope: Scope, isStrong: Bool)],
         enabled: [Scope: [State: Bool]],
         allowsEdge: (GraphEdge<State, Action>) -> Bool,
         ranks: WitnessRanks
-    ) throws -> ([State], [GraphEdge<State, Action>])? {
+    ) throws -> CycleSearchInput {
         let ordered = component.sorted(by: stateOrder)
         var nodes: [State: Int] = [:]
         nodes.reserveCapacity(ordered.count)
@@ -667,20 +701,17 @@ extension LivenessChecker {
                 .filter { component.contains($0.edge.target) && allowsEdge($0.edge) }
         }
         let listed = Array(edgeLists.joined())
-        let actionRanks = listed.map { ranks.actionRank($0.edge.action) }
-        let state = try FairCycleSearch.run(.init(
+        return CycleSearchInput(ordered: ordered, nodes: nodes, listed: listed.map(\.edge), configuration: .init(
             nodeCount: ordered.count,
             offsets: edgeLists.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
             targets: listed.map { nodes[$0.edge.target] ?? 0 },
-            ranks: actionRanks,
+            ranks: listed.map { ranks.actionRank($0.edge.action) },
             conditionCount: fairness.count,
             strong: fairness.map(\.isStrong),
             takes: Array(listed.map(\.takes).joined()),
             enabled: ordered.flatMap { state in fairness.map { enabled[$0.scope]?[state] == true } },
             required: ordered.map { requiredStates.contains($0) },
-            root: nodes[root] ?? 0))
-        guard state.found else { return nil }
-        return (state.cycle.map { ordered[$0 - 1] }, state.cycleEdges.map { listed[$0 - 1].edge })
+            root: 0))
     }
 
     /// The strongly connected components of the allowed states over the allowed edges, in the order
@@ -856,6 +887,19 @@ private struct LivenessPrefixPaths<State: Hashable & Sendable, Action: Hashable 
             trees[root] = (searched.parent, searched.parentEdge)
         }
         return Set(searched.queue.map { traversal.states[$0 - 1] })
+    }
+
+    /// Each state's level in one search from every allowed state of `initial`: one for an initial state, one more
+    /// than its parent's for any other, and no entry where no path reaches it. A path from an initial state to a
+    /// state has at least as many states as the state's level.
+    mutating func levels(from initial: [State]) throws -> [State: Int] {
+        let roots = initial.compactMap { state in allowed?.contains(state) == false ? nil : traversal.numbers[state] }
+        guard !roots.isEmpty else { return [:] }
+        let searched = try graph.search(from: roots)
+        var levels: [State: Int] = [:]
+        levels.reserveCapacity(searched.queue.count)
+        for number in searched.queue { levels[traversal.states[number - 1]] = searched.level[number - 1] }
+        return levels
     }
 
     mutating func path(from source: State, to destination: State) throws -> ([State], [GraphEdge<State, Action>])? {

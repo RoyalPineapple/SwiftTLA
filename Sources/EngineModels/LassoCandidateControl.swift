@@ -24,6 +24,9 @@ import SwiftTLAMacros
 ///
 /// `advanceRoot` visits every component and each root in that component. `answerCycle` records whether a fair cycle exists through that root.
 /// If no cycle exists, the model requests the next root. If a cycle exists, the model requests the prefixes that can lead to it.
+/// `skipRoot` passes over a root without a cycle request when the driver knows that no candidate through it can win:
+/// no prefix reaches it, or every prefix to it is longer than the best candidate's, and prefix length ranks first.
+/// A root whose shortest prefix ties the best candidate's still gets its cycle request.
 ///
 /// - Without a required prefix state, each initial state receives one direct prefix request in `directPrefix`.
 /// - With a required prefix state, the model requests a path from the initial state to that required state in `prefixToRequired`.
@@ -58,6 +61,7 @@ package struct LassoCandidateControl {
     private(set) package var initial: Int = 0
     private(set) package var required: Int = 0
     private(set) package var cyclesAnswered: Int = 0
+    private(set) package var skippedRoots: Int = 0
     private(set) package var prefixesAnswered: Int = 0
     private(set) package var producedCandidate: Bool = false
     private(set) package var candidateCount: Int = 0
@@ -111,6 +115,14 @@ package struct LassoCandidateControl {
             root += 1
             phase = .advanceRoot
         }
+    }
+
+    /// The driver passes over the current root: no candidate through it can be preferred to the candidates it can still get.
+    @Action mutating func skipRoot() throws {
+        try #when(phase == .cycle)
+        skippedRoots += 1
+        root += 1
+        phase = .advanceRoot
     }
 
     @Action mutating func answerPrefix(found: Bool) throws {
@@ -169,7 +181,7 @@ package struct LassoCandidateControl {
     @Invariant var rootRequestsAreInOrder: Bool {
         component >= 0 && component <= componentSizes.count && root >= 0
             && (component == componentSizes.count ? root == 0 : root <= componentSizes[component])
-            && cyclesAnswered == earlierRoots(component) + root + (readingPrefixes ? 1 : 0)
+            && cyclesAnswered + skippedRoots == earlierRoots(component) + root + (readingPrefixes ? 1 : 0)
     }
 
     @Invariant var prefixRequestsAreInOrder: Bool {
@@ -216,6 +228,8 @@ package struct LassoCandidateControl {
         }
     }
 
-    @Invariant var finishedAnsweredEveryRoot: Bool { phase != .done || cyclesAnswered == earlierRoots(componentSizes.count) }
+    @Invariant var finishedAnsweredEveryRoot: Bool {
+        phase != .done || cyclesAnswered + skippedRoots == earlierRoots(componentSizes.count)
+    }
     @Temporal var terminates: TemporalProperty { .eventually(phase == .done) }
 }
