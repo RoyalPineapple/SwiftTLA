@@ -108,8 +108,9 @@ public struct PortCatalog: Sendable {
 
     /// Each published tuple position maps to one field of a port's record.
     public struct TupleRecord: Sendable {
-        /// `domain` is a function whose keys are the tuples.
-        public enum Container: Sendable { case sequence, set, domain }
+        /// `domain` is a function whose keys are the tuples; `values` is a function whose values hold them, each
+        /// mapped with its key kept.
+        public enum Container: Sendable { case sequence, set, domain, values }
         package let containers: [Container]
         package let fields: [String]
         public init(in containers: [Container] = [], fields: [String]) {
@@ -119,12 +120,13 @@ public struct PortCatalog: Sendable {
     }
 
     /// Upstream holds one of several kinds of value untagged; the port wraps each in the case of an enum whose
-    /// only payload is that value, `[tag |-> name, values |-> <<v>>]`.
+    /// only payload is that value, `[tag |-> name, values |-> <<v>>]`. Every case must tag some value of the
+    /// complete reference graph, and no two cases may share a tag.
     public struct UntaggedVariant: Sendable {
         /// From the variable to the union's positions: every value of a function, or one record field.
         public enum Step: Sendable { case values, field(String) }
         /// `named` is one model value that stands for a case without a payload, `[tag |-> name]`.
-        public enum Kind: Hashable, Sendable { case record, modelValue, integer, named(String) }
+        public enum Kind: Hashable, Sendable { case record, modelValue, integer, set, named(String) }
         package let path: [Step]
         package let cases: [Kind: String]
         public init(at path: [Step] = [], cases: [Kind: String]) {
@@ -158,6 +160,10 @@ public struct PortCatalog: Sendable {
     /// spelling. The replacement must be one-to-one.
     package let referenceValues: [String: [String: [TLAValue: TLAValue]]]
     package let referenceCounters: [String: ProcessCounter]
+    /// Upstream prints a tuple where the port prints a record of the same values. One field order for each value
+    /// the case prints, in print order: the record printed there must have exactly those fields, and becomes the
+    /// tuple of their values in that order.
+    package let referencePrintedTuples: [String: [[String]]]
     /// Cases whose reference spec names every step only by its next-state relation, as TLC reports it,
     /// so the comparison with that spec matches states and edges without action names.
     package let unnamedReferenceActions: Set<String>
@@ -182,7 +188,8 @@ public struct PortCatalog: Sendable {
                 referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
                 referenceConstants: [String: Set<String>] = [:], referenceVariants: [String: [String: UntaggedVariant]] = [:],
                 referenceValues: [String: [String: [TLAValue: TLAValue]]] = [:],
-                referenceCounters: [String: ProcessCounter] = [:], unnamedReferenceActions: Set<String> = []) {
+                referenceCounters: [String: ProcessCounter] = [:], referencePrintedTuples: [String: [[String]]] = [:],
+                unnamedReferenceActions: Set<String> = []) {
         self.modelDirectory = modelDirectory
         self.models = models
         self.assumptions = assumptions
@@ -194,6 +201,7 @@ public struct PortCatalog: Sendable {
         self.referenceVariants = referenceVariants
         self.referenceValues = referenceValues
         self.referenceCounters = referenceCounters
+        self.referencePrintedTuples = referencePrintedTuples
         self.unnamedReferenceActions = unnamedReferenceActions
     }
 }

@@ -581,6 +581,7 @@ package enum ValidationEvidenceComparison {
         var witness: NativeDecisiveWitness?
         var pendingRepresentative: UInt64?
         var pendingPropertyRepresentative = false
+        var variantCasesSeen: [String: Set<PortCatalog.UntaggedVariant.Kind>] = [:]
         while true {
             let footerOffset = reader.offset
             let tag = try reader.byte()
@@ -646,7 +647,8 @@ package enum ValidationEvidenceComparison {
                     try CanonicalBinaryState.validate(input)
                     mapped = try CanonicalBinaryState.mappingUpstreamValues(
                         CanonicalBinaryState.mappingUpstreamTuples(input, layouts: referenceTuples),
-                        constants: referenceConstants, variants: referenceVariants, values: referenceValues)
+                        constants: referenceConstants, variants: referenceVariants, values: referenceValues,
+                        seen: &variantCasesSeen)
                 } catch { throw ValidationEvidenceComparisonError.invalidEvidence("binary state key") }
                 if let counter { mapped = try CanonicalBinaryState.splittingCounter(mapped, counter) }
                 do {
@@ -809,6 +811,8 @@ package enum ValidationEvidenceComparison {
                 if evaluationFailureSeen {
                     throw ValidationEvidenceComparisonError.invalidEvidence("unmatched native evaluation failure")
                 }
+                // The reference graph is complete here, so every declared case had its chance to match.
+                try CanonicalBinaryState.requireEveryVariantCase(referenceVariants, seen: variantCasesSeen)
                 if producer == 2 && !expectedComplete {
                     guard let witness,
                           (completion == 1 && witness.kind != .reachability)

@@ -29,6 +29,12 @@ package func publishedPorts() -> PortCatalog {
     // Upstream leaves an unwritten slot NULL and a written one its bare sequence number.
     let slots: [String: PortCatalog.UntaggedVariant] = [
         "ringbuffer": .init(at: [.field("slots"), .values], cases: [.named("NULL"): "empty", .integer: "written"])]
+    // Upstream's votes are Acceptor -> SUBSET (Ballot \X Value); the port keeps a set of vote records per acceptor.
+    let ballotVotes: [String: PortCatalog.TupleRecord] = ["votes": .init(in: [.values, .set], fields: ["ballot", "value"])]
+    // Upstream's temp is the model value defaultInitValue, the process read as owner, or the set of peers to check.
+    let dijkstraTemp: [String: PortCatalog.UntaggedVariant] = [
+        "temp": .init(at: [.values], cases: [.named("defaultInitValue"): "defaultInitValue", .modelValue: "owner",
+                                             .set: "peersToCheck"])]
     let disruptor = PortCatalog.ProcessCounter(labels: ["Writer": ["Advance": "BeginWrite", "Access": "EndWrite"],
                                                         "Reader": ["Advance": "BeginRead", "Access": "EndRead"]])
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
@@ -46,12 +52,15 @@ package func publishedPorts() -> PortCatalog {
                           "game-of-life-0": ["grid": .init(in: [.domain], fields: ["column", "row"])],
                           "mc-internal-memory": interface, "mc-live-internal-memory": interface,
                           "mc-write-through-cache": memoryQueue,
-                          "nano-small": nanoView, "nano-medium": nanoView, "nano-large": nanoView],
+                          "nano-small": nanoView, "nano-medium": nanoView, "nano-large": nanoView,
+                          "paxos-mcvoting": ballotVotes, "turing-paxos-voting": ballotVotes,
+                          "byzpaxos-voteproof": ballotVotes],
         referenceConstants: ["ap-acp-sb": ["yes", "no", "undecided", "commit", "abort", "waiting", "notsent"]],
         referenceVariants: ["disruptor-spmc": slots, "disruptor-mpmc": slots, "disruptor-mpmc-liveliness": slots,
                             "mc-internal-memory": buffers, "mc-live-internal-memory": buffers,
                             "mc-write-through-cache": buffers,
-                            "nano-small": nanoLedgers, "nano-medium": nanoLedgers, "nano-large": nanoLedgers],
+                            "nano-small": nanoLedgers, "nano-medium": nanoLedgers, "nano-large": nanoLedgers,
+                            "dijkstra-mutex-0": dijkstraTemp, "dijkstra-mutex-1": dijkstraTemp],
         // Upstream's Stuttering module defines `top == [top |-> "top"]`; the port's idle case is tagged by `id`.
         // The counter specs move a finished thread to "done"; a finished process is at PlusCal's "Done".
         referenceValues: ["auxiliary-lockhs": ["s": [.record(["top": .string("top")]): .record(["id": .string("top")])]],
@@ -60,6 +69,9 @@ package func publishedPorts() -> PortCatalog {
         referenceCounters: ["two-phase-btm": .init(ids: ["TManager": 0, "BTManager": 10]),
                             "slush-small": slush, "slush-medium": slush, "slush-large": slush,
                             "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
+        // Upstream prints tuples; the ports print records of the same values, in the same order.
+        referencePrintedTuples: ["car-talk-puzzle-1": [["marker", "weights"]], "car-talk-puzzle-2": [["marker", "solutions"]],
+                                 "print-values-0": [["label", "count"], ["label", "record"]]],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }

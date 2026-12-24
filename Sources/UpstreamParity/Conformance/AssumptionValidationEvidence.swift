@@ -226,13 +226,14 @@ package enum AssumptionValidationEvidence {
         try verifyProcess(referenceOutput.appendingPathComponent("tlc-process.json"),
             id: id, verdict: right, moduleSHA256: expectedModuleSHA256,
             cfgSHA256: expectedCFGSHA256)
-        let generatedValues = try capturedValues(in: generatedOutput, decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64)
-        let upstreamValues = try capturedValues(in: referenceOutput)
+        let generatedPrints = try capturedPrints(in: generatedOutput, decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64)
+        let upstreamValues = try capturedPrints(in: referenceOutput).map { encodePrint($0, canonicalize: { $0 }) }
         let difference: String? = if left != right {
             "assumption verdict"
         } else if left.rawValue != expectedVerdict.rawValue {
             "published assumption outcome"
-        } else if generatedValues != upstreamValues {
+        } else if try mappingPrintedRecords(generatedPrints, layouts: PortCatalog.current.referencePrintedTuples[id])
+            .map({ encodePrint($0, canonicalize: { $0 }) }) != upstreamValues {
             "evaluated values"
         } else {
             nil
@@ -279,9 +280,46 @@ package enum AssumptionValidationEvidence {
     }
 
     private static func capturedValues(in directory: URL, decodesConfiguredInt64: Bool = false) throws -> [String] {
+        try capturedPrints(in: directory, decodesConfiguredInt64: decodesConfiguredInt64)
+            .map { encodePrint($0, canonicalize: { $0 }) }
+    }
+
+    private static func capturedPrints(in directory: URL,
+                                       decodesConfiguredInt64: Bool = false) throws -> [AssumptionPrint<CanonicalValue>] {
         try TLCEvaluationOutput(reading: directory.appendingPathComponent("tlc-evaluation.bin"),
-            decodesConfiguredInt64: decodesConfiguredInt64)
-            .prints.map { encodePrint($0, canonicalize: { $0 }) }
+            decodesConfiguredInt64: decodesConfiguredInt64).prints
+    }
+
+    /// The port's printed records in upstream's tuple spelling. `layouts` holds one field order per print, in
+    /// print order, so each is used exactly once. A record must have exactly its layout's fields: one field order
+    /// for each record is one-to-one, and two different records can never become one tuple. A print returning a
+    /// result keeps the result as it is. Without layouts the prints are unchanged.
+    package static func mappingPrintedRecords(_ prints: [AssumptionPrint<CanonicalValue>],
+                                              layouts: [[String]]?) throws -> [AssumptionPrint<CanonicalValue>] {
+        guard let layouts else { return prints }
+        guard layouts.count == prints.count else {
+            throw AssumptionValidationError.invalidEvidence(
+                "\(layouts.count) printed tuple layouts for \(prints.count) printed values")
+        }
+        func tuple(_ value: CanonicalValue, _ layout: [String], at index: Int) throws -> CanonicalValue {
+            guard !layout.isEmpty, Set(layout).count == layout.count, case .orderedRecord(let fields) = value,
+                  fields.count == layout.count else {
+                throw AssumptionValidationError.invalidEvidence("printed value \(index + 1) is not a record of \(layout)")
+            }
+            let byName = Dictionary(uniqueKeysWithValues: fields.map { ($0.name, $0.value) })
+            return .tuple(try layout.map { name in
+                guard let field = byName[name] else {
+                    throw AssumptionValidationError.invalidEvidence("printed value \(index + 1) is not a record of \(layout)")
+                }
+                return field
+            })
+        }
+        return try zip(prints, layouts).enumerated().map { index, entry in
+            switch entry.0 {
+            case .value(let value): .value(try tuple(value, entry.1, at: index))
+            case .returning(let value, let result): .returning(try tuple(value, entry.1, at: index), result)
+            }
+        }
     }
 
     @discardableResult
