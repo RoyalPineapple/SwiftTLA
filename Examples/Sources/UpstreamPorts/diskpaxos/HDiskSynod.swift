@@ -153,8 +153,14 @@ package struct HDiskSynodModel {
         if phase[p] == 1 {
             let blocksSeen = allBlocksRead(p).union([dblock[p]])
             let nonInitBlocks = blocksSeen.filter { block in block.inp != Value.notAnInput }
+            // Upstream takes `.inp` of any highest-ballot block. Blocks tie on `bal` with different `mbal`, so choose
+            // the input itself: SwiftTLA's `#choose` needs one answer, and the highest ballot carries one input.
             let value = nonInitBlocks.isEmpty ? input[p]
-                : #choose(from: nonInitBlocks) { block in nonInitBlocks.allSatisfy { other in block.bal >= other.bal } }.inp
+                : #choose(from: Set(nonInitBlocks.map { block in block.inp })) { candidate in
+                    nonInitBlocks.contains { block in
+                        block.inp == candidate && nonInitBlocks.allSatisfy { other in block.bal >= other.bal }
+                    }
+                }
             dblock[p].bal = dblock[p].mbal
             dblock[p].inp = value
         } else {
@@ -182,8 +188,9 @@ package struct HDiskSynodModel {
         let read = allBlocksRead(p)
         let ballot = try #oneOf(ballots(p))
         try #when(read.allSatisfy { block in ballot > block.mbal })
-        let highest = #choose(from: read) { block in read.allSatisfy { other in block.bal >= other.bal } }
-        dblock[p] = DiskBlock(mbal: ballot, bal: highest.bal, inp: highest.inp)
+        // Upstream chooses any highest-ballot block and replaces its `mbal`, so only `bal` and `inp` survive.
+        let restarts = Set(read.map { block in DiskBlock(mbal: ballot, bal: block.bal, inp: block.inp) })
+        dblock[p] = #choose(from: restarts) { block in restarts.allSatisfy { other in block.bal >= other.bal } }
         initializePhase(p)
         phase[p] = 1
         recordHistory()
