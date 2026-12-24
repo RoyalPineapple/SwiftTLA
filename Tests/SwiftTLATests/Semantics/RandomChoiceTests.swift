@@ -71,4 +71,19 @@ struct RandomChoiceTests {
         #expect(stops.allSatisfy { (1...5).contains($0) })
         #expect(Set(stops).count > 1)
     }
+
+    @Test("a model with several starts starts from one at random, and a named start still wins")
+    func randomStart() async throws {
+        var reached: Set<Int> = []
+        for seed in UInt64(0)..<200 {
+            var generator = SeededGenerator(state: seed)
+            reached.insert(try RandomHour.Machine.makeMachine(using: &generator).state.hour)
+        }
+        #expect(reached == Set(1...12))
+        var first = SeededGenerator(state: 9), second = SeededGenerator(state: 9)
+        #expect(try RandomHour.Machine.makeMachine(using: &first).state == RandomHour.Machine.makeMachine(using: &second).state)
+        #expect(try RandomHour.Machine.makeMachine(.init(hour: 7)).state.hour == 7)
+        let clock = try await RandomHour.Machine.Actor()
+        #expect((1...12).contains(await clock.state.hour))
+    }
 }
