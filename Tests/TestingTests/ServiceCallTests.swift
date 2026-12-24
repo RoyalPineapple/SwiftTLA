@@ -86,3 +86,9 @@ struct ServiceCallTests {
         #expect(try await actor.model.heardNo)
     }
 }
+
+/// The hand-written `allCases` of `NarrowedReply.Answer` (Tests/CheckFixtures/ServiceCallFixtures.swift), outside the
+/// gate-recorded target that declares the model, where the gate would refuse it.
+extension NarrowedReply.Answer {
+    static var allCases: [Self] { [.yes] }
+}
