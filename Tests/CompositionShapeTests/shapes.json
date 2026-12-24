@@ -32,9 +32,8 @@
  {
   "name": "WO_OC_NNN",
   "member": "M_NNN",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "WO_L1_NNN",
@@ -45,9 +44,8 @@
  {
   "name": "WO_LC_NNN",
   "member": "M_NNN",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "WL_O1_NNN",
@@ -58,9 +56,8 @@
  {
   "name": "WL_OC_NNN",
   "member": "M_NNN",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "WL_L1_NNN",
@@ -71,9 +68,8 @@
  {
   "name": "WL_LC_NNN",
   "member": "M_NNN",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "AW_NNN",
@@ -114,9 +110,8 @@
  {
   "name": "WO_OC_NNS",
   "member": "M_NNS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_L1_NNS",
@@ -127,9 +122,8 @@
  {
   "name": "WO_LC_NNS",
   "member": "M_NNS",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "WL_O1_NNS",
@@ -140,9 +134,8 @@
  {
   "name": "WL_OC_NNS",
   "member": "M_NNS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_L1_NNS",
@@ -153,9 +146,8 @@
  {
   "name": "WL_LC_NNS",
   "member": "M_NNS",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "AW_NNS",
@@ -196,9 +188,8 @@
  {
   "name": "WO_OC_NON",
   "member": "M_NON",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_L1_NON",
@@ -209,9 +200,8 @@
  {
   "name": "WO_LC_NON",
   "member": "M_NON",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_O1_NON",
@@ -222,9 +212,8 @@
  {
   "name": "WL_OC_NON",
   "member": "M_NON",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_L1_NON",
@@ -235,9 +224,8 @@
  {
   "name": "WL_LC_NON",
   "member": "M_NON",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "AW_NON",
@@ -278,9 +266,8 @@
  {
   "name": "WO_OC_NOS",
   "member": "M_NOS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_L1_NOS",
@@ -291,9 +278,8 @@
  {
   "name": "WO_LC_NOS",
   "member": "M_NOS",
-  "copies": "ms",
-  "gap": "gateRefusesCopiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "gateRefusesCopiesThatHoldMembers"
  },
  {
   "name": "WL_O1_NOS",
@@ -304,9 +290,8 @@
  {
   "name": "WL_OC_NOS",
   "member": "M_NOS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_L1_NOS",
@@ -317,9 +302,8 @@
  {
   "name": "WL_LC_NOS",
   "member": "M_NOS",
-  "copies": "ms",
-  "gap": "gateRefusesCopiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "gateRefusesCopiesThatHoldMembers"
  },
  {
   "name": "AW_NOS",
@@ -360,9 +344,8 @@
  {
   "name": "WO_OC_NLN",
   "member": "M_NLN",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_L1_NLN",
@@ -373,9 +356,8 @@
  {
   "name": "WO_LC_NLN",
   "member": "M_NLN",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_O1_NLN",
@@ -386,9 +368,8 @@
  {
   "name": "WL_OC_NLN",
   "member": "M_NLN",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_L1_NLN",
@@ -399,9 +380,8 @@
  {
   "name": "WL_LC_NLN",
   "member": "M_NLN",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "AW_NLN",
@@ -442,9 +422,8 @@
  {
   "name": "WO_OC_NLS",
   "member": "M_NLS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_L1_NLS",
@@ -455,9 +434,8 @@
  {
   "name": "WO_LC_NLS",
   "member": "M_NLS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_O1_NLS",
@@ -468,9 +446,8 @@
  {
   "name": "WL_OC_NLS",
   "member": "M_NLS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_L1_NLS",
@@ -481,9 +458,8 @@
  {
   "name": "WL_LC_NLS",
   "member": "M_NLS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "AW_NLS",
@@ -524,9 +500,8 @@
  {
   "name": "WO_OC_PNN",
   "member": "M_PNN",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "WO_L1_PNN",
@@ -537,9 +512,8 @@
  {
   "name": "WO_LC_PNN",
   "member": "M_PNN",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "WL_O1_PNN",
@@ -550,9 +524,8 @@
  {
   "name": "WL_OC_PNN",
   "member": "M_PNN",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "WL_L1_PNN",
@@ -563,9 +536,8 @@
  {
   "name": "WL_LC_PNN",
   "member": "M_PNN",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "AW_PNN",
@@ -606,9 +578,8 @@
  {
   "name": "WO_OC_PNS",
   "member": "M_PNS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_L1_PNS",
@@ -619,9 +590,8 @@
  {
   "name": "WO_LC_PNS",
   "member": "M_PNS",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "WL_O1_PNS",
@@ -632,9 +602,8 @@
  {
   "name": "WL_OC_PNS",
   "member": "M_PNS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_L1_PNS",
@@ -645,9 +614,8 @@
  {
   "name": "WL_LC_PNS",
   "member": "M_PNS",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "AW_PNS",
@@ -688,9 +656,8 @@
  {
   "name": "WO_OC_PNA",
   "member": "M_PNA",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_L1_PNA",
@@ -701,9 +668,8 @@
  {
   "name": "WO_LC_PNA",
   "member": "M_PNA",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "WL_O1_PNA",
@@ -714,9 +680,8 @@
  {
   "name": "WL_OC_PNA",
   "member": "M_PNA",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_L1_PNA",
@@ -727,9 +692,8 @@
  {
   "name": "WL_LC_PNA",
   "member": "M_PNA",
-  "copies": "ms",
-  "gap": null,
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": null
  },
  {
   "name": "AW_PNA",
@@ -770,9 +734,8 @@
  {
   "name": "WO_OC_PON",
   "member": "M_PON",
-  "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "ownProcessBesideOwnedMember"
  },
  {
   "name": "WO_L1_PON",
@@ -783,9 +746,8 @@
  {
   "name": "WO_LC_PON",
   "member": "M_PON",
-  "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "ownProcessBesideOwnedMember"
  },
  {
   "name": "WL_O1_PON",
@@ -796,9 +758,8 @@
  {
   "name": "WL_OC_PON",
   "member": "M_PON",
-  "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "ownProcessBesideOwnedMember"
  },
  {
   "name": "WL_L1_PON",
@@ -809,9 +770,8 @@
  {
   "name": "WL_LC_PON",
   "member": "M_PON",
-  "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "ownProcessBesideOwnedMember"
  },
  {
   "name": "AW_PON",
@@ -852,9 +812,8 @@
  {
   "name": "WO_OC_POS",
   "member": "M_POS",
-  "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "ownProcessBesideOwnedMember"
  },
  {
   "name": "WO_L1_POS",
@@ -865,9 +824,8 @@
  {
   "name": "WO_LC_POS",
   "member": "M_POS",
-  "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "ownProcessBesideOwnedMember"
  },
  {
   "name": "WL_O1_POS",
@@ -878,9 +836,8 @@
  {
   "name": "WL_OC_POS",
   "member": "M_POS",
-  "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "ownProcessBesideOwnedMember"
  },
  {
   "name": "WL_L1_POS",
@@ -891,9 +848,8 @@
  {
   "name": "WL_LC_POS",
   "member": "M_POS",
-  "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "ownProcessBesideOwnedMember"
  },
  {
   "name": "AW_POS",
@@ -934,9 +890,8 @@
  {
   "name": "WO_OC_POA",
   "member": "M_POA",
-  "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "ownProcessBesideOwnedMember"
  },
  {
   "name": "WO_L1_POA",
@@ -947,9 +902,8 @@
  {
   "name": "WO_LC_POA",
   "member": "M_POA",
-  "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "ownProcessBesideOwnedMember"
  },
  {
   "name": "WL_O1_POA",
@@ -960,9 +914,8 @@
  {
   "name": "WL_OC_POA",
   "member": "M_POA",
-  "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "ownProcessBesideOwnedMember"
  },
  {
   "name": "WL_L1_POA",
@@ -973,9 +926,8 @@
  {
   "name": "WL_LC_POA",
   "member": "M_POA",
-  "copies": "ms",
-  "gap": "ownProcessBesideOwnedMember",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "ownProcessBesideOwnedMember"
  },
  {
   "name": "AW_POA",
@@ -1016,9 +968,8 @@
  {
   "name": "WO_OC_PLN",
   "member": "M_PLN",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_L1_PLN",
@@ -1029,9 +980,8 @@
  {
   "name": "WO_LC_PLN",
   "member": "M_PLN",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_O1_PLN",
@@ -1042,9 +992,8 @@
  {
   "name": "WL_OC_PLN",
   "member": "M_PLN",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_L1_PLN",
@@ -1055,9 +1004,8 @@
  {
   "name": "WL_LC_PLN",
   "member": "M_PLN",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "AW_PLN",
@@ -1098,9 +1046,8 @@
  {
   "name": "WO_OC_PLS",
   "member": "M_PLS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_L1_PLS",
@@ -1111,9 +1058,8 @@
  {
   "name": "WO_LC_PLS",
   "member": "M_PLS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_O1_PLS",
@@ -1124,9 +1070,8 @@
  {
   "name": "WL_OC_PLS",
   "member": "M_PLS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_L1_PLS",
@@ -1137,9 +1082,8 @@
  {
   "name": "WL_LC_PLS",
   "member": "M_PLS",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "AW_PLS",
@@ -1180,9 +1124,8 @@
  {
   "name": "WO_OC_PLA",
   "member": "M_PLA",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_L1_PLA",
@@ -1193,9 +1136,8 @@
  {
   "name": "WO_LC_PLA",
   "member": "M_PLA",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_O1_PLA",
@@ -1206,9 +1148,8 @@
  {
   "name": "WL_OC_PLA",
   "member": "M_PLA",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_L1_PLA",
@@ -1219,9 +1160,8 @@
  {
   "name": "WL_LC_PLA",
   "member": "M_PLA",
-  "copies": "ms",
-  "gap": "copiesThatHoldMembers",
-  "checkGap": "checkCannotNameCopiesBelowTop"
+  "copies": "p.ms",
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "AW_PLA",

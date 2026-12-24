@@ -252,6 +252,7 @@ struct StmtReader {
                     let new = try expressions.read(arguments[0], &scope, expecting: value)
                     let index = try expressions.read(arguments[1], &scope, expecting: key)
                     return [try change(target, .dictSetting, [index, new], call, at)]
+                case (.bool, "toggle", []): return [try change(target, .not, [], call, at)]
                 case (.array, "removeFirst", []): return [try change(target, .arrayRemovingFirst, [], call, at)]
                 case (.array, "removeLast", []): return [try change(target, .arrayRemovingLast, [], call, at)]
                 case (.array, "remove", ["at"]):
@@ -420,7 +421,7 @@ struct StmtReader {
         if name == nil, let access = node.as(MemberAccessExprSyntax.self), let base = access.base {
             let outer = try place(base, &scope)
             guard case .record(let declared) = outer.type, !declared.isTuple,
-                let index = declared.fields.firstIndex(where: { $0.name == access.declName.baseName.text })
+                let index = declared.fields.firstIndex(where: { $0.name == Name.unescaped(access.declName.baseName.text) })
             else { throw refusal }
             return Place(id: outer.id, root: outer.root, path: outer.path + [.property(index)], type: declared.fields[index].type)
         }
@@ -703,7 +704,7 @@ struct RecordReader {
             if let method = member.decl.as(FunctionDeclSyntax.self), method.attributes.isEmpty,
                 ["hash", "=="].contains(method.name.text), !Gate.mayDefineIdentity(method) { continue }
             guard let variable = member.decl.as(VariableDeclSyntax.self), variable.bindings.count == 1, let binding = variable.bindings.first,
-                let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, binding.accessorBlock == nil,
+                let name = binding.pattern.as(IdentifierPatternSyntax.self).map({ Name.unescaped($0.identifier.text) }), binding.accessorBlock == nil,
                 binding.initializer == nil, let annotation = binding.typeAnnotation,
                 !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
             else { throw expressions.refuse(member.decl, "A struct of values holds only stored properties, written `var name: Type`.") }

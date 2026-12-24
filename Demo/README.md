@@ -1,6 +1,6 @@
 # SwiftTLA demos
 
-Six macOS apps, each driven by a SwiftTLA model that is checked in its tests. Build and run them from the [Apple demo README](ApplePlatformDemo/README.md#run-the-examples-as-apps).
+Six macOS apps, each driven by a SwiftTLA model that is checked in its tests. The [models and their checks](ApplePlatformDemo/README.md) build and run on Linux too; the [apps](MacApps/README.md#run-the-examples-as-apps) need a Mac.
 
 | App | What it shows |
 | --- | --- |

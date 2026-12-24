@@ -12,6 +12,8 @@ package struct UpstreamTLCParityReport: Codable, Sendable {
     package let generatedDeadlock: ValidationVerdict?
     package let referenceDeadlock: ValidationVerdict?
     package let deadlockSelected: Bool
+    /// Upstream checks the port cannot state. They were not compared, so `result` says nothing about them.
+    package var notCovered: [String]?
 }
 
 package enum UpstreamTLCParityError: Error, Equatable {
@@ -237,7 +239,8 @@ package enum UpstreamTLCParity {
     package static func cacheKey(
         id: String, rendered: any GraphSpecification, reference: TLAModuleBundle,
         expectedModuleSHA256: String, expectedCFGSHA256: String,
-        maximumStates: Int, decisive: Bool, pin: TLCReferencePin, referenceSupplement: PinnedTLCModuleJar? = nil
+        maximumStates: Int, decisive: Bool, pin: TLCReferencePin, referenceSupplement: PinnedTLCModuleJar? = nil,
+        notCovered: Set<String> = []
     ) throws -> String {
         guard SHA256.hex(Data(reference.tla.utf8)) == expectedModuleSHA256,
               SHA256.hex(Data(reference.cfg.utf8)) == expectedCFGSHA256 else {
@@ -259,7 +262,7 @@ package enum UpstreamTLCParity {
             "actions": rendered.actions.map {
                 ["invocation": $0.sourceInvocationName, "rendered": $0.renderedName]
             }
-        ]
+        ].merging(notCovered.isEmpty ? [:] : ["notCovered": notCovered.sorted()]) { $1 }
         return SHA256.hex(try JSONSerialization.data(withJSONObject: identity, options: [.sortedKeys]))
     }
 
@@ -270,7 +273,8 @@ package enum UpstreamTLCParity {
         tools: ResolvedTLCToolchain, pin: TLCReferencePin, to directory: URL,
         process: TLCProcessAdapter = TLCProcessAdapter(), spoolExecutable: URL? = nil,
         generatedOracle: URL? = nil, requireOracleMatch: Bool = true,
-        prepared: ValidationEvidenceComparison.GeneratedSpool? = nil, referenceSupplement: PinnedTLCModuleJar? = nil
+        prepared: ValidationEvidenceComparison.GeneratedSpool? = nil, referenceSupplement: PinnedTLCModuleJar? = nil,
+        notCovered: Set<String> = []
     ) throws -> UpstreamTLCParityReport {
         guard SHA256.hex(Data(reference.tla.utf8)) == expectedModuleSHA256,
               SHA256.hex(Data(reference.cfg.utf8)) == expectedCFGSHA256 else {
@@ -296,8 +300,13 @@ package enum UpstreamTLCParity {
             traceOutput: parseWork.appendingPathComponent("counterexample.json"),
             workingDirectory: parseWork, finiteGraphCase: referenceCase, runID: UUID(),
             timeout: timeout, invocation: .propertyCheck, referenceArtifacts: tools.artifacts)
+        guard notCovered.isDisjoint(with: rendered.checkNames), notCovered.isEmpty || !decisive else {
+            throw UpstreamTLCParityError.configurationMismatch(id)
+        }
+        // Aliases resolve to rendered checks only, so a listed name must stand literally in INVARIANT or PROPERTY,
+        // and a check that aliases a listed one stays in the comparison and fails it.
         let configuration = try TLCReferenceConfiguration.parse(
-            parseRequest, checking: rendered.checkNames)
+            parseRequest, checking: rendered.checkNames).excluding(notCovered)
         let names = configuration.invariants + configuration.properties
         guard Set(names).count == names.count,
               // SwiftTLA writes no POSTCONDITION, so a reference that checks one has nothing to compare with.
@@ -501,7 +510,8 @@ package enum UpstreamTLCParity {
             graphCompared: graphCompared, difference: difference,
             generatedProperties: generatedResults, referenceProperties: referenceResults,
             generatedDeadlock: generatedDeadlock, referenceDeadlock: referenceDeadlock,
-            deadlockSelected: configuration.checksDeadlock)
+            deadlockSelected: configuration.checksDeadlock,
+            notCovered: notCovered.isEmpty ? nil : notCovered.sorted())
         try write(report, to: directory)
         return report
     }
@@ -537,7 +547,7 @@ package enum UpstreamTLCParity {
                 referenceProperties: previous.referenceProperties,
                 generatedDeadlock: previous.generatedDeadlock,
                 referenceDeadlock: previous.referenceDeadlock,
-                deadlockSelected: previous.deadlockSelected)
+                deadlockSelected: previous.deadlockSelected, notCovered: previous.notCovered)
         }
 
         // A failed replay must not leave a previously exact verdict behind.
