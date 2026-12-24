@@ -1,6 +1,7 @@
 import Foundation
 import SwiftTLA
 import Testing
+import UpstreamParity
 
 /// The keys the TLA+ export of a model over model values may permute: the classes TLC's `SYMMETRY`
 /// reads from the rendered configuration, or nil when the configuration selects no symmetry.
