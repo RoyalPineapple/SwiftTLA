@@ -60,3 +60,31 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
     knownFormalValueOrder(of: Domain.Element.self).sort(&members)
     return members
 }
+
+/// Runs `step`, an author's method that makes a choice, on the author's struct in place, as a running model takes it:
+/// each `#oneOf` takes its values in a random order, and a run that is refused is followed by a run with the next
+/// value, as `forEachSuccessor` does on copies. A refused run wrote nothing, because the compiler sends a step here
+/// only when every choice and every refusal comes before its first write. When every run is refused, the last refusal
+/// is thrown.
+///
+/// Inside a run that already enumerates choices (a check, or a holder's step that picks), `step` runs once, on that
+/// run's values. With nothing to pick by, nil: the step is not taken in place, and the machine that runs it says
+/// whether it has one outcome.
+@_documentation(visibility: internal)
+@inlinable
+public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result? {
+    if ChoiceScript.current != nil { return try step() }
+    guard let picker = ChoicePicker.picking else { return nil }
+    let script = ChoiceScript(picker: picker)
+    return try ChoiceScript.$current.withValue(script) {
+        while true {
+            do {
+                // A step the author's method takes inside this one, such as a member's, is not the application's.
+                return try ChoicePicker.$current.withValue(ChoicePicker.never) { try step() }
+            } catch let refusal as Refused {
+                RefusalReasons.note(refusal.reason)
+                guard script.advance() else { throw refusal }
+            }
+        }
+    }
+}

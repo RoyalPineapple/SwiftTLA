@@ -35,7 +35,8 @@ extension SwiftBackend {
         let calls = own?.calledOperations ?? [:]
         let inPlace = own?.surface.authoredStruct?.inPlaceSteps ?? []
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls, inPlace: inPlace)
-            + linkedModelSource(system, host: host.name.text, inPlace: inPlace)
+            + linkedModelSource(system, host: host.name.text, inPlace: inPlace,
+                                picking: own?.surface.authoredStruct?.pickingSteps ?? [])
             + linkedHolderSource(system, host: host, own: own)
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember else {
@@ -889,8 +890,11 @@ extension SwiftBackend {
     /// in place (`inPlace`: every refusal comes before its first write). A turn or input with no case is not in place yet
     /// and takes the slow path (`_OwnedHolding`). One function for every holder, so that owned and linked members
     /// write the same call.
-    static func inPlaceStepSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>)
-        -> (take: [String], apply: [String]) {
+    ///
+    /// An own action that makes a choice (`picking`) runs in place through `_pickInPlace`, which tries the next value
+    /// when a run is refused; with nothing to pick by, it is not in place.
+    static func inPlaceStepSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>,
+                                  picking: Set<String> = []) -> (take: [String], apply: [String]) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         let specification = systemSpecificationName
         // Box 0 is the model's own part when it has one; its process turns are not in place yet.
@@ -899,10 +903,12 @@ extension SwiftBackend {
         let take = owned.map { offset, member in
             "case \(first + offset): return try \(member.typeName).Machine._authoredTurn(_turn.turn, on: &self.\(name(member.handle)))"
         }
-        let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
+        let apply = (system.own?.actions ?? []).filter { inPlace.contains($0) || picking.contains($0) }.map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))
-            return "if case .\(input)(let _own) = _input {\n"
-                + "try \(specification).perform(_own, on: &self)\nreturn true\n}"
+            let perform = "try \(specification).perform(_own, on: &self)"
+            let take = inPlace.contains(action) ? perform
+                : "guard try SwiftTLA._pickInPlace({ \(perform) }) != nil else { return nil }"
+            return "if case .\(input)(let _own) = _input {\n\(take)\nreturn true\n}"
         }
         return (take, apply)
     }
@@ -912,10 +918,11 @@ extension SwiftBackend {
     /// inside steps, what it says is its own `@Outputs` enum. A step runs in place where `inPlaceStepSource` has a case
     /// for it, and through `_OwnedHolding` otherwise. A model of owned members sends on no link of its own: everything it
     /// says leaves by link 0, to its holder (`_OwnedHolding.sends`).
-    static func linkedModelSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>) -> String {
+    static func linkedModelSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>,
+                                  picking: Set<String> = []) -> String {
         guard system.holdsOnlyOwned else { return "" }
         let holding = "SwiftTLA._OwnedHolding<\(systemSpecificationName)>"
-        let cases = inPlaceStepSource(system, host: host, inPlace: inPlace)
+        let cases = inPlaceStepSource(system, host: host, inPlace: inPlace, picking: picking)
         // Without an `@Outputs` enum, `_Said` has no value, and the body of a function taking one is empty.
         let says = saysOwnOutputs(system)
         let said = says ? """

@@ -53,9 +53,20 @@ struct StmtReader {
 
     /// An in-place run has no copy to roll back to, cannot fork a choice and cannot ask an assertion first.
     /// Use the same write ordering as carried calls, including inlined helpers.
-    static func canRunInPlace(_ body: [Stmt]) -> Bool {
+    static func canRunInPlace(_ body: [Stmt], allowingPicks: Bool = false) -> Bool {
         var progress = Progress()
-        return lateWhen(body, &progress, inPlace: true) == nil
+        return lateWhen(body, &progress, inPlace: true, allowingPicks: allowingPicks) == nil
+    }
+
+    /// Whether `body` makes a choice (`#oneOf`), in any branch.
+    static func picks(_ body: [Stmt]) -> Bool {
+        body.contains { statement in
+            switch statement {
+            case .pick: return true
+            case .branch(_, let then, let otherwise, _): return picks(then) || picks(otherwise)
+            default: return false
+            }
+        }
     }
 
     /// An output handler may call a guarded step under exactly the guard the step checks.
@@ -127,12 +138,14 @@ struct StmtReader {
     }
 
     static func lateWhen(
-        _ body: [Stmt], _ progress: inout Progress, knownTrue: Expr? = nil, inPlace: Bool = false, choices: Bool = true
+        _ body: [Stmt], _ progress: inout Progress, knownTrue: Expr? = nil, inPlace: Bool = false, choices: Bool = true,
+        allowingPicks: Bool = false
     ) -> Refusal? {
         for (index, statement) in body.enumerated() {
             switch statement {
             case .pick(_, let values, let at):
-                if inPlace { return Refusal(message: "A choice requires separate successors.", span: at) }
+                // A run in place tries the next value when a run is refused, which leaves nothing written.
+                if inPlace && !allowingPicks { return Refusal(message: "A choice requires separate successors.", span: at) }
                 // An empty choice says no, so one that can be empty comes before the first write like any refusal.
                 if progress.assigned, choices || !Self.neverEmpty(values) {
                     return Refusal(message: choiceAfterAssignment, span: at)
@@ -156,8 +169,11 @@ struct StmtReader {
             case .branch(let test, let then, let otherwise, _):
                 var inThen = progress
                 var inElse = progress
-                if let found = lateWhen(then, &inThen, knownTrue: test, inPlace: inPlace, choices: choices)
-                    ?? lateWhen(otherwise, &inElse, inPlace: inPlace, choices: choices) { return found }
+                if let found = lateWhen(then, &inThen, knownTrue: test, inPlace: inPlace, choices: choices,
+                                        allowingPicks: allowingPicks)
+                    ?? lateWhen(otherwise, &inElse, inPlace: inPlace, choices: choices, allowingPicks: allowingPicks) {
+                    return found
+                }
                 progress.assigned = inThen.assigned || inElse.assigned
                 progress.written = inThen.written.union(inElse.written)
             }

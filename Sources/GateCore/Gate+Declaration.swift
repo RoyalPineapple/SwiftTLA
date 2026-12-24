@@ -32,6 +32,23 @@ extension Gate {
             })
         }
 
+        /// Methods that make a choice (`#oneOf`) and otherwise run in place: every choice and every refusal comes before
+        /// the first write. A running model takes one in place and, when a run is refused, tries the next value, since
+        /// the refused run wrote nothing (`_pickInPlace`).
+        package var pickingSteps: Set<String> {
+            guard let model else { return [] }
+            let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
+            let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
+            func authored(_ body: [Stmt]) -> [Stmt] {
+                guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
+                return Array(body.dropFirst())
+            }
+            return Set(methods.compactMap { name, actions in
+                actions.contains { StmtReader.picks($0.body) }
+                    && actions.allSatisfy { StmtReader.canRunInPlace(authored($0.body), allowingPicks: true) } ? name : nil
+            })
+        }
+
         /// Methods that change no field and say nothing: every write in their bodies is to where the process stands, or
         /// the step's own emptying of its requests. A turn of such a method that leaves the process where it stood is a
         /// stutter, no step: it changes nothing a check can see.

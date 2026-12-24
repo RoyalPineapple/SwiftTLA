@@ -1,0 +1,79 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+/// A roll whose value 2 is refused: a running model takes 1 or 3 in place, trying the next value after a refused one.
+@TLAModel
+struct BlockedRoll {
+    private(set) var value = 0
+    private(set) var blocked = 2
+
+    @Action mutating func roll() throws {
+        let next = try #oneOf(1...3)
+        try #when(next != blocked)
+        value = next
+    }
+}
+
+/// Two doors, the first always shut.
+@TLAModel
+struct ShutFirstDoors {
+    private(set) var opened = 0
+
+    @Action mutating func first() throws {
+        try #when(opened == 5, "the first door is shut")
+        opened = 1
+    }
+
+    @Action mutating func second() throws {
+        try #when(opened == 0, "the second door is open only once")
+        opened = 2
+    }
+}
+
+/// A hall whose own action picks a door with an `if` on a `#oneOf`: the first door refuses, so every run takes the second.
+@TLAModel
+struct PickingHall {
+    @Owned private(set) var doors = ShutFirstDoors()
+
+    @Action mutating func enter() throws {
+        if try #oneOf([true, false]) {
+            try doors.first()
+        } else {
+            try doors.second()
+        }
+    }
+}
+
+/// A sink behind a wire that holds one message.
+@TLAModel
+struct SingleSlotSink {
+    private(set) var got = 0
+
+    @Action mutating func put() {
+        got = 1
+    }
+}
+
+/// Each action's `#oneOf` has a value that sends on the wire to the sink, which a full wire refuses only after the step.
+@TLAModel
+struct WireFeeder {
+    @Linked var sink = SingleSlotSink()
+    private(set) var local = 0
+
+    @Action mutating func go() throws {
+        try #when(local < 2)
+        if try #oneOf([true, false]) {
+            try $sink.send(.put)
+        } else {
+            local += 1
+        }
+    }
+
+    @Action mutating func poke() throws {
+        if try #oneOf([true, false]) {
+            try $sink.send(.put)
+        } else {
+            try #when(local > 100, "local is too small")
+        }
+    }
+}
