@@ -58,6 +58,16 @@ path. Use that executable for each case with separate output directories.
 Finish comparisons before another build replaces the executable, or retain a
 copy for the batch. Run focused tests before publication. Remove this mode and its documentation when the migration ends.
 
+`CompositionShapeTests` holds every way of composing models: a top model, or one wrapped in an owned or a
+linked model, holding an `@Owned` or `@Linked` member or copies of it, where the member has a process or not, holds
+nothing, an owned or a linked model, and sends to or awaits a link it is given (195 shapes, written by
+`scripts/composition-shapes.py`). Each shape that compiles must have the graph TLC finds for its export, held in
+`Tests/Fixtures/CompositionShapes`, state for state and edge for edge (`ShapeGraph` says what the comparison
+sees), or fail the way its listed gap says. A fix that closes a gap fails the test until the script's list drops
+it; rerun the script and, if the gate's verdict changed, record the graphs again with
+`FINITE_GRAPH_TOOL_ROOT=… COMPOSITION_SHAPES_RECORD=1 swift test --filter CompositionShapeTLCTests`.
+`CompositionShapeTLCTests` holds TLC to the same graphs in the semantic probe step.
+
 `SwiftTLAParityTests` contains the slower upstream corpus, finite-graph,
 and temporal/symmetry conformance checks:
 
@@ -161,8 +171,10 @@ to find the broken result and refused message in the mutated services.
   both the expected graph and rejection of the reached missing key.
 - **Train.** Run the remaining pinned-tool unit cases on the integrated
   candidate when their subsystem changes. `pinnedTLCIsInstalled` and
-  `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. The suites below
-  give the selection by responsibility.
+  `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. A manual run of
+  ci.yml with `tlc_backed_tests` runs every one of them: its `tlc-backed` leg
+  runs SwiftTLATests and SwiftTLAGateTests with the pinned TLC installed. The
+  suites below give the selection by responsibility.
   - Wide arithmetic and process scheduling: `WideIntegerArithmeticTests` compares its graph with pinned TLC.
     Overflow itself is a Swift trap now and has no probe. `SystemSchedulingModelTests` checks the exported scheduling
     model with pinned TLC.

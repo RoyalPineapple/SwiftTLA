@@ -1091,8 +1091,14 @@ package struct TemporalPolicy {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -2048,7 +2054,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("a3956229876ea5bbb51a5863bc4d7079899f924beb48139fa061e72e5bd09039", _build, [])
+        return ("5771eddc3a8b2a4126c918c3423720ae9482908a9539105505cc36822f0167da", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

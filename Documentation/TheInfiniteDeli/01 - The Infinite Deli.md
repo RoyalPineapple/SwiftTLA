@@ -2,9 +2,9 @@
 
 There’s a line out the door. Can we serve everyone?
 
-## Five tickets
+## A roll of 100 tickets
 
-The ticket machine has five tickets, numbered 1 through 5. You order, pay and take a ticket. When the sign behind the counter changes to your number, you get your sandwich and leave.[^bakery]
+The ticket machine holds a roll of 100 tickets, numbered 1 through 100. You order, pay and take a ticket. When the sign behind the counter changes to your number, you get your sandwich and leave.[^bakery]
 
 To see who’s in line, look at the last ticket sold and the number on the sign. If the machine has sold ticket 4 and the sign says 1, tickets 2, 3 and 4 are waiting. The difference tells us how many.
 
@@ -28,7 +28,7 @@ struct Deli {
     var waiting: Int { lastTicket - nowServing }
 
     @Action mutating func order() throws {
-        try #when(lastTicket < 5)
+        try #when(lastTicket < 100)
         lastTicket += 1
         outputs.ticket(number: lastTicket)
     }
@@ -56,7 +56,7 @@ do {
 ```
 
 ```text
-noMatchingSuccessor: the machine cannot take this action now. A #when does not hold, an argument is outside its values, or a queue that the action writes to is full.
+noMatchingSuccessor: waiting > 0 does not hold
 ```
 
 That’s the `#when(waiting > 0)` in `serve()` refusing us. The sign still says 0. You order first, and I’m right behind you.
@@ -69,7 +69,7 @@ try deli.send(.serve)   // [.sandwich(ticket: 1)]
 
 The sign changed to 1 and you got your sandwich. I’m holding ticket 2.
 
-The counter could also have served you before I ordered. This drawing shows both ways, up to the point where I get my sandwich. Each box shows `(lastTicket, nowServing)` and the last thing the deli handed over.
+The counter could also have served you before I ordered. This drawing shows both ways for the first two tickets on the roll, up to the point where I get my sandwich. The other 98 tickets would not fit on the page. Each box shows `(lastTicket, nowServing)` and the last thing the deli handed over.
 
 ```mermaid
 flowchart TD
@@ -187,33 +187,33 @@ Checked
   Claims: oneTicketAtATime held
 ...
 Reached
-  Distinct states: 31
-  Transitions: 46
-  Depth: 11
+  Distinct states: 10101
+  Transitions: 19901
+  Depth: 201
 ```
 
-There are only 21 possible pairs of numbers, yet the checker found 31 states. Look at `(2, 1)` in the drawing. In one box the deli just handed out sandwich 1. In the other it just sold ticket 2. SwiftTLA remembers the last output, so those count as two states. Ten pairs can be reached both ways. At `(2, 2)` even the outputs agree, and the checker explores the rest of the morning once.
+There are 5,151 possible pairs of numbers, yet the checker found 10,101 states. Look at `(2, 1)` in the drawing. In one box the deli just handed out sandwich 1. In the other it just sold ticket 2. SwiftTLA remembers the last output, so those count as two states. 4,950 pairs can be reached both ways. At `(2, 2)` even the outputs agree, and the checker explores the rest of the morning once.
 
 ## Can or will?
 
 A single bad step broke our rule. A promise that something bad never happens is a *safety* property. Ours limits how far the counters move. The sign could stay on 1 forever and pass every check so far.
 
-You’re eating your sandwich. I’m holding ticket 2. You point out that the deli *can* serve all five of us.
+You’re eating your sandwich. I’m holding ticket 2. You point out that the deli *can* serve every ticket on the roll.
 
 ```swift
-@Reachable var everyoneCanGetASandwich: Bool { nowServing == 5 }
+@Reachable var everyoneCanGetASandwich: Bool { nowServing == 100 }
 ```
 
-For `@Reachable`, one way to get there will do. The [checker](Reports/01/fixed.txt) found a morning with five orders followed by five sandwiches.
+For `@Reachable`, one way to get there will do. The [checker](Reports/01/fixed.txt) found a morning with 100 orders followed by 100 sandwiches.
 
 ```text
 Witness: everyoneCanGetASandwich is reached
   0. start: lastTicket: 0, nowServing: 0
 ...
-  5. order: lastTicket: 4 → 5
-  6. serve: nowServing: 0 → 1
+  100. order: lastTicket: 99 → 100
+  101. serve: nowServing: 0 → 1
 ...
-  10. serve: nowServing: 4 → 5
+  200. serve: nowServing: 99 → 100
 ```
 
 You’re right. But I don’t need to know that my sandwich is possible. I need to know that it’s coming.
@@ -258,11 +258,11 @@ So we hire a clerk. A `@Process` makes them part of the deli.
      try #when(waiting > 0)
      nowServing += 1
      outputs.sandwich(ticket: nowServing)
-+    return nowServing < 5
++    return nowServing < 100
  }
 ```
 
-The clerk waits until there’s an order, makes one sandwich and goes round again. After the fifth sandwich they go home. Nobody outside [`StaffedDeli`](Sources/01/Chapter.swift) can call `serve()` any more.
+The clerk waits until there’s an order, makes one sandwich and goes round again. After the 100th sandwich they go home. Nobody outside [`StaffedDeli`](Sources/01/Chapter.swift) can call `serve()` any more.
 
 ```swift
 var deli = try StaffedDeli.Machine.makeMachine()
@@ -307,7 +307,7 @@ Checked
 
 Look at `Fairness: weak serve`. For a step in the deli’s own process, SwiftTLA assumes *weak fairness*. If the clerk stays able to serve, sooner or later they do. They can take a very long coffee break. They can’t take an infinite one.
 
-Both promises hold. With five tickets, the line can form at most five times. Once it empties after the last sale, it stays empty. That’s true even if we only sell three.
+Both promises hold. With 100 tickets, the line can form at most 100 times. Once it empties after the last sale, it stays empty. That’s true even if we only sell three.
 
 ## The sandwiches are too good
 
@@ -341,11 +341,11 @@ Trace
 
 There’s my empty line, at the end of step 2. There’s the clerk’s problem, back at step 1. The checker only needed [two states](Reports/01/quiet.txt) to show us a shift that lasts forever.
 
-Back at our [five-ticket deli](Sources/01/Chapter.swift), give the machine an endless roll and let people order while the clerk is busy.
+Back at our [100-ticket deli](Sources/01/Chapter.swift), give the machine an endless roll and let people order while the clerk is busy.
 
 ```diff
 -@Action mutating func order() throws {
--    try #when(lastTicket < 5)
+-    try #when(lastTicket < 100)
 +@Fair @Action mutating func order() throws {
      lastTicket += 1
      outputs.ticket(number: lastTicket)
@@ -353,7 +353,7 @@ Back at our [five-ticket deli](Sources/01/Chapter.swift), give the machine an en
 ```
 
 ```diff
--    return nowServing < 5
+-    return nowServing < 100
 +    return true
 ```
 
@@ -493,9 +493,9 @@ Each order reserves a roll, so the ticket machine can never get past 150. This t
 
 We can feed the first 150 people through the door. Everyone who pays gets a sandwich.
 
-Starting tomorrow the bakery will bring us fresh rolls all day. We can stay open. That brings back both of our problems. The ticket numbers keep getting bigger, and the line might never empty. How will we know whether *you* got served?
+Starting tomorrow the bakery will bring us fresh rolls all day. We can stay open. That brings back both of our problems. The ticket numbers keep getting bigger, and the line might never empty. How will we know whether *you* got served? And every hundred customers, somebody has to load a new roll into the ticket machine.
 
-The clerk unplugs the sign. On the counter is a charging rack with five buzzers.
+The clerk unplugs the sign. On the counter is a charging rack with three buzzers. A buzzer comes back when its sandwich goes out. Nobody has to refill anything.
 
 [Chapter 2 · The Wrong Sandwich](02%20-%20The%20Wrong%20Sandwich.md)
 
@@ -518,4 +518,4 @@ cd Documentation/TheInfiniteDeli
 ../../scripts/local-validation.sh swiftpm-test checkAllOrders 4 --release
 ```
 
-Replace the test name with `reversePickup` to try the two actors or `oversell` to see the till sell a sixth Reuben. Scheduling can change the order of events in the live runs.
+Replace the test name with `reversePickup` to try the two actors or `lastReuben` to see the stale board sell one Reuben too many. Scheduling can change the order of events in the live runs.

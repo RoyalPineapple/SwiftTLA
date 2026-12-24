@@ -5,29 +5,27 @@ import Synchronization
 import Testing
 
 @Test func oneReubenLeft() async throws {
-    var soldOut = 0
+    var eightySixed = 0
     var restocked = 0
-    var sample: [Till.Counter] = []
-    for run in 1...100 {
-        let events = Mutex([Till.Counter]())
-        let till = try await Till.Machine.Actor(configuration: .init(menu: [.reuben])) {
+    for _ in 1...100 {
+        let events = Mutex([Deli.Output]())
+        let deli = try await Deli.Machine.Actor(configuration: .init(menu: [.reuben])) {
             output, _, _ in events.withLock { $0.append(output) }
         }
-        try await till.send(.order(item: .reuben))
-        try await till.send(.order(item: .reuben))
-        try await till.settle()
-        let heard = events.withLock { $0 }
-        #expect(heard.first == .buzzer(number: .one))
-        if heard.contains(.soldOut(item: .reuben)) {
-            soldOut += 1
+        for _ in 1...2 { try await deli.send(.order(item: .reuben)) }
+        try await deli.settle()
+        for number in [Buzzer.one, .two] { try await deli.send(.pickup(number: number)) }
+        try await deli.send(.order(item: .reuben))
+        try await deli.settle()
+        let last = events.withLock { $0.last }
+        if last == .eightySixed(item: .reuben) {
+            eightySixed += 1
         } else {
-            #expect(heard.contains(.buzzer(number: .two)))
             restocked += 1
         }
-        if run == 1 { sample = heard }
     }
+    #expect(eightySixed + restocked == 100)
     print("BEGIN service")
-    for event in sample { print(event) }
-    print("Second Reuben: sorry \(soldOut) times, van got there first \(restocked) times")
+    print("Third Reuben: 86ed \(eightySixed) times, van got there first \(restocked) times")
     print("END service")
 }

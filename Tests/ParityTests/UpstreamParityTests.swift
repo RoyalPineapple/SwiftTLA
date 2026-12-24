@@ -57,9 +57,7 @@ struct UpstreamParityTests {
             })
             var pending = try scenario.initialMachines()
             #expect(Set(pending.map(\.snapshot)) == exploration.initialStates)
-            #expect(throws: GeneratedMachineError.ambiguousInitialState) {
-                try ChannelModel.Machine.makeMachine(configuration: configuration)
-            }
+            #expect(exploration.initialStates.contains(try ChannelModel.Machine.makeMachine(configuration: configuration).snapshot))
             let datum = try #require(configuration.dataValues.first)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
                 try ChannelModel.Machine.makeMachine(.init(chan: .init(ack: 1, rdy: 0, val: datum)),
@@ -117,9 +115,8 @@ struct UpstreamParityTests {
             })
             var pending = try scenario.initialMachines()
             #expect(Set(pending.map(\.snapshot)) == exploration.initialStates)
-            #expect(throws: GeneratedMachineError.ambiguousInitialState) {
-                try AsynchInterfaceModel.Machine.makeMachine(configuration: configuration)
-            }
+            #expect(exploration.initialStates.contains(
+                try AsynchInterfaceModel.Machine.makeMachine(configuration: configuration).snapshot))
             let datum = try #require(configuration.dataValues.first)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
                 try AsynchInterfaceModel.Machine.makeMachine(.init(value: datum, ready: 0, acknowledged: 1),

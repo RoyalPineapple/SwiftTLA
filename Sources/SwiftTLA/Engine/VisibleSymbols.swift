@@ -951,8 +951,14 @@ package struct VisibleSymbols {
             }
         }
         public static func makeMachine(configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-            Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, ambiguous: .ambiguousInitialState)
+            var generator = SwiftTLA._NativeSystemGenerator()
+            return try Self.makeMachine(configuration: configuration, using: &generator)
+        }
+        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+        public static func makeMachine(configuration: Configuration, using generator:
+            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
+            let execution = try SwiftTLA._randomNativeOutcome(
+                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
@@ -2083,7 +2089,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("38bc173290e265572e7df44b8e794629e2aa252f0fe79e782fdc7ffb39474963", _build, [])
+        return ("2b6f8cb5405c83da5670b0e16bdc4c75c59cfc237828dbeea83ec69f18527a9f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
