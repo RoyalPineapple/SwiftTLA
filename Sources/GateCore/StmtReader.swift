@@ -252,6 +252,7 @@ struct StmtReader {
                     let new = try expressions.read(arguments[0], &scope, expecting: value)
                     let index = try expressions.read(arguments[1], &scope, expecting: key)
                     return [try change(target, .dictSetting, [index, new], call, at)]
+                case (.bool, "toggle", []): return [try change(target, .not, [], call, at)]
                 case (.array, "removeFirst", []): return [try change(target, .arrayRemovingFirst, [], call, at)]
                 case (.array, "removeLast", []): return [try change(target, .arrayRemovingLast, [], call, at)]
                 case (.array, "remove", ["at"]):
@@ -575,7 +576,7 @@ struct EnumReader {
     func read(_ declaration: EnumDeclSyntax) throws(Refusal) -> Declared {
         let inherited = declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
         let known = [
-            "Int", "String", "CaseIterable", "Hashable", "Sendable", "Equatable", "NoneEncodedOptionalElement",
+            "Int", "String", "CaseIterable", "Hashable", "Sendable", "Equatable", "Error", "NoneEncodedOptionalElement",
             "FiniteTLAValueDomain", "FormalCollectionElement", "StateExprConvertible"
         ]
         if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
