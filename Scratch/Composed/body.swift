@@ -129,13 +129,14 @@ struct ComposedRefusal: Error { let action: String }
 
 /// The outer edge of the composed `Checker`: it runs the author's model, keeps the states and the seen table, and
 /// answers the Checker's questions. It decides nothing.
-private struct ComposedRun<Machine: StateMachine> {
+struct ComposedRun<Machine: StateMachine> {
     typealias Output = SwiftTLA.Checker.Machine.Output
     var stored: [Machine] = []
     var ids: [Machine.Snapshot: Int] = [:]
     var levels: [Int] = []
     var edges = 0
     var sends = 0
+    var confirms = 0
     var verdict: String?
     var trace: [Machine.Snapshot] = []
     var violated: [Machine.Property] = []
@@ -236,6 +237,7 @@ private struct ComposedRun<Machine: StateMachine> {
                 try nextArrival()
             case .skipped: try nextArrival()
             case .confirm(let from, let to):
+                confirms += 1
                 let target = stored[to.number - 1].snapshot
                 try send(.stepped(taken: try stored[from.number - 1].successors().contains {
                     $0.machine.snapshot == target
@@ -318,11 +320,15 @@ private func composedCheck<Machine: StateMachine>(_ machines: [Machine], checkin
 enum ComposedFirstRun {
     static let budget = Int(ProcessInfo.processInfo.environment["BUDGET"] ?? "") ?? 50_000
 
-    static func run() throws {
+    /// With `strict`, each model goes through the strict claim-by-claim comparison instead.
+    static func run(strict tally: inout StrictTally?) throws {
+        var strict = tally
+        defer { tally = strict }
         var matched = 0, differ = 0, skipped: [String] = []
         var todayTime = 0.0, composedTime = 0.0
         func compare<Machine: StateMachine>(_ name: String, _ machines: [Machine],
                                             _ checking: ModelChecks<Machine.Property>) throws {
+            if strict != nil { return try strict!.compare(name, machines, checking: checking, budget: budget) }
             let today = try todaysCheck(machines, checking: checking, budget: budget)
             let composed = try composedCheck(machines, checking: checking, budget: budget)
             if ProcessInfo.processInfo.environment["SENDS"] != nil {
