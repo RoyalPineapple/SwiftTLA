@@ -52,6 +52,10 @@ struct LinkedMember {
     /// The member's role in its holder; nil for the top model.
     let role: String?
     let holder: Int?
+    /// The holder's owned members, outermost first, down to the one that declares this link: empty when the holder
+    /// declares it itself. An owned member is part of its holder's value, so the link's names and its record sit
+    /// inside it (`p_m_receive`, `p.m`).
+    let within: [String]
     let capacity: Int
     /// The name of the holder's `@Outputs(of:)` method, which takes from this member's outbox.
     let outputsHandler: String?
@@ -67,12 +71,13 @@ struct LinkedMember {
     let inputName: (AnyHashable) -> String
 
     init<Model: _LinkedModel & Hashable & TLAValueConvertible>(
-        _ model: Model, role: String?, holder: Int?, capacity: Int, outputsHandler: String?,
+        _ model: Model, role: String?, holder: Int?, within: [String] = [], capacity: Int, outputsHandler: String?,
         ports: [LinkedPort<Model._Said>]
     ) where Model._Input: Hashable & TLAValueConvertible {
         precondition(model._said.isEmpty, "A model starts with nothing said.")
         self.role = role
         self.holder = holder
+        self.within = within
         self.capacity = capacity
         self.outputsHandler = outputsHandler
         initial = AnyHashable(model)
@@ -174,14 +179,15 @@ struct LinkedComposition {
         self.inputs = inputs.map { AnyHashable($0) }
     }
 
-    /// Adds a linked member, held by `holder`, whose outbox `outputsHandler` (the holder's `@Outputs(of:)`) takes.
-    /// Returns its number; members are numbered in the order added, from 1.
+    /// Adds a linked member, held by `holder` (declared in its owned member `within`, when not empty), whose outbox
+    /// `outputsHandler` (the declaring model's `@Outputs(of:)`) takes. Returns its number; members are numbered in the
+    /// order added, from 1.
     @discardableResult
     mutating func link<Model: _LinkedModel & Hashable & TLAValueConvertible>(
-        _ model: Model, role: String, heldBy holder: Int, capacity: Int = 1, outputsHandler: String,
-        ports: [LinkedPort<Model._Said>]
+        _ model: Model, role: String, heldBy holder: Int, within: [String] = [], capacity: Int = 1,
+        outputsHandler: String, ports: [LinkedPort<Model._Said>]
     ) -> Int where Model._Input: Hashable & TLAValueConvertible {
-        members.append(LinkedMember(model, role: role, holder: holder, capacity: capacity,
+        members.append(LinkedMember(model, role: role, holder: holder, within: within, capacity: capacity,
                                     outputsHandler: outputsHandler, ports: ports))
         return members.count - 1
     }
@@ -194,11 +200,14 @@ struct LinkedComposition {
 
     // MARK: Steps
 
-    /// The member's place in the export's names: its roles from the top, joined.
+    /// The member's place in the export's names: its roles from the top, owned ones included, joined.
     private func path(of member: Int) -> [String] {
         guard let holder = members[member].holder, let role = members[member].role else { return [] }
-        return path(of: holder) + [role]
+        return declarer(of: member, holder) + [role]
     }
+
+    /// Where the link to `member` is declared: its holder's path, then the owned members it sits in.
+    private func declarer(of member: Int, _ holder: Int) -> [String] { path(of: holder) + members[member].within }
 
     private func label(_ path: [String], _ name: String) -> String { (path + [name]).joined(separator: "_") }
 
@@ -234,7 +243,7 @@ struct LinkedComposition {
             let owner = box / 2 + 1
             let step = box % 2 == 0
                 ? label(path(of: owner), "receive")
-                : label(path(of: members[owner].holder ?? 0), members[owner].outputsHandler ?? "receive")
+                : label(declarer(of: owner, members[owner].holder ?? 0), members[owner].outputsHandler ?? "receive")
             result.append((step, after(state, member: front.receiver, taken, popping: box)))
         }
         return result
@@ -293,7 +302,8 @@ struct LinkedComposition {
     // MARK: Formal value
 
     /// The state in the export's layout: the top model's fields, and for each linked member its record and its
-    /// inbox and outbox, as variables beside its holder's fields (in the holder's record, for a nested holder).
+    /// inbox and outbox, as variables beside its holder's fields (in the holder's record, for a nested holder, and in
+    /// the owned member's record, for a link an owned member declares).
     func formal(_ state: LinkedState) -> TLARecord {
         TLARecord(fields(of: 0, in: state))
     }
@@ -308,10 +318,23 @@ struct LinkedComposition {
         var result = own.fields
         for (child, linked) in members.enumerated() where linked.holder == member {
             guard let role = linked.role else { continue }
-            result.append(.init(role, .record(TLARecord(fields(of: child, in: state)))))
-            result.append(.init(role + "_inbox", queue(.inbox(of: child))))
-            result.append(.init(role + "_outbox", queue(.outbox(of: child))))
+            Self.insert([
+                .init(role, .record(TLARecord(fields(of: child, in: state)))),
+                .init(role + "_inbox", queue(.inbox(of: child))),
+                .init(role + "_outbox", queue(.outbox(of: child)))
+            ], into: &result, within: linked.within[...])
         }
         return result
+    }
+
+    /// Adds `added` to `fields`, or to the record of the owned member `within` names, level by level.
+    private static func insert(_ added: [TLARecord.Field], into fields: inout [TLARecord.Field], within: ArraySlice<String>) {
+        guard let owned = within.first else { return fields.append(contentsOf: added) }
+        guard let at = fields.firstIndex(where: { $0.name == owned }), case .record(let record) = fields[at].value else {
+            preconditionFailure("An owned member's formal value is a record field of its holder's.")
+        }
+        var inner = record.fields
+        insert(added, into: &inner, within: within.dropFirst())
+        fields[at] = .init(owned, .record(TLARecord(inner)))
     }
 }

@@ -6,7 +6,6 @@
 /.swiftlint-baseline.json                              @RoyalPineapple
 /Package.swift                                         @RoyalPineapple
 /Package.resolved                                      @RoyalPineapple
-/Examples/Package.swift                                   @RoyalPineapple
 /scripts/                                              @RoyalPineapple
 /Verification/Seeds/                                   @RoyalPineapple
 /Verification/Ledger/                                  @RoyalPineapple
