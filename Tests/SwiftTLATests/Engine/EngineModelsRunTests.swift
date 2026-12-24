@@ -28,7 +28,6 @@ struct EngineModelsRunTests {
         "FairGroupSearch": "replaces the liveness loop (map step 7)",
         "TarjanSplitter": "FairGroupSearch member (map step 7)",
         "GroupJudge": "FairGroupSearch member (map step 7)",
-        "LevelCompletion": "parallel workers (map step 11)",
         "CallRouting": "composition fixture; moves to the tests (map step 1)",
         "CallSlot": "composition fixture; moves to the tests (map step 1)",
     ]
