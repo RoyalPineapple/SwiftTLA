@@ -40,6 +40,12 @@ struct ModelReader {
     var imports: [SharedTypes] = []
     /// The models already read, by type name, as another model holds them.
     var members: [String: Member] = [:]
+    /// The types a holder names for this model's type parameters, when this reading is a specialization.
+    var typeArguments: [String: ModelType] = [:]
+    /// A generic member read with the holder's type arguments, by the generic model's name.
+    /// Nil when the counts of type parameters and arguments differ; otherwise the member, or why that reading refused it.
+    var specialize: ((String, [ModelType]) -> Result<Member, Specialization>?)?
+    struct Specialization: Error { let messages: [String] }
     /// The models already read, by type name, as a refinement names them.
     var targets: [String: Model] = [:]
 
@@ -67,7 +73,7 @@ struct ModelReader {
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         expressions.opaqueTypeCalls = opaqueTypeCalls
-        for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
+        for parameter in header.keyParameters { expressions.aliases[parameter] = typeArguments[parameter] ?? .key(parameter) }
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
@@ -219,11 +225,30 @@ struct ModelReader {
                                 requirements[name] = type
                                 continue
                             }
-                            guard let made = source?.as(FunctionCallExprSyntax.self),
-                                made.trailingClosure == nil, let type = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
+                            let generic = source?.as(FunctionCallExprSyntax.self)?.calledExpression.as(GenericSpecializationExprSyntax.self)
+                            guard let made = source?.as(FunctionCallExprSyntax.self), made.trailingClosure == nil,
+                                let type = (generic?.expression ?? made.calledExpression).as(DeclReferenceExprSyntax.self)?.baseName.text
                             else { throw expressions.refuse(variable, "A member starts here as `Model()`.") }
-                            guard let found = members[type] else {
+                            guard var found = members[type] else {
                                 throw expressions.refuse(made, "`\(type)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
+                            }
+                            if let generic {
+                                var arguments: [ModelType] = []
+                                for argument in generic.genericArgumentClause.arguments {
+                                    guard case .type(let written) = argument.argument else {
+                                        throw expressions.refuse(argument, "Name a type for each type parameter of `\(type)`.")
+                                    }
+                                    arguments.append(try types.read(written))
+                                }
+                                switch specialize?(type, arguments) {
+                                case .success(let specialized)?: found = specialized
+                                case .failure(let reason)?:
+                                    throw expressions.refuse(generic, "`\(generic.trimmedDescription)` cannot be read with these types: "
+                                        + (reason.messages.first ?? "its model refuses them."))
+                                case nil: throw expressions.refuse(generic, "`\(type)` takes one type for each of its type parameters.")
+                                }
+                            } else if !found.model.keyParameters.isEmpty {
+                                throw expressions.refuse(made, "Name the types of `\(type)`'s type parameters: `\(type)<...>(...)`.")
                             }
                             bindings[name] = try links(made, of: found, role: name)
                             constructor = made
@@ -395,11 +420,24 @@ struct ModelReader {
                 } else if case .identifier = type {
                     // Every id of the check's pool.
                     domain = .wholeType
+                } else if case .key = type {
+                    // Every value of the type the check names for the type parameter.
+                    domain = .wholeType
+                } else if let typeParameter = typeArguments.keys.first(where: { $0 == Name.unescaped(input.type.trimmedDescription) }) {
+                    // A specialization: the type the holder names for the parameter, when it lists its values.
+                    switch type {
+                    case .bool: domain = .wholeType
+                    case .enumeration(let named) where !named.tagged: domain = .wholeType
+                    default:
+                        throw expressions.refuse(parameter, "`\(name)` is a `\(typeParameter)`, so the type given for "
+                            + "`\(typeParameter)` lists its values: make it a `CaseIterable` enum.")
+                    }
                 } else if case .enumeration(let declared) = type, expressions.enums[declared.name]?.isCaseIterable == true {
                     domain = .wholeType
                 } else {
                     throw expressions.refuse(
-                        parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.")
+                        parameter,
+                        "Say which values `\(name)` can take with `@In(...)`; only Bool, a `CaseIterable` enum and a type parameter need none.")
                 }
                 parameters.append(.init(name: Name(name), type: type, domain: domain, span: expressions.span(parameter)))
                 scope.parameters.append((name, type))
@@ -1836,7 +1874,8 @@ struct ModelReader {
                 try Model(name: name, span: expressions.span(declaration), constants: constants, fields: fields, locals: scope.locals,
                     helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings,
                     takes: takes, processes: processList, refinements: refinements, symmetries: symmetries,
-                    nextFairness: header.nextFairness, fairnessGroups: promises, pools: pools, keyParameters: header.keyParameters)
+                    nextFairness: header.nextFairness, fairnessGroups: promises, pools: pools,
+                    keyParameters: header.keyParameters.filter { typeArguments[$0] == nil })
             }
             let model = try made(admitted)
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)

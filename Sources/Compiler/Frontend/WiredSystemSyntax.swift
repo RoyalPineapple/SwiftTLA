@@ -642,6 +642,10 @@ package enum WiredSystemSyntax {
 
     /// `Phone` or `Devices.Phone`: a type named by identifiers, without generic arguments.
     private static func typeSpelling(_ expression: ExprSyntax) -> String? {
+        // A generic member names its type arguments: `Mailbox<Dish>`. Swift specializes the member's machine for them.
+        if let generic = expression.as(GenericSpecializationExprSyntax.self), let base = typeSpelling(generic.expression) {
+            return base + generic.genericArgumentClause.trimmedDescription
+        }
         if let name = expression.as(DeclReferenceExprSyntax.self), name.argumentNames == nil {
             return name.baseName.text
         }

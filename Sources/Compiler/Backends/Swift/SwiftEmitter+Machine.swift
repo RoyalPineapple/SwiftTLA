@@ -1365,6 +1365,11 @@ extension SwiftEmitter {
             return AuthoredDomain(values: "\(loaded).\(function)()",
                 membership: { "\(loaded).\(function)(contains: \($0))" }, readsModel: true)
         }
+        // A type parameter ranges over every value of the type the check names for it, so every value is admitted.
+        if case .typeParameterValues(let parameter) = binding.domain.operation {
+            let values = "SwiftTLA._authoredDomain(try SwiftTLA._nativeTypeParameterValues(of: \(parameter).self))"
+            return AuthoredDomain(values: values, membership: { _ in "true" }, readsModel: false)
+        }
         // A Bool or a finite enum ranges over every value of its type, which the compiler knows.
         let members: [CompiledValue]
         if let literal = binding.literalMembers {

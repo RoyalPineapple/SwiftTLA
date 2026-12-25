@@ -719,7 +719,7 @@ struct EnumReader {
         let inherited = declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
         let known = [
             "Int", "String", "CaseIterable", "Hashable", "Sendable", "Equatable", "Error", "NoneEncodedOptionalElement",
-            "FiniteTLAValueDomain", "FormalCollectionElement", "StateExprConvertible"
+            "FiniteTLAValueDomain", "FormalCollectionElement", "StateExprConvertible", "TLAKey"
         ]
         if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
             throw expressions.refuse(other, "An enum is plain, `Int` or `String` here, and may be `CaseIterable`.")

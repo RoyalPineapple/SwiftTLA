@@ -155,6 +155,7 @@ public enum Gate {
         }
         guard diagnostics.isEmpty else { return Result(declarations: [], memberRecords: [], diagnostics: diagnostics) }
         let order = waiting.map { ($0.declaration.id, $0.record) }
+        let declared = Dictionary(uniqueKeysWithValues: waiting.map { ($0.declaration.id, ($0.file, $0.declaration)) })
         var read: [SyntaxIdentifier: Model] = [:]
         var members: [SyntaxIdentifier: Member] = [:]
         var dependencies: [SyntaxIdentifier: [String: SyntaxIdentifier]] = [:]
@@ -174,7 +175,7 @@ public enum Gate {
             // A cycle has no ready model. Read the remaining declarations to diagnose each unresolved reference.
             var ready = waiting.filter { pending.isDisjoint(with: dependencies[$0.declaration.id, default: [:]].values) }
             if ready.isEmpty { ready = waiting }
-            for (file, declaration, _) in ready {
+            func makeReader(_ file: String, _ declaration: StructDeclSyntax) -> ModelReader {
                 let visible = (imported[file] ?? []).compactMap { external[$0] }
                 var reader = ModelReader(file: file, shared: shared + visible.flatMap(\.libraries), sharedStructs: plain)
                 reader.imports = visible.map(\.types)
@@ -186,11 +187,26 @@ public enum Gate {
                     reader.members[name] = members[id]
                     reader.targets[name] = read[id]
                 }
+                return reader
+            }
+            for (file, declaration, _) in ready {
+                var reader = makeReader(file, declaration)
                 let header: ModelHeader
                 do { header = try modelHeader(declaration, names: macros.names) } catch {
                     let refusal = ExprReader(file: file).refuse(error.source, error.message)
                     diagnostics.append(Diagnostic(refusal, locations[file]))
                     continue
+                }
+                // A generic member is read again with the holder's type arguments, as Swift specializes it: every
+                // type parameter is that type, so the member's state and steps are the holder's to export.
+                reader.specialize = { name, arguments in
+                    guard let id = dependencies[declaration.id]?[name], let (file, generic) = declared[id],
+                          let header = try? modelHeader(generic, names: macros.names),
+                          header.keyParameters.count == arguments.count else { return nil }
+                    var specialized = makeReader(file, generic)
+                    specialized.typeArguments = Dictionary(uniqueKeysWithValues: zip(header.keyParameters, arguments))
+                    let member = specialized.read(generic, header: header)?.member
+                    return member.map { .success($0) } ?? .failure(ModelReader.Specialization(messages: specialized.refusals.map(\.message)))
                 }
                 let nested = owners[declaration.id].map(modelIDs.contains) ?? false
                 let issues = authoringDiagnostics(in: declaration, nestedInModel: nested, modelNames: macros.names)
@@ -294,8 +310,10 @@ extension Gate {
                 result.insert(annotation.trimmedDescription)
                 continue
             }
-            guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self),
-                let type = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text else { continue }
+            guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self) else { continue }
+            // A generic member, `Mailbox<Dish>(capacity: 2)`, depends on its generic model.
+            let called = made.calledExpression.as(GenericSpecializationExprSyntax.self)?.expression ?? made.calledExpression
+            guard let type = called.as(DeclReferenceExprSyntax.self)?.baseName.text else { continue }
             result.insert(type)
         }
         return result

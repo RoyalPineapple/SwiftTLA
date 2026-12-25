@@ -21,6 +21,7 @@ extension CheckVerdict.Observation {
 extension StateMachine {
     public var configurationForReport: String? { nil }
     public var copyBounds: [String: Int] { [:] }
+    public var typeParameterBounds: [String: Int] { [:] }
     public static var hasStateConstraintForReport: Bool? { nil }
     public func describeForReport(_ snapshot: Snapshot) throws -> String { String(describing: snapshot) }
 
