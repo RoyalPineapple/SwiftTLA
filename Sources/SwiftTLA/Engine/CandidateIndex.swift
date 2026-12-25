@@ -951,6 +951,27 @@ package struct CandidateIndex {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .begin:
+                []
+            case .scan:
+                []
+            case .probe:
+                []
+            case .append:
+                []
+            case .rebuild:
+                []
+            case .place:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1815,7 +1836,7 @@ package struct CandidateIndex {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1861,7 +1882,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("650e7a48c28b33b7e0f342f805bb24d3f52cb4868341ee58d3c3e58c4f446bd9", _build, [])
+        return ("68a8aaa9c298f47ea968dcd5f3b3829fb6d9818d88564a502189304ffba2f4fe", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

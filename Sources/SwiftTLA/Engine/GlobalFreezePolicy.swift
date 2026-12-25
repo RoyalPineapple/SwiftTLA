@@ -531,6 +531,15 @@ package struct GlobalFreezePolicy {
                 return FormalActionCall(name: "decide", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .decide:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1151,7 +1160,7 @@ package struct GlobalFreezePolicy {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1197,7 +1206,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("1d7eb7dd555094a2c19bb3201920d1fa89557fb57f8c5ddeebe144f746a6b1a1", _build, [])
+        return ("a9d5f0972a53756583ceb29eff72eb5802b9b65cf6e7c3e25606b1d249e7ecf3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

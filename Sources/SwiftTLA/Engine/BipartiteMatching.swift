@@ -1217,6 +1217,23 @@ struct BipartiteMatching {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .nextLeft:
+                []
+            case .scan:
+                []
+            case .foundPath:
+                []
+            case .augment:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -2204,7 +2221,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("64c5ac3ce25e8d8f8c60e1f2fa1748eef5f96f076ba38051003df4fba0788966", _build, [])
+        return ("b7a6a4faf94e50865870e2072dcab24c8e01c1f22dfb30d24263a8f02c23054a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

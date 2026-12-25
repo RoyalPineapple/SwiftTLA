@@ -70,11 +70,14 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
     /// The copies link on the holder's link `port`. `held` reads the copies a value of the holder holds, each as
     /// inserted; `carries` reads a thing the holder said on the link; `delivers` makes a copy's output the holder's
     /// input (its `@Outputs(of:)` method with the copy's id). Each copy's inbox and outbox hold `capacity` messages.
+    /// `given` wires the links the holder gives each copy at its insert (`M(svc: \Self.$svc)`): the mailboxes it
+    /// also takes from, after its own inbox, and its links after its outbox, numbered as its `LinkSlots` number them.
     public init<ID: Hashable & Sendable, Copy: _LinkedModel>(
         port: Int, role: String, capacity: Int, in system: LinkSystem,
         held: @escaping @Sendable (Holder) -> [ID: Copy],
         carries: @escaping @Sendable (Holder._Said) -> LinkCopyCarry<ID, Copy._Input>,
-        delivers: @escaping @Sendable (ID, Copy._Said) -> Holder._Input
+        delivers: @escaping @Sendable (ID, Copy._Said) -> Holder._Input,
+        given: @escaping @Sendable (ID) -> LinkCopyGiven<Copy> = { _ in LinkCopyGiven() }
     ) {
         typealias Live = LinkCopiesLive<ID, Copy>
         let outboxes = LinkCopyOutboxes<Holder._Input>(system: system)
@@ -84,8 +87,10 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
         let started: @Sendable (ID, Copy, inout LinkWoken) -> Live.Copy = { id, value, woken in
             let inbox = Mailbox<Copy._Input>(capacity: capacity, in: system)
             let outbox = Mailbox<Holder._Input>(capacity: capacity, in: system)
-            let actor = LinkedActor(value, name: "\(role)[\(id)]", system: system, inboxes: [LinkInbox(inbox)],
-                                    ports: [LinkPort(outbox) { delivers(id, $0) }])
+            let links = given(id)
+            let actor = LinkedActor(value, name: "\(role)[\(id)]", system: system,
+                                    inboxes: [LinkInbox(inbox)] + links.inboxes,
+                                    ports: [LinkPort(outbox) { delivers(id, $0) }] + links.ports)
             outboxes.add(outbox)
             let copy = Live.Copy(actor: actor, inbox: inbox, outbox: outbox.id)
             live.withLock { live in
@@ -145,6 +150,18 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
             for (id, copy) in live.withLock({ $0.copies }) { result.append((AnyHashable(id), await copy.actor.model)) }
             return result
         }
+    }
+}
+
+/// The links a holder gives one of its copies: the mailboxes the copy takes from besides its own inbox (a mailbox it
+/// shares, for answers it awaits), and its links besides its outbox.
+public struct LinkCopyGiven<Copy: _LinkedModel>: Sendable {
+    public var inboxes: [LinkInbox<Copy._Input>]
+    public var ports: [LinkPort<Copy._Said>]
+
+    public init(inboxes: [LinkInbox<Copy._Input>] = [], ports: [LinkPort<Copy._Said>] = []) {
+        self.inboxes = inboxes
+        self.ports = ports
     }
 }
 

@@ -664,6 +664,21 @@ package enum SwiftBackend {
         return registered ?? "Machine." + name
     }
 
+    /// What a caller that awaits one of the model's actions names on the model's struct, whether or not the model has
+    /// members: the request, the answer's type, an optional answer's present value, and the operation the request
+    /// names, spelled as TLA+ spells the action.
+    package static func answerMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
+        let types = compilation.api.actions.flatMap { api -> [DeclSyntax] in
+            let action = compilation.program[api.compiledAction]
+            guard let method = compilation.methods[action.id]?.name,
+                  let answer = compilation.surface.authoredStruct?.actions[method], let type = answer.resultType else { return [] }
+            return ["public typealias _LinkedResult_\(raw: method) = \(raw: type)"]
+                + (answer.presentType.map { ["public typealias _LinkedPresent_\(raw: method) = \(raw: $0)"] } ?? [])
+                + ["public static var _LinkedOperation_\(raw: method): String { \(literal: action.renderedName) }"]
+        }
+        return try SwiftEmitter(model: compilation).linkedRequestMembers().map { DeclSyntax(stringLiteral: $0) } + types
+    }
+
     package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         // Emission also parses generated declarations. A caller on a cooperative worker
         // can have less stack than the parser needs for a nested action.
@@ -716,7 +731,7 @@ package enum SwiftBackend {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
             if emitter.heldStored() != nil {
-                let runs = !compilation.api.actions.isEmpty && header?.serviceNeeds.isEmpty != false
+                let runs = !compilation.api.actions.isEmpty && header?.awaitsServices != true
                 conformance += runs ? ", SwiftTLA._HeldRunning" : ", SwiftTLA._HeldMachine"
                 conformance += ", SwiftTLA._HeldFields"
             }

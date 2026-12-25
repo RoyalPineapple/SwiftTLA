@@ -167,13 +167,14 @@ extension ModelExpansion {
             return []
         }
         guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
-        return members + outputGraph(of: model, header: header, system: system, in: context)
+        return members + outputGraph(of: model, header: header, system: system, judged: checked?.model != nil, in: context)
     }
 
     /// The model's `_swiftTLAOutputGraph`: what its actions and `@Outputs` methods say and call, with the line of each
     /// case of a method, so that a loop of owned members' outputs is refused at the author's line.
     private static func outputGraph(
-        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?, in context: some MacroExpansionContext
+        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?, judged: Bool,
+        in context: some MacroExpansionContext
     ) -> [DeclSyntax] {
         let line = { (site: Syntax) -> (file: String, line: Int)? in
             guard let location = context.location(of: site, at: .afterLeadingTrivia, filePathMode: .fileID),
@@ -211,7 +212,19 @@ extension ModelExpansion {
                 (\(literal: identity.name), \(literal: identity.digest))
             }
             """
-        return [DeclSyntax(stringLiteral: source), record, symmetry, witness]
+        // The macro read this model alone and could not judge it, so its rules (every refusal before the first write
+        // among them) are the plugin's to apply: the plugin's record declares `_judged_<module>_<model>` for each model
+        // it accepted, and without it the target does not build. The runtime cannot run the plugin; its machines are
+        // generated from the engine models' target, which does.
+        let module = file.split(separator: "/").first.map(String.init) ?? ""
+        guard !judged, module != "SwiftTLA" else { return [DeclSyntax(stringLiteral: source), record, symmetry, witness] }
+        let judgement: DeclSyntax = """
+            @_documentation(visibility: internal)
+            public static var _swiftTLANeedsTheSwiftTLAGatePlugin: \(raw: nativeBoolTypeTokens.joined()) {
+                SwiftTLAGateRecord.\(raw: Gate.Record.judgedName(module: module, model: identity.name))
+            }
+            """
+        return [DeclSyntax(stringLiteral: source), record, symmetry, witness, judgement]
     }
 
     private static func emitMembers(
@@ -260,7 +273,7 @@ extension ModelExpansion {
                 })
                 try refuseMemberOutputReads(host, system: system)
                 guard let own = system.own else {
-                    let members = try linkedStorage(system) + holdsNoServiceCalls(system)
+                    let members = try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
                         own: nil, sites: sites) + modelInitializers(host, system: system)
                     return identified(members, model: host, system: system,
@@ -271,7 +284,7 @@ extension ModelExpansion {
                 return try compiledMembers(model: own.view, declaration: declaration,
                     includeSurface: includeSurface, ownPart: true, system: system,
                     checked: checked?.forOwnPart(own.view, memberSteps: own.memberSteps), in: ownContext) { model in
-                    try linkedStorage(system) + holdsNoServiceCalls(system)
+                    try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
                 }
@@ -315,6 +328,21 @@ extension ModelExpansion {
         return ["private static func _swiftTLAMembersMakeNoServiceCalls() {\n\(raw: calls)}"]
     }
 
+    /// The services a model with members asks: its own `@Service` properties' protocols and each member's `Services`.
+    /// The app's one gateway conforms to it, and every member's requests go to that gateway.
+    private static func services(of host: StructDeclSyntax, system: WiredSystemSyntax.System) -> [DeclSyntax] {
+        var seen: Set<String> = []
+        let own = Gate.ServiceProperty.all(in: host).map(\.requirement)
+        let needs = (own + system.members.map { "\($0.typeName).Services" }).filter { seen.insert($0).inserted }
+        // The model's own access, as its other generated types have: a `package` holder's machine names it.
+        let access = host.modifiers.first { ["public", "package"].contains($0.name.text) }.map { $0.name.text + " " } ?? ""
+        return ["""
+            /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
+            /// refuses a gateway that leaves out a request.
+            \(raw: access)typealias Services = \(raw: (needs + ["Sendable"]).joined(separator: " & "))
+            """]
+    }
+
     private static func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol,
                                  in context: any MacroExpansionContext) -> String? {
         guard let start = context.location(of: first, at: .afterLeadingTrivia, filePathMode: .filePath),
@@ -345,7 +373,7 @@ extension ModelExpansion {
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
             let surface = includeSurface ? try structModelDeclarations(declarations, for: compiled, ownPart: ownPart) : []
             let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
-            let members = try emit(compiled) + authoring
+            let members = try emit(compiled) + authoring + (try SwiftBackend.answerMembers(for: compiled))
             guard let source = declaration.as(StructDeclSyntax.self), let dependencies = compiled.surface.implementationDependencies,
                   checked?.model != nil || system != nil || compiled.surface.effectsType != nil || !dependencies.isEmpty
             else { return surface + members }
@@ -815,7 +843,7 @@ extension ModelExpansion {
             "public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }",
             """
             public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+                SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
             }
             """,
             """
@@ -867,7 +895,7 @@ extension ModelExpansion {
             return """
                 case .`\(name)`\(pattern):
                     return try? SwiftTLA._linkedResult(self.`\(name)`(\(
-                        arguments.joined(separator: ", "))), operation: Machine._LinkedOperation_\(name))
+                        arguments.joined(separator: ", "))), operation: Self._LinkedOperation_\(name))
                 """
         }
         return """

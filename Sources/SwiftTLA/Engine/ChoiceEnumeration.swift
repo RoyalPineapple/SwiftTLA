@@ -787,6 +787,19 @@ package struct ChoiceEnumeration {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .ask:
+                []
+            case .endRun:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1472,7 +1485,7 @@ package struct ChoiceEnumeration {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1531,7 +1544,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("74f750f0b47d4484e6279275f73a7b7bb30ad6a7bfaae5d425aca1fc43f279f3", _build, [])
+        return ("8019638aaf9920c3b063ece5fcef1bbbdc23fb228b46b0ea1c6d3351c1ace9e5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

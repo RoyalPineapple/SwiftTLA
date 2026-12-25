@@ -25,6 +25,13 @@ public func _buildAuthoredModel<Model>(_ load: () throws -> Model) rethrows -> M
 @inline(__always)
 public func _authoredStep(_ step: Void) throws {}
 
+/// `_authoredStep` for a method that answers a caller, such as a holder's own action that a caller awaits, taken where
+/// no caller waits: the step keeps what it wrote and drops the answer.
+@_documentation(visibility: internal)
+@inlinable
+@inline(__always)
+public func _authoredStep<Answer>(_ step: Answer) throws {}
+
 /// One request the author's code made through `effects`, with the model that made it: the `requester` mark of the
 /// struct whose `effects` it called. A model's own machine leaves every mark at 0. A step of a model's own action marks
 /// the model's own part and each member with its box (`SystemMemberMachine._systemRequesting`), so that a request a

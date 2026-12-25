@@ -1051,6 +1051,23 @@ package struct ReplayControl {
                 return FormalActionCall(name: "answerSnapshot", arguments: [SwiftTLA.TLAValue.bool(_matches_27)])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .answerShape:
+                ["hasAction"]
+            case .answerBranch:
+                ["hasEvidence", "matchesArm"]
+            case .answerDispatch:
+                ["succeeded"]
+            case .answerConfiguration:
+                ["matches"]
+            case .answerSnapshot:
+                ["matches"]
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -2142,7 +2159,7 @@ package struct ReplayControl {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2188,7 +2205,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("f85846b9d48c746eabc32fad4a6b9b4890ec141e5611e81ecbd879776fefbb71", _build, [])
+        return ("15dae74cafec9a9108ff4388f2a9d21185a8c314a000e98ed6d58f949ca7c925", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

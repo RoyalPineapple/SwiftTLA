@@ -68,6 +68,8 @@ struct ModelReader {
         assertionMethods = []
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
+        // A refusal for the requests themselves comes from the model's header.
+        expressions.requests = (try? Gate.inPlaceRequests(in: declaration)) ?? [:]
         expressions.opaqueTypeCalls = opaqueTypeCalls
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
         // A struct may contain an enum and an enum may carry a struct declared later.
@@ -1853,6 +1855,26 @@ struct ModelReader {
                     helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings,
                     takes: takes, processes: processList, refinements: refinements, symmetries: symmetries,
                     nextFairness: header.nextFairness, fairnessGroups: promises, pools: pools, keyParameters: header.keyParameters)
+            }
+            for action in actions {
+                if let late = StmtReader.refusalAfterRequest(in: action.body) { throw late }
+                // The app asks the gateway once, so the step runs once, in place, never on a copy first.
+                // A fair action promises its step is taken. When the step asks a service, the check would also assume
+                // the service eventually answers whatever the claim needs: a reply that changes nothing is no step in
+                // TLA+, so the fair step it waits for would be the other reply.
+                if let request = StmtReader.firstRequest(in: action.body), action.fairness != .none {
+                    throw Refusal(message: "A fair action may not ask a service answered in place, for now: the check "
+                        + "would assume the service eventually gives the reply the claim needs. Remove `@Fair`.",
+                        span: request)
+                }
+                if let request = StmtReader.firstRequest(in: action.body), action.result != nil {
+                    throw Refusal(message: "An action that asks a service returns nothing, for now: keep the reply in "
+                        + "the model's state, and read it there.", span: request)
+                }
+                if let request = StmtReader.firstRequest(in: action.body), let reason = StmtReader.inPlaceRefusal(action.body) {
+                    throw Refusal(message: "This action asks a service, so it runs once, in place, when the app takes it. "
+                        + reason.message, span: reason.span == request ? request : reason.span)
+                }
             }
             let model = try made(admitted)
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)

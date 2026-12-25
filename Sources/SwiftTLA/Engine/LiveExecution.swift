@@ -859,6 +859,21 @@ package struct LiveExecution {
                 return FormalActionCall(name: "fail", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .begin:
+                ["inDomain"]
+            case .commit:
+                []
+            case .finish:
+                []
+            case .fail:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1641,7 +1656,7 @@ package struct LiveExecution {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1695,7 +1710,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("ea3716c2276e99003fb3cedc9cf3ec9b458e94266f663008d1c9712aeacba827", _build, [])
+        return ("332b1e5e44f1804cd217a5db53d3d27bd125238957e93a11596f963187bd1137", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

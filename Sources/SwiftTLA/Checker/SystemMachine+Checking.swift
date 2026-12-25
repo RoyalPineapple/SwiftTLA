@@ -195,6 +195,11 @@ extension SystemMachine {
         throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self))
     }
 
+    /// The names of the arguments of the input `action`, as its member names them.
+    public static func _systemFormalLabels(for action: Action) -> [String] {
+        Spec.passthroughs.lazy.compactMap { $0.input?.sentLabels(action) }.first ?? []
+    }
+
     public func formalCall(for action: Action) throws -> FormalActionCall {
         let members = Spec.members
         for wire in wires {
@@ -538,6 +543,11 @@ extension SystemMachine: SystemMemberMachine {
     }
 
     public typealias SystemModel = Spec.Model
+
+    /// Whether a caller awaits an answer to `action`: an own action that returns a value, as its own machine says.
+    public static func _hasReply(_ action: Action) -> Bool {
+        Spec.passthroughs.contains { $0.input?.hasReply(action) == true }
+    }
 
     /// A model of members held by another takes its turns in place where its own step does (`_LinkedModel._take`).
     public static func _authoredTurn(_ number: Int, on model: inout Spec.Model) throws -> Bool? {

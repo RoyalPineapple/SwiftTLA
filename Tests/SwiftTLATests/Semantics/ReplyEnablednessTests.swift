@@ -29,7 +29,7 @@ struct ReplyEnablednessTests {
             try #require(outcome.requests.count == 1)
             let reply = try #require(outcome.requests.first)
             #expect(reply.baseName == "_return_ask")
-            let value = try reply.value(as: Machine._LinkedResult_ask.self)
+            let value = try reply.value(as: ReplyQuery._LinkedResult_ask.self)
             #expect(value == expected)
             #expect(machine.snapshot == before)
         }
