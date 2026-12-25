@@ -166,7 +166,7 @@ Add `SwiftTLA`, `SwiftTLAMacros` and the `SwiftTLAGate` build plugin to the targ
 )
 ```
 
-The plugin checks the whole target and writes TLA+ files during the build. The target needs `MemberImportVisibility` (Swift 6.1 or later); without it the build stops with a message that says so. If the record is missing or out of date, `#check` warns you and still runs. [Complete setup instructions](Documentation/GettingStarted.md#try-it-in-swift)
+The plugin checks the whole target and writes TLA+ files during the build. The target needs `MemberImportVisibility` (Swift 6.1 or later); without it the build stops with a message that says so. If the record is missing or out of date, `#check` fails the test and shows the `plugins:` line to add. [Complete setup instructions](Documentation/GettingStarted.md#try-it-in-swift)
 
 ## Philosophy
 

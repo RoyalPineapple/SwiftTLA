@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @testable import SwiftTLA
 import SwiftTLATesting
 import Testing
@@ -84,4 +85,10 @@ struct ServiceCallTests {
         for _ in 0..<1_000 where try await !actor.model.heardNo { await Task.yield() }
         #expect(try await actor.model.heardNo)
     }
+}
+
+/// The hand-written `allCases` of `NarrowedReply.Answer` (Tests/CheckFixtures/ServiceCallFixtures.swift), outside the
+/// gate-recorded target that declares the model, where the gate would refuse it.
+extension NarrowedReply.Answer {
+    static var allCases: [Self] { [.yes] }
 }

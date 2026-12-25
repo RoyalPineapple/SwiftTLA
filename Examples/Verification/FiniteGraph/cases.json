@@ -3982,6 +3982,291 @@
       "timeoutSeconds": 3600
     },
     {
+      "id": "byzpaxos-bpconproof",
+      "sourceModel": "byzpaxos-bpconproof",
+      "scenario": "published",
+      "module": "byzpaxos-consensus/BPConProof.tla",
+      "configuration": "byzpaxos-consensus/BPConProof.cfg",
+      "imports": [
+        "byzpaxos-consensus/PConProof.tla",
+        "byzpaxos-consensus/VoteProof.tla",
+        "byzpaxos-consensus/Consensus.tla",
+        "loop-invariance/FiniteSetTheorems.tla",
+        "boulanger/TLAPS.tla",
+        "kvsnap/Functions.tla",
+        "loop-invariance/WellFoundedInduction.tla",
+        "loop-invariance/NaturalsInduction.tla",
+        "kvsnap/Folds.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "PConProof"
+        },
+        {
+          "importingModule": "PConProof",
+          "importedModule": "VoteProof"
+        },
+        {
+          "importingModule": "PConProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "Consensus"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "WellFoundedInduction",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byzpaxos/BPConProof.tla",
+        "sha256": "daa731dcadf12a892415131881d82d5b23e56c53097e90b986a24b1408a2e3c6"
+      },
+      "exploration": {
+        "maximumStateLimit": 10000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "daa731dcadf12a892415131881d82d5b23e56c53097e90b986a24b1408a2e3c6",
+      "cfgSHA256": "8a3af0fba0f0ed0d96827717e0edacf7ad9bedc23b9f7aebf82f3c2bb5434e9a",
+      "timeoutSeconds": 3600
+    },
+    {
+      "id": "byzpaxos-bpconproof-honest-small",
+      "sourceModel": "byzpaxos-bpconproof",
+      "scenario": "BPConProof_honest_small",
+      "module": "byzpaxos-consensus/BPConProof.tla",
+      "configuration": "byzpaxos-consensus/BPConProof_honest_small.cfg",
+      "imports": [
+        "byzpaxos-consensus/PConProof.tla",
+        "byzpaxos-consensus/VoteProof.tla",
+        "byzpaxos-consensus/Consensus.tla",
+        "loop-invariance/FiniteSetTheorems.tla",
+        "boulanger/TLAPS.tla",
+        "kvsnap/Functions.tla",
+        "loop-invariance/WellFoundedInduction.tla",
+        "loop-invariance/NaturalsInduction.tla",
+        "kvsnap/Folds.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "PConProof"
+        },
+        {
+          "importingModule": "PConProof",
+          "importedModule": "VoteProof"
+        },
+        {
+          "importingModule": "PConProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "Consensus"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "WellFoundedInduction",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byzpaxos/BPConProof.tla",
+        "sha256": "daa731dcadf12a892415131881d82d5b23e56c53097e90b986a24b1408a2e3c6"
+      },
+      "exploration": {
+        "maximumStateLimit": 20000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "daa731dcadf12a892415131881d82d5b23e56c53097e90b986a24b1408a2e3c6",
+      "cfgSHA256": "273189bdb8aa7e99acb48740222f8b27f30a691bf8da3ea7ade86d4588a267d2",
+      "timeoutSeconds": 3600
+    },
+    {
+      "id": "byzpaxos-bpconproof-forger-small",
+      "sourceModel": "byzpaxos-bpconproof",
+      "scenario": "BPConProof_forger_small",
+      "module": "byzpaxos-consensus/BPConProof.tla",
+      "configuration": "byzpaxos-consensus/BPConProof_forger_small.cfg",
+      "imports": [
+        "byzpaxos-consensus/PConProof.tla",
+        "byzpaxos-consensus/VoteProof.tla",
+        "byzpaxos-consensus/Consensus.tla",
+        "loop-invariance/FiniteSetTheorems.tla",
+        "boulanger/TLAPS.tla",
+        "kvsnap/Functions.tla",
+        "loop-invariance/WellFoundedInduction.tla",
+        "loop-invariance/NaturalsInduction.tla",
+        "kvsnap/Folds.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "BPConProof",
+          "importedModule": "PConProof"
+        },
+        {
+          "importingModule": "PConProof",
+          "importedModule": "VoteProof"
+        },
+        {
+          "importingModule": "PConProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "Consensus"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "VoteProof",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "FiniteSetTheorems"
+        },
+        {
+          "importingModule": "Consensus",
+          "importedModule": "TLAPS"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetTheorems",
+          "importedModule": "WellFoundedInduction"
+        },
+        {
+          "importingModule": "WellFoundedInduction",
+          "importedModule": "NaturalsInduction"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byzpaxos/BPConProof.tla",
+        "sha256": "daa731dcadf12a892415131881d82d5b23e56c53097e90b986a24b1408a2e3c6"
+      },
+      "exploration": {
+        "maximumStateLimit": 20000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "daa731dcadf12a892415131881d82d5b23e56c53097e90b986a24b1408a2e3c6",
+      "cfgSHA256": "82ef9bd0d19ef6e9925d780cee0e600667addbdb91de47a345477dafd14ac58e",
+      "timeoutSeconds": 3600
+    },
+    {
       "id": "ap-german-control",
       "sourceModel": "ap-german-control",
       "scenario": "Upstream",
@@ -6858,6 +7143,144 @@
       "moduleSHA256": "b3ea700f3d1b906d725b2d1f33f583d7e2d4a54053710cb77ddbefdf2815105b",
       "cfgSHA256": "93f9490b4a8b384ceedbeec451280d4f963b80f8e1273adc8241382106c02bdb",
       "timeoutSeconds": 600
+    },
+    {
+      "id": "diskpaxos-hdisksynod",
+      "sourceModel": "diskpaxos-hdisksynod",
+      "scenario": "MC_HDiskSynod",
+      "module": "diskpaxos/MC_HDiskSynod.tla",
+      "configuration": "diskpaxos/MC_HDiskSynod.cfg",
+      "imports": [
+        "diskpaxos/HDiskSynod.tla",
+        "diskpaxos/DiskSynod.tla",
+        "diskpaxos/Synod.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "MC_HDiskSynod",
+          "importedModule": "HDiskSynod"
+        },
+        {
+          "importingModule": "HDiskSynod",
+          "importedModule": "DiskSynod"
+        },
+        {
+          "importingModule": "DiskSynod",
+          "importedModule": "Synod"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/diskpaxos/MC_HDiskSynod.tla",
+        "sha256": "f70a04902aaa20b175daddeead891e2f687128b8fe43b30cee3049bbb46af041"
+      },
+      "exploration": {
+        "maximumStateLimit": 5000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "f70a04902aaa20b175daddeead891e2f687128b8fe43b30cee3049bbb46af041",
+      "cfgSHA256": "76994aae4c323b971b05cc6604f92213f7bf6f147cf40074c1b03fecf5d1005c",
+      "timeoutSeconds": 10800
+    },
+    {
+      "id": "diskpaxos-hdisksynod-small",
+      "sourceModel": "diskpaxos-hdisksynod",
+      "scenario": "MC_HDiskSynod_small",
+      "module": "diskpaxos/MC_HDiskSynod.tla",
+      "configuration": "diskpaxos/MC_HDiskSynod_small.cfg",
+      "imports": [
+        "diskpaxos/HDiskSynod.tla",
+        "diskpaxos/DiskSynod.tla",
+        "diskpaxos/Synod.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "MC_HDiskSynod",
+          "importedModule": "HDiskSynod"
+        },
+        {
+          "importingModule": "HDiskSynod",
+          "importedModule": "DiskSynod"
+        },
+        {
+          "importingModule": "DiskSynod",
+          "importedModule": "Synod"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/diskpaxos/MC_HDiskSynod.tla",
+        "sha256": "f70a04902aaa20b175daddeead891e2f687128b8fe43b30cee3049bbb46af041"
+      },
+      "exploration": {
+        "maximumStateLimit": 5000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "f70a04902aaa20b175daddeead891e2f687128b8fe43b30cee3049bbb46af041",
+      "cfgSHA256": "b86fcb7394b5aedb1bc39b4be8077afa4196cb012e272a180cfef791535e8d2f",
+      "timeoutSeconds": 3600
+    },
+    {
+      "id": "detector-chan96",
+      "sourceModel": "detector-chan96",
+      "scenario": "EnvironmentController",
+      "module": "detector-chan96/EnvironmentController.tla",
+      "configuration": "detector-chan96/EnvironmentController.cfg",
+      "imports": [
+        "detector-chan96/Age_Channel.tla",
+        "detector-chan96/EPFailureDetector.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "EnvironmentController",
+          "importedModule": "Age_Channel"
+        },
+        {
+          "importingModule": "EnvironmentController",
+          "importedModule": "EPFailureDetector"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/detector_chan96/EnvironmentController.tla",
+        "sha256": "27d4468fd8dae883b066b2e9aba0b3bae1402260e373362ed7b79935c0480372"
+      },
+      "exploration": {
+        "maximumStateLimit": 20000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "27d4468fd8dae883b066b2e9aba0b3bae1402260e373362ed7b79935c0480372",
+      "cfgSHA256": "1cb9f21665fbe58dcc90cf0d05d99f69e8c87a01258d58c5cb952168ff2a3388",
+      "timeoutSeconds": 14400
+    },
+    {
+      "id": "detector-chan96-small",
+      "sourceModel": "detector-chan96",
+      "scenario": "EnvironmentController_small",
+      "module": "detector-chan96/EnvironmentController.tla",
+      "configuration": "detector-chan96/EnvironmentController_small.cfg",
+      "imports": [
+        "detector-chan96/Age_Channel.tla",
+        "detector-chan96/EPFailureDetector.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "EnvironmentController",
+          "importedModule": "Age_Channel"
+        },
+        {
+          "importingModule": "EnvironmentController",
+          "importedModule": "EPFailureDetector"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/detector_chan96/EnvironmentController.tla",
+        "sha256": "27d4468fd8dae883b066b2e9aba0b3bae1402260e373362ed7b79935c0480372"
+      },
+      "exploration": {
+        "maximumStateLimit": 20000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "27d4468fd8dae883b066b2e9aba0b3bae1402260e373362ed7b79935c0480372",
+      "cfgSHA256": "272840f1545dbcc43b497a2bb3f4406bc7c570c67b44fa9862ac41498b97721f",
+      "timeoutSeconds": 3600
     }
   ]
 }

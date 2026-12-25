@@ -106,7 +106,9 @@ let package = Package(
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
                 .product(name: "SwiftTLATesting", package: "SwiftTLA"),
                 "AccessoryReset", "Bluetooth", "AVPipeline", "MergeAlgorithm", "TicketBooking"
-            ]
+            ],
+            // SortedMergeDefectFixtures declares a model that a #check runs: the gate must record it.
+            plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         )
     ]
 )

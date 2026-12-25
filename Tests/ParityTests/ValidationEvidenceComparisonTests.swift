@@ -593,6 +593,31 @@ struct ValidationEvidenceComparisonTests {
         }
     }
 
+    @Test("an unnamed reference whose next-state relation has another name needs exactly that name")
+    func unnamedReferenceWithAnotherNextName() throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let generated = root.appendingPathComponent("generated.bin")
+        let reference = root.appendingPathComponent("reference.bin")
+        try tlcGraph(edgeCount: 1).write(to: generated)
+        func compare(_ name: String, declared: [String: String]) throws -> String? {
+            let location = "<\(name) line 2, col 1 to line 2, col 10 of module Example>"
+            try tlcGraph(edgeCount: 1, actionName: name, actionLocation: location).write(to: reference)
+            return try PortCatalog.$current.withValue(
+                PortCatalog(unnamedReferenceActions: ["fixture"], referenceNextNames: declared)) {
+                try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+                    generated: generated, reference: reference, actions: actions, in: root, maximumGeneratedStates: 2)
+            }
+        }
+        #expect(try compare("HNext", declared: ["fixture": "HNext"]) == nil)
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("named action HNext in a reference listed as unnamed")) {
+            try compare("HNext", declared: [:])
+        }
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("named action Next in a reference listed as unnamed")) {
+            try compare("Next", declared: ["fixture": "HNext"])
+        }
+    }
+
     // The port steps `advance` from 101 to 202 and `Other` from 202 back to 101; the reference leaves `advance` unnamed.
     private func mergedComparison(
         port: Data, reference: Data, merged: Set<String>?, in root: URL

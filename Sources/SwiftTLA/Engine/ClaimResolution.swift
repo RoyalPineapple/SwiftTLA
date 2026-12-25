@@ -704,6 +704,9 @@ struct ClaimResolution {
                 $0.name < $1.name
             }
         }
+        public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            before != after && (before.state != after.state || !after._value__swiftTLA_effects_3.isEmpty)
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -930,7 +933,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("8b7ed91401d3f6e6d282da16076a203e99040b3a52d17856d43747c725bf61f6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9dcfe88d8accdf10b18b9fa5d9679f2cb3518dbcbcea11d8131613744bcbbb81", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

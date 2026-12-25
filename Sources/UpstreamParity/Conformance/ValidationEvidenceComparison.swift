@@ -653,7 +653,9 @@ package enum ValidationEvidenceComparison {
                 }
                 let name = try reader.string()
                 let location = try reader.string()
-                let unnamedNext = name == unnamedActionLabel && (location.isEmpty || location.hasPrefix("<Next line "))
+                // TLC names every step of a one-conjunct next-state relation after it: usually Next, HNext for HDiskSynod.
+                let nextName = PortCatalog.current.referenceNextNames[caseID] ?? unnamedActionLabel
+                let unnamedNext = name == nextName && (location.isEmpty || location.hasPrefix("<\(nextName) line "))
                 let resolved: String?
                 if producer == 1 {
                     if includeSourceNames, naming == .unnamed {

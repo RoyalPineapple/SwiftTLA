@@ -1,13 +1,5 @@
 import SwiftTLA
 import SwiftTLAMacros
-#if canImport(SwiftUI)
-import SwiftUI
-
-struct LinkedStatusView: View {
-    @Binding var answered: Bool
-    var body: some View { Toggle("Answered", isOn: $answered) }
-}
-#endif
 
 @TLAModel
 struct ChimeClient {

@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 import GateRecordFixtures
 import SwiftTLATesting
