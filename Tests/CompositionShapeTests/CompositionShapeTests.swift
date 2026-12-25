@@ -10,7 +10,8 @@ enum Gap: Sendable {
     /// A process awaits an action that returns a value of a model that holds members; the generated Swift does not
     /// type-check. Held by the list only: this test cannot see a compile error.
     case awaitedActionOfModelWithMembers
-    /// The runtime builds copies only of models without members of their own (`copiesNotBuilt`).
+    /// The system machine does not run copies that hold members of their own: it refuses to build them
+    /// (`copiesNotBuilt`), or, for a member given a link, cannot resolve that link inside a copy (`unresolvedLink`).
     case copiesThatHoldMembers
 }
 
@@ -111,7 +112,7 @@ struct CompositionShapeTests {
                 _ = try shape.graph(shape.copies)
                 Issue.record("\(shape.name) now builds its copies: remove its gap")
             } catch {
-                #expect("\(error)".contains("copiesNotBuilt"), "\(shape.name): \(error)")
+                #expect(["copiesNotBuilt", "unresolvedLink"].contains { "\(error)".contains($0) }, "\(shape.name): \(error)")
             }
         case .awaitedActionOfModelWithMembers:
             Issue.record("\(shape.name) compiles: remove its gap")
