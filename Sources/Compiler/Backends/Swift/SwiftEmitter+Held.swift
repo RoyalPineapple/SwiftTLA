@@ -162,7 +162,9 @@ extension SwiftEmitter {
                 }
                 """
         }
-        let keeps = model.effectsType == nil ? "" : "_next._swiftTLAOutputs = _model._swiftTLAOutputs\n"
+        // The own part's machine does not hold the owned members, so the struct it loads has them at their start.
+        let members = model.surface.ownedMembers.map { "_next.`\($0)` = _model.`\($0)`\n" }.joined()
+        let keeps = (model.effectsType == nil ? "" : "_next._swiftTLAOutputs = _model._swiftTLAOutputs\n") + members
         let outputs = model.effectsType == nil ? "[]" : """
             {
                 defer { _model._swiftTLAOutputs._said.removeAll(keepingCapacity: true) }
@@ -222,7 +224,8 @@ extension SwiftEmitter {
             ) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else { return false }
                 let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-                guard \(model.effectsType == nil ? "let" : "var") _next = try? _step.member._systemModel() else { return false }
+                guard \(model.effectsType == nil && members.isEmpty ? "let" : "var") _next = try? _step.member._systemModel()
+                else { return false }
                 \(keeps)\(says)
                 _model = _next
                 return true

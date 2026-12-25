@@ -45,6 +45,9 @@ package struct GeneratedSurface: Sendable {
     /// Set when the model is the own part of a model with members: its machine is `OwnMachine`, the box `self` of the
     /// model's `Machine`.
     package var isOwnPart = false
+    /// The own part's `@Owned` members, by property name. Its machine's state does not hold them, so a step it takes
+    /// on the struct keeps them as they were (`SwiftEmitter.heldSource`).
+    package var ownedMembers: [String] = []
     /// The author's struct, when the model is one: what the generated machine needs to build it and call its methods.
     package var authoredStruct: AuthoredStruct?
 
@@ -602,9 +605,10 @@ package final class MacroCompilation: Sendable {
     }
 
     /// The same model as the own part of a model with members (`isOwnPart`).
-    package func ownPart() throws -> MacroCompilation {
+    package func ownPart(owning members: [String]) throws -> MacroCompilation {
         var surface = surface
         surface.isOwnPart = true
+        surface.ownedMembers = members
         return try MacroCompilation(program: program, surface: surface)
     }
     package func containsSourceNominal(_ type: CompiledValueType) -> Bool {
