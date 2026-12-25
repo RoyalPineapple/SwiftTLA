@@ -1874,6 +1874,9 @@ extension SwiftEmitter {
         for api in model.api.actions {
             let action = program[api.compiledAction]
             var pattern: [String] = []
+            // The admit test binds only the values it tests: a value only the holder sends has no domain.
+            var admitPattern: [String] = []
+            var admitChecks: [String] = []
             var invocation: [String] = []
             var visitorValidations: [String] = []
             var actionArguments: [String] = []
@@ -1893,6 +1896,8 @@ extension SwiftEmitter {
                     // order the machine offers values, and a sent argument is a member when the values contain it.
                     let authored = try authoredDomain(binding, of: action, loaded: "_model")
                     loadsModel = loadsModel || authored.readsModel
+                    admitPattern.append("\(apiBinding.argumentPrefix)" + (authored.membership == nil ? "_" : "let \(name)"))
+                    if let membership = authored.membership { admitChecks.append(membership(name)) }
                     if let membership = authored.membership {
                         visitorValidations.append("""
                             guard \(membership(name)) else {
@@ -1918,12 +1923,9 @@ extension SwiftEmitter {
                 candidatesLoadModel = true
             }
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
-            if !pattern.isEmpty {
-                // A value only the holder sends has no domain to test (`AuthoredDomain.membership` is nil).
-                let checks = try action.bindings.filter { api[$0.binder].isPublic }.compactMap { binding in
-                    try authoredDomain(binding, of: action, loaded: "_model").membership.map { $0(binder(binding.binder)) }
-                }
-                admitCases.append("if case \(label) = _input { return \(checks.isEmpty ? "true" : checks.joined(separator: " && ")) }")
+            if !admitChecks.isEmpty {
+                let admitLabel = ".\(api.swiftIdentifier)(\(admitPattern.joined(separator: ", ")))"
+                admitCases.append("if case \(admitLabel) = _input { return \(admitChecks.joined(separator: " && ")) }")
             }
             let formalName = action.renderedName
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")

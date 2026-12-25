@@ -1164,9 +1164,7 @@ struct TarjanSplitter {
         /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1) = _input {
-                return true
-            }
+
             return true
         }
         public func successors(for action: Action) throws -> [Self] {
@@ -2242,7 +2240,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("76621260b1ff8969d74d8435019acf5e871fd10578ea30ebeb5460480e7b44ec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("18ec33fc9a9566bcc1bbf4decce0b2470527a35e6326eb2b91b55f8441e5eaa1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

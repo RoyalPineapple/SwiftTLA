@@ -687,9 +687,7 @@ struct FairLoopSearch {
         /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: FairLoopSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .search(graph: let ___binder_4_1_9_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_9_0_4_0_1_1_s0_1, within: let _within_2, meeting: let ___binder_4_1_9_0_4_0_1_3_s0_3) = _input {
-                return true
-            }
+
             return true
         }
         public func successors(for action: Action) throws -> [Self] {
@@ -2020,7 +2018,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("f7aa9b17822c8586adaee7b1bf9bea21f755444b03658268b3234e13604f15a3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("0160804fc1284cd2510dcefa54b27bf56728b92523abdd738e891f2e2598e158", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

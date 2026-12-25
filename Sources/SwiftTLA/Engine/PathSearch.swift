@@ -1144,9 +1144,7 @@ struct PathSearch {
         /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .find(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, from: let ___binder_4_1_16_0_4_0_1_1_s0_1, to: let ___binder_4_1_16_0_4_0_1_2_s0_2, within: let ___binder_4_1_16_0_4_0_1_3_s0_3) = _input {
-                return true
-            }
+
             return true
         }
         public func successors(for action: Action) throws -> [Self] {
@@ -2203,7 +2201,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("c27aeea116582f41425a4420aef526c931e96d5b6b28e49e95d3b0bc1692e827", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8af2493a9862f03938e4431ca42236c4c7dab94ea5c700dac87dcbdff7f01335", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

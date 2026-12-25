@@ -555,12 +555,7 @@ struct GroupJudge {
         /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .load(graph: let ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_3_0_4_0_1_1_s0_1) = _input {
-                return true
-            }
-            if case .judge(group: let _group_5) = _input {
-                return true
-            }
+
             return true
         }
         public func successors(for action: Action) throws -> [Self] {
@@ -1336,7 +1331,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("28cc666e6fbeab94805e3f755bac345ca2bc4d8f79e32cef45596c0bb2375e8c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("373d151773b844f9a5929e599562d50529d0a72a2dbec17022b78cd34aa15422", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

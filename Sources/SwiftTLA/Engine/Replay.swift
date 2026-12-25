@@ -612,9 +612,6 @@ struct Replay {
         /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: Replay) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .replay(trace: let ___binder_4_1_5_0_4_0_1_0_s0_0) = _input {
-                return true
-            }
             if case .stepped(taken: let _taken_19) = _input {
                 return _model._swiftTLADomain_stepped_0(contains: _taken_19)
             }
@@ -1400,7 +1397,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("66dbb5955057fc8125b61e07dbf5e2b77845abeb12720ce2bd3825e87d1685eb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("872ccb6ead97733693485d85c71370f607e522fd660521a14ab4763057e8fe95", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
