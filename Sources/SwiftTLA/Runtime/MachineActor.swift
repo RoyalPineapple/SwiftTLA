@@ -431,10 +431,14 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
             var steps: [(outputs: [Machine.Output], after: Machine)] = []
             var committed = 0
             do {
-                // A request answered in place asks the gateway the run carries.
-                let ran = try ChoicePicker.$current.withValue(picker) {
-                    try ServiceCalls.$current.withValue(services) {
-                        try state.machine._liveRunOnModel(input, everyStep: false, guarded: true, committed: &committed) { steps.append(($0, $1)) }
+                // A service call's step reads the gateway's reply from the actor's service calls, and asks for one when
+                // none is here, as the run on a copy does (`MachineRun.take`). A request answered in place asks the
+                // gateway the run carries.
+                let ran = try ServiceCalls.$current.withValue(services) {
+                    try ChoicePicker.$current.withValue(picker) {
+                        try state.machine._liveRunOnModel(input, everyStep: false, guarded: true, committed: &committed) {
+                            steps.append(($0, $1))
+                        }
                     }
                 }
                 return ran ? HeldRun(steps: steps, committed: committed, failure: nil) : nil

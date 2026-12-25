@@ -20,8 +20,24 @@ public func _serviceAnswer<Domain: Collection>(
     _ call: @escaping @Sendable (any Sendable) async -> Domain.Element
 ) throws -> Domain.Element where Domain.Element: Sendable & Equatable {
     if let calls = ServiceCalls.current { return try _checked(calls.answer(site: site, call), in: domain(), site: site) }
-    ServiceReads.note()
+    try _checkTriesEveryReply(site: site)
     return try _oneOf(domain())
+}
+
+/// A step without the app's gateway reads a service's reply only in a check, which tries every reply. A run of the app
+/// (it picks, `ChoicePicker`) never makes one up: without a gateway it stops, naming the call.
+private func _checkTriesEveryReply(site: String) throws {
+    guard ChoicePicker.current == nil else { throw ServiceWithoutGateway(call: site) }
+    ServiceReads.note()
+}
+
+/// A run of the app reached a service call with no gateway to answer it.
+public struct ServiceWithoutGateway: Error, CustomStringConvertible {
+    /// The service call, or the model whose calls have no gateway.
+    public let call: String
+    public var description: String {
+        "\(call) asks a service, and this run has no gateway to answer it: run the model as an actor with `services:`."
+    }
 }
 
 /// Notes that a step the checker works out read a service's answer.
@@ -47,7 +63,7 @@ where Domain.Element: Equatable {
 /// A service call that gives nothing back: a step that waits for the gateway's call to return.
 @_documentation(visibility: internal)
 public func _serviceReturn(site: String, _ call: @escaping @Sendable (any Sendable) async -> Void) throws {
-    if let calls = ServiceCalls.current { try calls.answer(site: site, call) as Void } else { ServiceReads.note() }
+    if let calls = ServiceCalls.current { try calls.answer(site: site, call) as Void } else { try _checkTriesEveryReply(site: site) }
 }
 
 /// A service call that can fail with a typed error, for a `catch` that does not read the error: any element of `domain`
@@ -58,7 +74,7 @@ public func _serviceAttempt<Domain: Collection, Failure: Error & Sendable>(
     _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Domain.Element
 ) throws -> Domain.Element? where Domain.Element: Sendable & Equatable {
     guard let calls = ServiceCalls.current else {
-        ServiceReads.note()
+        try _checkTriesEveryReply(site: site)
         guard try !_oneOf([false, true]) else { return nil }
         return try _oneOf(domain())
     }
@@ -75,7 +91,7 @@ public func _serviceAttemptReturn<Failure: Error & Sendable>(
     site: String, _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Void
 ) throws -> Bool {
     guard let calls = ServiceCalls.current else {
-        ServiceReads.note()
+        try _checkTriesEveryReply(site: site)
         return try !_oneOf([false, true])
     }
     if case .success = try calls.attempt(site: site, call) { return true }
@@ -95,7 +111,7 @@ where Domain.Element: Sendable & Equatable, Failures.Element: Error & Sendable &
     if let calls = ServiceCalls.current {
         outcome = try calls.attempt(site: site, call)
     } else {
-        ServiceReads.note()
+        try _checkTriesEveryReply(site: site)
         outcome = try _oneOf([false, true]) ? .failure(try _oneOf(failures())) : .success(try _oneOf(domain()))
     }
     switch outcome {
@@ -115,7 +131,7 @@ public func _serviceAttemptReturn<Failures: Collection>(
     if let calls = ServiceCalls.current {
         outcome = try calls.attempt(site: site, call)
     } else {
-        ServiceReads.note()
+        try _checkTriesEveryReply(site: site)
         outcome = try _oneOf([false, true]) ? .failure(try _oneOf(failures())) : .success(())
     }
     switch outcome {
