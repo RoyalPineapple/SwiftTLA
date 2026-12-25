@@ -41,6 +41,21 @@ struct GlobalFreezeTests {
         #expect(frozen.configuration == plain.configuration)
     }
 
+    @Test func acceptsMapsKeyedByAnEnum() throws {
+        let model = try GateTests.model("""
+            @TLAModel struct Jugs {
+                enum Jug: String, CaseIterable { case small, big }
+                private(set) var contents = TotalMap<Jug, Int>(repeating: 0)
+                @Action mutating func fill() {
+                    contents[.big] = 5
+                }
+            }
+            """)
+        let tla = try model.exportedForComparison(freezing: ([("contents", "contents")], 5)).tla
+        #expect(tla.contains("ASSUME TLCSet(2, 0)"))
+        #expect(tla.contains("DOMAIN contents'"))
+    }
+
     @Test func rejectWrongFieldsAndNames() throws {
         let model = try GateTests.model(source)
         let selections: [FreezeSelection] = [
