@@ -46,6 +46,11 @@ struct OneModelProtocolTests {
         .init(WL_LC_NNS._SwiftTLASystem.self, "WL_LC_NNS", copies: ["p.ms": 2]),
         .init(WL_LC_PNS._SwiftTLASystem.self, "WL_LC_PNS", copies: ["p.ms": 2]),
         .init(WL_LC_PNA._SwiftTLASystem.self, "WL_LC_PNA", copies: ["p.ms": 2]),
+        .init(WO_LC_NNN._SwiftTLASystem.self, "WO_LC_NNN", copies: ["p.ms": 2]),
+        .init(WO_LC_NNS._SwiftTLASystem.self, "WO_LC_NNS", copies: ["p.ms": 2]),
+        .init(WO_LC_PNN._SwiftTLASystem.self, "WO_LC_PNN", copies: ["p.ms": 2]),
+        .init(WO_LC_PNS._SwiftTLASystem.self, "WO_LC_PNS", copies: ["p.ms": 2]),
+        .init(WO_LC_PNA._SwiftTLASystem.self, "WO_LC_PNA", copies: ["p.ms": 2]),
     ]
 
     @Test("The composer over the generated conformance gives TLC's graph", arguments: shapes)

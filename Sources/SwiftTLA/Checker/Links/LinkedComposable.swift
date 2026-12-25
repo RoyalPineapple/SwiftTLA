@@ -285,7 +285,10 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     }
 
     /// Owned copies of a model the composer can read: the holder lists each copy's turns itself.
-    public mutating func owned<Member: _LinkedComposable>(_: [MemberID<Member>: Member], role _: String) {}
+    public mutating func owned<Member: _LinkedComposable>(
+        _: [MemberID<Member>: Member], role _: String,
+        access _: @escaping (inout Holder, (inout [MemberID<Member>: Member]) -> Void) -> Void
+    ) {}
 
     /// An `@Owned` member the composer cannot read yet.
     public mutating func owned<Member>(_: Member, role: String, access _: @escaping (inout Holder, (inout Member) -> Void) -> Void) {
@@ -522,6 +525,12 @@ extension LinkedComposition {
 }
 
 extension LinkedMember {
+    /// The mailbox an owned member's message goes to: its receiver's inbox, or none for a message to a copy, which
+    /// names its copy (`LinkedComposition.after`).
+    static func box(of message: LinkedMessage) -> Int? {
+        message.copy == nil ? LinkedBox.inbox(of: message.receiver).index : nil
+    }
+
     /// A model the macro wrote the composer's view of (`_LinkedComposable`): its values and messages are stored keyed.
     init<Model: _LinkedComposable>(
         composable model: Model, role: String?, holder: Int?, within: [String], capacity: Int, outputsHandler: String?,
@@ -573,7 +582,7 @@ extension LinkedMember {
                 guard let message = owned.lazy.compactMap({ $0.door(request.output) }).first else {
                     preconditionFailure("An owned member sends only on its own links.")
                 }
-                return (LinkedBox.inbox(of: message.receiver).index, message)
+                return (Self.box(of: message), message)
             }
         }
         /// The most a message's step sends: an awaited request's answer is one more message in the outbox.
@@ -603,7 +612,7 @@ extension LinkedMember {
                 // The holder's own outputs, said by its `@Outputs(of:)` method for the owned member, are counted
                 // when they are made.
                 let taken = taken(&model, most: LinkSlots(Array(repeating: .max, count: ports.count)))
-                return (taken.value, taken.said + sent.map { (LinkedBox.inbox(of: $0.receiver).index, $0) })
+                return (taken.value, taken.said + sent.map { (Self.box(of: $0), $0) })
             }
             let input = input(message)
             guard let request = message.base as? LinkedRequest else {
