@@ -1508,7 +1508,8 @@ struct ModelReader {
 
         // All process steps follow the queue takes, including those of nested members.
         var processList: [Model.Process] = []
-        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) where !driven.contains(held.name) {
+        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index })
+            where !driven.contains(held.name) || held.member.input(named: "run") != nil {
             for memberProcess in held.member.model.processes {
                 do throws(Refusal) {
                     let (carried, steps, calls) = try statements.carry(memberProcess, of: held, startingAt: actions.count, reset: reset, &scope)

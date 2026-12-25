@@ -8,8 +8,10 @@ extension Gate {
         final class Finder: SyntaxVisitor {
             var names: Set<String> = []
             override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+                // `run(turn)`: one unlabeled turn. A member's own `@Action` named `run` is a call of it, which the
+                // reader tells apart where it knows the member's actions.
                 if let access = node.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "run",
-                   let base = access.base {
+                   node.arguments.count == 1, node.arguments.first?.label == nil, let base = access.base {
                     if let name = base.as(DeclReferenceExprSyntax.self)?.baseName.text {
                         names.insert(name)
                     } else if let inner = base.as(MemberAccessExprSyntax.self), inner.base?.trimmedDescription == "self" {
