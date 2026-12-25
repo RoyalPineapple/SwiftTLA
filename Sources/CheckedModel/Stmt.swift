@@ -15,6 +15,11 @@ public indirect enum Stmt: Hashable, Sendable {
     case send(String, Expr, SourceSpan)
     /// `let name = try #oneOf(values)`. Each member continues the body once.
     case pick(LocalID, Expr, SourceSpan)
+    /// `let name = service.request(...)`: a request on a `@Service` property that the service answers inside the step.
+    /// A check reads it as `pick`: each of the replies continues the body. A running model takes the gateway's reply.
+    /// A request that replies with nothing has no name and no replies, and changes nothing a check sees; no refusal may
+    /// follow it, since the service already did what was asked.
+    case request(LocalID?, Expr?, SourceSpan)
     /// `let name = value`.
     case local(LocalID, Expr, SourceSpan)
     /// `if condition { ... } else { ... }`.
@@ -23,7 +28,7 @@ public indirect enum Stmt: Hashable, Sendable {
     public var span: SourceSpan {
         switch self {
         case .when(_, let span), .assertion(_, let span), .assign(_, _, let span), .local(_, _, let span),
-            .pick(_, _, let span), .send(_, _, let span), .branch(_, _, _, let span): span
+            .pick(_, _, let span), .request(_, _, let span), .send(_, _, let span), .branch(_, _, _, let span): span
         }
     }
 }
@@ -34,7 +39,7 @@ extension Stmt {
         switch self {
         case .assertion(_, let span): [span]
         case .branch(_, let yes, let no, _): Set((yes + no).flatMap(\.assertionSites))
-        case .assign, .send, .local, .when, .pick: []
+        case .assign, .send, .local, .when, .pick, .request: []
         }
     }
 }
@@ -60,7 +65,7 @@ extension Stmt {
                 most.merge(value.appends(to: field, at: []), uniquingKeysWith: +)
             case .branch(_, let yes, let no, _):
                 most.merge(mostMessages(in: yes).merging(mostMessages(in: no), uniquingKeysWith: max), uniquingKeysWith: +)
-            case .when, .assertion, .pick, .local:
+            case .when, .assertion, .pick, .request, .local:
                 break
             }
         }

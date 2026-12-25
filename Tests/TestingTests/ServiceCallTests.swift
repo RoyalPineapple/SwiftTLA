@@ -1,4 +1,10 @@
+import Foundation
 @testable import CheckFixtures
+#if canImport(os)
+import os
+#else
+import Synchronization
+#endif
 @testable import SwiftTLA
 import SwiftTLATesting
 import Testing
@@ -67,6 +73,77 @@ struct ServiceCallTests {
         func makesServiceCalls<Machine: ServiceMachine>(_: Machine.Type) -> Bool { true }
         #expect(ServicePayment.Machine.Gateway.self == (any ServicePayment.Services).self)
         #expect(makesServiceCalls(ServicePayment.Machine.self))
+    }
+
+    /// Answers a library visit's requests and records each, in order.
+    final class Shelves: LibraryVisit.Services, Sendable {
+        #if canImport(os)
+        private let asked = OSAllocatedUnfairLock(initialState: [String]())
+        #else
+        private let asked = Mutex([String]())
+        #endif
+        let open: Bool
+        init(open: Bool) { self.open = open }
+        func note(visit: Int) { record("note \(visit)") }
+        func isOpen() -> Bool { record("open"); return open }
+        func shelf(for genre: LibraryVisit.Genre) -> LibraryVisit.Shelf { record("shelf"); return .top }
+        var calls: [String] { asked.withLock { $0 } }
+        private func record(_ call: String) { asked.withLock { $0.append(call) } }
+    }
+
+    @Test("An actor asks its gateway once per request answered in place, inside the step", arguments: [true, false])
+    func actorAnswersInPlace(open: Bool) async throws {
+        let gateway = Shelves(open: open)
+        let actor = try await LibraryVisit.Machine.Actor(services: gateway)
+        try await actor.send(.visit)
+        try await actor.send(.visit)
+        let model = try await actor.model
+        #expect(model.visits == 2 && model.found == open && !model.missed)
+        #expect(gateway.calls == (open ? ["note 1", "open", "shelf", "note 2", "open", "shelf"] : ["note 1", "open", "note 2", "open"]))
+    }
+
+    @Test("A holder's check tries every reply its member's requests can get")
+    func holderCheck() async throws {
+        let report = try await #check(LibraryBranch.self)
+        #expect(report.claims["canFind"] == .reached, "\(report)")
+        #expect(report.claims["canMiss"] == .reached, "\(report)")
+    }
+
+    @Test("A holder started with the one gateway: its member asks it once per request, inside the holder's step")
+    func holderAsksTheGateway() async throws {
+        let gateway = Shelves(open: true)
+        let actor = try await LibraryBranch.Machine.Actor(services: gateway)
+        try await actor.send(.go)
+        try await actor.send(.go)
+        #expect(gateway.calls == ["note 1", "open", "shelf", "note 2", "open", "shelf"])
+    }
+
+    @Test("A holder keeps the value its owned member's action returns, in the same step, in a check and in an app")
+    func memberValue() async throws {
+        let report = try await #check(AdmittingHolder.self)
+        #expect(report.claims["follows"] == .held, "\(report)")
+        #expect(report.claims["reachesTwo"] == .reached, "\(report)")
+        let actor = try await AdmittingHolder.Machine.Actor()
+        try await actor.send(.step)
+        try await actor.send(.step)
+        let model = try await actor.model
+        #expect(model.last == 2 && model.seen.count == 2)
+    }
+
+    @Test("A request's argument that traps crashes the check, at the step where Swift traps")
+    func trappingArgument() async throws {
+        var report: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            report = try await #check(TrappingRequestArgument.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("TrappingRequestArgument crashed in action visit") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("expected a crash, got \(String(describing: report?.outcome))")
+            return
+        }
+        #expect(crash.during == "action visit", "\(String(describing: report))")
+        #expect(report?.trace?.steps.last?.state["visits"] == "1", "\(String(describing: report))")
     }
 
     struct SaysNo: NarrowedReply.Services {
