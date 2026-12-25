@@ -206,6 +206,16 @@ extension ModelExpansion {
                 return records[\(literal: identity.key)]
             }
             """
+        // The gate counts what each own step can send on each link from its carried body; the machines read that count.
+        let mostSendsKey = "_mostSends_" + (file.split(separator: "/").first.map(String.init) ?? "")
+        let sendsOnLinks = system?.members.contains { $0.isLinked || $0.requiresLink } == true
+        let mostSends: [DeclSyntax] = sendsOnLinks ? ["""
+            @_documentation(visibility: internal)
+            public static var _swiftTLAMostSends: [Swift.String: [Swift.String: Swift.Int]] {
+                let records: [Swift.String: [Swift.String: [Swift.String: Swift.Int]]] = SwiftTLAGateRecord().\(raw: mostSendsKey)
+                return records[\(literal: identity.key)] ?? [:]
+            }
+            """] : []
         let witness: DeclSyntax = """
             @_documentation(visibility: internal)
             public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
@@ -217,14 +227,14 @@ extension ModelExpansion {
         // it accepted, and without it the target does not build. The runtime cannot run the plugin; its machines are
         // generated from the engine models' target, which does.
         let module = file.split(separator: "/").first.map(String.init) ?? ""
-        guard !judged, module != "SwiftTLA" else { return [DeclSyntax(stringLiteral: source), record, symmetry, witness] }
+        guard !judged, module != "SwiftTLA" else { return [DeclSyntax(stringLiteral: source), record, symmetry, witness] + mostSends }
         let judgement: DeclSyntax = """
             @_documentation(visibility: internal)
             public static var _swiftTLANeedsTheSwiftTLAGatePlugin: \(raw: nativeBoolTypeTokens.joined()) {
                 SwiftTLAGateRecord.\(raw: Gate.Record.judgedName(module: module, model: identity.name))
             }
             """
-        return [DeclSyntax(stringLiteral: source), record, symmetry, witness, judgement]
+        return [DeclSyntax(stringLiteral: source), record, symmetry, witness, judgement] + mostSends
     }
 
     private static func emitMembers(

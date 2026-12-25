@@ -17,6 +17,9 @@ public enum Gate {
         /// composed export even though they have no standalone exported model.
         package let memberRecords: [Record]
         public let diagnostics: [Diagnostic]
+        /// The most each accepted model's own actions can send on each link, by the model's record key, then action,
+        /// then link (`ModelReader.Read.mostSends`).
+        package var mostSends: [String: [String: [String: Int]]] = [:]
         /// What the accepted models will do that their authors may not mean. A warning refuses nothing.
         public var warnings: [Diagnostic] = []
     }
@@ -180,6 +183,7 @@ public enum Gate {
         let order = waiting.map { ($0.declaration.id, $0.record) }
         var read: [SyntaxIdentifier: Model] = [:]
         var members: [SyntaxIdentifier: Member] = [:]
+        var mostSends: [SyntaxIdentifier: [String: [String: Int]]] = [:]
         var dependencies: [SyntaxIdentifier: [String: SyntaxIdentifier]] = [:]
         for (file, declaration, _) in waiting {
             for name in heldTypes(declaration) {
@@ -223,6 +227,7 @@ public enum Gate {
                 }
                 if issues.isEmpty, let result = reader.read(declaration, header: header) {
                     if result.member.requirements.isEmpty { read[declaration.id] = result.model }
+                    if !result.mostSends.isEmpty { mostSends[declaration.id] = result.mostSends }
                     members[declaration.id] = result.member
                 }
                 diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]) }
@@ -233,7 +238,9 @@ public enum Gate {
         }
         let declarations = order.compactMap { id, record in read[id].map { ($0, record) } }
         let records = order.compactMap { id, record in members[id].map { _ in record } }
-        return Result(declarations: declarations, memberRecords: records, diagnostics: diagnostics, warnings: warnings)
+        var result = Result(declarations: declarations, memberRecords: records, diagnostics: diagnostics, warnings: warnings)
+        result.mostSends = Dictionary(uniqueKeysWithValues: order.compactMap { id, record in mostSends[id].map { (record.key, $0) } })
+        return result
     }
 }
 

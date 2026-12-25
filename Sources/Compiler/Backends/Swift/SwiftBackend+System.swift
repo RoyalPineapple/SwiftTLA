@@ -243,22 +243,22 @@ extension SwiftBackend {
                 }
             }
         }
-        // The most each own step can send on each link, as the gate counts its send sites (`LinkedSendCount`): the
-        // checker waits for that much room before the step, as the linked actor and the export do.
+        // The most each own step can send on each link, by link: the gate counts it from the step's carried body
+        // (`Model._swiftTLAMostSends`), and the checker waits for that much room before the step, as the linked actor
+        // and the export do. A delivery's handler is counted from its send sites (`LinkedSendCount`).
         let sendLinks = system.members.filter { ($0.isLinked || $0.requiresLink) && !$0.isCopies }.map(\.handle)
         let sendCount = LinkedSendCount(links: sendLinks, in: declaration)
         func reservation(_ function: FunctionDeclSyntax) -> String? {
             let most = sendCount.most(in: function)
             let entries = sendLinks.enumerated().compactMap { link, handle in
-                most[link + 1] != .known(0) ? "\(String(reflecting: "_send_" + handle)): \(most[link + 1])" : nil
+                most[link + 1] != .known(0) ? "\(String(reflecting: handle)): \(most[link + 1])" : nil
             }
             return entries.isEmpty ? nil : "[" + entries.joined(separator: ", ") + "]"
         }
         var mostSends: [String] = []
-        for action in system.own?.actions ?? [] {
-            guard let function = LinkedSendCount.action(named: action, in: declaration),
-                  let reserved = reservation(function) else { continue }
-            mostSends.append("if case .\(name(WiredSystemSyntax.inputCaseName(action))) = _action { return \(reserved) }")
+        for action in sendLinks.isEmpty ? [] : system.own?.actions ?? [] {
+            mostSends.append("if case .\(name(WiredSystemSyntax.inputCaseName(action))) = _action { "
+                + "return Model._swiftTLAMostSends[\(String(reflecting: action))] ?? [:] }")
         }
         for wire in wires where wire.output {
             guard let handler = outputs.first(where: { $0.memberHandle == wire.handle }),
@@ -1407,8 +1407,14 @@ extension SwiftBackend {
             let input = name(WiredSystemSyntax.inputCaseName(action))
             applies.append("case .\(input)(let _own): _sent = SwiftTLA._LinkedHolding.step(&self) { "
                 + "try _SwiftTLASystem.perform(_own, on: &$0) }")
+            // What it says on each link is the gate's count (`_swiftTLAMostSends`); what it says itself, port 0, is
+            // counted here.
             if let method = LinkedSendCount.action(named: action, in: host) {
-                sends.append("if case ._action(.\(input)) = _input { return \(slots(count.most(in: method))) }")
+                let counted = links.map { link in
+                    LinkedSendCount.Count.expression(
+                        "(Self._swiftTLAMostSends[\(String(reflecting: action))]?[\(String(reflecting: link.handle))] ?? 0)")
+                }
+                sends.append("if case ._action(.\(input)) = _input { return \(slots([count.most(in: method)[0]] + counted)) }")
             }
         }
         for member in links {

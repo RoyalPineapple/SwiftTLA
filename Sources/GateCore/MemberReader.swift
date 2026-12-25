@@ -858,8 +858,9 @@ extension StmtReader {
             case .branch(let test, let then, let otherwise, let at):
                 let rest = Array(body[(position + 1)...])
                 let says = held.member.outputs.map { outputs in (then + otherwise).contains { $0.writtenFields.contains(outputs.index) } }
-                // Arms that say nothing leave the outputs waiting as they were, so what follows the `if` is read once.
-                if says != true || later != nil {
+                // Arms that say nothing leave the outputs waiting as they were, so what follows the `if` is read once. An
+                // awaited member counts what it says on each whole path, so its arms carry what follows.
+                if holding.answers[held.name] == nil, says != true || later != nil {
                     if says == true, !pending.isEmpty, let later {
                         try moveAhead(pending, of: Array(body[position...]) + later, held)
                         result += pending

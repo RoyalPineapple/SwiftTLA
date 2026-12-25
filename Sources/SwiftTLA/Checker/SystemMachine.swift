@@ -286,7 +286,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         // this time: the linked actor waits for that room before the step (`LinkedActor.hasRoom`), and the export
         // writes the same guard.
         for (index, wire) in wires.enumerated() where !SystemRoom.ignored && wire.sender == 0 && wire.copyNumber == nil {
-            guard let carried = wire.carried, let count = most[carried] else { continue }
+            guard let carried = wire.carried, carried.hasPrefix(LinkedDoorSend.effectName("")),
+                  let count = most[String(carried.dropFirst(LinkedDoorSend.effectName("").count))] else { continue }
             guard AdmissionRules.admitsBatch(before: before[index].count, after: before[index].count + count,
                                              capacity: wire.capacity) else {
                 RefusalReasons.note("A wire this step can send on is full")

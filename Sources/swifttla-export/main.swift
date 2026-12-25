@@ -181,6 +181,14 @@ if let record, let module {
     let judged = Set(result.declarations.map(\.record.name) + result.memberRecords.map(\.name)).sorted().map {
         "nonisolated static var \(Gate.Record.judgedName(module: module, model: $0)): Swift.Bool { true }"
     }.joined(separator: "\n    ")
+    // The most each own action can send on each link, as the gate counts it, for the machines the macro generates.
+    let mostSends = result.mostSends.sorted { $0.key < $1.key }.map { key, actions in
+        let entries = actions.sorted { $0.key < $1.key }.map { action, links in
+            let counts = links.sorted { $0.key < $1.key }.map { "\(String(reflecting: $0.key)): \($0.value)" }.joined(separator: ", ")
+            return "\(String(reflecting: action)): [\(counts)]"
+        }.joined(separator: ", ")
+        return "\(String(reflecting: key)): [\(entries)]"
+    }.joined(separator: ",\n        ")
     let text = """
         \(recordHeader)
         import SwiftTLA
@@ -189,6 +197,9 @@ if let record, let module {
             nonisolated var _record_\(module): [Swift.String] { [\(names)] }
             nonisolated var _symmetry_\(module): [Swift.String: SwiftTLA.ValueSymmetryRecord] {
                 [\(symmetries.isEmpty ? ":" : symmetries)]
+            }
+            nonisolated var _mostSends_\(module): [Swift.String: [Swift.String: [Swift.String: Swift.Int]]] {
+                [\(mostSends.isEmpty ? ":" : mostSends)]
             }
             package nonisolated var _inputs_\(module): [Swift.String: Swift.String] { [\(inputs.isEmpty ? ":" : inputs)] }
         }

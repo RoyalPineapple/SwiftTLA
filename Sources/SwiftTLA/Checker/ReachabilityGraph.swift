@@ -264,6 +264,8 @@ public struct SwiftTLAGateRecord: Sendable {
     public init() {}
     public subscript(dynamicMember module: String) -> [String] { [] }
     public subscript(dynamicMember module: String) -> [String: ValueSymmetryRecord] { [:] }
+    /// The most each own action of a model can send on each link, by record key, action and link.
+    public subscript(dynamicMember module: String) -> [String: [String: [String: Int]]] { [:] }
     /// A model the macro could not read alone asks for the plugin's word that it judged the model. Without the plugin no
     /// read has judged it, so it does not build.
     @available(*, unavailable, message: """

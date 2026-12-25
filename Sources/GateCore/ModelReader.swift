@@ -54,6 +54,9 @@ struct ModelReader {
         let model: Model
         let member: Member
         let claimIndices: [Int: Int]
+        /// The most each own action can send on each link, by action and then link, as `Stmt.mostMessages` counts
+        /// its carried body: the export's room guard, which the generated machines read from the plugin's record.
+        var mostSends: [String: [String: Int]] = [:]
     }
 
     mutating func read(_ declaration: StructDeclSyntax, header: Gate.ModelHeader) -> Read? {
@@ -1898,6 +1901,15 @@ struct ModelReader {
                 }
             }
             let model = try made(admitted)
+            let mostSends = Dictionary(actions.map { action in
+                let most = Stmt.mostMessages(in: action.body)
+                var sends: [String: Int] = [:]
+                for room in rooms where room.path.isEmpty {
+                    if let link = room.link, let count = most[.queue(room.field, path: [])], count > 0 { sends[link] = count }
+                }
+                for case (.requirement(let link), let count) in most where count > 0 { sends[link] = count }
+                return (action.name.swift, sends)
+            }.filter { !$0.1.isEmpty }, uniquingKeysWith: { $0.merging($1, uniquingKeysWith: max) })
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
             member.ownedRoles = Set(ownedHeld.map(\.name))
             member.requirements = requirements
@@ -1907,11 +1919,13 @@ struct ModelReader {
                 return ([position] + room.path, room.room, room.link)
             }
             // A model that holds members keeps no outputs in its state: what it says leaves it.
-            guard !owned.isEmpty, let outputs = member.outputs else { return Read(model: model, member: member, claimIndices: claimIndices) }
+            guard !owned.isEmpty, let outputs = member.outputs else {
+                return Read(model: model, member: member, claimIndices: claimIndices, mostSends: mostSends)
+            }
             if let claim = claims.first(where: { $0.condition.readFields.contains(outputs.index) }) {
                 throw Refusal(message: "A model with members keeps no outputs in its state, so a claim cannot read them.", span: claim.span)
             }
-            return Read(model: try model.withoutField(outputs), member: member, claimIndices: claimIndices)
+            return Read(model: try model.withoutField(outputs), member: member, claimIndices: claimIndices, mostSends: mostSends)
         } catch let error as Expr.Malformed {
             // The reader built something the model's own checks reject: a defect here, reported
             // at the struct so it is not lost.
