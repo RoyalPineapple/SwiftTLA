@@ -20,8 +20,9 @@ struct ClaimResolution {
         pending = true
     }
 
-    @Action mutating func resolve(@In([false, true]) reached: Bool, @In([false, true]) failed: Bool) throws {
-        try #when(pending)
+    /// Never refuses: the holder resolves only a pending review, from inside its own step, and `ClaimReview`'s
+    /// `exactlyOneReview` catches a call out of order.
+    @Action mutating func resolve(@In([false, true]) reached: Bool, @In([false, true]) failed: Bool) {
         pending = false
         if AdmissionRules.violation(failed: failed, stopping: stopOnViolation) {
             outputs.violation()
