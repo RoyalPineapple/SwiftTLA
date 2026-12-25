@@ -234,7 +234,9 @@ struct MachineRun<Machine: LiveMachine> {
     static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int, holding held: Set<Int> = [],
                     picking picker: ChoicePicker? = nil, guarded: Bool = true,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
-        var run = MachineRun<Machine>(holding: held, picking: picker, guarded: guarded)
+        // A run inside another (`_ModelRun`'s fallback) keeps that run's service calls, with the answers they hold.
+        var run = MachineRun<Machine>(holding: held, picking: picker, services: ServiceCalls.current ?? ServiceCalls(),
+                                      guarded: guarded)
         var step: Taken?
         // An action that is a step inside the model is refused before anything runs, so a refused send changes nothing.
         if let input, !Machine._isInput(input) {

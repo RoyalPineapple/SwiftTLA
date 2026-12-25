@@ -270,6 +270,8 @@ extension SwiftEmitter {
         let turn: (index: Int, returnsBoolean: Bool)?
         /// The step makes a choice: it runs through `_pickInPlace`, which tries the next value when a run is refused.
         var picks = false
+        /// The turn returns `Progress<Void>`: `.pending` leaves the process where it stands, waiting.
+        var pends = false
         /// Set for a member's turn that may return to where it stood: the turn answers `false`, not taken, when it
         /// stuttered, so a run counts only its steps.
         var stutter: Stutter?
@@ -331,7 +333,12 @@ extension SwiftEmitter {
             case .compare(let written): fields = written
             }
             before = fields.enumerated().map { "let _was\($0.offset) = _model.\($0.element)\n" }.joined()
-            let same = fields.enumerated().map { ", _model.\($0.element) == _was\($0.offset)" }.joined()
+            var same = fields.enumerated().map { ", _model.\($0.element) == _was\($0.offset)" }.joined()
+            // A turn that said something is a step even where it changed no field.
+            if model.effectsType != nil, case .compare = check {
+                before += "let _said = _model._swiftTLAOutputs._said.count\n"
+                same += ", _model._swiftTLAOutputs._said.count == _said"
+            }
             standing = "case .location\(entry) = _at\(same)"
             stutter = "\nif case .location\(entry) = _at\(same) { return false }"
         }
@@ -340,11 +347,15 @@ extension SwiftEmitter {
                   field == process.position else { throw unsupported("an in-place step without one destination") }
             return try checkedDestination(value, process: 0)
         }
-        let (taking, move) = turn.returnsBoolean
+        let here = "_ControlLocation.location\(try location(ofTurn: .init(process: 0, index: turn.index)).ordinal)"
+        let (taking, move) = step.pends
+            ? ("_turn = try SwiftTLA._authoredResult(\(call))",
+               "if case .completed = _turn { _at = \(try destination(paths.completed)) } else { _at = \(here) }")
+            : turn.returnsBoolean
             ? ("_turn = try SwiftTLA._authoredResult(\(call))",
                "_at = _turn ? \(try destination(paths.completed)) : \(try destination(paths.otherwise))")
             : ("try SwiftTLA._authoredStep(\(call))", "_at = \(try destination(paths.completed))")
-        let declare = turn.returnsBoolean ? "var _turn = false\n" : ""
+        let declare = step.pends ? "var _turn = SwiftTLA.Progress<Void>.pending\n" : turn.returnsBoolean ? "var _turn = false\n" : ""
         guard step.picks else { return before + declare + run(taking) + "\n" + move + stutter }
         // A pick that stuttered is refused like a refused pick: a run tries the next value, and a check drops that
         // outcome and keeps the others.
@@ -466,25 +477,31 @@ extension SwiftEmitter {
             return target == index
         }
         let turn: (index: Int, returnsBoolean: Bool)
+        // A turn that returns `.pending` stays where it stands: it always may stutter.
+        var pends = false
         switch authored.processes[0].turns[index].resultKind {
         case .unit where moves(paths.completed): turn = (index, false)
         case .boolean where moves(paths.completed) && moves(paths.otherwise): turn = (index, true)
+        case .progressUnit where moves(paths.completed): (turn, pends) = ((index, false), true)
         default: return nil
         }
-        guard returns(paths.completed) || (turn.returnsBoolean && returns(paths.otherwise)) else {
+        guard pends || returns(paths.completed) || (turn.returnsBoolean && returns(paths.otherwise)) else {
             return InPlaceTurn(method: name, turn: turn, picks: picks)
         }
-        if authored.stillSteps.contains(name) { return InPlaceTurn(method: name, turn: turn, picks: picks, stutter: .still) }
+        if authored.stillSteps.contains(name) {
+            return InPlaceTurn(method: name, turn: turn, picks: picks, pends: pends, stutter: .still)
+        }
         // A turn that writes is compared field by field: only plain values, since keeping a collection's old value
-        // would copy its buffer on the write. Any other turn that may stutter runs on a copy, which the run compares.
+        // would copy its buffer on the write. A turn that writes a collection still runs in place and counts as a step:
+        // a run that only stutters on it reaches the step guard, whose quiet test compares the whole state.
         guard let written = authored.writtenFields[name] else { return nil }
         var fields: [String] = []
         for label in written.sorted() {
-            guard authored.emptyValues[label] == nil,
-                  let field = model.api.variables.first(where: { $0.argumentLabel == label }) else { return nil }
+            guard let field = model.api.variables.first(where: { $0.argumentLabel == label }) else { return nil }
+            guard authored.emptyValues[label] == nil else { return InPlaceTurn(method: name, turn: turn, picks: picks) }
             fields.append(field.swiftIdentifier)
         }
-        return InPlaceTurn(method: name, turn: turn, picks: picks, stutter: .compare(fields))
+        return InPlaceTurn(method: name, turn: turn, picks: picks, pends: pends, stutter: .compare(fields))
     }
 
     /// `_systemTakeInPlace(_:)` of a system member: the turns of its process that run in place (`memberInPlaceTurn`),

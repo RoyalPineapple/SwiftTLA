@@ -14,6 +14,8 @@ extension Gate {
         /// `model` could not be read for that reason alone. Only the shape of its steps is used: `inPlaceSteps` and
         /// `stillSteps`. The module gate, which sees every file, checks the real model.
         package var shapeModel: Model?
+        /// `shapeModel` is a whole read, with no placeholder: an own part's view (`forOwnPart`). Its writes are exact.
+        package var shapeIsWhole = false
 
         /// A method without a resolved body must keep the machine's rollback copy.
         /// If a method is reached in several contexts, all of them must be safe.
@@ -48,7 +50,7 @@ extension Gate {
                     guard case .branch(let test, let then, let otherwise, _) = statement else {
                         if written, statement.expressions.contains(where: asks) { return false }
                         switch statement {
-                        case .assign, .send: written = true
+                        case .assign, .send, .request: written = true
                         case .when, .assertion, .local, .pick, .branch: break
                         }
                         continue
@@ -84,7 +86,8 @@ extension Gate {
                 body.allSatisfy { statement in
                     switch statement {
                     case .assign(let field, _, _): positions.contains(field)
-                    case .send: false
+                    // A request to a service acts outside the model, so a step that makes one is a step.
+                    case .send, .request: false
                     case .branch(_, let then, let otherwise, _): still(then) && still(otherwise)
                     case .when, .assertion, .local, .pick: true
                     }
@@ -97,11 +100,12 @@ extension Gate {
             return Set(methods.compactMap { name, actions in actions.allSatisfy { still(authored($0.body)) } ? name : nil })
         }
 
-        /// For each method that says nothing and writes only the author's own stored fields, the names of the fields it
-        /// may write. A turn of one that leaves its process where it stood is a stutter exactly when those fields keep
-        /// their values, so a run that takes it in place compares them (`stillSteps` need no comparison).
+        /// For each method that sends nothing and writes only the author's own stored fields and its outputs, the names of
+        /// the fields it may write. A turn of one that leaves its process where it stood is a stutter exactly when those
+        /// fields keep their values and it said nothing, so a run that takes it in place compares them and counts what it
+        /// said (`stillSteps` need no comparison).
         package var writtenFields: [String: Set<String>] {
-            guard let model else { return [:] }
+            guard let model = model ?? (shapeIsWhole ? shapeModel : nil) else { return [:] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
             func writes(_ body: [Stmt]) -> Set<FieldID>? {
@@ -113,7 +117,7 @@ extension Gate {
                     case .branch(_, let then, let otherwise, _):
                         guard let one = writes(then), let other = writes(otherwise) else { return nil }
                         fields.formUnion(one.union(other))
-                    case .when, .assertion, .local, .pick: break
+                    case .when, .assertion, .local, .pick, .request: break
                     }
                 }
                 return fields
@@ -126,7 +130,8 @@ extension Gate {
                 var names: Set<String> = []
                 for action in method.value {
                     guard let fields = writes(authored(action.body)) else { return }
-                    for field in fields where model.fields[field.index].storage != .position {
+                    for field in fields where model.fields[field.index].storage != .position
+                        && model.fields[field.index].storage != .effects {
                         guard model.fields[field.index].storage == .state else { return }
                         names.insert(model.fields[field.index].name.unescapedSwift)
                     }
@@ -168,6 +173,11 @@ extension Gate {
                 stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
             own.serviceSteps = serviceSteps
+            // Which steps run in place is read from the view's own methods: an action that reaches a member reads as
+            // empty there, and the whole model decides whether it picks (`WiredSystemSyntax.System.Own`).
+            let read = Gate.check(declaration: view)
+            own.shapeModel = read.model ?? read.shapeModel
+            own.shapeIsWhole = read.model != nil
             return own
         }
     }
