@@ -685,7 +685,7 @@ struct TarjanSplitter {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.path, right.path, TarjanSplitter.Machine._nativeFormalVisit7)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), TarjanSplitter.Machine._nativeFormalVisit14)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.reached, right.reached, TarjanSplitter.Machine._nativeFormalVisit4)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
@@ -1871,7 +1871,7 @@ struct TarjanSplitter {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: TarjanSplitter) -> Self {
-            Self(execution: Snapshot(state: State(asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_14: _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation), _value_pc_15: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`))
+            Self(execution: Snapshot(state: State(asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_14: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_15: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TarjanSplitter)
@@ -2224,7 +2224,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("980dd4188783c9a764d269ff24c018a70ccb295501646da4d6abef401c436e2d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("09228f94b6af6d225525711d00885a4b973e3984ec672de01ff5297ab4c86cd3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

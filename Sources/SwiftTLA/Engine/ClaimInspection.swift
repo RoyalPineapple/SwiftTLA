@@ -418,7 +418,7 @@ struct ClaimInspection {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, ClaimInspection.Machine._nativeFormalVisit6)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.probe, right.probe, ClaimInspection.Machine._nativeFormalVisit1)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.reached, right.reached, ClaimInspection.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
@@ -1266,7 +1266,7 @@ struct ClaimInspection {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ClaimInspection) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, probe: _model.probe, reached: _model.reached, failed: _model.failed), _value__swiftTLA_effects_4: _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)))
+            Self(execution: Snapshot(state: State(phase: _model.phase, probe: _model.probe, reached: _model.reached, failed: _model.failed), _value__swiftTLA_effects_4: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ClaimInspection)
@@ -1477,7 +1477,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("3aeb88f412dd272f190d725a09b88d2f8e4ca1425925e6c74016116e69bd81b0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ba36d65f4a66880d1b3c16c802034e9365919c4ff2df342daa581aa463e7390e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -311,7 +311,7 @@ struct ClaimResolution {
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
             _ left: ClaimResolution, _ right: ClaimResolution, into visitor: inout Visitor) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.pending, right.pending, ClaimResolution.Machine._nativeFormalVisit0)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
@@ -952,7 +952,7 @@ struct ClaimResolution {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ClaimResolution) -> Self {
-            Self(execution: Snapshot(state: State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability, pending: _model.pending), _value__swiftTLA_effects_3: _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)))
+            Self(execution: Snapshot(state: State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability, pending: _model.pending), _value__swiftTLA_effects_3: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ClaimResolution)
@@ -1087,7 +1087,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("92a8622ca5c08c33dd24b897eb72ea7e4304419916ebde9a320a04ccce7ba6a8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("96a4d698a9a3805846a19ddede766a2db2a9993755e8ca3e1a78f01dab3ece19", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

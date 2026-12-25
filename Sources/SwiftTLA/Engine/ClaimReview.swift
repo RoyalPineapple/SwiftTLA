@@ -382,7 +382,7 @@ struct ClaimReview {
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
             _ left: ClaimReview, _ right: ClaimReview, into visitor: inout Visitor) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
@@ -1055,7 +1055,7 @@ struct ClaimReview {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ClaimReview) -> Self {
-            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)))
+            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ClaimReview)
@@ -1802,7 +1802,7 @@ struct ClaimReview {
             _model._swiftTLAOutputs._said.removeAll()
         }
         return (_model._swiftTLARequester,
-                _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation))
+                SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
         }
 
         public static func perform(_ _action: OwnAction, on _model: inout ClaimReview) throws {
@@ -2094,13 +2094,12 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self, own: OwnMachine.self, members: [SwiftTLA._ownedKey(self.`_inspection`), SwiftTLA._ownedKey(self.`_resolution`)])
+        Swift.AnyHashable([Swift.AnyHashable(SwiftTLA._HeldKey<OwnMachine>(self)), SwiftTLA._ownedKey(self.`inspection`), SwiftTLA._ownedKey(self.`resolution`)])
     }
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = OwnMachine._heldMachine(self)
-        var _formal = SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        var _formal = SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(OwnMachine.self, self))
         SwiftTLA._LinkedFormal.owned(self.`inspection`, role: "inspection", in: &_formal)
         SwiftTLA._LinkedFormal.owned(self.`resolution`, role: "resolution", in: &_formal)
         return _formal
@@ -2223,7 +2222,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("e084da7ba7a523d772ece3ed60f3a6bd0d112c040c5d3becfeb05b5418383e01", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("19bbddfafebd4a880b2ab1c7f0780b417ac67bc830f86814a811d2422e37d4e6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

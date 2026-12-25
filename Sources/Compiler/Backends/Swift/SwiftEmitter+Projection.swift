@@ -90,7 +90,7 @@ extension SwiftEmitter {
             // A value the process keeps between turns is a stored property of the struct (`keptFields`).
             if let kept = keptFields()?.first(where: { $0.variable == id }) { return "\(model).\(kept.property)" }
             return self.model.effectsType == nil ? "[SwiftTLA.TransitionEffectObservation]()"
-                : "\(model)._swiftTLAOutputs._said.map(type(of: \(model)._swiftTLAOutputs)._observation)"
+                : "SwiftTLA._heldOutputs(\(model)._swiftTLAOutputs)"
         }
         let order = fields.indices.sorted { fields[$0].formalName.utf8.lexicographicallyPrecedes(fields[$1].formalName.utf8) }
         let visits = try order.map { index in

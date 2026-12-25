@@ -718,7 +718,7 @@ extension SwiftBackend {
             public static func _said(_ _model: inout \(typeName)) -> (requester: Int, said: [SwiftTLA.TransitionEffectObservation]) {
                 defer { _model._swiftTLAOutputs._said.removeAll() }
                 return (_model._swiftTLARequester,
-                        _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation))
+                        SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
             }
             """ : "")
 
@@ -986,9 +986,8 @@ extension SwiftBackend {
         let members = system.members.filter { !$0.isLinked }.map { member in
             "SwiftTLA._LinkedFormal.owned(self.`\(member.handle)`, role: \(String(reflecting: member.handle)), in: &_formal)"
         }
-        let own = "SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot)\(position)\(kept))"
+        let own = "SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(OwnMachine.self, self)\(position)\(kept))"
         return """
-            let _machine = OwnMachine._heldMachine(self)
             \(members.isEmpty ? "return " + own : "var _formal = " + own)
             \(members.joined(separator: "\n"))\(members.isEmpty ? "" : "\nreturn _formal")
             """
@@ -1075,18 +1074,12 @@ extension SwiftBackend {
         return (turns, inputs, actions)
     }
 
-    /// Each member's state and export, as the member gives them (`_ownedKey`, `_ownedFormal`), read from its storage:
-    /// the composer reads a holder of owned members from its own part and these, without the holder's system machine.
-    static func ownedStateSource(_ system: WiredSystemSyntax.System) -> (keys: [String], formals: [String]) {
-        func name(_ identifier: String) -> String { "`" + identifier + "`" }
-        let keys = system.members.map { member in
-            (member.isCopies ? "SwiftTLA._ownedCopiesKey" : "SwiftTLA._ownedKey") + "(self.\(name("_" + member.handle)))"
-        }
-        let formals = system.members.map { member in
-            "(\(String(reflecting: member.handle)), " + (member.isCopies ? "SwiftTLA._ownedCopiesFormal" : "SwiftTLA._ownedFormal")
-                + "(self.\(name("_" + member.handle))))"
-        }
-        return (keys, formals)
+    /// The state's key, read from the struct: its own part's fields (`_HeldKey`), then each owned member's own key, a
+    /// copy's by its id (`_ownedKey`). Nothing loads a machine.
+    static func ownedKey(_ system: WiredSystemSyntax.System) -> String {
+        let members = system.members.filter { !$0.isLinked }.map { "SwiftTLA._ownedKey(self.`\($0.handle)`)" }
+        return "Swift.AnyHashable([Swift.AnyHashable(SwiftTLA._HeldKey<OwnMachine>(self))"
+            + members.map { ", " + $0 }.joined() + "])"
     }
 
     /// The members of the one model protocol (`_LinkedModel`) on the author's struct of a model that holds only owned
@@ -1099,7 +1092,6 @@ extension SwiftBackend {
         guard system.holdsOnlyOwned else { return "" }
         let holding = "SwiftTLA._OwnedHolding<\(systemSpecificationName)>"
         let cases = inPlaceStepSource(system, host: host, own: compiled, inPlace: inPlace)
-        let parts = ownedStateSource(system)
         let counts = ownedSaidSource(system, host: host, own: compiled, unbounded: "\(holding).sends")
         // Without an `@Outputs` enum, `_Said` has no value, and the body of a function taking one is empty.
         let says = saysOwnOutputs(system)
@@ -1240,7 +1232,7 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public var _linkedKey: Swift.AnyHashable {
-                \(holding).key(self, own: OwnMachine.self, members: [\(parts.keys.joined(separator: ", "))])
+                \(ownedKey(system))
             }
             @_documentation(visibility: internal)
             public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1563,7 +1555,7 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public var _linkedKey: Swift.AnyHashable { \(owned.isEmpty ? "Swift.AnyHashable(SwiftTLA._HeldKey<OwnMachine>(self))"
-                : "Swift.AnyHashable(_linkedFormal)") }
+                : ownedKey(system)) }
             @_documentation(visibility: internal)
             public var _linkedFormal: SwiftTLA.TLAValue {
                 \(owned.isEmpty ? "SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(OwnMachine.self, self))" : ownedFormal(system))
