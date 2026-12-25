@@ -151,6 +151,11 @@ public enum Gate {
             names.merge(ClosedWorld.names(in: file.tree)) { $0 + $1 }
         }
         let compared = ClosedWorld.compared(in: trees.map(\.tree), modelNames: macros.names)
+        let exportsUnread = trees.contains { file in
+            ClosedWorld.unreadImports(in: file.tree, read: Set(external.keys)).contains { declaration in
+                declaration.attributes.contains { $0.as(AttributeSyntax.self).flatMap(attributeName) == "_exported" }
+            }
+        }
         for (file, tree) in trees {
             shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
@@ -163,6 +168,7 @@ public enum Gate {
             world.modelNames = macros.names
             world.moduleNames = moduleNames
             world.compared = compared
+            world.exportsUnreadModule = exportsUnread
             let imports = Set(tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.trimmedDescription })
             world.libraries = imports.intersection(external.keys)
             imported[file] = world.libraries.sorted()

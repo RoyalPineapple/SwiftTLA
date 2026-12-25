@@ -103,10 +103,7 @@ struct ClosedWorld {
         all.walk(tree)
         aliases = all.found
         if moduleNames.isEmpty { moduleNames = all.names }
-        importsUnreadModule = tree.statements.contains { item in
-            guard let path = item.item.as(ImportDeclSyntax.self)?.path.first?.name.text else { return false }
-            return path != "Swift" && !Self.modules.contains(path) && !libraries.contains(path)
-        }
+        importsUnreadModule = exportsUnreadModule || !Self.unreadImports(in: tree, read: libraries).isEmpty
         // Every model in a successful module check needs a record. Never silently omit a
         // declaration the top-level reader cannot see, including one hidden by #if.
         for mark in all.models {
@@ -224,6 +221,26 @@ struct ClosedWorld {
 
     /// Whether the file imports a module whose declarations the gate does not read, which can declare any name.
     private var importsUnreadModule = false
+    /// Whether another file of the module re-exports such a module with `@_exported import`, which puts its names in
+    /// every file.
+    var exportsUnreadModule = false
+
+    /// The imports in `tree`, at any depth, of modules the gate does not read, other than those in `read`.
+    static func unreadImports(in tree: SourceFileSyntax, read: Set<String> = []) -> [ImportDeclSyntax] {
+        final class Imports: SyntaxVisitor {
+            var found: [ImportDeclSyntax] = []
+            override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
+                found.append(node)
+                return .skipChildren
+            }
+        }
+        let imports = Imports(viewMode: .sourceAccurate)
+        imports.walk(tree)
+        return imports.found.filter { declaration in
+            guard let path = declaration.path.first?.name.text else { return false }
+            return path != "Swift" && !modules.contains(path) && !read.contains(path)
+        }
+    }
 
     /// The value types whose values a check compares: what the module's models name, and what those types name in
     /// turn. `nil` reads every type so.
@@ -275,10 +292,18 @@ struct ClosedWorld {
     }
 
     /// Whether the check can compare values of the type `name` (the last part of a qualified name).
-    private func isCompared(_ name: String) -> Bool {
+    /// An alias of the module stands for what it names, so it is compared when anything it names is.
+    private func isCompared(_ name: String, _ seen: Set<String> = []) -> Bool {
         guard let compared else { return true }
         let last = name.split(separator: ".").last.map { String($0).filter { $0 != "`" } } ?? name
-        return compared.contains(last)
+        if compared.contains(last) { return true }
+        guard !seen.contains(last) else { return false }
+        return (moduleNames[last] ?? []).contains { target in
+            target.tokens(viewMode: .sourceAccurate).contains { token in
+                guard case .identifier = token.tokenKind else { return false }
+                return isCompared(token.spelling, seen.union([last]))
+            }
+        }
     }
 
     private mutating func scan(_ node: some SyntaxProtocol, inExtension: Bool) {

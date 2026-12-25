@@ -434,6 +434,10 @@ import Testing
             "An extension that gives `M.P` `CustomDebugStringConvertible`, which brings `Hashable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "CustomDebugStringConvertible"),
         ("enum N { protocol Sendable: Equatable {} }\nextension M.P: Sendable {}",
             "An extension that gives `M.P` `Sendable`, which brings `Equatable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Sendable"),
+        ("typealias Q = M.P\nextension Q: Hashable {}",
+            "An extension that gives `Q` `Hashable` can compare its values by something other than their fields: declare the conformance on the type itself.", "Hashable"),
+        ("typealias Q = M.P\nextension Q { var rawValue: Int { 0 } }",
+            "`Q` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "rawValue"),
         ("extension M.P { var rawValue: Int { 0 } }",
             "`M.P` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "rawValue"),
         ("extension M.P { var `rawValue`: Int { 0 } }",
@@ -462,6 +466,18 @@ import Testing
     @Test func anAllowedNameNeedsSwiftWhereAnotherModuleIsImported() {
         let source = "import Dependency\nextension M.P: Sendable {}\nextension M.P: Swift.CustomStringConvertible { var description: String { \"\" } }\n"
         let result = Gate.check(sources: [("M.swift", Self.holdsARecord), ("P.swift", source)])
+        #expect(result.diagnostics.map(\.message) == [
+            "An extension that gives `M.P` `Sendable` can compare its values by something other than their fields: declare the "
+                + "conformance on the type itself."
+        ])
+    }
+
+    /// `@_exported import` puts another module's names in every file of the module, so none of them can say `Sendable`
+    /// bare and mean the standard one.
+    @Test func anExportedImportReachesEveryFile() {
+        let result = Gate.check(sources: [
+            ("Exports.swift", "@_exported import Dependency\n"), ("M.swift", Self.holdsARecord + "extension M.P: Sendable {}\n")
+        ])
         #expect(result.diagnostics.map(\.message) == [
             "An extension that gives `M.P` `Sendable` can compare its values by something other than their fields: declare the "
                 + "conformance on the type itself."
