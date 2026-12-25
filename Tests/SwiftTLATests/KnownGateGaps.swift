@@ -28,7 +28,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_CountedPress: Bool { true }
     static var _judged_SwiftTLATests_CountedTicks: Bool { true }
     static var _judged_SwiftTLATests_DelayedCounter: Bool { true }
-    static var _judged_SwiftTLATests_DescribedIntegerState: Bool { true }
     static var _judged_SwiftTLATests_DetailedDispatch: Bool { true }
     static var _judged_SwiftTLATests_DetailedPanel: Bool { true }
     static var _judged_SwiftTLATests_DomainRestrictedCaller: Bool { true }
