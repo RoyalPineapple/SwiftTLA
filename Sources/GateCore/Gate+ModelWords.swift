@@ -83,4 +83,61 @@ extension Gate {
         default: return nil
         }
     }
+
+    /// How a step says no, for a refusal written any other way.
+    package static let refusalShape =
+        "A step says no with `guard condition else { throw reason }` or `try #when(condition)`, before its first change."
+
+    /// The condition of `guard condition else { throw reason }`: one Boolean condition, and an `else` that only throws.
+    package static func refusalCondition(_ check: GuardStmtSyntax) -> ExprSyntax? {
+        guard check.conditions.count == 1, case .expression(let condition) = check.conditions.first?.condition,
+              check.body.statements.count == 1, check.body.statements.first?.item.is(ThrowStmtSyntax.self) == true
+        else { return nil }
+        return condition
+    }
+
+    /// Why a `guard condition else { throw reason }` of the right shape is still refused, if it is.
+    ///
+    /// The generated machine treats only an error of the method's own named type as a refusal, so the method must
+    /// say `throws(SomeError)`. The thrown value is never part of the model, so it must not trap or change anything:
+    /// it is a case of the error, with names or literals as its payload.
+    package static func refusalProblem(_ check: GuardStmtSyntax) -> String? {
+        guard let thrown = check.body.statements.first?.item.as(ThrowStmtSyntax.self) else { return refusalShape }
+        var node = check.parent
+        while let current = node, !current.is(FunctionDeclSyntax.self) {
+            if current.is(ClosureExprSyntax.self) || current.is(AccessorDeclSyntax.self) { return namedError }
+            node = current.parent
+        }
+        guard let method = node?.as(FunctionDeclSyntax.self),
+              let named = method.signature.effectSpecifiers?.throwsClause?.type?.trimmedDescription,
+              named != "Never", !named.hasPrefix("any ") else { return namedError }
+        return isPlainCase(thrown.expression) ? nil : plainReason
+    }
+
+    package static let namedError =
+        "A step that says no with `guard … else { throw … }` names its error: `throws(SomeError)`."
+
+    package static let plainReason =
+        "A step says no by throwing a case of its error, with names or literals as the payload: `throw .soldOut(item)`."
+
+    private static func isPlainCase(_ expression: ExprSyntax) -> Bool {
+        if let call = expression.as(FunctionCallExprSyntax.self) {
+            guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+                  isCaseName(call.calledExpression) else { return false }
+            return call.arguments.allSatisfy { argument in
+                let value = argument.expression
+                return value.is(DeclReferenceExprSyntax.self) || isCaseName(value) || value.is(IntegerLiteralExprSyntax.self)
+                    || value.is(BooleanLiteralExprSyntax.self)
+                    || (value.as(StringLiteralExprSyntax.self)?.segments.allSatisfy { $0.is(StringSegmentSyntax.self) } ?? false)
+            }
+        }
+        return isCaseName(expression)
+    }
+
+    private static func isCaseName(_ expression: ExprSyntax) -> Bool {
+        guard let member = expression.as(MemberAccessExprSyntax.self) else { return false }
+        guard let base = member.base else { return true }
+        // A case of a named type, `OrderError.closed`; `item.next` could be any computed value.
+        return base.as(DeclReferenceExprSyntax.self)?.baseName.text.first?.isUppercase == true
+    }
 }

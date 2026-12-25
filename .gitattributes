@@ -102,3 +102,5 @@ Examples/Verification/FiniteGraph/fixtures/dining-philosophers/DiningPhilosopher
 Examples/Verification/FiniteGraph/fixtures/specification-refinement/*.tla whitespace=-blank-at-eol
 Examples/Verification/FiniteGraph/fixtures/slush/SlushLarge.cfg whitespace=-blank-at-eof,-blank-at-eol
 Examples/Verification/FiniteGraph/fixtures/transactional-key-value-store/MCKVSSafety*.cfg whitespace=-blank-at-eof,-blank-at-eol
+Examples/Verification/FiniteGraph/fixtures/sdp-attack/* whitespace=-blank-at-eol,-blank-at-eof
+Examples/Verification/FiniteGraph/fixtures/sdp-attack-new-solution/* whitespace=-blank-at-eol,-blank-at-eof

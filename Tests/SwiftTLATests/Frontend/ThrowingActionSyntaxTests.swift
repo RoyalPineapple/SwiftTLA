@@ -52,12 +52,12 @@ struct ThrowingActionSyntaxTests {
         #expect(throwing == plain)
     }
 
-    @Test("an action that is async or names its thrown type is rejected", arguments: [
-        " async", " async throws", " throws(Refused)", " rethrows"
+    @Test("an action that is async or rethrows is rejected", arguments: [
+        " async", " async throws", " rethrows"
     ])
     func otherEffectsAreRejected(effects: String) {
         let source = Self.model(effects: effects, "        n = 1")
-        let message = "An @Action is synchronous and mutating, with no typed throws or generics."
+        let message = "An @Action is synchronous and mutating, with no generics."
         let checked = Gate.check(source: source, file: "ThrowingProbe.swift")
         #expect(checked.models.isEmpty)
         #expect(checked.diagnostics.contains { $0.message == message }, "\(checked.diagnostics)")
@@ -92,4 +92,16 @@ struct ThrowingActionSyntaxTests {
                 declarationNamed: "ThrowingProbe")
         }
     }
+
+    /// The gate reads a typed `throws`, but until the generated machine takes the author's error, the compiler refuses it.
+    @Test func aTypedThrowsIsReadByTheGateButNotYetCompiled() {
+        let source = Self.model(effects: " throws(Refusal)", "        n = 1")
+        #expect(Gate.check(source: source, file: "ThrowingProbe.swift").diagnostics.isEmpty)
+        #expect {
+            try CompiledModel(source: source, declarationNamed: "ThrowingProbe")
+        } throws: { error in
+            String(describing: error).contains(ModelSourceCompiler.typedThrowsMessage)
+        }
+    }
+
 }

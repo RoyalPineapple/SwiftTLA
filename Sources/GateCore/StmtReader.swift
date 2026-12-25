@@ -156,9 +156,14 @@ struct StmtReader {
             guard Self.breakEndsCase(item) else { throw expressions.refuse(item, Self.earlyBreak) }
             return []
         }
-        if item.item.is(ThrowStmtSyntax.self) {
-            throw expressions.refuse(item, "An action says no with `try #when(condition)`; `throw` is not in the subset.")
+        if let check = item.item.as(GuardStmtSyntax.self) {
+            // `guard condition else { throw reason }` is `#when(condition)` with the author's own error. The error is
+            // for the application: the model's meaning is the condition alone.
+            guard let condition = Gate.refusalCondition(check) else { throw expressions.refuse(check, Gate.refusalShape) }
+            if let problem = Gate.refusalProblem(check) { throw expressions.refuse(check, problem) }
+            return [.when(try expressions.read(condition, &scope, expecting: .bool), at)]
         }
+        if item.item.is(ThrowStmtSyntax.self) { throw expressions.refuse(item, Gate.refusalShape) }
         guard var expression else { throw expressions.refuse(item, "This kind of statement is not in the subset.") }
         if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
 

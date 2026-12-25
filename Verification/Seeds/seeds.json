@@ -162,14 +162,14 @@
   {
     "id": "bluetooth-central-reset-keeps-connections",
     "construct": "members of one example model: coordination effect",
-    "file": "Demo/ApplePlatformDemo/Sources/Bluetooth/BluetoothLink.swift",
+    "file": "Demo/Models/Sources/Bluetooth/BluetoothLink.swift",
     "find": "            phase = .resetting\n            outputs.connectionsLost()\n",
     "replace": "            phase = .resetting\n",
     "expect_layer": "example-tests",
-    "expect_test": "ApplePlatformDemoTests/BluetoothLinkCheckTests",
+    "expect_test": "DemoModelsTests/BluetoothLinkCheckTests",
     "why": "The central resets its radio and does not tell the device that its connections are lost. Each model alone still passes its tests; only the check of the central and a device together fails, with liveDeviceNeedsRadio violated.",
-    "package": "Demo/ApplePlatformDemo",
-    "expect_only": "ApplePlatformDemoTests/BluetoothLinkCheckTests/centralAndDeviceTogether()"
+    "package": "Demo/Models",
+    "expect_only": "DemoModelsTests/BluetoothLinkCheckTests/centralAndDeviceTogether()"
   },
   {
     "id": "dictionary-insert-keeps-present-value",
@@ -594,7 +594,7 @@
   {
     "id": "derived-key-symmetry-ignores-the-configuration",
     "construct": "TLA+ export: symmetry derived from a key type parameter",
-    "file": "Sources/SwiftTLA/Formal/KeySymmetry.swift",
+    "file": "Sources/UpstreamParity/Conformance/KeySymmetry.swift",
     "find": "                if configuration.allSatisfy({ renamingModelValues($0, names: swap) == $0 }) {",
     "replace": "                if configuration.prefix(0).allSatisfy({ renamingModelValues($0, names: swap) == $0 }) {",
     "expect_layer": "tests",

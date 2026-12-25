@@ -90,7 +90,7 @@ extension CheckReport {
             switch outcome {
             case .crashed: 0
             case .violated: 1
-            case .stopped: 2
+            case .stopped, .neverIdle, .runsPastGuard: 2
             case .stateLimitReached: 3
             case .undetermined: 4
             case .held: 5

@@ -285,6 +285,11 @@ struct UpstreamCorpusInventoryTests {
                     #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent(implementation.file).path))
                     let declaration = try #require(manifest.cases.first { $0.id == implementation.caseID })
                     #expect(declaration.scenario == implementation.scenario)
+                    // A case that leaves upstream checks uncompared can't be a public match of that configuration.
+                    if configuration.status == "hosted match" {
+                        #expect(declaration.notCoveredChecks.isEmpty,
+                            "\(configuration.configuration) leaves \(declaration.notCoveredChecks) uncompared")
+                    }
                     #expect(declaration.sourceInput?.path == "tlaplus/Examples@\(inventory.revision)/\(configuration.module)")
                     let fixtures = root.appendingPathComponent("Verification/FiniteGraph/fixtures")
                     let published = [(configuration.module, declaration.module),

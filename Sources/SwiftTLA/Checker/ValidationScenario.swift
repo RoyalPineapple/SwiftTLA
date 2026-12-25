@@ -60,7 +60,8 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     package var boundaryTemporalProperties: Set<Property> = []
 
     public let globalFreeze: GlobalFreeze?
-    /// A requested comparison for generated full-snapshot traversal. Nil uses the existing machine default.
+    /// A requested comparison for a generated identity (full snapshot or VIEW). Nil uses the default: fingerprints
+    /// on a 64-bit platform. Identities a caller defines are always compared exactly.
     public private(set) var stateComparison: NativeStateComparison?
 
     public init(properties: Set<Property>, checkDeadlock: Bool = true, globalFreeze: GlobalFreeze? = nil,
