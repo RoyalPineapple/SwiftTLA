@@ -604,9 +604,6 @@ struct EnumReader {
                 var fields: [ModelType.Record.Field] = []
                 for (index, parameter) in (element.parameterClause?.parameters ?? []).enumerated() {
                     let label = parameter.firstName?.text
-                    if declaration.attributes.has(Vocabulary.outputs), label == nil || label == "_" {
-                        throw expressions.refuse(parameter, "Give each output argument a label.")
-                    }
                     guard parameter.defaultValue == nil, parameter.modifiers.isEmpty else {
                         throw expressions.refuse(parameter, "A case takes required values.")
                     }

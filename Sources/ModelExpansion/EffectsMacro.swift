@@ -26,7 +26,8 @@ extension EffectsExpansion {
         }
         let name = enumeration.name.sourceIdentifierName
         let modifiers = enumeration.modifiers
-        var operations: [(name: String, parameters: [(label: String, type: String)])] = []
+        // An unlabeled value is `value0`, `value1`, ... in the record, as the gate names it; the method takes it unlabeled.
+        var operations: [(name: String, parameters: [(label: String?, type: String)])] = []
         for member in enumeration.memberBlock.members {
             guard let group = member.decl.as(EnumCaseDeclSyntax.self) else {
                 if member.decl.is(IfConfigDeclSyntax.self) {
@@ -37,11 +38,17 @@ extension EffectsExpansion {
             guard group.attributes.isEmpty else { throw InvalidRequirement("expected unconditional effect cases") }
             for element in group.elements {
                 guard element.rawValue == nil else { throw InvalidRequirement("expected an effect case without a raw value") }
-                let parameters: [(String, String)] = try element.parameterClause?.parameters.map { parameter in
-                    guard let label = parameter.firstName, parameter.defaultValue == nil,
-                          parameter.modifiers.isEmpty else { throw InvalidRequirement("expected a required labeled effect argument") }
-                    return (label.sourceIdentifierName, parameter.type.trimmedDescription)
+                let parameters: [(String?, String)] = try element.parameterClause?.parameters.map { parameter in
+                    guard parameter.defaultValue == nil, parameter.modifiers.isEmpty else {
+                        throw InvalidRequirement("expected a required effect argument")
+                    }
+                    let label = parameter.firstName.flatMap { $0.tokenKind == .wildcard ? nil : $0.sourceIdentifierName }
+                    return (label, parameter.type.trimmedDescription)
                 } ?? []
+                let unlabeled = parameters.filter { $0.0 == nil }.count
+                guard unlabeled == 0 || unlabeled == parameters.count else {
+                    throw InvalidRequirement("Label all the values of a case, or leave them all unlabelled.")
+                }
                 operations.append((element.name.sourceIdentifierName, parameters))
             }
         }
@@ -52,12 +59,11 @@ extension EffectsExpansion {
         var signatures: Set<String> = []
         for (methodName, parameters) in operations {
             let labels = parameters.map(\.label)
-            guard !labels.contains("_") else { throw InvalidRequirement("Give each output argument a label.") }
-            let signature = "\(methodName)(" + labels.map { $0 + ":" }.joined() + ")"
+            let signature = "\(methodName)(" + labels.map { ($0 ?? "_") + ":" }.joined() + ")"
             guard signatures.insert(signature).inserted else { throw InvalidRequirement("duplicate effect \(signature)") }
-            let inputs = parameters.enumerated().map { "`\($0.element.label)` _arg\($0.offset): \($0.element.type)" }
-            let values = labels.enumerated().map { "\($0.element): _arg\($0.offset)" }
-            let fields = labels.enumerated().map { ".init(\(String(reflecting: $0.element)), _arg\($0.offset))" }
+            let inputs = parameters.enumerated().map { "\($0.element.label.map { "`\($0)`" } ?? "_") _arg\($0.offset): \($0.element.type)" }
+            let values = labels.enumerated().map { ($0.element.map { "\($0): " } ?? "") + "_arg\($0.offset)" }
+            let fields = labels.enumerated().map { ".init(\(String(reflecting: $0.element ?? "value\($0.offset)")), _arg\($0.offset))" }
             let constructor = "\(name).`\(methodName)`" + (values.isEmpty ? "" : "(\(values.joined(separator: ", ")))")
             modelMethods.append("""
             @discardableResult \(access)func `\(methodName)`(\(inputs.joined(separator: ", "))) -> _Request {
