@@ -4,6 +4,8 @@ if ProcessInfo.processInfo.environment["SELFCHECK"] != nil {
     try CheckerSelfCheckRun.run()
 } else if ProcessInfo.processInfo.environment["SELF"] != nil {
     try SelfCheck.run()
+} else if FairnessRun.on {
+    try FairnessRun.run()
 } else if ProcessInfo.processInfo.environment["SPREAD"] != nil {
     try Spread.run()
 } else {

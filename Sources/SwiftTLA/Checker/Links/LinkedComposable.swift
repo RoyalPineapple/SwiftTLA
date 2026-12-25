@@ -34,6 +34,8 @@ public protocol _LinkedComposable: _LinkedModel {
     static func _linkedOutput(_ said: _Said) -> _Output?
     /// An output in its holder's mailbox, as the export writes it.
     static func _linkedOutputFormal(_ output: _Output) -> TLAValue
+    /// The fairness conditions the author marks on the model, in a fixed order. Nil: the macro can't write them yet.
+    static var _linkedFairness: [_LinkedFairness<Self>]? { get }
 }
 
 // What reads the same in every model lives here, not in each model's generated conformance: the macro writes a
@@ -249,7 +251,7 @@ extension LinkedMember {
         turns = { stored in
             let model = value(stored)
             return model._turnList.map { turn in
-                LinkedTurn(name: Model._linkedName(turn), sends: Model._sends(turn)) {
+                LinkedTurn(name: Model._linkedName(turn), sends: Model._sends(turn), fairness: .turn(turn)) {
                     var model = model
                     guard model._take(turn) else { return nil }
                     return taken(&model, most: Model._sends(turn))
@@ -263,6 +265,15 @@ extension LinkedMember {
             return taken(&model, most: Model._sends(input))
         }
         sendsOfInput = { Model._sends(input($0)) }
+        if let fairness = Model._linkedFairness {
+            fairnessOf = { step, member in
+                switch step {
+                case .turn(let turn as Model._Turn): _LinkedFairness.conditions(fairness, of: .turn(turn), member: member)
+                case .input(let message): _LinkedFairness.conditions(fairness, of: .input(input(message)), member: member)
+                default: preconditionFailure("A member's turn is of its own type.")
+                }
+            }
+        }
         formal = { value($0)._linkedFormal }
         inputFormal = { Model._linkedFormal(input($0)) }
         inputName = { Model._linkedName(input($0)) }

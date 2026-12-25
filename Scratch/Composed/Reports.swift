@@ -1,6 +1,7 @@
 import Foundation
 @testable import SwiftTLA
 import SwiftTLATesting
+import SwiftTLAMacros
 
 /// REPORTS=1: today's `#check` report text beside the composed Checker's, for each model, with `#check`'s own
 /// arguments (every claim, stopping checked when the model has a process, no view).
@@ -118,5 +119,85 @@ enum StructSide {
     static var summary: String {
         for name in unread where name.hasSuffix(")") { print("UNREAD \(name)") }
         return "struct side: \(same) the same as the machine side, \(differ.count) differ, \(unread.count) not read by the composer"
+    }
+}
+
+/// Ticks between 0 and 1 forever; `ring` can run only at 0, so it is enabled infinitely often but never for good. The
+/// whole next step is weakly fair (`@Fair` on the model), which ticking alone keeps. By hand: `rings` holds only when
+/// `ring` is strongly fair. TLA+ by hand: project file `fairness/OverlappingFairness.tla`.
+@Fair
+@TLAModel
+struct OverlappingStrongRing {
+    private(set) var count = 0
+    private(set) var rung = false
+
+    @Action mutating func tick() throws {
+        count = 1 - count
+    }
+
+    @Fair(.strong) @Action mutating func ring() throws {
+        try #when(!rung && count == 0)
+        rung = true
+    }
+
+    @Eventually var rings: Bool { rung }
+}
+
+/// `OverlappingStrongRing` with `ring` only weakly fair. By hand: `rings` breaks, ticking forever.
+@Fair
+@TLAModel
+struct OverlappingWeakRing {
+    private(set) var count = 0
+    private(set) var rung = false
+
+    @Action mutating func tick() throws {
+        count = 1 - count
+    }
+
+    @Fair @Action mutating func ring() throws {
+        try #when(!rung && count == 0)
+        rung = true
+    }
+
+    @Eventually var rings: Bool { rung }
+}
+
+/// FAIRNESS=1: each overlapping-fairness model through the composed Checker over the author's struct, over the
+/// generated machine, and today's `#check`.
+enum FairnessRun {
+    static let on = ProcessInfo.processInfo.environment["FAIRNESS"] != nil
+
+    static func run() throws {
+        try compare(OverlappingStrongRing(), inputs: [.tick, .ring], [try OverlappingStrongRing.Machine.makeMachine()],
+                    expected: "held")
+        try compare(OverlappingWeakRing(), inputs: [.tick, .ring], [try OverlappingWeakRing.Machine.makeMachine()],
+                    expected: "violated")
+    }
+
+    static func compare<Model: _LinkedComposable, Machine: StateMachine>(_ model: Model, inputs: [Model._Input],
+                                                                         _ machines: [Machine], expected: String) throws {
+        let name = String(describing: Model.self)
+        guard let side = CompositionSide(model, inputs: inputs, checkDeadlock: false) else {
+            return print("\(name): the composer can't read it")
+        }
+        let structRun = try ComposedCheck(side, budget: 1_000)
+        let machineRun = try ComposedCheck(machines, properties: Set(Machine.Property.allCases), budget: 1_000,
+                                           checkDeadlock: false)
+        let today = try checkReport(named: name, claims: [], failing: [], fairness: nil, maximumStates: 1_000) { machines }
+        func words(_ status: TemporalStatus?) -> String {
+            switch status {
+            case .satisfied: "held"
+            case .violated: "violated"
+            default: "undecided"
+            }
+        }
+        print("""
+            \(name) (by hand: rings \(expected))
+              struct side:  rings \(words(structRun.temporal["\(name).rings"])), fairness \
+            \(structRun.side.conditions.map { "\($0.strong ? "strong" : "weak") \($0.name)" })
+              machine side: rings \(words(machineRun.temporal.first?.value)), fairness \
+            \(machineRun.side.promises.map { "\($0.isStrong ? "strong" : "weak") \($0.name)" })
+              today:        \(today.claims.map { "\($0.key) \($0.value)" }.sorted()), fairness \(today.fairnessAssumed ?? [])
+            """)
     }
 }

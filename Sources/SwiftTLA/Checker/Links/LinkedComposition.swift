@@ -121,6 +121,9 @@ struct LinkedMember {
     let ports: [LinkedLead]
     let apply: (AnyHashable, AnyHashable) -> Taken?
     let sendsOfInput: (AnyHashable) -> LinkSlots
+    /// The fairness conditions a step of the member falls under, given the member's number. Nil: the member's fairness
+    /// can't be read yet (`_LinkedComposable._linkedFairness`).
+    var fairnessOf: ((LinkedStep, Int) -> [LinkedFairnessCondition])?
     let formal: (AnyHashable) -> TLAValue
     let inputFormal: (AnyHashable) -> TLAValue
     let inputName: (AnyHashable) -> String
@@ -153,7 +156,7 @@ struct LinkedMember {
         turns = { value in
             guard let model = value.base as? Model else { preconditionFailure("A member's value is of its own type.") }
             return model._turnList.map { turn in
-                LinkedTurn(name: "\(turn)", sends: Model._sends(turn)) {
+                LinkedTurn(name: "\(turn)", sends: Model._sends(turn), fairness: .turn(turn)) {
                     var model = model
                     guard model._take(turn) else { return nil }
                     return taken(&model, most: Model._sends(turn))
@@ -184,8 +187,24 @@ struct LinkedTurn {
     let name: String
     /// The most the turn sends on each of the member's links.
     let sends: LinkSlots
+    /// The turn, as the member's fairness reads it.
+    let fairness: LinkedStep
     /// Takes the turn on a copy of the value. Nil: the turn can't run.
     let take: () -> LinkedMember.Taken?
+}
+
+/// A step of a member, with its types erased: a turn, or a stored input.
+enum LinkedStep {
+    case turn(Any)
+    case input(AnyHashable)
+}
+
+/// A step of a composition: its name as the export writes it, where it leads, and the fairness conditions it falls
+/// under.
+package struct LinkedMove {
+    package let step: String
+    package let to: LinkedState
+    package let fairness: [LinkedFairnessCondition]
 }
 
 /// A state of a composition: each member's value, and each mailbox's messages, oldest first.
@@ -231,6 +250,9 @@ struct LinkedComposition {
     /// The holders' copies links, numbered in the order declared, and the copies met so far.
     var families: [LinkedCopyFamily] = []
     let copies = LinkedCopyNumbering()
+
+    /// Whether every member's fairness marks can be read: without them, no temporal claim is judged.
+    var fairnessReadable: Bool { members.allSatisfy { $0.fairnessOf != nil } }
 
     init(members: [LinkedMember], inputs: [AnyHashable]) {
         self.members = members
@@ -288,7 +310,15 @@ struct LinkedComposition {
     /// the most it can send (the message it takes no longer counted). `refused` gets each mailbox whose front message
     /// its receiver refused.
     func successors(of state: LinkedState, refused: inout [Int]) -> [(step: String, to: LinkedState)] {
-        var result: [(String, LinkedState)] = []
+        moves(of: state, refused: &refused).map { ($0.step, $0.to) }
+    }
+
+    /// `successors(of:refused:)`, each step with the member that takes it and the fairness conditions it falls under.
+    func moves(of state: LinkedState, refused: inout [Int]) -> [LinkedMove] {
+        var result: [LinkedMove] = []
+        func fairness(_ step: LinkedStep, of number: Int) -> [LinkedFairnessCondition] {
+            member(number).fairnessOf?(step, number) ?? []
+        }
         // The members with a turn that can run: one that waits for idle takes no input in this state.
         var busy = Set<Int>()
         for number in state.values.indices where state.values[number] != LinkedCopyNumbering.absent {
@@ -296,7 +326,8 @@ struct LinkedComposition {
                 guard roomy(state, member: number, sends: turn.sends, popping: nil), let taken = turn.take(),
                       let next = after(state, member: number, taken, popping: nil) else { continue }
                 busy.insert(number)
-                result.append((label(path(of: number), turn.name), next))
+                result.append(LinkedMove(step: label(path(of: number), turn.name), to: next,
+                                         fairness: fairness(turn.fairness, of: number)))
             }
         }
         func waiting(_ number: Int) -> Bool { member(number).waitsForIdle && busy.contains(number) }
@@ -305,7 +336,7 @@ struct LinkedComposition {
             guard roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil),
                   let taken = top.apply(state.values[0], input),
                   let next = after(state, member: 0, taken, popping: nil) else { continue }
-            result.append((top.inputName(input), next))
+            result.append(LinkedMove(step: top.inputName(input), to: next, fairness: fairness(.input(input), of: 0)))
         }
         for (box, queue) in state.queues.enumerated() {
             guard let front = queue.first, !waiting(front.receiver) else { continue }
@@ -321,7 +352,7 @@ struct LinkedComposition {
             let step = box % 2 == 0
                 ? label(path(of: owner), "receive")
                 : label(declarer(of: owner, member(owner).holder ?? 0), member(owner).outputsHandler ?? "receive")
-            result.append((step, next))
+            result.append(LinkedMove(step: step, to: next, fairness: fairness(.input(front.input), of: front.receiver)))
         }
         return result
     }

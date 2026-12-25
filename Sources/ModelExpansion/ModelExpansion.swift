@@ -8,6 +8,7 @@ import SwiftTLACompilerSupport
 import SwiftTLACompiler
 import enum SwiftTLAGateCore.Gate
 import struct SwiftTLACheckedModel.Model
+import struct SwiftTLACheckedModel.Name
 import enum SwiftTLACheckedModel.Stmt
 
 /// The default linked declarations shared by built-in and author-defined model plugins.
@@ -717,6 +718,47 @@ extension ModelExpansion {
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition\(raw: member) {}")] + extensions
     }
 
+    /// The fairness conditions of a model without members, as the composer reads them (`_linkedFairness`), from the
+    /// gate's resolved marks, which the TLA+ export also writes: the whole next step (`@Fair` on the model), then each
+    /// action's own, in the model's order. A process step is weakly fair unless marked `@Unfair`, and it is one of the
+    /// model's turns, numbered as `_heldTurns` numbers them; every other action is an input. Nothing is written for a
+    /// model the composer can't read the marks of yet: a `@Fairness` group, or an `on:` projection. Its default, nil,
+    /// keeps its temporal claims undecided.
+    ///
+    /// - Parameters:
+    ///   - turns: the process steps, in turn order.
+    ///   - inputs: the actions the model takes from outside.
+    static func linkedFairness(of formal: Model, turns: [Name], inputs: [Name]) -> [String] {
+        guard formal.fairnessGroups.isEmpty, !formal.actions.contains(where: { $0.fairnessProjection != nil }) else {
+            return []
+        }
+        func label(_ name: Name) -> String { String(reflecting: name.tla ?? name.unescapedSwift) }
+        var conditions: [String] = []
+        if formal.nextFairness != .none {
+            conditions.append(".init(\"Next\", strong: \(formal.nextFairness == .strong), covers: { _ in true })")
+        }
+        for action in formal.actions where action.fairness != .none {
+            let strong = action.fairness == .strong || action.fairness == .strongEach
+            let each = action.fairness == .weakEach || action.fairness == .strongEach
+            let covers: String
+            if let turn = turns.firstIndex(of: action.name) {
+                covers = "if case .turn(\(turn + 1)) = $0 { true } else { false }"
+            } else if inputs.contains(action.name) {
+                covers = "if case .input(.`\(action.name.unescapedSwift)`) = $0 { true } else { false }"
+            } else {
+                continue
+            }
+            // `@Fair(.each)`: one condition for each value of the action's arguments, which the input carries.
+            let arguments = each ? ", each: { if case .input(let _input) = $0 { \"\\(_input)\" } else { \"\" } }" : ""
+            conditions.append(".init(\(label(action.name)), strong: \(strong), covers: { \(covers) }\(arguments))")
+        }
+        return ["""
+            public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+                [\(conditions.joined(separator: ",\n"))]
+            }
+            """]
+    }
+
     /// The one model protocol (`_LinkedModel`) on a model without members: its inputs are its machine's actions, its
     /// turns its process turns, numbered as the machine numbers them (`_heldTurns`), and what it says is its own
     /// `@Outputs` enum, all on its one link, to its holder. Each step is the author's method on the struct, as the one
@@ -824,7 +866,7 @@ extension ModelExpansion {
             }
             """,
             "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}"
-        ] + answers + [
+        ] + answers + linkedFairness(of: formal, turns: turns.map(\.name), inputs: inputs.map(\.name)) + [
             // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
             "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
         ] + (says ? [

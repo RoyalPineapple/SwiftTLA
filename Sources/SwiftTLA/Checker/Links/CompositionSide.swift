@@ -2,8 +2,10 @@
 /// (`LinkedComposition`) runs each step in place on the author's own value (`_take`, `_apply`). No second state type
 /// and no system machine. Claims are named by where their model sits: `Holder.lamp.neverLit`.
 ///
-/// [dent] Temporal claims, views, freezes and fairness are not read yet: a temporal claim stays undecided
-/// (`temporalNotJudged`).
+/// Temporal claims are judged under the fairness the author marks (`_LinkedComposable._linkedFairness`). A model
+/// whose marks the macro can't write yet has its temporal claims left undecided, never judged without them.
+///
+/// [dent] Views and freezes are not read yet.
 package struct CompositionSide: ComposedSide {
     let composition: LinkedComposition
     let checkDeadlock: Bool
@@ -12,6 +14,9 @@ package struct CompositionSide: ComposedSide {
     package let starts: [LinkedState]
     package let invariants: [String]
     package let goals: [String]
+    package let temporalClaims: [String]
+    /// The fairness conditions the graph's moves fall under, sorted by name, once the graph is judged.
+    package private(set) var conditions: [LinkedFairnessCondition] = []
 
     /// The composition of `top`, which takes `inputs` from outside. Nil while some member is one the composer cannot
     /// read yet.
@@ -29,15 +34,16 @@ package struct CompositionSide: ComposedSide {
         starts = assumed ? [start] : []
         invariants = claims.filter { $0.kind == .invariant }.map(\.name)
         goals = claims.filter { $0.kind == .reachable }.map(\.name)
+        temporalClaims = claims.filter { Self.temporalKinds.contains($0.kind) }.map(\.name)
     }
 
     package func key(of state: LinkedState, atLevel level: Int) -> LinkedState { state }
     package func same(_ one: LinkedState, _ other: LinkedState) -> Bool { one == other }
 
     /// Every step the composer finds from the state, in its order: turns, inputs from outside, deliveries.
-    package func moves(from state: LinkedState) -> [(move: String, to: LinkedState)] {
+    package func moves(from state: LinkedState) -> [(move: LinkedMove, to: LinkedState)] {
         var refused: [Int] = []
-        return composition.successors(of: state, refused: &refused).map { ($0.step, $0.to) }
+        return composition.moves(of: state, refused: &refused).map { ($0, $0.to) }
     }
 
     package func constraintHolds(at state: LinkedState) -> Bool {
@@ -61,9 +67,49 @@ package struct CompositionSide: ComposedSide {
         Set(claims.filter { $0.kind == .reachable && composition.holds($0, in: state) }.map(\.name))
     }
 
-    /// The temporal claims, which this side does not judge yet.
-    package var temporalNotJudged: [String] {
-        claims.filter { [.eventually, .alwaysEventually, .eventuallyAlways, .leadsTo].contains($0.kind) }.map(\.name)
+    private static let temporalKinds: [_LinkedClaimKind] = [.eventually, .alwaysEventually, .eventuallyAlways, .leadsTo]
+
+    /// Each condition some move of the graph falls under: a move takes it when it changes the state, and a state
+    /// enables it when such a move can run there.
+    package mutating func promises(over graph: StateGraph, states: [LinkedState], moves: [LinkedMove]) -> Fairness {
+        let available = states.map { self.moves(from: $0).map(\.move) }
+        conditions = Set(available.joined().flatMap(\.fairness)).sorted { ($0.name, $0.member) < ($1.name, $1.member) }
+        let position = Dictionary(uniqueKeysWithValues: conditions.enumerated().map { ($0.element, $0.offset) })
+        let count = conditions.count
+        var takes = Array(repeating: false, count: graph.targets.count * count)
+        var enabled = Array(repeating: false, count: graph.count * count)
+        for source in 1..<graph.count + 1 {
+            for edge in graph.offsets[source - 1]..<graph.offsets[source]
+            where states[source - 1] != states[graph.targets[edge] - 1] {
+                for condition in moves[edge].fairness { takes[edge * count + position[condition]!] = true }
+            }
+            for move in available[source - 1] where move.to != states[source - 1] {
+                for condition in move.fairness { enabled[(source - 1) * count + position[condition]!] = true }
+            }
+        }
+        return Fairness(strong: conditions.map(\.strong), takes: takes, enabled: enabled)
+    }
+
+    /// A temporal claim over the graph: one part of its kind, from the states where its `Bool` holds and, for
+    /// `@LeadsTo`, where it starts from. Undecided when some member's fairness can't be read.
+    package func claim(_ name: String, over graph: StateGraph, states: [LinkedState]) -> TemporalClaim {
+        let none = StateSet(members: states.map { _ in false })
+        guard composition.fairnessReadable, let claim = claims.first(where: { $0.name == name }) else {
+            let all = StateSet(members: states.map { _ in true })
+            return TemporalClaim(parts: [TemporalPart(kind: .conjunction, holds: all, trigger: none, steps: [], parts: [])],
+                                 settled: .unavailable)
+        }
+        let holds = StateSet(members: states.map { composition.holds(claim, in: $0) })
+        let kind: TemporalKind = switch claim.kind {
+        case .eventually: .eventually
+        case .alwaysEventually: .alwaysEventually
+        case .eventuallyAlways: .eventuallyAlways
+        default: .leadsTo
+        }
+        let trigger = claim.kind == .leadsTo
+            ? StateSet(members: states.map { composition.from(claim, in: $0) ?? false }) : none
+        return TemporalClaim(parts: [TemporalPart(kind: kind, holds: holds, trigger: trigger, steps: [], parts: [])],
+                             settled: .none)
     }
 
     /// The state's fields, as the export writes them.
