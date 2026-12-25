@@ -16,19 +16,34 @@
 @_documentation(visibility: internal)
 public func _runOnModel<Machine: LiveMachine, Author>(
     _ machine: inout Machine, input: Machine.Action?, everyStep: Bool = false, guarded: Bool = true, committed: inout Int,
-    loaded: Author, store: (Author) throws -> Machine, deliver: ([Machine.Output], Machine) throws -> Void
+    loaded: consuming Author, store: (Author) throws -> Machine, deliver: ([Machine.Output], Machine) throws -> Void
 ) throws -> Bool {
-    guard let model = loaded as? any _LinkedModel else { return false }
-    // A run of the app answers a service call only from its gateway: without one it stops before any step, rather than
-    // wait for a reply that cannot come.
-    if Machine.self is any ServiceMachine.Type, ServiceCalls.current == nil, ChoicePicker.current != nil {
-        throw ServiceWithoutGateway(call: "\(Author.self)")
+    // The caller may have taken the struct's collections out of `machine`, so that the run's struct holds their buffers
+    // alone and a step changes them where they are, with no copy. So every way out stores the struct back.
+    guard Author.self is any _LinkedModel.Type else {
+        machine = try store(loaded)
+        return false
     }
-    func opened<Model: _LinkedModel>(_ model: Model) throws -> Bool {
-        guard Model._Input.self == Machine.Action.self, Model._Said.self == Machine.Output.self else { return false }
+    let model = loaded as! any _LinkedModel
+    func opened<Model: _LinkedModel>(_ model: consuming Model) throws -> Bool {
+        guard Model._Input.self == Machine.Action.self, Model._Said.self == Machine.Output.self else {
+            machine = try store(model as! Author)
+            return false
+        }
         var run = _ModelRun<Model, Machine>(model: model)
-        return try run.run(&machine, input: input.map { $0 as! Model._Input }, everyStep: everyStep, guarded: guarded,
-                           committed: &committed, store: { try store($0 as! Author) }, deliver: deliver)
+        // A run of the app answers a service call only from its gateway: without one it stops before any step, rather
+        // than wait for a reply that cannot come.
+        if Machine.self is any ServiceMachine.Type, ServiceCalls.current == nil, ChoicePicker.current != nil {
+            machine = try store(run.model as! Author)
+            throw ServiceWithoutGateway(call: "\(Author.self)")
+        }
+        do {
+            return try run.run(&machine, input: input.map { $0 as! Model._Input }, everyStep: everyStep, guarded: guarded,
+                               committed: &committed, store: { try store($0 as! Author) }, deliver: deliver)
+        } catch {
+            if !run.stored { machine = try store(run.model as! Author) }
+            throw error
+        }
     }
     return try opened(model)
 }
@@ -36,6 +51,8 @@ public func _runOnModel<Machine: LiveMachine, Author>(
 /// One run on a model's struct (`_runOnModel`).
 struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
     var model: Model
+    /// Whether the run has left `machine` at a state of its own; until then whoever ran it stores the struct there.
+    var stored = false
 
     /// Whether no turn of the model can run now: each is tried on a copy.
     func isQuiet(_ turns: [Model._Turn]) -> Bool {
@@ -54,14 +71,10 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
         // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
         // The machine left at the end is the state after the last step, with what that step said, as the check's is.
         var last: Machine?
-        // The last state delivered, and the steps counted up to it.
-        var delivered: Machine?
-        var committedAtLast = committed
         func publish() throws -> Bool {
             let said = !model._said.isEmpty
             let after = said || everyStep ? try store(model) : nil
             last = said ? after : nil
-            if let after { delivered = after; committedAtLast = committed }
             let outputs = said ? model._said as! [Machine.Output] : []
             model._said.removeAll(keepingCapacity: true)
             if let after { try deliver(outputs, after) }
@@ -76,6 +89,7 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
             let ran = _PickWithoutPicker.$ambiguous.withValue(ambiguity) { step(&model) }
             if ambiguity.withLock({ $0 }) {
                 machine = try last ?? store(model)
+                stored = true
                 throw GeneratedMachineError.ambiguousAction
             }
             return ran
@@ -101,6 +115,7 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
                 if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
                     if isQuiet(turns) { return }
                     machine = try last ?? store(model)
+                    stored = true
                     throw MachineRunError.stillRunning(steps: taken)
                 }
                 for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) where try turn(position) {
@@ -126,13 +141,13 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
             // run first, until none can, and the input after them, as the check also allows.
             if Model._inputsWaitForIdle, !isQuiet(turns) { try runTurns() }
             guard try taking({ $0._apply(input) }) else {
-                // An input that says no stores nothing: the struct it may have written before a member said no is
-                // dropped, never stored or undone (such a step is a compile error). The machine stays at the last
-                // delivered state, the one after the last step that said something, or the one the run was given.
+                // Every refusal comes before the step's first write (a refusal after one is a compile error), so the
+                // struct is the state after the turns, which the check also reaches.
+                model._said.removeAll()
+                machine = try store(model)
+                stored = true
                 guard taken > 0 else { return false }
-                if let delivered { machine = delivered }
-                committed = committedAtLast
-                // From there the generic run takes the silent turns again and says why the input does not run.
+                // The turns ran and the input still does not: the generic run, from there, says why.
                 try MachineRun.run(&machine, input: input as? Machine.Action, committed: &committed,
                                    picking: ChoicePicker.picking, deliver: deliver)
                 return true
@@ -142,6 +157,7 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
         }
         try runTurns()
         machine = try last ?? store(model)
+        stored = true
         return true
     }
 }
