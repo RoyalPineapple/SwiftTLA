@@ -1666,10 +1666,11 @@ struct ModelReader {
         takes = takes.map { take in
             let most = Stmt.mostMessages(in: take.body)
             let taken = Stmt.takes(in: take.body)
-            let needs = rooms.compactMap { (field, path, room, _) -> Model.Take.RoomNeed? in
-                let destination = MessageDestination.queue(field, path: path)
-                guard let adding = most[destination], adding > 0, isList(field, path) else { return nil }
-                return .init(field: field, path: path, most: adding, taken: taken[destination] ?? 0, capacity: room)
+            let needs = rooms.compactMap { room -> Model.Take.RoomNeed? in
+                let destination = MessageDestination.queue(room.field, path: room.path)
+                guard let adding = most[destination], adding > 0, isList(room.field, room.path) else { return nil }
+                return .init(field: room.field, path: room.path, most: adding, taken: taken[destination] ?? 0,
+                             capacity: room.room)
             }
             return .init(name: take.name, field: take.field, path: take.path, address: take.address, body: take.body,
                          span: take.span, roomNeeds: needs)

@@ -7,6 +7,16 @@ import SwiftTLA
 /// the process, and the steps to the finding. A trace shows its starting state whole and then, at each step, only the
 /// fields the step changed, as `name: old → new`. `verbose` shows every field of every state instead.
 enum CheckReportText {
+    /// What a checked claim does not cover, so that "held" claims no more than was checked. `NoStuckMailbox` follows a
+    /// wait for room only through sends whose need cannot change while the front waits; a send to a copy is not one
+    /// (a ruling of "Prove our checks are sound", 25 Dec 2026).
+    static func notCovered(_ report: CheckReport) -> [String] {
+        let stuck = SystemFormalNames.stuckCheckName
+        guard !report.copies.isEmpty,
+              report.claimsChecked.contains(where: { $0 == stuck || $0.hasSuffix("." + stuck) }) else { return [] }
+        return ["Not covered: \(stuck) does not follow a wait for room through a send to a copy"]
+    }
+
     static func render(_ report: CheckReport, verbose: Bool) -> String {
         var sections = [headline(report)]
         sections.append(lines("Checked", [
@@ -16,6 +26,7 @@ enum CheckReportText {
             "Fairness: " + (report.fairnessAssumed.map(list) ?? "not known: the check crashed before the search began"),
             "State limit: \(report.maximumStates)"
         ] + (report.bounds.isEmpty ? [] : ["Bounded: " + list(report.bounds)])
+          + notCovered(report)
           + (report.recovery.map { ["Searched concrete states: " + $0.reason.rawValue] } ?? [])))
         if let roles = report.linkedRoles {
             let descriptions = roles.map { role in
