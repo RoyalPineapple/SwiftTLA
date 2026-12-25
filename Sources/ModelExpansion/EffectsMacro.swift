@@ -148,7 +148,9 @@ extension EffectsExpansion {
 /// The expansion of `@Outputs` on an enum.
 struct OutputsEnum: EffectsExpansion {}
 
-/// The pattern of one case that binds each argument in order: `.name(label: let _arg0, ...)`.
-private func caseBinding(name: String, labels: [String]) -> String {
-    labels.isEmpty ? ".`\(name)`" : ".`\(name)`(" + labels.enumerated().map { "\($0.element): let _arg\($0.offset)" }.joined(separator: ", ") + ")"
+/// The pattern of one case that binds each argument in order: `.name(label: let _arg0, ...)`. An unlabeled argument binds without a label.
+private func caseBinding(name: String, labels: [String?]) -> String {
+    guard !labels.isEmpty else { return ".`\(name)`" }
+    return ".`\(name)`(" + labels.enumerated().map { ($0.element.map { "\($0): " } ?? "") + "let _arg\($0.offset)" }
+        .joined(separator: ", ") + ")"
 }
