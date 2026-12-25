@@ -40,7 +40,8 @@ public enum _LinkedHolding {
     /// model as it was.
     ///
     /// A message one of the model's owned copies sent through a door of its own (`_AuthoredRequest.copy`) is not the
-    /// model's: it goes on to whoever runs the step, as the copy's.
+    /// model's: it goes on to whoever runs the step, as the copy's. Run alone, as an actor runs it, the model sends it
+    /// as its own.
     public static func step<Model>(_ model: inout Model, _ body: (inout Model) throws -> Void) -> [Sent]? {
         var after = model
         let outer = _AuthoredEffectLog.current
@@ -51,12 +52,12 @@ public enum _LinkedHolding {
             return nil
         }
         model = after
-        let requests = log.takeRequests()
-        for request in requests where request.copy != nil {
-            guard let outer else { preconditionFailure("An owned copy's door message has no one to take it.") }
-            outer.append(request)
+        var requests = log.takeRequests()
+        if let outer {
+            for request in requests where request.copy != nil { outer.append(request) }
+            requests.removeAll { $0.copy != nil }
         }
-        return requests.filter { $0.copy == nil }.compactMap { request in
+        return requests.compactMap { request in
             guard LinkedDoorSend.isDoorMessage(request.output) else {
                 preconditionFailure("A model with links says its outputs in its outbox.")
             }
