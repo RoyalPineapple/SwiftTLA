@@ -48,7 +48,7 @@ struct AssertingMemberTests {
             _ = try ReachabilityGraph.check(initialMachines: GuardedWrite.Machine.initialMachines(), maximumStates: 8)
         }
         let output = String(decoding: result.standardErrorContent, as: UTF8.self)
-        #expect(output.contains("SwiftTLA: assert failed at CompositionShapeTests/AssertingMemberTests.swift:"), "\(output)")
+        #expect(output.contains("SwiftTLA: assert failed at CompositionShapeTests/AssertingMemberFixtures.swift:"), "\(output)")
         let named = try #require(output.range(of: "SwiftTLA: assert failed"))
         let trapped = try #require(output.range(of: "Index out of range"))
         #expect(named.lowerBound < trapped.lowerBound)
@@ -60,7 +60,7 @@ struct AssertingMemberTests {
             try check()
         } catch {
             let text = "\(error)"
-            #expect(text.contains("assert failed at CompositionShapeTests/AssertingMemberTests.swift:"), "\(text)")
+            #expect(text.contains("assert failed at CompositionShapeTests/AssertingMemberFixtures.swift:"), "\(text)")
             return text
         }
         Issue.record("The check passed")

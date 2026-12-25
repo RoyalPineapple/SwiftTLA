@@ -161,7 +161,18 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
         if let input {
             // A model takes no input while a turn that holds back its actions can move (`_LinkedModel._holdsActions`,
             // an owned member's): its turns run first, until none can, and the input after them, as the check allows.
-            if try !isQuiet(turns.filter(Model._holdsActions), store: store) { try runTurns() }
+            // Only an input that the busy rule alone holds back waits for them: one the model refuses for its own reason
+            // is refused with the machine as it was, and the turns stay pending (tried on a copy, which a refusal leaves
+            // unwritten anyway).
+            if try !isQuiet(turns.filter(Model._holdsActions), store: store) {
+                var trial = model
+                guard trial._apply(input) else {
+                    machine = try settled()
+                    stored = true
+                    return false
+                }
+                try runTurns()
+            }
             guard try taking({ $0._apply(input) }) else {
                 // Every refusal comes before the step's first write (a refusal after one is a compile error), so the
                 // struct is the state after the turns, which the check also reaches, with what the last step said. When
