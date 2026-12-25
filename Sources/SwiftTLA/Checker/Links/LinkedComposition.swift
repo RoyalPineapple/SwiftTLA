@@ -104,6 +104,13 @@ struct LinkedMember {
     /// it goes to (nil: the inbox of the copy the message names).
     typealias Taken = (value: AnyHashable, said: [(box: Int?, message: LinkedMessage)])
 
+    /// How a step went: refused, taken, or stopped at a false `assert`, which the checker reports at its line.
+    enum Outcome {
+        case refused
+        case took(Taken)
+        case failed(NativeMachineEvaluationError)
+    }
+
     /// The member's role in its holder; nil for the top model.
     let role: String?
     let holder: Int?
@@ -122,7 +129,8 @@ struct LinkedMember {
     /// can differ from value to value (a holder of copies has turns for each copy it holds).
     let turns: (AnyHashable) -> [LinkedTurn]
     let ports: [LinkedLead]
-    let apply: (AnyHashable, AnyHashable) -> Taken?
+    /// Every outcome of the input on the value, one for each pick of its `#oneOf`s; empty when it is refused.
+    let apply: (AnyHashable, AnyHashable) -> [Outcome]
     let sendsOfInput: (AnyHashable) -> LinkSlots
     let formal: (AnyHashable) -> TLAValue
     let inputFormal: (AnyHashable) -> TLAValue
@@ -150,18 +158,27 @@ struct LinkedMember {
             guard let model = value.base as? Model else { preconditionFailure("A member's value is of its own type.") }
             return model._turnList.map { turn in
                 LinkedTurn(name: "\(turn)", sends: Model._sends(turn), holdsActions: Model._holdsActions(turn)) {
-                    var model = model
-                    guard model._take(turn) else { return nil }
-                    return taken(&model, most: Model._sends(turn))
+                    everyPick { () -> Outcome? in
+                        var model = model
+                        let (took, failure) = _firstFailedAssert { model._take(turn) }
+                        if let failure { return .failed(failure) }
+                        guard took else { return nil }
+                        return .took(taken(&model, most: Model._sends(turn)))
+                    }
                 }
             }
         }
         apply = { value, input in
-            guard var model = value.base as? Model, let input = input.base as? Model._Input else {
+            guard let model = value.base as? Model, let input = input.base as? Model._Input else {
                 preconditionFailure("A message is routed to a member of another type.")
             }
-            guard model._apply(input) else { return nil }
-            return taken(&model, most: Model._sends(input))
+            return everyPick { () -> Outcome? in
+                var model = model
+                let (took, failure) = _firstFailedAssert { model._apply(input) }
+                if let failure { return .failed(failure) }
+                guard took else { return nil }
+                return .took(taken(&model, most: Model._sends(input)))
+            }
         }
         func typed<Value>(_ value: AnyHashable) -> Value {
             guard let typed = value.base as? Value else { preconditionFailure("A value of a member is of its own type.") }
@@ -181,8 +198,8 @@ struct LinkedTurn {
     let sends: LinkSlots
     /// Whether the member takes no action while the turn can run (`_LinkedModel._holdsActions`).
     let holdsActions: Bool
-    /// Takes the turn on a copy of the value. Nil: the turn can't run.
-    let take: () -> LinkedMember.Taken?
+    /// Takes the turn on a copy of the value, once for each pick of its `#oneOf`s. Empty: the turn can't run.
+    let take: () -> [LinkedMember.Outcome]
 }
 
 /// A state of a composition: each member's value, and each mailbox's messages, oldest first.
@@ -212,6 +229,8 @@ struct LinkedCompositionGraph {
     var overfilled: [Int] = []
     /// A mailbox holds a message and no step at all can run.
     var stuck: [Int] = []
+    /// A step stopped at a false `assert`: the state, the step, and where the assert is.
+    var failedAsserts: [(state: Int, step: String, reason: NativeMachineEvaluationError)] = []
 
     mutating func add(_ state: LinkedState) -> (index: Int, inserted: Bool) {
         if let known = index[state] { return (known, false) }
@@ -293,13 +312,16 @@ struct LinkedComposition {
     /// its receiver refused.
     func successors(of state: LinkedState, refused: inout [Int]) -> [(step: String, to: LinkedState)] {
         var uncountable: [String] = []
-        return successors(of: state, refused: &refused, uncountable: &uncountable)
+        var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
+        return successors(of: state, refused: &refused, uncountable: &uncountable, failed: &failed)
     }
 
     /// As `successors(of:refused:)`; `uncountable` gets each step that could run but whose messages SwiftTLA can't
-    /// count (`LinkSlots.uncountable`): the check can't say what follows it, so it is undecided there.
+    /// count (`LinkSlots.uncountable`): the check can't say what follows it, so it is undecided there. `failed` gets
+    /// each step stopped at a false `assert`.
     func successors(
-        of state: LinkedState, refused: inout [Int], uncountable: inout [String]
+        of state: LinkedState, refused: inout [Int], uncountable: inout [String],
+        failed: inout [(step: String, reason: NativeMachineEvaluationError)]
     ) -> [(step: String, to: LinkedState)] {
         var result: [(String, LinkedState)] = []
         // The members with a turn that holds back their actions (an owned member's) that can run: they take no action
@@ -313,10 +335,19 @@ struct LinkedComposition {
                     }
                     continue
                 }
-                guard let taken = turn.take(),
-                      let next = after(state, member: number, taken, popping: nil) else { continue }
+                let step = label(path(of: number), turn.name)
+                let outcomes = turn.take()
+                guard !outcomes.isEmpty else { continue }
+                for outcome in outcomes {
+                    switch outcome {
+                    case .refused: continue
+                    case .failed(let reason): failed.append((step, reason))
+                    case .took(let taken):
+                        guard let next = after(state, member: number, taken, popping: nil) else { continue }
+                        result.append((step, next))
+                    }
+                }
                 if turn.holdsActions { busy.insert(number) }
-                result.append((label(path(of: number), turn.name), next))
             }
         }
         let top = members[0]
@@ -327,9 +358,15 @@ struct LinkedComposition {
                 }
                 continue
             }
-            guard let taken = top.apply(state.values[0], input),
-                  let next = after(state, member: 0, taken, popping: nil) else { continue }
-            result.append((top.inputName(input), next))
+            for outcome in top.apply(state.values[0], input) {
+                switch outcome {
+                case .refused: continue
+                case .failed(let reason): failed.append((top.inputName(input), reason))
+                case .took(let taken):
+                    guard let next = after(state, member: 0, taken, popping: nil) else { continue }
+                    result.append((top.inputName(input), next))
+                }
+            }
         }
         for (box, queue) in state.queues.enumerated() {
             // An even mailbox is an inbox, whose messages are the receiver's actions.
@@ -348,16 +385,24 @@ struct LinkedComposition {
                 }
                 continue
             }
-            guard let taken = receiver.apply(state.values[front.receiver], front.input) else {
+            let outcomes = receiver.apply(state.values[front.receiver], front.input)
+            guard !outcomes.isEmpty else {
                 refused.append(box)
                 continue
             }
-            guard let next = after(state, member: front.receiver, taken, popping: box) else { continue }
             let owner = box / 2 + 1
             let step = box % 2 == 0
                 ? label(path(of: owner), "receive")
                 : label(declarer(of: owner, member(owner).holder ?? 0), member(owner).outputsHandler ?? "receive")
-            result.append((step, next))
+            for outcome in outcomes {
+                switch outcome {
+                case .refused: continue
+                case .failed(let reason): failed.append((step, reason))
+                case .took(let taken):
+                    guard let next = after(state, member: front.receiver, taken, popping: box) else { continue }
+                    result.append((step, next))
+                }
+            }
         }
         return result
     }
@@ -475,13 +520,15 @@ struct LinkedComposition {
             let state = graph.states[from]
             var refused: [Int] = []
             var uncountable: [String] = []
-            let next = successors(of: state, refused: &refused, uncountable: &uncountable)
+            var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
+            let next = successors(of: state, refused: &refused, uncountable: &uncountable, failed: &failed)
             for box in refused { graph.unaccepted.append((from, box)) }
             for step in uncountable { graph.uncountable.append((from, step)) }
+            for (step, reason) in failed { graph.failedAsserts.append((from, step, reason)) }
             if state.queues.enumerated().contains(where: { $0.element.count > capacity(of: $0.offset) }) {
                 graph.overfilled.append(from)
             }
-            if next.isEmpty && state.queues.contains(where: { !$0.isEmpty }) { graph.stuck.append(from) }
+            if next.isEmpty && failed.isEmpty && state.queues.contains(where: { !$0.isEmpty }) { graph.stuck.append(from) }
             for (step, to) in next {
                 let (index, inserted) = graph.add(to)
                 graph.edges.append(.init(from: from, step: step, to: index))

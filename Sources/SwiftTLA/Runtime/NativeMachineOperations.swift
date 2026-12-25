@@ -100,6 +100,8 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
     case recordFieldUnavailable(_NativeString)
     case invalidRandomSubsetCount(Int)
     case emptyRandomElementDomain
+    /// A model's `assert` that no claim checks was false: where its call is, and its message.
+    case assertionFailed(place: String, message: String)
 
     /// Execution limits and missing context do not establish a model failure.
     @_documentation(visibility: internal)
@@ -113,7 +115,7 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
              .divisionByZero, .negativeModuloDivisor, .indexOutOfBounds,
              .invalidSequenceDomain, .emptySequence, .functionArgumentOutsideDomain,
              .tupleIndexOutsideDomain, .recordFieldUnavailable,
-             .invalidRandomSubsetCount, .emptyRandomElementDomain:
+             .invalidRandomSubsetCount, .emptyRandomElementDomain, .assertionFailed:
             true
         }
     }
@@ -148,6 +150,7 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
         case .recordFieldUnavailable(let field): return "Record field \(field) is unavailable"
         case .invalidRandomSubsetCount(let count): return "RandomSubset requires a nonnegative count; received \(count)"
         case .emptyRandomElementDomain: return "RandomElement requires a nonempty domain"
+        case .assertionFailed(let place, let message): return "assert failed at \(place)" + (message.isEmpty ? "" : ": " + message)
         }
     }
 }
@@ -741,7 +744,7 @@ public enum _NativeMachineOperations: Sendable {
         let operands = values.sorted()
         var fold = try NumericFold.Machine.makeMachine(configuration: .init(
             operands: operands, minimum: Int.min, maximum: Int.max))
-        try fold.runToCompletion(maximumSteps: NumericFold.steps(for: operands.count, cap: Int.max))
+        _ = try withoutPicking { try fold.runToCompletion(maximumSteps: NumericFold.steps(for: operands.count, cap: Int.max)) }
         guard !fold.state.overflow else {
             throw NativeMachineEvaluationError.integerOverflow(.summation, operands: operands)
         }

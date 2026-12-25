@@ -187,7 +187,7 @@ public actor MachineActor<Machine: ActorMachine> {
         var run = MachineRun<Machine>(picking: shared.picker, services: shared.services)
         var committed = 0
         defer { askServices() }
-        // A model without `@Linked` members takes the whole run on its own struct, under the lock (`_runHeld`).
+        // A model without `@Linked` members takes the whole run on its own struct, under the lock (`_runOnModel`).
         if let held = shared.runHeld(input, by: self) {
             committed = held.committed
             do {
@@ -419,7 +419,7 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
     }
 
     /// Takes the input and the inside steps after it on the model's own struct, under the lock, when the model has no
-    /// linked member and the input runs in place (`LiveMachine._liveRunHeld`). Nil, with nothing changed, otherwise; else
+    /// linked member and the input runs in place (`LiveMachine._liveRunOnModel`). Nil, with nothing changed, otherwise; else
     /// each step's outputs with the machine after it, the steps taken and the error that ended the run, if any.
     func runHeld(_ input: Machine.Action?, by taker: some SharedMachineDrainer) -> HeldRun? {
         let taker = ObjectIdentifier(taker)
@@ -433,10 +433,13 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
             // A run someone watches hands over every step, also one that said nothing, so that each is told.
             var before = observer == nil ? nil : state.machine.snapshot
             do {
-                // A request answered in place asks the gateway the run carries.
-                let ran = try ChoicePicker.$current.withValue(picker) {
-                    try ServiceCalls.$current.withValue(services) {
-                        try state.machine._liveRunHeld(input, everyStep: observer != nil, committed: &committed) { outputs, after in
+                // A service call's step reads the gateway's reply from the actor's service calls, and asks for one when
+                // none is here, as the run on a copy does (`MachineRun.take`). A request answered in place asks the
+                // gateway the run carries.
+                let ran = try ServiceCalls.$current.withValue(services) {
+                    try ChoicePicker.$current.withValue(picker) {
+                        try state.machine._liveRunOnModel(input, everyStep: observer != nil, guarded: true,
+                                                          committed: &committed) { outputs, after in
                             steps.append((outputs, after))
                             if let observer, let from = before {
                                 let to = after.snapshot

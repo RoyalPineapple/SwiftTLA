@@ -56,12 +56,59 @@ struct CompositionShapeTLCTests {
             } else {
                 #expect(held, "the gate accepts \(shape.name) but no graph is held")
                 guard held else { continue }
-                let expected = Set(try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init))
-                #expect(found == expected, "\(shape.name): only TLC \(found.subtracting(expected).sorted())")
+                // TLC writes a record's fields in the order it first met their names, which is not the spec's meaning:
+                // the graphs are compared with each record's fields sorted.
+                let expected = Set(try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
+                    .map(Self.sortingRecordFields))
+                let canonical = Set(found.map(Self.sortingRecordFields))
+                #expect(canonical == expected, "\(shape.name): only TLC \(canonical.subtracting(expected).sorted())")
             }
         }
         #expect(accepted == 195, "the gate accepts \(accepted) shapes; update the receipt in scripts/check-semantic-probes.py")
         print("Semantic probe · composition-shapes · TLC=\(accepted) of \(shapes.count) shapes accepted, each graph the held graph")
+    }
+
+    /// `text`, a state or an edge as TLC writes it, with the fields of every record (`[a |-> 1, b |-> 2]`) in name order.
+    static func sortingRecordFields(_ text: String) -> String {
+        let characters = Array(text)
+        var index = 0
+        func value(until stops: Set<Character>) -> String {
+            var result = ""
+            while index < characters.count, !stops.contains(characters[index]) {
+                let character = characters[index]
+                if character == "\"" {
+                    result.append(character)
+                    index += 1
+                    while index < characters.count, characters[index] != "\"" {
+                        if characters[index] == "\\" { result.append(characters[index]); index += 1 }
+                        if index < characters.count { result.append(characters[index]); index += 1 }
+                    }
+                    if index < characters.count { result.append(characters[index]); index += 1 }
+                } else if character == "[" {
+                    index += 1
+                    var parts: [String] = []
+                    while index < characters.count, characters[index] != "]" {
+                        parts.append(value(until: [",", "]"]))
+                        if index < characters.count, characters[index] == "," { index += 1 }
+                    }
+                    index += 1
+                    let fields = parts.allSatisfy { $0.contains("|->") }
+                    func key(_ part: String) -> String { part.components(separatedBy: "|->")[0].trimmingCharacters(in: .whitespaces) }
+                    result += "[" + (fields ? parts.sorted { key($0) < key($1) } : parts).joined(separator: ",") + "]"
+                } else if let close = ["(": ")", "{": "}", "<": ">"][character] {
+                    // Nested brackets: commas inside them are not the enclosing record's.
+                    result.append(character)
+                    index += 1
+                    result += value(until: [Character(close)])
+                    if index < characters.count { result.append(characters[index]); index += 1 }
+                } else {
+                    result.append(character)
+                    index += 1
+                }
+            }
+            return result
+        }
+        return value(until: [])
     }
 
     /// TLC's graph of the export: each start state and each edge, without the stutter TLC writes at a finished state.
@@ -85,5 +132,15 @@ struct CompositionShapeTLCTests {
             }
         }
         return result
+    }
+}
+
+struct RecordFieldOrderTests {
+    @Test("TLC's order of a record's fields does not change a held graph")
+    func recordFieldsCompareInNameOrder() {
+        let held = #"p=[ms|->(M1:>[reply|->TRUE,answer|->TRUE,position|->"Done"]),q_inbox|-><<[ping|-><<>>]>>] -add-> x={M1}"#
+        let found = #"p=[q_inbox|-><<[ping|-><<>>]>>,ms|->(M1:>[position|->"Done",reply|->TRUE,answer|->TRUE])] -add-> x={M1}"#
+        #expect(CompositionShapeTLCTests.sortingRecordFields(held) == CompositionShapeTLCTests.sortingRecordFields(found))
+        #expect(CompositionShapeTLCTests.sortingRecordFields("a=<<1,2>>,b=[y|->1,x|->2]") == "a=<<1,2>>,b=[x|->2,y|->1]")
     }
 }

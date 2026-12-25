@@ -23,7 +23,7 @@ struct MultiPaxosSMRProcessCorpusTests {
         #expect(candidates.count == 6)
         #expect(Set(candidates.map(\.action)) == [.rloop(process: .s1), .rloop(process: .s2), .rloop(process: .s3)])
         var ambiguous = machine
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try ambiguous.step(.rloop(process: .s1)) }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try ambiguous._step(.rloop(process: .s1)) }
         #expect(ambiguous.snapshot == machine.snapshot)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(
             reason: "\(MultiPaxosSMRModel.Action.rloop(process: .s1)) is a step inside the model, not an input")) { try ambiguous.send(.rloop(process: .s1)) }

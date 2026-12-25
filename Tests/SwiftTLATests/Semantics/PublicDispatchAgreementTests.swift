@@ -58,8 +58,10 @@ struct PublicDispatchAgreementTests {
                 try app.send(action)
                 #expect(snapshots.contains(app.snapshot))
                 var stepped = entry
-                #expect(throws: GeneratedMachineError.ambiguousAction) { try stepped.step(action) }
+                #expect(throws: GeneratedMachineError.ambiguousAction) { try stepped._step(action) }
                 #expect(stepped.snapshot == before)
+                try stepped.step(action)
+                #expect(snapshots.contains(stepped.snapshot))
             }
         }
 

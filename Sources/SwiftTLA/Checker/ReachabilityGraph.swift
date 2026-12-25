@@ -1259,13 +1259,13 @@ extension ReachabilityGraph {
             let state = search.state
             switch state.phase {
             case .initials:
-                try search.step(.scanInitial)
+                try search._step(.scanInitial)
             case .edges:
                 try Task.checkCancellation()
-                try search.step(.scanEdge)
+                try search._step(.scanEdge)
             case .probing:
                 let allowed = try abstractSuccessors(mapped[state.source])[projections[targets[state.edge]]] != nil
-                try search.step(.answerTransition(allowed: allowed))
+                try search._step(.answerTransition(allowed: allowed))
             case .fairness:
                 try Task.checkCancellation()
                 if checker == nil {
@@ -1289,10 +1289,10 @@ extension ReachabilityGraph {
                     takesAction: { source, target in
                         taken[projections[source]]?.contains(projections[target]) == true
                     })
-                try search.step(.answerFairness(holds: fairnessWitness == nil))
+                try search._step(.answerFairness(holds: fairnessWitness == nil))
             case .fairBehavior:
                 guard let checker else { throw ExplorationError.configurationMismatch }
-                try search.step(.answerFairBehavior(exists: checker.hasFairBehavior(initialStates: initialIDs)))
+                try search._step(.answerFairBehavior(exists: checker.hasFairBehavior(initialStates: initialIDs)))
             case .done:
                 break
             }

@@ -71,7 +71,7 @@ struct GuardedStepExecutionTests {
             #expect(try machine.isEnabled(body) == (bodyReady == 1))
             #expect(Set(successors.map { $0.state.value }) == (bodyReady == 1 ? [1, 2] : []))
             #expect(throws: bodyReady == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor(reason: "divisor > 0 && bodyReady == 1 does not hold")) {
-                try machine.step(body)
+                try machine._step(body)
             }
             #expect(machine.snapshot == before)
             #expect(Set(graph.transitions[before, default: []].filter { $0.action == body }.map(\.target))
@@ -140,7 +140,7 @@ struct GuardedStepExecutionTests {
         } == (ready == 1))
         #expect(visited == successors.map(\.snapshot))
         #expect(throws: ready == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor(reason: "ready == 1 does not hold")) {
-            try machine.step(.choose)
+            try machine._step(.choose)
         }
         #expect(machine.snapshot == initial)
 

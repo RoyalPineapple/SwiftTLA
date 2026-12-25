@@ -57,10 +57,21 @@ struct StmtReader {
     /// `strict` reads a model whose calls on types from other files are placeholders (`ExprReader.opaqueTypeCalls`):
     /// two different calls can read as the same placeholder, so no test proves a later one, and a `#when` after a write
     /// is never in place there, even in a target the module gate does not check.
-    static func canRunInPlace(_ body: [Stmt], strict: Bool = false) -> Bool {
+    static func canRunInPlace(_ body: [Stmt], allowingPicks: Bool = false, strict: Bool = false) -> Bool {
         var progress = Progress()
         progress.strict = strict
-        return lateWhen(body, &progress, inPlace: true) == nil
+        return lateWhen(body, &progress, inPlace: true, allowingPicks: allowingPicks) == nil
+    }
+
+    /// Whether `body` makes a choice (`#oneOf`), in any branch.
+    static func picks(_ body: [Stmt]) -> Bool {
+        body.contains { statement in
+            switch statement {
+            case .pick: return true
+            case .branch(_, let then, let otherwise, _): return picks(then) || picks(otherwise)
+            default: return false
+            }
+        }
     }
 
     /// Why `body` cannot run in place, if it cannot.
@@ -156,7 +167,8 @@ struct StmtReader {
     }
 
     static func lateWhen(
-        _ body: [Stmt], _ progress: inout Progress, knownTrue: Expr? = nil, inPlace: Bool = false, choices: Bool = true
+        _ body: [Stmt], _ progress: inout Progress, knownTrue: Expr? = nil, inPlace: Bool = false, choices: Bool = true,
+        allowingPicks: Bool = false
     ) -> Refusal? {
         for (index, statement) in body.enumerated() {
             // `isEnabled` asks about the state the step started in. After a write Swift would ask about the
@@ -169,7 +181,8 @@ struct StmtReader {
             }
             switch statement {
             case .pick(_, let values, let at):
-                if inPlace { return Refusal(message: "A choice requires separate successors.", span: at) }
+                // A run in place tries the next value when a run is refused, which leaves nothing written.
+                if inPlace && !allowingPicks { return Refusal(message: "A choice requires separate successors.", span: at) }
                 // An empty choice says no, so one that can be empty comes before the first write like any refusal.
                 if progress.assigned, choices || !Self.neverEmpty(values) {
                     return Refusal(message: choiceAfterAssignment, span: at)
@@ -196,14 +209,16 @@ struct StmtReader {
                 progress.asked = true
             case .local: break
             case .assertion:
-                // A step that runs in place runs its asserting copy (`Gate.assertionMethods`) on the struct: a false
-                // assertion stops the program there, as `assert` does.
+                // The model's `assert` stops a step in place at a false assertion, and a check records it.
                 break
             case .branch(let test, let then, let otherwise, _):
                 var inThen = progress
                 var inElse = progress
-                if let found = lateWhen(then, &inThen, knownTrue: test, inPlace: inPlace, choices: choices)
-                    ?? lateWhen(otherwise, &inElse, inPlace: inPlace, choices: choices) { return found }
+                if let found = lateWhen(then, &inThen, knownTrue: test, inPlace: inPlace, choices: choices,
+                                        allowingPicks: allowingPicks)
+                    ?? lateWhen(otherwise, &inElse, inPlace: inPlace, choices: choices, allowingPicks: allowingPicks) {
+                    return found
+                }
                 progress.assigned = inThen.assigned || inElse.assigned
                 progress.asked = inThen.asked || inElse.asked
                 progress.written = inThen.written.union(inElse.written)
@@ -362,6 +377,7 @@ struct StmtReader {
             case .shadowed where mutations["assert"]?.isMutating == true: break
             case .shadowed: throw expressions.refuse(call.calledExpression, Gate.Assertion.shadowedMessage)
             case .malformed: throw expressions.refuse(call, Gate.Assertion.malformedMessage)
+            case .qualified: throw expressions.refuse(call, Gate.Assertion.qualifiedMessage)
             case .site(let condition):
                 let test = try expressions.read(condition, &scope, expecting: .bool)
                 guard test.type == .bool else { throw expressions.refuse(condition, "An assertion checks a Boolean condition.") }

@@ -228,18 +228,6 @@ extension SwiftEmitter {
         } else {
             step = "(self, [])"
         }
-        // The machine without the buffers of its collections, while a running model's struct holds them alone.
-        let released: String
-        if let authored = model.surface.authoredStruct,
-           model.api.variables.contains(where: { authored.emptyValues[$0.argumentLabel] != nil }) {
-            let kept = model.api.variables.map { field in
-                "\(field.argumentLabel): \(authored.emptyValues[field.argumentLabel] ?? "_execution.state.\(field.swiftIdentifier)")"
-            }.joined(separator: ", ")
-            let rest = hidden.map { ", \(variable($0.id)): _execution.\(variable($0.id))" }.joined()
-            released = "Self(execution: Snapshot(state: State(\(kept))\(rest))\(configured))"
-        } else {
-            released = "self"
-        }
         let effects = model.effectsType ?? "SwiftTLA.NoWiredEffects"
         // A member whose struct says where its process stands stores it from the struct's `position`: the struct was
         // loaded from a machine, and a turn taken on the struct moves it. The holder's machine for the member is only a
@@ -314,10 +302,6 @@ extension SwiftEmitter {
         \(inside)
         \(try systemTakeInPlaceSource(hidden: hidden, slot: slot?.id, configured: configured))
         \(authoredTurn)
-        @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            \(released)
-        }
         @_documentation(visibility: internal)
         public func _systemModel() throws -> \(model.typeName) {
             try Self._authoredModel(_execution\(configured))
@@ -491,9 +475,23 @@ extension SwiftEmitter {
         declarations += try dispatchDeclarations(configurationArguments: appendedArguments)
         if !api.actions.isEmpty {
             declarations.append(DeclSyntax(stringLiteral: """
-            /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
-            /// application sends an input with `send(_:)`, which takes the inside steps after it too.
+            /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+            /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
             public mutating func step(_ action: Action) throws {
+                try SwiftTLA._pickingChoices { try _step(action) }
+            }
+            """))
+            declarations.append(DeclSyntax(stringLiteral: """
+            /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+            public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+                throws {
+                try SwiftTLA._pickingChoices(using: &generator) { try _step(action) }
+            }
+            """))
+            declarations.append(DeclSyntax(stringLiteral: """
+            /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
+            /// is part of, and throws `ambiguousAction` in a check.
+            public mutating func _step(_ action: Action) throws {
                 try _applySelected(action)
             }
             """))
@@ -501,7 +499,7 @@ extension SwiftEmitter {
             if model.namespace { declarations += try liveMachineDeclarations() }
             // A machine outside a model's namespace keeps a one-step `send`: no application runs it.
             if !model.namespace {
-                declarations.append("public mutating func send(_ action: Action) throws { try step(action) }")
+                declarations.append("public mutating func send(_ action: Action) throws { try _step(action) }")
             }
         } else if model.namespace {
             // A handler-only parent still exposes its output type to the enclosing system,
@@ -579,7 +577,7 @@ extension SwiftEmitter {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             \(inputGuard)var next = self
-            try next.step(action)
+            try next._step(action)
             return [(machine: next, requests: \(requests))]
         }
         @_documentation(visibility: internal)
@@ -1838,7 +1836,9 @@ extension SwiftEmitter {
             call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`())"
             pends = true
         }
-        call = try authoredTurnCall(call, turn: turn == nil ? nil : place, binding: action.bindings.first?.binder)
+        // Every step runs under the check's record of its asserts; a turn's claims know its own.
+        var assertion = ""
+        if turn != nil, let place, turnAsserts(place) { assertion = "sites: \(assertionSites(place)), " }
         let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
             guard let value = kept[field.id] else { throw unsupported("state outside State in a machine that runs the author's methods") }
             return ", \(variable(field.id)): \(value)"
@@ -1875,7 +1875,7 @@ extension SwiftEmitter {
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
         \(opening.joined(separator: "\n"))
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, { \(call) }\(visitor)
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, \(assertion){ \(call) }\(visitor)
             \(destination)
             let candidate = \(successor)\(waits)
             let retained = SwiftTLA._nativeInsertCandidate(&emitted, \(key))

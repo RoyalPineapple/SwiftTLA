@@ -42,10 +42,16 @@ extension SwiftBackend {
                 own.program.behavior.enabledActionDependencies[id]?.isEmpty == false ? method.name : nil
             })
         } ?? []
-        let inPlace = (own?.surface.authoredStruct?.inPlaceSteps ?? []).subtracting(asking)
+        // An action that reaches a member reads as choosing nothing in the own part's view, which empties it, but the
+        // member, a helper or an `@Outputs(of:)` method it reaches may make a choice: it runs through `_pickInPlace`.
+        let reaching = system.own?.memberActions ?? []
+        let ownInPlace = own?.surface.authoredStruct?.inPlaceSteps ?? []
+        let inPlace = ownInPlace.subtracting(reaching).subtracting(asking)
+        let picking = (own?.surface.authoredStruct?.pickingSteps ?? []).union(ownInPlace.intersection(reaching))
+            .subtracting(asking)
         let source = try systemSource(system, host: host.name, declaration: host, sites: sites, queries: queries, calls: calls,
-                                      inPlace: inPlace)
-            + linkedModelSource(system, host: host, own: own, inPlace: inPlace)
+                                      inPlace: inPlace, picking: picking)
+            + linkedModelSource(system, host: host, own: own, inPlace: inPlace, picking: picking)
             + linkedHolderSource(system, host: host, own: own)
             + mostOutputsSource(system, host: host)
         guard let own else { return try nativeDeclarations(source) }
@@ -106,8 +112,8 @@ extension SwiftBackend {
     }
 
     private static func systemSource(_ system: WiredSystemSyntax.System, host: TokenSyntax, declaration: StructDeclSyntax,
-                                     sites: [String: String],
-                                     queries: SystemQueries, calls: [String: Set<String>], inPlace: Set<String>) throws -> String {
+                                     sites: [String: String], queries: SystemQueries, calls: [String: Set<String>],
+                                     inPlace: Set<String>, picking: Set<String>) throws -> String {
         let typeName = host.text
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
@@ -547,8 +553,6 @@ extension SwiftBackend {
         }
 
         let ownAction = system.own == nil ? "Never" : "OwnAction"
-        let direct = directRunSource(system, boxes: boxes, ownAction: ownAction, inPlace: inPlace, linked: linkedHandles,
-                                     copies: copies, wired: !wires.isEmpty)
         // A tuple of values is not `Equatable`: each case compares its values. An `Output` with no case gets Swift's.
         let outputEquality = outputCases.isEmpty ? "" : "public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {\n"
             + outputEquals.joined(separator: "\n") + "\nreturn false\n}"
@@ -765,7 +769,6 @@ extension SwiftBackend {
                 [\(stores.joined(separator: ",\n"))]
             }
 
-            \(direct)
             \(system.holdsOnlyOwned ? """
                 // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
                 @_documentation(visibility: internal)
@@ -937,53 +940,6 @@ extension SwiftBackend {
 }
 
 extension SwiftBackend {
-    /// How a running model with only `@Owned` members runs without the system machine (`SystemSpecification._direct`):
-    /// its own actions and its members' process turns are the author's methods, called on the author's struct the run
-    /// holds. A member turn goes through the member's property, whose accessor hands the turn's outputs to the model's
-    /// `@Outputs` method inside the same step. Only a step that runs in place qualifies: each refusal comes before the
-    /// step's first write, so a refused step leaves the struct as it was. Empty for a model with a `@Linked` member, a
-    /// dictionary of copies or a wire: those run on the system machine.
-    static func directRunSource(_ system: WiredSystemSyntax.System, boxes: [(handle: String, machine: String)], ownAction: String,
-                                inPlace: Set<String>, linked: Set<String>, copies: Set<String>, wired: Bool) -> String {
-        guard !wired, linked.isEmpty, copies.isEmpty, system.own?.hasProcess != true, !system.members.isEmpty else { return "" }
-        func name(_ identifier: String) -> String { "`" + identifier + "`" }
-        let ownRole = WiredSystemSyntax.ownRole
-        let own = system.passthroughs.filter { $0.memberHandle == ownRole }.map { passthrough in
-            "case .\(name(WiredSystemSyntax.inputCaseName(passthrough.publicName)))(let _own): return _own"
-        }
-        let actions = system.own?.actions ?? []
-        // A model none of whose own actions runs in place takes every input on the system machine.
-        guard actions.contains(where: inPlace.contains) else { return "" }
-        let performs = actions.filter(inPlace.contains).map { action in
-            "case .\(name(action)): try perform(_action, on: &_model)\nreturn true"
-        } + (actions.allSatisfy(inPlace.contains) ? [] : ["default: return false"])
-        let turns = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
-            "case \(position): return try \(member.machine)._authoredTurn(_number, on: &_model.\(name(member.handle)))"
-        }
-        return """
-            @_documentation(visibility: internal)
-            public static let _direct: SwiftTLA.DirectRun<Self>? = SwiftTLA.DirectRun(
-                ownAction: { _action in
-                    switch _action {
-                    \((own + ["default: return nil"]).joined(separator: "\n"))
-                    }
-                },
-                perform: { (_action: \(ownAction), _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    switch _action {
-                    \(performs.joined(separator: "\n"))
-                    }
-                },
-                turn: { (_box: SwiftTLA.TLAValue.IntegerLiteralType, _number: SwiftTLA.TLAValue.IntegerLiteralType, _model: inout Model)
-                    throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                    switch _box {
-                    \((turns + ["default: return nil"]).joined(separator: "\n"))
-                    }
-                })
-            """
-    }
-}
-
-extension SwiftBackend {
     /// The cases of the in-place step of a holder of `@Owned` members: the author's own method, called on the author's
     /// struct, with no machine around it. `take` cases switch on a turn's member box (`_place.box`) and return the
     /// member's answer: true when the turn ran, false when the member is not there or `#when` refused before any write.
@@ -992,8 +948,11 @@ extension SwiftBackend {
     /// in place (`inPlace`: every refusal comes before its first write). A turn or input with no case is not in place yet
     /// and takes the slow path (`_OwnedHolding`). One function for every holder, so that owned and linked members
     /// write the same call.
+    ///
+    /// An own action that makes a choice (`picking`) runs in place through `_pickInPlace`, which tries the next value
+    /// when a run is refused.
     static func inPlaceStepSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, own compiled: MacroCompilation?,
-                                  inPlace: Set<String>) -> (take: [String], apply: [String]) {
+                                  inPlace: Set<String>, picking: Set<String> = []) -> (take: [String], apply: [String]) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         let specification = systemSpecificationName
         // Box 0 is the model's own part when it has one. A turn of its process runs in place on the whole struct, where
@@ -1019,10 +978,13 @@ extension SwiftBackend {
                     return _ran
                 """, at: 0)
         }
-        let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
+        let apply = (system.own?.actions ?? []).filter { inPlace.contains($0) || picking.contains($0) }.map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))
+            let perform = "try \(specification).perform(_own, on: &self)"
+            let take = inPlace.contains(action) ? perform
+                : "try SwiftTLA._pickInPlace({ \(perform) })"
             return "if case .\(input)(let _own) = _input {\nguard OwnMachine._admits(_own, on: self) else { return false }\n"
-                + "try \(specification).perform(_own, on: &self)\nreturn true\n}"
+                + "\(take)\nreturn true\n}"
         }
         return (take, apply)
     }
@@ -1181,12 +1143,12 @@ extension SwiftBackend {
     /// for it, and through `_OwnedHolding` otherwise. A model of owned members sends on no link of its own: everything it
     /// says leaves by link 0, to its holder (`_OwnedHolding.sends`).
     static func linkedModelSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, own compiled: MacroCompilation?,
-                                  inPlace: Set<String>) -> String {
+                                  inPlace: Set<String>, picking: Set<String> = []) -> String {
         guard system.holdsOnlyOwned else { return "" }
         let holding = "SwiftTLA._OwnedHolding<\(systemSpecificationName)>"
         // A member that takes its own turns through the one model protocol lists them in each state (`_visitOwnedTurns`).
         let fixedMembers = system.members.map { " && !\($0.typeName).Machine._takesMemberTurns" }.joined()
-        let cases = inPlaceStepSource(system, host: host, own: compiled, inPlace: inPlace)
+        let cases = inPlaceStepSource(system, host: host, own: compiled, inPlace: inPlace, picking: picking)
         // An own action a caller awaits answers on the struct, in place.
         let answers = ownAnswers(system, host: host).map { "case \($0.pattern): _reply = try \($0.reply("self"))" }
         let counts = ownedSaidSource(system, host: host, own: compiled, unbounded: "\(holding).sends")

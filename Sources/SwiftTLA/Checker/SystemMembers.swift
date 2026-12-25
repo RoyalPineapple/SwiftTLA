@@ -66,7 +66,7 @@ public protocol SystemMemberMachine: StateMachine {
     mutating func _systemTakeInPlace(_ number: Int) throws -> Bool?
     /// Takes the turn `number` of the model's process on `model`, the author's struct that a running model holds, when
     /// the turn runs in place; its requests go to the holder's `@Outputs` method. True when it ran, false when the
-    /// process is not at the turn or the turn refuses, nil when the turn runs on a copy (`DirectRun`).
+    /// process is not at the turn or the turn refuses, nil when the turn runs on a copy (`_runOnModel`).
     @_documentation(visibility: internal)
     static func _authoredTurn(_ number: Int, on model: inout SystemModel) throws -> Bool?
     /// The turns of `model`, a model of the one model protocol that holds owned members, as it lists them in this state
@@ -88,10 +88,6 @@ public protocol SystemMemberMachine: StateMachine {
     /// Takes `turn`, one of `_memberTurns(of:)`, on `model` in place: whether it ran; nil when the model takes none.
     @_documentation(visibility: internal)
     static func _memberTake(_ turn: _MemberTurn, on model: inout SystemModel) -> Bool?
-    /// The machine with an empty value in place of each collection, while a running model's struct holds the
-    /// collections' buffers alone (`DirectRun`).
-    @_documentation(visibility: internal)
-    func _systemReleased() -> Self
     /// The author's struct at this state, for the claims of a system.
     @_documentation(visibility: internal)
     func _systemModel() throws -> SystemModel
@@ -196,8 +192,6 @@ extension SystemMemberMachine {
     public static func _memberTurns(of _: SystemModel) -> [_MemberTurn]? { nil }
 
     public static func _memberTake(_: _MemberTurn, on _: inout SystemModel) -> Bool? { nil }
-
-    public func _systemReleased() -> Self { self }
 
     /// The steps of one turn of the model's process: each of the machine's candidates that `isTurn` selects, taken
     /// where the process stands at that turn. A model with a process declares its inside steps with it.
@@ -308,9 +302,6 @@ public protocol SystemSpecification: Sendable {
     static func store(_ model: Model, into members: SystemModels) throws -> [SystemMemberState]
     /// What the model's own part said in a step, taken from the model, with the own part's mark.
     static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation])
-    /// How a running model takes its steps on its own struct, without the system machine; nil for a model that runs
-    /// on it (`DirectRun`).
-    static var _direct: DirectRun<Self>? { get }
     /// Takes the model's turn `number` on `model` in place, when the model is held by another: true when it ran, false
     /// when it cannot run here, nil when the turn runs on a copy (`SystemMemberMachine._authoredTurn`).
     static func _authoredTurn(_ number: Int, on model: inout Model) -> Bool?
@@ -331,7 +322,6 @@ extension SystemSpecification {
     public static func _mostSends(_: Action) -> [String: Int] { [:] }
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation]) { (0, []) }
-    public static var _direct: DirectRun<Self>? { nil }
     public static func _authoredTurn(_: Int, on _: inout Model) -> Bool? { nil }
     public static func _ownedTurns(of _: Model) -> [_OwnedTurn]? { nil }
     public static func _ownedTake(_: _OwnedTurn, on _: inout Model) -> Bool? { nil }
@@ -960,8 +950,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// Takes the member's inside step `number` in place (`SystemMemberMachine._systemTakeInPlace`). Nil for a member
     /// whose step does not run in place, such as a dictionary of copies.
     let takeInPlace: @Sendable (inout SystemMemberState, Int) throws -> Bool?
-    /// The member without its collections' buffers (`SystemMemberMachine._systemReleased`). Unchanged for copies.
-    let released: @Sendable (SystemMemberState) throws -> SystemMemberState
     /// The system's actions for the member's actions that may be inside steps. None for a member without inside steps.
     let candidates: @Sendable (SystemMemberState) throws -> [Spec.Action]
     /// The call of the system's action that is an inside step of the member: the member's call under its role.
@@ -1151,7 +1139,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
         }
         takeInPlace = { _, _ in nil }
-        released = { $0 }
         inside = { state, number in
             let count = Machine._systemInsideStepCount
             guard count > 0, number > 0 else { return [] }
@@ -1354,7 +1341,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         takeInPlace = { state, number in
             try state.withMachine(as: Machine.self) { try $0._systemTakeInPlace(number) }
         }
-        released = { state in SystemMemberState(try state.machine(as: Machine.self)._systemReleased()) }
         inside = { state, number in
             try state.machine(as: Machine.self)._systemInsideSteps(number).map { step in
                 (action: action(step.action),

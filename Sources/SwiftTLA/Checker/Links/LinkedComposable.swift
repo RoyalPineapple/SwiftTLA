@@ -664,38 +664,51 @@ extension LinkedMember {
             let model = value(stored)
             return model._turnList.map { turn in
                 LinkedTurn(name: Model._linkedName(turn), sends: Model._sends(turn), holdsActions: Model._holdsActions(turn)) {
-                    var model = model
-                    guard let sent = stepping(&model, { $0._take(turn) }) else { return nil }
-                    let taken = taken(&model, most: Model._sends(turn))
-                    return (taken.value, taken.said + sent)
+                    everyPick { () -> LinkedMember.Outcome? in
+                        var model = model
+                        let (sent, failure) = _firstFailedAssert { stepping(&model, { $0._take(turn) }) }
+                        if let failure { return .failed(failure) }
+                        guard let sent else { return nil }
+                        let taken = taken(&model, most: Model._sends(turn))
+                        return .took((taken.value, taken.said + sent))
+                    }
                 }
             }
         }
         apply = { stored, message in
-            var model = value(stored)
-            if let links = ownedLinks(message) {
-                guard let sent = links.deliver(&model, message) else { return nil }
-                // The holder's own outputs, said by its `@Outputs(of:)` method for the owned member, are counted
-                // when they are made.
-                let taken = taken(&model, most: LinkSlots(Array(repeating: .max, count: ports.count)))
-                return (taken.value, taken.said + sent.map { (Self.box(of: $0), $0) })
+            let start = value(stored)
+            // One step of the message on a copy of the value: nil when it is refused.
+            func step(_ model: inout Model) -> LinkedMember.Taken? {
+                if let links = ownedLinks(message) {
+                    guard let sent = links.deliver(&model, message) else { return nil }
+                    // The holder's own outputs, said by its `@Outputs(of:)` method for the owned member, are counted
+                    // when they are made.
+                    let taken = taken(&model, most: LinkSlots(Array(repeating: .max, count: ports.count)))
+                    return (taken.value, taken.said + sent.map { (Self.box(of: $0), $0) })
+                }
+                let input = input(message)
+                guard let request = message.base as? LinkedRequest else {
+                    guard let sent = stepping(&model, { $0._apply(input) }) else { return nil }
+                    let taken = taken(&model, most: Model._sends(input))
+                    return (taken.value, taken.said + sent)
+                }
+                // The answer leaves by the outbox, to the caller, after what the step said.
+                var reply: TransitionEffectObservation?
+                guard let sent = stepping(&model, {
+                    reply = $0._answer(input)
+                    return reply != nil
+                }), let reply else { return nil }
+                let answered = taken(&model, most: sends(message), answering: LinkedMessage(to: request.caller,
+                    LinkedAnswer(route: request.route, address: request.address, reply: reply, copy: request.copy,
+                                 retired: request.retired)))
+                return (answered.value, answered.said + sent)
             }
-            let input = input(message)
-            guard let request = message.base as? LinkedRequest else {
-                guard let sent = stepping(&model, { $0._apply(input) }) else { return nil }
-                let taken = taken(&model, most: Model._sends(input))
-                return (taken.value, taken.said + sent)
+            return everyPick { () -> LinkedMember.Outcome? in
+                var model = start
+                let (took, failure) = _firstFailedAssert { step(&model) }
+                if let failure { return .failed(failure) }
+                return took.map { .took($0) }
             }
-            // The answer leaves by the outbox, to the caller, after what the step said.
-            var reply: TransitionEffectObservation?
-            guard let sent = stepping(&model, {
-                reply = $0._answer(input)
-                return reply != nil
-            }), let reply else { return nil }
-            let answered = taken(&model, most: sends(message), answering: LinkedMessage(to: request.caller,
-                LinkedAnswer(route: request.route, address: request.address, reply: reply, copy: request.copy,
-                             retired: request.retired)))
-            return (answered.value, answered.said + sent)
         }
         sendsOfInput = sends
         formal = { value($0)._linkedFormal }

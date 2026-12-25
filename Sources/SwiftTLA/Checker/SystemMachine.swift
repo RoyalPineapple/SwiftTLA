@@ -212,7 +212,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// Takes the inside step `number` in place when it is a member's turn that runs in place
-    /// (`SystemMemberMachine._systemTakeInPlace`): true when it ran, false when it cannot run here, nil when the step
+    /// (`SystemMemberMachine._systemTakeInPlace`): true when it moved, false when it cannot run here or it stuttered
+    /// (changed nothing and said nothing: no step), nil when the step
     /// runs on a copy. Such a turn makes no request, so the system routes nothing after it and its queues stay as they
     /// are.
     mutating func takeInPlace(_ number: Int) throws -> Bool? {
@@ -349,13 +350,27 @@ extension SystemMachine: LiveMachine {
 
     public static var _liveLinkedRunners: [Set<Int>] { _systemLinkedRunners }
 
+    /// Only an action a passed-through input names is sent from outside; a member's turn is a step inside.
+    public static func _isInput(_ action: Action) -> Bool { (try? _systemFormalCall(for: action)) != nil }
+
+    public static func _notAnInput(_: Action) -> any Error { LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
+
     public func _liveInputOutcomes(_ action: Action) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         try turnOutcomes(action, inputOnly: true)
     }
 
     /// Replay may select a scheduled turn by its action. Applications can only send a declared input.
+    ///
+    /// Every outcome is worked out, in the check's order, even in an application's run: a wire refuses a run only after
+    /// the author's step, so a pick made inside the step could land on a run the wire then refuses. The caller picks
+    /// among the outcomes.
     func turnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool = true) throws
+        -> [(machine: Self, requests: [TransitionEffectObservation])] {
+        try withoutPicking { try allTurnOutcomes(action, inputOnly: inputOnly, quiet: quiet) }
+    }
+
+    private func allTurnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
         // The app's input, as sent: its arguments need not be in any domain a check lists, such as an id the app made.
@@ -381,9 +396,10 @@ extension SystemMachine: LiveMachine {
         try takeInPlace(number)
     }
 
+    /// Every outcome, as `turnOutcomes` works them out; the run picks among them.
     public func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
-        return try insideStep(number, checking: &context).map { (machine: $0.machine, requests: $0.outputs) }
+        return try withoutPicking { try insideStep(number, checking: &context) }.map { (machine: $0.machine, requests: $0.outputs) }
     }
 
     public static func _liveOutput(_ request: TransitionEffectObservation) throws -> Spec.Output {

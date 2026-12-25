@@ -14,11 +14,24 @@ extension Gate {
         /// `model` could not be read for that reason alone. Only the shape of its steps is used: `inPlaceSteps` and
         /// `stillSteps`. The module gate, which sees every file, checks the real model.
         package var shapeModel: Model?
+        /// `shapeModel` is a whole read, with no placeholder: an own part's view (`forOwnPart`). Its writes are exact.
+        package var shapeIsWhole = false
 
         /// A method without a resolved body must keep the machine's rollback copy.
         /// If a method is reached in several contexts, all of them must be safe.
         package var inPlaceSteps: Set<String> {
             if let ownPartSteps { return ownPartSteps.inPlace }
+            return stepsInPlace(picking: false)
+        }
+
+        /// Methods that make a choice (`#oneOf`) and otherwise run in place: every choice and every refusal comes before
+        /// the first write. A running model takes one in place and, when a run is refused, tries the next value, since
+        /// the refused run wrote nothing (`_pickInPlace`).
+        package var pickingSteps: Set<String> { stepsInPlace(picking: true) }
+
+        /// The methods whose every action runs in place: with `picking`, those of them that make a choice; without, those
+        /// that make none.
+        private func stepsInPlace(picking: Bool) -> Set<String> {
             guard let model = model ?? shapeModel else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             // A model with outputs starts each step by emptying the step's requests. That slot is the machine's, not
@@ -54,11 +67,13 @@ extension Gate {
                 return true
             }
             return Set(methods.compactMap { name, actions in
-                actions.allSatisfy { action in
-                    var written = false
-                    let body = authored(action.body)
-                    return StmtReader.canRunInPlace(body, strict: self.model == nil) && asksBeforeWriting(body, &written)
-                } ? name : nil
+                actions.contains { StmtReader.picks($0.body) } == picking
+                    && actions.allSatisfy { action in
+                        var written = false
+                        let body = authored(action.body)
+                        return StmtReader.canRunInPlace(body, allowingPicks: picking, strict: self.model == nil)
+                            && asksBeforeWriting(body, &written)
+                    } ? name : nil
             })
         }
 
@@ -93,6 +108,45 @@ extension Gate {
         /// with their member calls: a step that calls a member runs in place on the whole struct, as the whole model's
         /// reading says (`forOwnPart`).
         package var ownPartSteps: (inPlace: Set<String>, still: Set<String>)?
+        /// For each method that sends nothing and writes only the author's own stored fields and its outputs, the names of
+        /// the fields it may write. A turn of one that leaves its process where it stood is a stutter exactly when those
+        /// fields keep their values and it said nothing, so a run that takes it in place compares them and counts what it
+        /// said (`stillSteps` need no comparison).
+        package var writtenFields: [String: Set<String>] {
+            guard let model = model ?? (shapeIsWhole ? shapeModel : nil) else { return [:] }
+            let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
+            let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
+            func writes(_ body: [Stmt]) -> Set<FieldID>? {
+                var fields: Set<FieldID> = []
+                for statement in body {
+                    switch statement {
+                    case .assign(let field, _, _): fields.insert(field)
+                    case .send: return nil
+                    case .branch(_, let then, let otherwise, _):
+                        guard let one = writes(then), let other = writes(otherwise) else { return nil }
+                        fields.formUnion(one.union(other))
+                    case .when, .assertion, .local, .pick, .request: break
+                    }
+                }
+                return fields
+            }
+            func authored(_ body: [Stmt]) -> [Stmt] {
+                guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
+                return Array(body.dropFirst())
+            }
+            return methods.reduce(into: [:]) { written, method in
+                var names: Set<String> = []
+                for action in method.value {
+                    guard let fields = writes(authored(action.body)) else { return }
+                    for field in fields where model.fields[field.index].storage != .position
+                        && model.fields[field.index].storage != .effects {
+                        guard model.fields[field.index].storage == .state else { return }
+                        names.insert(model.fields[field.index].name.unescapedSwift)
+                    }
+                }
+                written[method.key] = names
+            }
+        }
 
         /// Authored member ordinal to checked claim index, including any preceding member claims.
         package let claimIndices: [Int: Int]
@@ -107,7 +161,6 @@ extension Gate {
         package let implicitSteps: [String: FunctionDeclSyntax]
         /// The steps written for service calls, as the machine runs them: they ask the app's gateway on an actor.
         package var serviceSteps: [String: FunctionDeclSyntax] = [:]
-        package let assertionMethods: [FunctionDeclSyntax]
         package let linkedCalls: [String: LinkedAwaitSyntax]
         package let diagnostics: [SwiftDiagnostics.Diagnostic]
         /// Why the body could not be resolved in isolation. The module reader has all the
@@ -124,7 +177,7 @@ extension Gate {
             guard header?.processes.isEmpty == false else { return nil }
             var own = Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], processes: processes, receivers: receivers,
                 procedureNames: procedureNames,
-                stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
+                stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
             own.serviceSteps = serviceSteps
             // The whole model is often not read alone (its members' types are in other files), so the view's reading
@@ -143,6 +196,8 @@ extension Gate {
             }
             own.ownPartSteps = (inPlaceSteps.union(reading.inPlaceSteps),
                                 stillSteps.union(reading.stillSteps.subtracting(blanked)))
+            own.shapeModel = reading.model ?? reading.shapeModel
+            own.shapeIsWhole = reading.model != nil
             return own
         }
     }
@@ -163,13 +218,13 @@ extension Gate {
         do { header = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
             return .init(header: nil, model: nil, claimIndices: [:], processes: [],
-                receivers: [:], procedureNames: [], stepResults: [:], implicitSteps: [:], assertionMethods: [], linkedCalls: [:],
+                receivers: [:], procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:],
                 diagnostics: [issue], unresolved: [])
         }
         let (issues, _, receivers) = authoring(in: declaration, nestedInModel: nestedInModel)
         guard issues.isEmpty else {
             return .init(header: header, model: nil, claimIndices: [:], processes: [],
-                receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], assertionMethods: [], linkedCalls: [:],
+                receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:],
                 diagnostics: issues, unresolved: [])
         }
         let source = declaration.detached
@@ -187,7 +242,7 @@ extension Gate {
         var checked = DeclarationResult(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
             processes: reader.resolvedProcesses, receivers: receivers, procedureNames: reader.procedureNames,
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
-            assertionMethods: reader.assertionMethods, linkedCalls: reader.linkedCalls,
+            linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, undeclared: definite)
         checked.serviceSteps = reader.serviceSteps
         // A name only another file declares stops the read here, though the steps' shape is plain. Read that shape.

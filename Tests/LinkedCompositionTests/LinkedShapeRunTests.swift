@@ -164,7 +164,8 @@ struct LinkedShapeRunTests {
                 if let popped { queues[popped].removeFirst() }
                 for (box, message) in put { queues[box].append(message) }
                 var refused: [Int] = []
-                for (_, to) in shape.composition.successors(of: state, refused: &refused)
+                var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
+                for (_, to) in shape.composition.successors(of: state, refused: &refused, failed: &failed)
                 where to.queues == queues
                     && to.values.indices.allSatisfy({ $0 == member || to.values[$0] == state.values[$0] }) {
                     next.insert(to)

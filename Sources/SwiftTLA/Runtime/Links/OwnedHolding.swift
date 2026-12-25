@@ -80,7 +80,8 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
         // move there either. An input that changes nothing was still taken.
         if turn { found.removeAll { $0.1.isEmpty && $0.0.snapshot == machine.snapshot } }
         guard !found.isEmpty else { return nil }
-        let (after, requests) = found[_heldPick(below: found.count)]
+        guard let pick = _heldPick(below: found.count) else { return nil }
+        let (after, requests) = found[pick]
         guard let next = try? after._systemModel(), let said = try? requests.map(Spec.output) else { return nil }
         model = next
         return said
@@ -318,6 +319,15 @@ public func _saidLargest(_ counts: Int...) -> Int { counts.max() ?? 0 }
 public func _saidTimes(_ left: Int, _ right: Int) -> Int {
     let (product, overflow) = left.multipliedReportingOverflow(by: right)
     return overflow ? _unboundedSaid : Swift.min(product, _unboundedSaid)
+}
+
+/// A system member's machine that takes its turns on the author's struct (`SwiftEmitter.heldSource`): the own part's
+/// machine of a model with owned members takes its process's turns through it.
+@_documentation(visibility: internal)
+public protocol _HeldMachine: _HeldFields {
+    /// Takes inside step `turn` on `model` in place. False, with `model` unchanged, when the step is not enabled or a
+    /// `#when` refuses.
+    static func _heldTake(_ turn: Int, on model: inout HeldModel) -> Bool
 }
 
 /// Takes the turn `turn` of the own part's machine `Own` on `model` through that machine, loaded from the struct and

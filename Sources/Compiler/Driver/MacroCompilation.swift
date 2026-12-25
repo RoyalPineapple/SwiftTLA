@@ -3,6 +3,7 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
+import struct SwiftTLACheckedModel.SourceSpan
 
 /// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
 /// storage choices, the registered header and the diagnostic locations.
@@ -36,6 +37,8 @@ package struct GeneratedSurface: Sendable {
     package var isParameterlessRefinementTarget = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
+    /// The source location of each process assertion's call, its opening parenthesis, as the model's `assert` reports it.
+    package var assertionLocations: [SourceSpan: String] = [:]
     /// The Swift method of each action or process turn.
     package var actionLocations: [String: String] = [:]
     /// The authored location of each invariant, keyed by the source property name.
@@ -82,6 +85,9 @@ package struct GeneratedSurface: Sendable {
         /// Actions and turns that can refuse only before their first write and never make a choice.
         /// A run to completion can take them on the state it holds, in place.
         package var inPlaceSteps: Set<String> = []
+        /// Actions that make a choice and otherwise run in place (`Gate.DeclarationResult.pickingSteps`): a running
+        /// model takes one in place, trying the next value when a run is refused.
+        package var pickingSteps: Set<String> = []
         /// Methods that make no request: they call no `outputs`, directly or through the struct's other methods, and the
         /// struct holds no member. A model holding this one takes such a turn of its process in place, since nothing it
         /// routes can refuse the step after the method writes.
@@ -89,6 +95,9 @@ package struct GeneratedSurface: Sendable {
         /// Methods that change no field and say nothing (`Gate.DeclarationResult.stillSteps`): a turn of one that leaves
         /// its process where it stood is no step.
         package var stillSteps: Set<String> = []
+        /// For each method that says nothing and writes only stored fields, the fields it may write
+        /// (`Gate.DeclarationResult.writtenFields`), by name.
+        package var writtenFields: [String: Set<String>] = [:]
 
         /// The empty value, `[]` or `[:]`, of each stored state property declared with an array, set or dictionary type,
         /// by name. A run to completion leaves it in the machine's own state while the author's struct it holds changes
@@ -731,9 +740,7 @@ package enum SwiftBackend {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
             if emitter.heldStored() != nil {
-                let runs = !compilation.api.actions.isEmpty && header?.awaitsServices != true
-                conformance += runs ? ", SwiftTLA._HeldRunning" : ", SwiftTLA._HeldMachine"
-                conformance += ", SwiftTLA._HeldFields"
+                conformance += ", SwiftTLA._HeldMachine"
             }
         }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {

@@ -1,133 +1,209 @@
-/// What a running model is to the one runtime: the author's struct, which takes its own steps in place.
+/// The run loop of the one runtime: a running model is the author's struct, driven through the one model protocol
+/// (`_LinkedModel`), whose `_take` and `_apply` call the author's own methods in place. A model with `@Owned` members is
+/// the same kind of thing as one without: its turns include each member's turns, taken through the member's property,
+/// whose accessor hands what the member said to the holder's `@Outputs(of:)` method in the same step.
 ///
-/// The compiler generates every requirement on the model's `Machine` from the model's own declaration. A model with
-/// `@Owned` members is the same kind of thing as one without: its turns include each member's turns, taken through the
-/// member's property, whose accessor hands what the member said to the holder's `@Outputs(of:)` method in the same
-/// step. What a step said waits in the struct's outbox (`_SaysOutputs`) until the runtime takes it.
+/// A machine (the generated one of a model, or the `SystemMachine` of a holder) hands the run its struct and stores the
+/// struct back when someone needs the machine: a handler gets the state after the step that said something, and the
+/// run leaves the state after its last step. The loop takes the input, if any, as one step, then the turns round robin,
+/// as `SystemScheduling` orders them, until none can run. Each step that said something delivers it with the machine
+/// at the state after that step.
 ///
-/// Every requirement names runtime types only. The checker reaches a model through these same entries: it copies the
-/// struct and calls `_heldTake` once for each choice a `#oneOf` can make (`forEachSuccessor`), so the machine it
-/// checks is the machine that runs. A running app's `#oneOf` picks at random (`ChoicePicker`), set once for the run.
+/// False, with `machine` unchanged and nothing delivered, when the model does not run this way: its struct is not a
+/// `_LinkedModel` whose inputs are the machine's actions and whose sayings are the machine's outputs (a model with
+/// links says on them too), or the input is refused before any step. The caller then runs it the other way, which
+/// explains the refusal.
 @_documentation(visibility: internal)
-public protocol _HeldMachine {
-    /// The author's struct.
-    associatedtype HeldModel
-    /// One input: an `@Action` with its arguments.
-    associatedtype Action
-
-    /// Every inside step the model can ever take, numbered from 1, in the order the runtime tries them.
-    static var _heldTurns: [Int] { get }
-
-    /// Takes inside step `turn` on `model` in place. False, with `model` unchanged, when the step is not enabled or a
-    /// `#when` refuses.
-    static func _heldTake(_ turn: Int, on model: inout HeldModel) -> Bool
-
-    /// Takes `input` on `model` in place, as `_heldTake` takes a turn.
-    static func _heldApply(_ input: Action, on model: inout HeldModel) -> Bool
-
-    /// True when no inside step is enabled at any depth: the model is idle and may take an input.
-    static func _heldIsQuiet(_ model: HeldModel) -> Bool
-}
-
-/// The runtime's side of a model that runs on its own struct: loading the struct from the machine and storing it back,
-/// and taking what each step said.
-@_documentation(visibility: internal)
-public protocol _HeldRunning: _HeldMachine, LiveMachine {
-    /// The author's struct at the machine's state.
-    func _heldLoaded() throws -> HeldModel
-    /// The machine at the state `model` holds.
-    static func _heldMachine(_ model: HeldModel) -> Self
-    /// What `model` said since it was last asked, in order, leaving its outbox empty.
-    static func _heldTakeOutputs(_ model: inout HeldModel) -> [Output]
-    /// Whether `model` said something since its outputs were last taken.
-    static func _heldSaid(_ model: HeldModel) -> Bool
-    /// Whether this machine and `other` are at the same state.
-    func _heldSame(as other: Self) -> Bool
-}
-
-/// The run loop on the author's struct: the input, if any, as one step in place, then the inside steps round robin, as
-/// `SystemScheduling` orders them, until none can run. Each step that said something delivers it with the machine at
-/// the state after that step. False, with `machine` unchanged and nothing delivered, when the input does not run in
-/// place: the caller then runs it the other way, which explains a refusal.
-@_documentation(visibility: internal)
-public func _runHeld<Machine: _HeldRunning>(
-    _ machine: inout Machine, input: Machine.Action?, everyStep: Bool = false, committed: inout Int,
-    deliver: ([Machine.Output], Machine) throws -> Void
+public func _runOnModel<Machine: LiveMachine, Author>(
+    _ machine: inout Machine, input: Machine.Action?, everyStep: Bool = false, guarded: Bool = true, committed: inout Int,
+    loaded: consuming Author, store: (Author) throws -> Machine, deliver: ([Machine.Output], Machine) throws -> Void
 ) throws -> Bool {
-    // A run of the app answers a service call only from its gateway: without one it stops before any step, rather than
-    // wait for a reply that cannot come.
-    if Machine.self is any ServiceMachine.Type, ServiceCalls.current == nil, ChoicePicker.current != nil {
-        throw ServiceWithoutGateway(call: "\(Machine.HeldModel.self)")
+    // The caller may have taken the struct's collections out of `machine`, so that the run's struct holds their buffers
+    // alone and a step changes them where they are, with no copy. So every way out stores the struct back.
+    guard Author.self is any _LinkedModel.Type else {
+        machine = try store(loaded)
+        return false
     }
-    var model = try machine._heldLoaded()
-    if let input {
-        guard Machine._heldApply(input, on: &model) else { return false }
-        committed += 1
+    let model = loaded as! any _LinkedModel
+    func opened<Model: _LinkedModel>(_ model: consuming Model) throws -> Bool {
+        guard Model._Input.self == Machine.Action.self, Model._Said.self == Machine.Output.self else {
+            machine = try store(model as! Author)
+            return false
+        }
+        var run = _ModelRun<Model, Machine>(model: model)
+        // A run of the app answers a service call only from its gateway: without one it stops before any step, rather
+        // than wait for a reply that cannot come.
+        if Machine.self is any ServiceMachine.Type, ServiceCalls.current == nil, ChoicePicker.current != nil {
+            machine = try store(run.model as! Author)
+            throw ServiceWithoutGateway(call: "\(Author.self)")
+        }
+        do {
+            return try run.run(&machine, input: input.map { $0 as! Model._Input }, everyStep: everyStep, guarded: guarded,
+                               committed: &committed, store: { try store($0 as! Author) }, deliver: deliver)
+        } catch {
+            if !run.stored { machine = try store(run.model as! Author) }
+            throw error
+        }
     }
-    let turns = Machine._heldTurns
-    // The machine after a step holds what that step said, as the check's state after it does, so it is made before
-    // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
-    // The machine left at the end is the state after the last step, with what that step said, as the check's is.
-    var last: Machine?
-    func publish() throws -> Bool {
-        let said = Machine._heldSaid(model)
-        let after = said || everyStep ? Machine._heldMachine(model) : nil
-        last = said ? after : nil
-        let outputs = Machine._heldTakeOutputs(&model)
-        if let after { try deliver(outputs, after) }
-        return !outputs.isEmpty
-    }
-    if input != nil { _ = try publish() }
-    var order = SystemScheduling.firstOrder(count: turns.count)
-    var taken = 0
-    // A turn that changes nothing and says nothing is no step: the checker sees it as stuttering. The struct cannot
-    // tell what a step changed without a copy, so the run looks only when steps keep saying nothing: once a whole
-    // round of them leaves the state as it was, it stops there. Steps that change the state and change it back stop
-    // there too: the app may do less than the check allows.
-    var silent: (since: Machine, steps: Int)?
-    // A turn that read a service's reply has heard from outside, so it is a step even when it changes nothing, and
-    // taking it uses the reply up: its process asks again (`MachineRun.moves`).
-    let services = ServiceCalls.current
-    func turn(_ position: Int) -> Bool {
-        guard let services else { return Machine._heldTake(turns[position - 1], on: &model) }
-        services.reading(position)
-        let read = services.answersRead
-        guard Machine._heldTake(turns[position - 1], on: &model) || services.answersRead > read else { return false }
-        services.taken(position)
+    return try opened(model)
+}
+
+/// One run on a model's struct (`_runOnModel`).
+struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
+    var model: Model
+    /// Whether the run has left `machine` at a state of its own; until then whoever ran it stores the struct there.
+    var stored = false
+
+    /// Whether no turn of the model can move now: each is tried on a copy. A turn that writes a collection answers that
+    /// it ran without comparing (`memberInPlaceTurn`), so a turn that ran is a move only when it read a reply, said
+    /// something or the stored state differs.
+    func isQuiet(_ turns: [Model._Turn], store: (Model) throws -> Machine) throws -> Bool {
+        // A turn tried on a copy reads a reply under no turn's number, so taking another turn never uses it up.
+        let services = ServiceCalls.current
+        services?.reading(0)
+        var here: Machine.Snapshot?
+        for turn in turns {
+            let read = services?.answersRead
+            var copy = model
+            guard copy._take(turn) else { continue }
+            if !copy._said.isEmpty || services?.answersRead != read { return false }
+            let now = try here ?? store(model).snapshot
+            here = now
+            if try store(copy).snapshot != now { return false }
+        }
         return true
     }
-    running: while true {
-        // At the budget the run stops before taking another step, so the steps it took stand and no more.
-        // Only an app's run comes here (it has a picker), and every app run stops at the step guard.
-        if !SystemScheduling.continuesRun(taken: taken, guarded: true) {
-            if Machine._heldIsQuiet(model) { break }
-            machine = last ?? Machine._heldMachine(model)
-            throw MachineRunError.stillRunning(steps: taken)
+
+    mutating func run(_ machine: inout Machine, input: Model._Input?, everyStep: Bool, guarded: Bool, committed: inout Int,
+                      store: (Model) throws -> Machine, deliver: ([Machine.Output], Machine) throws -> Void) throws -> Bool {
+        var turns = model._turnList
+        var order = SystemScheduling.firstOrder(count: turns.count)
+        var taken = 0
+        // The machine after a step holds what that step said, as the check's state after it does, so it is made before
+        // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
+        // The machine left at the end is the state after the last step, with what that step said, as the check's is.
+        var last: Machine?
+        func publish() throws -> Bool {
+            let said = !model._said.isEmpty
+            let after = said || everyStep ? try store(model) : nil
+            last = said ? after : nil
+            let outputs = said ? model._said as! [Machine.Output] : []
+            model._said.removeAll(keepingCapacity: true)
+            if let after { try deliver(outputs, after) }
+            return said
         }
-        for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) where turn(position) {
-            order = SystemScheduling.afterRunning(position, in: order)
-            taken += 1
-            committed += 1
-            if try publish() {
-                silent = nil
-            } else if let round = silent, round.steps >= turns.count {
-                let now = Machine._heldMachine(model)
-                if now._heldSame(as: round.since) { break running }
-                silent = (now, 1)
-            } else {
-                silent = silent.map { ($0.since, $0.steps + 1) } ?? (Machine._heldMachine(model), 1)
+        // A run without a picker, as the checker runs its engine models, takes only steps with one outcome: a step that
+        // had several stops the run before it, with `ambiguousAction`.
+        let ambiguity = ChoicePicker.picking == nil ? Locked(false) : nil
+        func taking(_ step: (inout Model) -> Bool) throws -> Bool {
+            guard let ambiguity else { return step(&model) }
+            // Such a step leaves the struct as it was (`_heldPick`), so the run stops at the state before it.
+            let ran = _PickWithoutPicker.$ambiguous.withValue(ambiguity) { step(&model) }
+            if ambiguity.withLock({ $0 }) {
+                machine = try last ?? store(model)
+                stored = true
+                throw GeneratedMachineError.ambiguousAction
             }
-            continue running
+            return ran
         }
-        break
+        // A turn that changes nothing and says nothing is no step: the checker sees it as stuttering. Each turn says
+        // so itself: `_take` is false for it, in place (`_authoredTurn` compares what it wrote) and on a copy (which
+        // keeps only the outcomes that move). So `taken` counts steps, and at the guard the run stops only when a turn
+        // could still move.
+        // A turn that read a service's reply has heard from outside, so it is a step even when it changes nothing, and
+        // taking it uses the reply up: its process asks again (`MachineRun.moves`).
+        let services = ServiceCalls.current
+        func turn(_ position: Int) throws -> Bool {
+            guard let services else { return try taking { $0._take(turns[position - 1]) } }
+            services.reading(position)
+            let read = services.answersRead
+            guard try taking({ $0._take(turns[position - 1]) }) || services.answersRead > read else { return false }
+            services.taken(position)
+            return true
+        }
+        func runTurns() throws {
+            running: while true {
+                // At the budget the run stops before taking another step, so the steps it took stand and no more.
+                if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
+                    if try isQuiet(turns, store: store) { return }
+                    machine = try last ?? store(model)
+                    stored = true
+                    throw MachineRunError.stillRunning(steps: taken)
+                }
+                for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) where try turn(position) {
+                    order = SystemScheduling.afterRunning(position, in: order)
+                    taken += 1
+                    committed += 1
+                    _ = try publish()
+                    // A holder of copies has other turns once a copy comes or goes.
+                    let now = model._turnList
+                    if now.count != turns.count {
+                        turns = now
+                        order = SystemScheduling.firstOrder(count: turns.count)
+                    } else {
+                        turns = now
+                    }
+                    continue running
+                }
+                return
+            }
+        }
+        if let input {
+            // A model takes no input while a turn that holds back its actions can move (`_LinkedModel._holdsActions`,
+            // an owned member's): its turns run first, until none can, and the input after them, as the check allows.
+            if try !isQuiet(turns.filter(Model._holdsActions), store: store) { try runTurns() }
+            guard try taking({ $0._apply(input) }) else {
+                // Every refusal comes before the step's first write (a refusal after one is a compile error), so the
+                // struct is the state after the turns, which the check also reaches.
+                model._said.removeAll()
+                machine = try store(model)
+                stored = true
+                guard taken > 0 else { return false }
+                // The turns ran and the input still does not: the generic run, from there, says why.
+                try MachineRun.run(&machine, input: input as? Machine.Action, committed: &committed,
+                                   picking: ChoicePicker.picking, deliver: deliver)
+                return true
+            }
+            committed += 1
+            _ = try publish()
+        }
+        try runTurns()
+        machine = try last ?? store(model)
+        stored = true
+        return true
     }
-    machine = last ?? Machine._heldMachine(model)
-    return true
 }
 
-/// Which of `count` outcomes a step that runs on a machine takes: the run's random pick (`ChoicePicker`). A run without
-/// a picker never takes such a step on the author's struct (`MachineRun.run`), so the first is a stand-in.
+/// Whether a step with several outcomes was taken by a run without a picker (`_heldPick`), which must stop before it.
+enum _PickWithoutPicker {
+    @TaskLocal static var ambiguous: Locked<Bool>?
+}
+
+/// Whether the current run takes only steps with one outcome (`_PickWithoutPicker`).
+@usableFromInline var _tracksAmbiguousPicks: Bool { _PickWithoutPicker.ambiguous != nil }
+
+/// Records that a step with several outcomes was refused in a run that takes only steps with one.
+@usableFromInline func _noteAmbiguousPick() { _PickWithoutPicker.ambiguous?.withLock { $0 = true } }
+
+/// Which of `count` outcomes a step that runs on a machine takes. Inside a check's script (the composer's `everyPick`),
+/// a choice of the script, so the check sees every outcome; in an application's run, the run's random pick
+/// (`ChoicePicker`). In a run without a picker that takes only steps with one outcome (`_ModelRun`), nil for several:
+/// the step is not taken, and the run stops before it. Anywhere else a step with several outcomes stops the program: it
+/// never takes the first silently.
 @_documentation(visibility: internal)
-public func _heldPick(below count: Int) -> Int {
-    ChoicePicker.current?.index(below: count) ?? 0
+public func _heldPick(below count: Int) -> Int? {
+    if let script = ChoiceScript.current, let index = try? script.choose(among: count) { return index }
+    if let picker = ChoicePicker.picking { return picker.index(below: count) }
+    if count > 1, let ambiguous = _PickWithoutPicker.ambiguous {
+        ambiguous.withLock { $0 = true }
+        return nil
+    }
+    precondition(count == 1, "A step with several outcomes ran with neither an application's picker nor a check's script.")
+    return 0
+}
+
+/// Whether a turn that ran is a step (`SystemScheduling.isMove`): it changed the state or said something.
+@_documentation(visibility: internal)
+public func _isMove(changed: Bool, said: Bool) -> Bool {
+    SystemScheduling.isMove(changed: changed, said: said)
 }

@@ -124,4 +124,40 @@ struct SettleCheckTests {
         var host = try SlowHost.Machine.makeMachine()
         #expect(throws: Never.self) { try host.send(.poke) }
     }
+
+    @Test("A member turn that can only write back what it holds keeps its holder from no input")
+    func stutteringMemberLeavesHolderFree() throws {
+        let graph = try ReachabilityGraph(initialMachines: RePokeHost.Machine.initialMachines(), maximumStates: 64)
+        #expect(!graph.safetyViolations.isEmpty)
+        var machine = try RePokeHost.Machine.makeMachine()
+        try machine.send(.poke)
+        // The member settles at 3, so the second poke is taken, as the check allows.
+        try machine.send(.poke)
+    }
+
+    @Test("A member that keeps writing the same value into an array is quiet, so its holder takes each input")
+    func arrayStutterRests() throws {
+        let start = try ArrayStutterHost.Machine.makeMachine()
+        guard case .settles = try ArrayStutterHost.Machine._checkSettling(from: [start], maximumStates: 64)
+        else { Issue.record("ArrayStutterHost was not found to settle"); return }
+        // The turn runs in place and counts as a step until the guard, whose quiet test compares the state.
+        var machine = try ArrayStutterHost.Machine.makeMachine()
+        try machine.send(.poke)
+        try machine.send(.poke)
+        #expect(try machine._liveState.pokes == 2)
+        #expect(try machine._liveState.member.cells == [2])
+    }
+
+    @Test("A turn that writes back the values it found is no step, in place or on a copy, so the run ends")
+    func sameValueWrites() throws {
+        var counter = try CappedCounter.Machine.makeMachine()
+        try counter.send(.arm)
+        var host = try CappedHost.Machine.makeMachine()
+        try host.send(.poke)
+        var collector = try CollectorHost.Machine.makeMachine()
+        try collector.send(.poke)
+        guard case .settles = try CappedHost.Machine._checkSettling(from: [try CappedHost.Machine.makeMachine()],
+                                                                   maximumStates: 40_000)
+        else { Issue.record("CappedHost did not settle"); return }
+    }
 }

@@ -2,8 +2,8 @@ import SwiftTLA
 import SwiftTLACheckedModel
 
 extension SwiftEmitter {
-    /// The model's entries for the one runtime (`_HeldMachine`): each inside step and each input taken on the author's
-    /// struct. A turn that runs in place (`_authoredTurn`) is the author's method called on the struct; any other step
+    /// The model's entries for the one model protocol (`_LinkedModel`, which the macro writes from them): each inside
+    /// step and each input taken on the author's struct. A turn that runs in place (`_authoredTurn`) is the author's method called on the struct; any other step
     /// is taken on a machine stored from the struct, whose result is loaded back with what the step said in the
     /// struct's outbox.
     /// The fields outside State of the machine stored from the author's struct `_model`, or nil when the struct does not
@@ -93,19 +93,26 @@ extension SwiftEmitter {
     }
 
     /// The cases of `_heldApply` that call the author's action once on the struct, in place: actions whose every
-    /// refusal comes before their first write and that choose nothing (`inPlaceSteps`), ask no service and answer no
-    /// caller. Each returns true; a refusal is false (`_stepInPlace`). Any other input takes a step on a machine.
+    /// refusal comes before their first write (`inPlaceSteps`, and `pickingSteps` through `_pickInPlace`) and that ask
+    /// no service. Each returns true; a refusal is false (`_stepInPlace`). Any other input takes a step on a machine.
     func inPlaceInputs() -> [String] {
-        guard let inPlace = model.surface.authoredStruct?.inPlaceSteps, !inPlace.isEmpty,
-              model.authoredHeader?.awaitsServices != true else { return [] }
+        let inPlace = model.surface.authoredStruct?.inPlaceSteps ?? []
+        let picking = model.surface.authoredStruct?.pickingSteps ?? []
+        guard !inPlace.isEmpty || !picking.isEmpty, model.authoredHeader?.awaitsServices != true else { return [] }
         return model.api.actions.compactMap { action -> String? in
-            guard let method = authoredMethod(of: action.compiledAction), method.turn == nil, inPlace.contains(method.name),
-                  !returnsValue(method.name) else { return nil }
+            guard let method = authoredMethod(of: action.compiledAction), method.turn == nil,
+                  inPlace.contains(method.name) || picking.contains(method.name) else { return nil }
             let values = action.bindings.indices.map { "_\($0)" }
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
+            // An input's answer goes to no one here: a caller's reply is routed by the link, not by this step.
+            let invoke = "_model.`\(method.name)`(\(arguments.joined(separator: ", ")))"
+            let call = returnsValue(method.name) ? "_ = try SwiftTLA._authoredResult(\(invoke))" : "try SwiftTLA._authoredStep(\(invoke))"
+            // A step that makes a choice tries the next value when a run is refused (`_pickInPlace`).
+            let take = inPlace.contains(method.name) ? call
+                : "try SwiftTLA._pickInPlace({ \(call) })"
             let admits = values.isEmpty ? "" : "guard _admits(_input, on: _model) else { return false }\n"
-            var step = "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))"
+            var step = take
             // It asks before its first write (`inPlaceSteps`), so the struct it asks about holds the state it started in.
             if asksEnabledness(action.compiledAction) {
                 step = "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: Action, _start: \(model.typeName)) in "
@@ -133,7 +140,7 @@ extension SwiftEmitter {
         // A model with no inside steps or no inputs takes none: the slow path would never run.
         let take = turns == 0 ? "false" : """
             \(fast)
-            return _heldStep(&_model) { try $0._systemInsideSteps(_turn).map { ($0.member, $0.requests) } }
+            return _heldStep(&_model, moving: true) { try $0._systemInsideSteps(_turn).map { ($0.member, $0.requests) } }
             """
         // An `Action` with no case is never passed, and the body of a function taking one is empty.
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
@@ -165,41 +172,32 @@ extension SwiftEmitter {
         // The own part's machine does not hold the owned members, so the struct it loads has them at their start.
         let members = model.surface.ownedMembers.map { "_next.`\($0)` = _model.`\($0)`\n" }.joined()
         let keeps = (model.effectsType == nil ? "" : "_next._swiftTLAOutputs = _model._swiftTLAOutputs\n") + members
-        let outputs = model.effectsType == nil ? "[]" : """
-            {
-                defer { _model._swiftTLAOutputs._said.removeAll(keepingCapacity: true) }
-                return _model._swiftTLAOutputs._said
+        // The run loop drives the struct through the one model protocol (`_runOnModel`), a model that awaits a service
+        // too: its turns read their answers from the run's `ServiceCalls`. The struct a run loads asks the app's gateway
+        // for its requests answered in place, which the run carries too.
+        let loaded = model.authoredHeader?.servicesAnswerInPlace == true ? """
+            try { () throws -> \(type) in
+                var _model = try _systemModel()
+                if let _gateway = SwiftTLA._inPlaceGateway((any \(type).Services).self) { _model._swiftTLAConnect(_gateway) }
+                return _model
             }()
-            """
-        // The struct a run loads asks the app's gateway, which the run carries (`ServiceCalls`), directly.
-        let connects = model.authoredHeader?.servicesAnswerInPlace == true
-        let loaded = connects ? """
-            var _model = try _systemModel()
-            if let _gateway = SwiftTLA._inPlaceGateway((any \(type).Services).self) { _model._swiftTLAConnect(_gateway) }
-            return _model
             """ : "try _systemModel()"
-        let running = model.api.actions.isEmpty || model.authoredHeader?.awaitsServices == true ? "" : """
+        // While the run holds the struct, the machine keeps an empty value in place of each collection, so the struct holds
+        // their buffers alone and a step changes them where they are; the run stores the struct back on every way out.
+        let empties = model.api.variables.compactMap { field in
+            model.surface.authoredStruct?.emptyValues[field.argumentLabel].map { "_released.\(field.swiftIdentifier) = \($0)\n" }
+        }
+        let release = empties.isEmpty ? "" : "var _released = _loaded\n" + empties.joined() + "self = Self._heldMachine(_released)\n"
+        let running = model.api.actions.isEmpty ? "" : """
             @_documentation(visibility: internal)
-            public func _heldLoaded() throws -> \(type) {
-                \(loaded)
-            }
-            @_documentation(visibility: internal)
-            public static func _heldTakeOutputs(_ _model: inout \(type)) -> [Output] {
-                \(outputs)
-            }
-            @_documentation(visibility: internal)
-            public static func _heldSaid(_ _model: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                \(model.effectsType == nil ? "false" : "!_model._swiftTLAOutputs._said.isEmpty")
-            }
-            @_documentation(visibility: internal)
-            public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                _execution == _other._execution
-            }
-            @_documentation(visibility: internal)
-            public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+            public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                                 guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                                 committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                                 deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _loaded = \(loaded)
+                \(release)return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: { Self._heldMachine($0) },
+                                         deliver: _deliver)
             }
             """
         return """
@@ -219,18 +217,19 @@ extension SwiftEmitter {
             public static func _heldApply(_ _input: Action, on _model: inout \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 \(apply)
             }
-            @_documentation(visibility: internal)
-            public static func _heldIsQuiet(_ _model: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                let _machine = _heldMachine(_model)
-                for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false { return false }
-                return true
-            }
             private static func _heldStep(
                 _ _model: inout \(type),
+                moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
                 _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
             ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else { return false }
-                let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+                let _here = _heldMachine(_model)
+                // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+                guard let _found = try? _steps(_here) else { return false }
+                let _outcomes = !moving ? _found : _found.filter {
+                    SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+                }
+                guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else { return false }
+                let _step = _outcomes[_pick]
                 guard \(model.effectsType == nil && members.isEmpty ? "let" : "var") _next = try? _step.member._systemModel()
                 else { return false }
                 \(keeps)\(says)

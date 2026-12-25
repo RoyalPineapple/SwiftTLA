@@ -26,8 +26,6 @@ struct ModelReader {
     private(set) var implicitSteps: [String: FunctionDeclSyntax] = [:]
     /// The steps written for service calls, as the machine runs them.
     private(set) var serviceSteps: [String: FunctionDeclSyntax] = [:]
-    /// The steps that assert, as the machine asks them before it runs the author's (`Gate.assertionMethods`).
-    private(set) var assertionMethods: [FunctionDeclSyntax] = []
     private(set) var linkedCalls: [String: Gate.LinkedAwaitSyntax] = [:]
     /// Values for settings, by name, as Swift text.
     var values: [String: String] = [:]
@@ -65,7 +63,6 @@ struct ModelReader {
         stepResults = [:]
         implicitSteps = [:]
         serviceSteps = [:]
-        assertionMethods = []
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         // A refusal for the requests themselves comes from the model's header.
@@ -1478,11 +1475,6 @@ struct ModelReader {
                     }
                 }
                 resolvedProcesses.append(own)
-                if declarationOnly {
-                    assertionMethods += Gate.assertionMethods(
-                        shape.sites.map { ($0.step, $0.region ?? $0.step.body.map { Array($0.statements) } ?? []) },
-                        sites: plan.assertionSites, in: declaration, expressions: expressions)
-                }
                 actions += try read.get()
                 processList.append(own)
             } catch { refusals.append(error) }
