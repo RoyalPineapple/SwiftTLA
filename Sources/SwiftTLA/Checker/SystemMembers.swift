@@ -970,7 +970,15 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         // Defer the lookup until after Spec.members has finished initialization.
         // Each use site supplies exactly this role's required links, independent of
         // any enclosing initialization or TaskLocal active during a query.
+        // The system machine does not step copies that hold members of their own; the composer does. The start holds
+        // no copy, so only a copy's start is refused.
+        @Sendable func built() -> Bool {
+            let boundClient = !SystemLinkReference.supplied.isEmpty
+                && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
+            return !(Machine.self is any ScheduledSystem.Type) || boundClient
+        }
         @Sendable func starts() throws -> [Machine] {
+            guard built() else { throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own") }
             guard let index = Spec.members.firstIndex(where: { $0.role == role }) else {
                 throw SystemMachineError.memberMismatch
             }
@@ -1009,12 +1017,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
         }
         initial = { _ in
-            let boundClient = !SystemLinkReference.supplied.isEmpty
-                && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
-            guard !(Machine.self is any ScheduledSystem.Type) || boundClient else {
-                throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own")
-            }
-            if !SystemLinkReference.supplied.isEmpty { _ = try starts() }
+            if !SystemLinkReference.supplied.isEmpty, built() { _ = try starts() }
             return [SystemMemberState(copies: [])]
         }
         violated = { state, checking, level in

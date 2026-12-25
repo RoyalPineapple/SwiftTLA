@@ -65,6 +65,28 @@ struct OneModelProtocolTests {
         .init(WO_LC_PNN._SwiftTLASystem.self, "WO_LC_PNN", copies: ["p.ms": 2]),
         .init(WO_LC_PNS._SwiftTLASystem.self, "WO_LC_PNS", copies: ["p.ms": 2]),
         .init(WO_LC_PNA._SwiftTLASystem.self, "WO_LC_PNA", copies: ["p.ms": 2]),
+        // Linked copies that hold members of their own.
+        .init(T_LC_NLN._SwiftTLASystem.self, "T_LC_NLN", copies: ["ms": 2]),
+        .init(WL_LC_NLN._SwiftTLASystem.self, "WL_LC_NLN", copies: ["p.ms": 2]),
+        .init(WO_LC_NLN._SwiftTLASystem.self, "WO_LC_NLN", copies: ["p.ms": 2]),
+        .init(T_LC_NLS._SwiftTLASystem.self, "T_LC_NLS", copies: ["ms": 2]),
+        .init(WL_LC_NLS._SwiftTLASystem.self, "WL_LC_NLS", copies: ["p.ms": 2]),
+        .init(WO_LC_NLS._SwiftTLASystem.self, "WO_LC_NLS", copies: ["p.ms": 2]),
+        .init(T_LC_PLN._SwiftTLASystem.self, "T_LC_PLN", copies: ["ms": 2]),
+        .init(WL_LC_PLN._SwiftTLASystem.self, "WL_LC_PLN", copies: ["p.ms": 2]),
+        .init(WO_LC_PLN._SwiftTLASystem.self, "WO_LC_PLN", copies: ["p.ms": 2]),
+        .init(T_LC_PLS._SwiftTLASystem.self, "T_LC_PLS", copies: ["ms": 2]),
+        .init(WL_LC_PLS._SwiftTLASystem.self, "WL_LC_PLS", copies: ["p.ms": 2]),
+        .init(WO_LC_PLS._SwiftTLASystem.self, "WO_LC_PLS", copies: ["p.ms": 2]),
+        .init(T_LC_PLA._SwiftTLASystem.self, "T_LC_PLA", copies: ["ms": 2]),
+        .init(WL_LC_PLA._SwiftTLASystem.self, "WL_LC_PLA", copies: ["p.ms": 2]),
+        .init(WO_LC_PLA._SwiftTLASystem.self, "WO_LC_PLA", copies: ["p.ms": 2]),
+        .init(T_LC_NON._SwiftTLASystem.self, "T_LC_NON", copies: ["ms": 2]),
+        .init(WL_LC_NON._SwiftTLASystem.self, "WL_LC_NON", copies: ["p.ms": 2]),
+        .init(WO_LC_NON._SwiftTLASystem.self, "WO_LC_NON", copies: ["p.ms": 2]),
+        .init(T_LC_PON._SwiftTLASystem.self, "T_LC_PON", copies: ["ms": 2]),
+        .init(WL_LC_PON._SwiftTLASystem.self, "WL_LC_PON", copies: ["p.ms": 2]),
+        .init(WO_LC_PON._SwiftTLASystem.self, "WO_LC_PON", copies: ["p.ms": 2]),
     ]
 
     @Test("The composer over the generated conformance gives TLC's graph", arguments: shapes)
