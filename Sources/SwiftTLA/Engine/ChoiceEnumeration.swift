@@ -321,7 +321,7 @@ package struct ChoiceEnumeration {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ChoiceEnumeration.State
         public typealias Action = ChoiceEnumeration.Action
         public typealias Configuration = ChoiceEnumeration.Configuration
@@ -514,6 +514,20 @@ package struct ChoiceEnumeration {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.sizes, ChoiceEnumeration.Machine._nativeFormalVisit3)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.taken, ChoiceEnumeration.Machine._nativeFormalVisit3)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: ChoiceEnumeration, _ right: ChoiceEnumeration, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.ended, right.ended, ChoiceEnumeration.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.node, right.node, ChoiceEnumeration.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.orderCount, right.orderCount, ChoiceEnumeration.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.orderNodes, right.orderNodes, ChoiceEnumeration.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.phase, right.phase, ChoiceEnumeration.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.script, right.script, ChoiceEnumeration.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.sizes, right.sizes, ChoiceEnumeration.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.taken, right.taken, ChoiceEnumeration.Machine._nativeFormalVisit3)
+            try visitor.setting(left.`offered`, right.`offered`)
+            try visitor.setting(left.`first`, right.`first`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "ChoiceEnumeration.swift", line: 158, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
@@ -1418,12 +1432,11 @@ package struct ChoiceEnumeration {
     }
 
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1490,7 +1503,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("2a6e0be1855b7c9c0a69f84054b8b9089374adf7c48b792a719052903f517c2b", _build, [])
+        return ("dc3e790bd6e3882b008f326ed4989c183945e2fbc04ab29a58b5d00e9d751268", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
