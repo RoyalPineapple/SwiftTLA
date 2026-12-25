@@ -776,7 +776,7 @@ extension StructModelSyntax {
     /// Why a holder cannot hold this model yet, if it cannot: the gate refuses the same members.
     func notHoldableReason(typeName: String) -> String? {
         if !serviceNeeds.isEmpty, !Gate.answersEveryRequestInPlace(model) {
-            return "\(typeName) awaits a service's reply, so it cannot be a member yet. Run it on its own actor, started "
+            return "\(typeName) awaits the reply of a service, so it cannot be a member yet. Run it on its own actor, started "
                 + "with `services:`."
         }
         // A holder keeps no member's outputs, so a member's claim would read an empty `lastOutputs` in every state.
