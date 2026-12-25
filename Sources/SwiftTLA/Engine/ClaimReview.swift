@@ -1918,6 +1918,31 @@ struct ClaimReview {
             -> SwiftTLA.TLAValue.BooleanLiteralType? {
             _model._swiftTLAOwnedTake(_turn)
         }
+        // When a member takes its turns through the one model protocol, so does this model: its holder takes
+        // each of its turns with its own `_take` (`SystemSpecification._memberTurns`).
+        @_documentation(visibility: internal)
+        public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
+            ClaimInspection.Machine._takesMemberTurns || ClaimResolution.Machine._takesMemberTurns || false
+        }
+        @_documentation(visibility: internal)
+        public static func _memberTurns(of _model: Model) -> [SwiftTLA._MemberTurn]? {
+            guard _takesMemberTurns else {
+            return nil
+        }
+            var _turns: [SwiftTLA._MemberTurn] = []
+            SwiftTLA._memberTurns(_model) {
+            _turns.append($0)
+        }
+            return _turns
+        }
+        @_documentation(visibility: internal)
+        public static func _memberTake(_ _turn: SwiftTLA._MemberTurn, on _model: inout Model)
+            -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            guard _takesMemberTurns else {
+            return nil
+        }
+            return SwiftTLA._memberTake(_turn, on: &_model)
+        }
 
     }
 
@@ -2250,7 +2275,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("e4277747ae8e56b14e67ad5bd0abfaadc45755e7735c2ba902e9d904621fec22", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("48438c45aa716dd5491731eaf54a9e6e4a48c81528f3786c3393a774ebf238b1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
