@@ -37,7 +37,7 @@ struct ServiceCallMemberTests {
             }
             """)
         #expect(expanded.contains("""
-            @available(*,unavailable,message:"Lockawaitsaservice'sreply,soitcannotbeamemberyet.Runitonitsownactor,startedwith`services:`.")\
+            @available(*,unavailable,message:"Lockawaitsthereplyofaservice,soitcannotbeamemberyet.Runitonitsownactor,startedwith`services:`.")\
             typealias_SwiftTLAHoldable=Void
             """), "\(expanded)")
     }
