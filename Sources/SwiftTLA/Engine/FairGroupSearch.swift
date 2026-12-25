@@ -1684,6 +1684,9 @@ struct FairGroupSearch {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> FairGroupSearch {
             try SwiftTLA._buildAuthoredModel { () throws -> FairGroupSearch in

@@ -352,7 +352,10 @@ extension SwiftBackend {
         }
         // A model with a queue has the built-in queue claims.
         let queued = !wires.isEmpty
-        if queued { ownProperties += [SystemFormalNames.overfillCheckName, SystemFormalNames.unacceptedCheckName] }
+        if queued {
+            ownProperties += [SystemFormalNames.overfillCheckName, SystemFormalNames.unacceptedCheckName,
+                              SystemFormalNames.stuckCheckName]
+        }
         let propertyCases = ownProperties.map { "case \(name($0))" }
             + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
 
@@ -716,6 +719,7 @@ extension SwiftBackend {
 
             public static var queueOverfill: Property? { \(queued ? "." + name(SystemFormalNames.overfillCheckName) : "nil") }
             public static var unacceptedMessage: Property? { \(queued ? "." + name(SystemFormalNames.unacceptedCheckName) : "nil") }
+            public static var stuckMailbox: Property? { \(queued ? "." + name(SystemFormalNames.stuckCheckName) : "nil") }
 
             public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
                 try SwiftTLA._buildAuthoredModel { () throws -> \(typeName) in

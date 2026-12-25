@@ -26,6 +26,8 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
     /// Runs the shape with `runtime` from every start of the check, once per seed, and confirms every step against the
     /// check's own graph (`RunsStayInCheckTests`).
     let confirmRuns: @Sendable (_ seeds: [UInt64], _ runtime: Runtime) async throws -> RunVerdict
+    /// Whether some reachable state has a mailbox that waits for good: the built-in claim `NoStuckMailbox` fails.
+    let hasStuckMailbox: @Sendable ([String: Int]?) throws -> Bool
     var testDescription: String { name }
 
     init<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, copies: [String: Int]? = nil, gap: Gap? = nil)
@@ -42,6 +44,16 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
                 .checkReport(maximumStates: 100_000)
             guard case .exhausted(let graph) = report.outcome else { throw Unfinished(description: "\(report)") }
             return (starts, graph)
+        }
+        hasStuckMailbox = { copies in
+            typealias M = SystemMachine<Spec>
+            guard let claim = Spec.stuckMailbox else { return false }
+            let starts = try M.initialMachines(copies: copies ?? [:])
+            let report = try CheckRequest<M>(name, checking: [claim], deadlock: nil,
+                starts: { _ in .init(states: starts, failures: []) })
+                .checkReport(maximumStates: 100_000)
+            if case .counterexample = report.outcome { return true }
+            return false
         }
         confirmRuns = { seeds, runtime in
             let (starts, graph) = try explore(copies)
@@ -102,6 +114,7 @@ struct CompositionShapeTests {
         case nil:
             let expected = try #require(held, "no TLC graph for \(shape.name): the gate refuses it, so it has a gap")
             let found = try shape.graph(shape.copies)
+            #expect(try !shape.hasStuckMailbox(shape.copies), "\(shape.name): a mailbox waits for good")
             #expect(found.isIsomorphic(to: expected), """
                 \(shape.name): Swift \(found.states.count) states, \(found.edgeCount) edges; \
                 TLC \(expected.states.count) states, \(expected.edgeCount) edges
