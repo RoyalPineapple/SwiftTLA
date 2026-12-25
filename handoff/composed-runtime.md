@@ -1,3 +1,51 @@
+# Composed runtime: handoff (read this page first)
+
+Last updated 25 Dec 2026 ~11:00 UTC by thread "Build the composed runtime". Everything below the line is the detailed log.
+
+## Where the work is
+- Repo RoyalPineapple/SwiftTLA, branch **`claude/project-thread-zkwr8r-driver-picks`**, head **`b3ed1d9c8`**. It is `claude/actor-picks` (the shared line, with in-place `#oneOf`) plus this work merged in. Not a PR yet, and not landed.
+- The older branch `claude/project-thread-zkwr8r-driver` holds the same work on PR 690's base without in-place `#oneOf`. It is superseded: don't build on it.
+
+## What works (all measured)
+- An author writes a generic driver: Tests/GenericModelFixtures/AuthoredDriverFixtures.swift, `@TLAModel struct AuthoredDriver<Model: LinkedModel>`.
+  - It holds `@Owned model: Model` and `inbox: [Model._Input]`, and has a `send` action.
+  - It has two process loops: `deliver` calls `model.take(inbox[0])`, and `runTurn` calls `#oneOf(model.turns)` and then `model.run(turn)`.
+  - It states `@Invariant frontIsAccepted` using `model.accepts(...)`.
+- The macro writes the one model protocol straight onto that struct, with no machine and no second state type. Code: Sources/ModelExpansion/SlotHolderExpansion.swift.
+- The gate reads it where `typealias DrivenBell = AuthoredDriver<FadingBell>` names a model. The trigger is in Gate.swift (alias loop); the reader pieces are `ModelReader.modelArguments`, `MemberReader.take/run/accepts` and `Gate.drivenMembers`. The gate exports DrivenBell.tla.
+- The rule, ruled on by the coordinator and backed by Alex ("concurrency and actors... a primary reason you'd use this product"): a member that the holder runs itself with `model.run(turn)` has no turns of its own, so messages arrive at any time. Every other owned member keeps the old rule, where an input waits until the members are idle.
+- Results:
+  - TLC on DrivenBell finds 12 states. The composer's graph equals TLC's whole graph: 12 states and 15 labelled steps (Tests/GenericModelTests/DriverExpansionTests.swift and DrivenBellTLCFixtures.swift).
+  - `frontIsAccepted` fails exactly where a third ring waits. TLC reports the violation, and the Swift test agrees.
+  - The Driver runs on `LinkedActor`: AuthoredDriverRunTests, 100 of 100 runs.
+  - The gate suite (SwiftTLAGateTests) passed 596 of 596 at 6a1ff30.
+
+## Build and test (Linux container)
+```
+export PATH=/opt/swift/swift-6.4.3-RELEASE-ubuntu24.04/usr/bin:$PATH
+# Trim Package.swift to the test targets you need (never commit the trimmed file): keep GenericModelTests
+swift build --product SwiftTLAPackageTests          # ~2-4 min incremental, 25+ min cold
+swift test --skip-build --filter "DriverExpansionTests|AuthoredDriverRunTests|BellDriverTests"
+# TLC on the export the gate plugin writes:
+#   .build/plugins/outputs/swifttla/GenericModelFixtures/destination/SwiftTLAGate/Exported/DrivenBell.{tla,cfg}
+java -cp .build/finite-graph-tools/downloads/stock-tlc/tla2tools.jar tlc2.TLC -config DrivenBell.cfg DrivenBell.tla
+```
+SwiftLint runs as the commit hook (`.githooks`). Lines must be 150 characters or fewer.
+
+## Next three steps
+1. **Scheduler reply in the Driver.** Replace `#oneOf(model.turns)` with the `@Service` scheduler (`scheduler.next(of: ready)`). It is built and working on BellDriver on branch `claude/service-reply-from-argument` at e176a5d2; see handoff/services.md. It is in outside review, so build on it but don't land it.
+2. **Outside review and landing.** The rule changes what a check claims. Review is queued with "Break-test three waiting changes". Before then, run the wider suites (SwiftTLATests, CompositionShapeTests) on the branch, then open a draft PR.
+3. **Move every owned holder onto the direct emission.** Go kind by kind, and delete `SwiftBackend.linkedModelSource` and `_OwnedHolding` for each kind in the same commit. Every TLC shape that matches today must still match. Carry over the speed fixes that "Finish the composed Checker's temporal claims" lands in the old emitter.
+
+## Known gaps
+- `model.turns` lists every step of the process, and `run` refuses one that can't go. That gives the same check graph, but runtime fairness needs ready turns (`_canTake`).
+- Inputs with payloads are refused when sent through a slot.
+- A slot holder's own state is formalised for the composer as strings, not a real export.
+- A slot holder has no judged gate record; the macro skips `_swiftTLANeedsTheSwiftTLAGatePlugin`.
+- Member outputs trap; the Driver's model must say nothing.
+
+---
+
 # Handoff: composed runtime (linked holders running in an app)
 
 ## Where

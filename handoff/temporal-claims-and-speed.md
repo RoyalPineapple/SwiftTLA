@@ -47,3 +47,27 @@ export PATH=/opt/swift/swift-6.4.3-RELEASE-ubuntu24.04/usr/bin:$PATH
 - The release scratch build needs `-Xswiftc -enable-testing`, because Strict.swift uses @testable.
 - The SwiftLint commit hook limits lines to 150 characters.
 - If a shared engine type's fields change, the generator won't build. Patch the generated files just enough to compile, build the generator, then run the script.
+
+## Speed work, paused 25 Dec (head 117413574, WIP)
+Profile of the composed Checker on ComposedGrid at 75c6d929a: release build, callgrind, 4.22 billion instructions. Today's checker: 2.35 billion. Shares are of the whole run:
+1. About 23%: a copy and destroy of the whole Checker struct on every input (`CheckerVWOc` 13.7%, `CheckerVWOh` 9.5%, 179,702 times).
+   - Cause: the generated `_apply` passes the closure-captured `self` to `OwnMachine._admits` inside `_stepInPlace`. The disassembly shows memcpy and `WOc` right before `_admits`.
+   - Fix: 117413574 moves the admit check before the closure (SwiftBackend+System `inPlaceStepSource` returns `admits`; SwiftEmitter+Held emits `admitsDirect` before `_stepInPlace`).
+   - Status: the engine is NOT regenerated with it, and it is not built or measured.
+2. About 17%: `_OwnedTurn` copies and destroys, 8.6 million copies. `_OwnedTurn` holds `inner: [_OwnedTurn]`, so every copy retains.
+   - About half come from the edge (body.swift `DirectDrive.takeTurn`, which collects the turns into an array every poll).
+   - The other half come from the generated `_swiftTLAAuthoredTurn` / `_swiftTLATakeInPlace` in TemporalCheck and FairLoopSearch.
+   - Ideas: make the turn a small trivial value, as "Build the composed runtime" does in SlotHolderExpansion.swift; or avoid the per-poll array.
+3. About 6%: a Dictionary<AnyHashable, Int> lookup in the edge (`ComposedRun`, the identity of a state: AnyHashable ==, generic metadata). A typed key or a 64-bit fingerprint would avoid it.
+Retain and release (27% in all) sit mostly inside these three.
+
+### Next step
+```
+export PATH=/opt/swift/swift-6.4.3-RELEASE-ubuntu24.04/usr/bin:$PATH
+scripts/generate-engine-machines.sh       # regenerate with 117413574's emitter; commit the Engine diff
+swift build --target SwiftTLAEngineModels
+swift build --product composed-scratch && STRICT=1 .build/out/Products/Debug-linux-x86_64/composed-scratch   # expect 0 differ, also with DIRECT=1
+swift build -c release -Xswiftc -enable-testing --product composed-scratch
+SPREAD=1 ONLY=ComposedGrid REPS=1 SIDE=composed DIRECT=1 valgrind --tool=callgrind .build/out/Products/Release-linux-x86_64/composed-scratch
+```
+Expect about 3.25 billion instructions if cause 1 is gone. If `CheckerVWOc` still appears, try making `_admits` take `borrowing`. Put each later fix on its own commit with its instruction count. A trap: the "Corrupted JSON" line in build logs is harmless, but never run two `swift build`s at once.

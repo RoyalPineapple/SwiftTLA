@@ -41,7 +41,7 @@ If step 1 or 2 drags on, don't widen 704: say so to the owner.
 
 ## Job 2: small pull requests that land by themselves, after 704
 - 679, 682 and 710, each when reviewed and green. `open-prs.md` says what every open PR is and what it waits for
-  (being written on 25 Dec; if it's missing, that sorting didn't finish).
+  (sorted on 25 Dec).
 - N1: a false `assert` in an action of a process model crashes the check. The cause is in `shapes-and-704-ci.md`.
 - Gaps to fix in the gate: a plain `async` method on a model, and a model's own enum named `Int`.
 - Nine linked-copy shapes crash the composer instead of being refused (`break-tests.md`).
@@ -50,7 +50,7 @@ If step 1 or 2 drags on, don't widen 704: say so to the owner.
 | Piece | Branch | State | Note |
 |---|---|---|---|
 | Shapes | `claude/project-thread-o53tkt-shapes` @ `332369d23` | 157 of 195 match, 154 on names too (counted at `66c82c9e`); recount needed | `shapes-and-704-ci.md` |
-| Idle guard in the export | `claude/links-generated-candidate-idle-shapes` @ `04dd7baf` | re-recording all 195 TLC graphs | `linked-models.md` |
+| Idle guard in the export | `claude/links-generated-candidate-idle-shapes` @ `52febd4f` | builds, probe test passes with TLC; graphs NOT re-recorded: CompositionShapeTLCTests fails on the shapes branch itself (`7372acea`, `Tests/CompositionShapeTests/Refused` is gone), fix that first; 38 other shape failures not compared with the base | `linked-models.md` |
 | Owned copies (33 shapes) | `96b5077`, bundle in `copies-hold-members/` | 20 of 27 match; 4 wait for the idle guard, 3 lost states in the merge (a copy's process awaiting an answer) | `owned-copies-and-generics.md` |
 | App entry points | `claude/actor-picks` @ `493a4f296` | not built whole | `app-entry-points.md` |
 | Delete the slow step | `claude/held-step-delete-wip` @ `66ef4ed4e` | library, demos, engine and service models build; refused test models are being deleted (the owner agreed) | `held-step-and-oneof.md` |
@@ -62,7 +62,7 @@ Then delete the old runtime: about 8,450 hand-written and 6,900 generated lines 
 ## Job 4: the composed runtime (high priority for the owner)
 Concurrency and actors should be a primary reason to use SwiftTLA, so messages may arrive at any time.
 - `Driver<Model>` is an owned model, its mailbox and a scheduler. The macro now generates it, and its graph equals TLC's (12 states, 15 steps).
-- Branch `claude/project-thread-zkwr8r-driver-picks` @ `6a1ff30`; gate suite 596 of 596. Waits for review with the scheduler reply,
+- Branch `claude/project-thread-zkwr8r-driver-picks` @ `b3ed1d9c8`; gate suite 596 of 596. Waits for review with the scheduler reply,
   `claude/service-reply-from-argument` @ `e176a5d2`.
 - Next: the scheduler reply in the Driver, then every owned holder emitted straight from the struct. See `composed-runtime.md` and `services.md`.
 
