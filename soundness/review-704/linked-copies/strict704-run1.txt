@@ -1,0 +1,132 @@
+START T_LC_NNN
+T_LC_NNN composer=16/24 tlc=16/24 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_receive"]
+START T_LC_NNS
+CRASHED T_LC_NNS
+START T_LC_NNN
+T_LC_NNN composer=16/24 tlc=16/24 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_receive"]
+START T_LC_PNA
+T_LC_PNA composer-refuses
+START T_LC_PNN
+T_LC_PNN composer=25/40 tlc=25/40 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_finish", "ms_receive"]
+START T_LC_PNS
+CRASHED T_LC_PNS
+START T_LC_NNN
+T_LC_NNN composer=16/24 tlc=16/24 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_receive"]
+START T_LC_PNA
+T_LC_PNA composer-refuses
+START T_LC_PNN
+T_LC_PNN composer=25/40 tlc=25/40 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_finish", "ms_receive"]
+START WL_LC_NNN
+WL_LC_NNN composer=33/51 tlc=33/51 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_receive", "p_receive", "parentSaid"]
+START WL_LC_NNS
+CRASHED WL_LC_NNS
+START T_LC_NNN
+T_LC_NNN composer=16/24 tlc=16/24 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_receive"]
+START T_LC_PNA
+T_LC_PNA composer-refuses
+START T_LC_PNN
+T_LC_PNN composer=25/40 tlc=25/40 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_finish", "ms_receive"]
+START WL_LC_NNN
+WL_LC_NNN composer=33/51 tlc=33/51 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_receive", "p_receive", "parentSaid"]
+START WL_LC_PNA
+WL_LC_PNA composer-refuses
+START WL_LC_PNN
+WL_LC_PNN composer=46/75 tlc=46/75 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_finish", "p_ms_receive", "p_receive", "parentSaid"]
+START WL_LC_PNS
+CRASHED WL_LC_PNS
+START T_LC_NNN
+T_LC_NNN composer=16/24 tlc=16/24 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_receive"]
+START T_LC_PNA
+T_LC_PNA composer-refuses
+START T_LC_PNN
+T_LC_PNN composer=25/40 tlc=25/40 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_finish", "ms_receive"]
+START WL_LC_NNN
+WL_LC_NNN composer=33/51 tlc=33/51 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_receive", "p_receive", "parentSaid"]
+START WL_LC_PNA
+WL_LC_PNA composer-refuses
+START WL_LC_PNN
+WL_LC_PNN composer=46/75 tlc=46/75 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_finish", "p_ms_receive", "p_receive", "parentSaid"]
+START WO_LC_NNN
+CRASHED WO_LC_NNN
+START T_LC_NNN
+T_LC_NNN composer=16/24 tlc=16/24 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_receive"]
+START T_LC_PNA
+T_LC_PNA composer-refuses
+START T_LC_PNN
+T_LC_PNN composer=25/40 tlc=25/40 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_finish", "ms_receive"]
+START WL_LC_NNN
+WL_LC_NNN composer=33/51 tlc=33/51 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_receive", "p_receive", "parentSaid"]
+START WL_LC_PNA
+WL_LC_PNA composer-refuses
+START WL_LC_PNN
+WL_LC_PNN composer=46/75 tlc=46/75 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_finish", "p_ms_receive", "p_receive", "parentSaid"]
+START WO_LC_NNS
+CRASHED WO_LC_NNS
+START T_LC_NNN
+T_LC_NNN composer=16/24 tlc=16/24 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_receive"]
+START T_LC_PNA
+T_LC_PNA composer-refuses
+START T_LC_PNN
+T_LC_PNN composer=25/40 tlc=25/40 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_finish", "ms_receive"]
+START WL_LC_NNN
+WL_LC_NNN composer=33/51 tlc=33/51 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_receive", "p_receive", "parentSaid"]
+START WL_LC_PNA
+WL_LC_PNA composer-refuses
+START WL_LC_PNN
+WL_LC_PNN composer=46/75 tlc=46/75 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_finish", "p_ms_receive", "p_receive", "parentSaid"]
+START WO_LC_PNA
+CRASHED WO_LC_PNA
+START T_LC_NNN
+T_LC_NNN composer=16/24 tlc=16/24 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_receive"]
+START T_LC_PNA
+T_LC_PNA composer-refuses
+START T_LC_PNN
+T_LC_PNN composer=25/40 tlc=25/40 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_finish", "ms_receive"]
+START WL_LC_NNN
+WL_LC_NNN composer=33/51 tlc=33/51 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_receive", "p_receive", "parentSaid"]
+START WL_LC_PNA
+WL_LC_PNA composer-refuses
+START WL_LC_PNN
+WL_LC_PNN composer=46/75 tlc=46/75 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_finish", "p_ms_receive", "p_receive", "parentSaid"]
+START WO_LC_PNN
+CRASHED WO_LC_PNN
+START T_LC_NNN
+T_LC_NNN composer=16/24 tlc=16/24 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_receive"]
+START T_LC_PNA
+T_LC_PNA composer-refuses
+START T_LC_PNN
+T_LC_PNN composer=25/40 tlc=25/40 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_finish", "ms_receive"]
+START WL_LC_NNN
+WL_LC_NNN composer=33/51 tlc=33/51 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_receive", "p_receive", "parentSaid"]
+START WL_LC_PNA
+WL_LC_PNA composer-refuses
+START WL_LC_PNN
+WL_LC_PNN composer=46/75 tlc=46/75 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_finish", "p_ms_receive", "p_receive", "parentSaid"]
+START WO_LC_PNS
+CRASHED WO_LC_PNS
+START T_LC_NNN
+T_LC_NNN composer=16/24 tlc=16/24 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_receive"]
+START T_LC_PNA
+T_LC_PNA composer-refuses
+START T_LC_PNN
+T_LC_PNN composer=25/40 tlc=25/40 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "memberSaid", "ms_finish", "ms_receive"]
+START WL_LC_NNN
+WL_LC_NNN composer=33/51 tlc=33/51 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_NNN1} p_inbox=[add|->[id|->M_NNN2]] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2}; the composer's nearest is heard=FALSE heard={M_NNN1} p_inbox=[add|-><<M_NNN2>>] p_outbox=[heard|-><<>>] rung[M_NNN1]=TRUE sentIDs={M_NNN1,M_NNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_receive", "p_receive", "parentSaid"]
+START WL_LC_PNA
+WL_LC_PNA composer-refuses
+START WL_LC_PNN
+WL_LC_PNN composer=46/75 tlc=46/75 strict=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} unlabelled=no bijection of ids; e.g. only TLC has state heard=FALSE heard={M_PNN1} p_inbox=[add|->[id|->M_PNN2]] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2}; the composer's nearest is heard=FALSE heard={M_PNN1} p_inbox=[add|-><<M_PNN2>>] p_outbox=[heard|-><<>>] rung[M_PNN1]=TRUE sentIDs={M_PNN1,M_PNN2} lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["add", "p_memberSaid", "p_ms_finish", "p_ms_receive", "p_receive", "parentSaid"]
+START H_Poke
+H_Poke composer=4/4 tlc=81/198 strict=states 4 vs 81 unlabelled=states 4 vs 81 lengths=states 4 vs 81 unaccepted=0 stuck=0 overfilled=0 labels=["add"]
+START H_Ask
+H_Ask composer-refuses
+START H_Ask2
+H_Ask2 composer-refuses
+START G_Ping
+G_Ping composer=4/4 tlc=36/72 strict=states 4 vs 36 unlabelled=states 4 vs 36 lengths=states 4 vs 36 unaccepted=0 stuck=0 overfilled=0 labels=["add"]
+START G_PingT
+G_PingT composer=8/16 tlc=72/216 strict=states 8 vs 72 unlabelled=states 8 vs 72 lengths=states 8 vs 72 unaccepted=0 stuck=0 overfilled=0 labels=["add", "tick"]
+START G_LPingT
+G_LPingT composer=10/20 tlc=10/20 strict=matches unlabelled=matches lengths=matches unaccepted=0 stuck=0 overfilled=0 labels=["mSaid", "m_receive", "poke", "tick"]
+APP add,poke,poke x300: ["STOP noRoomForCopy(model: \"top\")": 300]
+APP add,poke x300: ["settled heard=1": 300]

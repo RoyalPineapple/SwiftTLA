@@ -1,0 +1,60 @@
+L_PingT [cfg]: Model checking completed. No error has been found. | states=10 trace=0 time=00s
+L_Ping [cfg]: Error: Invariant NoStuckMailbox is violated. | states=4 trace=4 time=00s
+L_Drain [cfg]: Model checking completed. No error has been found. | states=92 trace=0 time=00s
+L_Tri [cfg]: Model checking completed. No error has been found. | states=190 trace=0 time=00s
+L_Starve [cfg]: Error: Invariant NoStuckMailbox is violated. | states=125 trace=12 time=00s
+L_Cond [cfg]: Model checking completed. No error has been found. | states=12 trace=0 time=00s
+L_BusyOnce [cfg]: Model checking completed. No error has been found. | states=20 trace=0 time=00s
+L_BusyForever [cfg]: Model checking completed. No error has been found. | states=16 trace=0 time=00s
+L_Await [cfg]: Model checking completed. No error has been found. | states=36 trace=0 time=00s
+O_PingT [cfg]: Model checking completed. No error has been found. | states=10 trace=0 time=00s
+C_PingT [cfg]: Error: Invariant NoUnacceptedMessage is violated. | states=24 trace=5 time=00s
+C_Ping [cfg]: Error: Invariant NoUnacceptedMessage is violated. | states=14 trace=5 time=00s
+C_Drain [cfg]: Error: Invariant NoUnacceptedMessage is violated. | states=15 trace=5 time=00s
+C_Tri [cfg]: Error: Invariant NoUnacceptedMessage is violated. | states=17 trace=7 time=01s
+C_Target [cfg]: Error: Invariant NoUnacceptedMessage is violated. | states=9 trace=5 time=00s
+C_Cond [cfg]: Error: Invariant NoUnacceptedMessage is violated. | states=24 trace=5 time=00s
+C_BusyOnce [cfg]: Error: Invariant NoUnacceptedMessage is violated. | states=13 trace=5 time=00s
+C_BusyForever [cfg]: Model checking completed. No error has been found. | states=17 trace=0 time=00s
+C_Remove [cfg]: Error: Invariant NoUnacceptedMessage is violated. | states=24 trace=5 time=00s
+O_CPingT [cfg]: Error: Invariant NoUnacceptedMessage is violated. | states=24 trace=5 time=00s
+L_PingT [noUnacc]: Model checking completed. No error has been found. | states=10 trace=0 time=00s
+L_Ping [noUnacc]: Error: Invariant NoStuckMailbox is violated. | states=4 trace=4 time=00s
+L_Drain [noUnacc]: Model checking completed. No error has been found. | states=92 trace=0 time=00s
+L_Tri [noUnacc]: Model checking completed. No error has been found. | states=190 trace=0 time=00s
+L_Starve [noUnacc]: Error: Invariant NoStuckMailbox is violated. | states=125 trace=12 time=00s
+L_Cond [noUnacc]: Model checking completed. No error has been found. | states=12 trace=0 time=00s
+L_BusyOnce [noUnacc]: Model checking completed. No error has been found. | states=20 trace=0 time=00s
+L_BusyForever [noUnacc]: Model checking completed. No error has been found. | states=16 trace=0 time=00s
+L_Await [noUnacc]: Model checking completed. No error has been found. | states=36 trace=0 time=00s
+O_PingT [noUnacc]: Model checking completed. No error has been found. | states=10 trace=0 time=00s
+C_PingT [noUnacc]: Model checking completed. No error has been found. | states=72 trace=0 time=00s
+C_Ping [noUnacc]: Error: Invariant NoStuckMailbox is violated. | states=33 trace=9 time=01s
+C_Drain [noUnacc]: Model checking completed. No error has been found. | states=94 trace=0 time=01s
+C_Tri [noUnacc]: Model checking completed. No error has been found. | states=192 trace=0 time=01s
+C_Target [noUnacc]: Model checking completed. No error has been found. | states=68 trace=0 time=01s
+C_Cond [noUnacc]: Model checking completed. No error has been found. | states=98 trace=0 time=01s
+C_BusyOnce [noUnacc]: Model checking completed. No error has been found. | states=22 trace=0 time=01s
+C_BusyForever [noUnacc]: Model checking completed. No error has been found. | states=17 trace=0 time=00s
+C_Remove [noUnacc]: Model checking completed. No error has been found. | states=72 trace=0 time=01s
+O_CPingT [noUnacc]: Model checking completed. No error has been found. | states=72 trace=0 time=01s
+L_PingT [deadlockOn]: Model checking completed. No error has been found. | states=10 trace=0 time=00s
+L_Ping [deadlockOn]: Error: Invariant NoStuckMailbox is violated. | states=4 trace=4 time=00s
+L_Drain [deadlockOn]: Model checking completed. No error has been found. | states=92 trace=0 time=00s
+L_Tri [deadlockOn]: Model checking completed. No error has been found. | states=190 trace=0 time=01s
+L_Starve [deadlockOn]: Error: Invariant NoStuckMailbox is violated. | states=125 trace=12 time=01s
+L_Cond [deadlockOn]: Model checking completed. No error has been found. | states=12 trace=0 time=00s
+L_BusyOnce [deadlockOn]: Model checking completed. No error has been found. | states=20 trace=0 time=00s
+L_BusyForever [deadlockOn]: Model checking completed. No error has been found. | states=16 trace=0 time=00s
+L_Await [deadlockOn]: Model checking completed. No error has been found. | states=36 trace=0 time=00s
+O_PingT [deadlockOn]: Model checking completed. No error has been found. | states=10 trace=0 time=00s
+C_PingT [deadlockOn]: Error: Invariant NoUnacceptedMessage is violated. | states=24 trace=5 time=01s
+C_Ping [deadlockOn]: Error: Invariant NoUnacceptedMessage is violated. | states=14 trace=5 time=00s
+C_Drain [deadlockOn]: Error: Invariant NoUnacceptedMessage is violated. | states=15 trace=5 time=01s
+C_Tri [deadlockOn]: Error: Invariant NoUnacceptedMessage is violated. | states=17 trace=7 time=01s
+C_Target [deadlockOn]: Error: Invariant NoUnacceptedMessage is violated. | states=9 trace=5 time=01s
+C_Cond [deadlockOn]: Error: Invariant NoUnacceptedMessage is violated. | states=24 trace=5 time=01s
+C_BusyOnce [deadlockOn]: Error: Invariant NoUnacceptedMessage is violated. | states=13 trace=5 time=01s
+C_BusyForever [deadlockOn]: Model checking completed. No error has been found. | states=17 trace=0 time=01s
+C_Remove [deadlockOn]: Error: Invariant NoUnacceptedMessage is violated. | states=24 trace=5 time=01s
+O_CPingT [deadlockOn]: Error: Invariant NoUnacceptedMessage is violated. | states=24 trace=5 time=01s

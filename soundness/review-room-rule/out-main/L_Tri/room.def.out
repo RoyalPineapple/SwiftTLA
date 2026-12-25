@@ -1,0 +1,299 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=45377 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+TLC2 Version 2026.12.19.004904 (rev: 5e4bb0c)
+Running breadth-first search Model-Checking with fp 121 and seed -1370018034285937497 with 1 worker on 4 cores with 1820MB heap and 64MB offheap memory [pid: 15764] (Linux 6.18.44-fc-v5705 amd64, Ubuntu 21.0.13.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file /home/user/review-room-rule/out-main/L_Tri/RoomDef_L_Tri.tla
+Parsing file /home/user/review-room-rule/out-main/L_Tri/L_Tri.tla
+Parsing file /tmp/tlc-15029916467802869498/FiniteSets.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Parsing file /tmp/tlc-15029916467802869498/_TLCTrace.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/_TLCTrace.tla)
+Parsing file /tmp/tlc-15029916467802869498/Integers.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/Integers.tla)
+Parsing file /tmp/tlc-15029916467802869498/Sequences.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/Sequences.tla)
+Parsing file /tmp/tlc-15029916467802869498/Naturals.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/Naturals.tla)
+Parsing file /tmp/tlc-15029916467802869498/TLC.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/TLC.tla)
+Parsing file /tmp/tlc-15029916467802869498/TLCExt.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/TLCExt.tla)
+Semantic processing of module Naturals
+Semantic processing of module Integers
+Semantic processing of module Sequences
+Semantic processing of module L_Tri
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module TLCExt
+Semantic processing of module _TLCTrace
+Semantic processing of module RoomDef_L_Tri
+Linting of module L_Tri
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module RoomDef_L_Tri
+Starting... (2026-12-25 08:38:42)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-25 08:38:42.
+Error: Invariant NoStuckSet is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ b_outbox = <<>>
+/\ a = [rung |-> FALSE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 2: <pokeA line 24, col 43 to line 24, col 302 of module L_Tri>
+/\ b_outbox = <<>>
+/\ a = [rung |-> FALSE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 3: <a_receive line 38, col 84 to line 38, col 559 of module L_Tri>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 4: <pokeA line 24, col 43 to line 24, col 302 of module L_Tri>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 5: <aSaid line 26, col 78 to line 26, col 542 of module L_Tri>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 6: <a_receive line 38, col 84 to line 38, col 559 of module L_Tri>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 7: <pokeA line 24, col 43 to line 24, col 302 of module L_Tri>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 8: <b_receive line 42, col 84 to line 42, col 560 of module L_Tri>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 9: <aSaid line 26, col 78 to line 26, col 542 of module L_Tri>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 10: <bSaid line 30, col 78 to line 30, col 545 of module L_Tri>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 11: <a_receive line 38, col 84 to line 38, col 559 of module L_Tri>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 12: <pokeA line 24, col 43 to line 24, col 302 of module L_Tri>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 13: <b_receive line 42, col 84 to line 42, col 560 of module L_Tri>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 14: <aSaid line 26, col 78 to line 26, col 542 of module L_Tri>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 15: <a_receive line 38, col 84 to line 38, col 559 of module L_Tri>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 16: <pokeA line 24, col 43 to line 24, col 302 of module L_Tri>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 17: <c_receive line 46, col 84 to line 46, col 560 of module L_Tri>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 18: <bSaid line 30, col 78 to line 30, col 545 of module L_Tri>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 19: <b_receive line 42, col 84 to line 42, col 560 of module L_Tri>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 20: <aSaid line 26, col 78 to line 26, col 542 of module L_Tri>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 21: <a_receive line 38, col 84 to line 38, col 559 of module L_Tri>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 22: <pokeA line 24, col 43 to line 24, col 302 of module L_Tri>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+1493 states generated, 187 distinct states found, 3 states left on queue.
+The depth of the complete state graph search is 22.
+Finished in 01s at (2026-12-25 08:38:43)
+Trace exploration spec path: ./RoomDef_L_Tri_TTrace_1798187921.tla

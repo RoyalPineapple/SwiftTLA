@@ -1,0 +1,1582 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=45377 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+TLC2 Version 2026.12.19.004904 (rev: 5e4bb0c)
+Running breadth-first search Model-Checking with fp 101 and seed -3357595434551782484 with 1 worker on 4 cores with 2731MB heap and 64MB offheap memory [pid: 9402] (Linux 6.18.44-fc-v5705 amd64, Ubuntu 21.0.13.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file /home/user/review-room-rule/cost/L_TriBig/RoomDef_L_TriBig.tla
+Parsing file /home/user/review-room-rule/cost/L_TriBig/L_TriBig.tla
+Parsing file /tmp/tlc-14504758309358262659/FiniteSets.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Parsing file /tmp/tlc-14504758309358262659/Integers.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/Integers.tla)
+Parsing file /tmp/tlc-14504758309358262659/Sequences.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/Sequences.tla)
+Parsing file /tmp/tlc-14504758309358262659/Naturals.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/Naturals.tla)
+Semantic processing of module Naturals
+Semantic processing of module Integers
+Semantic processing of module Sequences
+Semantic processing of module L_TriBig
+Semantic processing of module FiniteSets
+Semantic processing of module RoomDef_L_TriBig
+Linting of module L_TriBig
+Linting of module RoomDef_L_TriBig
+Starting... (2026-12-25 09:02:18)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-25 09:02:18.
+Error: Invariant NoStuckSubset is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ b_outbox = <<>>
+/\ a = [rung |-> FALSE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 2: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> FALSE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 3: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> FALSE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 4: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> FALSE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 5: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 6: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 7: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 8: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 9: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 10: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 11: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 12: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 13: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 14: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 15: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 16: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 17: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 18: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 19: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 20: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 21: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 22: <bSaid line 37, col 5 to line 39, col 204 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 23: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 24: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 25: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 26: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 27: <bSaid line 37, col 5 to line 39, col 204 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 28: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 29: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 30: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 31: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 32: <bSaid line 37, col 5 to line 39, col 204 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 33: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 34: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 35: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 36: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 37: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 38: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 39: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 40: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 41: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 42: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 43: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 44: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 45: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 46: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 47: <c_receive line 65, col 5 to line 67, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 48: <bSaid line 37, col 5 to line 39, col 204 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 49: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 50: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 51: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 52: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 53: <c_receive line 65, col 5 to line 67, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+
+State 54: <bSaid line 37, col 5 to line 39, col 204 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+
+State 55: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+
+State 56: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+
+State 57: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+
+State 58: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+
+State 59: <c_receive line 65, col 5 to line 67, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+
+State 60: <bSaid line 37, col 5 to line 39, col 204 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+
+State 61: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+
+State 62: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+
+State 63: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+
+State 64: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = FALSE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+
+Error: Invariant NoStuckSubset is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ b_outbox = <<>>
+/\ a = [rung |-> FALSE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = FALSE
+/\ a_outbox = <<>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 2: <tick line 21, col 5 to line 22, col 85 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> FALSE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 3: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> FALSE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 4: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> FALSE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 5: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> FALSE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 6: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 7: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 8: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 9: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 10: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 11: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 12: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 13: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 14: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 15: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 16: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 17: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 18: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 19: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 20: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> FALSE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 21: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 22: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<>>
+/\ c_outbox = <<>>
+
+State 23: <bSaid line 37, col 5 to line 39, col 204 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 24: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 25: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 26: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 27: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 28: <bSaid line 37, col 5 to line 39, col 204 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 29: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 30: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 31: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 32: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 33: <bSaid line 37, col 5 to line 39, col 204 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 34: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 35: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 36: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 37: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 38: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 39: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 40: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 41: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 42: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 43: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 44: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 45: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 46: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 47: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> FALSE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<>>
+
+State 48: <c_receive line 65, col 5 to line 67, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 49: <bSaid line 37, col 5 to line 39, col 204 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 50: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 51: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 52: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 53: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>]>>
+
+State 54: <c_receive line 65, col 5 to line 67, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+
+State 55: <bSaid line 37, col 5 to line 39, col 204 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+
+State 56: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+
+State 57: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+
+State 58: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+
+State 59: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+
+State 60: <c_receive line 65, col 5 to line 67, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+
+State 61: <bSaid line 37, col 5 to line 39, col 204 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+
+State 62: <b_receive line 58, col 5 to line 60, col 210 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+
+State 63: <aSaid line 30, col 5 to line 32, col 201 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+
+State 64: <a_receive line 51, col 5 to line 53, col 209 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+
+State 65: <pokeA line 25, col 5 to line 27, col 79 of module L_TriBig>
+/\ b_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ a = [rung |-> TRUE]
+/\ b = [rung |-> TRUE]
+/\ c = [rung |-> TRUE]
+/\ t = TRUE
+/\ a_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+/\ b_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ a_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_inbox = <<[ring |-> <<>>], [ring |-> <<>>], [ring |-> <<>>]>>
+/\ c_outbox = <<[done |-> <<>>], [done |-> <<>>], [done |-> <<>>]>>
+
+Progress(65) at 2026-12-25 09:02:21: 66,555 states generated (66,555 s/min), 10,238 distinct states found (10,238 ds/min), 0 states left on queue.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 3.1E-11
+66555 states generated, 10238 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 65.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 4 and the 95th percentile is 3).
+Finished in 03s at (2026-12-25 09:02:21)

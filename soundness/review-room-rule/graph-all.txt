@@ -1,0 +1,111 @@
+out-main L_PingT {"states": 10, "edges": 20, "deadlocks": 0, "flagged": 2, "never_deliver_states": 2, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-main L_Ping {"states": 5, "edges": 5, "deadlocks": 1, "flagged": 1, "never_deliver_states": 1, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-main L_Drain {"states": 92, "edges": 300, "deadlocks": 0, "flagged": 0, "never_deliver_states": 0, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-main L_Tri {"states": 190, "edges": 572, "deadlocks": 0, "flagged": 2, "never_deliver_states": 2, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-main L_Starve {"states": 126, "edges": 301, "deadlocks": 1, "flagged": 6, "never_deliver_states": 16, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 10, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 15, "steps_leaving_S": 0} example miss: lens [1, 1, 1, 0, 0, 1] never boxes [5] blocked [True, True, False, False, False, True] 
+out-main L_Cond {"states": 12, "edges": 25, "deadlocks": 0, "flagged": 1, "never_deliver_states": 0, "flagged_not_never (false alarm)": 1, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 2, "box_never_but_not_in_S": 0, "steps_leaving_S": 1} example false flag: lens [1, 1] S [True, True] 
+out-main L_BusyOnce {"states": 20, "edges": 50, "deadlocks": 0, "flagged": 4, "never_deliver_states": 4, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-main L_BusyForever {"states": 16, "edges": 36, "deadlocks": 0, "flagged": 0, "never_deliver_states": 0, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-main L_Await {"states": 36, "edges": 80, "deadlocks": 0, "flagged": 8, "never_deliver_states": 8, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-main O_PingT {"states": 10, "edges": 20, "deadlocks": 0, "flagged": 2, "never_deliver_states": 2, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+Traceback (most recent call last):
+  File "/home/user/review-room-rule/out-main/C_PingT/../../tools/graph.py", line 76, in <module>
+    main(sys.argv[1])
+    ~~~~^^^^^^^^^^^^^
+  File "/home/user/review-room-rule/out-main/C_PingT/../../tools/graph.py", line 37, in main
+    n = len(next(iter(nodes.values()))[1])
+            ~~~~^^^^^^^^^^^^^^^^^^^^^^
+StopIteration
+out-main C_PingT 
+Traceback (most recent call last):
+  File "/home/user/review-room-rule/out-main/C_Ping/../../tools/graph.py", line 76, in <module>
+    main(sys.argv[1])
+    ~~~~^^^^^^^^^^^^^
+  File "/home/user/review-room-rule/out-main/C_Ping/../../tools/graph.py", line 37, in main
+    n = len(next(iter(nodes.values()))[1])
+            ~~~~^^^^^^^^^^^^^^^^^^^^^^
+StopIteration
+out-main C_Ping 
+Traceback (most recent call last):
+  File "/home/user/review-room-rule/out-main/C_Drain/../../tools/graph.py", line 76, in <module>
+    main(sys.argv[1])
+    ~~~~^^^^^^^^^^^^^
+  File "/home/user/review-room-rule/out-main/C_Drain/../../tools/graph.py", line 37, in main
+    n = len(next(iter(nodes.values()))[1])
+            ~~~~^^^^^^^^^^^^^^^^^^^^^^
+StopIteration
+out-main C_Drain 
+Traceback (most recent call last):
+  File "/home/user/review-room-rule/out-main/C_Tri/../../tools/graph.py", line 76, in <module>
+    main(sys.argv[1])
+    ~~~~^^^^^^^^^^^^^
+  File "/home/user/review-room-rule/out-main/C_Tri/../../tools/graph.py", line 37, in main
+    n = len(next(iter(nodes.values()))[1])
+            ~~~~^^^^^^^^^^^^^^^^^^^^^^
+StopIteration
+out-main C_Tri 
+Traceback (most recent call last):
+  File "/home/user/review-room-rule/out-main/C_Starve/../../tools/graph.py", line 76, in <module>
+    main(sys.argv[1])
+    ~~~~^^^^^^^^^^^^^
+  File "/home/user/review-room-rule/out-main/C_Starve/../../tools/graph.py", line 37, in main
+    n = len(next(iter(nodes.values()))[1])
+            ~~~~^^^^^^^^^^^^^^^^^^^^^^
+StopIteration
+out-main C_Starve 
+Traceback (most recent call last):
+  File "/home/user/review-room-rule/out-main/C_Target/../../tools/graph.py", line 76, in <module>
+    main(sys.argv[1])
+    ~~~~^^^^^^^^^^^^^
+  File "/home/user/review-room-rule/out-main/C_Target/../../tools/graph.py", line 37, in main
+    n = len(next(iter(nodes.values()))[1])
+            ~~~~^^^^^^^^^^^^^^^^^^^^^^
+StopIteration
+out-main C_Target 
+Traceback (most recent call last):
+  File "/home/user/review-room-rule/out-main/C_Cond/../../tools/graph.py", line 76, in <module>
+    main(sys.argv[1])
+    ~~~~^^^^^^^^^^^^^
+  File "/home/user/review-room-rule/out-main/C_Cond/../../tools/graph.py", line 37, in main
+    n = len(next(iter(nodes.values()))[1])
+            ~~~~^^^^^^^^^^^^^^^^^^^^^^
+StopIteration
+out-main C_Cond 
+Traceback (most recent call last):
+  File "/home/user/review-room-rule/out-main/C_Remove/../../tools/graph.py", line 76, in <module>
+    main(sys.argv[1])
+    ~~~~^^^^^^^^^^^^^
+  File "/home/user/review-room-rule/out-main/C_Remove/../../tools/graph.py", line 37, in main
+    n = len(next(iter(nodes.values()))[1])
+            ~~~~^^^^^^^^^^^^^^^^^^^^^^
+StopIteration
+out-main C_Remove 
+Traceback (most recent call last):
+  File "/home/user/review-room-rule/out-main/O_CPingT/../../tools/graph.py", line 76, in <module>
+    main(sys.argv[1])
+    ~~~~^^^^^^^^^^^^^
+  File "/home/user/review-room-rule/out-main/O_CPingT/../../tools/graph.py", line 37, in main
+    n = len(next(iter(nodes.values()))[1])
+            ~~~~^^^^^^^^^^^^^^^^^^^^^^
+StopIteration
+out-main O_CPingT 
+out-shapes L_PingT {"states": 10, "edges": 20, "deadlocks": 0, "flagged": 2, "never_deliver_states": 2, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes L_Ping {"states": 5, "edges": 5, "deadlocks": 1, "flagged": 1, "never_deliver_states": 1, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes L_Drain {"states": 92, "edges": 300, "deadlocks": 0, "flagged": 0, "never_deliver_states": 0, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes L_Tri {"states": 190, "edges": 572, "deadlocks": 0, "flagged": 2, "never_deliver_states": 2, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes L_Starve {"states": 126, "edges": 301, "deadlocks": 1, "flagged": 6, "never_deliver_states": 16, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 10, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 15, "steps_leaving_S": 0} example miss: lens [0, 1, 1, 1, 0, 1] never boxes [5] blocked [False, True, True, False, False, True] 
+out-shapes L_Cond {"states": 12, "edges": 24, "deadlocks": 0, "flagged": 2, "never_deliver_states": 2, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes L_BusyOnce {"states": 20, "edges": 50, "deadlocks": 0, "flagged": 4, "never_deliver_states": 4, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes L_BusyForever {"states": 16, "edges": 36, "deadlocks": 0, "flagged": 0, "never_deliver_states": 0, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes L_Await {"states": 36, "edges": 78, "deadlocks": 0, "flagged": 10, "never_deliver_states": 10, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes O_PingT {"states": 10, "edges": 20, "deadlocks": 0, "flagged": 2, "never_deliver_states": 2, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes C_PingT {"states": 72, "edges": 216, "deadlocks": 0, "flagged": 22, "never_deliver_states": 22, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes C_Ping {"states": 36, "edges": 72, "deadlocks": 1, "flagged": 11, "never_deliver_states": 11, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes C_Drain {"states": 94, "edges": 304, "deadlocks": 0, "flagged": 0, "never_deliver_states": 0, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes C_Tri {"states": 192, "edges": 576, "deadlocks": 0, "flagged": 2, "never_deliver_states": 2, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes C_Target {"states": 68, "edges": 184, "deadlocks": 0, "flagged": 8, "never_deliver_states": 0, "flagged_not_never (false alarm)": 8, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 16, "box_never_but_not_in_S": 0, "steps_leaving_S": 8} example false flag: lens [1, 1, 0, 1] S [True, True, False, False] 
+out-shapes C_Cond {"states": 98, "edges": 308, "deadlocks": 0, "flagged": 13, "never_deliver_states": 0, "flagged_not_never (false alarm)": 13, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 28, "box_never_but_not_in_S": 0, "steps_leaving_S": 13} example false flag: lens [0, 0, 1, 1, -1, -1, -1, -1] S [False, False, True, True, False, False, False, False] 
+out-shapes C_BusyOnce {"states": 22, "edges": 54, "deadlocks": 0, "flagged": 4, "never_deliver_states": 4, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes C_BusyForever {"states": 17, "edges": 37, "deadlocks": 0, "flagged": 0, "never_deliver_states": 0, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+out-shapes C_Remove {"states": 72, "edges": 336, "deadlocks": 0, "flagged": 22, "never_deliver_states": 22, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 24} 
+out-shapes O_CPingT {"states": 72, "edges": 216, "deadlocks": 0, "flagged": 22, "never_deliver_states": 22, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 

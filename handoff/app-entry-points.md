@@ -1,6 +1,6 @@
 # Handoff: app entry points on the one runtime
 
-Updated 2026-12-25 09:05 UTC. Repo: RoyalPineapple/SwiftTLA. Toolchain: Swift 6.4.3.
+Updated 2026-12-25 11:00 UTC. Repo: RoyalPineapple/SwiftTLA. Toolchain: Swift 6.4.3.
 
 ## What this work is
 The app runs models on the author's struct through one protocol (`_LinkedModel`: `_take`, `_apply`, `_said`, `_turns`).
@@ -10,26 +10,27 @@ The app runs models on the author's struct through one protocol (`_LinkedModel`:
 - DirectRun and the second protocol (`_HeldMachine`, `_runHeld`) are deleted on this line.
 
 ## Branches
-- `claude/actor-picks`: the entry-points line for the second merge to main. The last head I pushed is d870a6e4. Others have pushed since (b2318890, ceecdec).
-- `claude/project-thread-2ogf8s-entry-wip` at aafd8012: my newest work, on d870a6e4. **Untested.** The library builds; the test build hadn't finished.
-- `claude/project-thread-hvng2x` (first merge, PR 704): 197b9838 is the service fix for `_runHeld` (a turn that read a reply is a step; an app run with no gateway throws `ServiceWithoutGateway`). It passed outside review. Its container test run hadn't finished.
+- `claude/actor-picks` at **fe0383b4**: the entry-points line for the second merge to main. It merges everyone's work up to 493a4f29: PR 689, the #oneOf holder patch, the assert gate fix 9b039a94, ceecdec from "Catch models that never settle", the demo/deli macro fixes 9029c16d and 699ad4bd, and the work below. Engine machines regenerated; `scripts/generate-engine-machines.sh` reaches a fixed point in round 1 with no diff.
+- `claude/project-thread-2ogf8s-entry-wip`: same head (fe0383b4).
+- `claude/project-thread-hvng2x` (first merge, PR 704): 197b9838 is the service fix for `_runHeld` (a turn that read a reply is a step; an app run with no gateway throws `ServiceWithoutGateway`). It passed outside review. My container test run of it was cut off and never finished.
 
-## What aafd8012 changes (untested)
+## What builds and what is tested at fe0383b4
+- The library, macros and engine (with `-warnings-as-errors`) build. `swift build --build-tests -Xswiftc -warnings-as-errors` reached step 497 of 528 (SwiftTLATests) with no errors when this was written. The result is in "Build result" at the end.
+- **No tests have run on this head.** The last test runs were on 3439d674 (the Mac): all library and Testing tests passed except FairGroupSearchTests:174, which "Catch models that never settle" owns. CompositionShapeTests crashed (see below).
+
+## What fe0383b4 adds over 3439d674 (untested)
 1. A refused input after member turns used to recurse until the stack overflowed (review case WalkHall). Now the run stores the struct after the turns and lets the generic `MachineRun.run` say why. Every refusal comes before the first write, which the gate enforces.
-2. The machine kept its own reference to the struct's collections while the run worked, so the first append on each input copied the whole collection. Now `_runOnModel` takes the struct as `consuming` and stores it back on every way out (look for `stored` in `_ModelRun`). The generated `_liveRunOnModel` rebuilds the machine from a copy with empty collections first (`_released`). This covers single models only. Holders (`SystemMachine`) still copy.
+2. The machine kept its own reference to the struct's collections while the run worked, so the first append on each input copied the whole collection. Now `_runOnModel` takes the struct as `consuming` and stores it on every way out (`stored` in `_ModelRun`). The generated `_liveRunOnModel` rebuilds the machine from a copy with empty collections first (`_released`). This covers single models only. Holders (`SystemMachine._liveRunOnModel`, `shape = self`) still copy. Not measured yet.
 3. New test: `ReviewWalkHall` in `Tests/SwiftTLATests/Semantics/LiveMachineReview*.swift`.
 
 ## Next steps
 ```
-git fetch origin claude/actor-picks claude/project-thread-2ogf8s-entry-wip
-git checkout -B entry origin/claude/project-thread-2ogf8s-entry-wip
-git merge origin/claude/actor-picks          # take others' heads
-git cherry-pick 9029c16d 699ad4bd            # demo/deli macro declarations (from the merge thread)
-scripts/generate-engine-machines.sh          # emitter changed; then: scripts/generate-engine-machines.sh --check
-swift build --build-tests -Xswiftc -warnings-as-errors
-swift test --skip-build --filter "LiveMachineReviewTests|ComposedInputAdmission|EveryInputLeadsToIdle|RunsStayInCheck|NestedHolderTests|FairGroupSearchTests"
+git checkout -B entry origin/claude/actor-picks
+swift build --build-tests -Xswiftc -warnings-as-errors     # read the whole log; macro errors print as "macro expansion @TLAModel:N: error:"
+swift test --skip-build --filter "LiveMachineReviewTests|ComposedInputAdmissionTests|EveryInputLeadsToIdleTests|SettleCheckTests|ServiceCallTests|FairGroupSearchTests|RunsStayInCheck|NestedHolderTests"
+swift test --skip-build --filter CompositionShapeTests     # crashes today at WO_O1_NNS / WO_L1_NON, see below
 ```
-Then push to `claude/actor-picks`. Measure the cost of one input with a large array: a single model that appends on each input, at 10 and at 10,000 elements. It should stay flat.
+Or push and ask for a full CI run. Then measure one input's cost with a large array: a single model that appends on each input, at 10 and at 10,000 elements. It should stay flat.
 
 ## Known open items
 - NestedHolderTests:11-12 (`heldHolderRunsInPlace`): a member turn that loops back and says an output is never taken in place. `Gate.writtenFields` returns nil for any `.send` (`Sources/GateCore/Gate+Declaration.swift`), so `memberInPlaceTurn` gives nil. Fix: let writes ignore sends, and count a turn that said something as a move (compare `_said` before and after).
@@ -42,3 +43,6 @@ Then push to `claude/actor-picks`. Measure the cost of one input with a large ar
 - Build every target with `-warnings-as-errors` before pushing to a shared branch. A library-only build missed test-target breaks before.
 - A full test build takes about 90 minutes in a 4-core container and fills the disk fast. Delete stale `.build` directories first. A disk-full build leaves truncated `.a`/`.o` files that need deleting.
 - Rules from the maintainer: no undo or rollback of a refused step (a refusal after a write is a compile error); no slow fallback path; the struct is the state.
+
+## Build result
+(pending at 11:00 UTC)

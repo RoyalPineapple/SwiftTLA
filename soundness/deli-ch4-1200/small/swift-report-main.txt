@@ -1,0 +1,19 @@
+BEGIN desk
+Desk held: every checked claim holds.
+
+Checked
+  Claims: NoQueueOverfill held, NoUnacceptedMessage held
+  Left out: none
+  Constraints: none
+  Fairness: weak deliver_self__send_bell
+  State limit: 1000000
+
+Linked members
+  bell · 0 local states · 0 interactions · from self.press · capacity 1 · concrete (incomplete)
+
+Reached
+  Distinct states: 11
+  Transitions: 11
+  Depth: 5
+  Longest run after an input: 1 inside steps
+END desk

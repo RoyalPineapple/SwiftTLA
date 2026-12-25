@@ -1,4 +1,4 @@
-# Merge queue, CI queue and the shapes branch (25 Dec 2026, ~09:05 UTC)
+# Merge queue, CI queue and the shapes branch (25 Dec 2026, 11:10 UTC)
 
 Owner until now: the "merge the open pull requests" work. It drove the order of merges to main, the Linux CI queue
 and the shapes integration branch. Lines marked (reported) came from other work and were not rechecked here.
@@ -22,24 +22,34 @@ gives the run id. Run one at a time; runners are scarce, and main goes first.
 Job logs: `gh api repos/RoyalPineapple/SwiftTLA/actions/jobs/<job id>/logs`.
 
 ## PR 704, merge 1 (branch `claude/project-thread-hvng2x`)
-- Head `a06ca1f5` (pollAsksAgain fix, test clients import `@_spi(Checking)`, Deli chapter 4 rewrite; not yet
-  compiled anywhere). Full CI run 51759708260. Since the review head `9029c16`, `776aa999` changes runtime behaviour
-  (MachineRun.take now takes a turn that read a service reply but changed nothing), so the reviewer rechecks it.
-- Outside review PASS with notes at `9029c16` (`soundness/review-704/REPORT.md`): N1 medium,
-  checkReport crashes on a model with a process plus an @Action whose assert fails (claims no pass).
-- HOLD: don't merge until the Deli chapter 4 state count (Swift 18,362 against TLC 17,162) is explained and ruled on.
-- Last full results, at `68316804` (run 51753545404, cancelled near the end):
-  - ordinary: 13 of 2,632 tests fail. Most build external clients that call `checkReport`, which is now behind
-    `@_spi(Checking)`; the generated consumers need `@_spi(Checking) import SwiftTLA`. Tests: AuthoredBranchWitness,
-    NativeCounterReport, NestedWiredModel, PendingDeliveriesAndIdle, PrimitiveTypeOwnership, ProcessClientBoundary,
-    WiredSystem. Also SystemInvariantQueryTests:99 and InvariantQueryTests:148.
-  - ordinary-testing: EveryInputLeadsToIdleTests:89-90 (pollAsksAgain): reproduced on Linux, a fix is being written.
-  - demos and apple-platform-examples: AccessoryResetPair didn't conform to `_LinkedComposable`. Fixed by `9029c16d`
-    (a model macro declared outside the library must list `_SaysOutputs`, `_LinkedModel`, `_LinkedComposable`).
-  - Deli: chapter 4 broke the checks-before-writes rule. Rewritten in `fe94cf1e` (that rewrite caused the hold).
-  - docs: Verification/Ledger/STATUS.md stale, ledger case C02 points at a removed `constraints`.
-- Once 704 is on main: PR 710 can land on its own after its review, and the owners of the app entry points and #oneOf
-  merge main.
+- Ready for review (not a draft), so every push starts the full CI on the pull request.
+- Head at 11:05 UTC: `bd765b72`. On it: the pollAsksAgain fix (`776aa999`), test clients importing `@_spi(Checking)`,
+  Deli chapter 4 rewritten, the refused-`send` fix (`d0887cd0`, a refused send ran inside steps then took the input),
+  and the room-first checker fix (`bd765b72`: before a step runs, the Swift checker waits for room for the most the step
+  can send, as the export and the app do; Deli chapter 4 now matches TLC at 17,162 states).
+- Still to come before merging: the outside-client test fix (WiredSystemTests, PrimitiveTypeOwnershipTests,
+  ProcessClientBoundaryTests build client packages that now need the SwiftTLAGate plugin).
+- Scope is closed: anything else found goes in its own PR after 704, unless 704 itself causes a wrong answer main
+  doesn't give.
+- Outside review: PASS with notes at `9029c16` (`soundness/review-704/REPORT.md`), services PASS (`SERVICES.md`),
+  linked copies PASS with notes (`LINKED-COPIES.md`). A recheck of everything since `9029c16` is running. Open
+  question for it: can a circular room wait give a wrong "held" through `#check` on 704 where main is right, or does
+  the app halt on 704 where main waits? If yes, it blocks 704.
+- Merge when all three hold: the recheck passes the final head, the outside-client fix is in, and CI is green on it.
+
+Final steps, exact commands:
+```
+H=$(gh api repos/RoyalPineapple/SwiftTLA/pulls/704 --jq .head.sha)
+# every check run on the head must be success or skipped (none failed, none pending)
+gh api "repos/RoyalPineapple/SwiftTLA/commits/$H/check-runs?per_page=100" \
+  --jq '.check_runs[] | "\(.conclusion // .status) \(.name)"' | sort | uniq -c
+# the three required checks must say success
+gh api "repos/RoyalPineapple/SwiftTLA/commits/$H/check-runs?per_page=100" \
+  --jq '.check_runs[] | select(.name=="swift-tests" or .name=="apple-platform-examples" or .name=="canonical-corpus-export") | "\(.conclusion) \(.name)"'
+# merge (squash), pinned to the head you checked
+gh api -X PUT repos/RoyalPineapple/SwiftTLA/pulls/704/merge -f merge_method=squash -f sha=$H
+```
+After it lands: tell the owners of PR 712, 710, 688, 682, 679, 667, the app entry points and #oneOf to merge main.
 
 ## Merge 2: smaller PRs, in this order, each after 704 is on main
 1. App entry points (`claude/actor-picks`) and #oneOf, in parallel. Each needs a main merge and a green full run.
@@ -63,14 +73,17 @@ Job logs: `gh api repos/RoyalPineapple/SwiftTLA/actions/jobs/<job id>/logs`.
 - Heads in order: c0cdecc7, 07d15941 (138), c7507235, 867eee4f, a8716617 (139/127), d1a7d233, c605aeba,
   2c9b2642, 8780191d (154/151), 7372acea, aae80e40 (157/154), 2ff6df6c, 66c82c9e.
 - The owned-copies merge (`57296afc` onto `66c82c9e`) is `b48e24f0` on the work-in-progress branch
-  `claude/project-thread-o53tkt-owned-copies-wip`, NOT on the shapes branch: about 23 shape files fail to compile
-  (`owned-copies-merge-build-failures.txt` in this folder). Take it onto the shapes branch only when it builds and
+  `claude/project-thread-o53tkt-owned-copies-wip` (now `96b50775`), NOT on the shapes branch: 7 owned-copy shapes
+  still differ from TLC (see owned-copies-and-generics.md). Take it onto the shapes branch only when it builds and
   loses no shape.
 - Waiting to come in: `ed62d91f`
   (owned-copy refusal test fix), the idle guard `9af3d449`. Held on purpose: `66cd1e467` (room circle: flags an inbox
   that is only full for a moment; waiting on one rule for every kind of link), `51a8be4`, `63d24136`.
 
-## Other open PRs to main (heads at 09:00 UTC)
+## Other open PRs
+See open-prs.md (16 open at 11:00 UTC; the list below is older).
+
+### Older list (09:00 UTC)
 - 688 `56d1d1df` (ready): red and conflicting; needs review.
 - 682 `8c230b81` (ready): its review pass holds; it was conflicting, and a main merge was in progress.
 - 679 `311ade4e` (ready): blocked on its soundness review; conflicting.

@@ -11,7 +11,7 @@
 - The gate accepts 195 of 195 composition shapes. Every TLC graph is in `Tests/Fixtures/CompositionShapes`.
 
 ## 3. Owned copies given links in the runtime: merge IN PROGRESS
-- Head `96b5077511` (merge `b48e24f` plus fixes). Not pushed, so it is not on any branch. "Merge the open pull requests" takes it onto the shapes line. It is in the bundle `copies-hold-members/owned-copies-merge.bundle` (project files). It needs `66c82c9` (the shapes head):
+- Head `96b5077511` (merge `b48e24f` plus fixes). Pushed as branch `claude/project-thread-o53tkt-owned-copies-wip` (kept off the shapes line until the 7 shapes below match TLC). It is in the bundle `copies-hold-members/owned-copies-merge.bundle` (project files). It needs `66c82c9` (the shapes head):
   `git fetch origin claude/project-thread-o53tkt-shapes && git fetch <bundle> HEAD:owned-copies-merge`
 - It is `57296af` (`claude/project-thread-6vefh7-copies-linked-members`, final) merged into shapes `07d1594`, then shapes `66c82c9` merged on top.
 - How the conflicts were settled:
@@ -38,14 +38,18 @@ RESULTS at 96b5077 (10:40 UTC), OneModelProtocolTests: 20 of the 27 owned-copy s
 - WL_OC_PLN 46/73 vs 46/75, WL_OC_PLS 155/347 vs 155/351: edges missing, probably the same busy guard (WL only).
 - T_OC_PLA 110/196 vs 169/398, WO_OC_PLA the same, WL_OC_PLA 155/283 vs 235/567: states missing. The other line matched all three, so the merge lost something on the path where a copy's process awaits an answer. Suspects: the merged send count in SwiftBackend+System (`call != nil || sendsNothing ? quiet : mostAnyTurn`), or `_turnSaid` checking `turn.member` before `turn.inner`.
 
+What is known about the PLA shapes (T_OC_PLA): Swift reaches 110 of TLC's 169 states. Comparing states by their fields, every state Swift is missing has two or three mailboxes holding a message at once while `asked=FALSE`. So in Swift a copy's ask (or its Bell's message) is held back while another message waits, which TLC allows. That matches the problem `57296af` fixed ("held back a copy's ask while its holder's outbox was full"). The merge may have weakened that fix.
+
 ## Next step
-1. Get the full diagnostic for one failing shape. Set `SWIFTTLA_PARITY_TESTS_ONLY=1` and edit `Package.swift` line ~256 locally to keep `CompositionShapeTests` and `SwiftTLAGateTests`. Do not commit that edit. Then:
-   `swift build --build-tests 2>&1 | grep -B30 "T_LC_PNN.swift"`
-2. Suspects: the `holdsOnlyLinked` change (compare with both parents), and the hunk merged from `66c82c9` in `SwiftBackend+System.swift`: `_takesMemberTurns` now sits in the `holdsOnlyOwned` block, and so does the `holdsOnlyLinked` block.
-3. Run `.build/debug/CompositionShapeTests-test-runner --testing-library swift-testing --filter OneModelProtocolTests`. The expected result is all OC shapes equal to TLC, except WL_OC_PNN and WL_OC_PON at 21/27 states/edges while the busy guard stays.
-4. Then hand the result to whoever integrates the shapes branch.
+1. Get the code: `git fetch origin claude/project-thread-o53tkt-owned-copies-wip && git checkout FETCH_HEAD` (head `96b5077`).
+2. Untested idea, not committed: in `Sources/SwiftTLA/Runtime/Links/OwnedHolding.swift`, `_turnSaid`, check `turn.inner` (`Model._heldTurnSaid`) before `turn.member`. The merge put the shapes line's `turn.member` first, so a copy's turn may be counted as the holder's whole send count. Then rebuild and rerun:
+   `SWIFTTLA_PARITY_TESTS_ONLY=1 swift build --build-tests` (with the local Package.swift edit, see Traps), then
+   `.build/debug/CompositionShapeTests-test-runner --testing-library swift-testing --filter OneModelProtocolTests`
+3. If PLA still differs, compare the generated `_sends` / `_linkMost` for `M_PLA` and `T_OC_PLA` (macro output under `/tmp/swift-generated-sources`) between this head and `57296af`.
+4. WL_OC_PNN/PON/PLN/PLS: leave them until the busy-receiver guard is judged (the other line matched them only without it).
 
 ## Traps
+- The local `Package.swift` edit: copy the CURRENT `Package.swift` and change only the `removeAll` line (~257) to keep CompositionShapeTests and SwiftTLAGateTests. An older copy drops the gate plugin, and every shape then fails with "The macro cannot judge this model alone".
 - `SWIFTTLA_PARITY_TESTS_ONLY=1` removes every test target except SwiftTLAParityTests unless you edit `Package.swift`. Otherwise an old test runner silently stays in place.
 - TLC prints record fields in the order the names first appear in the text. Compare graphs with record fields sorted, or by isomorphism as `ShapeGraph` does.
 - A full `swift build --build-tests` takes 60+ minutes on 4 cores (SwiftTLATests is the slow target).

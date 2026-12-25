@@ -1,0 +1,63 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=45377 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+TLC2 Version 2026.12.19.004904 (rev: 5e4bb0c)
+Running breadth-first search Model-Checking with fp 78 and seed 4138900393644474035 with 1 worker on 4 cores with 1820MB heap and 64MB offheap memory [pid: 22422] (Linux 6.18.44-fc-v5705 amd64, Ubuntu 21.0.13.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file /home/user/review-room-rule/out-main/L_PingOnce/RoomDef_L_PingOnce.tla
+Parsing file /home/user/review-room-rule/out-main/L_PingOnce/L_PingOnce.tla
+Parsing file /tmp/tlc-11277857195700747731/FiniteSets.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Parsing file /tmp/tlc-11277857195700747731/_TLCTrace.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/_TLCTrace.tla)
+Parsing file /tmp/tlc-11277857195700747731/Integers.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/Integers.tla)
+Parsing file /tmp/tlc-11277857195700747731/Sequences.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/Sequences.tla)
+Parsing file /tmp/tlc-11277857195700747731/Naturals.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/Naturals.tla)
+Parsing file /tmp/tlc-11277857195700747731/TLC.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/TLC.tla)
+Parsing file /tmp/tlc-11277857195700747731/TLCExt.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/TLCExt.tla)
+Semantic processing of module Naturals
+Semantic processing of module Integers
+Semantic processing of module Sequences
+Semantic processing of module L_PingOnce
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module TLCExt
+Semantic processing of module _TLCTrace
+Semantic processing of module RoomDef_L_PingOnce
+Linting of module L_PingOnce
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module RoomDef_L_PingOnce
+Starting... (2026-12-25 09:20:12)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-25 09:20:13.
+Error: Invariant RoomExplains is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ m_inbox = <<>>
+/\ m_outbox = <<>>
+/\ m = [rung |-> FALSE]
+/\ t = FALSE
+/\ answered = FALSE
+
+State 2: <poke line 19, col 42 to line 19, col 267 of module L_PingOnce>
+/\ m_inbox = <<[ring |-> <<>>]>>
+/\ m_outbox = <<>>
+/\ m = [rung |-> FALSE]
+/\ t = FALSE
+/\ answered = FALSE
+
+State 3: <m_receive line 25, col 84 to line 25, col 525 of module L_PingOnce>
+/\ m_inbox = <<>>
+/\ m_outbox = <<[done |-> <<>>]>>
+/\ m = [rung |-> TRUE]
+/\ t = FALSE
+/\ answered = FALSE
+
+State 4: <poke line 19, col 42 to line 19, col 267 of module L_PingOnce>
+/\ m_inbox = <<[ring |-> <<>>]>>
+/\ m_outbox = <<[done |-> <<>>]>>
+/\ m = [rung |-> TRUE]
+/\ t = FALSE
+/\ answered = FALSE
+
+19 states generated, 7 distinct states found, 1 states left on queue.
+The depth of the complete state graph search is 4.
+Finished in 00s at (2026-12-25 09:20:13)
+Trace exploration spec path: ./RoomDef_L_PingOnce_TTrace_1798190412.tla

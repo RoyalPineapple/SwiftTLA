@@ -1,0 +1,5 @@
+SWIFTTLA-LINKED-DISCOVERY
+SWIFTTLA-LINKED-READY
+SWIFTTLA-REPORT-BEGIN
+{"copies":{"ms":2},"reductionUnavailable":"the model has dictionary members","constraintsApplied":[],"maximumStates":1000000,"claimsLeftOut":[],"linkedRoles":[{"handler":"memberSaid","capacity":1,"refinementStates":2,"reduction":{"loaded":false,"partitioned":true,"built":true,"handle":"31ddfb9c9bae6d31b3aa76ae966b80a79b11939595becf24f43b063f16c53deb.reduction","classes":1,"behavior":"01449a0bd8f829e1cc5a34f6a594f06b211e7e7f893d162852cb906e9907a00b","states":2,"edges":2,"bytes":1424},"classes":1,"name":"ms","edges":2,"producers":[],"dependencies":[],"states":2}],"outcome":{"held":{}},"claims":{"NoQueueOverfill":"held","NoUnacceptedMessage":"held"},"fairnessAssumed":["weak deliver_ms[M_NNN1]_outputs","weak deliver_ms[M_NNN2]_outputs","weak deliver_self__send_ms[M_NNN1]","weak deliver_self__send_ms[M_NNN2]"],"transitions":314,"witnesses":{},"longestRun":7,"model":"C_PingOnce","depth":12,"exploredKeys":98}
+SWIFTTLA-REPORT-END

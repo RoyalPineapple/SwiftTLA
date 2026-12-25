@@ -10,6 +10,14 @@ There is one note per piece of work in this folder. If a note is newer than this
 - If you only have an hour, do the 704 checklist and stop.
 - Nothing lives only in someone's head or container: if it isn't on a pushed branch or in this folder, treat it as lost and don't look for it.
 
+## Words used here
+- **Gate:** the build step that reads a model and refuses what SwiftTLA can't represent. It writes the record that `#check` and the macro rely on.
+- **TLC:** the standard TLA+ checker. We export each model to TLA+ and compare. **Held:** the check's word for "this claim is true in every state".
+- **Members:** models inside a model. `@Owned` is held and run by its holder. `@Linked` runs on its own and gets messages through a mailbox. **Copies:** a dictionary of members.
+- **Turn:** one step of a model's own process. **Shapes:** 195 small test models covering the ways to combine members; each is compared with TLC.
+- **Composer:** the new code that checks a model with members straight from its struct (`LinkedComposition`). The **old machine** is what it replaces.
+- **Outside review:** a person or a fresh agent who didn't write the change tries to break it: small models where the app, `#check` and TLC could disagree. If you wrote the fix, start a new agent session with only the diff and the soundness cases, and ask it to find a wrong "held".
+
 ## The goal: three merges to main, in this order
 Each needs a full green CI run on its final head, and a review by someone who didn't write it.
 The owner has approved merging each one when both are true. Merge small; finished work doesn't wait for unrelated work.
@@ -35,6 +43,11 @@ Checklist:
    Open question: "a circular room wait is missed" (`hasRoom` always true). It blocks 704 only if `#check` says "held" where TLC finds a deadlock
    and main gets it right, or if the app halts where main's app waits. See `break-tests.md`.
 4. All green and reviewed: merge. No further approval is needed.
+
+If you can't settle a question in this checklist, don't merge. Leave 704 open, and write down what you found. `main` is fine without it.
+Where an older note disagrees with this page on a head or a status, this page is newer.
+704 is no longer a draft, so every push runs full CI. The old "CI on drafts is cheap" advice is out of date.
+Two other changes on this branch still need the final review to look at them: `776aa999` (service polls) and `d0887cd0` (a refused `send` no longer runs other steps first; this fixed the `earlyPickup` test).
 
 The scope is closed. Anything else found goes in its own PR, unless it's a wrong answer that 704 causes and main doesn't have.
 If step 1 or 2 drags on, don't widen 704: say so to the owner.

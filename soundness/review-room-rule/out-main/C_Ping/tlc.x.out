@@ -1,0 +1,77 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=45377 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+TLC2 Version 2026.12.19.004904 (rev: 5e4bb0c)
+Running breadth-first search Model-Checking with fp 63 and seed -3332887793087665840 with 1 worker on 4 cores with 1820MB heap and 64MB offheap memory [pid: 13802] (Linux 6.18.44-fc-v5705 amd64, Ubuntu 21.0.13.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file /home/user/review-room-rule/out-main/C_Ping/C_Ping.tla
+Parsing file /tmp/tlc-11119242772455194218/Integers.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/Integers.tla)
+Parsing file /tmp/tlc-11119242772455194218/Sequences.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/Sequences.tla)
+Parsing file /tmp/tlc-11119242772455194218/TLC.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/TLC.tla)
+Parsing file /tmp/tlc-11119242772455194218/_TLCTrace.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/_TLCTrace.tla)
+Parsing file /tmp/tlc-11119242772455194218/Naturals.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/Naturals.tla)
+Parsing file /tmp/tlc-11119242772455194218/FiniteSets.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Parsing file /tmp/tlc-11119242772455194218/TLCExt.tla (jar:file:/home/user/review-room-rule/tla2tools.jar!/tla2sany/StandardModules/TLCExt.tla)
+Semantic processing of module Naturals
+Semantic processing of module Integers
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module TLCExt
+Semantic processing of module _TLCTrace
+Semantic processing of module C_Ping
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module C_Ping
+Starting... (2026-12-25 08:36:38)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-25 08:36:39.
+Error: Deadlock reached.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ ms = <<>>
+/\ ms_inbox = <<>>
+/\ ms_outbox = <<>>
+
+State 2: <add(M_NNN1) line 15, col 84 to line 15, col 1734 of module C_Ping>
+/\ ms = (M_NNN1 :> [rung |-> FALSE])
+/\ ms_inbox = (M_NNN1 :> <<>>)
+/\ ms_outbox = (M_NNN1 :> <<>>)
+
+State 3: <add(M_NNN2) line 15, col 84 to line 15, col 1734 of module C_Ping>
+/\ ms = (M_NNN1 :> [rung |-> FALSE] @@ M_NNN2 :> [rung |-> FALSE])
+/\ ms_inbox = (M_NNN1 :> <<>> @@ M_NNN2 :> <<>>)
+/\ ms_outbox = (M_NNN1 :> <<>> @@ M_NNN2 :> <<>>)
+
+State 4: <poke(M_NNN1) line 19, col 49 to line 19, col 1109 of module C_Ping>
+/\ ms = (M_NNN1 :> [rung |-> FALSE] @@ M_NNN2 :> [rung |-> FALSE])
+/\ ms_inbox = (M_NNN1 :> <<[ring |-> <<>>]>> @@ M_NNN2 :> <<>>)
+/\ ms_outbox = (M_NNN1 :> <<>> @@ M_NNN2 :> <<>>)
+
+State 5: <poke(M_NNN2) line 19, col 49 to line 19, col 1109 of module C_Ping>
+/\ ms = (M_NNN1 :> [rung |-> FALSE] @@ M_NNN2 :> [rung |-> FALSE])
+/\ ms_inbox = (M_NNN1 :> <<[ring |-> <<>>]>> @@ M_NNN2 :> <<[ring |-> <<>>]>>)
+/\ ms_outbox = (M_NNN1 :> <<>> @@ M_NNN2 :> <<>>)
+
+State 6: <ms_receive(M_NNN1) line 27, col 97 to line 27, col 1273 of module C_Ping>
+/\ ms = (M_NNN1 :> [rung |-> TRUE] @@ M_NNN2 :> [rung |-> FALSE])
+/\ ms_inbox = (M_NNN1 :> <<>> @@ M_NNN2 :> <<[ring |-> <<>>]>>)
+/\ ms_outbox = (M_NNN1 :> <<[done |-> <<>>]>> @@ M_NNN2 :> <<>>)
+
+State 7: <poke(M_NNN1) line 19, col 49 to line 19, col 1109 of module C_Ping>
+/\ ms = (M_NNN1 :> [rung |-> TRUE] @@ M_NNN2 :> [rung |-> FALSE])
+/\ ms_inbox = (M_NNN1 :> <<[ring |-> <<>>]>> @@ M_NNN2 :> <<[ring |-> <<>>]>>)
+/\ ms_outbox = (M_NNN1 :> <<[done |-> <<>>]>> @@ M_NNN2 :> <<>>)
+
+State 8: <ms_receive(M_NNN2) line 27, col 97 to line 27, col 1273 of module C_Ping>
+/\ ms = (M_NNN1 :> [rung |-> TRUE] @@ M_NNN2 :> [rung |-> TRUE])
+/\ ms_inbox = (M_NNN1 :> <<[ring |-> <<>>]>> @@ M_NNN2 :> <<>>)
+/\ ms_outbox = (M_NNN1 :> <<[done |-> <<>>]>> @@ M_NNN2 :> <<[done |-> <<>>]>>)
+
+State 9: <poke(M_NNN2) line 19, col 49 to line 19, col 1109 of module C_Ping>
+/\ ms = (M_NNN1 :> [rung |-> TRUE] @@ M_NNN2 :> [rung |-> TRUE])
+/\ ms_inbox = (M_NNN1 :> <<[ring |-> <<>>]>> @@ M_NNN2 :> <<[ring |-> <<>>]>>)
+/\ ms_outbox = (M_NNN1 :> <<[done |-> <<>>]>> @@ M_NNN2 :> <<[done |-> <<>>]>>)
+
+69 states generated, 36 distinct states found, 3 states left on queue.
+The depth of the complete state graph search is 9.
+Finished in 01s at (2026-12-25 08:36:39)
+Trace exploration spec path: ./C_Ping_TTrace_1798187797.tla

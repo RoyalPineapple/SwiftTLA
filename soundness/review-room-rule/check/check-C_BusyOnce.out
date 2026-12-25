@@ -1,0 +1,4 @@
+SWIFTTLA-LINKED-DISCOVERY
+SWIFTTLA-CHECK-BEGIN
+C_BusyOnce could not be checked: copiesNotBuilt("ms", "copies that hold members of their own")
+SWIFTTLA-CHECK-END

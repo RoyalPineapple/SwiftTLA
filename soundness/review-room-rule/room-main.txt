@@ -1,0 +1,76 @@
+L_PingT rule-as-invariant: Error: Invariant NoStuckSet is violated. | states=7 trace=4 time=01s
+L_PingT SameRule+RoomBlocks+StaysStuck: Model checking completed. No error has been found. | states=10 trace=0 time=01s
+L_PingT RoomExplains: Model checking completed. No error has been found. | states=10 trace=0 time=01s
+L_PingT graph: {"states": 10, "edges": 20, "deadlocks": 0, "flagged": 2, "never_deliver_states": 2, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+L_Ping rule-as-invariant: Error: Invariant NoStuckSet is violated. | states=4 trace=4 time=01s
+L_Ping SameRule+RoomBlocks+StaysStuck: Model checking completed. No error has been found. | states=5 trace=0 time=01s
+L_Ping RoomExplains: Model checking completed. No error has been found. | states=5 trace=0 time=01s
+L_Ping graph: {"states": 5, "edges": 5, "deadlocks": 1, "flagged": 1, "never_deliver_states": 1, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+L_Drain rule-as-invariant: Model checking completed. No error has been found. | states=92 trace=0 time=01s
+L_Drain SameRule+RoomBlocks+StaysStuck: Model checking completed. No error has been found. | states=92 trace=0 time=01s
+L_Drain RoomExplains: Model checking completed. No error has been found. | states=92 trace=0 time=01s
+L_Drain graph: no info in label: /\ b_outbox = <<>> /\ a = [rung |-> FALSE] /\ b = [rung |-> FALSE] /\ t = FALSE /\ heard = FALSE /\ a_outbox = <<>> /\ b_inbox = <<>> /\ a_inbox = <<>> /\ info = << FALSE,    <<0, 0, 0, 0>>,    <<FALS 
+L_Tri rule-as-invariant: Error: Invariant NoStuckSet is violated. | states=187 trace=22 time=01s
+L_Tri SameRule+RoomBlocks+StaysStuck: Model checking completed. No error has been found. | states=190 trace=0 time=01s
+L_Tri RoomExplains: Model checking completed. No error has been found. | states=190 trace=0 time=00s
+L_Tri graph: no info in label: /\ b_outbox = <<>> /\ a = [rung |-> FALSE] /\ b = [rung |-> FALSE] /\ c = [rung |-> FALSE] /\ t = FALSE /\ a_outbox = <<>> /\ b_inbox = <<>> /\ a_inbox = <<>> /\ c_inbox = <<>> /\ info = << FALSE,     
+L_Starve rule-as-invariant: Error: Invariant NoStuckSet is violated. | states=90 trace=9 time=01s
+L_Starve SameRule+RoomBlocks+StaysStuck: Model checking completed. No error has been found. | states=126 trace=0 time=01s
+L_Starve RoomExplains: Model checking completed. No error has been found. | states=126 trace=0 time=00s
+L_Starve graph: no info in label: /\ b_outbox = <<>> /\ a = [rung |-> FALSE] /\ b = [rung |-> FALSE] /\ c = [rung |-> FALSE] /\ a_outbox = <<>> /\ b_inbox = <<>> /\ a_inbox = <<>> /\ c_inbox = <<>> /\ info = << FALSE,    <<0, 0, 0, 0, 
+L_Cond rule-as-invariant: Error: Invariant NoStuckSet is violated. | states=7 trace=4 time=00s
+L_Cond SameRule+RoomBlocks+StaysStuck: Error: Action property StaysStuck is violated. | states=10 trace=5 time=00s
+L_Cond RoomExplains: Model checking completed. No error has been found. | states=12 trace=0 time=00s
+L_Cond graph: {"states": 12, "edges": 25, "deadlocks": 0, "flagged": 1, "never_deliver_states": 0, "flagged_not_never (false alarm)": 1, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 2, "box_never_but_not_in_S": 0, "steps_leaving_S": 1} example false flag: lens [1, 1] S [True, True] 
+L_BusyOnce rule-as-invariant: Error: Invariant NoStuckSet is violated. | states=11 trace=4 time=00s
+L_BusyOnce SameRule+RoomBlocks+StaysStuck: Model checking completed. No error has been found. | states=20 trace=0 time=00s
+L_BusyOnce RoomExplains: Model checking completed. No error has been found. | states=20 trace=0 time=00s
+L_BusyOnce graph: no info in label: /\ m_inbox = <<>> /\ m_outbox = <<>> /\ m = [w |-> [ran |-> FALSE, position |-> \ 
+L_BusyForever rule-as-invariant: Model checking completed. No error has been found. | states=16 trace=0 time=00s
+L_BusyForever SameRule+RoomBlocks+StaysStuck: Model checking completed. No error has been found. | states=16 trace=0 time=00s
+L_BusyForever RoomExplains: Model checking completed. No error has been found. | states=16 trace=0 time=00s
+L_BusyForever graph: no info in label: /\ heard = FALSE /\ m_inbox = <<>> /\ m_outbox = <<>> /\ m = [s |-> [b |-> FALSE, position |-> \ 
+L_Await rule-as-invariant: Error: Invariant NoStuckSet is violated. | states=11 trace=4 time=00s
+L_Await SameRule+RoomBlocks+StaysStuck: Model checking completed. No error has been found. | states=36 trace=0 time=01s
+L_Await RoomExplains: Model checking completed. No error has been found. | states=36 trace=0 time=00s
+L_Await graph: no info in label: /\ m = [rung |-> FALSE] /\ t = FALSE /\ position = \ 
+O_PingT rule-as-invariant: Error: Invariant NoStuckSet is violated. | states=7 trace=4 time=00s
+O_PingT SameRule+RoomBlocks+StaysStuck: Model checking completed. No error has been found. | states=10 trace=0 time=00s
+O_PingT RoomExplains: Model checking completed. No error has been found. | states=10 trace=0 time=00s
+O_PingT graph: {"states": 10, "edges": 20, "deadlocks": 0, "flagged": 2, "never_deliver_states": 2, "flagged_not_never (false alarm)": 0, "never_not_flagged (miss)": 0, "box_in_S_but_deliverable": 0, "box_never_but_not_in_S": 0, "steps_leaving_S": 0} 
+C_PingT rule-as-invariant: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_PingT SameRule+RoomBlocks+StaysStuck: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_PingT RoomExplains: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_PingT graph: Traceback (most recent call last):   File "/home/user/review-room-rule/tools/graph.py", line 66, in <module>     main(sys.argv[1])     ~~~~^^^^^^^^^^^^^   File "/home/user/review-room-rule/tools/graph.py", line 29, in main     n = len(next(iter(nodes.values()))[1])             ~~~~^^^^^^^^^^^^^^^^^^^^^^ StopIteration 
+C_Ping rule-as-invariant: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Ping SameRule+RoomBlocks+StaysStuck: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Ping RoomExplains: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Ping graph: Traceback (most recent call last):   File "/home/user/review-room-rule/tools/graph.py", line 66, in <module>     main(sys.argv[1])     ~~~~^^^^^^^^^^^^^   File "/home/user/review-room-rule/tools/graph.py", line 29, in main     n = len(next(iter(nodes.values()))[1])             ~~~~^^^^^^^^^^^^^^^^^^^^^^ StopIteration 
+C_Drain rule-as-invariant: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Drain SameRule+RoomBlocks+StaysStuck: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Drain RoomExplains: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Drain graph: Traceback (most recent call last):   File "/home/user/review-room-rule/tools/graph.py", line 66, in <module>     main(sys.argv[1])     ~~~~^^^^^^^^^^^^^   File "/home/user/review-room-rule/tools/graph.py", line 29, in main     n = len(next(iter(nodes.values()))[1])             ~~~~^^^^^^^^^^^^^^^^^^^^^^ StopIteration 
+C_Tri rule-as-invariant: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Tri SameRule+RoomBlocks+StaysStuck: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Tri RoomExplains: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Tri graph: Traceback (most recent call last):   File "/home/user/review-room-rule/tools/graph.py", line 66, in <module>     main(sys.argv[1])     ~~~~^^^^^^^^^^^^^   File "/home/user/review-room-rule/tools/graph.py", line 29, in main     n = len(next(iter(nodes.values()))[1])             ~~~~^^^^^^^^^^^^^^^^^^^^^^ StopIteration 
+C_Starve rule-as-invariant: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Starve SameRule+RoomBlocks+StaysStuck: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Starve RoomExplains: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Starve graph: Traceback (most recent call last):   File "/home/user/review-room-rule/tools/graph.py", line 66, in <module>     main(sys.argv[1])     ~~~~^^^^^^^^^^^^^   File "/home/user/review-room-rule/tools/graph.py", line 29, in main     n = len(next(iter(nodes.values()))[1])             ~~~~^^^^^^^^^^^^^^^^^^^^^^ StopIteration 
+C_Target rule-as-invariant: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Target SameRule+RoomBlocks+StaysStuck: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Target RoomExplains: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Target graph: Traceback (most recent call last):   File "/home/user/review-room-rule/tools/graph.py", line 66, in <module>     main(sys.argv[1])     ~~~~^^^^^^^^^^^^^   File "/home/user/review-room-rule/tools/graph.py", line 29, in main     n = len(next(iter(nodes.values()))[1])             ~~~~^^^^^^^^^^^^^^^^^^^^^^ StopIteration 
+C_Cond rule-as-invariant: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Cond SameRule+RoomBlocks+StaysStuck: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Cond RoomExplains: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Cond graph: Traceback (most recent call last):   File "/home/user/review-room-rule/tools/graph.py", line 66, in <module>     main(sys.argv[1])     ~~~~^^^^^^^^^^^^^   File "/home/user/review-room-rule/tools/graph.py", line 29, in main     n = len(next(iter(nodes.values()))[1])             ~~~~^^^^^^^^^^^^^^^^^^^^^^ StopIteration 
+C_Remove rule-as-invariant: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Remove SameRule+RoomBlocks+StaysStuck: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Remove RoomExplains: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+C_Remove graph: Traceback (most recent call last):   File "/home/user/review-room-rule/tools/graph.py", line 66, in <module>     main(sys.argv[1])     ~~~~^^^^^^^^^^^^^   File "/home/user/review-room-rule/tools/graph.py", line 29, in main     n = len(next(iter(nodes.values()))[1])             ~~~~^^^^^^^^^^^^^^^^^^^^^^ StopIteration 
+O_CPingT rule-as-invariant: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+O_CPingT SameRule+RoomBlocks+StaysStuck: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+O_CPingT RoomExplains: Error: Parsing or semantic analysis failed.  | states= trace=0 time=00s
+O_CPingT graph: Traceback (most recent call last):   File "/home/user/review-room-rule/tools/graph.py", line 66, in <module>     main(sys.argv[1])     ~~~~^^^^^^^^^^^^^   File "/home/user/review-room-rule/tools/graph.py", line 29, in main     n = len(next(iter(nodes.values()))[1])             ~~~~^^^^^^^^^^^^^^^^^^^^^^ StopIteration 

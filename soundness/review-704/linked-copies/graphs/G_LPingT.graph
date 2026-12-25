@@ -1,0 +1,21 @@
+m=[rung|->FALSE],m_inbox=<<>>,m_outbox=<<>>,t=FALSE
+m=[rung|->FALSE],m_inbox=<<>>,m_outbox=<<>>,t=FALSE -poke-> m=[rung|->FALSE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=FALSE
+m=[rung|->FALSE],m_inbox=<<>>,m_outbox=<<>>,t=FALSE -tick-> m=[rung|->FALSE],m_inbox=<<>>,m_outbox=<<>>,t=TRUE
+m=[rung|->FALSE],m_inbox=<<>>,m_outbox=<<>>,t=TRUE -poke-> m=[rung|->FALSE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=TRUE
+m=[rung|->FALSE],m_inbox=<<>>,m_outbox=<<>>,t=TRUE -tick-> m=[rung|->FALSE],m_inbox=<<>>,m_outbox=<<>>,t=FALSE
+m=[rung|->FALSE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=FALSE -m_receive-> m=[rung|->TRUE],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,t=FALSE
+m=[rung|->FALSE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=FALSE -tick-> m=[rung|->FALSE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=TRUE
+m=[rung|->FALSE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=TRUE -m_receive-> m=[rung|->TRUE],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,t=TRUE
+m=[rung|->FALSE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=TRUE -tick-> m=[rung|->FALSE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=FALSE
+m=[rung|->TRUE],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,t=FALSE -mSaid-> m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=FALSE
+m=[rung|->TRUE],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,t=FALSE -poke-> m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<[done|-><<>>]>>,t=FALSE
+m=[rung|->TRUE],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,t=FALSE -tick-> m=[rung|->TRUE],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,t=TRUE
+m=[rung|->TRUE],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,t=TRUE -mSaid-> m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=TRUE
+m=[rung|->TRUE],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,t=TRUE -poke-> m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<[done|-><<>>]>>,t=TRUE
+m=[rung|->TRUE],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,t=TRUE -tick-> m=[rung|->TRUE],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,t=FALSE
+m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=FALSE -m_receive-> m=[rung|->TRUE],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,t=FALSE
+m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=FALSE -tick-> m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=TRUE
+m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=TRUE -m_receive-> m=[rung|->TRUE],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,t=TRUE
+m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=TRUE -tick-> m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,t=FALSE
+m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<[done|-><<>>]>>,t=FALSE -tick-> m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<[done|-><<>>]>>,t=TRUE
+m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<[done|-><<>>]>>,t=TRUE -tick-> m=[rung|->TRUE],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<[done|-><<>>]>>,t=FALSE
