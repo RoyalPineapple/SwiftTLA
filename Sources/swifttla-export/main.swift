@@ -115,8 +115,7 @@ for problem in gaps?.problems ?? [] {
 if let gaps, !gaps.models.isEmpty {
     print("warning: \(module ?? ""): \(gaps.models.count) known gap(s) build although no read has judged them")
 }
-let result = Gate.check(sources: target.filter { !(gaps?.files.contains($0.file) ?? false) }, values: values, copies: copies,
-    libraries: libraries)
+let result = Gate.check(sources: target, values: values, copies: copies, libraries: libraries, unread: gaps?.files ?? [])
 for diagnostic in result.diagnostics {
     print(diagnostic)
     refused += 1

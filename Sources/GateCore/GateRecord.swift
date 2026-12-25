@@ -31,8 +31,8 @@ extension Gate {
 
     /// Models a target says no read can judge yet: each is named by hand in the target as
     /// `extension SwiftTLAGateRecord { static var _judged_<module>_<model>: Bool { true } }`, so it builds although the
-    /// gate has not read it. A file whose models are all named is left out of the gate's read. Each name is a gap in
-    /// the gate, and the list only shrinks.
+    /// gate has not read it. The models of a file whose models are all named are left unread; the module-wide rules
+    /// still read the file. Each name is a gap in the gate, and the list only shrinks.
     package struct KnownGaps: Sendable {
         package let models: [String]
         package let files: Set<String>
