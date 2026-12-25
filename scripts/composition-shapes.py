@@ -222,6 +222,8 @@ def gap(s):
             return "copiesThatHoldMembers"            # runtime throws copiesNotBuilt
         if s["mark"] == "L" and s["i"] != "N" and member not in ("NOS", "POS", "POA"):
             return "copiesThatHoldMembers"
+    if s["name"] in ("WL_OC_PNN", "WL_O1_PNA", "WL_O1_PLA", "WL_O1_POA"):
+        return "deliversToABusyMember"           # the system machine delivers while an owned turn can run
     return None
 
 # Why the new checker (the composer) cannot take a shape yet, by name; see ComposedShapeTests.swift. Shapes with

@@ -10,6 +10,10 @@ enum Gap: Sendable {
     /// The system machine does not run copies that hold members of their own: it refuses to build them
     /// (`copiesNotBuilt`), or, for a member given a link, cannot resolve that link inside a copy (`unresolvedLink`).
     case copiesThatHoldMembers
+    /// The system machine delivers to a linked member while one of the member's owned members can still take a turn;
+    /// the member's own export, and TLC's graph, hold the message back until the member is idle. The system machine
+    /// keeps its old meaning until it is deleted; the composer gives TLC's graph.
+    case deliversToABusyMember
 }
 
 struct CompiledShape: Sendable, CustomTestStringConvertible {
@@ -103,6 +107,10 @@ struct CompositionShapeTests {
             } catch {
                 #expect(["copiesNotBuilt", "unresolvedLink"].contains { "\(error)".contains($0) }, "\(shape.name): \(error)")
             }
+        case .deliversToABusyMember:
+            let expected = try #require(held, "no TLC graph for \(shape.name)")
+            #expect(!(try shape.graph(shape.copies)).isIsomorphic(to: expected),
+                "\(shape.name) now holds a message back from a busy member: remove its gap")
         }
     }
 }
