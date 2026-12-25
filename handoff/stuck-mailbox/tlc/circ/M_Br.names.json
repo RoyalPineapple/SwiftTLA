@@ -1,0 +1,13 @@
+{
+  "module": "M_Br",
+  "variables": {
+    "phase": "phase",
+    "position": "position",
+    "requestedEffects": "$effects",
+    "ringAt": "ringAt"
+  },
+  "actions": {
+    "ring": "ring",
+    "step": "step"
+  }
+}

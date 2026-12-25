@@ -1,0 +1,14 @@
+{
+  "module": "G_Ping",
+  "variables": {
+    "ms": "$ms",
+    "ms_inbox": "$ms.inbox",
+    "ms_outbox": "$ms.outbox"
+  },
+  "actions": {
+    "add": "add",
+    "memberSaid": "$ms.outputs",
+    "ms_receive": "$ms.receive",
+    "poke": "poke"
+  }
+}

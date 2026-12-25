@@ -1,4 +1,16 @@
-# Merge queue, CI queue and the shapes branch (25 Dec 2026, 11:10 UTC)
+# Merge queue, CI queue and the shapes branch (25 Dec 2026, 11:10 UTC; status 18:10 UTC)
+
+## Status at 18:10 UTC
+- PR 704 landed (main b933f9aa), PR 712 landed (main e6050b10). The queue is at the top of open-prs.md.
+- Lessons from today's two red 712 runs: (1) a batch of PRs from main can clash with a big merge in ways no single
+  PR shows: 704's `caseBinding` took `[String]`, 674 made output labels `[String?]`. (2) A batch merge can half-merge a
+  file: 687's `enum Jug` state with main's String-keyed helpers in DieHardestParallel. Before blaming a PR, build the
+  gate at the head without it.
+- Merging a squash of a branch you already hold: if main's tree equals a head the branch has, `git merge -s ours`
+  records ancestry with no change (done on merge2 for 704).
+- Engines when one side deleted runtime API the committed engines still call: add a temporary shim file with the old
+  names, run scripts/generate-engine-machines.sh, delete the shim, run it with --check.
+- Push first, check locally in parallel (the owner's rule since 13:01 UTC).
 
 Owner until now: the "merge the open pull requests" work. It drove the order of merges to main, the Linux CI queue
 and the shapes integration branch. Lines marked (reported) came from other work and were not rechecked here.

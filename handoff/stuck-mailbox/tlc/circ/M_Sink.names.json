@@ -1,0 +1,9 @@
+{
+  "module": "M_Sink",
+  "variables": {
+    "k": "k"
+  },
+  "actions": {
+    "ring": "ring"
+  }
+}

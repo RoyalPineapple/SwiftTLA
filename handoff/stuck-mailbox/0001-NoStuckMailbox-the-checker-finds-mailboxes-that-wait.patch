@@ -1,0 +1,380 @@
+From 9290141e21ad03e671aca6f72090ec76d43590a5 Mon Sep 17 00:00:00 2001
+From: RoyalPineapple <219578+RoyalPineapple@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 14:30:04 +0000
+Subject: [PATCH] NoStuckMailbox: the checker finds mailboxes that wait on each
+ other for good
+
+A new built-in claim beside NoQueueOverfill and NoUnacceptedMessage. A wire's front that waits for room is stuck when
+a wire it waits on is stuck too: a wire drains only by delivering its front. Only waits that cannot end while the
+front waits count: a step's fixed reservation (_mostSends), and the sends of a member that takes no step of its own.
+The stuck wires are the largest set in which each waits on another (rules ruled in "Prove our checks are sound").
+
+CircleDesk (the review's C_Circ) is stuck, where the check said held and the app hung; DrainedDesk and UnevenDesk are
+not. Every composition shape without a gap is checked for it too.
+
+Not yet: the same definition in the TLA+ export, and room out of the copy takes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../Backends/Swift/SwiftBackend+System.swift  |  6 +-
+ .../Compiler/Frontend/WiredSystemSyntax.swift |  3 +-
+ .../Checker/SystemMachine+Checking.swift      |  7 +-
+ Sources/SwiftTLA/Checker/SystemMachine.swift  | 71 +++++++++++++++++++
+ Sources/SwiftTLA/Checker/SystemMembers.swift  |  3 +
+ Sources/SwiftTLA/DSL/WiredSystem.swift        |  2 +
+ Sources/SwiftTLA/Engine/ClaimReview.swift     |  3 +
+ Sources/SwiftTLA/Engine/FairGroupSearch.swift |  3 +
+ .../CompositionShapeTests.swift               | 13 ++++
+ .../StuckMailboxFixtures.swift                | 51 +++++++++++++
+ .../StuckMailboxTests.swift                   | 29 ++++++++
+ 11 files changed, 188 insertions(+), 3 deletions(-)
+ create mode 100644 Tests/CompositionShapeTests/StuckMailboxFixtures.swift
+ create mode 100644 Tests/CompositionShapeTests/StuckMailboxTests.swift
+
+diff --git a/Sources/Compiler/Backends/Swift/SwiftBackend+System.swift b/Sources/Compiler/Backends/Swift/SwiftBackend+System.swift
+index 6f40f81d..39867f4e 100644
+--- a/Sources/Compiler/Backends/Swift/SwiftBackend+System.swift
++++ b/Sources/Compiler/Backends/Swift/SwiftBackend+System.swift
+@@ -352,7 +352,10 @@ extension SwiftBackend {
+         }
+         // A model with a queue has the built-in queue claims.
+         let queued = !wires.isEmpty
+-        if queued { ownProperties += [SystemFormalNames.overfillCheckName, SystemFormalNames.unacceptedCheckName] }
++        if queued {
++            ownProperties += [SystemFormalNames.overfillCheckName, SystemFormalNames.unacceptedCheckName,
++                              SystemFormalNames.stuckCheckName]
++        }
+         let propertyCases = ownProperties.map { "case \(name($0))" }
+             + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
+ 
+@@ -716,6 +719,7 @@ extension SwiftBackend {
+ 
+             public static var queueOverfill: Property? { \(queued ? "." + name(SystemFormalNames.overfillCheckName) : "nil") }
+             public static var unacceptedMessage: Property? { \(queued ? "." + name(SystemFormalNames.unacceptedCheckName) : "nil") }
++            public static var stuckMailbox: Property? { \(queued ? "." + name(SystemFormalNames.stuckCheckName) : "nil") }
+ 
+             public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
+                 try SwiftTLA._buildAuthoredModel { () throws -> \(typeName) in
+diff --git a/Sources/Compiler/Frontend/WiredSystemSyntax.swift b/Sources/Compiler/Frontend/WiredSystemSyntax.swift
+index a1c8604a..accecb17 100644
+--- a/Sources/Compiler/Frontend/WiredSystemSyntax.swift
++++ b/Sources/Compiler/Frontend/WiredSystemSyntax.swift
+@@ -349,7 +349,8 @@ package enum WiredSystemSyntax {
+ 
+     /// The names of the checks every system with wires has.
+     package static let builtInCheckNames: Set<String> = [SystemFormalNames.overfillCheckName,
+-                                                         SystemFormalNames.unacceptedCheckName]
++                                                         SystemFormalNames.unacceptedCheckName,
++                                                         SystemFormalNames.stuckCheckName]
+ 
+     private static let shapeMessage = "A model with members declares each member as `@Owned private(set) var name = Model()` "
+         + "and takes its outputs in an @Outputs(of: \\Self.name) method. Its other stored properties and its @Action methods "
+diff --git a/Sources/SwiftTLA/Checker/SystemMachine+Checking.swift b/Sources/SwiftTLA/Checker/SystemMachine+Checking.swift
+index 8fcceadf..8fc77075 100644
+--- a/Sources/SwiftTLA/Checker/SystemMachine+Checking.swift
++++ b/Sources/SwiftTLA/Checker/SystemMachine+Checking.swift
+@@ -225,6 +225,7 @@ extension SystemMachine {
+         properties += Spec.members.flatMap(\.invariantProperties)
+         if let overfill = Spec.queueOverfill { properties.append(overfill) }
+         if let unaccepted = Spec.unacceptedMessage { properties.append(unaccepted) }
++        if let stuck = Spec.stuckMailbox { properties.append(stuck) }
+         return properties
+     }
+ 
+@@ -249,6 +250,7 @@ extension SystemMachine {
+         for member in Spec.members { names.merge(member.formalPropertyNames) { first, _ in first } }
+         if let overfill = Spec.queueOverfill { names[overfill] = SystemFormalNames.overfillCheckName }
+         if let unaccepted = Spec.unacceptedMessage { names[unaccepted] = SystemFormalNames.unacceptedCheckName }
++        if let stuck = Spec.stuckMailbox { names[stuck] = SystemFormalNames.stuckCheckName }
+         return names
+     }
+ 
+@@ -315,6 +317,9 @@ extension SystemMachine {
+         if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted), try refusesAFront() {
+             violated.append(unaccepted)
+         }
++        if let stuck = Spec.stuckMailbox, checking.contains(stuck), try !stuckWires().isEmpty {
++            violated.append(stuck)
++        }
+         return violated
+     }
+ 
+@@ -438,7 +443,7 @@ extension SystemMachine {
+         }
+         let parts = try members.indices.map { try members[$0].valueSymmetry(snapshot.members[$0]) }
+         let combined = ValueSymmetryModelFacts.combining(parts, texts: roles)
+-        let queueClaims = [Spec.queueOverfill, Spec.unacceptedMessage].compactMap { $0 }
++        let queueClaims = [Spec.queueOverfill, Spec.unacceptedMessage, Spec.stuckMailbox].compactMap { $0 }
+         return .init(enums: combined.enums.map { facts in
+             var claims = facts.claims
+             for claim in queueClaims { claims[claim] = [] }
+diff --git a/Sources/SwiftTLA/Checker/SystemMachine.swift b/Sources/SwiftTLA/Checker/SystemMachine.swift
+index e8db64ed..55414232 100644
+--- a/Sources/SwiftTLA/Checker/SystemMachine.swift
++++ b/Sources/SwiftTLA/Checker/SystemMachine.swift
+@@ -340,6 +340,77 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
+     }
+ }
+ 
++extension SystemMachine {
++    /// The wires whose front message can never be delivered, whatever happens next: the built-in claim
++    /// `NoStuckMailbox` fails when there is one. A front that waits for room in another wire is stuck when a wire it
++    /// waits on is stuck too, since a wire drains only by delivering its front. Only waits that cannot end while the
++    /// front waits count: a step's fixed reservation, and a send of a member that takes no step of its own while its
++    /// inbox waits. The stuck wires are the largest set in which each waits on another, found by dropping wires until
++    /// none drops.
++    func stuckWires() throws -> [Int] {
++        let wires = self.wires
++        var waits: [Int: [Set<Int>]] = [:]
++        for index in wires.indices {
++            let queue = snapshot.queues[index]
++            let front = SystemScheduling.frontIndex(queued: queue.count)
++            guard front > 0 else { continue }
++            let wire = wires[index]
++            let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: queue[front - 1])
++            // A refused message is `NoUnacceptedMessage`'s; a step that cannot start waits on something else.
++            guard !taken.isEmpty else { continue }
++            var rest = snapshot.queues
++            rest[index].remove(at: front - 1)
++            let most = Spec._mostSends(wire.delivery)
++            let still = wire.carried != nil && !Spec.members[wire.linkedMember].hasProcess
++            var alternatives: [Set<Int>] = []
++            for step in taken {
++                for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
++                    alternatives.append(try roomWaits(settled, onto: rest, reserving: most, countingSends: still))
++                }
++            }
++            // A front with a way through, or one held back by anything but room, is not stuck.
++            guard !alternatives.isEmpty, !alternatives.contains(where: \.isEmpty) else { continue }
++            waits[index] = alternatives
++        }
++        var stuck = Set(waits.keys)
++        func blocked(_ wire: Int) -> Bool {
++            waits[wire, default: []].allSatisfy { !$0.isDisjoint(with: stuck) }
++        }
++        while let free = stuck.first(where: { !blocked($0) }) { stuck.remove(free) }
++        return stuck.sorted()
++    }
++
++    /// The wires, by their index in this state, that `settled` waits on for room: those its reservation finds full,
++    /// and, when `countingSends`, those its sends would overfill. Empty when it can run.
++    func roomWaits(_ settled: SystemBoxStep, onto queues: [[TransitionEffectObservation]], reserving most: [String: Int],
++                   countingSends: Bool) throws -> Set<Int> {
++        var members = snapshot.members
++        for box in settled.members { members[box.box] = box.member }
++        let next = Self.wires(for: members)
++        let before = aligned(queues, to: next)
++        let current = self.wires
++        func here(_ wire: SystemWire<Spec>) -> Int? { current.firstIndex { $0.delivery == wire.delivery } }
++        var waits: Set<Int> = []
++        for (index, wire) in next.enumerated() where wire.sender == 0 && wire.copyNumber == nil {
++            guard let carried = wire.carried, let count = most[carried],
++                  !AdmissionRules.admitsBatch(before: before[index].count, after: before[index].count + count,
++                                              capacity: wire.capacity),
++                  let wait = here(wire) else { continue }
++            // An empty queue takes even more than its room (`NoQueueOverfill` then fails), so this wait ends once
++            // the wire drains.
++            waits.insert(wait)
++        }
++        guard waits.isEmpty, countingSends else { return waits }
++        let routed = try Spec.route(settled.requests, onto: before, wires: next)
++        for index in next.indices where !AdmissionRules.admitsBatch(before: before[index].count,
++                                                                    after: routed.queues[index].count,
++                                                                    capacity: next[index].capacity) {
++            if let wait = here(next[index]) { waits.insert(wait) }
++        }
++        return waits
++    }
++}
++
+ /// A system as an application runs it. Its outputs are the requests that leave it: its own effects that no wire carries
+ /// and its members' passed-through effects, as the generated `Output` enum. A handler gets the author's struct.
+ extension SystemMachine: LiveMachine {
+diff --git a/Sources/SwiftTLA/Checker/SystemMembers.swift b/Sources/SwiftTLA/Checker/SystemMembers.swift
+index 28fad250..81ca34cb 100644
+--- a/Sources/SwiftTLA/Checker/SystemMembers.swift
++++ b/Sources/SwiftTLA/Checker/SystemMembers.swift
+@@ -270,6 +270,9 @@ public protocol SystemSpecification: Sendable {
+     static var queueOverfill: Property? { get }
+     /// The built-in check that every receiver takes the message at the front of its queue, when the system has a wire.
+     static var unacceptedMessage: Property? { get }
++    /// The built-in check that no queue waits for good for room in another (`SystemMachine.stuckWires`), when the
++    /// system has a wire.
++    static var stuckMailbox: Property? { get }
+     /// The author's struct with its own part and each member at its state.
+     static func load(_ members: SystemModels) throws -> Model
+     /// The fixed settings of a target constructed by a refinement.
+diff --git a/Sources/SwiftTLA/DSL/WiredSystem.swift b/Sources/SwiftTLA/DSL/WiredSystem.swift
+index 010db91e..a8c296e2 100644
+--- a/Sources/SwiftTLA/DSL/WiredSystem.swift
++++ b/Sources/SwiftTLA/DSL/WiredSystem.swift
+@@ -46,6 +46,8 @@ package enum SystemFormalNames {
+     /// The built-in claim that every receiver takes the message at the front of its queue: a refused message would
+     /// wait for good and hold back every message behind it.
+     package static let unacceptedCheckName = "NoUnacceptedMessage"
++    /// The built-in claim that no queue waits for good: no front waits for room in a queue that itself waits for good.
++    package static let stuckCheckName = "NoStuckMailbox"
+ 
+     /// A member's state field under the member's role: `phone` + `state` is `phoneState`.
+     package static func variableName(role: String, field: String) -> String {
+diff --git a/Sources/SwiftTLA/Engine/ClaimReview.swift b/Sources/SwiftTLA/Engine/ClaimReview.swift
+index caa34935..589ff6fb 100644
+--- a/Sources/SwiftTLA/Engine/ClaimReview.swift
++++ b/Sources/SwiftTLA/Engine/ClaimReview.swift
+@@ -1776,6 +1776,9 @@ struct ClaimReview {
+         public static var unacceptedMessage: Property? {
+             nil
+         }
++        public static var stuckMailbox: Property? {
++            nil
++        }
+ 
+         public static func load(_ _models: SwiftTLA.SystemModels) throws -> ClaimReview {
+             try SwiftTLA._buildAuthoredModel { () throws -> ClaimReview in
+diff --git a/Sources/SwiftTLA/Engine/FairGroupSearch.swift b/Sources/SwiftTLA/Engine/FairGroupSearch.swift
+index 78067bf2..5433024a 100644
+--- a/Sources/SwiftTLA/Engine/FairGroupSearch.swift
++++ b/Sources/SwiftTLA/Engine/FairGroupSearch.swift
+@@ -1684,6 +1684,9 @@ struct FairGroupSearch {
+         public static var unacceptedMessage: Property? {
+             nil
+         }
++        public static var stuckMailbox: Property? {
++            nil
++        }
+ 
+         public static func load(_ _models: SwiftTLA.SystemModels) throws -> FairGroupSearch {
+             try SwiftTLA._buildAuthoredModel { () throws -> FairGroupSearch in
+diff --git a/Tests/CompositionShapeTests/CompositionShapeTests.swift b/Tests/CompositionShapeTests/CompositionShapeTests.swift
+index 873cc72e..695ba793 100644
+--- a/Tests/CompositionShapeTests/CompositionShapeTests.swift
++++ b/Tests/CompositionShapeTests/CompositionShapeTests.swift
+@@ -26,6 +26,8 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
+     /// Runs the shape with `runtime` from every start of the check, once per seed, and confirms every step against the
+     /// check's own graph (`RunsStayInCheckTests`).
+     let confirmRuns: @Sendable (_ seeds: [UInt64], _ runtime: Runtime) async throws -> RunVerdict
++    /// Whether some reachable state has a mailbox that waits for good: the built-in claim `NoStuckMailbox` fails.
++    let hasStuckMailbox: @Sendable ([String: Int]?) throws -> Bool
+     var testDescription: String { name }
+ 
+     init<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, copies: [String: Int]? = nil, gap: Gap? = nil)
+@@ -43,6 +45,16 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
+             guard case .exhausted(let graph) = report.outcome else { throw Unfinished(description: "\(report)") }
+             return (starts, graph)
+         }
++        hasStuckMailbox = { copies in
++            typealias M = SystemMachine<Spec>
++            guard let claim = Spec.stuckMailbox else { return false }
++            let starts = try M.initialMachines(copies: copies ?? [:])
++            let report = try CheckRequest<M>(name, checking: [claim], deadlock: nil,
++                starts: { _ in .init(states: starts, failures: []) })
++                .checkReport(maximumStates: 100_000)
++            if case .counterexample = report.outcome { return true }
++            return false
++        }
+         confirmRuns = { seeds, runtime in
+             let (starts, graph) = try explore(copies)
+             return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds, runtime: runtime)
+@@ -102,6 +114,7 @@ struct CompositionShapeTests {
+         case nil:
+             let expected = try #require(held, "no TLC graph for \(shape.name): the gate refuses it, so it has a gap")
+             let found = try shape.graph(shape.copies)
++            #expect(try !shape.hasStuckMailbox(shape.copies), "\(shape.name): a mailbox waits for good")
+             #expect(found.isIsomorphic(to: expected), """
+                 \(shape.name): Swift \(found.states.count) states, \(found.edgeCount) edges; \
+                 TLC \(expected.states.count) states, \(expected.edgeCount) edges
+diff --git a/Tests/CompositionShapeTests/StuckMailboxFixtures.swift b/Tests/CompositionShapeTests/StuckMailboxFixtures.swift
+new file mode 100644
+index 00000000..7037f185
+--- /dev/null
++++ b/Tests/CompositionShapeTests/StuckMailboxFixtures.swift
+@@ -0,0 +1,51 @@
++import SwiftTLA
++import SwiftTLAMacros
++
++/// A member that answers every ring with `done`.
++@TLAModel
++struct EchoBell {
++    @Outputs enum Output: Hashable, Sendable { case done }
++    private(set) var rung = false
++    @Action mutating func ring() {
++        rung = true
++        outputs.done()
++    }
++}
++
++/// Two pokes fill the bell's inbox and its outbox. The bell waits for room in its outbox to say `done`, and the
++/// holder's answer to the first `done` waits for room in the bell's inbox: each mailbox waits on the other for good.
++@TLAModel
++struct CircleDesk {
++    @Linked var bell = EchoBell()
++    private(set) var echoed = false
++    @Action mutating func poke() throws {
++        try $bell.send(.ring)
++    }
++    @Outputs(of: \Self.$bell)
++    private mutating func bellSaid(_ output: EchoBell.Output) throws {
++        switch output {
++        case .done:
++            if !echoed {
++                try $bell.send(.ring)
++                echoed = true
++            }
++        }
++    }
++}
++
++/// The same bell, whose answers the holder only reads: every wait for room ends.
++@TLAModel
++struct DrainedDesk {
++    @Linked var bell = EchoBell()
++    private(set) var heard = 0
++    @Action mutating func poke() throws {
++        try #when(heard < 2)
++        try $bell.send(.ring)
++    }
++    @Outputs(of: \Self.$bell)
++    private mutating func bellSaid(_ output: EchoBell.Output) {
++        switch output {
++        case .done: heard += 1
++        }
++    }
++}
+diff --git a/Tests/CompositionShapeTests/StuckMailboxTests.swift b/Tests/CompositionShapeTests/StuckMailboxTests.swift
+new file mode 100644
+index 00000000..2435045d
+--- /dev/null
++++ b/Tests/CompositionShapeTests/StuckMailboxTests.swift
+@@ -0,0 +1,29 @@
++@testable import SwiftTLA
++import SwiftTLAMacros
++import Testing
++
++/// The built-in claim `NoStuckMailbox`: no mailbox waits for good for room in another. TLC finds the same.
++@Suite("Mailboxes that wait on each other for room are stuck")
++struct StuckMailboxTests {
++    static func stuck<Spec: SystemSpecification>(_: Spec.Type) throws -> Bool
++    where Spec.Configuration == EmptyModelConfiguration, SystemMachine<Spec>.Gateway == NoServices {
++        typealias M = SystemMachine<Spec>
++        let claim = try #require(Spec.stuckMailbox)
++        let starts = try M.initialMachines(copies: [:])
++        let report = try CheckRequest<M>("stuck", checking: [claim], deadlock: nil,
++                                         starts: { _ in .init(states: starts, failures: []) })
++            .checkReport(maximumStates: 10_000)
++        if case .counterexample = report.outcome { return true }
++        return false
++    }
++
++    /// Before, the check said held here, while TLC found NoStuckMailbox violated and the app hung.
++    @Test func circleOfFullMailboxesIsStuck() throws {
++        #expect(try Self.stuck(CircleDesk._SwiftTLASystem.self))
++    }
++
++    @Test func drainedMailboxesAreNotStuck() throws {
++        #expect(try !Self.stuck(DrainedDesk._SwiftTLASystem.self))
++        #expect(try !Self.stuck(UnevenDesk._SwiftTLASystem.self))
++    }
++}
+-- 
+2.43.0
+

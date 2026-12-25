@@ -1,0 +1,10 @@
+{
+  "module": "M_Echo",
+  "variables": {
+    "requestedEffects": "$effects",
+    "rung": "rung"
+  },
+  "actions": {
+    "ring": "ring"
+  }
+}

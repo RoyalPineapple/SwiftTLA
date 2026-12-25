@@ -16,14 +16,18 @@ Setup: `export PATH=/opt/swift/swift-6.4.3-RELEASE-ubuntu24.04/usr/bin:$PATH` (o
 - 3-state graphs, runs at full budgets, models that exist only in test targets, and random-run (simulation) checks.
 
 ## Missing before it can replace today's checker
-1. Refinement claims: PR 696 (`claude/project-thread-if4ssk-refinement`), 36 scenarios.
-2. `TemporalCheck.reach` recurses once per graph state: stack overflow at about 50,000 states and O(n²) below that. ewd998, mc-internal-memory, chang-roberts and readers-writers/UnfairTwoActors don't finish. The fix is to stop when a round adds nothing, or to loop.
-3. The edge's entry for inputs beyond the checked sizes (`_applyBeyondCheckedSizes`, package only). The runtime on the split line refuses an input outside `@In`. Engine `@In` lists are checking samples only; don't widen them.
+1-3. DONE on branch `claude/project-thread-if4ssk-speed` (PR 711, stacked on PR 696), not yet merged here:
+   - refinement claims;
+   - linear `TemporalCheck.reach` (`spread`);
+   - `package _applyBeyondCheckedSizes`;
+   - the soundness recheck fixes;
+   - the speed fixes.
+   See handoff/temporal-claims-and-speed.md.
 4. TLC export size (above), then TLC on the 1- and 2-state graphs.
 5. Speed equal to today's; random runs; the edge moved into the library behind `#check`; today's checker deleted.
 
 ## Next step
-Merge PR 696's branch into `claude/composed-checker`. For generated engine files, take one side, then run `scripts/generate-engine-machines.sh`. Then rerun the side-by-side command above with `BUDGET=2000000` in release (`-c release`, `.build/release/...`) on Linux, and expect 0 differences.
+Owner since 25 Dec: the thread "Finish the composed Checker's temporal claims". Merge `claude/project-thread-if4ssk-speed` (which contains PR 696) into `claude/composed-checker`. Then confirm that ewd998, mc-internal-memory, chang-roberts and UnfairTwoActors finish. For generated engine files, take one side, then run `scripts/generate-engine-machines.sh`. Then rerun the side-by-side command above with `BUDGET=2000000` in release (`-c release`, `.build/release/...`) on Linux, and expect 0 differences.
 
 ## Traps
 - `git stash` in that worktree has an old stash from 851dc9ed; don't pop it.

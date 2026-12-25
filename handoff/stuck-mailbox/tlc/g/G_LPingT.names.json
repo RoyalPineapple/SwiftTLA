@@ -1,0 +1,15 @@
+{
+  "module": "G_LPingT",
+  "variables": {
+    "m": "$m",
+    "m_inbox": "$m.inbox",
+    "m_outbox": "$m.outbox",
+    "t": "t"
+  },
+  "actions": {
+    "mSaid": "$m.outputs",
+    "m_receive": "$m.receive",
+    "poke": "poke",
+    "tick": "tick"
+  }
+}

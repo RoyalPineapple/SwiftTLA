@@ -1,4 +1,4 @@
-# SwiftTLA handoff, 25 December 2026, 11:00 UTC
+# SwiftTLA handoff, 25 December 2026, 18:05 UTC
 
 For the owner, or any person or coding agent (Codex, Claude), going on with only the repo and this folder.
 Everything here was reported by the people who did the work; nothing was rerun for this page.
@@ -6,8 +6,8 @@ There is one note per piece of work in this folder. If a note is newer than this
 
 ## Read this first
 - `main` works today. Nothing below has to be finished for it to keep working.
-- There is one job that matters: **get PR 704 into main.** Everything else waits for it or can wait.
-- If you only have an hour, do the 704 checklist and stop.
+- PR 704 and the small batch 712 are on main. The job that matters now is **the second merge** (queue item 3).
+- If you only have an hour, fix the review's blocker B1 on that branch, or land one small PR from the queue.
 - Nothing lives only in someone's head or container: if it isn't on a pushed branch or in this folder, treat it as lost and don't look for it.
 
 ## Words used here
@@ -25,40 +25,33 @@ The owner has approved merging each one when both are true. Merge small; finishe
 2. **All 195 composition shapes match TLC, and the old runtime is deleted.** Can land in pieces.
 3. **The composed Checker replaces today's checker, and the old one is deleted.**
 
-## The queue (25 Dec 12:10 UTC, replaces any other order in these notes)
-1. PR 704. The owner armed auto-merge. Nobody pushes to its branch.
-2. One batch of small reviewed fixes in one CI run: 710, 712, the identity fix, the `_mostSends` fix.
-3. The second merge as ONE pull request from ONE combined branch: the shapes (`756032d8d`) plus the app entry points (`claude/actor-picks`), and owned copies if ready.
-   They conflict in about 12 files of the core runtime and composer. First 704's head goes into actor-picks, then that goes into the shapes.
-   Keep each piece a separate merge commit, so it can be taken out. If the combination is slow, the shapes land alone.
-4. Delete the old runtime.
+## The queue (25 Dec 18:05 UTC, replaces any other order in these notes)
+1. DONE: PR 704 (`b933f9aaa`) and PR 712 (`e6050b10`, with 655, 657, 665, 669, 674, 687, 713).
+2. Small PRs:
+   - 715 (CI only: LinkedRunTests uses the ordinary job's build). The owner agreed to merge it once the ordinary Linux job is green in manual run
+     51822144525, LinkedRunTests ran there (18 tests) and no job is red. The PR's own red check is a leftover from when it was a draft.
+   - 710: patched at `f9d530332`. DON'T merge until a test settles whether its early outputs can reorder sends (two reviewers disagree).
+   - 714 (identity fix) at `cc2fad83`: waits for a recheck of its last two shapes.
+   - 716 (NoStuckMailbox), draft, blocked: TLC reports a false alarm (Q_Quiet). See `stuck-mailbox.md`; the plan is fix A, on the new runtime.
+   - Then 667, 679, 682.
+3. The second merge: branch `claude/project-thread-o53tkt-merge2` @ `4e99f6697` (shapes, app entry points, main with 712). Push only there.
+   - Blocker B1 (HIGH), being fixed: `#check` counts a holder's own turns as busy, so it can say "held" where TLC finds a violation.
+     Report: `soundness/review-merge2/BLOCKERS.md`. B2 is reported fixed in `c9a6925df`. Both need a recheck.
+   - The seven WL_OC shapes are settled: the saved graphs were outdated and are recorded again.
+   - Shapes: 162 of 195 match TLC. That counts the composer in tests, NOT `#check`, which still searches the old machine. The 13 AW shapes
+     (a holder that awaits an answer) match in the composer and fail in `#check` with `memberMismatch`.
+   - Then a clean shape suite and a full green run. No auto-merge before that.
+   - Owned copies are not in it: 24 of 27 match; the 3 PLA shapes lose states (`owned-copies-and-generics.md`).
+4. Move `#check` ONCE, straight to the composed Checker on the composer. Don't port today's search (owner, 25 Dec 16:36 UTC). The scope is owed.
+5. Delete the old runtime and the old checker.
 
 After every landing, merge main into the combined branch the same day.
 
-## Job 1: PR 704, branch `claude/project-thread-hvng2x`, head `0deb6be5`
-All the code is in. Every push starts a new full CI run; this head should be fully green.
+## Job 1: PR 704: done
+On main as `b933f9aaa`. The author's struct is the state for the app and the checker. Follow-ups are in Job 2.
 
-Checklist:
-1. **Room before a step.** The Swift checker must wait for mailbox room for the MOST a step can send, before the step runs.
-   Ruled on 25 Dec: the app and the TLA+ export already do this, and the checker was wrong (main has the same hole).
-   **Pushed in `bd765b72`:** chapter 4 gives 17,162 states, the same as TLC. Its recheck is asked for.
-   Done: Desk/Bell gives the same 10 states and 9 edges as TLC; the case with `press` weakly fair gives no wrong "held", before or after the fix.
-   Left: the rerun of the shapes that link members, which runs inside CI on the new head. See `deli-chapter-4.md`.
-2. **Outside-client tests: done, in `9a7c94af`** (25 pass). The gate refuses those models on main too, so 704 breaks nothing there.
-   Per test: file, line, error and fix are in `shapes-and-704-ci.md`.
-3. **Review of the final head: passed with notes at `9a7c94af`.** Only regenerated engine files (`ClaimReview.swift`, `FairGroupSearch.swift`) come after it.
-   Run `scripts/generate-engine-machines.sh` before pushing any merge to this branch.
-   A second review found a wrong "held" for value types with their own equality. Main has it too (run on `98798ab4`), so it does not hold 704. See Job 2.
-4. All green and reviewed: merge. No further approval is needed.
-
-If you can't settle a question in this checklist, don't merge. Leave 704 open, and write down what you found. `main` is fine without it.
-Where an older note disagrees with this page on a head or a status, this page is newer.
-704 is no longer a draft, so every push runs full CI. The old "CI on drafts is cheap" advice is out of date.
-
-The scope is closed. Anything else found goes in its own PR, unless it's a wrong answer that 704 causes and main doesn't have.
-If step 1 or 2 drags on, don't widen 704: say so to the owner.
-
-## Job 2: small pull requests that land by themselves, after 704
+## Job 2: small pull requests that land by themselves (written 11:00 UTC; the queue above is newer)
+Gap (c) below landed with 712.
 - **First: wrong "held" answers that are on main today.** The room fix in 704 does not close them. One small PR for three gaps:
   (a) `#check` says held where TLC finds `NoUnacceptedMessage` violated (cases G_Once, G_PingT);
   (b) there is no `NoStuckMailbox` claim, so full mailboxes waiting on each other in a circle pass the check and hang the app;
@@ -73,7 +66,7 @@ If step 1 or 2 drags on, don't widen 704: say so to the owner.
 - Gaps to fix in the gate: a plain `async` method on a model, and a model's own enum named `Int`.
 - Nine linked-copy shapes crash the composer instead of being refused (`break-tests.md`).
 
-## Job 3: merge 2, in this order
+## Job 3: merge 2, the pieces (table from 11:00 UTC; the queue above is newer)
 | Piece | Branch | State | Note |
 |---|---|---|---|
 | Shapes | `claude/project-thread-o53tkt-shapes` @ `332369d23` | 157 of 195 match, 154 on names too (counted at `66c82c9e`); recount needed | `shapes-and-704-ci.md` |
@@ -97,6 +90,8 @@ Concurrency and actors should be a primary reason to use SwiftTLA, so messages m
 - Next: the scheduler reply in the Driver, then every owned holder emitted straight from the struct. See `composed-runtime.md` and `services.md`.
 
 ## Job 5: merge 3
+- Active again since 25 Dec 16:37 UTC: bring the composed Checker level with today's `#check` (answers, traces, reports, speed).
+  Branch `claude/project-thread-if4ssk-speed` @ `652739a96`: the first speed fix is regenerated and not measured yet.
 - Composed Checker: PR 672, then 696 (refinement), then 711 (speed). No scenario where it disagrees with today's checker: 73 match,
   22 decide more, 4 undecided.
 - Speed: 4.22 billion instructions against 2.35 billion today. The causes are measured: a whole Checker copied at every input (23%),

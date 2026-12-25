@@ -1,0 +1,17 @@
+{
+  "module": "G_Once",
+  "variables": {
+    "echoed": "echoed",
+    "ms": "$ms",
+    "ms_inbox": "$ms.inbox",
+    "ms_outbox": "$ms.outbox",
+    "t": "t"
+  },
+  "actions": {
+    "add": "add",
+    "memberSaid": "$ms.outputs",
+    "ms_receive": "$ms.receive",
+    "poke": "poke",
+    "tick": "tick"
+  }
+}

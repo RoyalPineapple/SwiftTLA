@@ -49,6 +49,22 @@ What is known about the PLA shapes (T_OC_PLA): Swift reaches 110 of TLC's 169 st
    Original step (kept for reference): if PLA still differs, compare the generated `_sends` / `_linkMost` for `M_PLA` and `T_OC_PLA` (macro output under `/tmp/swift-generated-sources`) between this head and `57296af`.
 4. WL_OC_PNN/PON/PLN/PLS: leave them until the busy-receiver guard is judged (the other line matched them only without it).
 
+## Guard test (25 Dec 14:40 UTC, local only, reverted, NOT to land)
+With the busy-receiver guard dropped (`LinkedComposition.swift` ~337: `guard let front = queue.first, box % 2 == 1 || !busy.contains(front.receiver)` replaced by `guard let front = queue.first`), the 27 owned-copy shapes give:
+- Fixed, now equal to TLC: WL_OC_PNN, WL_OC_PON, WL_OC_PLN, WL_OC_PLS.
+- Broken: none.
+- Still different: T_OC_PLA and WO_OC_PLA 110/196 (TLC 169/398), WL_OC_PLA 164/321 (TLC 235/567). So PLA is a SEPARATE loss in the merge, not the guard. Still open.
+States the guard hides, with the one TLC trace in WL_OC_PNN (Swift 21 states, TLC 22) that needs them:
+1. start: `sentIDs={}`
+2. the top sends `add(M_PNN1)` to the linked holder P: `queue=1`
+3. P takes it: it inserts copy 1, which rings (`rung=TRUE`). Copy 1 still has a turn to run (its `done`).
+4. the top sends `add(M_PNN2)`: `queue=1`
+5. P takes add(M_PNN2) BEFORE copy 1's turn runs: `rung=TRUE, rung=TRUE, heard={}`. TLC reaches this state. Swift with the guard does not, because P counts as busy while one of its copies can still take a turn.
+Question sent to "Prove our checks are sound": when may a receiver that is waiting take its next message?
+RULING (15:13 UTC): the guard is right and STAYS. Alone, P's export guards its own inputs with `~ENABLED ms_finish`; linked, taking a message from the mailbox is that same input (export guard 63d24136 / 52febd4f on the shapes line, reviewed). Only owned members' turns hold deliveries, never the receiver's own process turns. The TLC graphs for WL_OC_PNN/PON/PLN/PLS in Fixtures/CompositionShapes are STALE (recorded before that export guard): re-record them with TLC on the current export (`COMPOSITION_SHAPES_RECORD=1` with CompositionShapeTLCTests). A twin from the authored Swift gives 21/27 for WL_OC_PNN, as Swift does. Expect those 4 to match after re-recording ("Run every model on one machine" re-records them on merge2). WL_OC_PLA's recorded graph is stale for the same reason.
+STATUS: 24 of 27 owned-copy shapes are right (20 equal TLC, plus the 4 WL shapes whose TLC graphs predate the export's guard). The open gap is T_OC_PLA and WO_OC_PLA (110/196 vs TLC 169/398), a loss in this merge where a copy's process awaits an answer. WL_OC_PLA needs a fresh TLC graph before it can be judged.
+WHEN RESUMING: first merge `claude/project-thread-o53tkt-merge2` (or main, if it has landed) into this branch, then chase T_OC_PLA.
+
 ## Traps
 - The local `Package.swift` edit: copy the CURRENT `Package.swift` and change only the `removeAll` line (~257) to keep CompositionShapeTests and SwiftTLAGateTests. An older copy drops the gate plugin, and every shape then fails with "The macro cannot judge this model alone".
 - `SWIFTTLA_PARITY_TESTS_ONLY=1` removes every test target except SwiftTLAParityTests unless you edit `Package.swift`. Otherwise an old test runner silently stays in place.

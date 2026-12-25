@@ -77,3 +77,23 @@ Groups and counts are in `/mnt/project-files/cleanup/test-files.md`. Block lists
   - Only enabled inputs: SingleLaneBridgeCorpusStateGraph, ActionPrimitiveBinding, EnabledActionPayload.
   - Claims next. Invariants can use the struct's generated `satisfies(_:)`. Reachable claims are `_linkedClaims` on the unmerged branch `claude/project-thread-2ogf8s-answers` (249444d8). Assumptions on the struct are missing.
   - DictionaryConfigurationTests needs `assumptionsHold` and the preferred start, so it waits.
+
+## CI speed (25 Dec)
+- **Where the time goes** (run 51789670203): build time dominates every job.
+  - ordinary: 61 min in total, of which 39 min build and 15 min tests.
+  - ordinary-testing: 58 min in total. It builds two products one after the other (22 + 27 min), then runs 6 min of tests.
+  - linked-run-tests: 52 min in total, of which 50 min build and 6 s tests.
+- **Cause.** On Swift 6.4.3, `-Xbuild-tools-swiftc -O` no longer reaches the macro plugins, the compiler modules they link, or swift-syntax. Under both `swiftbuild` and `native`, they compile with `-Onone`; the verbose compile lines show it.
+  - There is no prebuilt swift-syntax for this toolchain on Ubuntu 24.04: the prebuilts manifest returns 404.
+  - Swift-syntax already comes from the `.build` cache, so CI does not recompile it.
+  - A release build of the model macro took more than an hour locally, so building it on every run costs more than it saves.
+- **PR 715** (branch `claude/project-thread-n0v5t2-ci-speed`) runs LinkedRunTests inside the ordinary job, from that job's build, and deletes the separate job.
+  - The deleted job is not a required check. Required checks are `swift-tests`, `apple-platform-examples` and `canonical-corpus-export`.
+  - It saves about 50 runner-minutes per run, but almost no wall-clock time, because ordinary already finishes last.
+  - The PR's own `swift-tests` check is red only from a run that still saw the PR as a draft.
+  - Its real test run is manual run 51822144525 at `f36e272a5`.
+- **Optimized compiler** (branch `claude/project-thread-n0v5t2-ci-opt-compiler`, `b94db1c64`). Not timed yet.
+  - When `SWIFTTLA_OPTIMIZE_COMPILER=1`, Package.swift adds `-O` in debug to every macro target and to the compiler targets: CheckedModel, Compiler, CompilerStack, CompilerSupport, DeclarationExpansion, FormalStrings, GateCore, ModelExpansion and OutputGraph.
+  - CI sets the variable only in the jobs that build this package as the root package (swift-test-suites and linked-run-tests). A package that depends on this one never sets it, so it never sees the unsafe flag.
+  - **To time it:** after other CI is idle, run `gh api -X POST repos/RoyalPineapple/SwiftTLA/actions/workflows/ci.yml/dispatches -f ref=claude/project-thread-n0v5t2-ci-opt-compiler`. Then compare the "Build complete! (N secs)" lines in the ordinary and ordinary-testing jobs with run 51789670203: 2,342 s for ordinary, and 1,328 + 1,649 s for ordinary-testing.
+  - Keep it only if it saves at least 10 minutes per run. If it lands after PR 715, drop its env line on the deleted linked-run-tests job.

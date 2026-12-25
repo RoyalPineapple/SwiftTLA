@@ -71,3 +71,15 @@ swift build -c release -Xswiftc -enable-testing --product composed-scratch
 SPREAD=1 ONLY=ComposedGrid REPS=1 SIDE=composed DIRECT=1 valgrind --tool=callgrind .build/out/Products/Release-linux-x86_64/composed-scratch
 ```
 Expect about 3.25 billion instructions if cause 1 is gone. If `CheckerVWOc` still appears, try making `_admits` take `borrowing`. Put each later fix on its own commit with its instruction count. A trap: the "Corrupted JSON" line in build logs is harmless, but never run two `swift build`s at once.
+
+## Update 25 Dec evening (speed branch head de83ecb1b)
+- Fix 1 is landed and measured: 117413574 (emitter) and 652739a96 (regenerated engine).
+  - ComposedGrid, release, callgrind, composed run in place: 4.22 -> 3.19 billion instructions. Today's checker: 2.35 billion.
+  - Strict in place: 73/22/4, 0 differ.
+- Fix 3 is committed as de83ecb1b: a typed `[Snapshot: Int]` seen table when there is no view. Its measurement is pending: release build, then the same callgrind command.
+- Fix 2 is not started. `_OwnedTurn.inner: [_OwnedTurn]` makes every turn copy retain; the fix needs a runtime type change.
+- Next:
+  1. Measure fix 3.
+  2. Merge claude/composed-checker (de511e99, which has moved past our merge base) into the speed branch. Regenerate the engine and run strict.
+  3. Push the result to claude/composed-checker.
+  4. Run the side-by-side at BUDGET=2000000 in release.

@@ -1,0 +1,16 @@
+{
+  "module": "G_LOnce",
+  "variables": {
+    "echoed": "echoed",
+    "m": "$m",
+    "m_inbox": "$m.inbox",
+    "m_outbox": "$m.outbox",
+    "t": "t"
+  },
+  "actions": {
+    "mSaid": "$m.outputs",
+    "m_receive": "$m.receive",
+    "poke": "poke",
+    "tick": "tick"
+  }
+}

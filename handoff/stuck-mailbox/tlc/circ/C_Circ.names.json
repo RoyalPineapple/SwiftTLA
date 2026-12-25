@@ -1,0 +1,14 @@
+{
+  "module": "C_Circ",
+  "variables": {
+    "echoed": "echoed",
+    "m": "$m",
+    "m_inbox": "$m.inbox",
+    "m_outbox": "$m.outbox"
+  },
+  "actions": {
+    "mSaid": "$m.outputs",
+    "m_receive": "$m.receive",
+    "poke": "poke"
+  }
+}

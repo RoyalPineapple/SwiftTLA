@@ -26,6 +26,9 @@ Rule: anything that changes what a check claims, or what the app may do compared
 | Linked copies | 66cd1e467 | PASS with notes, on hold for the room ruling |
 | PR 704 final | 9a7c94af (d0887cd0 + room reserved before a step) | PASS with notes; gaps below go to a follow-up PR |
 | PR 713 send counts | 5e1b5e1b | PASS with notes |
+| PR 716 NoStuckMailbox | e47adf04 | BLOCK: export reserves a member delivery's static most, Swift/app use actual sends; Q_Quiet false alarm in TLC (soundness/review-716) |
+| PR 710 moveAhead | 064e61148 (read only) | sends/requests in later can be reordered by an early handler (soundness/review-710) |
+| Ready-turn rule page + driver-reply b983bcb5d | page; b983bcb5d | page not sound as written (3 fixes); code PASS with notes at e09d20d0b (soundness/review-ready-turn); @Fair with these requests unreviewed |
 | Assert gate fix | 4731d184 | PASS with notes (imported modules not covered) |
 | Strict shape comparison | PR 699 | built here; needs an outside reviewer |
 
