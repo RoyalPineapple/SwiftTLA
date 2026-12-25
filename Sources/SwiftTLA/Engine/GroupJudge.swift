@@ -186,7 +186,7 @@ struct GroupJudge {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -551,6 +551,17 @@ struct GroupJudge {
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .load(graph: let ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_3_0_4_0_1_1_s0_1) = _input {
+                return true
+            }
+            if case .judge(group: let _group_5) = _input {
+                return true
+            }
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -956,10 +967,16 @@ struct GroupJudge {
         public static func _heldApply(_ _input: Action, on _model: inout GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .load(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`load`(graph: _0, fairness: _1))
                 return true
             }
             if case .judge(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`judge`(_0))
                 return true
             }
@@ -1319,7 +1336,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("169414552db11d70d14cde7b83c8543e9f2ce1d9ad44c543173fbeb50616f5a1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("28cc666e6fbeab94805e3f755bac345ca2bc4d8f79e32cef45596c0bb2375e8c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

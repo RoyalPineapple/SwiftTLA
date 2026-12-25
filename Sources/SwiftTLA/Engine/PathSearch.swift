@@ -331,7 +331,7 @@ struct PathSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1141,6 +1141,14 @@ struct PathSearch {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .find(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, from: let ___binder_4_1_16_0_4_0_1_1_s0_1, to: let ___binder_4_1_16_0_4_0_1_2_s0_2, within: let ___binder_4_1_16_0_4_0_1_3_s0_3) = _input {
+                return true
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution)
@@ -1291,7 +1299,8 @@ struct PathSearch {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             switch action {
             case .find:
                 return true
@@ -1795,6 +1804,9 @@ struct PathSearch {
             }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
                 if case .find(let _0, let _1, let _2, let _3) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`find`(graph: _0, from: _1, to: _2, within: _3))
                 return true
             }
@@ -2191,7 +2203,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("52fc540a5fcd90617af25b0f0f5d49907635d39bd51b925d1e1ed7e93d7b466a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c27aeea116582f41425a4420aef526c931e96d5b6b28e49e95d3b0bc1692e827", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

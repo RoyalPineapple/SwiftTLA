@@ -194,7 +194,7 @@ struct Replay {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -608,6 +608,17 @@ struct Replay {
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: Replay) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .replay(trace: let ___binder_4_1_5_0_4_0_1_0_s0_0) = _input {
+                return true
+            }
+            if case .stepped(taken: let _taken_19) = _input {
+                return _model._swiftTLADomain_stepped_0(contains: _taken_19)
+            }
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -1087,10 +1098,16 @@ struct Replay {
         public static func _heldApply(_ _input: Action, on _model: inout Replay) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .replay(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`replay`(trace: _0))
                 return true
             }
             if case .stepped(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`stepped`(taken: _0))
                 return true
             }
@@ -1383,7 +1400,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("b7c5ec87ed5a89c4c2d597109ec8a0c2299e3c9ae9f3a5d7d88ec23b35f184df", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("66dbb5955057fc8125b61e07dbf5e2b77845abeb12720ce2bd3825e87d1685eb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

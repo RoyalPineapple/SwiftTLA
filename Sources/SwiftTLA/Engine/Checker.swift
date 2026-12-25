@@ -670,7 +670,7 @@ struct Checker {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -1519,6 +1519,38 @@ struct Checker {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: Checker) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .arrive(changed: let _changed_9, containsGoal: let _containsGoal_11, permitted: let _permitted_13) = _input {
+                return _model._swiftTLADomain_arrive_0(contains: _changed_9) && _model._swiftTLADomain_arrive_1(contains: _containsGoal_11) && _model._swiftTLADomain_arrive_2(contains: _permitted_13)
+            }
+            if case .constraint(holds: let _holds_16) = _input {
+                return _model._swiftTLADomain_constraint_0(contains: _holds_16)
+            }
+            if case .identity(seen: let _seen_18, moved: let _moved_20) = _input {
+                return _model._swiftTLADomain_identity_0(contains: _seen_18) && _model._swiftTLADomain_identity_1(contains: _moved_20)
+            }
+            if case .observedGoals(found: let _found_24) = _input {
+                return _model._swiftTLADomain_observedGoals_0(contains: _found_24)
+            }
+            if case .safety(broken: let _broken_27) = _input {
+                return _model._swiftTLADomain_safety_0(contains: _broken_27)
+            }
+            if case .expanded(stoppedWithMoves: let _stoppedWithMoves_31, stoppedWithout: let _stoppedWithout_33) = _input {
+                return _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_31) && _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_33)
+            }
+            if case .stepped(taken: let _taken_36) = _input {
+                return _model._swiftTLADomain_stepped_0(contains: _taken_36)
+            }
+            if case .promised(fairness: let _fairness_39) = _input {
+                return _model._swiftTLADomain_promised_0(contains: _fairness_39)
+            }
+            if case .answered(claim: let _claim_43) = _input {
+                return _model._swiftTLADomain_answered_0(contains: _claim_43)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -2113,14 +2145,23 @@ struct Checker {
                 return true
             }
             if case .arrive(let _0, let _1, let _2) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`arrive`(changed: _0, containsGoal: _1, permitted: _2))
                 return true
             }
             if case .constraint(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`constraint`(holds: _0))
                 return true
             }
             if case .identity(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`identity`(seen: _0, moved: _1))
                 return true
             }
@@ -2129,10 +2170,16 @@ struct Checker {
                 return true
             }
             if case .observedGoals(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`observedGoals`(found: _0))
                 return true
             }
             if case .safety(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`safety`(broken: _0))
                 return true
             }
@@ -2141,14 +2188,23 @@ struct Checker {
                 return true
             }
             if case .expanded(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`expanded`(stoppedWithMoves: _0, stoppedWithout: _1))
                 return true
             }
             if case .stepped(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`stepped`(taken: _0))
                 return true
             }
             if case .promised(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`promised`(fairness: _0))
                 return true
             }
@@ -2157,6 +2213,9 @@ struct Checker {
                 return true
             }
             if case .answered(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`answered`(claim: _0))
                 return true
             }
@@ -3603,6 +3662,9 @@ struct Checker {
         public static var _requirements: [String] {
             []
         }
+        public static var _stepsCallingMembers: [String] {
+            [] + SwiftTLA._stepsCallingMembers(of: Explore.self) + SwiftTLA._stepsCallingMembers(of: PathSearch.self) + SwiftTLA._stepsCallingMembers(of: Replay.self) + SwiftTLA._stepsCallingMembers(of: TemporalCheck.self)
+        }
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
             []
         }
@@ -4260,6 +4322,17 @@ struct Checker {
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
         _model._swiftTLAAuthoredTurn(_number)
         }
+        // Held by another model, it lists its turns when they change from state to state, and takes them in
+        // place (`SystemSpecification._ownedTurns`).
+        @_documentation(visibility: internal)
+        public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
+            Model._swiftTLAFixedShape ? nil : _model._turnList
+        }
+        @_documentation(visibility: internal)
+        public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
+            -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            _model._swiftTLAOwnedTake(_turn)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -4315,28 +4388,45 @@ struct Checker {
         }
     }
 
-    /// The model's turns, each with the member box and member turn that take it: worked out once, since a
-    /// holder of owned members has the same turns in every state.
+    /// The model's turns, each with the member box and member turn that take it: worked out once for a model
+    /// that has the same turns in every state.
     private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
+
+    /// Whether the model has the same turns in every state: it holds no copies at any depth.
+    @_documentation(visibility: internal)
+    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Self._swiftTLATurns {
-            try _visit(_turn)
+        guard !Self._swiftTLAFixedShape else {
+            for _turn in Self._swiftTLATurns {
+                try _visit(_turn)
+            }
+            return
         }
+        // Each box's turns in this state, numbered as the system machine numbers them.
+        var _number = 1
+        for _turn in Self._swiftTLATurns where _turn.box == 0 {
+            try _visit(_turn);
+            _number += 1
+        }
+        try SwiftTLA._visitOwnedTurns(Explore.Machine.self, self.`_explore`, box: 1, copy: nil, number: &_number, _visit)
+        try SwiftTLA._visitOwnedTurns(PathSearch.Machine.self, self.`_paths`, box: 2, copy: nil, number: &_number, _visit)
+        try SwiftTLA._visitOwnedTurns(Replay.Machine.self, self.`_replay`, box: 3, copy: nil, number: &_number, _visit)
+        try SwiftTLA._visitOwnedTurns(TemporalCheck.Machine.self, self.`_temporal`, box: 4, copy: nil, number: &_number, _visit)
     }
 
     private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
         SwiftTLA._stepInPlace {
             switch _turn.box {
             case 1:
-                return try Explore.Machine._authoredTurn(_turn.turn, on: &self.`explore`)
+                return try SwiftTLA._takeOwnedTurn(Explore.Machine.self, _turn, on: &self.`explore`)
             case 2:
-                return try PathSearch.Machine._authoredTurn(_turn.turn, on: &self.`paths`)
+                return try SwiftTLA._takeOwnedTurn(PathSearch.Machine.self, _turn, on: &self.`paths`)
             case 3:
-                return try Replay.Machine._authoredTurn(_turn.turn, on: &self.`replay`)
+                return try SwiftTLA._takeOwnedTurn(Replay.Machine.self, _turn, on: &self.`replay`)
             case 4:
-                return try TemporalCheck.Machine._authoredTurn(_turn.turn, on: &self.`temporal`)
+                return try SwiftTLA._takeOwnedTurn(TemporalCheck.Machine.self, _turn, on: &self.`temporal`)
             default:
                 return nil
             }
@@ -4346,7 +4436,19 @@ struct Checker {
     @_documentation(visibility: internal)
     public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        guard !Self._swiftTLAFixedShape else {
+            return _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        }
+        guard let _turn = _turnList.first(where: { $0.number == _number
+            }) else {
+            return false
+        }
+        return _swiftTLATakeInPlace(_turn)
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _swiftTLAOwnedTake(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _swiftTLATakeInPlace(_turn)
     }
 
     @_documentation(visibility: internal)
@@ -4371,54 +4473,93 @@ struct Checker {
             // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_start`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_arrive`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_constraint`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_identity`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_probed`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_observedGoals`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_safety`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_initialsDone`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_expanded`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_stepped`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_promised`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_searchLoops`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_answered`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
@@ -4444,21 +4585,7 @@ struct Checker {
         SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
     }
 
-    @_documentation(visibility: internal)
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(_input)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_input)
-    }
-
+    // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
@@ -4648,7 +4775,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("017f0d7be26998c8fd4ab05382a42baaf940973a341d73366a8e3edc695c9b61", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
+        return ("1a8f0f0f0cef519e879d9fc31a88a5df2ad056a88f0328505aec10704ff64acb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

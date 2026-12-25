@@ -1919,10 +1919,11 @@ extension SwiftEmitter {
             }
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
             if !pattern.isEmpty {
-                let checks = try action.bindings.filter { api[$0.binder].isPublic }.map { binding in
-                    try authoredDomain(binding, of: action, loaded: "_model").membership(binder(binding.binder))
+                // A value only the holder sends has no domain to test (`AuthoredDomain.membership` is nil).
+                let checks = try action.bindings.filter { api[$0.binder].isPublic }.compactMap { binding in
+                    try authoredDomain(binding, of: action, loaded: "_model").membership.map { $0(binder(binding.binder)) }
                 }
-                admitCases.append("if case \(label) = _input { return \(checks.joined(separator: " && ")) }")
+                admitCases.append("if case \(label) = _input { return \(checks.isEmpty ? "true" : checks.joined(separator: " && ")) }")
             }
             let formalName = action.renderedName
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")
